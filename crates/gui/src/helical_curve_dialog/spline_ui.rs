@@ -55,26 +55,7 @@ pub(super) fn draw_spline_context_menu(
     draw_common: impl FnOnce(&Ui, &GuiSpatialLineState, &mut Vec<GuiShellAction>),
 ) -> bool {
     if line.spline.selected_handle_constraint.is_some() {
-        if ui.menu_item("Hide") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::HideSelectedConstraint,
-            ));
-        }
-        if ui.menu_item("Delete") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedEntity,
-            ));
-        }
-        if ui.menu_item("Show All Constraints") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(true),
-            ));
-        }
-        if ui.menu_item("Hide All Constraints") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(false),
-            ));
-        }
+        super::line_ui::draw_constraint_menu_items(ui, actions);
         return true;
     }
     if line.spline.selected_handle.is_some() {
@@ -136,19 +117,7 @@ pub(super) fn draw_spline_context_menu(
                 GuiSpatialSketchAction::ToggleSelectedSplineCurvature,
             ));
         }
-        if ui.menu_item("Delete") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedEntity,
-            ));
-        }
-        if ui.menu_item("Undo") {
-            actions.push(GuiShellAction::Undo);
-        }
-        if ui.menu_item("Finish 3D Sketch") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::Finish,
-            ));
-        }
+        super::line_ui::draw_delete_undo_finish_items(ui, actions);
         if line.spline.selected_spline_is_interpolation {
             if ui.menu_item("Convert to CV Spline") {
                 actions.push(GuiShellAction::SpatialSketch(

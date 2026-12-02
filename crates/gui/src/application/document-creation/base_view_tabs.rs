@@ -14,14 +14,7 @@ const JUSTIFICATIONS: [&str; 2] = ["Centered", "Fixed"];
 
 impl BaseViewDialog {
     pub(super) fn open_edit(&mut self, state: &GuiCommandState, view_name: &str) {
-        let Some(drawing_id) = state.document else {
-            return;
-        };
-        let Some(drawing) = state.drawing_documents.get(&drawing_id) else {
-            return;
-        };
-        let sheet = &drawing.sheets()[drawing.active_sheet()];
-        let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
+        let Some((drawing_id, drawing, sheet, view)) = active_sheet_view(state, view_name) else {
             return;
         };
         self.reset_defaults(state);
@@ -254,6 +247,57 @@ pub(super) fn style_index(style: oblikovati_api::types::DrawingViewStyle) -> usi
         _ => 0,
     }
 }
+
+pub(super) fn active_sheet_view<'a>(
+    state: &'a GuiCommandState,
+    view_name: &str,
+) -> Option<(
+    u64,
+    &'a oblikovati_model::drawing::DrawingDocument,
+    &'a oblikovati_model::drawing::DrawingSheetRecipe,
+    &'a oblikovati_model::drawing::DrawingBaseViewDefinition,
+)> {
+    let drawing_id = state.document?;
+    let drawing = state.drawing_documents.get(&drawing_id)?;
+    let sheet = &drawing.sheets()[drawing.active_sheet()];
+    let view = sheet.views.iter().find(|v| v.name == view_name)?;
+    Some((drawing_id, drawing, sheet, view))
+}
+
+macro_rules! impl_drawing_stage_dialog {
+    ($ty:ty, $stage:ident, $title:expr $(, extra_needs_frame: |$s:ident| $extra:expr)?) => {
+
+        impl $ty {
+            pub(super) fn register_dockable(
+                &self,
+                registry: &mut crate::dockable_lifecycle::DockRegistry,
+            ) -> Result<(), String> {
+                registry.register::<Self>($title, &self.dock_state)
+            }
+
+            pub(super) fn is_active(&self) -> bool {
+                !matches!(self.stage, $stage::Idle)
+            }
+
+            pub(super) fn is_form_open(&self) -> bool {
+                matches!(self.stage, $stage::Create { .. } | $stage::Edit { .. })
+            }
+
+            pub(super) fn needs_frame(&self) -> bool {
+                self.is_active() $(|| { let $s = self; $extra })? || self.redraw_frames > 0
+            }
+
+            pub(super) fn sync_before_docking(&mut self, state: &crate::GuiCommandState) {
+                self.redraw_frames = self.redraw_frames.saturating_sub(1);
+                if self.is_active() && self.document != state.document {
+                    self.cancel();
+                }
+                self.dock_state.set_open(self.is_form_open());
+            }
+        }
+    };
+}
+pub(super) use impl_drawing_stage_dialog;
 
 pub(super) fn preferred_source(state: &GuiCommandState) -> Option<u64> {
     let reference = state

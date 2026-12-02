@@ -7,13 +7,7 @@ pub use types::{
     GuiDecalPreviewState, GuiDecalRequest,
 };
 
-use crate::{
-    GuiCommandState, GuiShellAction,
-    dockable_window::DockableWindow,
-    feature_properties::{draw_properties_footer, draw_properties_header},
-    icons::GuiRibbonIcons,
-    widget_abi,
-};
+use crate::{GuiCommandState, GuiShellAction, widget_abi};
 use imgui::Ui;
 use modals::DecalModals;
 use oblikovati_model::{
@@ -40,16 +34,18 @@ pub(crate) struct DecalDialog {
     modals: DecalModals,
 }
 
-impl DockableWindow for DecalDialog {}
+impl crate::dockable_window::DockableWindow for DecalDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(DecalDialog, "Decal");
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    DecalDialog,
+    GuiShellAction::Decal(GuiDecalAction::Clear),
+    |this| {
+        this.submitted = None;
+        this.modals.reset();
+    }
+);
 
 impl DecalDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Decal", &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState, feature: Option<FeatureId>) {
         let seed = match feature {
             Some(id) => {
@@ -70,13 +66,10 @@ impl DecalDialog {
                     self.dock.set_open(false);
                     return;
                 }
-                let mut seed = GuiDecalEditSeed::default();
-                if let Some(browser) = &state.browser
-                    && browser.bodies.len() == 1
-                {
-                    seed.target_body = Some(browser.bodies[0].key.clone());
+                GuiDecalEditSeed {
+                    target_body: crate::feature_properties::single_body_key(state),
+                    ..Default::default()
                 }
-                seed
             }
         };
         self.feature = feature;
@@ -94,15 +87,6 @@ impl DecalDialog {
         self.document = state.document;
         self.dock.set_open(self.document.is_some());
         self.submitted = None;
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.submitted = None;
-            self.modals.reset();
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Decal(GuiDecalAction::Clear));
-        }
     }
 
     pub(crate) fn synchronize(
@@ -154,10 +138,7 @@ impl DecalDialog {
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        (area, icons): crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.modals.draw(ui);
@@ -168,13 +149,6 @@ impl DecalDialog {
             self.close(actions);
             return;
         }
-        if !self.popup_was_open && ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            self.close(actions);
-            return;
-        }
-        let mut keep_open = true;
-        let mut cancel = false;
-        let mut commit = false;
         let request = self.request(state);
         let ready = request
             .as_ref()
@@ -189,57 +163,45 @@ impl DecalDialog {
                     _ => None,
                 })
         });
-        let title = match self.feature {
-            Some(id) => state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.features.iter().find(|row| row.id == id))
-                .map(|row| format!("Decal: {}", row.name))
-                .unwrap_or_else(|| "Decal".into()),
-            None => "Decal".into(),
-        };
-        widget_abi::fit_viewport_properties(ui, "Decal", area, [296., 320.]);
-        let _border = crate::theme::property_window_border(ui);
-        Self::dockable_window(ui, "Decal", &mut keep_open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
+        let (mut presets_shown, mut preview_hidden, mut popup_was_open) =
+            (self.presets_shown, self.preview_hidden, self.popup_was_open);
+        let outcome =
+            crate::feature_properties::part_dialog::run_simple_part_properties_panel::<Self>(
                 ui,
-                icons,
-                &title,
-                "##decal-advanced-settings",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, ready || self.preview_hidden)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let footer_height = 44.;
-            let body_height = (ui.content_region_avail()[1] - footer_height).max(120.);
-            {
-                let body = widget_abi::scroll_region(ui, "##decal-body", [0., body_height]);
-                if body.visible {
+                state,
+                (area, icons),
+                "Decal",
+                "decal",
+                [296., 320.],
+                120.,
+                self.feature,
+                &mut presets_shown,
+                &mut preview_hidden,
+                &mut popup_was_open,
+                ready,
+                preview_error,
+                |ui| {
                     self.draw_input_geometry(ui, state);
                     ui.spacing();
                     self.draw_behavior(ui);
-                    if let Some(error) = preview_error {
-                        ui.spacing();
-                        ui.text_wrapped(error);
-                    }
+                },
+            );
+        self.presets_shown = presets_shown;
+        self.preview_hidden = preview_hidden;
+        self.popup_was_open = popup_was_open;
+        match outcome {
+            crate::feature_properties::part_dialog::SimplePanelOutcome::Commit => {
+                if let Some(req) = request {
+                    actions.push(GuiShellAction::Decal(GuiDecalAction::Commit(Box::new(req))));
+                    self.document = None;
+                    self.submitted = None;
+                    self.dock.set_open(false);
                 }
             }
-            let footer = draw_properties_footer(ui, ready);
-            commit = footer.ok;
-            cancel = footer.cancel;
-        });
-        self.popup_was_open = widget_abi::any_popup_open(ui);
-        if commit && let Some(req) = request {
-            actions.push(GuiShellAction::Decal(GuiDecalAction::Commit(Box::new(req))));
-            self.document = None;
-            self.submitted = None;
-            self.dock.set_open(false);
-        } else if cancel || !keep_open {
-            self.close(actions);
+            crate::feature_properties::part_dialog::SimplePanelOutcome::Cancel => {
+                self.close(actions);
+            }
+            crate::feature_properties::part_dialog::SimplePanelOutcome::Keep => {}
         }
     }
 

@@ -43,6 +43,23 @@ pub(crate) struct MaterialEditor {
 }
 impl DockableWindow for MaterialEditor {}
 
+pub(crate) fn active_part_asset_target(
+    target: &Option<(u64, String)>,
+    state: &GuiCommandState,
+) -> Option<(u64, String)> {
+    target.clone().filter(|(document, _)| {
+        state.document == Some(*document) && state.authoring == crate::GuiAuthoringContext::Part
+    })
+}
+
+pub(crate) fn part_asset_dock_visible(
+    target: &Option<(u64, String)>,
+    state: &GuiCommandState,
+    home_in_front: bool,
+) -> bool {
+    !home_in_front && active_part_asset_target(target, state).is_some()
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MaterialDraft {
     pub(crate) name: String,
@@ -125,12 +142,8 @@ impl MaterialEditor {
     }
 
     pub(crate) fn sync_docking(&self, state: &GuiCommandState, home_in_front: bool) {
-        let visible = !home_in_front
-            && self.target.as_ref().is_some_and(|(document, _)| {
-                state.document == Some(*document)
-                    && state.authoring == crate::GuiAuthoringContext::Part
-            });
-        self.dock.set_open(visible);
+        self.dock
+            .set_open(part_asset_dock_visible(&self.target, state, home_in_front));
     }
 
     pub(crate) fn panel(
@@ -139,9 +152,7 @@ impl MaterialEditor {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some((document, id)) = self.target.clone().filter(|(document, _)| {
-            state.document == Some(*document) && state.authoring == crate::GuiAuthoringContext::Part
-        }) else {
+        let Some((document, id)) = active_part_asset_target(&self.target, state) else {
             return;
         };
         let Some(browser) = state.browser.as_ref() else {
@@ -304,12 +315,19 @@ fn editor_buttons(ui: &Ui, editable: bool, changed: bool) -> EditorExit {
     EditorExit::KeepOpen
 }
 
-fn confirm_exit(ui: &Ui, editable: bool) -> EditorExit {
+pub(crate) enum SavePromptChoice {
+    KeepOpen,
+    SaveAndClose,
+    Discard,
+    CancelClose,
+}
+
+pub(crate) fn confirm_asset_edits(ui: &Ui, editable: bool, noun: &str) -> SavePromptChoice {
     ui.open_popup("Save Edits");
     let Some(_dialog) = ui.begin_modal_popup("Save Edits") else {
-        return EditorExit::KeepOpen;
+        return SavePromptChoice::KeepOpen;
     };
-    ui.text("Save changes to this material?");
+    ui.text(format!("Save changes to this {noun}?"));
     let disabled = ui.begin_disabled(!editable);
     let yes = ui.button("Yes");
     drop(disabled);
@@ -318,11 +336,20 @@ fn confirm_exit(ui: &Ui, editable: bool) -> EditorExit {
     ui.same_line();
     let cancel = ui.button("Cancel");
     let choice = match (yes, no, cancel) {
-        (true, _, _) => EditorExit::SaveAndClose,
-        (_, true, _) => EditorExit::Discard,
-        (_, _, true) => EditorExit::CancelClose,
-        _ => return EditorExit::KeepOpen,
+        (true, _, _) => SavePromptChoice::SaveAndClose,
+        (_, true, _) => SavePromptChoice::Discard,
+        (_, _, true) => SavePromptChoice::CancelClose,
+        _ => return SavePromptChoice::KeepOpen,
     };
     ui.close_current_popup();
     choice
+}
+
+fn confirm_exit(ui: &Ui, editable: bool) -> EditorExit {
+    match confirm_asset_edits(ui, editable, "material") {
+        SavePromptChoice::KeepOpen => EditorExit::KeepOpen,
+        SavePromptChoice::SaveAndClose => EditorExit::SaveAndClose,
+        SavePromptChoice::Discard => EditorExit::Discard,
+        SavePromptChoice::CancelClose => EditorExit::CancelClose,
+    }
 }

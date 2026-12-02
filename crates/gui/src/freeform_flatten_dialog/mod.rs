@@ -2,10 +2,6 @@
 //! Dockable Properties dialog for Part Freeform Flatten (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 pub use types::{
@@ -20,16 +16,13 @@ pub(crate) struct FreeformFlattenDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformFlattenDialog {}
+impl crate::dockable_window::DockableWindow for FreeformFlattenDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformFlattenDialog,
+    "Flatten"
+);
 
 impl FreeformFlattenDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Flatten", &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self, state: &GuiCommandState) -> Option<&'static str> {
         self.document?;
         if let Some(flatten) = state.freeform_flatten.as_ref().filter(|f| f.active) {
@@ -50,32 +43,13 @@ impl FreeformFlattenDialog {
         ));
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::FreeformFlatten(
-                GuiFreeformFlattenAction::Clear,
-            ));
-        }
-    }
-
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        ctx: crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
         let flatten = state.freeform_flatten.as_ref().filter(|f| f.active);
         let mode = flatten.map_or(GuiFreeformFlattenMode::AutoFit, |f| f.mode);
         let pick_target = flatten.map_or(GuiFreeformFlattenPickTarget::Vertices, |f| f.pick_target);
@@ -86,43 +60,31 @@ impl FreeformFlattenDialog {
         let status = flatten.map_or("Select at least four vertices to flatten", |f| {
             f.status_prompt()
         });
-
-        let height = 256.0_f32.min((area.bottom - area.top) - 12.0).max(210.0);
-        widget_abi::fit_viewport_properties(ui, "Flatten", area, [276.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut committed = false;
-        let mut cancelled = false;
-        Self::dockable_window(ui, "Flatten", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                "Flatten",
-                "##freeform-flatten-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            draw_vertices_selector(ui, vertex_count, pick_target, actions);
-            draw_mode_section(ui, mode, actions);
-            if mode == GuiFreeformFlattenMode::ParallelPlane {
-                draw_plane_selector(ui, plane_label, pick_target, actions);
-            }
-            ui.separator();
-            ui.text_wrapped(status);
-            draw_footer(ui, state, &mut committed, &mut cancelled);
-        });
-        if committed {
-            self.document = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::FreeformFlatten(
-                GuiFreeformFlattenAction::Commit,
-            ));
-        } else if cancelled || !open {
-            self.close(actions);
-        }
+        let can_commit = GuiFreeformFlattenAction::Commit.enabled(state);
+        crate::feature_properties::freeform::run_simple_freeform_panel::<Self>(
+            ui,
+            state,
+            ctx,
+            "Flatten",
+            "##freeform-flatten-adv",
+            (276.0, 256.0, 210.0),
+            &mut self.dock,
+            &mut self.document,
+            &mut self.presets_shown,
+            actions,
+            GuiShellAction::FreeformFlatten(GuiFreeformFlattenAction::Commit),
+            GuiShellAction::FreeformFlatten(GuiFreeformFlattenAction::Clear),
+            |ui, actions| {
+                draw_vertices_selector(ui, vertex_count, pick_target, actions);
+                draw_mode_section(ui, mode, actions);
+                if mode == GuiFreeformFlattenMode::ParallelPlane {
+                    draw_plane_selector(ui, plane_label, pick_target, actions);
+                }
+                ui.separator();
+                ui.text_wrapped(status);
+                can_commit
+            },
+        );
     }
 }
 
@@ -193,32 +155,12 @@ fn draw_plane_selector(
     }
 }
 
-fn draw_footer(ui: &Ui, state: &GuiCommandState, committed: &mut bool, cancelled: &mut bool) {
-    ui.separator();
-    let avail = ui.content_region_avail()[0].max(120.0);
-    let btn_w = ((avail - 6.0) * 0.5).floor().max(56.0);
-    let can_commit = GuiFreeformFlattenAction::Commit.enabled(state);
-    {
-        let _disabled = ui.begin_disabled(!can_commit);
-        if widget_abi::button(ui, "OK", [btn_w, 24.0]) && can_commit {
-            *committed = true;
-        }
-    }
-    ui.same_line_with_spacing(0.0, 6.0);
-    if widget_abi::button(ui, "Cancel", [btn_w, 24.0]) {
-        *cancelled = true;
-    }
-}
+use crate::feature_properties::freeform::toggle_button;
 
-fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = if selected {
-        ui.style_color(imgui::StyleColor::ButtonActive)
-    } else {
-        ui.style_color(imgui::StyleColor::Button)
-    };
-    let _c = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformFlattenDialog,
+    GuiShellAction::FreeformFlatten(GuiFreeformFlattenAction::Clear,)
+);
 
 #[cfg(test)]
 mod tests {

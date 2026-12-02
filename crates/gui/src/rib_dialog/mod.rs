@@ -12,7 +12,6 @@ use crate::{
     GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
     feature_properties::{draw_properties_footer, draw_properties_header},
-    icons::GuiRibbonIcons,
     widget_abi,
 };
 use imgui::Ui;
@@ -58,16 +57,29 @@ pub(crate) struct RibDialog {
     modals: RibModals,
 }
 
-impl DockableWindow for RibDialog {}
+impl crate::dockable_window::DockableWindow for RibDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(RibDialog, "Rib");
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    RibDialog,
+    GuiShellAction::Rib(GuiRibAction::Clear),
+    |this| {
+        this.submitted = None;
+        this.modals.reset();
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_sketch_part_sync! {
+    dialog: RibDialog,
+    action: GuiRibAction,
+    preview_field: rib_preview,
+    on_commit: |this, _request| {
+        this.document = None;
+        this.modals.reset();
+        this.dock.set_open(false);
+    }
+}
 
 impl RibDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Rib", &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState, feature: Option<FeatureId>) {
         let seed = match feature {
             Some(id) => {
@@ -139,45 +151,11 @@ impl RibDialog {
         self.submitted = None;
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.submitted = None;
-            self.modals.reset();
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Rib(GuiRibAction::Clear));
-        }
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || !GuiRibAction::Open.enabled(state) {
-            self.close(actions);
-            return;
-        }
-        if state.rib_preview.is_none()
-            && let Some(request) = self.submitted.take()
-            && state.document_generation != Some(request.generation)
-        {
-            self.document = None;
-            self.modals.reset();
-            self.dock.set_open(false);
-        }
-    }
-
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        (area, icons): crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
         if self.document.is_none() {

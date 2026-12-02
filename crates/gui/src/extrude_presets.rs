@@ -10,6 +10,8 @@ use imgui::Ui;
 const NONE: &str = "No Preset";
 const SETTINGS: &str = "Preset Settings";
 
+use crate::feature_properties::presets::{NewDefault, PresetNaming as Naming, SortOrder};
+
 #[derive(Clone)]
 struct Fields {
     distance: String,
@@ -17,34 +19,11 @@ struct Fields {
     direction: GuiExtrudeDirection,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum SortOrder {
-    #[default]
-    Recent,
-    Created,
-    Alphabetical,
-    Modified,
-}
-
-#[derive(Clone, Default, PartialEq, Eq)]
-enum NewDefault {
-    #[default]
-    None,
-    LastUsed,
-    Named(usize),
-}
-
 struct Preset {
     name: String,
     fields: Fields,
     recent: u64,
     modified: u64,
-}
-
-struct Naming {
-    name: String,
-    rename: bool,
-    focus: bool,
 }
 
 #[derive(Default)]

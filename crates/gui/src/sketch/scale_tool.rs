@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The 2D Sketch Scale dockable tool window, factor expression menu, and constraint modals.
-use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
 
@@ -152,24 +151,19 @@ pub(crate) fn panel(
         rejected_scale_dialog(ui, None, actions);
         return;
     };
-    crate::external_dock_window::ExternalDockWindow::fit_dockable(
+    crate::sketch::constraint_prompts::run_sketch_transform_window(
         ui,
         "Scale",
-        [1100., 250.],
-        [340., 310.],
-    );
-    let mut open = true;
-    crate::external_dock_window::ExternalDockWindow::dockable_window(ui, "Scale", &mut open).build(
-        || {
-            draw_body(ui, state, status, precise, parameters, actions);
+        dock,
+        GuiShellAction::SketchScale(GuiSketchScaleAction::Done),
+        actions,
+        |actions| draw_body(ui, state, status, precise, parameters, actions),
+        |actions| {
+            dim_relax_dialog(ui, Some(status), actions);
+            geom_remove_dialog(ui, Some(status), actions);
+            rejected_scale_dialog(ui, Some(status), actions);
         },
     );
-    dim_relax_dialog(ui, Some(status), actions);
-    geom_remove_dialog(ui, Some(status), actions);
-    rejected_scale_dialog(ui, Some(status), actions);
-    if !open {
-        actions.push(GuiShellAction::SketchScale(GuiSketchScaleAction::Done));
-    }
 }
 
 fn draw_body(
@@ -194,16 +188,13 @@ fn draw_body(
     draw_factor_row(ui, status, parameters, actions);
     draw_options(ui, status, precise, actions);
     draw_policies(ui, status, actions);
-    let apply = GuiShellAction::SketchScale(GuiSketchScaleAction::Apply);
-    let disabled = ui.begin_disabled(!apply.enabled(state));
-    if ui.button("Apply") {
-        actions.push(apply);
-    }
-    drop(disabled);
-    ui.same_line();
-    if ui.button("Done") {
-        actions.push(GuiShellAction::SketchScale(GuiSketchScaleAction::Done));
-    }
+    crate::sketch::constraint_prompts::draw_apply_done_row(
+        ui,
+        state,
+        GuiShellAction::SketchScale(GuiSketchScaleAction::Apply),
+        GuiShellAction::SketchScale(GuiSketchScaleAction::Done),
+        actions,
+    );
 }
 
 fn stage_caption(stage: GuiSketchScaleStage) -> &'static str {
@@ -336,61 +327,14 @@ fn draw_options(
 }
 
 fn draw_policies(ui: &Ui, status: &GuiSketchScaleStatus, actions: &mut Vec<GuiShellAction>) {
-    if !ui.collapsing_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
-        return;
-    }
-    if let Some(_combo) = ui.begin_combo("Relax Dimensions", status.dim_policy.label()) {
-        for policy in GuiSketchScaleDimPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.dim_policy)
-                .build()
-                && policy != status.dim_policy
-            {
-                actions.push(GuiShellAction::SketchScale(
-                    GuiSketchScaleAction::SetDimPolicy(policy),
-                ));
-            }
-        }
-    }
-    if let Some(_combo) = ui.begin_combo("Break Constraints", status.geom_policy.label()) {
-        for policy in GuiSketchScaleGeomPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.geom_policy)
-                .build()
-                && policy != status.geom_policy
-            {
-                actions.push(GuiShellAction::SketchScale(
-                    GuiSketchScaleAction::SetGeomPolicy(policy),
-                ));
-            }
-        }
-    }
-}
-
-fn draw_frequency_combo(
-    ui: &Ui,
-    current: GuiScalePromptFrequency,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    if let Some(_combo) = ui.begin_combo("Prompts", current.label()) {
-        for freq in GuiScalePromptFrequency::ALL {
-            let disabled = freq == GuiScalePromptFrequency::OncePerOperation;
-            let _dis = disabled.then(|| ui.begin_disabled(true));
-            if ui
-                .selectable_config(freq.label())
-                .selected(freq == current)
-                .build()
-                && !disabled
-                && freq != current
-            {
-                actions.push(GuiShellAction::SketchScale(
-                    GuiSketchScaleAction::SetPromptFrequency(freq),
-                ));
-            }
-        }
-    }
+    super::constraint_prompts::draw_constraint_policies(
+        ui,
+        status.dim_policy,
+        status.geom_policy,
+        actions,
+        |policy| GuiShellAction::SketchScale(GuiSketchScaleAction::SetDimPolicy(policy)),
+        |policy| GuiShellAction::SketchScale(GuiSketchScaleAction::SetGeomPolicy(policy)),
+    );
 }
 
 fn dim_relax_dialog(
@@ -398,34 +342,18 @@ fn dim_relax_dialog(
     status: Option<&GuiSketchScaleStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let asking = status.is_some_and(|value| value.stage == GuiSketchScaleStage::ConfirmDimRelax);
-    if asking {
-        ui.open_popup(DIM_RELAX_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(DIM_RELAX_POPUP) else {
-        return;
-    };
-    if !asking {
-        ui.close_current_popup();
-        return;
-    }
-    let freq = status.map_or(GuiScalePromptFrequency::Always, |s| s.prompt_frequency);
-    ui.text("Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?");
-    draw_frequency_combo(ui, freq, actions);
-    ui.spacing();
-    if ui.button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchScale(
-            GuiSketchScaleAction::RespondDimRelax(true),
-        ));
-    }
-    ui.same_line();
-    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchScale(
-            GuiSketchScaleAction::RespondDimRelax(false),
-        ));
-    }
+    super::constraint_prompts::draw_confirm_prompt_dialog(
+        ui,
+        DIM_RELAX_POPUP,
+        status.is_some_and(|v| v.stage == GuiSketchScaleStage::ConfirmDimRelax),
+        "Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?",
+        status.map_or(GuiScalePromptFrequency::Always, |s| s.prompt_frequency),
+        false,
+        None,
+        actions,
+        |f| GuiShellAction::SketchScale(GuiSketchScaleAction::SetPromptFrequency(f)),
+        |ok| GuiShellAction::SketchScale(GuiSketchScaleAction::RespondDimRelax(ok)),
+    );
 }
 
 fn geom_remove_dialog(
@@ -433,34 +361,18 @@ fn geom_remove_dialog(
     status: Option<&GuiSketchScaleStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let asking = status.is_some_and(|value| value.stage == GuiSketchScaleStage::ConfirmGeomRemove);
-    if asking {
-        ui.open_popup(GEOM_REMOVE_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(GEOM_REMOVE_POPUP) else {
-        return;
-    };
-    if !asking {
-        ui.close_current_popup();
-        return;
-    }
-    let freq = status.map_or(GuiScalePromptFrequency::Always, |s| s.prompt_frequency);
-    ui.text("The geometry being scaled is constrained to other geometry. Remove constraints?");
-    draw_frequency_combo(ui, freq, actions);
-    ui.spacing();
-    if ui.button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchScale(
-            GuiSketchScaleAction::RespondGeomRemove(true),
-        ));
-    }
-    ui.same_line();
-    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchScale(
-            GuiSketchScaleAction::RespondGeomRemove(false),
-        ));
-    }
+    super::constraint_prompts::draw_confirm_prompt_dialog(
+        ui,
+        GEOM_REMOVE_POPUP,
+        status.is_some_and(|v| v.stage == GuiSketchScaleStage::ConfirmGeomRemove),
+        "The geometry being scaled is constrained to other geometry. Remove constraints?",
+        status.map_or(GuiScalePromptFrequency::Always, |s| s.prompt_frequency),
+        false,
+        None,
+        actions,
+        |f| GuiShellAction::SketchScale(GuiSketchScaleAction::SetPromptFrequency(f)),
+        |ok| GuiShellAction::SketchScale(GuiSketchScaleAction::RespondGeomRemove(ok)),
+    );
 }
 
 fn rejected_scale_dialog(
@@ -468,23 +380,15 @@ fn rejected_scale_dialog(
     status: Option<&GuiSketchScaleStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let rejected =
-        status.is_some_and(|value| value.stage == GuiSketchScaleStage::ConstrainedRejection);
-    if rejected {
-        ui.open_popup(REJECTION_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(REJECTION_POPUP) else {
-        return;
-    };
-    if !rejected {
-        ui.close_current_popup();
-        return;
-    }
-    ui.text("The selected geometry could not be scaled. Check Constraint Settings for Sketch Edit Tools.");
-    if ui.button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchScale(
-            GuiSketchScaleAction::CancelRejection,
-        ));
-    }
+    super::constraint_prompts::draw_rejection_dialog(
+        ui,
+        REJECTION_POPUP,
+        status.is_some_and(|v| v.stage == GuiSketchScaleStage::ConstrainedRejection),
+        "The selected geometry could not be scaled. Check Constraint Settings for Sketch Edit Tools.",
+        || {
+            actions.push(GuiShellAction::SketchScale(
+                GuiSketchScaleAction::CancelRejection,
+            ))
+        },
+    );
 }

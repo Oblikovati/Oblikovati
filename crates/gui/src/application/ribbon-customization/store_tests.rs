@@ -70,16 +70,31 @@ fn shell_button_size_keeps_its_saved_value_through_appearance_and_failed_save() 
     restored.set_store(Box::new(store)).unwrap();
     assert!(!restored.builtin_large(id));
 }
-#[test]
-fn applied_settings_reload_and_failed_saves_leave_the_draft_pending() {
+fn with_store() -> (FakeRibbonStore, RibbonCustomization) {
     let store = FakeRibbonStore::default();
     let mut customization = RibbonCustomization::default();
     customization.set_store(Box::new(store.clone())).unwrap();
+    (store, customization)
+}
+
+fn reload_store(store: &FakeRibbonStore) -> RibbonCustomization {
+    let mut reopened = RibbonCustomization::default();
+    reopened.set_store(Box::new(store.clone())).unwrap();
+    reopened
+}
+
+fn stage_tools_sketches(customization: &mut RibbonCustomization) {
     customization.open(RibbonTab::Tools);
     customization
         .draft
         .reset_source_selection(Command::Sketches);
     customization.draft.add();
+}
+
+#[test]
+fn applied_settings_reload_and_failed_saves_leave_the_draft_pending() {
+    let (store, mut customization) = with_store();
+    stage_tools_sketches(&mut customization);
     store.0.borrow_mut().fail_save = true;
     assert!(customization.apply(false).is_err());
     assert!(customization.draft.changed());
@@ -87,8 +102,7 @@ fn applied_settings_reload_and_failed_saves_leave_the_draft_pending() {
     assert!(store.0.borrow().bytes.is_none());
     store.0.borrow_mut().fail_save = false;
     customization.apply(false).unwrap();
-    let mut reopened = RibbonCustomization::default();
-    reopened.set_store(Box::new(store)).unwrap();
+    let reopened = reload_store(&store);
     assert!(reopened.has_panel(RibbonTab::Tools));
     assert!(!reopened.draft.changed());
 }
@@ -105,11 +119,7 @@ fn corrupt_saved_settings_are_rejected_without_a_partial_store() {
 #[test]
 fn shell_retains_the_empty_panel_until_customization_closes() {
     let mut customization = RibbonCustomization::default();
-    customization.open(RibbonTab::Tools);
-    customization
-        .draft
-        .reset_source_selection(Command::Sketches);
-    customization.draft.add();
+    stage_tools_sketches(&mut customization);
     customization.apply(false).unwrap();
     customization.draft.remove();
     customization.apply(true).unwrap();
@@ -121,14 +131,8 @@ fn shell_retains_the_empty_panel_until_customization_closes() {
 
 #[test]
 fn reset_saves_defaults_before_changing_applied_ribbon() {
-    let store = FakeRibbonStore::default();
-    let mut customization = RibbonCustomization::default();
-    customization.set_store(Box::new(store.clone())).unwrap();
-    customization.open(RibbonTab::Tools);
-    customization
-        .draft
-        .reset_source_selection(Command::Sketches);
-    customization.draft.add();
+    let (store, mut customization) = with_store();
+    stage_tools_sketches(&mut customization);
     customization.apply(false).unwrap();
     let saved = store.0.borrow().bytes.clone();
     store.0.borrow_mut().fail_save = true;
@@ -138,21 +142,14 @@ fn reset_saves_defaults_before_changing_applied_ribbon() {
     store.0.borrow_mut().fail_save = false;
     customization.reset().unwrap();
     assert!(!customization.has_panel(RibbonTab::Tools));
-    let mut reopened = RibbonCustomization::default();
-    reopened.set_store(Box::new(store)).unwrap();
+    let reopened = reload_store(&store);
     assert!(!reopened.has_panel(RibbonTab::Tools));
 }
 
 #[test]
 fn moving_a_command_saves_atomically_without_committing_other_drafts() {
-    let store = FakeRibbonStore::default();
-    let mut customization = RibbonCustomization::default();
-    customization.set_store(Box::new(store.clone())).unwrap();
-    customization.open(RibbonTab::Tools);
-    customization
-        .draft
-        .reset_source_selection(Command::Sketches);
-    customization.draft.add();
+    let (store, mut customization) = with_store();
+    stage_tools_sketches(&mut customization);
     customization.apply(false).unwrap();
     customization
         .draft
@@ -174,23 +171,16 @@ fn moving_a_command_saves_atomically_without_committing_other_drafts() {
     assert!(customization.has_expanded(RibbonTab::Tools));
     assert_eq!(customization.expanded_command_count(RibbonTab::Tools), 1);
     assert!(customization.draft.changed());
-    let mut reopened = RibbonCustomization::default();
-    reopened.set_store(Box::new(store)).unwrap();
+    let reopened = reload_store(&store);
     assert!(reopened.has_expanded(RibbonTab::Tools));
     assert_eq!(reopened.draft.applied(RibbonTab::Tools).len(), 1);
 }
 
 #[test]
 fn built_in_relocation_is_atomic_and_survives_reload_and_reset() {
-    let store = FakeRibbonStore::default();
-    let mut customization = RibbonCustomization::default();
-    customization.set_store(Box::new(store.clone())).unwrap();
+    let (store, mut customization) = with_store();
     let id = "part.tools.clipboard.copy";
-    customization.open(RibbonTab::Tools);
-    customization
-        .draft
-        .reset_source_selection(Command::Sketches);
-    customization.draft.add();
+    stage_tools_sketches(&mut customization);
     store.0.borrow_mut().fail_save = true;
     assert!(customization.relocate_builtin(id, true).is_err());
     assert!(!customization.builtin_expanded(id));
@@ -198,29 +188,24 @@ fn built_in_relocation_is_atomic_and_survives_reload_and_reset() {
     customization.relocate_builtin(id, true).unwrap();
     assert!(customization.draft.changed());
     assert!(!customization.has_panel(RibbonTab::Tools));
-    let mut reopened = RibbonCustomization::default();
-    reopened.set_store(Box::new(store.clone())).unwrap();
+    let mut reopened = reload_store(&store);
     assert!(reopened.builtin_expanded(id));
     reopened.reset().unwrap();
-    let mut reset = RibbonCustomization::default();
-    reset.set_store(Box::new(store)).unwrap();
+    let reset = reload_store(&store);
     assert!(!reset.builtin_expanded(id));
 }
 
 #[test]
 fn appearance_is_saved_atomically_and_reloaded_with_other_ribbon_settings() {
     use crate::ribbon_command_layout::RibbonAppearance;
-    let store = FakeRibbonStore::default();
-    let mut customization = RibbonCustomization::default();
-    customization.set_store(Box::new(store.clone())).unwrap();
+    let (store, mut customization) = with_store();
     customization.staged_appearance = RibbonAppearance::Compact;
     store.0.borrow_mut().fail_save = true;
     assert!(customization.apply(false).is_err());
     assert_eq!(customization.appearance, RibbonAppearance::Normal);
     store.0.borrow_mut().fail_save = false;
     customization.apply(false).unwrap();
-    let mut reopened = RibbonCustomization::default();
-    reopened.set_store(Box::new(store)).unwrap();
+    let mut reopened = reload_store(&store);
     assert_eq!(reopened.appearance, RibbonAppearance::Compact);
     reopened.reset().unwrap();
     assert_eq!(reopened.appearance, RibbonAppearance::Normal);
@@ -229,17 +214,14 @@ fn appearance_is_saved_atomically_and_reloaded_with_other_ribbon_settings() {
 #[test]
 fn selecting_an_appearance_keeps_applied_state_when_saving_fails() {
     use crate::ribbon_command_layout::RibbonAppearance;
-    let store = FakeRibbonStore::default();
-    let mut customization = RibbonCustomization::default();
-    customization.set_store(Box::new(store.clone())).unwrap();
+    let (store, mut customization) = with_store();
     store.0.borrow_mut().fail_save = true;
     customization.select_appearance(RibbonAppearance::Small);
     assert_eq!(customization.appearance(), RibbonAppearance::Normal);
     assert!(customization.command_error.is_some());
     store.0.borrow_mut().fail_save = false;
     customization.select_appearance(RibbonAppearance::Compact);
-    let mut reopened = RibbonCustomization::default();
-    reopened.set_store(Box::new(store)).unwrap();
+    let reopened = reload_store(&store);
     assert_eq!(reopened.appearance(), RibbonAppearance::Compact);
 }
 

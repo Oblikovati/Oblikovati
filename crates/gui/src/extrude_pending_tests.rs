@@ -40,40 +40,37 @@ fn finishing_the_requested_sketch_resumes_its_extrusion() {
     );
     assert_eq!(pending.observe(&part(7), false, &[]), None);
 }
+fn finish_and_check(
+    pending: &mut PendingExtrude,
+    doc: u64,
+    sk: u64,
+    expected: Option<DocumentSketchId>,
+) {
+    assert_eq!(
+        pending.observe(&sketch(doc, sk), false, &[GuiShellAction::FinishSketch]),
+        None
+    );
+    assert_eq!(pending.observe(&part(doc), false, &[]), expected);
+}
+
 #[test]
 fn cancelling_plane_selection_or_changing_document_clears_the_request() {
     let mut pending = PendingExtrude::default();
     pending.start(Some(7));
     assert_eq!(pending.observe(&part(7), false, &[]), None);
-    assert_eq!(
-        pending.observe(&sketch(7, 9), false, &[GuiShellAction::FinishSketch]),
-        None
-    );
-    assert_eq!(pending.observe(&part(7), false, &[]), None);
+    finish_and_check(&mut pending, 7, 9, None);
     pending.start(Some(7));
     assert_eq!(pending.observe(&part(8), true, &[]), None);
-    assert_eq!(
-        pending.observe(&sketch(7, 9), false, &[GuiShellAction::FinishSketch]),
-        None
-    );
-    assert_eq!(pending.observe(&part(7), false, &[]), None);
+    finish_and_check(&mut pending, 7, 9, None);
 }
 #[test]
 fn ordinary_sketch_and_unfinished_exit_do_not_resume_extrusion() {
     let mut pending = PendingExtrude::default();
-    assert_eq!(
-        pending.observe(&sketch(7, 9), false, &[GuiShellAction::FinishSketch]),
-        None
-    );
-    assert_eq!(pending.observe(&part(7), false, &[]), None);
+    finish_and_check(&mut pending, 7, 9, None);
     pending.start(Some(7));
     assert_eq!(pending.observe(&sketch(7, 9), false, &[]), None);
     assert_eq!(pending.observe(&part(7), false, &[]), None);
-    assert_eq!(
-        pending.observe(&sketch(7, 10), false, &[GuiShellAction::FinishSketch]),
-        None
-    );
-    assert_eq!(pending.observe(&part(7), false, &[]), None);
+    finish_and_check(&mut pending, 7, 10, None);
 }
 
 #[test]
@@ -81,9 +78,5 @@ fn switching_sketches_cancels_the_original_request() {
     let mut pending = PendingExtrude::default();
     pending.start(Some(7));
     assert_eq!(pending.observe(&sketch(7, 9), false, &[]), None);
-    assert_eq!(
-        pending.observe(&sketch(7, 10), false, &[GuiShellAction::FinishSketch]),
-        None
-    );
-    assert_eq!(pending.observe(&part(7), false, &[]), None);
+    finish_and_check(&mut pending, 7, 10, None);
 }

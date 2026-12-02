@@ -5,12 +5,9 @@ mod controls;
 mod diagram;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::{SessionPresets, draw_properties_header};
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
+use crate::feature_properties::SessionPresets;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use catalog::{clearance_dimensions, parse_browser_plane, validate_fields};
+use catalog::{clearance_dimensions, validate_fields};
 use imgui::Ui;
 use oblikovati_model::feature::{
     FeatureId,
@@ -37,6 +34,27 @@ pub(super) struct HolePresetFields {
     pub(super) extend_start: bool,
     pub(super) fastener: Option<HoleFastenerSpec>,
     pub(super) thread: Option<HoleThreadSpec>,
+}
+
+impl Default for HolePresetFields {
+    fn default() -> Self {
+        Self {
+            kind: HoleKind::Simple,
+            seat: GuiHoleSeatKind::None,
+            diameter: "4 mm".into(),
+            depth: "8 mm".into(),
+            seat_diameter: "6 mm".into(),
+            seat_depth: "2 mm".into(),
+            seat_angle: "90 deg".into(),
+            termination: GuiHoleTermination::ThroughAll,
+            drill_point_angled: false,
+            drill_point_angle: "118 deg".into(),
+            direction_flipped: false,
+            extend_start: true,
+            fastener: None,
+            thread: None,
+        }
+    }
 }
 
 pub(crate) struct HoleDialog {
@@ -74,6 +92,7 @@ impl Default for HoleDialog {
     fn default() -> Self {
         let mut presets = SessionPresets::default();
         presets.shown = true;
+        let f = HolePresetFields::default();
         Self {
             dock: Default::default(),
             document: None,
@@ -81,21 +100,21 @@ impl Default for HoleDialog {
             body: None,
             face: None,
             position: None,
-            kind: HoleKind::Simple,
-            seat: GuiHoleSeatKind::None,
-            diameter: "4 mm".into(),
-            depth: "8 mm".into(),
-            seat_diameter: "6 mm".into(),
-            seat_depth: "2 mm".into(),
-            seat_angle: "90 deg".into(),
-            termination: GuiHoleTermination::ThroughAll,
+            kind: f.kind,
+            seat: f.seat,
+            diameter: f.diameter,
+            depth: f.depth,
+            seat_diameter: f.seat_diameter,
+            seat_depth: f.seat_depth,
+            seat_angle: f.seat_angle,
+            termination: f.termination,
             termination_surface: None,
-            drill_point_angled: false,
-            drill_point_angle: "118 deg".into(),
-            direction_flipped: false,
-            extend_start: true,
-            fastener: None,
-            thread: None,
+            drill_point_angled: f.drill_point_angled,
+            drill_point_angle: f.drill_point_angle,
+            direction_flipped: f.direction_flipped,
+            extend_start: f.extend_start,
+            fastener: f.fastener,
+            thread: f.thread,
             preview_hidden: false,
             input_geometry_open: true,
             presets,
@@ -107,80 +126,13 @@ impl Default for HoleDialog {
     }
 }
 
-impl DockableWindow for HoleDialog {}
+impl crate::dockable_window::DockableWindow for HoleDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(HoleDialog, "Hole");
 
 impl HoleDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Hole", &self.dock)
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, edit: Option<FeatureId>) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.preview_hidden = false;
-        self.consumed_pick = state.hole_pick.clone();
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.hole_edits.get(&id))
-        {
-            self.presets.clear_selection();
-            self.body = Some(seed.body.clone());
-            self.face = Some(seed.face.clone());
-            self.position = seed.position;
-            self.kind = seed.kind;
-            self.seat = seed.seat;
-            self.diameter = seed.diameter.clone();
-            self.depth = seed.depth.clone();
-            self.seat_diameter = seed.seat_diameter.clone();
-            self.seat_depth = seed.seat_depth.clone();
-            self.seat_angle = seed.seat_angle.clone();
-            self.termination = seed.termination;
-            self.termination_surface = seed.termination_surface.clone();
-            self.drill_point_angled = seed.drill_point_angled;
-            self.drill_point_angle = seed.drill_point_angle.clone();
-            self.direction_flipped = seed.direction_flipped;
-            self.extend_start = seed.extend_start;
-            self.fastener = seed.fastener.clone();
-            self.thread = seed.thread.clone();
-            self.input_geometry_open = false;
-            return;
-        }
-        self.body = None;
-        self.face = state.selected_model_face.clone();
-        self.position = None;
-        self.input_geometry_open = true;
-        if let Some(saved) = self.presets.initial_fields() {
-            self.apply_preset(saved);
-        } else {
-            self.reset_defaults();
-        }
-    }
-
     fn reset_defaults(&mut self) {
-        self.kind = HoleKind::Simple;
-        self.seat = GuiHoleSeatKind::None;
-        self.diameter = "4 mm".into();
-        self.depth = "8 mm".into();
-        self.seat_diameter = "6 mm".into();
-        self.seat_depth = "2 mm".into();
-        self.seat_angle = "90 deg".into();
-        self.termination = GuiHoleTermination::ThroughAll;
         self.termination_surface = None;
-        self.drill_point_angled = false;
-        self.drill_point_angle = "118 deg".into();
-        self.direction_flipped = false;
-        self.extend_start = true;
-        self.fastener = None;
-        self.thread = None;
+        self.apply_preset(HolePresetFields::default());
     }
 
     pub(super) fn apply_clearance_dimensions(&mut self, spec: &HoleFastenerSpec) {
@@ -224,17 +176,6 @@ impl HoleDialog {
         self.extend_start = preset.extend_start;
         self.fastener = preset.fastener;
         self.thread = preset.thread;
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Hole(GuiHoleAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
     }
 
     pub(crate) fn sync_before_docking(
@@ -295,96 +236,6 @@ impl HoleDialog {
         })
     }
 
-    fn consume_picks(&mut self, state: &GuiCommandState, browser_plane: Option<&str>) {
-        if let Some(plane_ref) = browser_plane
-            && self.termination == GuiHoleTermination::ToSurface
-            && let Some(surface) = parse_browser_plane(plane_ref)
-        {
-            self.termination_surface = Some(surface);
-        }
-        if self.editing.is_none() {
-            if let Some(pick) = &state.hole_pick
-                && self.consumed_pick.as_ref() != Some(pick)
-            {
-                self.consumed_pick = Some(pick.clone());
-                self.body = Some(pick.body.clone());
-                self.face = Some(pick.face.clone());
-                self.position = pick.position;
-            } else if self.face.is_none()
-                && let Some(face) = &state.selected_model_face
-            {
-                self.face = Some(face.clone());
-            }
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        area: crate::application::document_creation::workspaces::WorkspaceArea,
-        icons: &GuiRibbonIcons,
-        browser_plane: Option<&str>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.sync_before_docking(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state, browser_plane);
-        let height = ((area.bottom - area.top) - 28.0).clamp(320.0, 620.0);
-        widget_abi::fit_viewport_properties(ui, "Hole", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut enter_commit = false;
-        Self::dockable_window(ui, "Hole", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Hole",
-                "##hole-adv",
-                &mut self.presets.shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let had_popup = self.presets.popup_open;
-            if let Some(chosen) = self.presets.draw(
-                ui,
-                icons,
-                "hole",
-                "New Hole Default",
-                Some(self.current_preset()),
-                "Hole Preset",
-            ) {
-                self.apply_preset(chosen);
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(120.0);
-            ui.child_window("##hole-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    enter_commit = self.draw_body(ui, state);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer(
-                ui,
-                state,
-                enter_commit,
-                had_popup || self.presets.popup_open,
-                actions,
-            );
-        });
-        if !open {
-            self.close(actions);
-        }
-    }
-
     fn draw_body(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
         let mut enter_commit = false;
         let local_error = validate_fields(self);
@@ -423,28 +274,68 @@ impl HoleDialog {
     }
 
     fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Hole(GuiHoleAction::Preview(Box::new(req.clone()))).dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => {
-                    actions.push(GuiShellAction::Hole(GuiHoleAction::Preview(Box::new(req))))
-                }
-                None => actions.push(GuiShellAction::Hole(GuiHoleAction::Clear)),
-            }
-        }
-    }
-
-    fn draw_footer(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        enter_commit: bool,
-        popup_active: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.draw_footer_controls(ui, state, enter_commit, popup_active, actions);
+        let candidate = self.request(state);
+        crate::feature_properties::part_dialog::refresh_part_preview(
+            &mut self.attempted,
+            candidate,
+            state,
+            actions,
+            |req| GuiShellAction::Hole(GuiHoleAction::Preview(Box::new(req))),
+            || GuiShellAction::Hole(GuiHoleAction::Clear),
+        );
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_fastener_dialog_wiring! {
+    dialog: HoleDialog,
+    preset: HolePresetFields,
+    shell_variant: Hole,
+    action: GuiHoleAction,
+    pick_field: hole_pick,
+    title: "Hole",
+    id: "hole",
+    size: (280.0, 620.0, 320.0)
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(HoleDialog, |this, state, edit| {
+    this.reopen_after_commit = false;
+    this.preview_hidden = false;
+    this.consumed_pick = state.hole_pick.clone();
+    if let Some(id) = edit
+        && let Some(seed) = state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.hole_edits.get(&id))
+    {
+        this.presets.clear_selection();
+        this.body = Some(seed.body.clone());
+        this.face = Some(seed.face.clone());
+        this.position = seed.position;
+        this.kind = seed.kind;
+        this.seat = seed.seat;
+        this.diameter = seed.diameter.clone();
+        this.depth = seed.depth.clone();
+        this.seat_diameter = seed.seat_diameter.clone();
+        this.seat_depth = seed.seat_depth.clone();
+        this.seat_angle = seed.seat_angle.clone();
+        this.termination = seed.termination;
+        this.termination_surface = seed.termination_surface.clone();
+        this.drill_point_angled = seed.drill_point_angled;
+        this.drill_point_angle = seed.drill_point_angle.clone();
+        this.direction_flipped = seed.direction_flipped;
+        this.extend_start = seed.extend_start;
+        this.fastener = seed.fastener.clone();
+        this.thread = seed.thread.clone();
+        this.input_geometry_open = false;
+        return;
+    }
+    this.body = None;
+    this.face = state.selected_model_face.clone();
+    this.position = None;
+    this.input_geometry_open = true;
+    if let Some(saved) = this.presets.initial_fields() {
+        this.apply_preset(saved);
+    } else {
+        this.reset_defaults();
+    }
+});

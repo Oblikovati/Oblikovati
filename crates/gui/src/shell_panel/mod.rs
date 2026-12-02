@@ -267,18 +267,7 @@ fn hex_nibble(b: u8) -> Option<u8> {
 }
 
 pub(super) fn parse_positive_mm(text: &str) -> Option<f64> {
-    let trimmed = text.trim().replace(',', ".");
-    let (num_str, factor) = if let Some(s) = trimmed.strip_suffix("mm") {
-        (s.trim(), 1.0)
-    } else if let Some(s) = trimmed.strip_suffix("cm") {
-        (s.trim(), 10.0)
-    } else if let Some(s) = trimmed.strip_suffix("in") {
-        (s.trim(), 25.4)
-    } else {
-        (trimmed.as_str(), 1.0)
-    };
-    let val: f64 = num_str.parse().ok()?;
-    (val.is_finite() && val > 0.0).then_some(val * factor)
+    crate::chamfer_panel::parse_positive_mm(text)
 }
 
 pub(super) fn parse_positive_percent(text: &str) -> Option<f64> {

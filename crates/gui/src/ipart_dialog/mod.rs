@@ -32,16 +32,10 @@ pub(crate) struct IpartDialog {
     options: options::IpartOptionsDraft,
 }
 
-impl DockableWindow for IpartDialog {}
+impl crate::dockable_window::DockableWindow for IpartDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(IpartDialog, IPART_WINDOW_TITLE);
 
 impl IpartDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(IPART_WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState) {
         let Some(document) = state.document else {
             return;

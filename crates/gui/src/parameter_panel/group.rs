@@ -30,14 +30,21 @@ pub(super) struct ParameterGroupEditor {
     name: String,
     request: ParameterEditRequest<GuiParameterGroupEdit>,
 }
-impl DockableWindow for ParameterGroupEditor {}
-impl ParameterGroupEditor {
-    pub(super) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Add to Group", &self.dock_state)
+impl crate::dockable_window::DockableWindow for ParameterGroupEditor {}
+super::request_state::impl_parameter_modal_methods! {
+    ParameterGroupEditor,
+    title: "Add to Group",
+    size: [360., 180.],
+    edit: GuiParameterGroupEdit,
+    action_variant: Group,
+    clear_extra: |this| this.name.clear(),
+    draw_fields: |this, ui| {
+        ui.text("Group name:");
+        ui.input_text("##group-name", &mut this.name).build();
     }
+}
+
+impl ParameterGroupEditor {
     pub(super) fn open(&mut self, document: u64, row: &GuiParameterRow) {
         self.target = Some(GuiParameterTextTarget {
             document,
@@ -45,26 +52,6 @@ impl ParameterGroupEditor {
             field: GuiParameterTextField::Name,
         });
         self.dock_state.set_open(true);
-        self.name.clear();
-        self.request.retire();
-    }
-    pub(super) fn synchronize(&mut self, snapshot: Option<&GuiParameterSnapshot>) {
-        let valid = self.target.is_some_and(|target| {
-            snapshot.is_some_and(|view| {
-                view.document == target.document
-                    && view
-                        .rows
-                        .iter()
-                        .any(|row| row.parameter == target.parameter)
-            })
-        });
-        if !valid {
-            self.close();
-        }
-    }
-    fn close(&mut self) {
-        self.target = None;
-        self.dock_state.set_open(false);
         self.name.clear();
         self.request.retire();
     }
@@ -84,55 +71,6 @@ impl ParameterGroupEditor {
         edit.validate()?;
         self.request.publish(request, edit.clone())?;
         Ok(Some(edit))
-    }
-    pub(super) fn acknowledge(
-        &mut self,
-        edit: &GuiParameterGroupEdit,
-        result: Result<(), String>,
-    ) -> GuiParameterAck {
-        let outcome = self.request.acknowledge(edit, result);
-        if outcome == GuiParameterAck::Applied {
-            self.close();
-        }
-        outcome
-    }
-    pub(super) fn draw(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
-        if self.target.is_none() {
-            return;
-        }
-        let mut open = true;
-        crate::widget_abi::window_size(ui, [360., 180.], Condition::FirstUseEver);
-        Self::dockable_window(ui, "Add to Group", &mut open).build(|| self.draw_body(ui, actions));
-        if !open {
-            self.close();
-        }
-    }
-    fn draw_body(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
-        let Some(target) = self.target else {
-            return;
-        };
-        let _identity =
-            parameter_controls_identity(ui, Some(target.document), Some(target.parameter));
-        let _disabled = ui.begin_disabled(self.request.pending.is_some());
-        ui.text("Group name:");
-        ui.input_text("##group-name", &mut self.name).build();
-        if crate::widget_abi::button(ui, "OK", [0.; 2]) {
-            self.enqueue(actions);
-        }
-        ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [0.; 2]) {
-            self.close();
-        }
-        if let Some(issue) = &self.request.issue {
-            ui.text_wrapped(issue.replace('\0', "\\0"));
-        }
-    }
-    fn enqueue(&mut self, actions: &mut Vec<GuiParameterAction>) {
-        match self.submit() {
-            Ok(Some(edit)) => actions.push(GuiParameterAction::Group(edit)),
-            Ok(None) => {}
-            Err(issue) => self.request.issue = Some(issue),
-        }
     }
 }
 #[cfg(test)]

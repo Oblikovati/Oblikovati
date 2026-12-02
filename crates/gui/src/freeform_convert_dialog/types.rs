@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Convert (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
+use crate::GuiCommandState;
 use oblikovati_model::feature::{FeatureId, work_plane::WorkPlaneReference};
 
 /// Subdivision spacing mode for each direction in Convert to Freeform.
@@ -82,13 +82,7 @@ pub enum GuiFreeformConvertAction {
 impl GuiFreeformConvertAction {
     /// Whether this Convert to Freeform action is enabled in the current authoring context.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && matches!(
-                state.authoring,
-                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
-            )
-            && state.certified_part_feature_available;
+        let ready = crate::feature_properties::freeform::part_or_freeform_feature_ready(state);
         match self {
             Self::Open => ready,
             Self::Clear => true,
@@ -144,6 +138,7 @@ pub(crate) fn parse_deviation_mm(text: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GuiAuthoringContext;
     use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
 
     #[test]

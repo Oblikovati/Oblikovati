@@ -4,12 +4,7 @@ mod catalog;
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
 use oblikovati_model::feature::FeatureId;
 pub use types::{
     GuiFinishAction, GuiFinishEditSeed, GuiFinishPick, GuiFinishPreview, GuiFinishPreviewState,
@@ -79,16 +74,16 @@ impl Default for FinishDialog {
     }
 }
 
-impl DockableWindow for FinishDialog {}
+impl crate::dockable_window::DockableWindow for FinishDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(FinishDialog, "Finish");
+
+crate::feature_properties::part_dialog_macros::impl_part_refresh_preview!(
+    FinishDialog,
+    Finish,
+    GuiFinishAction
+);
 
 impl FinishDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Finish", &self.dock)
-    }
-
     fn apply_preset(&mut self, preset: &catalog::FinishPreset) {
         self.process = preset.process.to_owned();
         self.appearance = preset.appearance.to_owned();
@@ -103,72 +98,6 @@ impl FinishDialog {
         self.finish_type = kind;
         let preset = catalog::default_preset(kind);
         self.apply_preset(preset);
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_hidden = false;
-        self.selection_mode = GuiFinishSelectionMode::Include;
-        self.input_geometry_open = true;
-        self.behavior_open = true;
-        self.advanced_open = true;
-        self.consumed_pick_seq = state.finish_pick.as_ref().map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.finish_edits.get(&id))
-        {
-            self.body = seed.body.clone();
-            self.included_faces = seed.included_faces.clone();
-            self.excluded_faces = seed.excluded_faces.clone();
-            self.finish_type = seed.finish_type;
-            self.process = seed.process.clone();
-            self.appearance = seed.appearance.clone();
-            self.thickness = seed.thickness.clone();
-            self.hardness = seed.hardness.clone();
-            self.depth = seed.depth.clone();
-            self.description = seed.description.clone();
-            self.short_description = seed.short_description.clone();
-            self.comment = seed.comment.clone();
-            self.export_all_parameters = seed.export_all_parameters;
-            self.last_area_mm2 = seed.area_mm2;
-            actions.push(GuiShellAction::Finish(GuiFinishAction::OpenEdit(id)));
-            return;
-        }
-        self.body = None;
-        self.included_faces.clear();
-        self.excluded_faces.clear();
-        self.comment.clear();
-        self.export_all_parameters = false;
-        self.last_area_mm2 = 0.0;
-        self.select_finish_type(GuiFinishType::Appearance);
-        if self.document.is_some() {
-            actions.push(GuiShellAction::Finish(GuiFinishAction::Open));
-        }
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Finish(GuiFinishAction::Clear));
-        }
-        self.editing = None;
-        self.body = None;
-        self.included_faces.clear();
-        self.excluded_faces.clear();
-        self.attempted = None;
-        self.submitted = None;
-        self.last_area_mm2 = 0.0;
     }
 
     pub(crate) fn synchronize(
@@ -254,87 +183,118 @@ impl FinishDialog {
             }
         }
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state);
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FinishDialog,
+    GuiShellAction::Finish(GuiFinishAction::Clear),
+    |this| {
+        this.editing = None;
+        this.body = None;
+        this.included_faces.clear();
+        this.excluded_faces.clear();
+        this.attempted = None;
+        this.submitted = None;
+        this.last_area_mm2 = 0.0;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FinishDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state);
         if let Some(preview) = &state.finish_preview
             && let GuiFinishPreview::Ready { area_mm2 } = preview.result
         {
-            self.last_area_mm2 = area_mm2;
+            this.last_area_mm2 = area_mm2;
         }
-        let height = 580.0_f32.min((area.bottom - area.top) - 24.0).max(320.0);
-        widget_abi::fit_viewport_properties(ui, "Finish", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Finish", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let title = self
-                .editing
-                .and_then(|id| {
-                    state.browser.as_ref().and_then(|b| {
-                        b.features
-                            .iter()
-                            .find(|f| f.id == id)
-                            .map(|f| f.name.as_str())
-                    })
+        let title = this
+            .editing
+            .and_then(|id| {
+                state.browser.as_ref().and_then(|b| {
+                    b.features
+                        .iter()
+                        .find(|f| f.id == id)
+                        .map(|f| f.name.as_str())
                 })
-                .unwrap_or("Finish");
-            let header = draw_properties_header(
-                ui,
-                icons,
-                title,
-                "##finish-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            self.draw_input_geometry(ui, state);
-            ui.separator();
-            self.draw_behavior(ui);
-            ui.separator();
-            self.draw_advanced_properties(ui);
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer(ui, state, actions);
-        });
+            })
+            .unwrap_or("Finish");
+        let (mut presets_shown, mut preview_hidden) = (this.presets_shown, this.preview_hidden);
+        let open = crate::feature_properties::part_dialog::draw_part_properties_window::<FinishDialog>(
+            ui,
+            (area, icons),
+            "Finish",
+            title,
+            "##finish-adv",
+            (280.0, 580.0, 320.0),
+            &mut presets_shown,
+            &mut preview_hidden,
+            |ui| {
+                this.draw_input_geometry(ui, state);
+                ui.separator();
+                this.draw_behavior(ui);
+                ui.separator();
+                this.draw_advanced_properties(ui);
+                this.refresh_preview(state, actions);
+                ui.separator();
+                this.draw_footer(ui, state, actions);
+            },
+        );
+        this.presets_shown = presets_shown;
+        this.preview_hidden = preview_hidden;
         if !open {
-            self.close(actions);
+            this.close(actions);
         }
     }
+);
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Finish(GuiFinishAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::Finish(GuiFinishAction::Preview(
-                    Box::new(req),
-                ))),
-                None => actions.push(GuiShellAction::Finish(GuiFinishAction::Clear)),
-            }
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    FinishDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.preview_hidden = false;
+        this.selection_mode = GuiFinishSelectionMode::Include;
+        this.input_geometry_open = true;
+        this.behavior_open = true;
+        this.advanced_open = true;
+        this.consumed_pick_seq = state.finish_pick.as_ref().map_or(0, |p| p.sequence);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.finish_edits.get(&id))
+        {
+            this.body = seed.body.clone();
+            this.included_faces = seed.included_faces.clone();
+            this.excluded_faces = seed.excluded_faces.clone();
+            this.finish_type = seed.finish_type;
+            this.process = seed.process.clone();
+            this.appearance = seed.appearance.clone();
+            this.thickness = seed.thickness.clone();
+            this.hardness = seed.hardness.clone();
+            this.depth = seed.depth.clone();
+            this.description = seed.description.clone();
+            this.short_description = seed.short_description.clone();
+            this.comment = seed.comment.clone();
+            this.export_all_parameters = seed.export_all_parameters;
+            this.last_area_mm2 = seed.area_mm2;
+            actions.push(GuiShellAction::Finish(GuiFinishAction::OpenEdit(id)));
+            return;
+        }
+        this.body = None;
+        this.included_faces.clear();
+        this.excluded_faces.clear();
+        this.comment.clear();
+        this.export_all_parameters = false;
+        this.last_area_mm2 = 0.0;
+        this.select_finish_type(GuiFinishType::Appearance);
+        if this.document.is_some() {
+            actions.push(GuiShellAction::Finish(GuiFinishAction::Open));
         }
     }
-}
+);
 
 #[cfg(test)]
 mod tests {

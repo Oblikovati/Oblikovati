@@ -6,12 +6,8 @@ pub mod types;
 
 use self::footer::{format_degrees, format_mm, parse_number_prefix};
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::{SessionPresets, draw_properties_header};
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
+use crate::feature_properties::SessionPresets;
+use crate::{GuiCommandState, GuiShellAction};
 use oblikovati_model::feature::FeatureId;
 pub use types::{
     GuiCircularPatternAction, GuiCircularPatternAxisRef, GuiCircularPatternComputeMethod,
@@ -26,7 +22,7 @@ pub(super) const PANEL_WINDOW_TITLE: &str = "Circular Pattern";
 pub(super) const EDIT_FAILURE_TITLE: &str = "Edit circular pattern failed";
 
 #[derive(Clone, Debug, PartialEq)]
-struct CircularPresetFields {
+pub(crate) struct CircularPresetFields {
     spacing: GuiCircularPatternSpacing,
     orientation: GuiCircularPatternOrientation,
     compute_method: GuiCircularPatternComputeMethod,
@@ -118,65 +114,13 @@ impl Default for CircularPatternDialog {
     }
 }
 
-impl DockableWindow for CircularPatternDialog {}
+impl crate::dockable_window::DockableWindow for CircularPatternDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    CircularPatternDialog,
+    PANEL_WINDOW_TITLE
+);
 
 impl CircularPatternDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PANEL_WINDOW_TITLE, &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.preview_hidden = false;
-        self.enter_submitted = false;
-        self.consumed_pick = state.circular_pattern_pick.clone();
-        self.edit_failure = None;
-        self.edit_failure_open = false;
-
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.circular_pattern_edits.get(&id))
-        {
-            self.presets.clear_selection();
-            self.hydrate_from_seed(seed);
-            self.pick_target = GuiCircularPatternPickTarget::Features;
-            actions.push(GuiShellAction::CircularPattern(
-                GuiCircularPatternAction::OpenEdit(id),
-            ));
-            actions.push(GuiShellAction::CircularPattern(
-                GuiCircularPatternAction::SetPickTarget(self.pick_target),
-            ));
-            return;
-        }
-
-        self.reset_new_draft();
-        if let Some(saved) = self.presets.initial_fields() {
-            self.apply_preset(saved);
-        }
-        self.pick_target = GuiCircularPatternPickTarget::Features;
-        actions.push(GuiShellAction::CircularPattern(
-            GuiCircularPatternAction::Open,
-        ));
-        actions.push(GuiShellAction::CircularPattern(
-            GuiCircularPatternAction::SetPickTarget(self.pick_target),
-        ));
-    }
-
     fn hydrate_from_seed(&mut self, seed: &GuiCircularPatternEditSeed) {
         self.sources = seed.sources.clone();
         self.count_text = seed.count.to_string();
@@ -258,45 +202,6 @@ impl CircularPatternDialog {
         self.compute_method = preset.compute_method;
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::CircularPattern(
-                GuiCircularPatternAction::Clear,
-            ));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.edit_failure = None;
-        self.edit_failure_open = false;
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.presets.record_accepted(self.current_preset());
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None, actions);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     pub(super) fn parsed_count(&self) -> Option<u32> {
         self.count_text
             .trim()
@@ -366,97 +271,78 @@ impl CircularPatternDialog {
             preview_hidden: self.preview_hidden,
         })
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state);
-        self.enter_submitted = false;
-        let height = ((area.bottom - area.top) - 16.0).clamp(420.0, 660.0);
-        widget_abi::fit_viewport_properties(ui, PANEL_WINDOW_TITLE, area, [324.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, PANEL_WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                PANEL_WINDOW_TITLE,
-                "##circular-adv",
-                &mut self.presets.shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let had_popup = self.presets.popup_open;
-            if let Some(chosen) = self.presets.draw(
-                ui,
-                icons,
-                "circular-pattern",
-                "New Circular Pattern Default",
-                Some(self.current_preset()),
-                "Circular Pattern Preset",
-            ) {
-                self.apply_preset(chosen);
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(180.0);
-            ui.child_window("##circular-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    self.draw_body_controls(ui, state, actions);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(
-                ui,
-                state,
-                had_popup || self.presets.popup_open || self.edit_failure.is_some(),
-                actions,
-            );
-        });
-        if self.draw_edit_failure_modal(ui, state) {
-            self.close(actions);
-            return;
-        }
-        if !open {
-            self.close(actions);
-        }
+crate::feature_properties::part_dialog_macros::impl_part_dialog_sync_and_preview! {
+    CircularPatternDialog,
+    sync_fn: synchronize,
+    shell_variant: CircularPattern,
+    action: GuiCircularPatternAction,
+    reopen_with_actions: |this: &mut CircularPatternDialog, state, actions| {
+        this.open(state, None, actions);
     }
+}
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::CircularPattern(GuiCircularPatternAction::Preview(Box::new(
-                req.clone(),
-            )))
-            .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => {
-                    actions.push(GuiShellAction::CircularPattern(
-                        GuiCircularPatternAction::Preview(Box::new(req)),
-                    ));
-                }
-                None => actions.push(GuiShellAction::CircularPattern(
-                    GuiCircularPatternAction::Clear,
-                )),
-            }
+crate::feature_properties::part_dialog_macros::impl_part_edit_preset_wiring! {
+    dialog: CircularPatternDialog,
+    preset: CircularPresetFields,
+    shell_variant: CircularPattern,
+    action: GuiCircularPatternAction,
+    error: (edit_failure, edit_failure_open),
+    apply_preset: |this, preset, _actions| this.apply_preset(preset),
+    draw_body: |this, ui, state, actions| this.draw_body_controls(ui, state, actions),
+    panel: {
+        sync: synchronize,
+        id: "circular-pattern",
+        size: (324.0, 660.0, 420.0),
+        min_body_h: 180.0,
+        modal: |this, ui, state| this.draw_edit_failure_modal(ui, state),
+        pre: |this, state, _actions| {
+            this.consume_picks(state);
+            this.enter_submitted = false;
         }
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    CircularPatternDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.reopen_after_commit = false;
+        this.preview_hidden = false;
+        this.enter_submitted = false;
+        this.consumed_pick = state.circular_pattern_pick.clone();
+        this.edit_failure = None;
+        this.edit_failure_open = false;
+
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.circular_pattern_edits.get(&id))
+        {
+            this.presets.clear_selection();
+            this.hydrate_from_seed(seed);
+            this.pick_target = GuiCircularPatternPickTarget::Features;
+            actions.push(GuiShellAction::CircularPattern(
+                GuiCircularPatternAction::OpenEdit(id),
+            ));
+            actions.push(GuiShellAction::CircularPattern(
+                GuiCircularPatternAction::SetPickTarget(this.pick_target),
+            ));
+            return;
+        }
+
+        this.reset_new_draft();
+        if let Some(saved) = this.presets.initial_fields() {
+            this.apply_preset(saved);
+        }
+        this.pick_target = GuiCircularPatternPickTarget::Features;
+        actions.push(GuiShellAction::CircularPattern(
+            GuiCircularPatternAction::Open,
+        ));
+        actions.push(GuiShellAction::CircularPattern(
+            GuiCircularPatternAction::SetPickTarget(this.pick_target),
+        ));
+    }
+);

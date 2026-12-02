@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, option, pick, request, and preview types for Freeform Insert Edge (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
+use crate::GuiCommandState;
 
 /// Side option for inserting an offset edge loop relative to the selected edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -103,11 +103,8 @@ pub enum GuiFreeformInsertEdgeAction {
 impl GuiFreeformInsertEdgeAction {
     /// Whether this Freeform Insert Edge action is enabled in the current authoring context.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && state.authoring == GuiAuthoringContext::Freeform
-            && state.active_freeform_feature.is_some()
-            && state.certified_part_feature_available;
+        let ready =
+            crate::feature_properties::freeform_macros::freeform_active_feature_ready(state);
         match self {
             Self::Open => ready,
             Self::Clear => true,
@@ -141,6 +138,7 @@ impl GuiFreeformInsertEdgeAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GuiAuthoringContext;
     use oblikovati_model::feature::FeatureId;
 
     fn freeform_state() -> GuiCommandState {

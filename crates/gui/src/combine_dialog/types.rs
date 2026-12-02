@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Combine Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::{FeatureId, combine::CombineOperation};
 
 /// Active solid selector in the Combine Properties panel.
@@ -68,35 +67,11 @@ pub enum GuiCombineAction {
     Commit(Box<GuiCombineRequest>),
 }
 
-impl GuiCombineAction {
-    /// Whether this Combine action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.combine_edits.contains_key(feature))
-            }
-            Self::Clear | Self::SetPickMode(_) => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.fillet_available
-                    && state.document == Some(request.document)
-                    && state.combine_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **request && preview.result == GuiCombinePreview::Ready
-                    })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled_commit_gated! {
+    GuiCombineAction,
+    edits_field: combine_edits,
+    preview_field: combine_preview,
+    ready_pat: GuiCombinePreview::Ready,
+    avail_field: fillet_available,
+    passthrough: [Self::SetPickMode(_)]
 }

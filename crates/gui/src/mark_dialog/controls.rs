@@ -187,56 +187,23 @@ impl MarkDialog {
             Some(GuiMarkPreview::Failed(message)) if has_geometry => Some(message.clone()),
             _ => None,
         };
-        let can_ok = can_commit || failed_message.is_some();
-        if crate::theme::property_accept(ui, can_ok) {
-            if let Some(message) = failed_message {
-                self.modals.show_edit_failed(message);
-                return;
-            }
-            if let Some(current) = req.clone() {
-                self.submitted = Some(current.clone());
-                self.reopen_after_commit = false;
-                actions.push(GuiShellAction::Mark(GuiMarkAction::Commit(Box::new(
-                    current,
-                ))));
-            }
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        if crate::theme::property_cancel(ui)
-            || (!popup_active
-                && !self.modals.any_active()
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
-        {
+        let escape_blocked = popup_active || self.modals.any_active();
+        if crate::feature_properties::feature_controls::handle_commit_footer(
+            ui,
+            can_commit.then_some(req).flatten(),
+            failed_message,
+            &mut self.submitted,
+            &mut self.reopen_after_commit,
+            |msg| self.modals.show_edit_failed(msg),
+            (false, escape_blocked, "+##mark-apply"),
+            actions,
+            |current| GuiShellAction::Mark(GuiMarkAction::Commit(Box::new(current))),
+        ) {
             self.close(actions);
-            return;
-        }
-        let plus_w = 28.0;
-        let right = ui.window_content_region_max()[0] - plus_w;
-        if right > ui.cursor_pos()[0] + 6.0 {
-            ui.same_line_with_spacing(0.0, 0.0);
-            ui.set_cursor_pos([right, ui.cursor_pos()[1]]);
-        } else {
-            ui.same_line_with_spacing(0.0, 6.0);
-        }
-        let _disabled = ui.begin_disabled(!can_commit);
-        if widget_abi::button(ui, "+##mark-apply", [plus_w, 0.0])
-            && let Some(current) = req
-        {
-            self.submitted = Some(current.clone());
-            self.reopen_after_commit = true;
-            actions.push(GuiShellAction::Mark(GuiMarkAction::Commit(Box::new(
-                current,
-            ))));
         }
     }
 }
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = selected.then(|| {
-        widget_abi::push_style_color(ui, imgui::StyleColor::Button, [0.26, 0.36, 0.68, 1.0])
-    });
-    let clicked = widget_abi::button(ui, label, size);
-    drop(color);
-    clicked
+    crate::feature_properties::feature_controls::toggle_button(ui, label, selected, false, size)
 }

@@ -186,8 +186,44 @@ pub(super) fn draw_set_placed_menu(
     }
     let _ = ui.menu_item("Edit");
     let _ = ui.menu_item("Text");
+    draw_arrange_and_edit_style(ui, drawing, doc_id, ord, &members, style_editor, actions);
+}
+
+pub(super) fn draw_hide_origin_indicator_item(
+    ui: &Ui,
+    tool: &mut OrdinateDimensionTool,
+    doc_id: u64,
+    origin_name: &str,
+    origin_hidden: bool,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if ui
+        .menu_item_config("Hide Origin Indicator")
+        .selected(origin_hidden)
+        .build()
+    {
+        actions.push(GuiShellAction::DrawingDimension(
+            GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
+                drawing: doc_id,
+                origin_name: origin_name.to_owned(),
+                visible: origin_hidden,
+            },
+        ));
+        tool.mark_redraw();
+    }
+}
+
+pub(super) fn draw_arrange_and_edit_style(
+    ui: &Ui,
+    drawing: &DrawingDocument,
+    doc_id: u64,
+    ord: &DrawingOrdinateDimension,
+    group: &[DrawingOrdinateDimension],
+    style_editor: &mut DimensionStyleEditorDialog,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if ui.menu_item("Arrange Dimensions") {
-        let arranged = arrange_ordinate_dimensions(&members);
+        let arranged = arrange_ordinate_dimensions(group);
         if !arranged.is_empty() {
             actions.push(GuiShellAction::DrawingDimension(
                 GuiDrawingDimensionAction::UpdateOrdinateBatch {
@@ -218,70 +254,54 @@ fn draw_placed_options_submenu(
     let Some(_menu) = ui.begin_menu("Options") else {
         return;
     };
-    if ui
-        .menu_item_config("Align Members")
-        .selected(opts.align_members)
-        .build()
-    {
-        let mut next = opts;
-        next.align_members = !next.align_members;
-        emit_set_options(doc_id, "Align Members", members, next, actions);
-        tool.mark_redraw();
-    }
-    if ui
-        .menu_item_config("Allow Broken Leaders")
-        .selected(opts.allow_broken_leaders)
-        .build()
-    {
-        let mut next = opts;
-        next.allow_broken_leaders = !next.allow_broken_leaders;
-        emit_set_options(doc_id, "Allow Broken Leaders", members, next, actions);
-        tool.mark_redraw();
-    }
-    if ui
-        .menu_item_config("Positive Both Directions")
-        .selected(opts.positive_both_directions)
-        .build()
-    {
-        let mut next = opts;
-        next.positive_both_directions = !next.positive_both_directions;
-        emit_set_options(doc_id, "Positive Both Directions", members, next, actions);
-        tool.mark_redraw();
-    }
-    if ui
-        .menu_item_config("Show Direction")
-        .selected(opts.show_direction)
-        .build()
-    {
-        let mut next = opts;
-        next.show_direction = !next.show_direction;
-        emit_set_options(doc_id, "Show Direction", members, next, actions);
-        tool.mark_redraw();
-    }
-    if ui
-        .menu_item_config("Use Origin Indicator")
-        .selected(opts.use_origin_indicator)
-        .build()
-    {
-        let mut next = opts;
-        next.use_origin_indicator = !next.use_origin_indicator;
-        emit_set_options(doc_id, "Use Origin Indicator", members, next, actions);
-        tool.mark_redraw();
-    }
-    if ui
-        .menu_item_config("Hide Origin Indicator")
-        .selected(origin_hidden)
-        .build()
-    {
-        actions.push(GuiShellAction::DrawingDimension(
-            GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
-                drawing: doc_id,
-                origin_name: ord.origin_name.clone(),
-                visible: origin_hidden,
-            },
-        ));
-        tool.mark_redraw();
-    }
+    let toggle_opt = |label: &str,
+                      selected: bool,
+                      mutator: fn(&mut DrawingOrdinateSetOptions),
+                      tool: &mut OrdinateDimensionTool,
+                      actions: &mut Vec<GuiShellAction>| {
+        if ui.menu_item_config(label).selected(selected).build() {
+            let mut next = opts;
+            mutator(&mut next);
+            emit_set_options(doc_id, label, members, next, actions);
+            tool.mark_redraw();
+        }
+    };
+    toggle_opt(
+        "Align Members",
+        opts.align_members,
+        |o| o.align_members = !o.align_members,
+        tool,
+        actions,
+    );
+    toggle_opt(
+        "Allow Broken Leaders",
+        opts.allow_broken_leaders,
+        |o| o.allow_broken_leaders = !o.allow_broken_leaders,
+        tool,
+        actions,
+    );
+    toggle_opt(
+        "Positive Both Directions",
+        opts.positive_both_directions,
+        |o| o.positive_both_directions = !o.positive_both_directions,
+        tool,
+        actions,
+    );
+    toggle_opt(
+        "Show Direction",
+        opts.show_direction,
+        |o| o.show_direction = !o.show_direction,
+        tool,
+        actions,
+    );
+    toggle_opt(
+        "Use Origin Indicator",
+        opts.use_origin_indicator,
+        |o| o.use_origin_indicator = !o.use_origin_indicator,
+        tool,
+        actions,
+    );
+    draw_hide_origin_indicator_item(ui, tool, doc_id, &ord.origin_name, origin_hidden, actions);
 }
 
 fn emit_set_options(

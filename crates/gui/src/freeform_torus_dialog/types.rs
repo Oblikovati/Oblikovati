@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Torus (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformBoxPickTarget, GuiOriginPlaneKind};
+use crate::{GuiFreeformBoxPickTarget, GuiOriginPlaneKind};
 use oblikovati_model::feature::{
     FeatureId,
     freeform::{MAX_TORUS_FACES, MIN_TORUS_FACES},
@@ -60,42 +60,14 @@ pub enum GuiFreeformTorusAction {
     Clear,
 }
 
-impl GuiFreeformTorusAction {
-    /// Whether this Freeform Torus action is enabled in the current authoring context.
-    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && matches!(
-                state.authoring,
-                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
-            )
-            && state.certified_part_feature_available;
-        match self {
-            Self::Open | Self::SetPickTarget(_) | Self::PickOriginPlane(_) => ready,
-            Self::Clear => true,
-            Self::Preview(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && req.radius_cm.is_finite()
-                    && req.ring_cm.is_finite()
-                    && req.ring_cm > 1.0e-5
-                    && req.radius_cm > req.ring_cm + 1.0e-5
-                    && (MIN_TORUS_FACES..=MAX_TORUS_FACES).contains(&req.radius_faces)
-                    && (MIN_TORUS_FACES..=MAX_TORUS_FACES).contains(&req.ring_faces)
-            }
-            Self::Commit(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && state
-                        .freeform_torus_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **req
-                                && matches!(preview.result, GuiFreeformTorusPreview::Ready)
-                        })
-            }
-        }
-    }
+crate::feature_properties::freeform_macros::impl_freeform_primitive_action_enabled! {
+    GuiFreeformTorusAction,
+    preview_field: freeform_torus_preview,
+    preview_ty: GuiFreeformTorusPreview,
+    valid_req: |req| req.radius_cm.is_finite()
+        && req.ring_cm.is_finite()
+        && req.ring_cm > 1.0e-5
+        && req.radius_cm > req.ring_cm + 1.0e-5
+        && (MIN_TORUS_FACES..=MAX_TORUS_FACES).contains(&req.radius_faces)
+        && (MIN_TORUS_FACES..=MAX_TORUS_FACES).contains(&req.ring_faces)
 }

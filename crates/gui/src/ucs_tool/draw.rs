@@ -88,7 +88,7 @@ fn draw_single_triad(ui: &Ui, scale: [f32; 2], triad: &GuiUcsTriad) {
     }
 }
 
-fn draw_axis(
+pub(crate) fn draw_axis(
     list: &imgui::DrawListMut<'_>,
     origin: [f32; 2],
     tip: [f32; 2],

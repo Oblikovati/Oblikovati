@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, filter, request, pick, preview, and annotation types for Freeform Add Distance (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
+use crate::{GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::feature::work_plane::WorkPlaneReference;
 
 /// Active picking target inside the Freeform Add Distance dialog.
@@ -100,11 +100,8 @@ pub enum GuiFreeformAddDistanceAction {
 impl GuiFreeformAddDistanceAction {
     /// Whether this Freeform Add Distance action is enabled in the current authoring context.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && state.authoring == GuiAuthoringContext::Freeform
-            && state.active_freeform_feature.is_some()
-            && state.certified_part_feature_available;
+        let ready =
+            crate::feature_properties::freeform_macros::freeform_active_feature_ready(state);
         match self {
             Self::Open | Self::SetPickTarget(_) | Self::SetFilter(_) | Self::PickOriginPlane(_) => {
                 ready

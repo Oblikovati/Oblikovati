@@ -10,8 +10,6 @@ const Z_COLOR: [f32; 4] = [0.25, 0.56, 0.96, 1.0];
 const ACTIVE_RING: [f32; 4] = [1.0, 0.88, 0.25, 1.0];
 const ORIGIN_FILL: [f32; 4] = [0.98, 0.96, 0.85, 1.0];
 const ORIGIN_STROKE: [f32; 4] = [0.12, 0.14, 0.18, 1.0];
-const AXIS_THICKNESS: f32 = 2.5;
-const ACTIVE_THICKNESS: f32 = 3.5;
 const ORIGIN_HIT_RADIUS: f32 = 14.0;
 const AXIS_HIT_RADIUS: f32 = 12.0;
 
@@ -254,45 +252,4 @@ fn point_segment_distance(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     (p[0] - proj_x).hypot(p[1] - proj_y)
 }
 
-fn draw_axis(
-    list: &imgui::DrawListMut<'_>,
-    origin: [f32; 2],
-    tip: [f32; 2],
-    color: [f32; 4],
-    label: &str,
-    active_handle: bool,
-) {
-    let thickness = if active_handle {
-        ACTIVE_THICKNESS
-    } else {
-        AXIS_THICKNESS
-    };
-    list.add_line(origin, tip, color)
-        .thickness(thickness)
-        .build();
-
-    let dx = tip[0] - origin[0];
-    let dy = tip[1] - origin[1];
-    let len = dx.hypot(dy);
-    if len > 6.0 {
-        let ux = dx / len;
-        let uy = dy / len;
-        let px = -uy;
-        let py = ux;
-        let head = 9.0;
-        let wing = 4.5;
-        let base = [tip[0] - ux * head, tip[1] - uy * head];
-        let left = [base[0] + px * wing, base[1] + py * wing];
-        let right = [base[0] - px * wing, base[1] - py * wing];
-        list.add_triangle(tip, left, right, color)
-            .filled(true)
-            .build();
-        let label_pos = [tip[0] + ux * 8.0 - 4.0, tip[1] + uy * 8.0 - 6.0];
-        list.add_text(label_pos, color, label);
-    }
-    if active_handle {
-        list.add_circle(tip, 8.0, ACTIVE_RING)
-            .thickness(2.0)
-            .build();
-    }
-}
+use crate::ucs_tool::draw::draw_axis;

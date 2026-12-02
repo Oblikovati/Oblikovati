@@ -53,23 +53,14 @@ pub struct GuiSelectionFilter {
 pub(crate) struct SelectionFilterPanel {
     open: crate::dockable_lifecycle::DockableState,
 }
-impl DockableWindow for SelectionFilterPanel {}
+impl crate::dockable_window::DockableWindow for SelectionFilterPanel {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    SelectionFilterPanel,
+    "Selection Filter",
+    open_field: open
+);
+
 impl SelectionFilterPanel {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Selection Filter", &self.open)
-    }
-    pub(crate) fn set_open(&mut self, open: bool) {
-        self.open.set_open(open);
-    }
-    pub(crate) fn is_open(&self) -> bool {
-        self.open.is_open()
-    }
-    pub(crate) fn open(&mut self) {
-        self.open.set_open(true);
-    }
     pub(crate) fn draw(
         &mut self,
         ui: &Ui,

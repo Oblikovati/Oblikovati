@@ -18,14 +18,13 @@ pub(crate) struct MetadataEditor {
     value: String,
     kind: usize,
 }
-impl DockableWindow for MetadataEditor {}
+impl crate::dockable_window::DockableWindow for MetadataEditor {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    @reg MetadataEditor,
+    "iProperties",
+    dock_state
+);
 impl MetadataEditor {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("iProperties", &self.dock_state)
-    }
     fn set_document(&mut self, document: Option<u64>) {
         self.document = document;
         self.dock_state.set_open(document.is_some());

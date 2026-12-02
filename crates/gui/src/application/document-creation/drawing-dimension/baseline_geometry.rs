@@ -46,82 +46,59 @@ pub(crate) fn compute_baseline_dimensions(
         && click_mm[0] >= min_x - 10.0
         && click_mm[0] <= max_x + 10.0;
 
-    if horizontal {
-        let x_base = baseline_anchor_mm[0];
-        let direction = if click_mm[1] >= max_y { 1.0 } else { -1.0 };
-        let mut targets = collect_horizontal_targets(edges, x_base);
-        if targets.is_empty() {
-            return None;
-        }
-        targets.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let dims: Vec<DrawingDimensionDefinition> = targets
-            .into_iter()
-            .enumerate()
-            .map(|(idx, (target_pt, delta_x))| {
-                let y_pos = click_mm[1] + direction * spacing_mm * idx as f64;
-                let text_pos = [0.5 * (x_base + target_pt[0]), y_pos];
-                DrawingDimensionDefinition::new(
-                    format!("BaselinePreview{}", idx + 1),
-                    &first.view_name,
-                    DrawingDimensionKind::LinearHorizontal,
-                    baseline_anchor_mm,
-                    target_pt,
-                    text_pos,
-                    delta_x / scale,
-                )
-            })
-            .collect();
-        let state = BaselinePlacementState {
-            view_name: first.view_name.clone(),
-            view_scale: scale,
-            kind: DrawingDimensionKind::LinearHorizontal,
-            baseline_anchor_mm,
-            placement_coord_mm: click_mm[1],
-            direction,
-            spacing_mm,
-            placed_count: dims.len(),
-            baseline_set_id: None,
-        };
-        return Some((state, dims));
-    }
-
-    let y_base = baseline_anchor_mm[1];
-    let direction = if click_mm[0] >= max_x - 1.0 {
-        1.0
+    let (axis, kind, direction, placement_coord_mm) = if horizontal {
+        (
+            0usize,
+            DrawingDimensionKind::LinearHorizontal,
+            if click_mm[1] >= max_y { 1.0 } else { -1.0 },
+            click_mm[1],
+        )
     } else {
-        -1.0
+        (
+            1usize,
+            DrawingDimensionKind::LinearVertical,
+            if click_mm[0] >= max_x - 1.0 {
+                1.0
+            } else {
+                -1.0
+            },
+            click_mm[0],
+        )
     };
-
-    let mut targets = collect_vertical_targets(edges, y_base);
+    let base = baseline_anchor_mm[axis];
+    let mut targets = collect_axis_targets(edges, base, axis);
     if targets.is_empty() {
         return None;
     }
     targets.sort_by(|a, b| a.1.total_cmp(&b.1));
-
     let dims: Vec<DrawingDimensionDefinition> = targets
         .into_iter()
         .enumerate()
-        .map(|(idx, (target_pt, delta_y))| {
-            let x_pos = click_mm[0] + direction * spacing_mm * idx as f64;
-            let text_pos = [x_pos, 0.5 * (y_base + target_pt[1])];
+        .map(|(idx, (target_pt, delta))| {
+            let offset = placement_coord_mm + direction * spacing_mm * idx as f64;
+            let mid = 0.5 * (base + target_pt[axis]);
+            let text_pos = if axis == 0 {
+                [mid, offset]
+            } else {
+                [offset, mid]
+            };
             DrawingDimensionDefinition::new(
                 format!("BaselinePreview{}", idx + 1),
                 &first.view_name,
-                DrawingDimensionKind::LinearVertical,
+                kind,
                 baseline_anchor_mm,
                 target_pt,
                 text_pos,
-                delta_y / scale,
+                delta / scale,
             )
         })
         .collect();
-
     let state = BaselinePlacementState {
         view_name: first.view_name.clone(),
         view_scale: scale,
-        kind: DrawingDimensionKind::LinearVertical,
+        kind,
         baseline_anchor_mm,
-        placement_coord_mm: click_mm[0],
+        placement_coord_mm,
         direction,
         spacing_mm,
         placed_count: dims.len(),
@@ -203,88 +180,60 @@ fn datum_anchor_for_edge(edge: &PickedDrawingEdge) -> [f64; 2] {
     }
 }
 
-fn collect_horizontal_targets(edges: &[PickedDrawingEdge], x_base: f64) -> Vec<([f64; 2], f64)> {
+fn collect_axis_targets(
+    edges: &[PickedDrawingEdge],
+    base: f64,
+    axis: usize,
+) -> Vec<([f64; 2], f64)> {
     let mut targets = Vec::new();
     for edge in edges {
-        if let Some(pt) = primary_horizontal_target(edge, x_base) {
-            let delta = (pt[0] - x_base).abs();
+        if let Some(pt) = primary_axis_target(edge, base, axis) {
+            let delta = (pt[axis] - base).abs();
             if delta > 1e-2 {
                 targets.push((pt, delta));
             }
         }
     }
     targets
+}
+
+fn primary_axis_target(edge: &PickedDrawingEdge, base: f64, axis: usize) -> Option<[f64; 2]> {
+    match edge.geometry {
+        PickedEdgeGeometry::Straight {
+            start_mm, end_mm, ..
+        } => {
+            let d_start = (start_mm[axis] - base).abs();
+            let d_end = (end_mm[axis] - base).abs();
+            if d_start >= d_end && d_start > 1e-2 {
+                Some(start_mm)
+            } else if d_end > 1e-2 {
+                Some(end_mm)
+            } else {
+                None
+            }
+        }
+        PickedEdgeGeometry::Circular {
+            center_mm,
+            radius_mm,
+            ..
+        } => {
+            if (center_mm[axis] - base).abs() > 1e-2 {
+                Some(center_mm)
+            } else {
+                let mut pt = center_mm;
+                pt[axis] += radius_mm;
+                Some(pt)
+            }
+        }
+    }
 }
 
 pub(crate) fn primary_horizontal_target(edge: &PickedDrawingEdge, x_base: f64) -> Option<[f64; 2]> {
-    match edge.geometry {
-        PickedEdgeGeometry::Straight {
-            start_mm, end_mm, ..
-        } => {
-            let d_start = (start_mm[0] - x_base).abs();
-            let d_end = (end_mm[0] - x_base).abs();
-            if d_start >= d_end && d_start > 1e-2 {
-                Some(start_mm)
-            } else if d_end > 1e-2 {
-                Some(end_mm)
-            } else {
-                None
-            }
-        }
-        PickedEdgeGeometry::Circular {
-            center_mm,
-            radius_mm,
-            ..
-        } => {
-            if (center_mm[0] - x_base).abs() > 1e-2 {
-                Some(center_mm)
-            } else {
-                Some([center_mm[0] + radius_mm, center_mm[1]])
-            }
-        }
-    }
-}
-
-fn collect_vertical_targets(edges: &[PickedDrawingEdge], y_base: f64) -> Vec<([f64; 2], f64)> {
-    let mut targets = Vec::new();
-    for edge in edges {
-        if let Some(pt) = primary_vertical_target(edge, y_base) {
-            let delta = (pt[1] - y_base).abs();
-            if delta > 1e-2 {
-                targets.push((pt, delta));
-            }
-        }
-    }
-    targets
+    primary_axis_target(edge, x_base, 0)
 }
 
 pub(crate) fn primary_vertical_target(edge: &PickedDrawingEdge, y_base: f64) -> Option<[f64; 2]> {
-    match edge.geometry {
-        PickedEdgeGeometry::Straight {
-            start_mm, end_mm, ..
-        } => {
-            let d_start = (start_mm[1] - y_base).abs();
-            let d_end = (end_mm[1] - y_base).abs();
-            if d_start >= d_end && d_start > 1e-2 {
-                Some(start_mm)
-            } else if d_end > 1e-2 {
-                Some(end_mm)
-            } else {
-                None
-            }
-        }
-        PickedEdgeGeometry::Circular {
-            center_mm,
-            radius_mm,
-            ..
-        } => {
-            if (center_mm[1] - y_base).abs() > 1e-2 {
-                Some(center_mm)
-            } else {
-                Some([center_mm[0], center_mm[1] + radius_mm])
-            }
-        }
-    }
+    primary_axis_target(edge, y_base, 1)
 }
 
 #[cfg(test)]

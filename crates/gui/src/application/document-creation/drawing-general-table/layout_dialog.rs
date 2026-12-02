@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Table Layout dialog for title, text styles, heading band, direction, and wrapping.
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 use oblikovati_model::drawing::{
@@ -140,28 +140,13 @@ impl Default for GeneralTableLayoutDialog {
     }
 }
 
-impl DockableWindow for GeneralTableLayoutDialog {}
+impl crate::dockable_window::DockableWindow for GeneralTableLayoutDialog {}
+super::impl_table_subdialog!(GeneralTableLayoutDialog, TABLE_LAYOUT_WINDOW);
 
 impl GeneralTableLayoutDialog {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(TABLE_LAYOUT_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(&mut self, table: &DrawingGeneralTableDefinition) {
         self.draft = TableLayoutDraft::from_table(table);
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui) -> Option<TableLayoutOutcome> {

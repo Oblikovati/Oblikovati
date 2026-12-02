@@ -89,14 +89,13 @@ pub(crate) struct FeatureProperties {
     document: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
 }
-impl DockableWindow for FeatureProperties {}
+impl crate::dockable_window::DockableWindow for FeatureProperties {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    @reg FeatureProperties,
+    TITLE,
+    dock_state
+);
 impl FeatureProperties {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(TITLE, &self.dock_state)
-    }
     /// Open on a feature as it stands; example: from its row's Properties.
     pub(crate) fn request(&mut self, feature: &GuiBrowserFeature) {
         self.editing = Some(Editing::of(feature));

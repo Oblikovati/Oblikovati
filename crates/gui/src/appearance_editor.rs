@@ -154,11 +154,8 @@ impl AppearanceEditor {
     }
 
     pub(crate) fn sync_docking(&self, state: &GuiCommandState, home_in_front: bool) {
-        let visible = !home_in_front
-            && self.target.as_ref().is_some_and(|(document, _)| {
-                state.document == Some(*document)
-                    && state.authoring == crate::GuiAuthoringContext::Part
-            });
+        let visible =
+            crate::material_editor::part_asset_dock_visible(&self.target, state, home_in_front);
         self.dock.set_open(visible);
         self.texture_window.set_open(visible && self.texture_open);
     }
@@ -219,9 +216,9 @@ impl AppearanceEditor {
         selected: &mut Option<String>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some((document, id)) = self.target.clone().filter(|(document, _)| {
-            state.document == Some(*document) && state.authoring == crate::GuiAuthoringContext::Part
-        }) else {
+        let Some((document, id)) =
+            crate::material_editor::active_part_asset_target(&self.target, state)
+        else {
             return;
         };
         let Some(browser) = state.browser.as_ref() else {
@@ -460,24 +457,11 @@ fn editor_buttons(ui: &Ui, editable: bool) -> EditorExit {
 }
 
 fn confirm_exit(ui: &Ui, editable: bool) -> EditorExit {
-    ui.open_popup("Save Edits");
-    let Some(_dialog) = ui.begin_modal_popup("Save Edits") else {
-        return EditorExit::KeepOpen;
-    };
-    ui.text("Save changes to this appearance?");
-    let disabled = ui.begin_disabled(!editable);
-    let yes = ui.button("Yes");
-    drop(disabled);
-    ui.same_line();
-    let no = ui.button("No");
-    ui.same_line();
-    let cancel = ui.button("Cancel");
-    let choice = match (yes, no, cancel) {
-        (true, _, _) => EditorExit::SaveAndClose,
-        (_, true, _) => EditorExit::Discard,
-        (_, _, true) => EditorExit::CancelClose,
-        _ => return EditorExit::KeepOpen,
-    };
-    ui.close_current_popup();
-    choice
+    use crate::material_editor::{SavePromptChoice, confirm_asset_edits};
+    match confirm_asset_edits(ui, editable, "appearance") {
+        SavePromptChoice::KeepOpen => EditorExit::KeepOpen,
+        SavePromptChoice::SaveAndClose => EditorExit::SaveAndClose,
+        SavePromptChoice::Discard => EditorExit::Discard,
+        SavePromptChoice::CancelClose => EditorExit::CancelClose,
+    }
 }

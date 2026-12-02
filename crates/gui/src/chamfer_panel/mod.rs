@@ -282,7 +282,7 @@ pub(super) fn format_mm(mm: f64) -> String {
     }
 }
 
-pub(super) fn parse_positive_mm(text: &str) -> Option<f64> {
+pub(crate) fn parse_positive_mm(text: &str) -> Option<f64> {
     let v = parse_non_negative_mm(text)?;
     (v > 0.0).then_some(v)
 }

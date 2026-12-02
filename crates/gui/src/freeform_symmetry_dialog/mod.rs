@@ -2,12 +2,9 @@
 //! Dockable Symmetry dialog for the Part Freeform environment (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
-use imgui::{StyleColor, Ui};
+use imgui::Ui;
 pub use types::{
     GuiFreeformBoxSide, GuiFreeformSymmetryFace, GuiFreeformSymmetryPick, GuiFreeformSymmetryTarget,
 };
@@ -31,16 +28,13 @@ pub(crate) struct FreeformSymmetryDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformSymmetryDialog {}
+impl crate::dockable_window::DockableWindow for FreeformSymmetryDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformSymmetryDialog,
+    DIALOG_TITLE
+);
 
 impl FreeformSymmetryDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(DIALOG_TITLE, &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document?;
         Some(match self.target {
@@ -48,36 +42,36 @@ impl FreeformSymmetryDialog {
             GuiFreeformSymmetryTarget::Face2 => PROMPT_FACE2,
         })
     }
+}
 
-    pub(crate) fn open(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        if state.document.is_none() || state.authoring != GuiAuthoringContext::Freeform {
-            return;
-        }
-        self.document = state.document;
-        self.target = GuiFreeformSymmetryTarget::Face1;
-        self.face1 = None;
-        self.face2 = None;
-        self.last_pick_seq = state
+crate::feature_properties::freeform_macros::impl_freeform_open!(
+    FreeformSymmetryDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::OpenSymmetry),
+    |this, state| {
+        this.target = GuiFreeformSymmetryTarget::Face1;
+        this.face1 = None;
+        this.face2 = None;
+        this.last_pick_seq = state
             .freeform_symmetry_pick
             .as_ref()
             .map_or(0, |pick| pick.sequence);
-        self.warning_active = false;
-        self.open_warning_popup = false;
-        self.dock.set_open(true);
-        actions.push(GuiShellAction::Freeform(GuiFreeformAction::OpenSymmetry));
+        this.warning_active = false;
+        this.open_warning_popup = false;
     }
+);
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.face1 = None;
-            self.face2 = None;
-            self.warning_active = false;
-            self.open_warning_popup = false;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::CloseSymmetry));
-        }
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformSymmetryDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::CloseSymmetry),
+    |this| {
+        this.face1 = None;
+        this.face2 = None;
+        this.warning_active = false;
+        this.open_warning_popup = false;
     }
+);
 
+impl FreeformSymmetryDialog {
     pub(crate) fn synchronize(
         &mut self,
         state: &GuiCommandState,
@@ -128,55 +122,6 @@ impl FreeformSymmetryDialog {
         }
     }
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if state.document != self.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        let height = 216.0_f32.min((area.bottom - area.top) - 12.0).max(180.0);
-        widget_abi::fit_viewport_properties(ui, DIALOG_TITLE, area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut keep_open = true;
-        let mut cancel_clicked = false;
-        let mut ok_clicked = false;
-        Self::dockable_window(ui, DIALOG_TITLE, &mut keep_open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                DIALOG_TITLE,
-                "##freeform-symmetry-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_selector_row(ui, GuiFreeformSymmetryTarget::Face1, actions);
-            self.draw_selector_row(ui, GuiFreeformSymmetryTarget::Face2, actions);
-            ui.separator();
-            let (ok, cancel) = self.draw_footer(ui);
-            ok_clicked = ok;
-            cancel_clicked = cancel;
-        });
-        self.draw_warning_modal(ui);
-        if ok_clicked || cancel_clicked || !keep_open {
-            widget_abi::release_keyboard_focus(ui);
-            self.close(actions);
-        }
-    }
-
     fn draw_selector_row(
         &mut self,
         ui: &Ui,
@@ -197,17 +142,14 @@ impl FreeformSymmetryDialog {
             None if active => format!("{title}: {placeholder} (Active)##{id}"),
             None => format!("{title}: {placeholder}##{id}"),
         };
-        let avail = ui.content_region_avail()[0].max(160.0);
-        let color = active.then(|| {
-            ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::ButtonActive))
-        });
-        if widget_abi::button(ui, &caption, [avail, 24.0]) {
+        if crate::feature_properties::freeform_macros::draw_freeform_selector_button(
+            ui, &caption, active,
+        ) {
             self.target = slot;
             actions.push(GuiShellAction::Freeform(
                 GuiFreeformAction::SetSymmetryTarget(slot),
             ));
         }
-        drop(color);
     }
 
     fn draw_footer(&self, ui: &Ui) -> (bool, bool) {
@@ -249,6 +191,42 @@ impl FreeformSymmetryDialog {
         }
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformSymmetryDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if state.document != this.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
+            return;
+        }
+        let (mut ok_clicked, mut cancel_clicked) = (false, false);
+        let mut presets_shown = this.presets_shown;
+        let keep_open =
+            crate::feature_properties::freeform::draw_freeform_panel::<FreeformSymmetryDialog>(
+                ui,
+                DIALOG_TITLE,
+                "##freeform-symmetry-adv",
+                (area, icons),
+                (280.0, 216.0, 180.0),
+                &mut presets_shown,
+                |ui| {
+                    this.draw_selector_row(ui, GuiFreeformSymmetryTarget::Face1, actions);
+                    this.draw_selector_row(ui, GuiFreeformSymmetryTarget::Face2, actions);
+                    ui.separator();
+                    let (ok, cancel) = this.draw_footer(ui);
+                    ok_clicked = ok;
+                    cancel_clicked = cancel;
+                },
+            );
+        this.presets_shown = presets_shown;
+        this.draw_warning_modal(ui);
+        if ok_clicked || cancel_clicked || !keep_open {
+            widget_abi::release_keyboard_focus(ui);
+            this.close(actions);
+        }
+    }
+);
 
 #[cfg(test)]
 mod tests {

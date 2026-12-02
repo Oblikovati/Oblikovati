@@ -49,27 +49,21 @@ pub enum GuiDrawingBreakOutAction {
 
 impl GuiDrawingBreakOutAction {
     pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
-        let base_ok = |drawing: u64, view_name: &str| {
-            state.document == Some(drawing)
-                && !state.drawing_updates_deferred
-                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
-                && !state.transaction_open
-                && !view_name.trim().is_empty()
-        };
+        use super::drawing_break::drawing_view_action_ready as ready;
         match self {
             Self::Create(req) => {
-                base_ok(req.drawing, &req.view_name)
+                ready(state, req.drawing, &req.view_name)
                     && !req.source_sketch.trim().is_empty()
                     && req.depth_mm.is_finite()
                     && req.boundary.clone().normalized().is_ok()
             }
             Self::Edit(req) => {
-                base_ok(req.drawing, &req.view_name)
+                ready(state, req.drawing, &req.view_name)
                     && !req.break_out_name.trim().is_empty()
                     && req.depth_mm.is_finite()
             }
             Self::Delete(req) => {
-                base_ok(req.drawing, &req.view_name) && !req.break_out_name.trim().is_empty()
+                ready(state, req.drawing, &req.view_name) && !req.break_out_name.trim().is_empty()
             }
         }
     }

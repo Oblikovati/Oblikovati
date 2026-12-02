@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Pattern Circular Pattern Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::FeatureId;
 pub use oblikovati_model::feature::circular_pattern::{
     CircularPatternAxisRef as GuiCircularPatternAxisRef,
@@ -137,44 +136,11 @@ pub enum GuiCircularPatternAction {
     Commit(Box<GuiCircularPatternRequest>),
 }
 
-impl GuiCircularPatternAction {
-    /// Whether this Circular Pattern action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open && state.certified_part_feature_available,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.circular_pattern_edits.contains_key(feature))
-            }
-            Self::Clear
-            | Self::SetPickTarget(_)
-            | Self::PickOriginAxis(_)
-            | Self::PickOriginCenter => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state.document == Some(request.document)
-                    && state
-                        .circular_pattern_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **request
-                                && preview.result == GuiCircularPatternPreview::Ready
-                        })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled! {
+    GuiCircularPatternAction,
+    edits_field: circular_pattern_edits,
+    preview_field: circular_pattern_preview,
+    ready_pat: GuiCircularPatternPreview::Ready,
+    avail_field: certified_part_feature_available,
+    passthrough: [Self::SetPickTarget(_), Self::PickOriginAxis(_), Self::PickOriginCenter]
 }

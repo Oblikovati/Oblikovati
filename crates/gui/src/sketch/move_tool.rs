@@ -22,46 +22,11 @@ pub enum GuiSketchMoveStage {
 }
 
 /// Dimensional constraint relaxation policy for Move.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiSketchMoveDimPolicy {
-    #[default]
-    Prompt,
-    Always,
-    Never,
-    IfNoEquation,
-}
-
-impl GuiSketchMoveDimPolicy {
-    pub const ALL: [Self; 4] = [Self::Prompt, Self::Always, Self::Never, Self::IfNoEquation];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Prompt => "Prompt",
-            Self::Always => "Always",
-            Self::Never => "Never",
-            Self::IfNoEquation => "If No Equation",
-        }
-    }
-}
+/// Dimensional constraint relaxation policy for Move.
+pub type GuiSketchMoveDimPolicy = super::scale_tool::GuiSketchScaleDimPolicy;
 
 /// Geometric constraint breaking policy for Move.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiSketchMoveGeomPolicy {
-    #[default]
-    Prompt,
-    Always,
-    Never,
-}
-
-impl GuiSketchMoveGeomPolicy {
-    pub const ALL: [Self; 3] = [Self::Prompt, Self::Always, Self::Never];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Prompt => "Prompt",
-            Self::Always => "Always",
-            Self::Never => "Never",
-        }
-    }
-}
+pub type GuiSketchMoveGeomPolicy = super::scale_tool::GuiSketchScaleGeomPolicy;
 
 /// Current move stage, selection settings, and constraint policies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,37 +137,14 @@ fn draw_body(
 }
 
 fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShellAction>) {
-    if !ui.collapsing_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
-        return;
-    }
-    if let Some(_combo) = ui.begin_combo("Relax Dimensions", status.dim_policy.label()) {
-        for policy in GuiSketchMoveDimPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.dim_policy)
-                .build()
-                && policy != status.dim_policy
-            {
-                actions.push(GuiShellAction::SketchMove(
-                    GuiSketchMoveAction::SetDimPolicy(policy),
-                ));
-            }
-        }
-    }
-    if let Some(_combo) = ui.begin_combo("Break Constraints", status.geom_policy.label()) {
-        for policy in GuiSketchMoveGeomPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.geom_policy)
-                .build()
-                && policy != status.geom_policy
-            {
-                actions.push(GuiShellAction::SketchMove(
-                    GuiSketchMoveAction::SetGeomPolicy(policy),
-                ));
-            }
-        }
-    }
+    super::constraint_prompts::draw_constraint_policies(
+        ui,
+        status.dim_policy,
+        status.geom_policy,
+        actions,
+        |policy| GuiShellAction::SketchMove(GuiSketchMoveAction::SetDimPolicy(policy)),
+        |policy| GuiShellAction::SketchMove(GuiSketchMoveAction::SetGeomPolicy(policy)),
+    );
 }
 
 fn dim_relax_dialog(

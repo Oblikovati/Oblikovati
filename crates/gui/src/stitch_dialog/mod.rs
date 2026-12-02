@@ -4,7 +4,6 @@ mod controls;
 pub mod types;
 
 use crate::dockable_window::DockableWindow;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -57,67 +56,19 @@ impl Default for StitchDialog {
     }
 }
 
-impl DockableWindow for StitchDialog {}
+impl crate::dockable_window::DockableWindow for StitchDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    StitchDialog,
+    PANEL_WINDOW_TITLE
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_refresh_preview!(
+    StitchDialog,
+    Stitch,
+    GuiStitchAction
+);
 
 impl StitchDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PANEL_WINDOW_TITLE, &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.applied_free_edges.clear();
-        self.applied_stitched_count = None;
-        self.consumed_pick_seq = state.stitch_pick.as_ref().map_or(0, |p| p.sequence);
-        self.last_browser_body = state.selected_body_key.clone();
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.stitch_edits.get(&id))
-        {
-            self.surfaces = seed.surfaces.clone();
-            self.surface_names = resolve_surface_names(state, &self.surfaces);
-            self.maintain_as_surface = seed.maintain_as_surface;
-            self.tolerance_text = format_mm_tolerance(seed.maximum_tolerance_mm);
-            self.show_edge_conditions = seed.show_edge_conditions;
-            self.show_near_tangent = seed.show_near_tangent;
-            actions.push(GuiShellAction::Stitch(GuiStitchAction::OpenEdit(id)));
-            return;
-        }
-        self.surfaces.clear();
-        self.surface_names.clear();
-        self.maintain_as_surface = false;
-        self.tolerance_text = format_mm_tolerance(DEFAULT_TOLERANCE_MM);
-        self.show_edge_conditions = false;
-        self.show_near_tangent = false;
-        actions.push(GuiShellAction::Stitch(GuiStitchAction::Open));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Stitch(GuiStitchAction::Done));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.applied_free_edges.clear();
-        self.applied_stitched_count = None;
-    }
-
     pub(crate) fn synchronize(
         &mut self,
         state: &GuiCommandState,
@@ -192,10 +143,7 @@ impl StitchDialog {
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, _icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        (area, _icons): crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.synchronize(state, actions);
@@ -237,22 +185,6 @@ impl StitchDialog {
         {
             self.applied_free_edges = free_edges.clone();
             self.applied_stitched_count = Some(*stitched_edge_count);
-        }
-    }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Stitch(GuiStitchAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::Stitch(GuiStitchAction::Preview(
-                    Box::new(req),
-                ))),
-                None => actions.push(GuiShellAction::Stitch(GuiStitchAction::Clear)),
-            }
         }
     }
 }
@@ -311,6 +243,51 @@ fn resolve_surface_names(state: &GuiCommandState, surfaces: &[Vec<u8>]) -> Vec<S
         })
         .collect()
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    StitchDialog,
+    GuiShellAction::Stitch(GuiStitchAction::Done),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.applied_free_edges.clear();
+        this.applied_stitched_count = None;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    StitchDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.applied_free_edges.clear();
+        this.applied_stitched_count = None;
+        this.consumed_pick_seq = state.stitch_pick.as_ref().map_or(0, |p| p.sequence);
+        this.last_browser_body = state.selected_body_key.clone();
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.stitch_edits.get(&id))
+        {
+            this.surfaces = seed.surfaces.clone();
+            this.surface_names = resolve_surface_names(state, &this.surfaces);
+            this.maintain_as_surface = seed.maintain_as_surface;
+            this.tolerance_text = format_mm_tolerance(seed.maximum_tolerance_mm);
+            this.show_edge_conditions = seed.show_edge_conditions;
+            this.show_near_tangent = seed.show_near_tangent;
+            actions.push(GuiShellAction::Stitch(GuiStitchAction::OpenEdit(id)));
+            return;
+        }
+        this.surfaces.clear();
+        this.surface_names.clear();
+        this.maintain_as_surface = false;
+        this.tolerance_text = format_mm_tolerance(DEFAULT_TOLERANCE_MM);
+        this.show_edge_conditions = false;
+        this.show_near_tangent = false;
+        actions.push(GuiShellAction::Stitch(GuiStitchAction::Open));
+    }
+);
 
 #[cfg(test)]
 mod tests {

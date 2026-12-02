@@ -152,19 +152,7 @@ impl AdvancedSearchModal {
             return AdvancedSearchOutcome::Pending;
         };
 
-        crate::theme::property_label(ui, "Look For");
-        ui.set_next_item_width(200.);
-        if let Some(_combo) = ui.begin_combo("##cc-adv-look-for", self.look_for.label()) {
-            for option in GuiContentCenterLookFor::ALL {
-                if ui
-                    .selectable_config(option.label())
-                    .selected(self.look_for == option)
-                    .build()
-                {
-                    self.look_for = option;
-                }
-            }
-        }
+        draw_look_for_combo(ui, "##cc-adv-look-for", 200., &mut self.look_for);
 
         crate::theme::property_label(ui, "Search For");
         ui.set_next_item_width(200.);
@@ -184,13 +172,7 @@ impl AdvancedSearchModal {
         let matches =
             catalog.matching_families(self.look_for, &self.query, &self.selected_categories);
         let can_ok = !matches.is_empty();
-        let ok = {
-            let _disabled = (!can_ok).then(|| ui.begin_disabled(true));
-            widget_abi::button(ui, "OK", [72., 28.])
-        };
-        ui.same_line_with_spacing(0., 8.);
-        let cancel = widget_abi::button(ui, "Cancel", [72., 28.])
-            || (!self.categories.open && ui.is_key_pressed_no_repeat(imgui::Key::Escape));
+        let (ok, cancel) = draw_ok_cancel_buttons(ui, can_ok, !self.categories.open);
 
         if ok && can_ok {
             ui.close_current_popup();
@@ -208,4 +190,36 @@ impl AdvancedSearchModal {
         }
         AdvancedSearchOutcome::Pending
     }
+}
+
+pub(super) fn draw_look_for_combo(
+    ui: &Ui,
+    id: &str,
+    width: f32,
+    look_for: &mut GuiContentCenterLookFor,
+) {
+    crate::theme::property_label(ui, "Look For");
+    ui.set_next_item_width(width);
+    if let Some(_combo) = ui.begin_combo(id, look_for.label()) {
+        for option in GuiContentCenterLookFor::ALL {
+            if ui
+                .selectable_config(option.label())
+                .selected(*look_for == option)
+                .build()
+            {
+                *look_for = option;
+            }
+        }
+    }
+}
+
+pub(super) fn draw_ok_cancel_buttons(ui: &Ui, can_ok: bool, escape_active: bool) -> (bool, bool) {
+    let ok = {
+        let _disabled = (!can_ok).then(|| ui.begin_disabled(true));
+        widget_abi::button(ui, "OK", [72., 28.])
+    };
+    ui.same_line_with_spacing(0., 8.);
+    let cancel = widget_abi::button(ui, "Cancel", [72., 28.])
+        || (escape_active && ui.is_key_pressed_no_repeat(imgui::Key::Escape));
+    (ok, cancel)
 }

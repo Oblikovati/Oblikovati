@@ -2,7 +2,7 @@
 //! The 2D Sketch Stretch dockable tool window, constraint policies, and prompt modals.
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{StyleColor, Ui};
+use imgui::Ui;
 
 const DIM_RELAX_POPUP: &str = "Relax Dimensions";
 const GEOM_REMOVE_POPUP: &str = "Remove Constraints";
@@ -22,73 +22,11 @@ pub enum GuiSketchStretchStage {
 }
 
 /// Dimensional constraint relaxation policy for Stretch.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiSketchStretchDimPolicy {
-    #[default]
-    Prompt,
-    Always,
-    Never,
-    IfNoEquation,
-}
-
-impl GuiSketchStretchDimPolicy {
-    pub const ALL: [Self; 4] = [Self::Prompt, Self::Always, Self::Never, Self::IfNoEquation];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Prompt => "Prompt",
-            Self::Always => "Always",
-            Self::Never => "Never",
-            Self::IfNoEquation => "If No Equation",
-        }
-    }
-}
-
+pub type GuiSketchStretchDimPolicy = super::scale_tool::GuiSketchScaleDimPolicy;
 /// Geometric constraint breaking policy for Stretch.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiSketchStretchGeomPolicy {
-    #[default]
-    Prompt,
-    Always,
-    Never,
-}
-
-impl GuiSketchStretchGeomPolicy {
-    pub const ALL: [Self; 3] = [Self::Prompt, Self::Always, Self::Never];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Prompt => "Prompt",
-            Self::Always => "Always",
-            Self::Never => "Never",
-        }
-    }
-}
-
+pub type GuiSketchStretchGeomPolicy = super::scale_tool::GuiSketchScaleGeomPolicy;
 /// Message frequency choice inside Stretch's constraint prompt dialogs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiStretchPromptFrequency {
-    #[default]
-    Always,
-    OncePerOperation,
-    ThisSession,
-    Never,
-}
-
-impl GuiStretchPromptFrequency {
-    pub const ALL: [Self; 4] = [
-        Self::Always,
-        Self::OncePerOperation,
-        Self::ThisSession,
-        Self::Never,
-    ];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Always => "Always show this message",
-            Self::OncePerOperation => "Prompt only once per operation",
-            Self::ThisSession => "Do not show this message again this session",
-            Self::Never => "Never show this message again",
-        }
-    }
-}
+pub type GuiStretchPromptFrequency = super::scale_tool::GuiScalePromptFrequency;
 
 /// Current Stretch stage, selection count, and constraint policies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -236,64 +174,14 @@ fn draw_options(
 }
 
 fn draw_policies(ui: &Ui, status: GuiSketchStretchStatus, actions: &mut Vec<GuiShellAction>) {
-    if !ui.collapsing_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
-        return;
-    }
-    if let Some(_combo) = ui.begin_combo("Relax Dimensions", status.dim_policy.label()) {
-        for policy in GuiSketchStretchDimPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.dim_policy)
-                .build()
-                && policy != status.dim_policy
-            {
-                actions.push(GuiShellAction::SketchStretch(
-                    GuiSketchStretchAction::SetDimPolicy(policy),
-                ));
-            }
-        }
-    }
-    if let Some(_combo) = ui.begin_combo("Break Constraints", status.geom_policy.label()) {
-        for policy in GuiSketchStretchGeomPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.geom_policy)
-                .build()
-                && policy != status.geom_policy
-            {
-                actions.push(GuiShellAction::SketchStretch(
-                    GuiSketchStretchAction::SetGeomPolicy(policy),
-                ));
-            }
-        }
-    }
-}
-
-fn draw_frequency_combo(
-    ui: &Ui,
-    current: GuiStretchPromptFrequency,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    if let Some(_combo) = ui.begin_combo("Prompts", current.label()) {
-        for freq in GuiStretchPromptFrequency::ALL {
-            let disabled = matches!(
-                freq,
-                GuiStretchPromptFrequency::OncePerOperation | GuiStretchPromptFrequency::Never
-            );
-            let _dis = disabled.then(|| ui.begin_disabled(true));
-            if ui
-                .selectable_config(freq.label())
-                .selected(freq == current)
-                .build()
-                && !disabled
-                && freq != current
-            {
-                actions.push(GuiShellAction::SketchStretch(
-                    GuiSketchStretchAction::SetPromptFrequency(freq),
-                ));
-            }
-        }
-    }
+    super::constraint_prompts::draw_constraint_policies(
+        ui,
+        status.dim_policy,
+        status.geom_policy,
+        actions,
+        |policy| GuiShellAction::SketchStretch(GuiSketchStretchAction::SetDimPolicy(policy)),
+        |policy| GuiShellAction::SketchStretch(GuiSketchStretchAction::SetGeomPolicy(policy)),
+    );
 }
 
 fn dim_relax_dialog(
@@ -301,35 +189,18 @@ fn dim_relax_dialog(
     status: Option<GuiSketchStretchStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let asking = status.is_some_and(|value| value.stage == GuiSketchStretchStage::ConfirmDimRelax);
-    if asking {
-        ui.open_popup(DIM_RELAX_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(DIM_RELAX_POPUP) else {
-        return;
-    };
-    if !asking {
-        ui.close_current_popup();
-        return;
-    }
-    let freq = status.map_or(GuiStretchPromptFrequency::Always, |s| s.prompt_frequency);
-    ui.text("Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?");
-    draw_frequency_combo(ui, freq, actions);
-    ui.spacing();
-    if ui.button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchStretch(
-            GuiSketchStretchAction::RespondDimRelax(true),
-        ));
-    }
-    ui.same_line();
-    let _no_hl = ui.push_style_color(StyleColor::Button, DEFAULT_NO_HIGHLIGHT);
-    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchStretch(
-            GuiSketchStretchAction::RespondDimRelax(false),
-        ));
-    }
+    super::constraint_prompts::draw_confirm_prompt_dialog(
+        ui,
+        DIM_RELAX_POPUP,
+        status.is_some_and(|v| v.stage == GuiSketchStretchStage::ConfirmDimRelax),
+        "Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?",
+        status.map_or(GuiStretchPromptFrequency::Always, |s| s.prompt_frequency),
+        true,
+        Some(DEFAULT_NO_HIGHLIGHT),
+        actions,
+        |f| GuiShellAction::SketchStretch(GuiSketchStretchAction::SetPromptFrequency(f)),
+        |ok| GuiShellAction::SketchStretch(GuiSketchStretchAction::RespondDimRelax(ok)),
+    );
 }
 
 fn geom_remove_dialog(
@@ -337,36 +208,18 @@ fn geom_remove_dialog(
     status: Option<GuiSketchStretchStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let asking =
-        status.is_some_and(|value| value.stage == GuiSketchStretchStage::ConfirmGeomRemove);
-    if asking {
-        ui.open_popup(GEOM_REMOVE_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(GEOM_REMOVE_POPUP) else {
-        return;
-    };
-    if !asking {
-        ui.close_current_popup();
-        return;
-    }
-    let freq = status.map_or(GuiStretchPromptFrequency::Always, |s| s.prompt_frequency);
-    ui.text("The geometry being stretched is constrained to other geometry. Remove constraints?");
-    draw_frequency_combo(ui, freq, actions);
-    ui.spacing();
-    if ui.button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchStretch(
-            GuiSketchStretchAction::RespondGeomRemove(true),
-        ));
-    }
-    ui.same_line();
-    let _no_hl = ui.push_style_color(StyleColor::Button, DEFAULT_NO_HIGHLIGHT);
-    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchStretch(
-            GuiSketchStretchAction::RespondGeomRemove(false),
-        ));
-    }
+    super::constraint_prompts::draw_confirm_prompt_dialog(
+        ui,
+        GEOM_REMOVE_POPUP,
+        status.is_some_and(|v| v.stage == GuiSketchStretchStage::ConfirmGeomRemove),
+        "The geometry being stretched is constrained to other geometry. Remove constraints?",
+        status.map_or(GuiStretchPromptFrequency::Always, |s| s.prompt_frequency),
+        true,
+        Some(DEFAULT_NO_HIGHLIGHT),
+        actions,
+        |f| GuiShellAction::SketchStretch(GuiSketchStretchAction::SetPromptFrequency(f)),
+        |ok| GuiShellAction::SketchStretch(GuiSketchStretchAction::RespondGeomRemove(ok)),
+    );
 }
 
 fn rejected_stretch_dialog(
@@ -374,25 +227,15 @@ fn rejected_stretch_dialog(
     status: Option<GuiSketchStretchStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let rejected =
-        status.is_some_and(|value| value.stage == GuiSketchStretchStage::ConstrainedRejection);
-    if rejected {
-        ui.open_popup(REJECTION_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(REJECTION_POPUP) else {
-        return;
-    };
-    if !rejected {
-        ui.close_current_popup();
-        return;
-    }
-    ui.text(
+    super::constraint_prompts::draw_rejection_dialog(
+        ui,
+        REJECTION_POPUP,
+        status.is_some_and(|v| v.stage == GuiSketchStretchStage::ConstrainedRejection),
         "The selected geometry could not be stretched. Check Constraint Settings for Sketch Edit Tools.",
+        || {
+            actions.push(GuiShellAction::SketchStretch(
+                GuiSketchStretchAction::CancelRejection,
+            ))
+        },
     );
-    if ui.button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchStretch(
-            GuiSketchStretchAction::CancelRejection,
-        ));
-    }
 }

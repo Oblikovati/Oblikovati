@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Surface Boundary Patch Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::FeatureId;
 pub use oblikovati_model::feature::boundary_patch::{
     BoundaryCondition as GuiBoundaryCondition, BoundaryCurveRef as GuiBoundaryCurveRef,
@@ -72,41 +71,11 @@ pub enum GuiBoundaryPatchAction {
     Commit(Box<GuiBoundaryPatchRequest>),
 }
 
-impl GuiBoundaryPatchAction {
-    /// Whether this Boundary Patch action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open && state.certified_part_feature_available,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.boundary_patch_edits.contains_key(feature))
-            }
-            Self::Clear | Self::SetAutomaticEdgeChain(_) | Self::SetSelectionMode(_) => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state.document == Some(request.document)
-                    && state
-                        .boundary_patch_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **request
-                                && preview.result == GuiBoundaryPatchPreview::Ready
-                        })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled! {
+    GuiBoundaryPatchAction,
+    edits_field: boundary_patch_edits,
+    preview_field: boundary_patch_preview,
+    ready_pat: GuiBoundaryPatchPreview::Ready,
+    avail_field: certified_part_feature_available,
+    passthrough: [Self::SetAutomaticEdgeChain(_), Self::SetSelectionMode(_)]
 }

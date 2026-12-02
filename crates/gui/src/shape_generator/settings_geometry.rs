@@ -258,27 +258,22 @@ impl PreserveRegionDialogState {
         }
 
         ui.separator();
-        {
-            let _dis = ui.begin_disabled(self.face_ref.is_none());
-            if ui.button("OK")
-                && let Some(draft) = self.draft()
-            {
-                actions.push(GuiShellAction::ShapeGenerator(
-                    GuiShapeGeneratorAction::CommitPreserveRegion(draft),
-                ));
-                self.open = false;
-            }
-        }
-        ui.same_line();
-        if ui.button("Cancel") {
-            actions.push(GuiShellAction::ShapeGenerator(
-                GuiShapeGeneratorAction::PreviewPreserveRegion(None),
-            ));
-            actions.push(GuiShellAction::ShapeGenerator(
-                GuiShapeGeneratorAction::SetPickMode(GuiShapeGeneratorPickMode::None),
-            ));
-            self.open = false;
-        }
+        let mut open = self.open;
+        super::constraints::draw_face_draft_footer(
+            ui,
+            self.face_ref.is_some(),
+            &mut open,
+            actions,
+            |actions| {
+                if let Some(draft) = self.draft() {
+                    actions.push(GuiShellAction::ShapeGenerator(
+                        GuiShapeGeneratorAction::CommitPreserveRegion(draft),
+                    ));
+                }
+            },
+            GuiShapeGeneratorAction::PreviewPreserveRegion(None),
+        );
+        self.open = open;
     }
 }
 

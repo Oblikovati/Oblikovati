@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Unwrap Properties panel.
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::{FeatureId, unwrap::UnwrapAlignment};
 
 /// Active edge-selection sub-tool inside the Unwrap Properties panel.
@@ -116,43 +115,23 @@ pub enum GuiUnwrapAction {
     Commit(Box<GuiUnwrapRequest>),
 }
 
-impl GuiUnwrapAction {
-    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let can_start = state.document.is_some()
-            && state.certified_part_feature_available
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        let current = |request: &GuiUnwrapRequest| {
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled! {
+    GuiUnwrapAction,
+    check_commit_gen: true,
+    edits_field: unwrap_edits,
+    preview_field: unwrap_preview,
+    ready_pat: GuiUnwrapPreview::Ready,
+    avail_field: certified_part_feature_available,
+    passthrough: [],
+    extra_arms: |state, can_start| {
+        Self::PickFace {
+            document,
+            generation,
+            ..
+        } => {
             can_start
-                && state.document == Some(request.document)
-                && state.document_generation == Some(request.generation)
-        };
-        match self {
-            Self::Open => can_start,
-            Self::OpenEdit(feature) => {
-                can_start
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.unwrap_edits.contains_key(feature))
-            }
-            Self::PickFace {
-                document,
-                generation,
-                ..
-            } => {
-                can_start
-                    && state.document == Some(*document)
-                    && state.document_generation == Some(*generation)
-            }
-            Self::Preview(request) => current(request),
-            Self::Clear => true,
-            Self::Commit(request) => {
-                current(request)
-                    && state.unwrap_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **request && preview.result == GuiUnwrapPreview::Ready
-                    })
-            }
+                && state.document == Some(*document)
+                && state.document_generation == Some(*generation)
         }
     }
 }

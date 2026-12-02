@@ -399,39 +399,9 @@ fn draw_removal_row(
     mode: &mut SimplifyRemovalMode,
     text: &mut String,
 ) {
-    row_label(ui, label);
-    ui.set_next_item_width(-1.0);
-    if let Some(_combo) = ui.begin_combo(id, mode.label()) {
-        for option in SimplifyRemovalMode::ALL {
-            if ui
-                .selectable_config(option.label())
-                .selected(*mode == option)
-                .build()
-            {
-                *mode = option;
-            }
-        }
-    }
-    if *mode == SimplifyRemovalMode::Range {
-        row_label(ui, range_label);
-        ui.set_next_item_width(-1.0);
-        let range_id = format!("{id}-range");
-        ui.input_text(&range_id, text).build();
-    }
+    let _ = super::super::controls::draw_removal_row(ui, label, range_label, id, mode, text);
 }
 
 fn draw_binary_removal_row(ui: &Ui, label: &str, id: &str, mode: &mut SimplifyRemovalMode) {
-    row_label(ui, label);
-    ui.set_next_item_width(-1.0);
-    if let Some(_combo) = ui.begin_combo(id, mode.label()) {
-        for option in SimplifyRemovalMode::BINARY {
-            if ui
-                .selectable_config(option.label())
-                .selected(*mode == option)
-                .build()
-            {
-                *mode = option;
-            }
-        }
-    }
+    let _ = super::super::controls::draw_binary_removal_row(ui, label, id, mode);
 }

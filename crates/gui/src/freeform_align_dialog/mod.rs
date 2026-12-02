@@ -2,11 +2,8 @@
 //! Dockable Properties dialog for Freeform Align Form (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
+use crate::{GuiFreeformAction, GuiShellAction};
 use imgui::{StyleColor, Ui};
 pub use types::{
     GuiFreeformAlignAction, GuiFreeformAlignMode, GuiFreeformAlignSelector, GuiFreeformAlignState,
@@ -23,108 +20,52 @@ pub(crate) struct FreeformAlignDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformAlignDialog {}
+impl crate::dockable_window::DockableWindow for FreeformAlignDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformAlignDialog,
+    WINDOW_TITLE
+);
 
-impl FreeformAlignDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock)
+crate::feature_properties::freeform_macros::impl_freeform_open!(
+    FreeformAlignDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::AlignForm(GuiFreeformAlignAction::Begin)),
+    |this, _state| {
+        this.mode = GuiFreeformAlignMode::Vertex;
+        this.active_selector = GuiFreeformAlignSelector::Geometry;
     }
+);
 
-    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
-        self.document?;
-        Some(self.active_selector.status_prompt(self.mode))
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        if state.document.is_none() || state.authoring != GuiAuthoringContext::Freeform {
-            return;
-        }
-        self.document = state.document;
-        self.mode = GuiFreeformAlignMode::Vertex;
-        self.active_selector = GuiFreeformAlignSelector::Geometry;
-        self.dock.set_open(true);
-        actions.push(GuiShellAction::Freeform(GuiFreeformAction::AlignForm(
-            GuiFreeformAlignAction::Begin,
-        )));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::AlignForm(
-                GuiFreeformAlignAction::Cancel,
-            )));
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
+crate::feature_properties::freeform_macros::impl_freeform_simple_panel! {
+    dialog: FreeformAlignDialog,
+    adv_id: "##freeform-align-adv",
+    commit: GuiShellAction::Freeform(GuiFreeformAction::AlignForm(GuiFreeformAlignAction::Commit)),
+    cancel: GuiShellAction::Freeform(GuiFreeformAction::AlignForm(GuiFreeformAlignAction::Cancel)),
+    prepare: |this, state| {
         let align = state
             .freeform_align
             .as_ref()
             .filter(|a| a.active)
             .cloned()
             .unwrap_or_default();
-        self.mode = align.mode;
-        self.active_selector = align.active_selector;
+        this.mode = align.mode;
+        this.active_selector = align.active_selector;
+        align
+    },
+    size: |_align| (292.0, 248.0, 200.0),
+    body: |this, ui, align, actions| {
+        this.draw_mode_controls(ui, align, actions);
+        ui.separator();
+        this.draw_selectors(ui, align, actions);
+        ui.separator();
+        draw_flip_row(ui, align.flip, actions);
+        align.preview_valid
+    }
+}
 
-        let height = 248.0_f32.min((area.bottom - area.top) - 12.0).max(200.0);
-        widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [292.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut accepted = false;
-        let mut cancelled = false;
-
-        Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                WINDOW_TITLE,
-                "##freeform-align-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_mode_controls(ui, &align, actions);
-            ui.separator();
-            self.draw_selectors(ui, &align, actions);
-            ui.separator();
-            draw_flip_row(ui, align.flip, actions);
-            ui.separator();
-            let (ok_clicked, cancel_clicked) = draw_footer(ui, align.preview_valid);
-            accepted = ok_clicked;
-            cancelled = cancel_clicked;
-        });
-
-        if accepted {
-            self.document = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::AlignForm(
-                GuiFreeformAlignAction::Commit,
-            )));
-        } else if cancelled || !open {
-            self.close(actions);
-        }
+impl FreeformAlignDialog {
+    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        self.document?;
+        Some(self.active_selector.status_prompt(self.mode))
     }
 
     fn draw_mode_controls(
@@ -236,21 +177,15 @@ fn draw_flip_row(ui: &Ui, flipped: bool, actions: &mut Vec<GuiShellAction>) {
     ui.text(if flipped { "Flipped" } else { "Normal" });
 }
 
-fn draw_footer(ui: &Ui, ok_enabled: bool) -> (bool, bool) {
-    let avail = ui.content_region_avail()[0].max(120.0);
-    let btn_w = ((avail - 6.0) * 0.5).floor().max(56.0);
-    let ok = {
-        let _disabled = ui.begin_disabled(!ok_enabled);
-        widget_abi::button(ui, "OK", [btn_w, 24.0])
-    };
-    ui.same_line_with_spacing(0.0, 6.0);
-    let cancel = widget_abi::button(ui, "Cancel", [btn_w, 24.0]);
-    (ok && ok_enabled, cancel)
-}
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformAlignDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::AlignForm(GuiFreeformAlignAction::Cancel,))
+);
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{GuiAuthoringContext, GuiCommandState};
 
     fn freeform_state() -> GuiCommandState {
         GuiCommandState {

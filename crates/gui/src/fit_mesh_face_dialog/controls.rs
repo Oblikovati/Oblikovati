@@ -186,56 +186,30 @@ impl FitMeshFaceDialog {
             GuiShellAction::FitMeshFace(GuiFitMeshFaceAction::Commit(Box::new(req.clone())))
                 .dispatchable(state)
         });
-        let can_commit = ready_request.is_some();
-        if crate::theme::property_accept(ui, can_commit)
-            && let Some(req) = ready_request.clone()
-        {
+        let mut record_tol = false;
+        let cancelled = crate::feature_properties::feature_controls::handle_ok_apply_cancel_footer(
+            ui,
+            ready_request,
+            "Apply##fit-mesh-apply",
+            64.0,
+            !widget_abi::any_popup_open(ui) && ui.is_key_pressed_no_repeat(imgui::Key::Escape),
+            &mut self.submitted,
+            &mut self.reopen_after_commit,
+            actions,
+            || record_tol = true,
+            |req| GuiShellAction::FitMeshFace(GuiFitMeshFaceAction::Commit(Box::new(req))),
+        );
+        if record_tol {
             self.record_recent_tolerance();
-            self.reopen_after_commit = false;
-            self.submitted = Some(req.clone());
-            actions.push(GuiShellAction::FitMeshFace(GuiFitMeshFaceAction::Commit(
-                Box::new(req),
-            )));
         }
-        ui.same_line_with_spacing(0.0, 6.0);
-        let _apply_disabled = ui.begin_disabled(!can_commit);
-        if widget_abi::button(ui, "Apply##fit-mesh-apply", [64.0, 0.0])
-            && let Some(req) = ready_request
-        {
-            self.record_recent_tolerance();
-            self.reopen_after_commit = true;
-            self.submitted = Some(req.clone());
-            actions.push(GuiShellAction::FitMeshFace(GuiFitMeshFaceAction::Commit(
-                Box::new(req),
-            )));
-        }
-        drop(_apply_disabled);
-        ui.same_line_with_spacing(0.0, 6.0);
-        if crate::theme::property_cancel(ui)
-            || (!widget_abi::any_popup_open(ui) && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
-        {
+        if cancelled {
             self.close(actions);
         }
     }
 }
 
-fn selector_pill(ui: &Ui, label: &str, selected: bool, active: bool, size: [f32; 2]) -> bool {
-    let color = if active {
-        [0.24, 0.44, 0.78, 1.0]
-    } else if selected {
-        [0.20, 0.34, 0.56, 1.0]
-    } else {
-        [0.28, 0.28, 0.31, 1.0]
-    };
-    let _bg = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+use crate::feature_properties::part_dialog::feature_selector_pill as selector_pill;
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = selected.then(|| {
-        widget_abi::push_style_color(ui, imgui::StyleColor::Button, [0.26, 0.36, 0.68, 1.0])
-    });
-    let clicked = widget_abi::button(ui, label, size);
-    drop(color);
-    clicked
+    crate::feature_properties::feature_controls::toggle_button(ui, label, selected, false, size)
 }

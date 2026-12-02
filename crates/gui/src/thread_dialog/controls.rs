@@ -7,7 +7,6 @@ use super::catalog::{
 };
 use super::types::{GuiThreadAction, GuiThreadPreview};
 use crate::feature_properties::draw_pick_pill;
-use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::feature::thread::ThreadHandedness;
@@ -136,84 +135,25 @@ impl ThreadDialog {
             }
             _ => None,
         };
-        let can_ok = can_commit || failed_message.is_some();
-        let ok_clicked = crate::theme::property_accept(ui, can_ok);
-        if ok_clicked || (enter_commit && can_ok) {
-            if let Some(message) = failed_message {
-                self.modals.show_edit_failed(message);
-                return;
-            }
-            if let Some(current) = req.clone() {
-                self.submitted = Some(current.clone());
-                self.reopen_after_commit = false;
-                actions.push(GuiShellAction::Thread(GuiThreadAction::Commit(Box::new(
-                    current,
-                ))));
-            }
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        if crate::theme::property_cancel(ui)
-            || (!popup_active
-                && !self.modals.any_active()
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
-        {
+        let escape_blocked = popup_active || self.modals.any_active();
+        if crate::feature_properties::feature_controls::handle_commit_footer(
+            ui,
+            can_commit.then_some(req).flatten(),
+            failed_message,
+            &mut self.submitted,
+            &mut self.reopen_after_commit,
+            |msg| self.modals.show_edit_failed(msg),
+            (enter_commit, escape_blocked, "+"),
+            actions,
+            |current| GuiShellAction::Thread(GuiThreadAction::Commit(Box::new(current))),
+        ) {
             self.close(actions);
-            return;
-        }
-        let plus_w = 28.0;
-        let right = ui.window_content_region_max()[0] - plus_w;
-        if right > ui.cursor_pos()[0] + 6.0 {
-            ui.same_line_with_spacing(0.0, 0.0);
-            ui.set_cursor_pos([right, ui.cursor_pos()[1]]);
-        } else {
-            ui.same_line_with_spacing(0.0, 6.0);
-        }
-        let _disabled = ui.begin_disabled(!can_commit);
-        if widget_abi::button(ui, "+", [plus_w, 0.0])
-            && let Some(current) = req
-        {
-            self.submitted = Some(current.clone());
-            self.reopen_after_commit = true;
-            actions.push(GuiShellAction::Thread(GuiThreadAction::Commit(Box::new(
-                current,
-            ))));
         }
     }
 }
+
+use crate::feature_properties::feature_controls::{draw_combo_row, numeric_row};
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = selected.then(|| {
-        widget_abi::push_style_color(ui, imgui::StyleColor::Button, [0.26, 0.36, 0.68, 1.0])
-    });
-    let clicked = widget_abi::button(ui, label, size);
-    drop(color);
-    clicked
-}
-
-fn draw_combo_row(ui: &Ui, label: &str, id: &str, current: &mut String, items: &[&str]) -> bool {
-    crate::theme::property_label(ui, label);
-    let mut changed = false;
-    if let Some(_combo) = ui.begin_combo(id, current.as_str()) {
-        for &item in items {
-            if widget_abi::selectable(ui, item, current == item, false) {
-                *current = item.to_owned();
-                changed = true;
-            }
-        }
-    }
-    changed
-}
-
-fn numeric_row(ui: &Ui, label: &str, value: &mut String, invalid: bool) -> bool {
-    crate::theme::property_label(ui, label);
-    let _id = ui.push_id(label);
-    let _numeric = crate::ui_scale::numeric_font(ui);
-    let _outline = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.0));
-    let _border = invalid.then(|| {
-        widget_abi::push_style_color(ui, imgui::StyleColor::Border, [0.88, 0.25, 0.25, 1.0])
-    });
-    ui.input_text("##value", value)
-        .enter_returns_true(true)
-        .build()
+    crate::feature_properties::feature_controls::toggle_button(ui, label, selected, false, size)
 }

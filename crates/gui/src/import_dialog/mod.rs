@@ -46,16 +46,10 @@ pub(crate) struct ImportDialog {
     popup_was_open: bool,
 }
 
-impl DockableWindow for ImportDialog {}
+impl crate::dockable_window::DockableWindow for ImportDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(ImportDialog, "Import");
 
 impl ImportDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Import", &self.dock)
-    }
-
     pub(crate) fn is_opening(&self) -> bool {
         self.picker.is_opening()
     }
@@ -171,89 +165,6 @@ impl ImportDialog {
                 request,
             ))));
         }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || !GuiImportAction::Open.enabled(state) {
-            self.close(actions);
-            return;
-        }
-        let Some(document) = self.document else {
-            return;
-        };
-        match self.picker.draw(ui) {
-            ImportPickerOutcome::Pending => {}
-            ImportPickerOutcome::OpenOptions(path) => {
-                self.source_path = path.clone();
-                self.file_kind = ImportedFileKind::Stl;
-                self.stl_options.template_units = template_unit_label(state);
-                actions.push(GuiShellAction::Import(GuiImportAction::InspectSource {
-                    document,
-                    path,
-                }));
-                self.stl_options_modal.open(&self.stl_options);
-            }
-            ImportPickerOutcome::OpenFile(path) => {
-                self.source_path = path.clone();
-                self.source_name = Path::new(&path)
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("ImportedModel")
-                    .to_owned();
-                if is_stl_path(&path) {
-                    self.file_kind = ImportedFileKind::Stl;
-                    self.import_mode = ImportMode::ConvertModel;
-                    if let Some(req) = self.request(state) {
-                        actions.push(GuiShellAction::Import(GuiImportAction::Commit(Box::new(
-                            req,
-                        ))));
-                    }
-                    self.document = None;
-                    self.submitted = None;
-                    self.dock.set_open(false);
-                    return;
-                }
-                self.file_kind = ImportedFileKind::Step;
-                self.import_mode = ImportMode::ConvertModel;
-                self.model_loaded = false;
-                self.submitted = None;
-                actions.push(GuiShellAction::Import(GuiImportAction::InspectSource {
-                    document,
-                    path,
-                }));
-                self.dock.set_open(true);
-            }
-            ImportPickerOutcome::Cancelled => {
-                self.close(actions);
-                return;
-            }
-        }
-        match self.stl_options_modal.draw(ui) {
-            StlOptionsOutcome::Pending => {}
-            StlOptionsOutcome::Accepted(updated) => {
-                self.stl_options = updated;
-                self.picker.reopen_current();
-            }
-            StlOptionsOutcome::Cancelled => {
-                self.picker.reopen_current();
-            }
-        }
-        if !self.dock.is_open() {
-            return;
-        }
-        self.draw_step_panel(ui, state, area, icons, actions);
     }
 
     fn draw_step_panel(
@@ -439,3 +350,78 @@ fn template_unit_label(state: &GuiCommandState) -> String {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "millimeter".into())
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    ImportDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if this.document != state.document || !GuiImportAction::Open.enabled(state) {
+            this.close(actions);
+            return;
+        }
+        let Some(document) = this.document else {
+            return;
+        };
+        match this.picker.draw(ui) {
+            ImportPickerOutcome::Pending => {}
+            ImportPickerOutcome::OpenOptions(path) => {
+                this.source_path = path.clone();
+                this.file_kind = ImportedFileKind::Stl;
+                this.stl_options.template_units = template_unit_label(state);
+                actions.push(GuiShellAction::Import(GuiImportAction::InspectSource {
+                    document,
+                    path,
+                }));
+                this.stl_options_modal.open(&this.stl_options);
+            }
+            ImportPickerOutcome::OpenFile(path) => {
+                this.source_path = path.clone();
+                this.source_name = Path::new(&path)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("ImportedModel")
+                    .to_owned();
+                if is_stl_path(&path) {
+                    this.file_kind = ImportedFileKind::Stl;
+                    this.import_mode = ImportMode::ConvertModel;
+                    if let Some(req) = this.request(state) {
+                        actions.push(GuiShellAction::Import(GuiImportAction::Commit(Box::new(
+                            req,
+                        ))));
+                    }
+                    this.document = None;
+                    this.submitted = None;
+                    this.dock.set_open(false);
+                    return;
+                }
+                this.file_kind = ImportedFileKind::Step;
+                this.import_mode = ImportMode::ConvertModel;
+                this.model_loaded = false;
+                this.submitted = None;
+                actions.push(GuiShellAction::Import(GuiImportAction::InspectSource {
+                    document,
+                    path,
+                }));
+                this.dock.set_open(true);
+            }
+            ImportPickerOutcome::Cancelled => {
+                this.close(actions);
+                return;
+            }
+        }
+        match this.stl_options_modal.draw(ui) {
+            StlOptionsOutcome::Pending => {}
+            StlOptionsOutcome::Accepted(updated) => {
+                this.stl_options = updated;
+                this.picker.reopen_current();
+            }
+            StlOptionsOutcome::Cancelled => {
+                this.picker.reopen_current();
+            }
+        }
+        if !this.dock.is_open() {
+            return;
+        }
+        this.draw_step_panel(ui, state, area, icons, actions);
+    }
+);

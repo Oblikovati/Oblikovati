@@ -277,161 +277,35 @@ impl MirrorDialog {
         }
     }
 
-    pub(super) fn draw_footer_controls(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        popup_active: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        let complete = self.has_required_selections();
-        let ready_request = complete
-            .then(|| self.request(state))
-            .flatten()
-            .filter(|req| {
-                GuiShellAction::Mirror(GuiMirrorAction::Commit(Box::new(req.clone())))
-                    .dispatchable(state)
-            });
-        let failed_edit_cause = (self.editing.is_some() && complete)
-            .then(|| {
-                state.mirror_preview.as_ref().and_then(|preview| {
-                    let req = self.request(state)?;
-                    if preview.request != req {
-                        return None;
-                    }
-                    match &preview.result {
-                        GuiMirrorPreview::Failed(msg) => Some(msg.clone()),
-                        _ => None,
-                    }
-                })
-            })
-            .flatten();
-        let can_ok = ready_request.is_some() || failed_edit_cause.is_some();
-        if crate::theme::property_accept(ui, can_ok) {
-            if let Some(req) = ready_request.clone() {
-                self.submitted = Some(req.clone());
-                self.reopen_after_commit = false;
-                actions.push(GuiShellAction::Mirror(GuiMirrorAction::Commit(Box::new(
-                    req,
-                ))));
-            } else if let Some(cause) = failed_edit_cause {
-                self.edit_failure = Some(cause);
-            }
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        if crate::theme::property_cancel(ui)
-            || (!popup_active
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
-        {
-            self.close(actions);
-            return;
-        }
-        let plus_w = 28.0;
-        let right = ui.window_content_region_max()[0] - plus_w;
-        if right > ui.cursor_pos()[0] + 6.0 {
-            ui.same_line_with_spacing(0.0, 0.0);
-            ui.set_cursor_pos([right, ui.cursor_pos()[1]]);
-        } else {
-            ui.same_line_with_spacing(0.0, 6.0);
-        }
-        let _disabled = ui.begin_disabled(ready_request.is_none());
-        if widget_abi::button(ui, "+", [plus_w, 0.0])
-            && let Some(req) = ready_request
-        {
-            self.submitted = Some(req.clone());
-            self.reopen_after_commit = true;
-            actions.push(GuiShellAction::Mirror(GuiMirrorAction::Commit(Box::new(
-                req,
-            ))));
-        }
-    }
-
     pub(super) fn draw_edit_failure_modal(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
-        if self.edit_failure.is_some() && !self.edit_failure_open {
-            ui.open_popup(EDIT_FAILURE_TITLE);
-        }
-        self.edit_failure_open = self.edit_failure.is_some();
-        let Some(_popup) = ui
-            .modal_popup_config(EDIT_FAILURE_TITLE)
-            .always_auto_resize(true)
-            .begin_popup()
-        else {
-            return false;
-        };
-        let Some(cause) = self.edit_failure.clone() else {
-            ui.close_current_popup();
-            return false;
-        };
-        ui.text("Edit Mirror Pattern failed.");
-        ui.dummy([380.0, 0.0]);
-        ui.separator();
-        let part_name = state
-            .browser
-            .as_ref()
-            .map(|b| b.name.as_str())
-            .filter(|name| !name.is_empty())
-            .unwrap_or("Part16");
-        let feature_name = self
-            .editing
-            .map(|id| feature_display_name(state, id))
-            .unwrap_or_else(|| "Mirror1".to_string());
-        if let Some(_part_node) = ui.tree_node_config(part_name).push()
-            && let Some(_feat_node) = ui.tree_node_config(&feature_name).push()
-        {
-            let detail = if cause
-                .to_ascii_lowercase()
-                .contains("one or more feature occurrences failed to execute")
-            {
-                "One or more feature occurrences failed to execute."
-            } else {
-                cause.as_str()
-            };
-            ui.text_wrapped(detail);
-        }
-        ui.spacing();
-        if widget_abi::button(ui, "Edit", [64.0, 28.0]) {
-            self.edit_failure = None;
-            self.edit_failure_open = false;
-            ui.close_current_popup();
-            return false;
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        let cancel = widget_abi::button(ui, "Cancel", [68.0, 28.0])
-            || ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        if cancel {
-            self.edit_failure = None;
-            self.edit_failure_open = false;
-            ui.close_current_popup();
-            return true;
-        }
-        false
+        crate::feature_properties::part_dialog::draw_pattern_edit_failure_modal(
+            ui,
+            state,
+            EDIT_FAILURE_TITLE,
+            "Edit Mirror Pattern failed.",
+            self.editing,
+            "Part16",
+            "Mirror1",
+            &mut self.edit_failure,
+            &mut self.edit_failure_open,
+        )
     }
 }
 
-fn feature_display_name(
-    state: &GuiCommandState,
-    id: oblikovati_model::feature::FeatureId,
-) -> String {
-    state
-        .browser
-        .as_ref()
-        .and_then(|b| b.features.iter().find(|f| f.id == id))
-        .map(|f| f.name.clone())
-        .unwrap_or_else(|| format!("Feature{}", id.0))
+crate::feature_properties::part_dialog_macros::impl_part_commit_footer! {
+    dialog: MirrorDialog,
+    shell_variant: Mirror,
+    action: GuiMirrorAction,
+    preview_field: mirror_preview,
+    preview_ty: GuiMirrorPreview,
+    error_field: edit_failure,
+    complete: |this| this.has_required_selections(),
+    enter_submitted: |_| false
 }
 
-fn selector_pill(ui: &Ui, label: &str, selected: bool, active: bool, size: [f32; 2]) -> bool {
-    let color = if active {
-        [0.24, 0.44, 0.78, 1.0]
-    } else if selected {
-        [0.20, 0.34, 0.56, 1.0]
-    } else {
-        [0.28, 0.28, 0.31, 1.0]
-    };
-    let _bg = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+use crate::feature_properties::part_dialog::{
+    feature_display_name, feature_selector_pill as selector_pill,
+};
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
     let color = selected.then(|| {

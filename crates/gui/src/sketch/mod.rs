@@ -9,6 +9,7 @@ pub(crate) mod command_alias;
 pub(crate) mod constraint_dialog;
 pub(crate) mod constraint_glyphs;
 pub(crate) mod constraint_menu;
+pub(crate) mod constraint_prompts;
 pub(crate) mod create_block;
 pub(crate) mod curvature;
 #[path = "dimension-edit/mod.rs"]

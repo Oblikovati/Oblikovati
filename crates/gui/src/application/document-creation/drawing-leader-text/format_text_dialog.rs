@@ -138,29 +138,58 @@ impl LeaderFormatTextDialog {
     }
 
     fn draw_toolbar(&mut self, ui: &Ui) {
-        ui.set_next_item_width(150.0);
-        ui.combo_simple_string("Preset", &mut self.preset, &PRESETS);
-        ui.separator();
-        ui.set_next_item_width(120.0);
-        ui.combo_simple_string("Font", &mut self.font, &FONTS);
-        ui.same_line();
-        ui.set_next_item_width(85.0);
-        ui.combo_simple_string("Size", &mut self.size, &SIZES);
-        ui.checkbox("Bold", &mut self.bold);
-        ui.same_line();
-        ui.checkbox("Italic", &mut self.italic);
-        ui.same_line();
-        ui.checkbox("Underline", &mut self.underline);
-        ui.separator();
-        ui.set_next_item_width(150.0);
-        ui.combo_simple_string("Type", &mut self.prop_type, &PROP_TYPES);
-        ui.same_line();
-        ui.set_next_item_width(95.0);
-        ui.combo_simple_string("Property", &mut self.prop_name, &PROP_NAMES);
-        ui.same_line();
-        if ui.button("Add Parameter") {
-            let token = PROP_NAMES[self.prop_name];
-            self.text.push_str(&format!("<{token}>"));
-        }
+        draw_format_text_toolbar(
+            ui,
+            &mut self.preset,
+            &mut self.font,
+            &mut self.size,
+            &mut self.bold,
+            &mut self.italic,
+            &mut self.underline,
+            &mut self.prop_type,
+            &mut self.prop_name,
+            Some(&mut self.text),
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_format_text_toolbar(
+    ui: &Ui,
+    preset: &mut usize,
+    font: &mut usize,
+    size: &mut usize,
+    bold: &mut bool,
+    italic: &mut bool,
+    underline: &mut bool,
+    prop_type: &mut usize,
+    prop_name: &mut usize,
+    target_text: Option<&mut String>,
+) {
+    ui.set_next_item_width(150.0);
+    ui.combo_simple_string("Preset", preset, &PRESETS);
+    ui.separator();
+    ui.set_next_item_width(120.0);
+    ui.combo_simple_string("Font", font, &FONTS);
+    ui.same_line();
+    ui.set_next_item_width(85.0);
+    ui.combo_simple_string("Size", size, &SIZES);
+    ui.checkbox("Bold", bold);
+    ui.same_line();
+    ui.checkbox("Italic", italic);
+    ui.same_line();
+    ui.checkbox("Underline", underline);
+    ui.separator();
+    ui.set_next_item_width(150.0);
+    ui.combo_simple_string("Type", prop_type, &PROP_TYPES);
+    ui.same_line();
+    ui.set_next_item_width(95.0);
+    ui.combo_simple_string("Property", prop_name, &PROP_NAMES);
+    ui.same_line();
+    if ui.button("Add Parameter")
+        && let Some(text) = target_text
+    {
+        let token = PROP_NAMES[*prop_name];
+        text.push_str(&format!("<{token}>"));
     }
 }

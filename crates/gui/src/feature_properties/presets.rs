@@ -7,7 +7,7 @@ use imgui::Ui;
 const NO_PRESET: &str = "No Preset";
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum SortOrder {
+pub(crate) enum SortOrder {
     #[default]
     Recent,
     Created,
@@ -16,7 +16,7 @@ enum SortOrder {
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]
-enum NewDefault {
+pub(crate) enum NewDefault {
     #[default]
     None,
     LastUsed,
@@ -30,10 +30,10 @@ struct PresetEntry<F> {
     modified: u64,
 }
 
-struct PresetNaming {
-    name: String,
-    rename: bool,
-    focus: bool,
+pub(crate) struct PresetNaming {
+    pub(crate) name: String,
+    pub(crate) rename: bool,
+    pub(crate) focus: bool,
 }
 
 /// Reusable preset row and management menu for any Properties-based Part command.

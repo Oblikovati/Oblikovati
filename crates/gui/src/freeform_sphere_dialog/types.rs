@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Sphere (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
+use crate::GuiOriginPlaneKind;
 use oblikovati_model::feature::{FeatureId, work_plane::WorkPlaneReference};
 
 /// Active picking target inside the Freeform Sphere dialog.
@@ -63,40 +63,12 @@ pub enum GuiFreeformSphereAction {
     Clear,
 }
 
-impl GuiFreeformSphereAction {
-    /// Whether this Freeform Sphere action is enabled in the current authoring context.
-    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && matches!(
-                state.authoring,
-                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
-            )
-            && state.certified_part_feature_available;
-        match self {
-            Self::Open | Self::SetPickTarget(_) | Self::PickOriginPlane(_) => ready,
-            Self::Clear => true,
-            Self::Preview(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && req.radius_cm.is_finite()
-                    && req.radius_cm > 0.0
-                    && req.longitude >= 1
-                    && req.latitude >= 1
-            }
-            Self::Commit(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && state
-                        .freeform_sphere_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **req
-                                && matches!(preview.result, GuiFreeformSpherePreview::Ready)
-                        })
-            }
-        }
-    }
+crate::feature_properties::freeform_macros::impl_freeform_primitive_action_enabled! {
+    GuiFreeformSphereAction,
+    preview_field: freeform_sphere_preview,
+    preview_ty: GuiFreeformSpherePreview,
+    valid_req: |req| req.radius_cm.is_finite()
+        && req.radius_cm > 0.0
+        && req.longitude >= 1
+        && req.latitude >= 1
 }
