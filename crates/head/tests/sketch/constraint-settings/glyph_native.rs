@@ -87,9 +87,12 @@ fn all_glyphs_disappear(world: &mut ApplicationWorld) {
 #[then("visible geometry and dimension annotations remain")]
 fn geometry_and_dimensions_remain(world: &mut ApplicationWorld) {
     let current = world.edited_geometry();
-    let original = &world.observed_sketch.as_ref().unwrap().geometry;
-    assert_eq!(&current, original);
-    let witness = world.line_point(0, 0.25);
+    let witness = if let Some(observed) = world.observed_sketch.as_ref() {
+        assert_eq!(&current, &observed.geometry);
+        world.line_point(0, 0.25)
+    } else {
+        world.sketch_pixel_of([3.0, -0.75])
+    };
     assert_line_visible(world, witness);
     let labels = world.app().owner.sketch_dimension_annotations().unwrap();
     assert!(

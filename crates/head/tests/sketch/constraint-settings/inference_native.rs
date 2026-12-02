@@ -39,9 +39,36 @@ fn precise_input_y_and_angle(world: &mut ApplicationWorld) {
     press_escape(world);
 }
 
+fn scroll_application_options_to(world: &mut ApplicationWorld, label: &str) {
+    use oblikovati_viewport::{ViewportEvent, ViewportInput};
+    let Some((position, size)) = super::super::diagnostics::window_geometry("Application Options")
+    else {
+        panic!("expected Application Options window to be open");
+    };
+    let at = super::super::diagnostics::pointer_pixels([
+        position[0] + size[0] * 0.5,
+        position[1] + size[1] * 0.5,
+    ]);
+    for _ in 0..8 {
+        if world.shows(label) {
+            return;
+        }
+        world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
+            position: at,
+            modifiers: Default::default(),
+        })]);
+        world.pump(vec![ViewportEvent::Input(ViewportInput::Wheel {
+            position: at,
+            notches: -2,
+        })]);
+        world.pump(Vec::new());
+    }
+}
+
 #[given("Show constraints for selected objects is enabled")]
 fn enable_show_constraints_for_selected(world: &mut ApplicationWorld) {
     world.open_application_options();
+    scroll_application_options_to(world, "Show constraints for selected objects");
     if !world.checked("Show constraints for selected objects") {
         world.click_text("Show constraints for selected objects");
         world.click_text("Apply");

@@ -10,6 +10,7 @@ const BLUE: [u8; 3] = [0, 128, 255];
 // --- text-19 Accept underline, color and width formatting ---
 
 #[given("the selected Text preview and its formatting controls")]
+#[given("the user entered lowercase ab in Format Text, selected the content and left width at 100")]
 fn text19_open_selected_preview(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, [900, 580]);
@@ -112,6 +113,7 @@ fn text19_blue_underlined_remain(world: &mut ApplicationWorld) {
 // --- text-20 Inspect actual formatting after saved document reopening ---
 
 #[given("the formatted Text and model-value Text were finished and saved")]
+#[given("the user accepts the formatting, finishes Sketch2 and saves the disposable document")]
 fn text20_create_and_save_part6(world: &mut ApplicationWorld) {
     setup_two_text_sketch2(world);
     world.finish_sketch();
@@ -122,6 +124,9 @@ fn text20_create_and_save_part6(world: &mut ApplicationWorld) {
 }
 
 #[when("the user closes Part6, reopen it and edit Sketch2 in the same application session")]
+#[when(
+    "the user closes the disposable document, reopens it and edits Sketch2 in the same application session"
+)]
 fn text20_close_reopen_edit_sketch2(world: &mut ApplicationWorld) {
     let document = world.active_id();
     world.close_active_tab();
@@ -189,6 +194,7 @@ fn text20_saved_text_remains(world: &mut ApplicationWorld) {
 // --- text-23 Cancel the combined paragraph and symbol edits ---
 
 #[given("alignment, spacing, numbering and diameter insertion are only previewed")]
+#[given("those paragraph and symbol edits have not been accepted")]
 fn text23_preview_paragraph_and_symbol(world: &mut ApplicationWorld) {
     setup_two_text_sketch2(world);
     text_edit::open_accepted_text(world, 0);
@@ -238,16 +244,12 @@ fn text23_blue_underline_and_linked_remain(world: &mut ApplicationWorld) {
     );
 }
 
-#[then("Ready shows 38 dimensions needed")]
-fn text23_ready_38_dof(world: &mut ApplicationWorld) {
-    world.expect_ready();
-    assert_eq!(world.dimensions_needed(), 38);
-    world.expect_dimensions_needed(38);
-}
+// (`Ready shows 38 dimensions needed` is handled by `spline-control-vertex/move_steps.rs`)
 
 // --- text-37 Reject zero height and cancel the edit ---
 
 #[given("the existing fraction editor shows height 6.10 mm")]
+#[given("the fraction editor shows height 6.10 mm")]
 fn text37_open_fraction_height_610(world: &mut ApplicationWorld) {
     text_fraction::open_blue_text_with_freedoms(world, 47);
     replace_with_fraction(world);

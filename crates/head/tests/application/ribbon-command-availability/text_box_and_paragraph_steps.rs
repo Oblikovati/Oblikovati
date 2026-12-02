@@ -36,6 +36,7 @@ fn text25_strikethrough_visible(world: &mut ApplicationWorld) {
 // --- text-26 Inspect Text Box orientation and background fill defaults ---
 
 #[given("the identified Text Box control")]
+#[given("the Text Box control is available")]
 fn text26_open_right_view_text_box(world: &mut ApplicationWorld) {
     world.start_sketch_on("YZ Plane");
     activate_text(world);
@@ -118,6 +119,9 @@ fn text26_format_text_returns(world: &mut ApplicationWorld) {
 // --- text-27 Commit paragraph and symbol edits and restore history ---
 
 #[given("the centered uppercase and strike-through preview")]
+#[given(
+    "the user enables Text Box, selects the second orientation option and chooses center alignment"
+)]
 fn text27_prepare_centered_uppercase_strikethrough(world: &mut ApplicationWorld) {
     use oblikovati_api::{
         client::Client,
@@ -194,6 +198,7 @@ fn text27_prepare_centered_uppercase_strikethrough(world: &mut ApplicationWorld)
 }
 
 #[when("the user positions the caret at the end and use the remembered diameter button")]
+#[when("the user positions the caret at the end and uses the remembered diameter button")]
 fn text27_insert_remembered_diameter(world: &mut ApplicationWorld) {
     focus_content(world);
     x11_input::press_keysym(0xff57);

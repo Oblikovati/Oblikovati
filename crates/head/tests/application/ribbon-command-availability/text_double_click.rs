@@ -25,6 +25,9 @@ fn native_double_click_reopens_redone_bold_text_and_cancel_preserves_it() {
 }
 
 #[given("the bold text creation was restored by Redo")]
+#[given(
+    "the user created and accepted bold lowercase ab text, exited Text, then undid and redid its creation"
+)]
 fn restored_tahoma_text(world: &mut ApplicationWorld) {
     create_and_restore_bold(world, "Tahoma");
 }

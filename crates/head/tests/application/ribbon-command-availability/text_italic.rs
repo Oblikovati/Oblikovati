@@ -22,6 +22,7 @@ fn native_italic_text_history_keeps_bold_content_and_anchor() {
 }
 
 #[given("existing bold characters")]
+#[given("the user has created and accepted bold lowercase ab text")]
 fn existing_bold_text(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     // A free insertion point adds two degrees of freedom to the real sketch fixture.

@@ -8,6 +8,8 @@ const EMPTY_SKETCH_DIMENSIONS: usize = 28;
 
 #[given("an empty text editor is open in an editable sketch")]
 #[given("Text has opened an empty Format Text editor in the 28-dimension fixture")]
+#[given("Text has opened an empty text editor")]
+#[given("Text has opened an empty Format Text editor")]
 fn open_empty_fixture_editor(world: &mut ApplicationWorld) {
     if world.app().owner.active_sketch_edit().is_none() {
         world.start_empty_sketch();
@@ -52,6 +54,7 @@ fn reopened_draft_is_empty(world: &mut ApplicationWorld) {
 }
 
 #[given("the user has committed one valid change through this feature")]
+#[given("the user has placed and accepted a text object containing lowercase b")]
 fn commit_from_active_sketch(world: &mut ApplicationWorld) {
     observe_creation_baseline(world);
     activate_text(world);
@@ -62,6 +65,7 @@ fn commit_from_active_sketch(world: &mut ApplicationWorld) {
 }
 
 #[given("an editable sketch and Text is active")]
+#[given("Text is active")]
 fn activate_text_in_editable_sketch(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     observe_creation_baseline(world);
@@ -74,6 +78,7 @@ fn observe_creation_baseline(world: &mut ApplicationWorld) {
 }
 
 #[when("the user selects insertion location (450,650)")]
+#[when("the user selects a visible insertion location")]
 fn pick_recorded_insertion(world: &mut ApplicationWorld) {
     open_editor(world, RECORDED_INSERTION);
 }

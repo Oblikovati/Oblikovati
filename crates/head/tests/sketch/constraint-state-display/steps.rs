@@ -137,15 +137,7 @@ fn status_reports_one_dimension_needed(world: &mut ApplicationWorld) {
 }
 
 // Scenario 03: Colour only the geometry affected by each constraint state
-
-#[given("`fixtures/cad/degrees-of-freedom/mixed-13.opd` is open with Sketch2 active")]
-fn open_mixed_13_sketch2(world: &mut ApplicationWorld) {
-    open_fixture_and_edit_sketch(
-        world,
-        "fixtures/cad/degrees-of-freedom/mixed-13.opd",
-        "Sketch2",
-    );
-}
+// (`mixed-13.opd` opening step is provided by `degrees-of-freedom/steps.rs`)
 
 #[given("the sketch contains one fully constrained entity and several under-constrained entities")]
 fn mixed_sketch_has_constrained_and_free_entities(world: &mut ApplicationWorld) {
@@ -334,13 +326,7 @@ fn glyphs_hidden_and_toggle_off(world: &mut ApplicationWorld) {
     world.expect_no_annotation("V");
 }
 
-#[then("visible geometry and dimension annotations remain")]
-fn geometry_and_dimensions_remain(world: &mut ApplicationWorld) {
-    let palette = active_palette(world);
-    let line_px = world.sketch_pixel_of([3.0, -0.75]);
-    assert_pixel_matches_color(world, line_px, palette.geometry(), "vertical line");
-    world.expect_annotation("40");
-}
+// (`visible geometry and dimension annotations remain` is provided by `constraint-settings/glyph_native.rs`)
 
 #[then("the relation glyphs are displayed and the toggle shows its on state")]
 fn glyphs_displayed_and_toggle_on(world: &mut ApplicationWorld) {

@@ -45,7 +45,11 @@ fn build_preview_fixture(world: &mut ApplicationWorld, family: &str) {
 }
 
 #[when("the user starts Text and select insertion location (450,650)")]
+#[when("the user starts Text and selects a visible empty insertion location")]
 fn open_preview_editor(world: &mut ApplicationWorld) {
+    if world.text_creation_baseline.is_none() {
+        world.text_creation_baseline = Some(world.edited_geometry());
+    }
     activate_text(world);
     open_editor(world, INSERTION);
 }
