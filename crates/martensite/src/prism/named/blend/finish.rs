@@ -59,7 +59,8 @@ pub fn compute_finish_area_mm2(
         let face_cm2 = solid.face_area(history, document, key)?;
         if !face_cm2.is_finite() || face_cm2 <= 0.0 {
             return Err(format!(
-                "finish face {key:?}, area {face_cm2}: expected finite positive area"
+                "finish {}, area {face_cm2}: expected finite positive area",
+                super::diagnostics::format_key_summary(key)
             ));
         }
         area_cm2 += face_cm2;

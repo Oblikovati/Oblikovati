@@ -10,6 +10,7 @@ use oblikovati_model::identity::ReferenceEnvelope;
 mod chamfer_v2;
 mod combine;
 mod delete_face;
+mod diagnostics;
 mod direct_edit;
 mod draft;
 mod draft_fallback;
@@ -342,8 +343,9 @@ fn validate_inputs(edges: &[Vec<u8>], radius: f64) -> Result<(), String> {
 fn validate_selected_edges(sources: &[(Vec<u8>, Shape)], edges: &[Vec<u8>]) -> Result<(), String> {
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         martensite_tkbrep::topods::edge(shape)
-            .map_err(|cause| format!("blend edge {key:?}: expected an edge: {cause}"))?;
+            .map_err(|cause| format!("blend {label}: expected an edge: {cause}"))?;
     }
     Ok(())
 }
@@ -353,7 +355,12 @@ fn named_edge_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<
         .iter()
         .find(|(candidate, _)| candidate == key)
         .map(|(_, shape)| shape)
-        .ok_or_else(|| format!("blend edge {key:?}: expected a named edge in the source body"))
+        .ok_or_else(|| {
+            format!(
+                "blend {}: expected a named edge in the source body",
+                diagnostics::format_key_summary(key)
+            )
+        })
 }
 
 fn copy_named_sources(
@@ -362,15 +369,21 @@ fn copy_named_sources(
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     sources
         .into_iter()
-        .map(|(key, shape)| {
+        .enumerate()
+        .map(|(idx, (key, shape))| {
             let copies = copier.modified(&shape).map_err(|cause| cause.to_string())?;
             if copies.len() != 1 {
+                let label = diagnostics::format_shape_label(Some(idx), &key, &shape);
                 return Err(format!(
-                    "blend input {key:?}, copies {}: expected one detached entity",
+                    "blend input {label}, copies {}: expected one detached entity",
                     copies.len()
                 ));
             }
-            Ok((key, copies.first().expect("one verified copy").clone()))
+            let copied = copies.first().cloned().ok_or_else(|| {
+                let label = diagnostics::format_shape_label(Some(idx), &key, &shape);
+                format!("blend input {label}: expected one detached entity")
+            })?;
+            Ok((key, copied))
         })
         .collect()
 }
@@ -397,12 +410,16 @@ fn construct_fillet(
         .map_err(|cause| cause.to_string())?;
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
         maker.add_with_radius(radius, &edge).map_err(|cause| {
-            format!("fillet edge {key:?}, radius {radius}: expected an admissible fillet: {cause}")
+            format!(
+                "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
+                radius * 10.0
+            )
         })?;
     }
-    finish_blend(&mut maker, sources, "fillet", radius)
+    diagnostics::finish_fillet_blend(&mut maker, sources, edges, radius)
 }
 
 fn construct_chamfer(
@@ -414,34 +431,16 @@ fn construct_chamfer(
     let mut maker = BRepFilletAPIMakeChamfer::new(body).map_err(|cause| cause.to_string())?;
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
         maker.add_with_dist(distance, &edge).map_err(|cause| {
             format!(
-                "chamfer edge {key:?}, distance {distance}: expected an admissible chamfer: {cause}"
+                "chamfer {label}, distance {:.2} mm: expected an admissible chamfer: {cause}",
+                distance * 10.0
             )
         })?;
     }
-    finish_blend(&mut maker, sources, "chamfer", distance)
-}
-
-fn finish_blend(
-    maker: &mut impl BRepBuilderAPIMakeShape,
-    sources: &[(Vec<u8>, Shape)],
-    operation: &str,
-    distance: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    let shape = maker
-        .shape()
-        .map_err(|cause| {
-            format!("{operation} distance {distance}: expected a completed shape: {cause}")
-        })?
-        .clone();
-    crate::checked_shape::require_geometry(&shape, operation).map_err(|cause| cause.to_string())?;
-    let history = sources
-        .iter()
-        .map(|(name, source)| history_record(maker, name, source))
-        .collect::<Result<_, _>>()?;
-    Ok((shape, history))
+    diagnostics::finish_chamfer_blend(&mut maker, sources, edges, distance)
 }
 
 fn history_record(

@@ -389,8 +389,9 @@ fn validate_shell_inputs(
     }
     for key in openings {
         let shape = unique_source_face(sources, key)?;
+        let label = diagnostics::format_shape_label(None, key, shape);
         martensite_tkbrep::topods::face(shape)
-            .map_err(|cause| format!("shell opening {key:?}: expected a face: {cause}"))?;
+            .map_err(|cause| format!("shell opening {label}: expected a face: {cause}"))?;
     }
     Ok(())
 }
@@ -406,7 +407,8 @@ fn unique_source_face<'a>(
         .collect();
     let [shape] = matches.as_slice() else {
         return Err(format!(
-            "shell opening {key:?}, matches {}: expected exactly one named face in the source body",
+            "shell opening {}, matches {}: expected exactly one named face in the source body",
+            diagnostics::format_key_summary(key),
             matches.len()
         ));
     };

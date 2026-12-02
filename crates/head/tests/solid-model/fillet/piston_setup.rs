@@ -154,6 +154,87 @@ pub(super) fn add_rounded_pocket_cut(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
+/// Cut a stadium pocket through the block whose rim has two 3 mm straight edges tangent to two R=15 mm arcs (#4234).
+pub(super) fn add_short_edge_tangent_pocket(world: &mut ApplicationWorld) {
+    let client = Client::new(world.app().owner.document_host());
+    let sk = client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("create short-edge pocket sketch");
+    let si = sk.sketch_index;
+    let mut nodes: Vec<([f64; 2], Vec<u64>)> = Vec::new();
+    let mut keep = |pid: u64, xy: [f64; 2]| {
+        if let Some((_, ids)) = nodes
+            .iter_mut()
+            .find(|(pos, _)| (pos[0] - xy[0]).abs() < 1e-5 && (pos[1] - xy[1]).abs() < 1e-5)
+        {
+            ids.push(pid);
+        } else {
+            nodes.push((xy, vec![pid]));
+        }
+    };
+    for (p, q) in [([-1.5, -15.0], [1.5, -15.0]), ([1.5, 15.0], [-1.5, 15.0])] {
+        let r = client
+            .sketch()
+            .add_entity(&AddSketchEntityArgs {
+                sketch_index: si,
+                kind: "line".into(),
+                points: Some(vec![Some(p.to_vec()), Some(q.to_vec())]),
+                ..Default::default()
+            })
+            .expect("add pocket short line");
+        let ids = r.point_i_ds.expect("line points");
+        keep(ids[0], p);
+        keep(ids[1], q);
+    }
+    for (c, p, q) in [
+        ([1.5, 0.0], [1.5, -15.0], [1.5, 15.0]),
+        ([-1.5, 0.0], [-1.5, 15.0], [-1.5, -15.0]),
+    ] {
+        let r = client
+            .sketch()
+            .add_entity(&AddSketchEntityArgs {
+                sketch_index: si,
+                kind: "arc".into(),
+                variant: "centerStartEnd".into(),
+                points: Some(vec![Some(c.to_vec()), Some(p.to_vec()), Some(q.to_vec())]),
+                ccw: true,
+                ..Default::default()
+            })
+            .expect("add pocket tangent arc");
+        let ids = r.point_i_ds.expect("arc points");
+        keep(ids[1], p);
+        keep(ids[2], q);
+    }
+    for (_, ids) in nodes {
+        for &other in &ids[1..] {
+            client
+                .constrain()
+                .add(&AddConstraintArgs {
+                    sketch_index: si,
+                    kind: "coincident".into(),
+                    entities: Some(vec![ids[0], other]),
+                    ..Default::default()
+                })
+                .expect("coincident pocket corner");
+        }
+    }
+    client
+        .features()
+        .add_feature(&Extrude {
+            sketch_index: si,
+            distance: "3 cm".into(),
+            operation: "cut".into(),
+            ..Default::default()
+        })
+        .expect("cut tangent-chain pocket");
+    world.pump(Vec::new());
+    world.pump(Vec::new());
+}
+
 pub(super) fn click_edge_near(world: &mut ApplicationWorld, target: [f64; 3]) {
     pan_clear_of_panel(world);
     let doc = world.active_id();

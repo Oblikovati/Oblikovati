@@ -326,7 +326,10 @@ pub(super) fn require_unique(names: &[(Vec<u8>, Shape)]) -> Result<(), String> {
     let mut seen = BTreeMap::new();
     for (name, shape) in names {
         if seen.insert(name, shape).is_some() {
-            return Err(format!("blend name {name:?}: expected one result entity"));
+            return Err(format!(
+                "blend name {}: expected one result entity",
+                super::super::diagnostics::format_shape_label(None, name, shape)
+            ));
         }
     }
     Ok(())

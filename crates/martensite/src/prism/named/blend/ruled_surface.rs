@@ -206,7 +206,8 @@ impl NamedSolid {
                 .map_err(|cause| BooleanFailure::Refused(cause.to_string()))?;
             let Some(edge_copy) = copies.first() else {
                 return Err(BooleanFailure::Refused(format!(
-                    "ruled surface edge {key:?}: expected one detached edge copy"
+                    "ruled surface {}: expected one detached edge copy",
+                    super::diagnostics::format_shape_label(None, key, source_edge)
                 )));
             };
             let disp = Vector3::new(

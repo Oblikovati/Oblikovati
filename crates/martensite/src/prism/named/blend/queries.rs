@@ -114,7 +114,8 @@ impl BlendNamedTopology {
         let area = properties.mass();
         if !area.is_finite() || area <= 0. {
             return Err(format!(
-                "face {key:?}, area {area}: expected finite positive area"
+                "face {}, area {area}: expected finite positive area",
+                super::diagnostics::format_shape_label(None, key, face)
             ));
         }
         Ok(area)
@@ -143,7 +144,8 @@ impl BlendNamedTopology {
             .kind;
         if !matches!(kind, 2 | 3) {
             return Err(format!(
-                "frame origin key {key:?}, kind {kind}: expected edge 2 or vertex 3"
+                "frame origin {}, kind {kind}: expected edge 2 or vertex 3",
+                super::diagnostics::format_key_summary(key)
             ));
         }
         let entity = self.bindings.bind(history, document, key, kind)?;
@@ -161,7 +163,8 @@ impl BlendNamedTopology {
             .kind;
         if !matches!(kind, 2 | 3) {
             return Err(format!(
-                "subentity key {key:?}, kind {kind}: expected edge 2 or vertex 3"
+                "subentity {}, kind {kind}: expected edge 2 or vertex 3",
+                super::diagnostics::format_key_summary(key)
             ));
         }
         let entity = self.bindings.bind(history, document, key, kind)?;

@@ -110,6 +110,55 @@ pub(crate) fn merge_unique_keys(explicit: Vec<Vec<u8>>, geom: Vec<Vec<u8>>) -> V
     out
 }
 
+/// Expand selected edges along their G1 tangent chains on the current replayed body (#4234).
+pub(crate) fn expand_tangent_edges<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    replay: &mut Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    document: u64,
+    body_key: &[u8],
+    edges: Vec<Vec<u8>>,
+) -> Result<Vec<Vec<u8>>, Error> {
+    let Some(owner) = replay.as_mut() else {
+        return Ok(edges);
+    };
+    owner.ensure_part(files, document).map_err(Error)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(document)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(document)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
+    let history = session.history();
+    let current = owner.current_part(files, document).map_err(Error)?;
+    let target = current.ordered_bodies().find(|solid| {
+        solid
+            .body_reference_key(history, guid)
+            .is_ok_and(|key| key == body_key)
+    });
+    let Some(solid) = target else {
+        return Ok(edges);
+    };
+    let mut expanded = Vec::with_capacity(edges.len());
+    let mut seen = BTreeSet::new();
+    for seed in edges {
+        let chain = solid
+            .tangent_edge_chain(history, guid, &seed)
+            .unwrap_or_else(|_| vec![seed]);
+        for key in chain {
+            if seen.insert(key.clone()) {
+                expanded.push(key);
+            }
+        }
+    }
+    Ok(expanded)
+}
+
 fn parse_midpoint_cm(
     raw: Option<&[f64]>,
     units: &oblikovati_model::units::UnitsOfMeasure,

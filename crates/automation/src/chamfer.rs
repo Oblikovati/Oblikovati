@@ -16,8 +16,10 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     backend: Option<&dyn FilletAccess>,
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
-    request: AddFeatureArgs,
+    mut request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
+    let tangent_propagation =
+        crate::fillet::extract_tangent_propagation(&mut request, "chamfer", true)?;
     let input: Chamfer =
         crate::part_feature_transaction::decode_feature_args(request, "chamfer", "Chamfer")?;
     validate_options(&input)?;
@@ -31,6 +33,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             blend_kind: oblikovati_model::feature::part::PartBlendKind::Chamfer,
             edge_refs: input.edge_refs.as_deref(),
             edges_geom: input.edges_geom.as_deref(),
+            tangent_propagation,
         },
         |snapshot, body, edges| {
             let prepared = prepare_chamfer(snapshot, body, edges, &input.distance)?;
