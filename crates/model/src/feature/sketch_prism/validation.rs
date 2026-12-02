@@ -17,6 +17,10 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         definition.extent,
         Some(SketchPrismExtent::Directional { .. })
     );
+    let through_all = matches!(
+        definition.extent,
+        Some(SketchPrismExtent::ThroughAll { .. })
+    );
     let plane_bounds_only = definition.extent.is_some() && !from_plane && !directional;
     if from_plane && definition.displacement[..2] != [DatumLength::Constant(0.); 2] {
         return Err(SketchPrismCause::Definition(
@@ -24,7 +28,7 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         ));
     }
     if let Some(source) = definition.taper {
-        if plane_bounds_only
+        if (plane_bounds_only && !through_all)
             || !matches!(
                 definition.direction,
                 SketchPrismDirection::Positive
