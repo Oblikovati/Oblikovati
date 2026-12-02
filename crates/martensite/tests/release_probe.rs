@@ -4,8 +4,7 @@ use oblikovati_martensite::probe_box_release;
 
 #[path = "release_probe/create.rs"]
 mod create;
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 #[path = "release_probe/extrusion_taper.rs"]
 mod extrusion_taper;
 #[path = "release_probe/loft_tangent.rs"]

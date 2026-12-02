@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Martensite Sketch Driven Pattern verification: raised Emboss occurrences,
 //! Reference Face orientation, Base Point vertex shift, Optimized failure, and v82/v72 persistence.
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy};
 use oblikovati_model::{

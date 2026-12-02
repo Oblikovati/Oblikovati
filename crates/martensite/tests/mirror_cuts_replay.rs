@@ -3,8 +3,7 @@
 //! - mirroring multiple cuts (including touching/coplanar cuts)
 //! - mirroring boss + cut together
 //! - mirroring an already-symmetric cut as a clean no-op
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy};
 use oblikovati_model::{

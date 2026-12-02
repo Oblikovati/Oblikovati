@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-#[allow(dead_code)]
-#[path = "../../../../../../test-utilities/rust/selected_sketch_prism.rs"]
-pub(super) mod prism_fixture;
+pub(super) use crate::selected_sketch_prism as prism_fixture;
 use oblikovati_model::feature::{
     FeatureId, part::PartFeatureEvaluator, sketch_prism::ResolvedSketchPrism,
 };

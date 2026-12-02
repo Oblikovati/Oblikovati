@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify Repair Bodies B-rep unstitch, stitch, reverse normal, find errors (4), heal errors (4),
 //! boundary patch preview, and v77/v67 recipe round-trip (#3918).
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,

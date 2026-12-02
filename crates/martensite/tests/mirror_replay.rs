@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Martensite Mirror verification: solid mirror (retain/remove/surfaces),
 //! feature mirror (Emboss Identical vs Adjust failure, symmetric Chamfer), and v79 persistence.
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy};
 use oblikovati_model::{

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Regression tests for tangent-chain short-edge fillets and readable blend diagnostics (#4234).
-#[path = "connecting_rod_draft/fixture.rs"]
-mod fixture;
+use crate::connecting_rod_draft::fixture;
 #[path = "connecting_rod_fillet/rod_setup.rs"]
 mod rod_setup;
 #[path = "connecting_rod_fillet/tolerance_budget.rs"]

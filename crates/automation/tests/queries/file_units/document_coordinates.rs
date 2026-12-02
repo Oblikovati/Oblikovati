@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document-unit sketch points and fixed-frame work-plane origins (#4214).
 use super::*;
-use crate::file_discovery::sketch_api::configured_files;
+use crate::queries::file_discovery::sketch_api::configured_files;
 use oblikovati_api::types::WORK_PLANE_FIXED;
 use oblikovati_model::{
     feature::{

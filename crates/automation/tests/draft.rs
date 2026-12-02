@@ -8,8 +8,7 @@ use serde_json::json;
 mod connecting_rod;
 #[path = "draft/custom_work_planes.rs"]
 mod custom_work_planes;
-#[path = "draft/harness.rs"]
-mod harness;
+use crate::draft_harness as harness;
 use harness::{add_extruded_block_40x20x30_mm, current_volume_and_normals, part_workspace_mm};
 
 #[test]
