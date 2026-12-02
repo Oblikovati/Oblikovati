@@ -100,6 +100,7 @@ fn split_names(
     for (name, shape) in names {
         grouped.entry(name).or_default().push(shape);
     }
+    let mut vertex_upper: Option<UpperIncidenceIndex> = None;
     let mut entries = Vec::new();
     for (parent, descendants) in grouped {
         if let [shape] = descendants.as_slice() {
@@ -110,6 +111,13 @@ fn split_names(
             .iter()
             .map(|shape| incident_sources(shape, history_index, upper, incidence, kind))
             .collect::<Result<Vec<_>, _>>()?;
+        if kind == 2 && !upper.is_empty() && has_duplicate_witnesses(&witnesses) {
+            let index = match vertex_upper.as_ref() {
+                Some(index) => index,
+                None => vertex_upper.insert(UpperIncidenceIndex::build(upper, ShapeEnum::Vertex)?),
+            };
+            add_vertex_upper_witnesses(&descendants, &mut witnesses, upper, index)?;
+        }
         disambiguate_identical_siblings(&descendants, &mut witnesses, document, feature, kind)?;
         let mut child_names = encode_split_names(&parent, &witnesses, document, feature, kind)?;
         entries.extend(child_names.iter().cloned().zip(descendants));
@@ -118,6 +126,26 @@ fn split_names(
     }
     require_unique(&entries)?;
     Ok(entries)
+}
+
+fn has_duplicate_witnesses(witnesses: &[BTreeSet<Vec<u8>>]) -> bool {
+    witnesses.iter().collect::<BTreeSet<_>>().len() < witnesses.len()
+}
+
+fn add_vertex_upper_witnesses(
+    descendants: &[Shape],
+    witnesses: &mut [BTreeSet<Vec<u8>>],
+    upper: &[Entry],
+    vertex_upper: &UpperIncidenceIndex,
+) -> Result<(), String> {
+    for (shape, witness) in descendants.iter().zip(witnesses.iter_mut()) {
+        for vertex in shapes(shape, ShapeEnum::Vertex)? {
+            for &idx in vertex_upper.parent_indices(&vertex) {
+                witness.insert(upper[idx].0.clone());
+            }
+        }
+    }
+    Ok(())
 }
 
 fn disambiguate_identical_siblings(
