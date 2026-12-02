@@ -14,3 +14,8 @@ fail-fast = false
 [[profile.default.overrides]]
 filter = "package(oblikovati-viewport) | package(oblikovati-head) | package(oblikovati-gui)"
 test-group = "display"
+
+[[profile.default.overrides]]
+# Timing-budget tests need uncontended CPU so parallel tests do not inflate elapsed time.
+filter = "test(/perf|performance|budget/)"
+threads-required = "num-cpus"
