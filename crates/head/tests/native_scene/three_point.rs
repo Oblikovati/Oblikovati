@@ -34,9 +34,9 @@ fn verify_native_three_point(owner: &mut NativeDesktopOwner, kind: &str) {
     assert!(client.sketch().add_entity(&request).is_err());
     assert_eq!(native_sketch_entities(&client), before);
     request.points = Some(vec![
-        Some(vec![2.0, 0.0]),
-        Some(vec![0.0, 2.0]),
-        Some(vec![-2.0, 0.0]),
+        Some(vec![20.0, 0.0]),
+        Some(vec![0.0, 20.0]),
+        Some(vec![-20.0, 0.0]),
     ]);
     let reply = client.sketch().add_entity(&request).unwrap();
     let (entity, points) = if kind == "circle" {

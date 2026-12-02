@@ -34,9 +34,9 @@ fn verify_native_slot(owner: &mut NativeDesktopOwner, variant: &str) {
     let client = Client::new(owner.document_host());
     let before = native_sketch_entities(&client);
     let points = match variant {
-        "arc" => vec![vec![0.0, 0.0], vec![4.0, 0.0], vec![0.0, 4.0]],
-        "arcThreePoint" => vec![vec![4.0, 0.0], vec![0.0, 4.0], vec![-4.0, 0.0]],
-        _ => vec![vec![0.0, 0.0], vec![4.0, 0.0]],
+        "arc" => vec![vec![0.0, 0.0], vec![40.0, 0.0], vec![0.0, 40.0]],
+        "arcThreePoint" => vec![vec![40.0, 0.0], vec![0.0, 40.0], vec![-40.0, 0.0]],
+        _ => vec![vec![0.0, 0.0], vec![40.0, 0.0]],
     };
     let reply = client
         .sketch()

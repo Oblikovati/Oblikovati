@@ -52,9 +52,9 @@ fn inspecting_one_independent_sketch_does_not_replay_an_unrelated_face_sketch() 
     assert_eq!(replay.replay_count(), 0);
     assert!(inspect_with_replay(&mut owner, &mut replay, &directed).healthy);
     // Moving the face updates the sketch solve before publishing the new generation.
-    assert_eq!(replay.replay_count(), 2);
+    assert_eq!(replay.replay_count(), 3);
     assert!(inspect_with_replay(&mut owner, &mut replay, &directed).healthy);
-    assert_eq!(replay.replay_count(), 2);
+    assert_eq!(replay.replay_count(), 3);
 }
 
 fn inspect_with_replay(

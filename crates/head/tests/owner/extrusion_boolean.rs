@@ -20,7 +20,7 @@ fn typed_cut_replaces_the_named_body_and_replays_after_reopen() {
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "rectangle".into(),
-            points: Some(vec![Some(vec![0.3, 0.3]), Some(vec![0.7, 0.7])]),
+            points: Some(vec![Some(vec![3.0, 3.0]), Some(vec![7.0, 7.0])]),
             ..Default::default()
         })
         .unwrap();
@@ -129,7 +129,7 @@ fn through_all_cut_follows_the_target_after_it_grows() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index,
                 kind: "rectangle".into(),
-                points: Some(vec![Some(vec![0.3, 0.3]), Some(vec![0.7, 0.7])]),
+                points: Some(vec![Some(vec![3.0, 3.0]), Some(vec![7.0, 7.0])]),
                 ..Default::default()
             })
             .unwrap();
@@ -202,7 +202,7 @@ fn boss_request(client: &Client<impl oblikovati_api::client::Caller>, offset: &s
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "rectangle".into(),
-            points: Some(vec![Some(vec![0.3, 0.3]), Some(vec![0.7, 0.7])]),
+            points: Some(vec![Some(vec![3.0, 3.0]), Some(vec![7.0, 7.0])]),
             ..Default::default()
         })
         .unwrap();
@@ -279,7 +279,7 @@ fn overlapping_join_replays_split_face_names_without_rebinding_the_parent() {
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "circle".into(),
-            points: Some(vec![Some(vec![0.5, 0.5])]),
+            points: Some(vec![Some(vec![5.0, 5.0])]),
             radius: "2 mm".into(),
             ..Default::default()
         })
@@ -431,7 +431,7 @@ fn circular_pattern_replays_unsuppressed_through_cuts_after_reopen() {
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "rectangle".into(),
-            points: Some(vec![Some(vec![0.6875, 0.4375]), Some(vec![0.8125, 0.5625])]),
+            points: Some(vec![Some(vec![6.875, 4.375]), Some(vec![8.125, 5.625])]),
             ..Default::default()
         })
         .unwrap();

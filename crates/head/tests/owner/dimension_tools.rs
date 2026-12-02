@@ -98,14 +98,18 @@ fn a_single_line_measures_its_endpoints_with_a_measured_default() {
 }
 #[test]
 fn circular_outlines_create_radius_dimensions_and_reference_keeps_freedom() {
-    for (recipe, pixel) in [
+    for (recipe, pixel, expected_kind, expected_value) in [
         (
             SketchPlacementRecipe::circle([0.; 2], 100.).unwrap(),
             [100, 0],
+            "diameter",
+            200.,
         ),
         (
             SketchPlacementRecipe::arc([0.; 2], [[100., 0.], [0., 100.]], true).unwrap(),
             [70, 70],
+            "radius",
+            100.,
         ),
     ] {
         let (mut owner, document, sketch) = geometric_owner(&[], false);
@@ -115,11 +119,11 @@ fn circular_outlines_create_radius_dimensions_and_reference_keeps_freedom() {
         let dof = inspection(&mut owner).dof;
         start(&mut owner);
         deliver(&mut owner, &[button(pixel, true), button([200, 200], true)]);
-        assert_eq!(draft(&mut owner).kind, "radius");
+        assert_eq!(draft(&mut owner).kind, expected_kind);
         apply(&mut owner, "999 cm", true).unwrap();
         let rows = dimensions(&mut owner);
         assert!(rows[0].driven);
-        assert!((rows[0].value - 100.).abs() < 1e-8);
+        assert!((rows[0].value - expected_value).abs() < 1e-8);
         assert_eq!(inspection(&mut owner).dof, dof);
     }
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::copy_tests::{
-    native_sketch_entities, verify_copy_readiness_and_undo, verify_native_entity_reference,
+    native_sketch_entities, verify_native_entity_reference, verify_retained_profile_and_undo,
 };
 use super::*;
 #[test]
@@ -12,7 +12,7 @@ fn native_polygon_keeps_regular_constraints_and_undo_restores_the_original_solid
     let original = publish_native_scene(&mut owner, &mut window);
     assert!(solid_pixels(&original) > 0);
     verify_native_polygon_creation(&mut owner);
-    verify_copy_readiness_and_undo(&mut owner, &mut window, &original, 4);
+    verify_retained_profile_and_undo(&mut owner, &mut window, &original, 4);
     owner.finish().unwrap();
     window.finish().unwrap();
 }
@@ -24,7 +24,7 @@ fn verify_native_polygon_creation(owner: &mut NativeDesktopOwner) {
         .add_entity(&AddSketchEntityArgs {
             kind: "polygon".into(),
             sides: 4,
-            points: Some(vec![Some(vec![6.0, 1.0]), Some(vec![8.0, 1.0])]),
+            points: Some(vec![Some(vec![60.0, 10.0]), Some(vec![80.0, 10.0])]),
             ..Default::default()
         })
         .unwrap();
