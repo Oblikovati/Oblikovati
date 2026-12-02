@@ -218,7 +218,7 @@ fn retain_result(
                 sources.as_slice(),
             ),
         };
-        let tapered = taper.apply(solid_ref, lineage_ref, sources_ref)?;
+        let tapered = taper.apply(solid_ref, lineage_ref, sources_ref, Some(&mut subentities))?;
         for (record, shape) in subentities
             .edges
             .iter_mut()

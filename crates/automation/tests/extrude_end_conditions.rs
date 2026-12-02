@@ -5,6 +5,7 @@ mod extrude_end_conditions {
     pub(crate) mod fixture;
     mod piston_replay;
     mod symmetric_taper;
+    mod taper_apex;
     mod target_body;
 }
 use extrude_end_conditions::fixture::Fixture;
