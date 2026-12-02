@@ -286,3 +286,100 @@ fn connecting_rod_blend_failures_report_limiting_edges_without_raw_bytes() {
         "Raccordo1 diagnostic must not contain raw bytes: {err}"
     );
 }
+
+#[test]
+fn body_locate_using_point_skips_cylinder_seam_edge_for_chamfer() {
+    let document: DocumentGuid = DOC_STR.parse().unwrap();
+    let mut snapshot = empty_snapshot();
+    let sketch_id = DocumentSketchId(1);
+    let mut sketch = oblikovati_model::sketch::Sketch2D::default();
+    let c = oblikovati_model::sketch::SketchEntityId(1);
+    let cir = oblikovati_model::sketch::SketchEntityId(2);
+    sketch.add_point(c, [0.0, 0.0]).unwrap();
+    sketch.add_circle(cir, c, 1.17).unwrap();
+    snapshot
+        .sketches
+        .add(sketch_id, "Cyl", SketchPlane::xy(), sketch)
+        .unwrap();
+    snapshot.sketches = snapshot
+        .solve_document_sketches(Default::default(), || false)
+        .candidate;
+    let sel = oblikovati_model::feature::sketch_prism::SketchPrismSelection {
+        outer: vec![
+            oblikovati_model::feature::sketch_prism::SketchDirectedCurve {
+                curve: cir,
+                reversed: false,
+            },
+        ],
+        holes: Vec::new(),
+    };
+    let mut history = DocumentEditHistory::new(snapshot, RecipeIdAllocator::default()).unwrap();
+    let def = SketchPrismDefinition::new(
+        sketch_id,
+        sel,
+        [
+            DatumLength::Constant(0.0),
+            DatumLength::Constant(0.0),
+            DatumLength::Constant(2.0),
+        ],
+    )
+    .unwrap();
+    let tok = history.begin("Cyl").unwrap();
+    let id1 = history
+        .edit(&tok, |snap, ids| snap.create_sketch_prism("Cyl", def, ids))
+        .unwrap();
+    history.commit(&tok, false).unwrap();
+
+    // Probe at (1.17, 0.0, 2.0) cm — exact intersection of cylinder UV seam and top rim circle.
+    let (bk, edge_key, base_vol) = {
+        let mut ev = CertifiedNamedSolidEvaluator::with_policy(&history, document, resolution());
+        let res = history.snapshot().evaluate_part_features(&mut ev).unwrap();
+        let body = res.body(id1).unwrap();
+        let bk = body
+            .body_reference_key(&history, document)
+            .unwrap()
+            .to_vec();
+        let base_vol = body
+            .physical_properties(&history, document, &bk)
+            .unwrap()
+            .geometry
+            .volume;
+        let loc = body
+            .body_locate_using_point(&history, document, [1.17, 0.0, 2.0], "edge", 0.05)
+            .unwrap();
+        assert!(loc.found, "expected circular rim edge at seam intersection");
+        let bytes = (0..loc.entity.key.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&loc.entity.key[i..i + 2], 16).unwrap())
+            .collect::<Vec<_>>();
+        (bk, bytes, base_vol)
+    };
+
+    let ch_def = ChamferDefinition::new(bk, vec![edge_key], DatumLength::Constant(0.03)).unwrap();
+    let tok = history.begin("Smusso3Rim").unwrap();
+    let cid = history
+        .edit(&tok, |snap, ids| {
+            snap.create_chamfer("Smusso3Rim", ch_def, ids)
+        })
+        .unwrap();
+    history.commit(&tok, false).unwrap();
+
+    let mut ev = CertifiedNamedSolidEvaluator::with_policy(&history, document, resolution());
+    let res = history.snapshot().evaluate_part_features(&mut ev).unwrap();
+    let chamfered = res
+        .body(cid)
+        .expect("chamfer on rim edge located at cylinder seam intersection must succeed");
+    let vol = chamfered
+        .physical_properties(
+            &history,
+            document,
+            chamfered.body_reference_key(&history, document).unwrap(),
+        )
+        .unwrap()
+        .geometry
+        .volume;
+    assert!(
+        vol < base_vol - 1e-4,
+        "chamfer should remove material (base={base_vol:.5}, got={vol:.5})"
+    );
+}

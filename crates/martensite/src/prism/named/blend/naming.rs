@@ -412,24 +412,13 @@ impl BlendCandidate {
         live: &[Vec<u8>],
         splits: &SplitTopologyNames,
     ) -> Result<Vec<Vec<u8>>, String> {
-        let live: BTreeSet<_> = live.iter().collect();
-        let mut deleted: BTreeSet<_> = self.inherited_deleted.iter().cloned().collect();
-        for record in &self.history {
-            if record.transient {
-                continue;
-            }
-            if live.contains(&record.name) || splits.contains_key(&record.name) {
-                continue;
-            }
-            if !record.deleted {
-                return Err(format!(
-                    "blend input {}: expected a preserved name, a split, or kernel deletion",
-                    super::diagnostics::format_shape_label(None, &record.name, &record.source)
-                ));
-            }
-            deleted.insert(record.name.clone());
-        }
-        Ok(deleted.into_iter().collect())
+        history_index::deleted_inputs_for(
+            &self.shape,
+            &self.history,
+            &self.inherited_deleted,
+            live,
+            splits,
+        )
     }
 }
 
