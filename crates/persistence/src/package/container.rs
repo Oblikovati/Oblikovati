@@ -18,7 +18,7 @@ impl DocumentPackage {
     }
 
     pub(crate) fn decode_container(encoded: &[u8]) -> Result<Self, PackageCodecError> {
-        let root: Mapping = serde_yaml_ng::from_slice(encoded).map_err(codec_error)?;
+        let root = yaml_graph::parse_package_root(encoded)?;
         let mut projection = root.clone();
         projection.entry("schemaVersion".into()).or_insert(0.into());
         projection.entry("documentType".into()).or_insert(0.into());
