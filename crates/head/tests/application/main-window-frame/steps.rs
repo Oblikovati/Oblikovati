@@ -7,6 +7,8 @@ mod fixture;
 #[cfg(target_os = "linux")]
 pub(super) use fixture::{bundled_frame_fixture, open_dirty_frame_part_from};
 pub(super) use fixture::{open_dirty_frame_part, open_frame_part};
+#[path = "dark_top_edge.rs"]
+mod dark_top_edge;
 #[path = "maximized_edge.rs"]
 mod maximized_edge;
 #[path = "minimum_layout.rs"]
