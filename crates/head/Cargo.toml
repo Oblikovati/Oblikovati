@@ -93,3 +93,7 @@ path = "tests/history_browser.rs"
 [[test]]
 name = "piston_frame_perf"
 path = "tests/piston_frame_perf.rs"
+
+[[test]]
+name = "sketch_drag_frame_perf"
+path = "tests/sketch_drag_frame_perf.rs"

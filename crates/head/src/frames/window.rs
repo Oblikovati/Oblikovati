@@ -317,20 +317,19 @@ pub trait HeadWindow {
         ))
     }
 
-    /// Keep modelling clicks out of an active camera gesture.
-    /// Example: `window.navigation_active()` before selecting a sketch entity.
+    /// Keep modelling clicks out of an active camera gesture; example: `window.navigation_active()`.
     fn navigation_active(&self) -> bool {
         false
     }
-
     /// Permit discarding an unseen idle model or sketch motion at this physical pixel.
-    /// Example: `window.allows_ready_sketch_motion([400, 300])` rejects active gestures.
     fn allows_ready_sketch_motion(&self, _pixel: [i32; 2]) -> bool {
         false
     }
-
+    /// True once the GUI has completed at least one layout frame; example: skip redundant pre-input ticks.
+    fn has_gui_frame(&self) -> bool {
+        false
+    }
     /// Permit batching GUI input when the viewport owns a camera drag.
-    /// Example: `window.batches_navigation_motion()` remains false for a held navigation key alone.
     fn batches_navigation_motion(&self) -> bool {
         false
     }

@@ -104,6 +104,43 @@ impl_desktop_owner! {
             .as_ref()
             .and_then(SketchToolState::placement)
     }
+    /// Fast-path flags `(allow_motion_coalesce, motion_keeps_gui_state)` for interactive drag (#4170).
+    pub(super) fn sketch_motion_fast_path_flags(&self) -> (bool, bool) {
+        let Some(document) = self.files.workspace().active_document() else {
+            return (false, false);
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return (false, false);
+        };
+        if session.in_transaction() {
+            return (false, false);
+        }
+        let active_sketch = self.active_sketch_edit().is_some();
+        let is_part = self
+            .files
+            .document_type(document)
+            .is_ok_and(|kind| kind == oblikovati_api::types::DOCUMENT_PART);
+        let allow_coalesce = active_sketch || is_part;
+        let preview_only_tool = match self.sketch_tool.as_ref() {
+            Some(SketchToolState::Placement(tool)) => {
+                tool.failure.is_none()
+                    && !matches!(
+                        tool.tool,
+                        crate::SketchPlacementTool::SplineControlVertex
+                            | crate::SketchPlacementTool::SplineInterpolation
+                    )
+            }
+            Some(SketchToolState::Move(_) | SketchToolState::Stretch(_)) => true,
+            _ => false,
+        };
+        let skip_post_gui = active_sketch
+            && preview_only_tool
+            && self.extrusion_profile_hover.is_none()
+            && self.sketch_memory.window_select.is_none()
+            && self.sketch_pick_cue.is_none()
+            && self.command_notice.is_none();
+        (allow_coalesce, skip_post_gui)
+    }
     pub(super) fn sketch_context_valid(
         &self,
         document: u64,

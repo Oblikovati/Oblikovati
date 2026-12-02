@@ -2,9 +2,76 @@
 //! Project active-sketch grid lines into framebuffer pixels according to options and document settings.
 use super::HeadWindow;
 use oblikovati_gui::{GuiCommandState, GuiSketchGrid};
+use std::cell::RefCell;
 
 const MAX_MINOR_LINES_PER_SIDE: i64 = 50;
 const MAJOR_CELLS_PER_SIDE: i64 = 12;
+
+struct GridCacheKey {
+    camera_bits: [u64; 10],
+    perspective: bool,
+    plane: oblikovati_model::sketch::SketchPlane,
+    origin_px: [i32; 2],
+    step_px: [i32; 2],
+    step_x: u64,
+    step_y: u64,
+    major_every: i64,
+    minor_visible: bool,
+}
+
+impl GridCacheKey {
+    fn matches(&self, other: &Self) -> bool {
+        self.camera_bits == other.camera_bits
+            && self.perspective == other.perspective
+            && self.plane.same_recipe(other.plane)
+            && self.origin_px == other.origin_px
+            && self.step_px == other.step_px
+            && self.step_x == other.step_x
+            && self.step_y == other.step_y
+            && self.major_every == other.major_every
+            && self.minor_visible == other.minor_visible
+    }
+}
+
+thread_local! {
+    static GRID_CACHE: RefCell<Option<(GridCacheKey, GuiSketchGrid)>> = const { RefCell::new(None) };
+}
+
+fn cache_key(
+    window: &dyn HeadWindow,
+    plane: oblikovati_model::sketch::SketchPlane,
+    step_x: f64,
+    step_y: f64,
+    major_every: i64,
+    minor_visible: bool,
+) -> Option<GridCacheKey> {
+    let cam = window.view_camera().ok()?;
+    let camera_bits = [
+        cam.eye[0].to_bits(),
+        cam.eye[1].to_bits(),
+        cam.eye[2].to_bits(),
+        cam.target[0].to_bits(),
+        cam.target[1].to_bits(),
+        cam.target[2].to_bits(),
+        cam.up[0].to_bits(),
+        cam.up[1].to_bits(),
+        cam.up[2].to_bits(),
+        cam.scale.to_bits(),
+    ];
+    let origin_px = window.sketch_pixel(plane, [0., 0.]).ok()?;
+    let step_px = window.sketch_pixel(plane, [step_x, step_y]).ok()?;
+    Some(GridCacheKey {
+        camera_bits,
+        perspective: cam.perspective,
+        plane,
+        origin_px,
+        step_px,
+        step_x: step_x.to_bits(),
+        step_y: step_y.to_bits(),
+        major_every,
+        minor_visible,
+    })
+}
 
 /// Project minor and major grid lines on the active sketch plane when Grid lines is enabled.
 /// Example: `commands.sketch_grid = projected_sketch_grid(window, &commands);`.
@@ -25,6 +92,24 @@ pub(super) fn projected_sketch_grid(
     let (step_x, step_y, major_every) = grid_parameters(options, commands);
     if !step_x.is_finite() || step_x <= 0. || !step_y.is_finite() || step_y <= 0. {
         return GuiSketchGrid::default();
+    }
+    let key = cache_key(
+        window,
+        plane,
+        step_x,
+        step_y,
+        major_every,
+        options.minor_grid_visible,
+    );
+    if let Some(ref key) = key
+        && let Some(cached) = GRID_CACHE.with(|cell| {
+            cell.borrow()
+                .as_ref()
+                .filter(|(prev, _)| prev.matches(key))
+                .map(|(_, grid)| grid.clone())
+        })
+    {
+        return cached;
     }
     let major_step_x = step_x * major_every as f64;
     let major_step_y = step_y * major_every as f64;
@@ -54,10 +139,14 @@ pub(super) fn projected_sketch_grid(
             minor_points.push([half_x, y]);
         }
     }
-    GuiSketchGrid {
+    let grid = GuiSketchGrid {
         minor: project_segments(window, plane, &minor_points),
         major: project_segments(window, plane, &major_points),
+    };
+    if let Some(key) = key {
+        GRID_CACHE.with(|cell| *cell.borrow_mut() = Some((key, grid.clone())));
     }
+    grid
 }
 
 fn grid_parameters(

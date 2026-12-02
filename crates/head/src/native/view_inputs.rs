@@ -114,5 +114,8 @@ macro_rules! native_view_inputs {
                     .as_ref()
                     .is_some_and(|gui| gui.allows_ready_sketch_motion(pixel))
         }
+        fn has_gui_frame(&self) -> bool {
+            self.gui.as_ref().is_some_and(|gui| gui.has_frame())
+        }
     };
 }
