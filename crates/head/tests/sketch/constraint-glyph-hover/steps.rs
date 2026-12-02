@@ -269,14 +269,26 @@ fn x11_overlapping_glyph_chooser_selects_the_named_relation_and_delete_removes_i
     world.start_empty_sketch();
     parallel_lines(&mut world);
     let edit = world.app().owner.active_sketch_edit().unwrap();
-    let line = world.edited_geometry().lines()[0].id;
-    world
-        .app()
-        .owner
-        .document_commands(edit.document)
+    let lines = [
+        world.edited_geometry().lines()[0].id,
+        world.edited_geometry().lines()[1].id,
+    ];
+    let mut commands = world.app().owner.document_commands(edit.document);
+    commands
         .create_sketch_geometric_constraint(
             edit.sketch,
-            &SketchGeometricConstraintCreation::Relation(PlanarConstraint::LineHorizontal { line }),
+            &SketchGeometricConstraintCreation::Relation(PlanarConstraint::Lines {
+                lines,
+                relation: LineRelation::EqualLength,
+            }),
+        )
+        .unwrap();
+    commands
+        .create_sketch_geometric_constraint(
+            edit.sketch,
+            &SketchGeometricConstraintCreation::Relation(PlanarConstraint::LineHorizontal {
+                line: lines[0],
+            }),
         )
         .unwrap();
     world.pump(Vec::new());
@@ -289,7 +301,7 @@ fn x11_overlapping_glyph_chooser_selects_the_named_relation_and_delete_removes_i
         .id;
     let label = format!("H (constraint {})", horizontal.0);
     super::super::x11_input::focus_window();
-    let point = world.exact_run_center("//");
+    let point = world.exact_run_center("H");
     move_pointer(&mut world, point);
     super::super::x11_input::right_click(point);
     world.pump(Vec::new());
@@ -333,6 +345,7 @@ fn x11_overlapping_glyph_chooser_selects_the_named_relation_and_delete_removes_i
             .all(|relation| relation.id != horizontal)
     );
     assert_eq!(remaining.lines(), original.lines());
+    world.expect_annotation("=");
     world.expect_annotation("//");
     world.close();
 }
@@ -343,18 +356,30 @@ fn stale_overlap_choice_cannot_select_after_a_sketch_edit() {
     world.start_empty_sketch();
     parallel_lines(&mut world);
     let edit = world.app().owner.active_sketch_edit().unwrap();
-    let line = world.edited_geometry().lines()[0].id;
-    world
-        .app()
-        .owner
-        .document_commands(edit.document)
+    let lines = [
+        world.edited_geometry().lines()[0].id,
+        world.edited_geometry().lines()[1].id,
+    ];
+    let mut commands = world.app().owner.document_commands(edit.document);
+    commands
         .create_sketch_geometric_constraint(
             edit.sketch,
-            &SketchGeometricConstraintCreation::Relation(PlanarConstraint::LineHorizontal { line }),
+            &SketchGeometricConstraintCreation::Relation(PlanarConstraint::Lines {
+                lines,
+                relation: LineRelation::EqualLength,
+            }),
+        )
+        .unwrap();
+    commands
+        .create_sketch_geometric_constraint(
+            edit.sketch,
+            &SketchGeometricConstraintCreation::Relation(PlanarConstraint::LineHorizontal {
+                line: lines[0],
+            }),
         )
         .unwrap();
     world.pump(Vec::new());
-    world.right_click(world.exact_run_center("//"));
+    world.right_click(world.exact_run_center("H"));
     let context = world.state().sketch_context.unwrap();
     assert_eq!(context.glyph_candidates.len(), 2);
     let choice = context.glyph_candidates[0].constraint;
