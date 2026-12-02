@@ -23,6 +23,8 @@ mod edit_properties;
 #[cfg(target_os = "linux")]
 mod long_feature_history;
 #[cfg(target_os = "linux")]
+mod offset_from_cone;
+#[cfg(target_os = "linux")]
 mod priority_extents;
 #[cfg(target_os = "linux")]
 mod priority_helpers;
@@ -41,7 +43,6 @@ mod sketch_edit_latency;
 mod tangent_arc_loop;
 #[cfg(target_os = "linux")]
 mod taper;
-#[cfg(target_os = "linux")]
 mod taper_apex;
 mod two_arc_two_line_profile;
 #[cfg(target_os = "linux")]

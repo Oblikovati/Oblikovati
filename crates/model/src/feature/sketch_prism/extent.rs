@@ -37,7 +37,13 @@ pub enum SketchPrismExtent {
 /// Resolved non-planar, non-parallel, or body-bounded surface bound for extrusions (#4224, #4228).
 pub enum SurfaceExtrudeBound<'a, Body> {
     Face(&'a Body, &'a [u8]),
-    OffsetFace(&'a Body, &'a [u8], [f64; 3]),
+    OffsetFace {
+        body: &'a Body,
+        key: &'a [u8],
+        translation: [f64; 3],
+        offset: f64,
+        reverse_offset: bool,
+    },
     Plane([f64; 3], [f64; 3]),
     UpToNext(&'a Body),
     UpToBody(&'a Body),

@@ -337,9 +337,19 @@ where
         ) -> SurfaceExtrudeBound<'a, Body> {
             match bound {
                 SurfaceExtrudeBound::Face(body, key) => SurfaceExtrudeBound::Face(body.get(), key),
-                SurfaceExtrudeBound::OffsetFace(body, key, delta) => {
-                    SurfaceExtrudeBound::OffsetFace(body.get(), key, delta)
-                }
+                SurfaceExtrudeBound::OffsetFace {
+                    body,
+                    key,
+                    translation,
+                    offset,
+                    reverse_offset,
+                } => SurfaceExtrudeBound::OffsetFace {
+                    body: body.get(),
+                    key,
+                    translation,
+                    offset,
+                    reverse_offset,
+                },
                 SurfaceExtrudeBound::Plane(origin, normal) => {
                     SurfaceExtrudeBound::Plane(origin, normal)
                 }

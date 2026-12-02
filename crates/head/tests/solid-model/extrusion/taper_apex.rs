@@ -91,7 +91,7 @@ fn assert_downstream_offset_from_surface_cut_on_cone(world: &mut ApplicationWorl
         let sk = client
             .sketch()
             .create(&CreateSketchArgs {
-                work_plane_index: Some(Box::new(0)),
+                work_plane_index: Some(Box::new(3)),
                 ..Default::default()
             })
             .expect("create hex sketch");
@@ -117,7 +117,7 @@ fn assert_downstream_offset_from_surface_cut_on_cone(world: &mut ApplicationWorl
             "direction": "negative",
             "extent": "offset-from-surface",
             "offset": "3 mm",
-            "reverseOffset": true,
+            "reverseOffset": false,
             "toFaceGeom": {
                 "point": [1.9126 * 0.5, 0.0, 8.0 - h_apex_mm * 0.5],
                 "normal": [-0.5, 0.0, 0.8660254]
@@ -126,8 +126,11 @@ fn assert_downstream_offset_from_surface_cut_on_cone(world: &mut ApplicationWorl
     );
     assert_model_healthy(world);
     let after_mm3 = body_volume_mm3(world, 0);
+    let hex_area_mm2 = 1.5 * 3.0_f64.sqrt() * 1.5 * 1.5;
+    let expected_removed_mm3 = hex_area_mm2 * (3.0 / 60.0_f64.to_radians().sin());
+    let removed_mm3 = before_mm3 - after_mm3;
     assert!(
-        after_mm3 < before_mm3 - 1.0,
-        "expected downstream hex cut to remove material: before={before_mm3:.4} mm^3, after={after_mm3:.4} mm^3"
+        (removed_mm3 - expected_removed_mm3).abs() < 1.0,
+        "expected downstream hex cut to remove {expected_removed_mm3:.4} mm^3, got {removed_mm3:.4} mm^3"
     );
 }
