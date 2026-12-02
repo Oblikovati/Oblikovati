@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pick certified regions or closed loops for a New Solid draft, including after Clear or Apply.
+//! Pick certified regions or closed loops for an Extrude draft, including after Clear or Apply.
 use super::{ExtrudeDialog, GuiCommandState, GuiShellAction};
 use crate::{GuiExtrudeProfileHover, GuiExtrudeProfilePick};
 use imgui::Ui;
@@ -89,9 +89,7 @@ impl ExtrudeDialog {
         if self.edit_feature.is_some() || self.source_edit || self.reference.awaits_pick() {
             return None;
         }
-        let sketch = self
-            .profile_pick_sketch
-            .or_else(|| self.sketch.filter(|_| self.operation.is_none()))?;
+        let sketch = self.profile_pick_sketch.or(self.sketch)?;
         let visible = state
             .browser
             .as_ref()?

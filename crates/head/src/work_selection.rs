@@ -53,5 +53,9 @@ macro_rules! selection_work_methods {
         fn selected_edge_outlines(&mut self) -> Vec<Vec<[[f64; 3]; 2]>> {
             Vec::new()
         }
+        /// Fast-path flags `(allow_motion_coalesce, motion_keeps_gui_state)` without building a full GUI snapshot (#4170).
+        fn sketch_motion_fast_path(&self) -> Option<(bool, bool)> {
+            None
+        }
     };
 }

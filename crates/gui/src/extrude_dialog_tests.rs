@@ -199,3 +199,73 @@ fn symmetric_extrude_retains_taper_in_dialog_and_preview() {
     }));
     assert!(preview.dispatchable(&state));
 }
+
+#[test]
+fn viewport_profile_pick_selects_and_toggles_single_and_multi_region_sketches() {
+    use oblikovati_model::feature::sketch_prism::PrismBoolean;
+    let mut state = part();
+    state.document_generation = Some(5);
+    let mut dialog = ExtrudeDialog {
+        requested: true,
+        ..Default::default()
+    };
+    dialog.synchronize(&state);
+    let target = dialog
+        .profile_pick_target(&state)
+        .expect("initial single-region profile pick target");
+    assert_eq!(target.sketch, DocumentSketchId(4));
+
+    // Toggle off the only selected region -> awaits fresh viewport pick.
+    state.extrude_profile_pick = Some(crate::GuiExtrudeProfileHit {
+        pick: target,
+        regions: vec![0],
+        toggle: true,
+    });
+    dialog.observe_profile_pick(&state);
+    assert_eq!(dialog.sketch, None);
+    assert_eq!(dialog.profile_pick_sketch, Some(DocumentSketchId(4)));
+
+    // Reselect single region from viewport.
+    let reselect = dialog
+        .profile_pick_target(&state)
+        .expect("awaiting profile pick target");
+    assert_ne!(reselect.request, target.request);
+    state.extrude_profile_pick = Some(crate::GuiExtrudeProfileHit {
+        pick: reselect,
+        regions: vec![0],
+        toggle: false,
+    });
+    dialog.observe_profile_pick(&state);
+    assert_eq!(dialog.sketch, Some(DocumentSketchId(4)));
+    assert_eq!(dialog.profile, 0);
+    assert!(dialog.additional_profiles.is_empty());
+
+    // Multi-region: add region 1, then toggle region 0 to promote region 1.
+    let add_second = dialog
+        .profile_pick_target(&state)
+        .expect("multi-region add target");
+    state.extrude_profile_pick = Some(crate::GuiExtrudeProfileHit {
+        pick: add_second,
+        regions: vec![1],
+        toggle: false,
+    });
+    dialog.observe_profile_pick(&state);
+    assert_eq!(dialog.profile, 0);
+    assert_eq!(dialog.additional_profiles, vec![1]);
+
+    let toggle_first = dialog
+        .profile_pick_target(&state)
+        .expect("toggle first region target");
+    state.extrude_profile_pick = Some(crate::GuiExtrudeProfileHit {
+        pick: toggle_first,
+        regions: vec![0],
+        toggle: true,
+    });
+    dialog.observe_profile_pick(&state);
+    assert_eq!(dialog.profile, 1);
+    assert!(dialog.additional_profiles.is_empty());
+
+    // Boolean operations (Join/Cut) also accept viewport profile picks when not awaiting a face.
+    dialog.operation = Some(PrismBoolean::Cut);
+    assert!(dialog.profile_pick_target(&state).is_some());
+}

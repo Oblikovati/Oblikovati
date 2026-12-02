@@ -10,8 +10,8 @@ pub(super) struct PointerOwnership {
     buttons: [Option<bool>; 3],
 }
 impl PointerOwnership {
-    pub(super) fn idle(&self) -> bool {
-        self.buttons.iter().all(Option::is_none)
+    pub(super) fn viewport_owned(&self) -> bool {
+        !self.buttons.contains(&Some(true))
     }
     pub fn consumed(&mut self, event: Option<&ViewportEvent>, capture: GuiInputCapture) -> bool {
         match event {

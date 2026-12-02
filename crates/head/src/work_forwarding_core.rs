@@ -117,6 +117,9 @@ macro_rules! forward_owner_core_work {
         fn gui_command_state(&mut self) -> Result<oblikovati_gui::GuiCommandState, String> {
             self.$owner.gui_command_state()
         }
+        fn sketch_motion_fast_path(&self) -> Option<(bool, bool)> {
+            self.$owner.sketch_motion_fast_path()
+        }
         fn edit_parameter_from_gui(
             &mut self,
             mutation: oblikovati_gui::GuiParameterMutation,
