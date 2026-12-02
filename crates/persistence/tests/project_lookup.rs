@@ -27,8 +27,7 @@ impl ProjectFileProbe for RecordingFileProbe {
     }
 }
 
-#[path = "support/project_paths.rs"]
-mod project_paths;
+use crate::project_paths;
 use project_paths::native_project_fixture_root as root;
 fn project() -> ProjectFileLookup {
     ProjectFileLookup::new(
