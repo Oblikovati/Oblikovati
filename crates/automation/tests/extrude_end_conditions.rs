@@ -3,6 +3,7 @@
 //! flip side to cut, and multi-profile contour sets (#4228).
 mod extrude_end_conditions {
     pub(crate) mod fixture;
+    mod offset_from_cone;
     mod piston_replay;
     mod symmetric_taper;
     mod taper_apex;

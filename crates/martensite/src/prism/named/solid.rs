@@ -458,6 +458,7 @@ mod draft_evaluation;
 pub(crate) mod eval_helpers;
 mod evaluator;
 mod extend_surface_evaluation;
+mod extrude_surface_offset;
 mod extrude_trim_helpers;
 mod extrusion_boolean;
 mod extrusion_pattern;

@@ -181,9 +181,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 let delta = if *reverse_offset { sign * d } else { -sign * d };
                 let translation = [normal[0] * delta, normal[1] * delta, normal[2] * delta];
                 match self.resolve_work_plane_bound(backend, target)? {
-                    SurfaceExtrudeBound::Face(body, key) => {
-                        Ok(SurfaceExtrudeBound::OffsetFace(body, key, translation))
-                    }
+                    SurfaceExtrudeBound::Face(body, key) => Ok(SurfaceExtrudeBound::OffsetFace {
+                        body,
+                        key,
+                        translation,
+                        offset: d,
+                        reverse_offset: *reverse_offset,
+                    }),
                     SurfaceExtrudeBound::Plane(p_origin, p_normal) => {
                         let shifted = std::array::from_fn(|i| p_origin[i] + translation[i]);
                         Ok(SurfaceExtrudeBound::Plane(shifted, p_normal))

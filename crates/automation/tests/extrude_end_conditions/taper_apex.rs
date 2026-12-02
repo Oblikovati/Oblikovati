@@ -92,7 +92,7 @@ fn tapered_cut_clamps_at_cone_apex_and_supports_downstream_offset_from_surface()
             "direction": "negative",
             "extent": "offset-from-surface",
             "offset": "3 mm",
-            "reverseOffset": true,
+            "reverseOffset": false,
             "toFaceGeom": {
                 "point": [mid_r_mm, 0.0, mid_z_mm],
                 "normal": [-0.5, 0.0, 0.8660254]
@@ -105,9 +105,12 @@ fn tapered_cut_clamps_at_cone_apex_and_supports_downstream_offset_from_surface()
         1,
         "expected 1 solid body after downstream hex cut"
     );
+    let hex_area_cm2 = 1.5 * 3.0_f64.sqrt() * 0.15 * 0.15;
+    let expected_hex_removed = hex_area_cm2 * (0.3 / 60.0_f64.to_radians().sin());
+    let actual_hex_removed = after_cut_vol - after_hex_vol;
     assert!(
-        after_hex_vol < after_cut_vol - 1e-3,
-        "expected hex pocket to remove additional volume: before={after_cut_vol:.6}, after={after_hex_vol:.6}"
+        (actual_hex_removed - expected_hex_removed).abs() < 1e-3,
+        "downstream hex pocket removed {actual_hex_removed:.6} cm^3, expected {expected_hex_removed:.6} cm^3"
     );
 }
 

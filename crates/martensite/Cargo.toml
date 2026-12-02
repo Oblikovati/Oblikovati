@@ -208,3 +208,7 @@ path = "tests/connecting_rod_fillet.rs"
 [[test]]
 name = "taper_apex_extrude"
 path = "tests/taper_apex_extrude.rs"
+
+[[test]]
+name = "offset_from_cone_extrude"
+path = "tests/offset_from_cone_extrude.rs"
