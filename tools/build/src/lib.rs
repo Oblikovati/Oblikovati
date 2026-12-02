@@ -63,6 +63,7 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
             native_validation::prepare(root, runner, Path::new(directory), Path::new(environment))
         }
         ["version", channel] => print_version(root, runner, channel),
+        ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
         [
             task @ ("native" | "gate" | "docs" | "tools" | "cache-tools" | "script-docs"
             | "script-docs-check" | "wasm-check" | "wasm-build"),
