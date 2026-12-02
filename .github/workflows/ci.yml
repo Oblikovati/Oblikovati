@@ -38,7 +38,7 @@ jobs:
           fetch-depth: 0
       - name: Reclaim unused runner disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/boost
           df -h /
       - uses: ./.github/actions/setup
         with:
@@ -75,6 +75,11 @@ jobs:
         with:
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
+      - name: Reclaim unused Linux runner disk space
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/boost
+          df -h /
       - uses: ./.github/actions/setup
       - name: Install the Windows Vulkan test runtime
         if: runner.os == 'Windows' && matrix.target != 'aarch64-pc-windows-msvc'
