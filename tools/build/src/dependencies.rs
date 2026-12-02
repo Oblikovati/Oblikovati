@@ -109,7 +109,7 @@ pub(crate) fn check_renderer_pin(root: &Path) -> BuildResult<()> {
 }
 
 fn verify_renderer_package(package: &LockedPackage) -> BuildResult<()> {
-    const REVISION: &str = "113d6b5bb2cc1552fa6690539670dd82e40abe65";
+    const REVISION: &str = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0";
     let expected =
         format!("git+https://github.com/Oblikovati/Martensite?rev={REVISION}#{REVISION}");
     if package.source.as_deref() != Some(expected.as_str()) {
