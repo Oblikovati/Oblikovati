@@ -259,6 +259,9 @@ fn assert_symmetric_tapered_preview(world: &mut ApplicationWorld) {
     let mut min_z = f64::INFINITY;
     let mut max_z = f64::NEG_INFINITY;
     for tri in &world.app().window.scene_triangles {
+        if tri.color == oblikovati_viewport::EXTRUDE_ARROW_COLOR {
+            continue;
+        }
         for pt in tri.positions {
             min_z = min_z.min(f64::from(pt[2]));
             max_z = max_z.max(f64::from(pt[2]));

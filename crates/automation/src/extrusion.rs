@@ -352,12 +352,7 @@ fn prepare_prism(
             } else {
                 SketchPrismDirection::Positive
             };
-            let taper = (!input.taper.trim().is_empty())
-                .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
-                .transpose()?;
-            let owned_taper = taper
-                .filter(|angle| angle.parameter_id().is_none())
-                .map(|_| input.taper.trim().to_owned());
+            let (taper, owned_taper) = length::parse_taper(snapshot, &input.taper)?;
             let definition =
                 SketchPrismDefinition::directional(sketch, primary, direction, first, second)
                     .and_then(|def| def.with_taper(taper))
@@ -371,16 +366,24 @@ fn prepare_prism(
             }
         }
         Some(extent) => {
-            if !input.taper.trim().is_empty() {
+            let allow_taper = matches!(extent, SketchPrismExtent::ThroughAll { .. });
+            if !allow_taper && !input.taper.trim().is_empty() {
                 return Err(Error("Extrude Taper A requires a distance extent.".into()));
             }
+            let (taper, owned_taper) = if allow_taper {
+                length::parse_taper(snapshot, &input.taper)?
+            } else {
+                (None, None)
+            };
+            let definition = SketchPrismDefinition::between_planes(sketch, primary, extent)
+                .and_then(|def| def.with_taper(taper))
+                .map_err(api_error)?;
             PreparedExtrusion {
                 name: next_name(snapshot)?,
-                definition: SketchPrismDefinition::between_planes(sketch, primary, extent)
-                    .map_err(api_error)?,
+                definition,
                 owned_distance: None,
                 owned_second_distance: None,
-                owned_taper: None,
+                owned_taper,
             }
         }
         None => prepare_distance_prism(
@@ -435,12 +438,7 @@ fn prepare_distance_prism(
         .transpose()?;
     let owned_second_distance = matches!(second, Some(DatumLength::Constant(_)))
         .then(|| input.second_distance.trim().to_owned());
-    let taper = (!input.taper.trim().is_empty())
-        .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
-        .transpose()?;
-    let owned_taper = taper
-        .filter(|angle| angle.parameter_id().is_none())
-        .map(|_| input.taper.trim().to_owned());
+    let (taper, owned_taper) = length::parse_taper(snapshot, &input.taper)?;
     let definition = match second {
         Some(depth) => definition.with_second_depth(depth),
         None => definition.with_direction(direction),

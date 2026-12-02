@@ -68,3 +68,48 @@ fn draft_validation_uses_the_feature_distance_rules_without_edits() {
     assert!((evaluated_extrude_distance(&snapshot, "depth * 2").unwrap() - 1.6).abs() < 1e-12);
     assert_eq!(snapshot.parameters.ids(), &[1, 2]);
 }
+
+#[test]
+fn through_all_extent_accepts_taper_and_round_trips_recipe() {
+    let snapshot = document_with_depth();
+    let (taper, owned) = length::parse_taper(&snapshot, "-60 deg").unwrap();
+    assert!(taper.is_some());
+    assert_eq!(owned.as_deref(), Some("-60 deg"));
+    let (param_taper, param_owned) = length::parse_taper(&snapshot, "angle").unwrap();
+    assert!(param_taper.is_some());
+    assert!(param_owned.is_none());
+
+    let selection = SketchPrismSelection {
+        outer: vec![
+            oblikovati_model::feature::sketch_prism::SketchDirectedCurve {
+                curve: oblikovati_model::sketch::SketchEntityId(1),
+                reversed: false,
+            },
+        ],
+        holes: Vec::new(),
+    };
+    let document = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let target_key = oblikovati_model::identity::sketch_prism_reference_name(
+        document,
+        FeatureId(1),
+        DocumentSketchId(1),
+        oblikovati_model::identity::SketchPrismReferenceRole::Body,
+    )
+    .unwrap();
+    let def = SketchPrismDefinition::between_planes(
+        DocumentSketchId(1),
+        selection,
+        SketchPrismExtent::ThroughAll {
+            direction: oblikovati_model::feature::sketch_prism::ThroughAllDirection::Negative,
+        },
+    )
+    .unwrap()
+    .with_taper(taper)
+    .unwrap()
+    .with_cut_target(target_key)
+    .unwrap();
+    let recipe = def.recipe();
+    assert_eq!(recipe.taper, taper);
+    let restored = SketchPrismDefinition::from_recipe(&recipe).unwrap();
+    assert_eq!(restored.taper(), def.taper());
+}

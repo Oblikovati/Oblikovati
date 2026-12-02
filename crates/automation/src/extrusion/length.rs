@@ -6,6 +6,19 @@ use oblikovati_model::expression::Expression;
 pub(super) fn distance(snapshot: &DocumentSnapshot, source: &str) -> Result<DatumLength, Error> {
     extrusion_length(snapshot, source, "extrude distance")
 }
+
+pub(super) fn parse_taper(
+    snapshot: &DocumentSnapshot,
+    raw: &str,
+) -> Result<(Option<DatumAngle>, Option<String>), Error> {
+    let taper = (!raw.trim().is_empty())
+        .then(|| crate::move_body::angle(snapshot, raw, "Extrude Taper A"))
+        .transpose()?;
+    let owned = taper
+        .filter(|angle| angle.parameter_id().is_none())
+        .map(|_| raw.trim().to_owned());
+    Ok((taper, owned))
+}
 /// Validate an authored extrusion expression. Creation stores compound expressions
 /// on a feature-owned scalar so they keep their reads on upstream parameters.
 pub(crate) fn extrusion_length(
