@@ -14,3 +14,62 @@ fn choosing_an_origin_row_moves_its_retained_focus() {
     assert_eq!(view.selected_origin_row, Some(6));
     assert_eq!(view.focused_origin_row, Some(6));
 }
+
+#[test]
+fn datum_hover_tracks_work_planes_axes_points_and_deduplicates_actions() {
+    use crate::{GuiBrowserChoice, GuiBrowserFeature};
+    use oblikovati_model::feature::FeatureId;
+
+    let state = GuiCommandState {
+        document: Some(3),
+        ..Default::default()
+    };
+    let mut view = BrowserView::default();
+    let mut actions = Vec::new();
+    let work_plane = GuiBrowserFeature {
+        id: FeatureId(11),
+        name: "Work Plane1".into(),
+        suppressed: false,
+        extended: None,
+        kind: "Work Plane",
+    };
+    let extrude = GuiBrowserFeature {
+        id: FeatureId(12),
+        name: "Extrude1".into(),
+        suppressed: false,
+        extended: None,
+        kind: "Extrusion",
+    };
+
+    view.begin_frame_hover();
+    view.note_feature_hover(true, &extrude);
+    assert_eq!(view.hovered_datum_feature, None);
+    view.note_feature_hover(true, &work_plane);
+    assert_eq!(view.hovered_datum_feature, Some(FeatureId(11)));
+    view.flush_hover_actions(&state, &mut actions);
+    assert_eq!(
+        actions,
+        vec![GuiShellAction::BrowserChoice {
+            document: 3,
+            choice: GuiBrowserChoice::HoverDatumFeature(Some(FeatureId(11))),
+        }]
+    );
+
+    // Same hover on next frame does not emit a duplicate action.
+    actions.clear();
+    view.begin_frame_hover();
+    view.note_feature_hover(true, &work_plane);
+    view.flush_hover_actions(&state, &mut actions);
+    assert!(actions.is_empty());
+
+    // Moving off the datum clears hover and emits None once.
+    view.begin_frame_hover();
+    view.flush_hover_actions(&state, &mut actions);
+    assert_eq!(
+        actions,
+        vec![GuiShellAction::BrowserChoice {
+            document: 3,
+            choice: GuiBrowserChoice::HoverDatumFeature(None),
+        }]
+    );
+}

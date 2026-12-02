@@ -273,3 +273,26 @@ fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
     browser.rectangular_patterns[0].spacing = Ok(["bad\0text".into(), "2 cm".into()]);
     assert!(browser.validate().unwrap_err().contains("without NUL"));
 }
+
+#[test]
+fn fully_constrained_indicator_requires_zero_dof_healthy_planar_sketch() {
+    let mut row = sample_row();
+    assert!(is_sketch_fully_constrained(&row));
+    assert!(sketch_tooltip(&row).starts_with("Fully constrained."));
+
+    row.inspection.as_mut().unwrap().dof = 2;
+    assert!(!is_sketch_fully_constrained(&row));
+    assert!(!sketch_tooltip(&row).contains("Fully constrained"));
+
+    row.inspection.as_mut().unwrap().dof = 0;
+    row.inspection.as_mut().unwrap().healthy = false;
+    assert!(!is_sketch_fully_constrained(&row));
+    assert!(!sketch_tooltip(&row).contains("Fully constrained"));
+
+    row.inspection.as_mut().unwrap().healthy = true;
+    row.inspection.as_mut().unwrap().plane = "3D".into();
+    assert!(!is_sketch_fully_constrained(&row));
+
+    row.inspection = Err("stale".into());
+    assert!(!is_sketch_fully_constrained(&row));
+}

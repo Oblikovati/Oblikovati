@@ -114,6 +114,8 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_model::feature::FeatureId,
         visible: bool,
     },
+    /// Track the hovered Work Plane / Work Axis / Work Point row for viewport highlighting (#4194).
+    HoverDatumFeature(Option<oblikovati_model::feature::FeatureId>),
     /// Change one built-in origin item's document-owned visibility.
     OriginVisible {
         item: oblikovati_model::origin_visibility::OriginItem,

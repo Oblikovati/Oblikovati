@@ -256,20 +256,26 @@ impl_desktop_owner! {
             return Vec::new();
         };
         let selected = session.selected_browser_feature();
+        let hovered = self
+            .create_features
+            .work_plane
+            .hovered_browser_datum
+            .and_then(|(doc, id)| (doc == document).then_some(id));
         let snapshot = session.snapshot();
         evaluated
             .datum_evaluation()
             .axes()
             .filter_map(|(id, axis)| {
                 let feature = snapshot.work_geometry.get(id).ok()?;
-                if !feature.is_visible() {
+                let is_hovered = hovered == Some(id);
+                if !feature.is_visible() && !is_hovered {
                     return None;
                 }
                 Some(crate::HeadWorkAxisSegment {
                     id,
                     name: feature.name().to_owned(),
                     endpoints: axis_display_endpoints(axis, bounds),
-                    selected: selected == Some(id),
+                    selected: selected == Some(id) || is_hovered,
                 })
             })
             .collect()

@@ -184,7 +184,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     extrusion_draft_preview: Option<oblikovati_gui::GuiExtrudePreview>,
     extrusion_profile_pick: Option<oblikovati_gui::GuiExtrudeProfileHit>,
     extrusion_profile_hover: Option<owner_extrusion::ProfileHover>,
-    extrusion_handle_axis: Option<[[f64; 3]; 2]>,
+    extrusion_handle_axis: Option<owner_extrusion_preview::ExtrudeHandleAxes>,
     extrusion_distance_validation: Option<(u64, oblikovati_gui::GuiExtrudeDistanceValidation)>,
     offset_plane_validation: Option<oblikovati_gui::GuiOffsetPlaneValidation>,
     component_preview: Option<owner_extrusion_preview::ComponentPreview>,

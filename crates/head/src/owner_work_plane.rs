@@ -23,6 +23,8 @@ pub(in crate::owner) struct WorkPlaneOwnerState {
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) last_pick: Option<GuiWorkPlaneViewportPick>,
     pub(in crate::owner) preview: Option<(u64, SketchPlane)>,
+    /// Datum feature currently hovered in the Model Browser for viewport highlighting (#4194).
+    pub(in crate::owner) hovered_browser_datum: Option<(u64, FeatureId)>,
 }
 
 impl_desktop_owner! {

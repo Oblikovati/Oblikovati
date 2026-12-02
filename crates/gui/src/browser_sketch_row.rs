@@ -265,6 +265,10 @@ fn sketch_selectable(ui: &Ui, row: &GuiBrowserSketch, view: &BrowserView, select
     let activated = crate::widget_abi::selectable(ui, "##sketch-row", selected, true);
     // Literal labels are drawn separately so imported names containing ## remain visible.
     crate::browser::browser_art::prefix(ui, view, crate::icons::IconGlyph::CreateSketch, [x, y]);
+    let fully_constrained = is_sketch_fully_constrained(row);
+    if fully_constrained {
+        draw_fully_constrained_pin(ui, [x, y]);
+    }
     let caption_x = x + 20.;
     crate::widget_abi::literal_text(
         ui,
@@ -272,20 +276,54 @@ fn sketch_selectable(ui: &Ui, row: &GuiBrowserSketch, view: &BrowserView, select
         ui.style_color(StyleColor::Text),
         &row.name,
     );
+    let metadata = sketch_metadata(row);
     let metadata_x = caption_x + ui.calc_text_size(&row.name)[0] + 14.;
     let row_height = ui.text_line_height();
     let _badge = crate::ui_scale::group_caption_font(ui);
     let metadata_y = y + ((row_height - ui.text_line_height()) * 0.5).floor();
-    crate::widget_abi::literal_text(
-        ui,
-        [metadata_x, metadata_y],
-        ui.style_color(StyleColor::TextDisabled),
-        &sketch_metadata(row),
-    );
+    let badge_color = if fully_constrained {
+        crate::theme::success_accent(ui)
+    } else {
+        ui.style_color(StyleColor::TextDisabled)
+    };
+    crate::widget_abi::literal_text(ui, [metadata_x, metadata_y], badge_color, &metadata);
+    if fully_constrained {
+        let tag_x = metadata_x + ui.calc_text_size(&metadata)[0] + 6.;
+        crate::widget_abi::literal_text(
+            ui,
+            [tag_x, metadata_y],
+            badge_color,
+            "[Fully Constrained]",
+        );
+    }
     if ui.is_item_hovered() {
         ui.tooltip_text(sketch_tooltip(row));
     }
     activated
+}
+/// Draw a pushpin badge on the bottom-right corner of a fully constrained sketch icon (#4200).
+fn draw_fully_constrained_pin(ui: &Ui, [x, y]: [f32; 2]) {
+    let icon_top = y + (ui.text_line_height() - 16.) * 0.5;
+    let center = [x + 13., icon_top + 11.];
+    let draw = ui.get_window_draw_list();
+    let accent = crate::theme::success_accent(ui);
+    draw.add_circle(center, 4., ui.style_color(StyleColor::WindowBg))
+        .filled(true)
+        .build();
+    draw.add_circle(center, 2.7, accent).filled(true).build();
+    draw.add_line(
+        [center[0] - 1.5, center[1] + 1.5],
+        [center[0] - 4.5, center[1] + 4.5],
+        accent,
+    )
+    .thickness(1.5)
+    .build();
+}
+/// True when a planar sketch is solved with zero degrees of freedom and no constraint errors (#4200).
+pub(crate) fn is_sketch_fully_constrained(row: &GuiBrowserSketch) -> bool {
+    row.inspection
+        .as_ref()
+        .is_ok_and(|summary| summary.dof == 0 && summary.healthy && summary.plane != "3D")
 }
 fn sketch_context_menu(
     ui: &Ui,
@@ -417,6 +455,10 @@ fn sketch_metadata(row: &GuiBrowserSketch) -> String {
 }
 fn sketch_tooltip(row: &GuiBrowserSketch) -> String {
     match &row.inspection {
+        Ok(summary) if is_sketch_fully_constrained(row) => format!(
+            "Fully constrained. {} plane, {} entities. Double-click to edit.",
+            summary.plane, summary.entity_count
+        ),
         Ok(summary) => format!(
             "{} plane, {} entities. Double-click to edit.",
             summary.plane, summary.entity_count

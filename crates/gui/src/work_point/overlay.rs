@@ -160,17 +160,24 @@ pub(crate) fn draw_work_point_marker(
 }
 
 /// Draw visible evaluated Work Point markers and the active Grounded Point 3D move triad.
-pub(crate) fn draw_viewport_overlays(ui: &Ui, request: &GuiFrameRequest, show_user_points: bool) {
+pub(crate) fn draw_viewport_overlays(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    show_user_points: bool,
+    hovered: Option<oblikovati_model::feature::FeatureId>,
+) {
     let scale = request.layout_scale();
     let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
     let list = ui.get_background_draw_list();
-    if show_user_points {
-        for marker in &request.commands.work_points {
-            let Some(pixel) = marker.pixel else {
-                continue;
-            };
-            draw_work_point_marker(&list, logical(pixel), marker.selected);
+    for marker in &request.commands.work_points {
+        let is_hovered = hovered == Some(marker.id);
+        if !show_user_points && !is_hovered {
+            continue;
         }
+        let Some(pixel) = marker.pixel else {
+            continue;
+        };
+        draw_work_point_marker(&list, logical(pixel), marker.selected || is_hovered);
     }
     if let Some(grounded) = request
         .commands

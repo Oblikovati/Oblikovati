@@ -12,7 +12,8 @@ impl_desktop_owner! {
         use oblikovati_gui::GuiBrowserChoice::{
             ActivateIpartMember, ActivateModelState, ActivatePartView, AddRigidRelationship, Body,
             BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible, DeleteItems,
-            LockPartView, Nothing, Occurrence, OriginVisible, PartViewAnnotationScale,
+            HoverDatumFeature, LockPartView, Nothing, Occurrence, OriginVisible,
+            PartViewAnnotationScale,
             PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
             RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose,
             SelectOtherOpen, SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
@@ -20,6 +21,14 @@ impl_desktop_owner! {
             SketchDimensionsShown, ToggleFeatureSelection, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
+        if let HoverDatumFeature(feature) = choice {
+            let next = feature.map(|id| (document, id));
+            if self.create_features.work_plane.hovered_browser_datum == next {
+                return Ok(false);
+            }
+            self.create_features.work_plane.hovered_browser_datum = next;
+            return Ok(true);
+        }
         if let Body { key, feature, .. } = choice
             && let Some(changed) = self.handle_mirror_browser_body(document, *feature, key)?
         {
@@ -294,6 +303,7 @@ impl_desktop_owner! {
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
+            | HoverDatumFeature(_)
             | DeleteItems { .. }
             | OriginVisible { .. }
             | ToggleFeatureSelection(_)

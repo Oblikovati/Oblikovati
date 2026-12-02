@@ -103,13 +103,19 @@ impl_desktop_owner! {
         };
         let datums = evaluated.datum_evaluation();
         let selected = session.selected_browser_feature();
+        let hovered = self
+            .create_features
+            .work_plane
+            .hovered_browser_datum
+            .and_then(|(doc, id)| (doc == document).then_some(id));
         let snapshot = session.snapshot();
         let mut markers = Vec::new();
         for (id, position) in datums.points() {
             let Ok(feature) = snapshot.work_geometry.get(id) else {
                 continue;
             };
-            if !feature.is_visible() {
+            let is_hovered = hovered == Some(id);
+            if !feature.is_visible() && !is_hovered {
                 continue;
             }
             markers.push(GuiWorkPointMarker {
@@ -117,7 +123,7 @@ impl_desktop_owner! {
                 name: feature.name().into(),
                 position,
                 pixel: None,
-                selected: selected == Some(id),
+                selected: selected == Some(id) || is_hovered,
             });
         }
         markers
