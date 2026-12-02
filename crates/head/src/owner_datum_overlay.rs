@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Display only current evaluated work planes; this path never changes the model.
-use super::*;
 use oblikovati_model::{
     feature::{FeatureId, work_geometry::WorkGeometryEvaluation},
     history::DocumentSnapshot,
@@ -11,15 +10,7 @@ use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 
 pub(super) type DatumBoundsCache = (u64, u64, Option<[[f64; 3]; 2]>);
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn datum_planes_for_view_test(
         &mut self,

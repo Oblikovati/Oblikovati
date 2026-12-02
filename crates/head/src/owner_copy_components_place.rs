@@ -48,15 +48,7 @@ struct PendingPlacement {
     source_translation: [f64; 3],
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn build_copy_placement_preview(
         &mut self,
         document: u64,
@@ -163,11 +155,7 @@ impl<
     }
 
     fn existing_occurrence_names(&self, document: u64) -> Result<Vec<String>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         Ok(session
             .snapshot()
             .assembly
@@ -178,11 +166,7 @@ impl<
     }
 
     fn collect_pending_placements(&self, document: u64) -> Result<Vec<PendingPlacement>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let occurrences = session
             .snapshot()
             .assembly

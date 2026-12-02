@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! State and GUI command routing for 2D Sketch Scale and Application Options Prompts.
-use super::super::*;
 use crate::{HeadSketchEdit, sketch_tool::SketchToolState};
 use oblikovati_gui::{
     GuiPromptId, GuiPromptMode, GuiPromptRow, GuiScalePromptFrequency, GuiSketchScaleAction,
@@ -54,15 +53,7 @@ impl SketchScaleState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_scale_command(
         &mut self,
         action: GuiSketchScaleAction,
@@ -249,12 +240,16 @@ impl<
         })
     }
 
-    fn choose_scale_select(&mut self) -> Result<bool, String> {
+    fn switch_scale_stage(
+        &mut self,
+        stage: ScaleStage,
+        keep_factor: bool,
+        notice: &str,
+    ) -> Result<bool, String> {
         let Some(SketchToolState::Scale(tool)) = self.sketch_tool.as_mut() else {
-            return Err("scale select: expected an active Scale tool".into());
+            return Err("scale stage: expected an active Scale tool".into());
         };
-        let keep_factor = tool.entities.is_empty() && !tool.factor_text.is_empty();
-        tool.stage = ScaleStage::Geometry;
+        tool.stage = stage;
         if !keep_factor {
             tool.factor_text.clear();
             tool.factor_value = None;
@@ -266,32 +261,31 @@ impl<
         tool.measuring_factor = false;
         tool.menu_dismissed_ref = false;
         tool.preview = None;
-        self.placement_notice("Scale: Select geometry".into());
+        self.placement_notice(notice.into());
         Ok(true)
     }
 
+    fn choose_scale_select(&mut self) -> Result<bool, String> {
+        let Some(SketchToolState::Scale(tool)) = self.sketch_tool.as_ref() else {
+            return Err("scale select: expected an active Scale tool".into());
+        };
+        let keep_factor = tool.entities.is_empty() && !tool.factor_text.is_empty();
+        self.switch_scale_stage(ScaleStage::Geometry, keep_factor, "Scale: Select geometry")
+    }
+
     fn choose_scale_base_point(&mut self) -> Result<bool, String> {
-        let Some(SketchToolState::Scale(tool)) = self.sketch_tool.as_mut() else {
+        let Some(SketchToolState::Scale(tool)) = self.sketch_tool.as_ref() else {
             return Err("scale base point: expected an active Scale tool".into());
         };
         if tool.entities.is_empty() {
             return Err("scale base point: expected selected geometry".into());
         }
         let keep_factor = !tool.factor_text.is_empty() && tool.factor_value.is_some();
-        tool.stage = ScaleStage::BasePoint;
-        if !keep_factor {
-            tool.factor_text.clear();
-            tool.factor_value = None;
-            tool.factor_invalid = false;
-            tool.factor_selected_all = false;
-            tool.factor_tooltip = None;
-        }
-        tool.picking_dimension = false;
-        tool.measuring_factor = false;
-        tool.menu_dismissed_ref = false;
-        tool.preview = None;
-        self.placement_notice("Scale: Select base point".into());
-        Ok(true)
+        self.switch_scale_stage(
+            ScaleStage::BasePoint,
+            keep_factor,
+            "Scale: Select base point",
+        )
     }
 
     fn set_scale_optimize_single(&mut self, value: bool) -> Result<bool, String> {

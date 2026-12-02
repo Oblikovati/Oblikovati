@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_gui::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
 use oblikovati_session::selection::{AmbientSelectionFilter, SelectionKind};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Attach the loaded application preference owner; example: `owner.with_selection_preferences(store)`.
     pub fn with_selection_preferences(
         mut self,
@@ -38,15 +29,7 @@ impl<
         Ok(true)
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_selection_mode(
         &mut self,
         mode: oblikovati_gui::GuiSelectionMode,

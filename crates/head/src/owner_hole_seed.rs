@@ -5,7 +5,7 @@ use oblikovati_gui::{GuiHoleEditSeed, GuiHoleRequest, GuiHoleSeatKind, GuiHoleTe
 use oblikovati_model::{
     feature::{
         FeatureId,
-        hole::{HoleDrillPoint, HoleExtent, HolePosition, HoleSeat},
+        hole::{HoleDrillPoint, HoleExtent, HolePosition, HoleSeat, HoleTerminationSurface},
         part::PartFeatureDefinition,
         work_geometry::DatumLength,
     },
@@ -24,19 +24,8 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
             };
             let recipe = definition.recipe();
             let diameter = length_text(snapshot, recipe.diameter);
-            let (termination, depth, termination_surface) = match &recipe.extent {
-                HoleExtent::ThroughAll => (GuiHoleTermination::ThroughAll, "8 mm".into(), None),
-                HoleExtent::Distance(len) => (
-                    GuiHoleTermination::Distance,
-                    length_text(snapshot, *len),
-                    None,
-                ),
-                HoleExtent::ToSurface(surface) => (
-                    GuiHoleTermination::ToSurface,
-                    "8 mm".into(),
-                    Some(surface.clone()),
-                ),
-            };
+            let (termination, depth, termination_surface) =
+                extent_seed_fields(snapshot, &recipe.extent);
             let (seat, seat_diameter, seat_depth, seat_angle) = match &recipe.options.seat {
                 HoleSeat::None => (
                     GuiHoleSeatKind::None,
@@ -70,15 +59,7 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                 HoleDrillPoint::Flat => (false, "118 deg".into()),
                 HoleDrillPoint::Angle(deg) => (true, format_angle_deg(deg)),
             };
-            let position = match recipe.position {
-                HolePosition::FaceCentroid => None,
-                HolePosition::ModelPoint(coords) => {
-                    let x = coords[0].resolve(&snapshot.parameters).ok()?;
-                    let y = coords[1].resolve(&snapshot.parameters).ok()?;
-                    let z = coords[2].resolve(&snapshot.parameters).ok()?;
-                    Some([x, y, z])
-                }
-            };
+            let position = resolve_hole_position(snapshot, &recipe.position)?;
             Some((
                 feature.id(),
                 GuiHoleEditSeed {
@@ -111,17 +92,12 @@ pub(super) fn request_to_inputs(
     body: Vec<u8>,
     face: Vec<u8>,
 ) -> Result<HoleFeatureInputs, String> {
-    let termination = match request.termination {
-        GuiHoleTermination::ThroughAll => HoleTerminationInput::ThroughAll,
-        GuiHoleTermination::Distance => HoleTerminationInput::Distance(request.depth.clone()),
-        GuiHoleTermination::ToSurface => {
-            let surface = request
-                .termination_surface
-                .clone()
-                .ok_or("hole: expected a terminating surface")?;
-            HoleTerminationInput::ToSurface(surface)
-        }
-    };
+    let termination = termination_input(
+        request.termination,
+        &request.depth,
+        request.termination_surface.as_ref(),
+        "hole",
+    )?;
     let seat = match request.seat {
         GuiHoleSeatKind::None => HoleSeatInput::None,
         GuiHoleSeatKind::Counterbore => HoleSeatInput::Counterbore {
@@ -134,11 +110,11 @@ pub(super) fn request_to_inputs(
         },
         GuiHoleSeatKind::Countersink => HoleSeatInput::Countersink {
             diameter: request.seat_diameter.clone(),
-            angle_deg: parse_angle(&request.seat_angle)?,
+            angle_deg: parse_open_angle(&request.seat_angle, "hole")?,
         },
     };
     let drill_point = if request.drill_point_angled {
-        HoleDrillPoint::Angle(parse_angle(&request.drill_point_angle)?)
+        HoleDrillPoint::Angle(parse_open_angle(&request.drill_point_angle, "hole")?)
     } else {
         HoleDrillPoint::Flat
     };
@@ -158,7 +134,59 @@ pub(super) fn request_to_inputs(
     })
 }
 
-fn length_text(snapshot: &DocumentSnapshot, length: DatumLength) -> String {
+pub(in crate::owner) fn extent_seed_fields(
+    snapshot: &DocumentSnapshot,
+    extent: &HoleExtent,
+) -> (GuiHoleTermination, String, Option<HoleTerminationSurface>) {
+    match extent {
+        HoleExtent::ThroughAll => (GuiHoleTermination::ThroughAll, "8 mm".into(), None),
+        HoleExtent::Distance(len) => (
+            GuiHoleTermination::Distance,
+            length_text(snapshot, *len),
+            None,
+        ),
+        HoleExtent::ToSurface(surface) => (
+            GuiHoleTermination::ToSurface,
+            "8 mm".into(),
+            Some(surface.clone()),
+        ),
+    }
+}
+
+pub(in crate::owner) fn resolve_hole_position(
+    snapshot: &DocumentSnapshot,
+    position: &HolePosition,
+) -> Option<Option<[f64; 3]>> {
+    match position {
+        HolePosition::FaceCentroid => Some(None),
+        HolePosition::ModelPoint(coords) => {
+            let x = coords[0].resolve(&snapshot.parameters).ok()?;
+            let y = coords[1].resolve(&snapshot.parameters).ok()?;
+            let z = coords[2].resolve(&snapshot.parameters).ok()?;
+            Some(Some([x, y, z]))
+        }
+    }
+}
+
+pub(in crate::owner) fn termination_input(
+    termination: GuiHoleTermination,
+    depth: &str,
+    surface: Option<&HoleTerminationSurface>,
+    label: &str,
+) -> Result<HoleTerminationInput, String> {
+    match termination {
+        GuiHoleTermination::ThroughAll => Ok(HoleTerminationInput::ThroughAll),
+        GuiHoleTermination::Distance => Ok(HoleTerminationInput::Distance(depth.to_string())),
+        GuiHoleTermination::ToSurface => {
+            let surface = surface
+                .cloned()
+                .ok_or_else(|| format!("{label}: expected a terminating surface"))?;
+            Ok(HoleTerminationInput::ToSurface(surface))
+        }
+    }
+}
+
+pub(in crate::owner) fn length_text(snapshot: &DocumentSnapshot, length: DatumLength) -> String {
     if let DatumLength::Parameter(id) = length
         && let Some(param) = snapshot.parameters.get(id)
     {
@@ -167,16 +195,16 @@ fn length_text(snapshot: &DocumentSnapshot, length: DatumLength) -> String {
     let cm = length.resolve(&snapshot.parameters).unwrap_or(0.4);
     let mm = cm * 10.0;
     let rounded = (mm * 100.0).round() / 100.0;
-    if (rounded.fract()).abs() < 1e-6 {
+    if rounded.fract().abs() < 1e-6 {
         format!("{} mm", rounded as i64)
-    } else if ((rounded * 10.0).fract()).abs() < 1e-6 {
+    } else if (rounded * 10.0).fract().abs() < 1e-6 {
         format!("{rounded:.1} mm")
     } else {
         format!("{rounded:.2} mm")
     }
 }
 
-fn format_angle_deg(deg: f64) -> String {
+pub(in crate::owner) fn format_angle_deg(deg: f64) -> String {
     let rounded = (deg * 100.0).round() / 100.0;
     if rounded.fract().abs() < 1e-6 {
         format!("{} deg", rounded as i64)
@@ -185,7 +213,7 @@ fn format_angle_deg(deg: f64) -> String {
     }
 }
 
-fn parse_angle(raw: &str) -> Result<f64, String> {
+pub(in crate::owner) fn parse_finite_angle(raw: &str, label: &str) -> Result<f64, String> {
     let cleaned = raw
         .trim()
         .replace(',', ".")
@@ -194,9 +222,19 @@ fn parse_angle(raw: &str) -> Result<f64, String> {
     let value: f64 = cleaned
         .trim()
         .parse()
-        .map_err(|_| format!("hole angle {raw:?}: expected a number in degrees"))?;
-    if !value.is_finite() || value <= 0.0 || value >= 180.0 {
-        return Err(format!("hole angle {value}: expected angle in (0, 180)"));
+        .map_err(|_| format!("{label} {raw:?}: expected a number in degrees"))?;
+    if !value.is_finite() {
+        return Err(format!("{label} {value}: expected finite degrees"));
+    }
+    Ok(value)
+}
+
+pub(in crate::owner) fn parse_open_angle(raw: &str, prefix: &str) -> Result<f64, String> {
+    let value = parse_finite_angle(raw, &format!("{prefix} angle"))?;
+    if value <= 0.0 || value >= 180.0 {
+        return Err(format!(
+            "{prefix} angle {value}: expected angle in (0, 180)"
+        ));
     }
     Ok(value)
 }

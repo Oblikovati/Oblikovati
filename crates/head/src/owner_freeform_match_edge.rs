@@ -2,7 +2,6 @@
 //! DesktopOwner state, picking, preview, and failure recovery for Freeform Match Edge (#3918).
 use super::crease_mesh::{FreeformEdgeId, pick_nearest_edge};
 use super::match_edge_mesh::{compute_achieved_tolerance_mm, push_match_edge_preview_triangles};
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformMatchEdgeAction, GuiFreeformMatchEdgeContinuity, GuiFreeformMatchEdgePickTarget,
     GuiFreeformMatchEdgeState,
@@ -70,15 +69,7 @@ impl FreeformMatchEdgeOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_match_edge_state(
         &self,
         document: u64,
@@ -272,14 +263,7 @@ impl<
         let tolerance = depth_window
             .unwrap_or(0.5)
             .max(TARGET_EDGE_PICK_TOLERANCE_CM);
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let current = self.part_scenes.current(session)?;
         let mut best: Option<(f64, f64, FeatureId, Vec<u8>)> = None;
         for (feature, body) in current.ordered_body_outputs() {

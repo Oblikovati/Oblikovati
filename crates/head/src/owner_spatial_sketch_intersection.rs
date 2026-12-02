@@ -7,8 +7,6 @@ pub(in crate::owner) use overlay::{
     append_intersection_curve_overlay, append_spatial_intersection_curves,
 };
 
-use super::super::parallel::reset_constraint_tools;
-use super::super::*;
 use oblikovati_gui::{
     GuiOriginPlaneKind, GuiSpatialIntersectionSelector, GuiSpatialIntersectionState,
 };
@@ -84,15 +82,7 @@ impl SpatialIntersectionToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_intersection_action(
         &mut self,
         document: u64,
@@ -147,24 +137,7 @@ impl<
     }
 
     fn start_spatial_intersection_curve(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.intersection_curve.active = true;
         st.intersection_curve.active_selector = GuiSpatialIntersectionSelector::First;
         st.intersection_curve.first_face = None;
@@ -282,15 +255,11 @@ impl<
                 .error_open = true;
             return Ok(true);
         }
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Intersection Curve", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
+        self.update_spatial_sketch_with(
+            document,
+            sketch_id,
+            "3D Intersection Curve",
+            |current, ids| {
                 let mut points = current.points().to_vec();
                 let mut curves = current.intersection_curves().to_vec();
                 for [a, b] in segments {
@@ -317,20 +286,17 @@ impl<
                         construction: false,
                     });
                 }
-                let updated = current.with_points_and_intersection_curves(points, curves)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(())
-            })
-            .map_err(|cause| cause.to_string())?;
+                Ok((
+                    current.with_points_and_intersection_curves(points, curves)?,
+                    (),
+                ))
+            },
+        )?;
         self.create_features
             .spatial_sketch
             .line
             .intersection_curve
             .reset_for_sketch();
-        self.part_scenes.invalidate_presentation();
         Ok(true)
     }
 
@@ -339,27 +305,8 @@ impl<
         document: u64,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<SelectedIntersectionFace>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) = candidates.resolve_hit(&allowed, &self.ambient_selection, 0.0)
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let Some(key) = self.pick_part_face_hex(document, ray, Some(0.0))? else { return Ok(None); };
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         for (_, body) in self.part_scenes.current(session)?.ordered_body_outputs() {
             if let Ok(plane) = body.face_plane(session.history(), guid, &key) {
                 let recipe = plane.recipe();

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 2D sketch Trim tool backed by Martensite planar curve intersections.
-use super::super::sketch_picking::{SketchPickFilter, ordinary_click};
 use super::super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::GuiSketchTrimAction;
 use oblikovati_martensite::planar_curve::sketch::{default_trim_options, plan_sketch_trim};
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
+use oblikovati_viewport::ViewportEvent;
 
 const TRIM_PROMPT: &str = "Trim: Select curve portion to trim (hold Ctrl to keep)";
 
@@ -14,15 +13,7 @@ pub(crate) struct SketchTrimState {
     pub generation: u64,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_trim_command(
         &mut self,
         action: GuiSketchTrimAction,
@@ -64,17 +55,7 @@ impl<
     }
 
     fn require_trim_transaction_clear(&self, document: u64) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        if !session.in_transaction() {
-            return Ok(());
-        }
-        Err(format!(
-            "sketch trim in document {document}: expected no open transaction"
-        ))
+        self.require_sketch_transaction_clear(document, "sketch trim")
     }
 
     pub(in crate::owner) fn process_sketch_trim(
@@ -83,22 +64,12 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true,
-            })
-        ) {
-            self.command_notice = Some(DesktopCommandNotice::Ready);
+        if self.handle_cancel_ready(event) {
             return true;
         }
         let outcome = self.pick_sketch_trim_curve(&mut tool, event, window);
         self.sketch_tool = Some(SketchToolState::Trim(tool));
-        outcome.unwrap_or_else(|cause| {
-            self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-            true
-        })
+        self.finish_sketch_tool_outcome(outcome)
     }
 
     fn pick_sketch_trim_curve(
@@ -107,32 +78,13 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some((pixel, _)) = ordinary_click(event).filter(|_| !window.navigation_active()) else {
-            return Ok(false);
-        };
-        let Some(hit) =
-            self.resolve_sketch_hit(tool.edit, pixel, window, SketchPickFilter::Curves)?
-        else {
+        let Some((_, hit)) = self.pick_clicked_sketch_curve(tool.edit, event, window)? else {
             return Ok(false);
         };
         let plan = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
-            let sketch = session
-                .snapshot()
-                .sketches
-                .get(tool.edit.sketch)
-                .map_err(|cause| cause.to_string())?;
-            plan_sketch_trim(
-                sketch.geometry(),
-                hit.entity,
-                hit.position,
-                default_trim_options(),
-            )
-            .map_err(|cause| cause.to_string())?
+            let geometry = self.sketch_geometry(tool.edit)?;
+            plan_sketch_trim(geometry, hit.entity, hit.position, default_trim_options())
+                .map_err(|cause| cause.to_string())?
         };
         let Some(edit_plan) = plan else {
             return Ok(false);

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Screen-space overlay projection for 2D Sketch Rectangular Pattern boundaries, markers, and outlines.
-use super::super::*;
 use crate::HeadWindow;
 use oblikovati_gui::GuiSketchPatternOverlay;
 use oblikovati_model::sketch::{
@@ -9,15 +8,7 @@ use oblikovati_model::sketch::{
 };
 use std::collections::BTreeSet;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn projected_sketch_pattern_overlay(
         &self,
         window: &dyn HeadWindow,

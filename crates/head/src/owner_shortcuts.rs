@@ -2,15 +2,7 @@
 use oblikovati_model::keymap::{Keymap, KeymapPreferences};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
 
-impl<
-    O: super::TransactionObserver,
-    W: super::WorkspaceObserver,
-    F: super::DocumentFiles,
-    G: super::GuidSource,
-    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
-    S: super::DispatchWakeup,
-> super::DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn route_sketch_alias(
         &mut self,
         event: ViewportEvent,
@@ -308,15 +300,7 @@ fn constraint_action(id: &str) -> Option<oblikovati_gui::GuiSketchConstraint> {
     })
 }
 
-impl<
-    O: super::TransactionObserver,
-    W: super::WorkspaceObserver,
-    F: super::DocumentFiles,
-    G: super::GuidSource,
-    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
-    S: super::DispatchWakeup,
-> super::DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_keymap_action(
         &mut self,
         preferences: &KeymapPreferences,

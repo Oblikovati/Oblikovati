@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session-scoped inspection state and the settings draft.
-use super::*;
 use crate::HeadSketchEdit;
 use oblikovati_gui::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatureSliders};
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
@@ -168,15 +167,7 @@ fn overlay(entity: SketchEntityId, sliders: GuiCurvatureSliders) -> ViewportSket
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn curvature_context_shown(
         &self,
         edit: HeadSketchEdit,

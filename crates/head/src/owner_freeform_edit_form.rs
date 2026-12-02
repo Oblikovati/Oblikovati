@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, face picking, and 3D manipulator overlay for Freeform Edit Form (#3918).
 use super::{
-    bridge_mesh::{
-        FreeformFaceId, FreeformQuadFace, extract_box_control_faces, pick_nearest_face,
-        push_face_highlight,
-    },
+    bridge_mesh::{FreeformFaceId, pick_nearest_face, push_face_highlight},
     edit_form_mesh::{
         EDIT_FORM_FACE_HIGHLIGHT_COLOR, face_local_axes, push_edit_form_manipulator,
         view_axes_from_ray, world_axes,
     },
 };
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformEditFormAction, GuiFreeformEditFormFilter, GuiFreeformEditFormSpace,
     GuiFreeformEditFormState, GuiFreeformEditFormTransformMode,
 };
-use oblikovati_model::feature::{
-    FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
-};
+use oblikovati_model::feature::FeatureId;
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeSet;
 
@@ -77,15 +71,7 @@ impl FreeformEditFormOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_edit_form_state(
         &self,
         document: u64,
@@ -166,7 +152,7 @@ impl<
         let Some(form_id) = self.active_freeform_for(document) else {
             return Ok(None);
         };
-        let faces = self.edit_form_control_faces(document, form_id)?;
+        let faces = self.freeform_control_faces(document, form_id)?;
         let Some(picked_id) = pick_nearest_face(line, &faces) else {
             return Ok(Some(false));
         };
@@ -200,7 +186,7 @@ impl<
         if !state.manipulator_visible() {
             return Ok(());
         }
-        let faces = self.edit_form_control_faces(document, form_id)?;
+        let faces = self.freeform_control_faces(document, form_id)?;
         for face in &faces {
             if state.selected_faces.contains(&face.id) {
                 push_face_highlight(out, face, EDIT_FORM_FACE_HIGHLIGHT_COLOR);
@@ -216,31 +202,5 @@ impl<
             );
         }
         Ok(())
-    }
-
-    fn edit_form_control_faces(
-        &self,
-        document: u64,
-        form_id: FeatureId,
-    ) -> Result<Vec<FreeformQuadFace>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(Vec::new());
-        };
-        let mut all_faces = Vec::new();
-        for (prim_idx, primitive) in def.primitives().iter().enumerate() {
-            if let FreeformPrimitive::Box(spec) = primitive {
-                let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                all_faces.extend(extract_box_control_faces(prim_idx, &plane, spec));
-            }
-        }
-        Ok(all_faces)
     }
 }

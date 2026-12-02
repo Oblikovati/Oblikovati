@@ -12,15 +12,7 @@ use oblikovati_model::{
     sketch::SketchConstraintId,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn open_dimension_properties(&mut self) -> Result<bool, String> {
         let Some(document) = self.files.workspace().active_document() else {
             return Err("Dimension Properties: expected an active document".into());
@@ -28,11 +20,7 @@ impl<
         let Some(edit) = self.active_sketch_edit() else {
             return Err("Dimension Properties: expected an active sketch edit".into());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let constraint_id = session
             .selected_sketch_picks(edit.sketch)
             .into_iter()
@@ -122,11 +110,7 @@ impl<
         &mut self,
         edit: &GuiDimensionPropertiesEdit,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let current_name = session
             .snapshot()
             .parameters

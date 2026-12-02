@@ -127,17 +127,7 @@ pub(crate) fn world_to_local(
     center_cm: [f64; 2],
     world: [f64; 3],
 ) -> [f64; 3] {
-    let recipe = plane.recipe();
-    let o = recipe.origin;
-    let rel = [world[0] - o[0], world[1] - o[1], world[2] - o[2]];
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let n = plane.normal();
-    [
-        rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2] - center_cm[0],
-        rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2] - center_cm[1],
-        rel[0] * n[0] + rel[1] * n[1] + rel[2] * n[2],
-    ]
+    super::shared::world_to_plane_local(plane, center_cm, world)
 }
 
 /// Find the control-cage vertex closest to the viewport pick ray `[origin, direction]`.

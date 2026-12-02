@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-pattern hydration, browser selection, and expression parsing for 2D Sketch Circular Pattern.
-use super::super::super::*;
 use super::SketchCircularPatternState;
 use crate::sketch_tool::SketchToolState;
 use oblikovati_gui::GuiSketchCircularPatternStage;
@@ -10,15 +9,7 @@ use oblikovati_model::{
 };
 use oblikovati_session::selection::SelectionClickMode;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn edit_sketch_circular_pattern(
         &mut self,
         sketch: DocumentSketchId,
@@ -40,11 +31,7 @@ impl<
             .map_err(|cause| cause.to_string())?
             .clear_redo();
         let pattern = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let placed = session
                 .snapshot()
                 .sketches
@@ -114,11 +101,7 @@ impl<
                 format!("select circular pattern {pattern_id:?}: expected active sketch")
             })?;
         let entities = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let placed = session
                 .snapshot()
                 .sketches

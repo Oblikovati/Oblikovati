@@ -4,15 +4,7 @@ use oblikovati_api::{
     client::Client,
     wire::{ActivateDocumentArgs, DocumentInfo},
 };
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Copy canonical file metadata; example: `owner.gui_document_rows()?` for one GUI snapshot.
     pub(super) fn gui_document_rows(&self) -> Result<Vec<DocumentInfo>, String> {
         self.files
@@ -239,11 +231,7 @@ impl<
         Ok(())
     }
     fn require_switch_outside_transaction(&self, target: u64, document: u64) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if session.in_transaction() {
             return Err(format!(
                 "Activate document {target}, open transaction in {document}: expected both documents outside transactions"

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview, edit seeds, and checkpointed commit for the desktop Coil Properties panel.
-use super::*;
 use oblikovati_api::Error;
 use oblikovati_automation::{
     CoilInputs, PartUpdateAccess, PreparedCoil, automatic_revolve_profile, build_coil_definition,
@@ -19,7 +18,6 @@ use oblikovati_model::{
         work_geometry::{DatumAngle, DatumLength},
     },
     history::DocumentSnapshot,
-    quantity::{Dimension, Quantity},
 };
 use std::collections::BTreeMap;
 
@@ -100,16 +98,7 @@ fn saved_output(definition: &SketchCoilDefinition) -> FeatureOutputMode {
 }
 
 fn length_field(snapshot: &DocumentSnapshot, length: DatumLength) -> Option<String> {
-    match length.parameter() {
-        Some(id) => Some(snapshot.parameters.get(id)?.name.clone()),
-        None => {
-            let value = length.resolve(&snapshot.parameters).ok()?;
-            let units = snapshot.parameters.units();
-            let preferred = units.to_preferred(Quantity::new(value, Dimension::Length));
-            let unit = units.preferred_name(Dimension::Length);
-            Some(format!("{} {unit}", format_number(preferred)))
-        }
-    }
+    crate::owner::owner_shared::length_field_preferred(snapshot, length, format_number)
 }
 
 fn angle_field(snapshot: &DocumentSnapshot, angle: DatumAngle) -> Option<String> {
@@ -146,15 +135,7 @@ fn format_number(value: f64) -> String {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_coil_preview(
         &self,
         document: u64,
@@ -214,16 +195,7 @@ impl<
     }
 
     fn require_coil_generation(&self, request: &GuiCoilRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("coil: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "coil")
     }
 
     fn hide_edited_or_clear(&mut self, request: &GuiCoilRequest) {
@@ -234,13 +206,7 @@ impl<
                 feature,
             )
         {
-            self.extrusion_preview = Some((
-                request.document,
-                request.generation,
-                scene,
-                super::super::owner_extrusion_preview::PreviewKind::Replacement,
-            ));
-            self.part_scenes.invalidate_presentation();
+            self.set_replacement_preview(request.document, request.generation, scene);
         } else if self.extrusion_preview.take().is_some() {
             self.part_scenes.invalidate_presentation();
         }
@@ -275,12 +241,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let Some((sketch, selection)) = automatic_revolve_profile(snapshot, &datums, policy) else {
             self.hide_edited_or_clear(request);
             return Ok(None);
@@ -321,12 +282,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, request.document)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let existing = coil_definition(snapshot, id)?.clone();
         let boolean_target = request
             .output
@@ -352,36 +308,13 @@ impl<
             ),
         )
         .map_err(|cause| cause.to_string())?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let projection = session
-            .preview_projected(
-                |candidate, _| replace_coil(candidate, id, edited.clone()),
-                |candidate, ()| {
-                    Ok(self.part_scenes.project_feature_edit(
-                        &self.files,
-                        request.document,
-                        candidate,
-                        id,
-                    ))
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
+        let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_coil(candidate, id, edited.clone()))?;
         match projection {
             Ok(scene) => {
                 if request.preview_hidden {
                     self.hide_edited_or_clear(request);
                 } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
+                    self.set_replacement_preview(request.document, request.generation, scene);
                 }
                 Ok(CoilOutcome::Ready(CoilCommit::Edit(id, Box::new(edited))))
             }
@@ -395,24 +328,10 @@ impl<
     fn commit_coil(&mut self, document: u64, commit: CoilCommit) -> Result<(), String> {
         match commit {
             CoilCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Coil",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Coil", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             CoilCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Coil",
-                    |snapshot, _| replace_coil(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Coil", |snapshot, _| replace_coil(snapshot, id, *definition))?;
             }
         }
         Ok(())

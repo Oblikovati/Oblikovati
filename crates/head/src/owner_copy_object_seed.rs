@@ -42,15 +42,5 @@ pub(super) fn request_to_inputs(request: &GuiCopyObjectRequest) -> CopyObjectInp
 }
 
 pub(super) fn decode_hex_key(hex: &str) -> Result<Vec<u8>, String> {
-    if !hex.len().is_multiple_of(2) {
-        return Err(format!("body key {hex:?}: expected even-length hex bytes"));
-    }
-    let mut bytes = Vec::with_capacity(hex.len() / 2);
-    for pair in hex.as_bytes().as_chunks::<2>().0 {
-        let text = std::str::from_utf8(pair).map_err(|cause| cause.to_string())?;
-        let byte = u8::from_str_radix(text, 16)
-            .map_err(|cause| format!("body key byte {text:?}: {cause}"))?;
-        bytes.push(byte);
-    }
-    Ok(bytes)
+    crate::owner::owner_shared::decode_hex_key(hex)
 }

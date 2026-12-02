@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_api::{client::Client, wire::SetSketchPropertyArgs};
 use oblikovati_model::document_sketch::DocumentSketchId;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_browser_sketch_visibility(
         &mut self,
         document: u64,
@@ -39,11 +30,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(u64, i64), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let index =
             crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, sketch)?;
         Ok((session.generation(), index))

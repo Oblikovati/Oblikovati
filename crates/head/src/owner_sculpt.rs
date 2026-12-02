@@ -3,7 +3,6 @@
 #[path = "owner_sculpt_pick.rs"]
 mod pick;
 
-use super::*;
 use oblikovati_automation::{
     PartUpdateAccess, PreparedSculpt, SculptFeatureInputs, build_sculpt_definition,
     prepare_sculpt_definition, replace_sculpt,
@@ -100,15 +99,7 @@ pub(in crate::owner) fn edit_seeds(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_sculpt_preview(
         &self,
         document: u64,
@@ -226,16 +217,7 @@ impl<
     }
 
     fn require_sculpt_generation(&self, request: &GuiSculptRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("sculpt: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "sculpt")
     }
 
     fn preview_sculpt(&mut self, request: &GuiSculptRequest) -> Result<SculptOutcome, String> {
@@ -266,12 +248,7 @@ impl<
         };
         let commit = match request.editing {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_sculpt_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 SculptCommit::Create(Box::new(prepared))
@@ -349,14 +326,7 @@ impl<
         &self,
         request: &GuiSculptRequest,
     ) -> Result<(ViewportScene, usize, bool), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(request.document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(request.document)?;
         let owned_eval;
         let eval = if let Some(edit_id) = request.editing {
             let mut candidate = session.snapshot().clone();
@@ -365,7 +335,9 @@ impl<
                 .set_suppressed(edit_id, true)
                 .map_err(|cause| cause.to_string())?;
             let policy = <crate::part_scene::DesktopPartScenes as PartUpdateAccess<O, W, F>>::resolution_policy(&self.part_scenes);
-            owned_eval = workspace
+            owned_eval = self
+                .files
+                .workspace()
                 .preview_owned_part(request.document, policy, &candidate)
                 .map_err(|cause| cause.to_string())?;
             &owned_eval.evaluation
@@ -431,24 +403,10 @@ impl<
     fn commit_sculpt(&mut self, document: u64, commit: SculptCommit) -> Result<(), String> {
         match commit {
             SculptCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Sculpt",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Sculpt", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             SculptCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Sculpt",
-                    |snapshot, _| replace_sculpt(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Sculpt", |snapshot, _| replace_sculpt(snapshot, id, *definition))?;
             }
         }
         Ok(())

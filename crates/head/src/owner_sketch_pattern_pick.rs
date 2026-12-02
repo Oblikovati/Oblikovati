@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport pick routing for the 2D Sketch Rectangular Pattern dialog.
-use super::super::*;
 use crate::HeadWindow;
 use crate::owner::sketch_picking::SketchPickFilter;
 use oblikovati_gui::{GuiSketchPatternPick, GuiSketchPatternPickMode, GuiSketchPatternPickPayload};
@@ -26,15 +25,7 @@ impl SketchPatternOwnerUi {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn set_sketch_pattern_pick_mode(
         &mut self,
         mode: Option<GuiSketchPatternPickMode>,

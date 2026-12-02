@@ -22,6 +22,8 @@ pub(crate) mod sketch_project_geometry;
 pub(crate) mod sketch_rotate;
 #[path = "owner_sketch_scale.rs"]
 pub(crate) mod sketch_scale;
+#[path = "owner_sketch_shared.rs"]
+pub(crate) mod sketch_shared;
 #[path = "owner_sketch_split.rs"]
 pub(crate) mod sketch_split;
 #[path = "owner_sketch_stretch.rs"]
@@ -33,15 +35,7 @@ pub(crate) mod sketch_window_select;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_viewport::ViewportEvent;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_sketch_isolation(&mut self, isolated: bool) -> Result<bool, String> {
         let edit = self
             .active_sketch_edit()
@@ -69,11 +63,7 @@ impl<
             .active_sketch_edit()
             .ok_or_else(|| "sketch tool edit None: expected an active sketch".to_string())?;
         self.require_edit_document(edit.document)?;
-        let generation = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(edit.document)?
             .generation();
         Ok((edit, generation))
     }

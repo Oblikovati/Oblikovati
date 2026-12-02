@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Active 2D sketch Ctrl+A select-all and window-box selection.
-use super::super::*;
 use crate::{HeadSketchEdit, HeadWindow};
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
@@ -41,15 +40,7 @@ impl SketchWindowSelectState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn begin_sketch_window_select(
         &mut self,
         edit: HeadSketchEdit,
@@ -76,11 +67,7 @@ impl<
             return Ok(false);
         };
         let entities = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let snapshot = session.snapshot();
             let sketch = snapshot
                 .sketches
@@ -150,11 +137,7 @@ impl<
         rect: [i32; 4],
         window: &dyn HeadWindow,
     ) -> Result<Vec<SketchEntityId>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -190,10 +173,7 @@ impl<
         mode: SelectionClickMode,
     ) -> Result<(), String> {
         let existing: Vec<SketchEntityId> = if mode == SelectionClickMode::Toggle {
-            self.files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?
+            self.workspace_session(edit.document)?
                 .selected_sketch_picks(edit.sketch)
                 .into_iter()
                 .filter_map(|pick| match pick.target() {

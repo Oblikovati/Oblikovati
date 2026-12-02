@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D Sketch Constraint Visibility dialog actions, filter predicates, and glyph overlays.
-use super::super::*;
 use super::SpatialLineToolState;
 use oblikovati_gui::{
     GuiConstraintVisibilityFilters, GuiSpatialConstraintFilter, GuiSpatialSketchAction,
@@ -238,24 +237,7 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
     }
 }
 
-fn push_seg(
-    axes: &mut Vec<ViewportDatumAxis>,
-    a: [f64; 3],
-    b: [f64; 3],
-    color: Rgba,
-    width: f32,
-    selected: bool,
-) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
+use crate::owner::owner_blend::owner_spatial_sketch::push_axis_seg as push_seg;
 
 fn push_cross(
     axes: &mut Vec<ViewportDatumAxis>,
@@ -292,15 +274,7 @@ fn push_cross(
     );
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_spatial_visibility_action(
         &mut self,
         action: &GuiSpatialSketchAction,

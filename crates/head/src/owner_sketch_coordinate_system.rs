@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive finished-sketch Edit Coordinate System state, picking, and commit (#3907).
-use super::super::*;
 use super::owner_work_point::pick::ray_point_distance;
 use oblikovati_gui::{
     GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
@@ -34,15 +33,7 @@ pub(super) struct ActiveSketchCoordEdit {
     pub(super) pending_alignment: Option<SketchFrameAxisEdit>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_sketch_coord_state(&self, document: u64) -> GuiSketchCoordState {
         let Some(state) = self.create_features.sketch_coord.active.as_ref() else {
             return GuiSketchCoordState::default();
@@ -130,11 +121,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<SketchPlane, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         if let Ok(evaluation) = self.part_scenes.current(session) {
             let datums = evaluation.datum_evaluation();
@@ -244,22 +231,16 @@ impl<
             return Ok(Some(true));
         }
         if state.target == Some(GuiSketchCoordTarget::Origin) {
-            if let Some(key) = self.pick_circular_edge_on_ray(document, line, depth_window)? {
+            let key = if let Some(key) =
+                self.pick_circular_edge_on_ray(document, line, depth_window)?
+            {
+                Some(key)
+            } else {
+                self.pick_solid_vertex_on_ray(document, line, depth_window)?
+                    .map(|picked| picked.key)
+            };
+            if let Some(key) = key {
                 let topo = SketchFrameTopologyOrigin::new(key)?;
-                let origin = SketchFrameOrigin::Topology(topo);
-                let preview = self.compute_sketch_coord_preview(
-                    document,
-                    state.base_plane,
-                    Some(&origin),
-                    state.pending_alignment,
-                )?;
-                state.pending_origin = Some(origin);
-                state.preview_plane = preview;
-                self.create_features.sketch_coord.active = Some(state);
-                return Ok(Some(true));
-            }
-            if let Some(picked) = self.pick_solid_vertex_on_ray(document, line, depth_window)? {
-                let topo = SketchFrameTopologyOrigin::new(picked.key)?;
                 let origin = SketchFrameOrigin::Topology(topo);
                 let preview = self.compute_sketch_coord_preview(
                     document,
@@ -283,14 +264,7 @@ impl<
         origin: Option<&SketchFrameOrigin>,
         alignment: Option<SketchFrameAxisEdit>,
     ) -> Result<SketchPlane, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let resolved_origin = match origin {
             None => None,
             Some(SketchFrameOrigin::Position(at)) => Some(*at),

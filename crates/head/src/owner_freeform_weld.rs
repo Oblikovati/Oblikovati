@@ -3,16 +3,13 @@
 #[path = "owner_freeform_weld_mesh.rs"]
 pub(super) mod mesh;
 
-use crate::owner::*;
 use mesh::{
     FreeformVertexId, FreeformVertexSample, build_freeform_box_welded_display_triangles,
     compute_weld_overrides, extract_box_control_vertices, pick_nearest_vertex,
     push_weld_overlay_markers,
 };
 use oblikovati_gui::{GuiFreeformWeldMode, GuiFreeformWeldState};
-use oblikovati_model::feature::{
-    FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
-};
+use oblikovati_model::feature::{FeatureId, freeform::FreeformPrimitive};
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
 
@@ -35,15 +32,7 @@ impl FreeformWeldOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_weld_state(
         &self,
         document: u64,
@@ -68,15 +57,7 @@ impl<
         mode: GuiFreeformWeldMode,
         tolerance_mm: f64,
     ) -> Result<bool, String> {
-        if self.create_features.freeform.active_form.is_none() {
-            return Ok(false);
-        }
-        let state = &mut self.create_features.freeform.weld;
-        state.mode = Some(mode);
-        state.tolerance_mm = tolerance_mm;
-        state.selected_vertices.clear();
-        self.refresh_active_freeform_overlay()?;
-        Ok(true)
+        self.configure_freeform_weld(mode, tolerance_mm, true)
     }
 
     pub(super) fn set_freeform_weld_mode(
@@ -84,12 +65,24 @@ impl<
         mode: GuiFreeformWeldMode,
         tolerance_mm: f64,
     ) -> Result<bool, String> {
+        self.configure_freeform_weld(mode, tolerance_mm, false)
+    }
+
+    fn configure_freeform_weld(
+        &mut self,
+        mode: GuiFreeformWeldMode,
+        tolerance_mm: f64,
+        clear_selection: bool,
+    ) -> Result<bool, String> {
         if self.create_features.freeform.active_form.is_none() {
             return Ok(false);
         }
         let state = &mut self.create_features.freeform.weld;
         state.mode = Some(mode);
         state.tolerance_mm = tolerance_mm;
+        if clear_selection {
+            state.selected_vertices.clear();
+        }
         self.refresh_active_freeform_overlay()?;
         Ok(true)
     }
@@ -243,15 +236,7 @@ impl<
         document: u64,
         form_id: FeatureId,
     ) -> Result<Vec<FreeformVertexSample>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+        let Some((_, primitives)) = self.freeform_primitives_for(document, form_id)? else {
             return Ok(Vec::new());
         };
         let empty = BTreeMap::new();
@@ -263,7 +248,7 @@ impl<
             .get(&(document, form_id))
             .unwrap_or(&empty);
         let mut all_vertices = Vec::new();
-        for (prim_idx, primitive) in def.primitives().iter().enumerate() {
+        for (prim_idx, primitive) in primitives.iter().enumerate() {
             if let FreeformPrimitive::Box(spec) = primitive {
                 let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                 all_vertices.extend(extract_box_control_vertices(

@@ -19,15 +19,7 @@ use oblikovati_model::{
     quantity::Dimension,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn preview_revolve_create(
         &mut self,
         request: &GuiRevolveRequest,
@@ -41,12 +33,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let Some((sketch, selection)) = automatic_revolve_profile(snapshot, &datums, policy) else {
             self.clear_preview_mesh();
             return Ok((0, None));
@@ -99,12 +86,7 @@ impl<
         id: FeatureId,
     ) -> Result<RevolveOutcome, String> {
         use crate::part_scene::FeatureEditPreviewError;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let existing_feature = snapshot
             .work_geometry
             .get(id)
@@ -188,36 +170,13 @@ impl<
         } else {
             edited = edited.without_boolean_target();
         }
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let projection = session
-            .preview_projected(
-                |candidate, _| apply_revolve_edit(candidate, id, edited.clone(), &param_updates),
-                |candidate, ()| {
-                    Ok(self.part_scenes.project_feature_edit(
-                        &self.files,
-                        request.document,
-                        candidate,
-                        id,
-                    ))
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
+        let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| apply_revolve_edit(candidate, id, edited.clone(), &param_updates))?;
         match projection {
             Ok(scene) => {
                 if request.preview_hidden {
                     self.clear_preview_mesh();
                 } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
+                    self.set_replacement_preview(request.document, request.generation, scene);
                 }
                 Ok(RevolveOutcome::Ready(RevolveCommit::Edit(
                     id,
@@ -254,14 +213,7 @@ impl<
                 .map_err(|cause| cause.to_string())?;
             }
             RevolveCommit::Edit(id, definition, param_updates) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Revolution",
-                    |snapshot, _| apply_revolve_edit(snapshot, id, definition, &param_updates),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Revolution", |snapshot, _| apply_revolve_edit(snapshot, id, definition, &param_updates))?;
             }
         }
         Ok(())

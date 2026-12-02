@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser feature/origin and 3D viewport picking for Part Rectangular Pattern (#3918).
-use super::super::*;
 use oblikovati_gui::{
     GuiPatternSelectionTarget, GuiRectangularPatternPick, GuiRectangularPatternPickPayload,
 };
@@ -12,15 +11,7 @@ use oblikovati_model::{
     identity::ReferenceEnvelope,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_rectangular_pattern_browser_feature(
         &mut self,
         document: u64,
@@ -150,11 +141,7 @@ impl<
         target: GuiPatternSelectionTarget,
         payload: GuiRectangularPatternPickPayload,
     ) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.create_features.rectangular_pattern.pick_seq = self
             .create_features
@@ -176,14 +163,7 @@ impl<
         document: u64,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<Vec<u8>>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let mut best: Option<(f64, Vec<u8>)> = None;
         for (_, body) in evaluation.ordered_body_outputs() {
@@ -224,7 +204,8 @@ impl<
         let tol = depth_window.unwrap_or(0.35).max(0.35);
         let mut best: Option<(f64, [i64; 2])> = None;
         for &(offset, center) in &self.create_features.rectangular_pattern.preview_occurrences {
-            if let Some((dist, _)) = ray_point_distance(ray, center)
+            if let Some((dist, _)) =
+                super::super::owner_work_point::pick::ray_point_distance(ray, center)
                 && dist <= tol
                 && best.is_none_or(|(d, _)| dist < d)
             {
@@ -234,34 +215,43 @@ impl<
         best.map(|(_, cell)| cell)
     }
 
+    fn nearest_body_vec_hit(
+        &self,
+        document: u64,
+        mut visit: impl FnMut(
+            &oblikovati_martensite::NamedSolid,
+            &oblikovati_model::history::DocumentEditHistory,
+            oblikovati_model::identity::DocumentGuid,
+            &mut Option<(f64, [f64; 3])>,
+        ) -> Result<(), String>,
+    ) -> Result<Option<[f64; 3]>, String> {
+        let (session, guid) = self.workspace_session_and_guid(document)?;
+        let evaluation = self.part_scenes.current(session)?;
+        let mut best: Option<(f64, [f64; 3])> = None;
+        for (_, body) in evaluation.ordered_body_outputs() {
+            visit(body, session.history(), guid, &mut best)?;
+        }
+        Ok(best.map(|(_, vec)| vec))
+    }
+
     fn pick_straight_edge_direction(
         &self,
         document: u64,
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<[f64; 3]>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
         let tol = depth_window.unwrap_or(0.15).max(0.10);
-        let mut best: Option<(f64, [f64; 3])> = None;
-        for (_, body) in evaluation.ordered_body_outputs() {
-            for hit in body.edge_hits_on_ray(session.history(), guid, ray, tol)? {
-                if let Some(edge_axis) = body.edge_axis(session.history(), guid, &hit.key)?
+        self.nearest_body_vec_hit(document, |body, history, guid, best| {
+            for hit in body.edge_hits_on_ray(history, guid, ray, tol)? {
+                if let Some(edge_axis) = body.edge_axis(history, guid, &hit.key)?
                     && edge_axis.kind == oblikovati_martensite::AnalyticEdgeAxisKind::Straight
                     && best.is_none_or(|(d, _)| hit.distance < d)
                 {
-                    best = Some((hit.distance, edge_axis.line.direction()));
+                    *best = Some((hit.distance, edge_axis.line.direction()));
                 }
             }
-        }
-        Ok(best.map(|(_, dir)| dir))
+            Ok(())
+        })
     }
 
     fn pick_vertex_for_pattern_base(
@@ -270,51 +260,14 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<[f64; 3]>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
         let tol = depth_window.unwrap_or(0.25).max(0.25);
-        let mut best: Option<(f64, [f64; 3])> = None;
-        for (_, body) in evaluation.ordered_body_outputs() {
-            for hit in body.vertex_hits_on_ray(session.history(), guid, ray, tol)? {
+        self.nearest_body_vec_hit(document, |body, history, guid, best| {
+            for hit in body.vertex_hits_on_ray(history, guid, ray, tol)? {
                 if best.is_none_or(|(d, _)| hit.distance < d) {
-                    best = Some((hit.distance, hit.position));
+                    *best = Some((hit.distance, hit.position));
                 }
             }
-        }
-        Ok(best.map(|(_, pos)| pos))
+            Ok(())
+        })
     }
-}
-
-fn ray_point_distance(ray: [[f64; 3]; 2], point: [f64; 3]) -> Option<(f64, f64)> {
-    let [origin, direction] = ray;
-    let length = direction[0].hypot(direction[1]).hypot(direction[2]);
-    if !length.is_finite() || length <= 1.0e-12 {
-        return None;
-    }
-    let dir = [
-        direction[0] / length,
-        direction[1] / length,
-        direction[2] / length,
-    ];
-    let rel = [
-        point[0] - origin[0],
-        point[1] - origin[1],
-        point[2] - origin[2],
-    ];
-    let reach = rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
-    if !reach.is_finite() || reach < 0.0 {
-        return None;
-    }
-    let dx = rel[0] - reach * dir[0];
-    let dy = rel[1] - reach * dir[1];
-    let dz = rel[2] - reach * dir[2];
-    let dist = dx.hypot(dy).hypot(dz);
-    dist.is_finite().then_some((dist, reach))
 }

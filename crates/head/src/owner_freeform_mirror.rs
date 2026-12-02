@@ -7,7 +7,6 @@ use super::{
     },
     symmetry::intersect_ray_with_box,
 };
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformMirrorAction, GuiFreeformMirrorPick, GuiFreeformMirrorPreview,
     GuiFreeformMirrorPreviewState, GuiFreeformMirrorRequest, GuiFreeformMirrorTarget,
@@ -15,14 +14,12 @@ use oblikovati_gui::{
 };
 use oblikovati_model::{
     feature::{
-        FeatureId,
-        freeform::FreeformPrimitive,
-        part::PartFeatureDefinition,
-        work_plane::{WorkPlaneOrigin, WorkPlaneReference},
+        FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
+        work_plane::WorkPlaneReference,
     },
     sketch::SketchPlane,
 };
-use oblikovati_viewport::{ViewportScene, ViewportTriangle};
+use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
 
 /// Translucent cyan-blue preview tint for the mirrored freeform body.
@@ -74,15 +71,7 @@ impl FreeformMirrorOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_mirror_preview(
         &self,
         document: u64,
@@ -232,22 +221,11 @@ impl<
         &mut self,
         kind: GuiOriginPlaneKind,
     ) -> Result<bool, String> {
-        if !self.create_features.freeform.mirror.active {
+        let Some((document, generation, plane_ref)) =
+            self.resolve_origin_plane_pick(self.create_features.freeform.mirror.active, kind)?
+        else {
             return Ok(false);
-        }
-        let document = self.active_document_id()?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let origin = match kind {
-            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
-            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
-            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        let plane_ref = WorkPlaneReference::Origin(origin);
         let mirror = &mut self.create_features.freeform.mirror;
         mirror.pick_seq += 1;
         mirror.pick = Some(GuiFreeformMirrorPick {
@@ -282,13 +260,7 @@ impl<
                 let count = mirrored.len();
                 triangles.extend(mirrored);
                 push_mirror_plane_indicator(&mut triangles, &mirror_plane);
-                let scene = ViewportScene {
-                    background: self.part_background(),
-                    triangles,
-                };
-                let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
-                self.extrusion_preview = Some((request.document, request.generation, scene, kind));
-                self.part_scenes.invalidate_presentation();
+                self.set_additive_freeform_preview(request.document, request.generation, triangles);
                 Ok(count)
             });
         if result.is_err() {
@@ -330,11 +302,7 @@ impl<
         document: u64,
         form_id: FeatureId,
     ) -> Result<(u64, Vec<FreeformPrimitive>), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let feature = session
             .snapshot()
             .work_geometry
@@ -467,7 +435,7 @@ mod tests {
 
     #[test]
     fn reflect_triangle_across_yz_plane_flips_x_and_winding() {
-        let yz = WorkPlaneOrigin::YZ.plane();
+        let yz = oblikovati_model::feature::work_plane::WorkPlaneOrigin::YZ.plane();
         let tri = ViewportTriangle {
             positions: [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
             normals: Some([[0.0, 0.0, 1.0]; 3]),

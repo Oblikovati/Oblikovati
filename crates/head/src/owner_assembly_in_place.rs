@@ -35,15 +35,7 @@ pub(in crate::owner) struct AssemblyInPlaceOwnerState {
     properties_target: Option<(u64, GuiOccurrencePath)>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_assembly_in_place_state(
         &self,
         doc: u64,
@@ -150,11 +142,7 @@ impl<
             .workspace()
             .active_document()
             .ok_or_else(|| "in-place component: expected an active assembly".to_owned())?;
-        let session = self
-            .files
-            .workspace()
-            .session(doc)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(doc)?;
         if session.snapshot().assembly.is_none() {
             return Err(format!("document {doc}: expected an assembly"));
         }
@@ -322,11 +310,7 @@ impl<
             return Ok(false);
         };
         let (occ_name, kind) = {
-            let session = self
-                .files
-                .workspace()
-                .session(assembly)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(assembly)?;
             let records = session
                 .snapshot()
                 .assembly
@@ -385,11 +369,7 @@ impl<
     }
 
     fn occurrence_names(&self, assembly: u64) -> Result<Vec<String>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(assembly)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(assembly)?;
         Ok(session
             .snapshot()
             .assembly

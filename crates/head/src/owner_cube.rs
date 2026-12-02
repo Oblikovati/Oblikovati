@@ -10,15 +10,7 @@ use oblikovati_api::{
 };
 use oblikovati_model::document_sketch::DocumentSketchId;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn apply_cube_action(
         &mut self,
         action: oblikovati_gui::GuiShellAction,
@@ -184,12 +176,7 @@ impl<
     }
 
     fn sketch_index(&self, document: u64, sketch: DocumentSketchId) -> Result<i64, String> {
-        let sketches = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let sketches = self.workspace_snapshot(document)?
             .sketches
             .sketches();
         sketches
@@ -205,11 +192,7 @@ impl<
     }
 
     fn latest_sketch(&self, document: u64) -> Result<DocumentSketchId, String> {
-        self.files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        self.workspace_snapshot(document)?
             .sketches
             .sketches()
             .last()
@@ -218,12 +201,7 @@ impl<
     }
 
     fn add_cube_size_if_missing(&mut self, document: u64) -> Result<(), String> {
-        let exists = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let exists = self.workspace_snapshot(document)?
             .parameters
             .find("size")
             .is_some();

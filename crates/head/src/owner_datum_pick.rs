@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pick analytic work-plane display bounds, not rasterized overlay triangles.
-use super::*;
 use crate::part_scene::pick_candidates::{PickCandidates, PickTarget};
 use oblikovati_model::sketch::SketchPlane;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn append_visible_plane_hits(
         &self,
         document: u64,

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transactional Repair environment operations (Find Errors, Unstitch, Stitch, Reverse Normal, Heal Errors, #3918).
-use super::super::*;
 use super::{ActiveRepairEnv, find_feature};
 use oblikovati_automation::{
     RepairBodiesInputs, prepare_repair_bodies_definition, replace_repair_bodies,
@@ -28,26 +27,30 @@ fn build_repair_def(
     })
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+fn status_for_issues(issues: usize) -> RepairBodyStatus {
+    if issues == 0 {
+        RepairBodyStatus::Valid
+    } else {
+        RepairBodyStatus::Warning {
+            orientation_issues: issues,
+        }
+    }
+}
+
+impl_desktop_owner! {
+    fn activate_repair_env(&mut self, document: u64, feature: FeatureId) {
+        self.create_features.repair_bodies.dialog_active = false;
+        self.create_features.repair_bodies.pick = None;
+        self.create_features.repair_bodies.env = Some(ActiveRepairEnv::new(document, feature));
+    }
+
     pub(super) fn enter_repair_environment(&mut self, feature: FeatureId) -> Result<bool, String> {
         let document = self
             .files
             .workspace()
             .active_document()
             .ok_or("repair bodies: expected an active document")?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let is_repair = find_feature(session.snapshot(), feature).is_some_and(|feat| {
             matches!(feat.definition(), PartFeatureDefinition::RepairBodies(_))
         });
@@ -56,9 +59,7 @@ impl<
                 "feature {feature:?}: expected a Repair Bodies feature"
             ));
         }
-        self.create_features.repair_bodies.dialog_active = false;
-        self.create_features.repair_bodies.pick = None;
-        self.create_features.repair_bodies.env = Some(ActiveRepairEnv::new(document, feature));
+        self.activate_repair_env(document, feature);
         Ok(true)
     }
 
@@ -70,11 +71,7 @@ impl<
         source_name: String,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if session.generation() != generation {
             return Err("repair bodies: expected the current document generation".into());
         }
@@ -84,17 +81,8 @@ impl<
         };
         let prepared = prepare_repair_bodies_definition(session.snapshot(), &inputs)
             .map_err(|cause| cause.to_string())?;
-        let (feature, _) = oblikovati_automation::edit_part_with_checkpoints(
-            &mut self.files,
-            &mut self.part_scenes,
-            document,
-            "Repair Bodies",
-            |snapshot, ids| prepared.create(snapshot, ids),
-        )
-        .map_err(|cause| cause.to_string())?;
-        self.create_features.repair_bodies.dialog_active = false;
-        self.create_features.repair_bodies.pick = None;
-        self.create_features.repair_bodies.env = Some(ActiveRepairEnv::new(document, feature));
+        let feature = self.commit_part_feature_edit(document, "Repair Bodies", |snapshot, ids| prepared.create(snapshot, ids))?;
+        self.activate_repair_env(document, feature);
         Ok(true)
     }
 
@@ -129,11 +117,7 @@ impl<
         document: u64,
         feature: FeatureId,
     ) -> Result<RepairBodiesDefinition, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let feat =
             find_feature(session.snapshot(), feature).ok_or("repair bodies: feature missing")?;
         match feat.definition() {
@@ -166,11 +150,7 @@ impl<
         feature: FeatureId,
     ) -> Result<usize, String> {
         self.part_scenes.ensure_current(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let eval = self.part_scenes.current(session)?;
         let body = eval
             .body(feature)
@@ -178,26 +158,45 @@ impl<
         Ok(body.diagnose_repair_errors()?.face_orientation_issues)
     }
 
-    pub(super) fn run_repair_find_errors(&mut self) -> Result<bool, String> {
-        let Some((document, feature)) = self
-            .create_features
+    fn active_repair_env_doc_feature(&self) -> Option<(u64, FeatureId)> {
+        self.create_features
             .repair_bodies
             .env
             .as_ref()
             .map(|env| (env.document, env.feature))
-        else {
+    }
+
+    fn active_repair_env_selected_face(&self) -> Option<(u64, FeatureId, usize)> {
+        self.create_features
+            .repair_bodies
+            .env
+            .as_ref()
+            .and_then(|env| Some((env.document, env.feature, env.selected_face_index?)))
+    }
+
+    fn append_repair_operation(
+        &mut self,
+        document: u64,
+        feature: FeatureId,
+        label: &str,
+        op: RepairBodyOperation,
+        status: RepairBodyStatus,
+    ) -> Result<(RepairBodiesDefinition, Vec<RepairBodyOperation>), String> {
+        let def = self.current_repair_def(document, feature)?;
+        let mut ops = def.operations().to_vec();
+        ops.push(op);
+        let next = build_repair_def(&def, ops.clone(), status)?;
+        self.update_repair_feature(document, feature, label, next)?;
+        Ok((def, ops))
+    }
+
+    pub(super) fn run_repair_find_errors(&mut self) -> Result<bool, String> {
+        let Some((document, feature)) = self.active_repair_env_doc_feature() else {
             return Ok(false);
         };
         let issues = self.diagnose_current_issues(document, feature)?;
-        let status = if issues == 0 {
-            RepairBodyStatus::Valid
-        } else {
-            RepairBodyStatus::Warning {
-                orientation_issues: issues,
-            }
-        };
         let def = self.current_repair_def(document, feature)?;
-        let next = build_repair_def(&def, def.operations().to_vec(), status)?;
+        let next = build_repair_def(&def, def.operations().to_vec(), status_for_issues(issues))?;
         self.update_repair_feature(document, feature, "Find Errors", next)?;
         if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
             env.last_find_errors_issues = Some(issues);
@@ -207,22 +206,18 @@ impl<
     }
 
     pub(super) fn apply_repair_unstitch(&mut self) -> Result<bool, String> {
-        let Some((document, feature, face_index)) = self
-            .create_features
-            .repair_bodies
-            .env
-            .as_ref()
-            .and_then(|env| Some((env.document, env.feature, env.selected_face_index?)))
-        else {
+        let Some((document, feature, face_index)) = self.active_repair_env_selected_face() else {
             return Ok(false);
         };
-        let def = self.current_repair_def(document, feature)?;
-        let mut ops = def.operations().to_vec();
-        ops.push(RepairBodyOperation::UnstitchFaces {
-            face_indices: vec![face_index],
-        });
-        let next = build_repair_def(&def, ops, RepairBodyStatus::Unchecked)?;
-        self.update_repair_feature(document, feature, "Unstitch", next)?;
+        self.append_repair_operation(
+            document,
+            feature,
+            "Unstitch",
+            RepairBodyOperation::UnstitchFaces {
+                face_indices: vec![face_index],
+            },
+            RepairBodyStatus::Unchecked,
+        )?;
         if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
             env.selected_face_index = None;
             env.selected_face_key = None;
@@ -231,23 +226,19 @@ impl<
     }
 
     pub(super) fn commit_repair_stitch(&mut self) -> Result<bool, String> {
-        let Some((document, feature)) = self
-            .create_features
-            .repair_bodies
-            .env
-            .as_ref()
-            .map(|env| (env.document, env.feature))
-        else {
+        let Some((document, feature)) = self.active_repair_env_doc_feature() else {
             return Ok(false);
         };
-        let def = self.current_repair_def(document, feature)?;
-        let mut ops = def.operations().to_vec();
-        ops.push(RepairBodyOperation::StitchBody {
-            tolerance_cm: 0.01,
-            result_name: "Base3".into(),
-        });
-        let next = build_repair_def(&def, ops, RepairBodyStatus::Unchecked)?;
-        self.update_repair_feature(document, feature, "Stitch", next)?;
+        self.append_repair_operation(
+            document,
+            feature,
+            "Stitch",
+            RepairBodyOperation::StitchBody {
+                tolerance_cm: 0.01,
+                result_name: "Base3".into(),
+            },
+            RepairBodyStatus::Unchecked,
+        )?;
         if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
             env.stitch_body_selected = false;
             env.active_tool = GuiRepairToolKind::None;
@@ -256,41 +247,24 @@ impl<
     }
 
     pub(super) fn apply_repair_reverse_normal(&mut self) -> Result<bool, String> {
-        let Some((document, feature, face_index)) = self
-            .create_features
-            .repair_bodies
-            .env
-            .as_ref()
-            .and_then(|env| Some((env.document, env.feature, env.selected_face_index?)))
-        else {
+        let Some((document, feature, face_index)) = self.active_repair_env_selected_face() else {
             return Ok(false);
         };
-        let def = self.current_repair_def(document, feature)?;
-        let mut ops = def.operations().to_vec();
-        ops.push(RepairBodyOperation::ReverseNormalFace { face_index });
-        let provisional = build_repair_def(&def, ops.clone(), RepairBodyStatus::Unchecked)?;
-        self.update_repair_feature(document, feature, "Reverse Normal", provisional)?;
+        let (def, ops) = self.append_repair_operation(
+            document,
+            feature,
+            "Reverse Normal",
+            RepairBodyOperation::ReverseNormalFace { face_index },
+            RepairBodyStatus::Unchecked,
+        )?;
         let issues = self.diagnose_current_issues(document, feature)?;
-        let status = if issues == 0 {
-            RepairBodyStatus::Valid
-        } else {
-            RepairBodyStatus::Warning {
-                orientation_issues: issues,
-            }
-        };
-        let final_def = build_repair_def(&def, ops, status)?;
+        let final_def = build_repair_def(&def, ops, status_for_issues(issues))?;
         self.update_repair_feature(document, feature, "Reverse Normal", final_def)?;
         Ok(true)
     }
 
     pub(super) fn analyze_repair_heal(&mut self, allowable_change_mm: f64) -> Result<bool, String> {
-        let Some((document, feature)) = self
-            .create_features
-            .repair_bodies
-            .env
-            .as_ref()
-            .map(|env| (env.document, env.feature))
-        else {
+        let Some((document, feature)) = self.active_repair_env_doc_feature() else {
             return Ok(false);
         };
         let issues = self.diagnose_current_issues(document, feature)?;
@@ -302,22 +276,18 @@ impl<
     }
 
     pub(super) fn commit_repair_heal(&mut self, allowable_change_mm: f64) -> Result<bool, String> {
-        let Some((document, feature)) = self
-            .create_features
-            .repair_bodies
-            .env
-            .as_ref()
-            .map(|env| (env.document, env.feature))
-        else {
+        let Some((document, feature)) = self.active_repair_env_doc_feature() else {
             return Ok(false);
         };
-        let def = self.current_repair_def(document, feature)?;
-        let mut ops = def.operations().to_vec();
-        ops.push(RepairBodyOperation::HealErrors {
-            allowable_change_cm: allowable_change_mm * 0.1,
-        });
-        let next = build_repair_def(&def, ops, RepairBodyStatus::Valid)?;
-        self.update_repair_feature(document, feature, "Heal Errors", next)?;
+        self.append_repair_operation(
+            document,
+            feature,
+            "Heal Errors",
+            RepairBodyOperation::HealErrors {
+                allowable_change_cm: allowable_change_mm * 0.1,
+            },
+            RepairBodyStatus::Valid,
+        )?;
         if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
             env.heal_allowable_change_mm = allowable_change_mm;
             env.heal_selected_bodies = 0;

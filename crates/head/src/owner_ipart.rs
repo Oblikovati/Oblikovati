@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner handlers for Create iPart, Edit Table, and member activation (#3918).
-use super::*;
 use oblikovati_api::types::{MODEL_PARAM, VariantValue};
 use oblikovati_gui::{GuiIpartAction, GuiIpartParameterCandidate, GuiModelBrowser};
 use oblikovati_model::{
@@ -124,15 +123,7 @@ fn apply_active_member_to_snapshot(
     Ok(())
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn ipart_command(
         &mut self,
         action: GuiIpartAction,
@@ -142,11 +133,7 @@ impl<
             GuiIpartAction::Commit { document, factory } => {
                 factory.validate()?;
                 let label = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(document)
-                        .map_err(|cause| cause.to_string())?;
+                    let session = self.workspace_session(document)?;
                     if session.snapshot().ipart_factory.is_some() {
                         "Edit iPart Table"
                     } else {

@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Generation-scoped analytic face properties for the desktop.
-use super::super::*;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn open_face_properties(
         &mut self,
         document: u64,

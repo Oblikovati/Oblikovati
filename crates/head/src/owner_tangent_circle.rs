@@ -5,15 +5,7 @@ use super::*;
 use crate::{HeadWindow, placement_input::SketchPlacementState};
 use oblikovati_model::history::SketchTangentCircleCreation;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn tangent_circle_cursor(
         &mut self,
         tool: &mut SketchPlacementState,
@@ -79,11 +71,7 @@ impl<
                 .recent_constraints
                 .push((tool.sketch, constraint));
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(tool.document)?
             .generation();
         tool.restart(generation);
         Ok(())

@@ -72,15 +72,7 @@ fn format_to_fields(format: Option<&SketchEntityFormat>) -> (String, Option<[u8;
     (line_type, color, line_weight_mm)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Set the initial directory opened by the sketch line-type Browse dialog.
     /// Example: `owner.set_sketch_linetype_browser_dir(Some(dir));`.
     pub fn set_sketch_linetype_browser_dir(&mut self, dir: Option<PathBuf>) {
@@ -378,11 +370,7 @@ impl<
         &self,
         edit: crate::HeadSketchEdit,
     ) -> Result<Vec<SketchEntityId>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let owned = session
             .snapshot()
             .sketches

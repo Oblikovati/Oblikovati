@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport geometry picking (cutting plane/surface and surface removal region) for Surface Trim (#3918).
-use crate::owner::*;
 use oblikovati_gui::{GuiSurfaceTrimPick, GuiSurfaceTrimPickKind, GuiSurfaceTrimPickMode};
 use oblikovati_martensite::{DisplayTriangle, NamedSolid};
 use oblikovati_model::{
@@ -14,15 +13,7 @@ use oblikovati_model::{
 };
 use oblikovati_viewport::{ViewportScene, ViewportTriangle};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_surface_trim_geometry(
         &mut self,
         document: u64,
@@ -32,11 +23,7 @@ impl<
         if !self.create_features.surface_trim.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let kind = match self.create_features.surface_trim.pick_mode {
             GuiSurfaceTrimPickMode::CuttingTool => {
@@ -161,14 +148,7 @@ impl<
         document: u64,
         face: &[u8],
     ) -> Result<Option<Vec<u8>>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for (_, body) in evaluation.ordered_body_outputs() {
             if !body.is_surface() {
@@ -191,14 +171,7 @@ impl<
         document: u64,
         tool: &SurfaceTrimTool,
     ) -> Result<([f64; 3], [f64; 3]), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let plane = match tool {
             SurfaceTrimTool::OriginPlane(origin) => origin_plane(*origin),

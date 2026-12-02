@@ -13,15 +13,7 @@ use oblikovati_gui::GuiSketchConstraint;
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn start_geometric_tool(
         &mut self,
         choice: GuiSketchConstraint,
@@ -195,17 +187,7 @@ impl<
         ) {
             return Ok(false);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         let Some(midpoint) = crate::sketch_geometric::line_midpoint(geometry, entity)? else {
             return Ok(false);
         };
@@ -241,11 +223,7 @@ impl<
         &self,
         tool: &SketchGeometricState,
     ) -> Result<Vec<oblikovati_api::wire::AddConstraintArgs>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let placed = session
             .snapshot()
             .sketches
@@ -265,11 +243,7 @@ impl<
         &self,
         tool: &SketchGeometricState,
     ) -> Result<Vec<oblikovati_session::selection::SketchPick>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         Ok(session.selected_sketch_picks(tool.edit.sketch))
     }
     fn geometric_prompt(&mut self, tool: &SketchGeometricState) -> Result<(), String> {

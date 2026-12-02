@@ -59,15 +59,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot, generation)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn part_scenes_current(
         &self,
@@ -79,11 +71,7 @@ impl<
         >,
         String,
     > {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         self.part_scenes.current(session)
     }
 
@@ -194,16 +182,7 @@ impl<
     }
 
     fn require_fillet_v2_generation(&self, request: &GuiFilletV2Request) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("fillet: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "fillet")
     }
 
     fn preview_fillet_v2(
@@ -222,23 +201,13 @@ impl<
         let inputs = seed::request_to_inputs(request, body.clone())?;
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared =
                     prepare_fillet_v2(snapshot, &inputs).map_err(|cause| cause.to_string())?;
                 FilletV2Commit::Create(Box::new(prepared))
             }
             Some(id) => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let edited = build_fillet_v2_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 FilletV2Commit::Edit(id, Box::new(edited))
@@ -251,13 +220,7 @@ impl<
         }
         match self.evaluate_fillet_v2_preview_scene(request, &commit) {
             Ok(scene) => {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(FilletV2Outcome::Ready(commit))
             }
             Err(cause) => {
@@ -277,14 +240,7 @@ impl<
         request: &GuiFilletV2Request,
         body_key: &[u8],
     ) -> Result<Option<FilletV2Outcome>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(request.document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(request.document)?;
         let snapshot = session.snapshot();
         let evaluation = self.part_scenes.current(session)?;
         let Some(body) = evaluation.ordered_bodies().into_iter().find(|b| {
@@ -330,13 +286,7 @@ impl<
                 &FilletV2Commit::Create(Box::new(prepared)),
             )
         {
-            self.extrusion_preview = Some((
-                request.document,
-                request.generation,
-                scene,
-                super::super::owner_extrusion_preview::PreviewKind::Replacement,
-            ));
-            self.part_scenes.invalidate_presentation();
+            self.set_replacement_preview(request.document, request.generation, scene);
         }
         Ok(Some(FilletV2Outcome::PartialFailure {
             failed_count,
@@ -350,46 +300,15 @@ impl<
         request: &GuiFilletV2Request,
         commit: &FilletV2Commit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             FilletV2Commit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             FilletV2Commit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_fillet(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_fillet(candidate, id, edited.clone()))
             }
         }
     }
@@ -397,24 +316,10 @@ impl<
     fn commit_fillet_v2(&mut self, document: u64, commit: FilletV2Commit) -> Result<(), String> {
         match commit {
             FilletV2Commit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Fillet",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Fillet", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             FilletV2Commit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Fillet",
-                    |snapshot, _| replace_fillet(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Fillet", |snapshot, _| replace_fillet(snapshot, id, *definition))?;
             }
         }
         Ok(())

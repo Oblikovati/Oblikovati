@@ -5,7 +5,6 @@ mod axis;
 pub(in crate::owner) use axis::{append_parallel_plane_overlay, append_spline_handle_overlays};
 
 use super::line::SpatialLineToolState;
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -173,32 +172,9 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
         || st.intersection_curve.cancel_on_escape()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_parallel(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.parallel.active = true;
         st.parallel.first_line = None;
         st.parallel.axis = None;
@@ -218,18 +194,10 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<bool, String> {
-        let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                return Ok(false);
-            };
-            pick_parallel_line(spatial, ray, tol)
-        };
-        let Some(line_id) = picked else {
+        let Some(line_id) = self.query_spatial_sketch(document, sketch_id, |s| {
+            super::shared::pick_spatial_line_by_ray(s, ray, tol)
+        })?
+        else {
             if let Some(axis) = self.create_features.spatial_sketch.line.parallel.axis {
                 return self
                     .pick_and_apply_spatial_spline_handle(document, sketch_id, ray, tol, axis);
@@ -262,78 +230,34 @@ impl<
         first_id: SketchEntityId,
         second_id: SketchEntityId,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Parallel", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let first_fixed = current.is_entity_fixed(first_id);
-                let second_fixed = current.is_entity_fixed(second_id);
-                let (ref_id, mov_id) = if second_fixed && !first_fixed {
-                    (second_id, first_id)
-                } else {
-                    (first_id, second_id)
-                };
-                let ref_line = current
-                    .line(ref_id)
-                    .ok_or_else(|| format!("line {ref_id:?}: not found"))?;
-                let (ref_a, ref_b) = current
-                    .line_endpoints(ref_line)
-                    .ok_or_else(|| format!("line {ref_id:?}: missing endpoints"))?;
-                let mov_line = current
-                    .line(mov_id)
-                    .ok_or_else(|| format!("line {mov_id:?}: not found"))?;
-                let (mov_a, mov_b) = current
-                    .line_endpoints(mov_line)
-                    .ok_or_else(|| format!("line {mov_id:?}: missing endpoints"))?;
-                let (new_a, new_b) = align_segment_parallel_to_line(mov_a, mov_b, ref_a, ref_b)?;
-                let mut points = current.points().to_vec();
-                if let Some(slot) = points.iter_mut().find(|p| p.id == mov_line.endpoints[0]) {
-                    slot.position = new_a;
-                }
-                if let Some(slot) = points.iter_mut().find(|p| p.id == mov_line.endpoints[1]) {
-                    slot.position = new_b;
-                }
-                let mut parallel = current.parallel_constraints().to_vec();
-                if !parallel.iter().any(|c| {
-                    (c.first_line == first_id && c.second_line == second_id)
-                        || (c.first_line == second_id && c.second_line == first_id)
-                }) {
-                    let cid = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    parallel.push(SpatialSketchParallelConstraint {
-                        id: cid,
-                        first_line: first_id,
-                        second_line: second_id,
-                        hidden: false,
-                    });
-                }
-                let updated = current.with_points_and_parallel_constraints(points, parallel)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+        self.update_spatial_sketch(document, sketch_id, "3D Parallel", |current, ids| {
+            let (ref_id, mov_id) =
+                super::shared::order_by_fix_priority(&current, first_id, second_id);
+            let pair = super::shared::resolve_line_pair_endpoints(&current, ref_id, mov_id)?;
+            let (new_a, new_b) =
+                align_segment_parallel_to_line(pair.mov_a, pair.mov_b, pair.ref_a, pair.ref_b)?;
+            let points =
+                super::shared::updated_points_for_segment(&current, pair.mov_endpoints, new_a, new_b);
+            let mut parallel = current.parallel_constraints().to_vec();
+            if !parallel.iter().any(|c| {
+                (c.first_line == first_id && c.second_line == second_id)
+                    || (c.first_line == second_id && c.second_line == first_id)
+            }) {
+                let cid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                parallel.push(SpatialSketchParallelConstraint {
+                    id: cid,
+                    first_line: first_id,
+                    second_line: second_id,
+                    hidden: false,
+                });
+            }
+            current.with_points_and_parallel_constraints(points, parallel)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
-}
-
-fn pick_parallel_line(
-    spatial: &SpatialSketch,
-    ray: [[f64; 3]; 2],
-    tol: f64,
-) -> Option<SketchEntityId> {
-    spatial.lines().iter().find_map(|line| {
-        let (a, b) = spatial.line_endpoints(line)?;
-        super::owner_sweep::ray_hits_segment(ray, [a, b], tol).then_some(line.id)
-    })
 }
 
 pub(in crate::owner) fn is_line_highlighted_by_parallel(
@@ -414,15 +338,13 @@ pub(in crate::owner) fn visible_parallel_glyphs(
     st: &SpatialLineToolState,
     spatial_snap: Option<&SpatialSketch>,
 ) -> Vec<(DocumentSketchId, SketchEntityId)> {
-    let Some(sketch) = spatial_snap else {
-        return Vec::new();
-    };
-    sketch
-        .parallel_constraints()
-        .iter()
-        .filter(|c| is_parallel_glyph_shown(sketch_id, c, st))
-        .map(|c| (sketch_id, c.id))
-        .collect()
+    super::shared::visible_constraint_glyphs(
+        sketch_id,
+        spatial_snap,
+        SpatialSketch::parallel_constraints,
+        |c| is_parallel_glyph_shown(sketch_id, c, st),
+        |c| c.id,
+    )
 }
 
 pub(in crate::owner) fn append_parallel_glyphs(
@@ -438,7 +360,7 @@ pub(in crate::owner) fn append_parallel_glyphs(
         if !is_parallel_glyph_shown(sketch.id(), rel, state) {
             continue;
         }
-        let Some(pos) = parallel_glyph_position(sketch, rel) else {
+        let Some(pos) = super::shared::line_midpoint_y_offset(sketch, rel.first_line, 0.30) else {
             continue;
         };
         let is_active_pick = state.fix.show_constraints_pick
@@ -449,7 +371,16 @@ pub(in crate::owner) fn append_parallel_glyphs(
         } else {
             PARALLEL_NEUTRAL
         };
-        push_double_slash_glyph(axes, pos, color);
+        let ([x, y, z], dx, dy, gap) = (pos, 0.08, 0.14, 0.09);
+        super::shared::push_datum_glyph_segments(
+            axes,
+            &[
+                ([x - gap - dx, y - dy, z], [x - gap + dx, y + dy, z]),
+                ([x + gap - dx, y - dy, z], [x + gap + dx, y + dy, z]),
+            ],
+            color,
+            2.2,
+        );
     }
 }
 
@@ -466,34 +397,4 @@ fn is_parallel_glyph_shown(
             state.constraint_visibility.applied.parallel,
             state,
         )
-}
-
-fn parallel_glyph_position(
-    sketch: &SpatialSketch,
-    rel: &SpatialSketchParallelConstraint,
-) -> Option<[f64; 3]> {
-    let (a, b) = sketch.line_endpoints(sketch.line(rel.first_line)?)?;
-    Some([
-        (a[0] + b[0]) * 0.5,
-        (a[1] + b[1]) * 0.5 + 0.30,
-        (a[2] + b[2]) * 0.5,
-    ])
-}
-
-fn push_double_slash_glyph(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], color: Rgba) {
-    let ([x, y, z], dx, dy, gap) = (center, 0.08, 0.14, 0.09);
-    for (a, b) in [
-        ([x - gap - dx, y - dy, z], [x - gap + dx, y + dy, z]),
-        ([x + gap - dx, y - dy, z], [x + gap + dx, y + dy, z]),
-    ] {
-        let item = ViewportDatumAxis {
-            endpoints: [a, b],
-            color: color.clone(),
-            width: 2.2,
-            selected: false,
-        };
-        if item.validate().is_ok() {
-            axes.push(item);
-        }
-    }
 }

@@ -3,15 +3,7 @@
 use super::*;
 use std::borrow::Cow;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_sketch_text_editor_fields(
         &self,
     ) -> Option<Arc<GuiSketchTextEditorFields>> {
@@ -109,12 +101,7 @@ impl<
         if style.linked_fields.as_ref().is_none_or(Vec::is_empty) {
             return Ok(Cow::Borrowed(style));
         }
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let file_name = crate::sketch_scene::sketch_document_file_name(&self.files, document);
         snapshot
             .resolve_sketch_text_candidate(style, placement.existing.as_ref(), &file_name)

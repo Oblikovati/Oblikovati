@@ -3,7 +3,6 @@
 #[path = "owner_combine_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedCombine, build_combine_definition, prepare_combine_definition, replace_combine,
 };
@@ -48,15 +47,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_combine_preview(
         &self,
         document: u64,
@@ -97,26 +88,9 @@ impl<
         if !self.create_features.combine.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Body(_, hex_key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(hex_key) = self.pick_part_body_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = seed::decode_hex_key(&hex_key)?;
         self.create_features.combine.pick_seq =
             self.create_features.combine.pick_seq.saturating_add(1);
@@ -190,16 +164,7 @@ impl<
     }
 
     fn require_combine_generation(&self, request: &GuiCombineRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("combine: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "combine")
     }
 
     fn preview_combine(&mut self, request: &GuiCombineRequest) -> Result<CombineOutcome, String> {
@@ -214,12 +179,7 @@ impl<
         let inputs = seed::request_to_inputs(request, base_body);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_combine_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 CombineCommit::Create(Box::new(prepared))
@@ -230,26 +190,9 @@ impl<
                 CombineCommit::Edit(id, Box::new(edited))
             }
         };
-        match self.evaluate_combine_preview_scene(request, &commit) {
-            Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
-                Ok(CombineOutcome::Ready(commit))
-            }
-            Err(cause) => {
-                self.clear_extrusion_preview();
-                Err(cause)
-            }
-        }
+        let scene = self.evaluate_combine_preview_scene(request, &commit);
+        self.apply_replacement_preview(request.document, request.generation, request.preview_hidden, scene)?;
+        Ok(CombineOutcome::Ready(commit))
     }
 
     fn evaluate_combine_preview_scene(
@@ -257,46 +200,15 @@ impl<
         request: &GuiCombineRequest,
         commit: &CombineCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             CombineCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             CombineCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_combine(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_combine(candidate, id, edited.clone()))
             }
         }
     }
@@ -304,24 +216,10 @@ impl<
     fn commit_combine(&mut self, document: u64, commit: CombineCommit) -> Result<(), String> {
         match commit {
             CombineCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Combine",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Combine", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             CombineCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Combine",
-                    |snapshot, _| replace_combine(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Combine", |snapshot, _| replace_combine(snapshot, id, *definition))?;
             }
         }
         Ok(())

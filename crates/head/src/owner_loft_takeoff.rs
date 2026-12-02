@@ -3,25 +3,13 @@
 use super::*;
 use oblikovati_automation::replace_loft_takeoff;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn change_loft_takeoff(
         &mut self,
         document: u64,
         condition: Option<LoftTakeoffCondition>,
     ) -> Result<bool, String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let Some(draft) = self.loft_selection.as_ref().filter(|draft| {
             draft.document == document

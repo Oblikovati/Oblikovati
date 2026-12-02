@@ -4,15 +4,7 @@ use super::*;
 use oblikovati_api::wire::DeleteConstraintArgs;
 use oblikovati_session::selection::SelectionClickMode;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_sketch_context(
         &self,
     ) -> Result<Option<oblikovati_gui::GuiSketchContext>, String> {

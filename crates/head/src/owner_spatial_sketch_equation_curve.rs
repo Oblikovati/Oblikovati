@@ -8,7 +8,6 @@ pub(in crate::owner) use ops::{
     point_distance_to_equation_curve, ray_hits_equation_curve,
 };
 
-use super::super::*;
 use oblikovati_gui::{GuiSpatialEquationCurveState, GuiSpatialSketchAction};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -174,15 +173,7 @@ fn format_clean_num(v: f64) -> String {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_equation_curve_action(
         &mut self,
         document: u64,
@@ -302,11 +293,7 @@ impl<
             return Ok(false);
         };
         let curve = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             session
                 .snapshot()
                 .sketches
@@ -359,78 +346,61 @@ impl<
         } else {
             "Equation Curve"
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut curves = current.equation_curves().to_vec();
-                if let Some(target_id) = editing_id {
-                    let slot = curves
-                        .iter_mut()
-                        .find(|c| c.id == target_id)
-                        .ok_or_else(|| format!("equation curve {target_id:?}: not found"))?;
-                    if let Some(sp) = points.iter_mut().find(|p| p.id == slot.start_point) {
-                        sp.position = start_pos;
-                    }
-                    if let Some(ep) = points.iter_mut().find(|p| p.id == slot.end_point) {
-                        ep.position = end_pos;
-                    }
-                    slot.coordinate_system = system;
-                    slot.expr_1 = expr_1.clone();
-                    slot.expr_2 = expr_2.clone();
-                    slot.expr_3 = expr_3.clone();
-                    slot.t_min = t_min;
-                    slot.t_max = t_max;
-                } else {
-                    let start_id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    let end_id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    let curve_id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    points.push(SpatialSketchPoint {
-                        id: start_id,
-                        position: start_pos,
-                    });
-                    points.push(SpatialSketchPoint {
-                        id: end_id,
-                        position: end_pos,
-                    });
-                    curves.push(SpatialSketchEquationCurve {
-                        id: curve_id,
-                        coordinate_system: system,
-                        expr_1: expr_1.clone(),
-                        expr_2: expr_2.clone(),
-                        expr_3: expr_3.clone(),
-                        t_min,
-                        t_max,
-                        start_point: start_id,
-                        end_point: end_id,
-                        construction: false,
-                    });
-                }
-                let updated = current.with_points_and_equation_curves(points, curves)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+        self.update_spatial_sketch_with(document, sketch_id, label, |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut curves = current.equation_curves().to_vec();
+            if let Some(target_id) = editing_id {
+                let slot = curves
+                    .iter_mut()
+                    .find(|c| c.id == target_id)
+                    .ok_or_else(|| format!("equation curve {target_id:?}: not found"))?;
+                super::super::shared::update_point_position(&mut points, slot.start_point, start_pos);
+                super::super::shared::update_point_position(&mut points, slot.end_point, end_pos);
+                slot.coordinate_system = system;
+                slot.expr_1 = expr_1.clone();
+                slot.expr_2 = expr_2.clone();
+                slot.expr_3 = expr_3.clone();
+                slot.t_min = t_min;
+                slot.t_max = t_max;
+            } else {
+                let start_id = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                let end_id = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                let curve_id = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                points.push(SpatialSketchPoint {
+                    id: start_id,
+                    position: start_pos,
+                });
+                points.push(SpatialSketchPoint {
+                    id: end_id,
+                    position: end_pos,
+                });
+                curves.push(SpatialSketchEquationCurve {
+                    id: curve_id,
+                    coordinate_system: system,
+                    expr_1: expr_1.clone(),
+                    expr_2: expr_2.clone(),
+                    expr_3: expr_3.clone(),
+                    t_min,
+                    t_max,
+                    start_point: start_id,
+                    end_point: end_id,
+                    construction: false,
+                });
+            }
+            let updated = current.with_points_and_equation_curves(points, curves)?;
+            Ok((updated, ()))
+        })?;
         self.create_features
             .spatial_sketch
             .line
             .equation_curve
             .close();
-        self.part_scenes.invalidate_presentation();
         Ok(true)
     }
 }

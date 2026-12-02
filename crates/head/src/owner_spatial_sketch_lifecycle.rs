@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D Sketch environment entry, re-entry, finish, and undo-resume lifecycle.
-use super::*;
 use oblikovati_model::{document_sketch::DocumentSketchId, spatial_sketch::SpatialSketch};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_sketch(&mut self, document: u64) -> Result<bool, String> {
         self.require_browser_document(document)?;
         if self.active_spatial_sketch_for(document).is_some() {
@@ -66,12 +57,7 @@ impl<
         sketch: DocumentSketchId,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let exists = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let exists = self.workspace_snapshot(document)?
             .sketches
             .spatial(sketch)
             .is_some();
@@ -131,26 +117,14 @@ impl<
     ) -> Result<bool, String> {
         let st = &self.create_features.spatial_sketch.line;
         if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
-            self.files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Hide Constraint", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let mut axis_constraints = current.axis_constraints().to_vec();
+            self.update_spatial_sketch(document, sketch_id, "Hide Constraint", |current, _| {
+            let mut axis_constraints = current.axis_constraints().to_vec();
                     if let Some(slot) = axis_constraints.iter_mut().find(|c| c.id == axis_id) {
                         slot.hidden = true;
                     }
                     let updated = current.with_axis_constraints(axis_constraints)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())
-                })
-                .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
             self.create_features
                 .spatial_sketch
                 .line
@@ -163,16 +137,8 @@ impl<
         else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Hide Constraint", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Hide Constraint", |current, _| {
+            let points = current.points().to_vec();
                 let lines = current.lines().to_vec();
                 let mut constraints = current.constraints().to_vec();
                 let annotations = current.length_annotations().to_vec();
@@ -181,12 +147,8 @@ impl<
                 }
                 let updated =
                     current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.create_features.spatial_sketch.line.selected_constraint = None;
         Ok(true)
     }
@@ -209,16 +171,8 @@ impl<
         if !has_hidden {
             return Ok(());
         }
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Show All Constraints", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut constraints = current.constraints().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Show All Constraints", |current, _| {
+            let mut constraints = current.constraints().to_vec();
                 for c in &mut constraints {
                     c.hidden = false;
                 }
@@ -232,12 +186,8 @@ impl<
                 let updated = current
                     .with_lines_and_constraints(points, lines, constraints, annotations)?
                     .with_axis_constraints(axis_constraints)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())
+            Ok(updated)
+        })
     }
 
     pub(in crate::owner) fn pick_spatial_line_viewport(
@@ -286,26 +236,20 @@ pub(in crate::owner) fn append_dimension_and_cross_3d_candidates(
     tol: f64,
     entries: &mut Vec<super::pick::SpatialCandidateEntry>,
 ) {
+    use super::pick::SpatialCandidateEntry;
     use oblikovati_gui::GuiSpatialCandidateKind;
     if let Some(active) = snapshot.sketches.spatial(active_id) {
         for dim in active.dimensions() {
             if super::planar_pick::dimension_reaches_point(active, dim, target, tol) {
-                entries.push(super::pick::SpatialCandidateEntry {
-                    label: "Constraint".into(),
-                    kind: GuiSpatialCandidateKind::Constraint,
-                    position: target,
-                    sketch_id: active_id,
-                    point_id: None,
-                    line_id: None,
-                    arc_id: None,
-                    equation_curve_id: None,
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                    dimension_id: Some(dim.id),
-                });
+                entries.push(
+                    SpatialCandidateEntry::new(
+                        "Constraint",
+                        GuiSpatialCandidateKind::Constraint,
+                        target,
+                        active_id,
+                    )
+                    .with_dimension(dim.id),
+                );
             }
         }
     }
@@ -316,44 +260,21 @@ pub(in crate::owner) fn append_dimension_and_cross_3d_candidates(
         let name = sketch.name().unwrap_or("3D Sketch");
         for pt in sketch.points() {
             if super::pick::distance3(pt.position, target) <= tol {
-                entries.push(super::pick::SpatialCandidateEntry {
-                    label: format!("Point ({name})"),
-                    kind: GuiSpatialCandidateKind::Point,
-                    position: pt.position,
-                    sketch_id: sketch.id(),
-                    point_id: Some(pt.id),
-                    line_id: None,
-                    arc_id: None,
-                    equation_curve_id: None,
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                    dimension_id: None,
-                });
+                entries.push(SpatialCandidateEntry::point(
+                    name,
+                    pt.position,
+                    sketch.id(),
+                    pt.id,
+                ));
             }
         }
         for line in sketch.lines() {
             if let Some((a, b)) = sketch.line_endpoints(line)
                 && super::pick::point_distance_to_segment(target, a, b) <= tol
             {
-                entries.push(super::pick::SpatialCandidateEntry {
-                    label: format!("Curve ({name})"),
-                    kind: GuiSpatialCandidateKind::Curve,
-                    position: target,
-                    sketch_id: sketch.id(),
-                    point_id: None,
-                    line_id: Some(line.id),
-                    arc_id: None,
-                    equation_curve_id: None,
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                    dimension_id: None,
-                });
+                entries.push(
+                    SpatialCandidateEntry::curve(name, target, sketch.id()).with_line(line.id),
+                );
             }
         }
     }

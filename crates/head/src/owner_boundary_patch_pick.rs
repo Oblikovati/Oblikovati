@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Visible sketch curve ray picking, loop chaining, and interior diagonal rejection for Boundary Patch (#3918).
-use super::super::*;
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::{GuiBoundaryCurveRef, GuiBoundaryPatchPick, GuiBoundaryPatchSelectionMode};
 use oblikovati_model::{
-    document_sketch::{DocumentSketchId, SketchPlacement},
+    document_sketch::DocumentSketchId,
     sketch::{Sketch2D, SketchCircle2D, SketchEntityId, SketchPlane},
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_boundary_patch_geometry(
         &mut self,
         document: u64,
@@ -55,57 +46,20 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<(u64, Vec<GuiBoundaryCurveRef>)>, String> {
-        let (generation, visible_sketches): (u64, Vec<(DocumentSketchId, SketchPlacement)>) = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let list = session
-                .snapshot()
-                .sketches
-                .sketches()
-                .iter()
-                .filter(|placed| placed.visible())
-                .map(|placed| (placed.id(), placed.placement()))
-                .collect();
-            (session.generation(), list)
-        };
+        let (generation, visible_sketches) = self.visible_sketches_for_document(document)?;
         let base_datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
         let hit_tol = tolerance.unwrap_or(0.08).max(0.12);
         let mut best: Option<(f64, DocumentSketchId, SketchEntityId)> = None;
         for (sketch_id, placement) in visible_sketches {
-            let mut local_datums = base_datums.clone();
-            let needs_face_lookup = {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                session
-                    .snapshot()
-                    .require_converged_resolved_sketch_with_datums(sketch_id, &local_datums)
-                    .is_err()
-            };
-            if needs_face_lookup
-                && let SketchPlacement::Face(ref face_ref) = placement
-                && let Ok(current) = self.part_scenes.current_part_datums_for_face(
-                    &mut self.files,
-                    document,
-                    face_ref,
-                )
-                && let Ok(session) = self.files.workspace().session(document)
-                && let Ok(datums) = current.current(session)
-            {
-                local_datums = datums.clone();
-            }
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let local_datums = self.resolve_sketch_datums_for_pick(
+                document,
+                sketch_id,
+                &placement,
+                &base_datums,
+            )?;
+            let session = self.workspace_session(document)?;
             let snapshot = session.snapshot();
             let plane = match snapshot
                 .require_converged_resolved_sketch_with_datums(sketch_id, &local_datums)
@@ -119,9 +73,13 @@ impl<
             let Ok(placed) = snapshot.sketches.get(sketch_id) else {
                 continue;
             };
-            if let Some((dist, entity)) =
-                nearest_sketch_curve_hit(plane, placed.geometry(), ray, hit_tol)
-                && best.is_none_or(|(best_d, _, _)| dist < best_d)
+            if let Some((dist, entity)) = nearest_sketch_curve_hit(
+                plane,
+                placed.geometry(),
+                &Self::non_construction_sketch_line_segments(plane, placed.geometry()),
+                ray,
+                hit_tol,
+            ) && best.is_none_or(|(best_d, _, _)| dist < best_d)
             {
                 best = Some((dist, sketch_id, entity));
             }
@@ -129,11 +87,7 @@ impl<
         let Some((_, sketch_id, entity)) = best else {
             return Ok(None);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Ok(placed) = session.snapshot().sketches.get(sketch_id) else {
             return Ok(None);
         };
@@ -162,29 +116,17 @@ impl<
 fn nearest_sketch_curve_hit(
     plane: SketchPlane,
     geometry: &Sketch2D,
+    line_segments: &[(SketchEntityId, [f64; 3], [f64; 3])],
     ray: [[f64; 3]; 2],
     tolerance: f64,
 ) -> Option<(f64, SketchEntityId)> {
     let mut best: Option<(f64, SketchEntityId)> = None;
-    for line in geometry.lines() {
-        if !matches!(geometry.is_construction(line.id), Ok(false)) {
-            continue;
-        }
-        let (Ok(p0), Ok(p1)) = (
-            geometry.point(line.endpoints[0]),
-            geometry.point(line.endpoints[1]),
-        ) else {
-            continue;
-        };
-        let (Ok(start), Ok(end)) = (plane.to_model(p0.position), plane.to_model(p1.position))
-        else {
-            continue;
-        };
+    for &(line_id, start, end) in line_segments {
         if let Some(dist) = ray_segment_distance(ray, [start, end])
             && dist <= tolerance
             && best.is_none_or(|(best_d, _)| dist < best_d)
         {
-            best = Some((dist, line.id));
+            best = Some((dist, line_id));
         }
     }
     for circle in geometry.circles() {

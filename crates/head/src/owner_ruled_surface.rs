@@ -3,7 +3,6 @@
 #[path = "owner_ruled_surface_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedRuledSurface, build_ruled_surface_definition, prepare_ruled_surface_definition,
     replace_ruled_surface,
@@ -61,15 +60,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_ruled_surface_preview(
         &self,
         document: u64,
@@ -293,16 +284,7 @@ impl<
         &self,
         request: &GuiRuledSurfaceRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("ruled surface: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "ruled surface")
     }
 
     fn preview_ruled_surface(
@@ -410,46 +392,15 @@ impl<
         request: &GuiRuledSurfaceRequest,
         commit: &RuledSurfaceCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             RuledSurfaceCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             RuledSurfaceCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_ruled_surface(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_ruled_surface(candidate, id, edited.clone()))
             }
         }
     }
@@ -461,24 +412,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             RuledSurfaceCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Ruled Surface",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Ruled Surface", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             RuledSurfaceCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Ruled Surface",
-                    |snapshot, _| replace_ruled_surface(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Ruled Surface", |snapshot, _| replace_ruled_surface(snapshot, id, *definition))?;
             }
         }
         Ok(())

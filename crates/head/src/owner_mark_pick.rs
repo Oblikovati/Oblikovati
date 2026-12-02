@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, viewport face/sketch picking, and connected face chaining for Part Modify Mark (#3918).
-use super::*;
 use oblikovati_gui::{GuiMarkEditSeed, GuiMarkFacePick, GuiMarkGeometrySet, GuiMarkSketchPick};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -44,15 +43,7 @@ pub(in crate::owner) fn edit_seeds(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_mark_geometry(
         &mut self,
         document: u64,
@@ -69,11 +60,7 @@ impl<
             .as_ref()
             .map(|p| (p.request.method, p.request.automatic_face_chain))
             .unwrap_or((MarkMethod::ProjectToClosestFace, false));
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         if method == MarkMethod::WrapToFace {
             let allowed = oblikovati_session::selection::SelectionFilter::only([

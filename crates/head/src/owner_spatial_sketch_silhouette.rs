@@ -8,7 +8,6 @@ pub(in crate::owner) use ops::{
     clear_other_spatial_tools, collect_solid_faces_and_bounds,
 };
 
-use super::super::*;
 use oblikovati_gui::GuiSpatialSilhouettePickMode;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -43,15 +42,7 @@ pub(in crate::owner) struct SpatialSilhouetteToolState {
     pub update_error: Option<String>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_silhouette_action(
         &mut self,
         document: u64,
@@ -104,11 +95,7 @@ impl<
         curve_id: SketchEntityId,
     ) -> Result<bool, String> {
         let curve = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             session
                 .snapshot()
                 .sketches
@@ -406,14 +393,7 @@ impl<
         &mut self,
         document: u64,
     ) -> Result<Option<(String, BodyBounds)>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let eval = self.part_scenes.current(session)?;
         let count = eval.ordered_body_outputs().count();
         if count == 0 {
@@ -433,14 +413,7 @@ impl<
         document: u64,
         key: &[u8],
     ) -> Result<SilhouetteExcludedFace, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let eval = self.part_scenes.current(session)?;
         for (_, body) in eval.ordered_body_outputs() {
             if let Ok(plane) = body.face_plane(session.history(), guid, key) {

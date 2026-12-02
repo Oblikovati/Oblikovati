@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Freeform Symmetry owner state and viewport face ray-picking (#3918).
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformBoxSide, GuiFreeformSymmetryFace, GuiFreeformSymmetryPick, GuiFreeformSymmetryTarget,
 };
 use oblikovati_model::{
-    feature::{
-        freeform::{FreeformBoxDirection, FreeformBoxSpec, FreeformPrimitive},
-        part::PartFeatureDefinition,
-    },
+    feature::freeform::{FreeformBoxDirection, FreeformBoxSpec, FreeformPrimitive},
     sketch::SketchPlane,
 };
 
@@ -34,15 +30,7 @@ impl FreeformSymmetryOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_symmetry_pick(
         &self,
         document: u64,
@@ -68,19 +56,9 @@ impl<
         let Some(form_id) = self.active_freeform_for(document) else {
             return Ok(Some(false));
         };
-        let (generation, primitives) = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-                return Ok(Some(false));
-            };
-            let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-                return Ok(Some(false));
-            };
-            (session.generation(), def.primitives().to_vec())
+        let Some((generation, primitives)) = self.freeform_primitives_for(document, form_id)?
+        else {
+            return Ok(Some(false));
         };
         let mut best: Option<(f64, GuiFreeformSymmetryFace)> = None;
         for (primitive_index, primitive) in primitives.iter().enumerate() {
@@ -116,20 +94,7 @@ impl<
 }
 
 fn world_to_box_local(plane: &SketchPlane, center_cm: [f64; 2], world: [f64; 3]) -> [f64; 3] {
-    let recipe = plane.recipe();
-    let rel = [
-        world[0] - recipe.origin[0],
-        world[1] - recipe.origin[1],
-        world[2] - recipe.origin[2],
-    ];
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let n = plane.normal();
-    [
-        rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2] - center_cm[0],
-        rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2] - center_cm[1],
-        rel[0] * n[0] + rel[1] * n[1] + rel[2] * n[2],
-    ]
+    super::shared::world_to_plane_local(plane, center_cm, world)
 }
 
 fn world_dir_to_box_local(plane: &SketchPlane, dir: [f64; 3]) -> [f64; 3] {

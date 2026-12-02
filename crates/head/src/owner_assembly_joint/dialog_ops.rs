@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dialog editing, origin picking, confirmation prompts, and live preview for Assembly Joints.
 use super::{ActiveJointDraft, ActiveJointPromptDraft};
-use crate::owner::*;
 use oblikovati_gui::{GuiAssemblyJointAction, GuiJointMode, GuiJointPromptKind};
 use oblikovati_model::assembly::AssemblyRelationshipRecipe;
 use oblikovati_model::assembly_constraint::AssemblyConstraintUnit;
@@ -10,15 +9,7 @@ use oblikovati_model::assembly_joint::{
     solver,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn dispatch_joint_action(
         &mut self,
         document: u64,
@@ -361,15 +352,7 @@ impl<
         document: u64,
         recipe: &AssemblyRelationshipRecipe,
     ) -> Result<(), String> {
-        let mut rows = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .assembly
-            .clone()
-            .unwrap_or_default();
+        let mut rows = self.cloned_assembly_rows(document)?;
         super::commit::apply_joint_transform_to_rows(&mut rows, recipe);
         self.create_features
             .assembly_joint

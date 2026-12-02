@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport geometry picking (vertices, edges, faces, work planes) for Work Plane creation (#3918).
 
-use super::*;
 use oblikovati_gui::{GuiWorkPlaneMode, GuiWorkPlanePick, GuiWorkPlaneViewportPick};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_work_plane_geometry(
         &mut self,
         document: u64,
@@ -82,6 +73,28 @@ impl<
         Ok(Some(true))
     }
 
+    fn append_sorted_topology_picks(
+        &self,
+        document: u64,
+        out: &mut Vec<GuiWorkPlanePick>,
+        mut collect: impl FnMut(
+            &oblikovati_martensite::NamedSolid,
+            &oblikovati_model::history::DocumentEditHistory,
+            oblikovati_model::identity::DocumentGuid,
+            &mut Vec<(f64, f64, Vec<u8>)>,
+        ) -> Result<(), String>,
+        wrap: impl Fn(Vec<u8>) -> GuiWorkPlanePick,
+    ) -> Result<(), String> {
+        let (session, guid) = self.workspace_session_and_guid(document)?;
+        let mut hits = Vec::new();
+        for (_, body) in self.part_scenes.current(session)?.ordered_body_outputs() {
+            collect(body, session.history(), guid, &mut hits)?;
+        }
+        hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+        out.extend(hits.into_iter().map(|(_, _, key)| wrap(key)));
+        Ok(())
+    }
+
     fn append_vertex_picks(
         &self,
         document: u64,
@@ -89,25 +102,17 @@ impl<
         tolerance: f64,
         out: &mut Vec<GuiWorkPlanePick>,
     ) -> Result<(), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let mut hits = Vec::new();
-        for (_, body) in self.part_scenes.current(session)?.ordered_body_outputs() {
-            for hit in body.named_vertex_hits_on_ray(session.history(), guid, ray, tolerance)? {
-                hits.push((hit.distance, hit.reach, hit.key));
-            }
-        }
-        hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-        for (_, _, key) in hits {
-            out.push(GuiWorkPlanePick::TopologyVertex(key));
-        }
-        Ok(())
+        self.append_sorted_topology_picks(
+            document,
+            out,
+            |body, history, guid, hits| {
+                for hit in body.named_vertex_hits_on_ray(history, guid, ray, tolerance)? {
+                    hits.push((hit.distance, hit.reach, hit.key));
+                }
+                Ok(())
+            },
+            GuiWorkPlanePick::TopologyVertex,
+        )
     }
 
     fn append_edge_picks(
@@ -117,66 +122,39 @@ impl<
         tolerance: f64,
         out: &mut Vec<GuiWorkPlanePick>,
     ) -> Result<(), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let mut hits = Vec::new();
-        for (_, body) in self.part_scenes.current(session)?.ordered_body_outputs() {
-            for hit in body.edge_hits_on_ray(session.history(), guid, ray, tolerance)? {
-                if hit.distance <= tolerance {
-                    hits.push((hit.distance, hit.reach, hit.key));
+        self.append_sorted_topology_picks(
+            document,
+            out,
+            |body, history, guid, hits| {
+                for hit in body.edge_hits_on_ray(history, guid, ray, tolerance)? {
+                    if hit.distance <= tolerance {
+                        hits.push((hit.distance, hit.reach, hit.key));
+                    }
                 }
-            }
-        }
-        hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-        for (_, _, key) in hits {
-            out.push(GuiWorkPlanePick::TopologyEdge(key));
-        }
-        Ok(())
+                Ok(())
+            },
+            GuiWorkPlanePick::TopologyEdge,
+        )
     }
 
-    fn append_face_picks(
+    fn append_part_pick_targets(
         &self,
         document: u64,
         ray: [[f64; 3]; 2],
+        kinds: impl IntoIterator<Item = oblikovati_session::selection::SelectionKind>,
+        include_planes: bool,
         out: &mut Vec<GuiWorkPlanePick>,
     ) -> Result<(), String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
+        let allowed = oblikovati_session::selection::SelectionFilter::only(kinds);
+        let mut candidates = self
             .part_scenes
             .part_candidates(&self.files, document, ray, &allowed)?;
-        for target in candidates.into_sorted_targets() {
-            if let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = target {
-                out.push(GuiWorkPlanePick::TopologyFace(key));
-            }
+        if include_planes {
+            self.append_visible_plane_hits(document, ray, &mut candidates)?;
         }
-        Ok(())
-    }
-
-    fn append_plane_or_face_picks(
-        &self,
-        document: u64,
-        ray: [[f64; 3]; 2],
-        out: &mut Vec<GuiWorkPlanePick>,
-    ) -> Result<(), String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::WorkPlane,
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let mut candidates =
-            self.part_scenes
-                .part_candidates(&self.files, document, ray, &allowed)?;
-        self.append_visible_plane_hits(document, ray, &mut candidates)?;
         for target in candidates.into_sorted_targets() {
             match target {
-                crate::part_scene::pick_candidates::PickTarget::WorkPlane(id) => {
+                crate::part_scene::pick_candidates::PickTarget::WorkPlane(id) if include_planes => {
                     out.push(GuiWorkPlanePick::WorkPlane(id));
                 }
                 crate::part_scene::pick_candidates::PickTarget::Face(_, key) => {
@@ -188,6 +166,39 @@ impl<
         Ok(())
     }
 
+    fn append_face_picks(
+        &self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        out: &mut Vec<GuiWorkPlanePick>,
+    ) -> Result<(), String> {
+        self.append_part_pick_targets(
+            document,
+            ray,
+            [oblikovati_session::selection::SelectionKind::Face],
+            false,
+            out,
+        )
+    }
+
+    fn append_plane_or_face_picks(
+        &self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        out: &mut Vec<GuiWorkPlanePick>,
+    ) -> Result<(), String> {
+        self.append_part_pick_targets(
+            document,
+            ray,
+            [
+                oblikovati_session::selection::SelectionKind::WorkPlane,
+                oblikovati_session::selection::SelectionKind::Face,
+            ],
+            true,
+            out,
+        )
+    }
+
     fn append_spatial_curve_picks(
         &self,
         document: u64,
@@ -195,11 +206,7 @@ impl<
         tolerance: f64,
         out: &mut Vec<GuiWorkPlanePick>,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         for spatial in session.snapshot().sketches.spatial_sketches() {
             if !spatial.visible() {
                 continue;

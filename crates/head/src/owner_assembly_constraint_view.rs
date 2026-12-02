@@ -117,6 +117,44 @@ pub(super) fn build_gui_state<O: TransactionObserver, W: WorkspaceObserver, F: D
     }
 }
 
+fn push_visible_ucs_entries(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    occurrence: Option<&str>,
+    out: &mut Vec<GuiConstraintUcsEntry>,
+) {
+    for feature in snapshot.work_geometry.features() {
+        let PartFeatureDefinition::Ucs(def) = feature.definition() else {
+            continue;
+        };
+        if !(feature.is_visible() && def.is_visible()) {
+            continue;
+        }
+        let name = feature.name().to_owned();
+        let reference = match occurrence {
+            None => AssemblyConstraintRef::AssemblyUcs {
+                name: name.clone(),
+                origin: def.origin(),
+                x_dir: def.x_dir(),
+                y_dir: def.y_dir(),
+                z_dir: def.z_dir(),
+            },
+            Some(occ_name) => AssemblyConstraintRef::OccurrenceUcs {
+                occurrence: occ_name.to_owned(),
+                name: name.clone(),
+                origin: def.origin(),
+                x_dir: def.x_dir(),
+                y_dir: def.y_dir(),
+                z_dir: def.z_dir(),
+            },
+        };
+        out.push(GuiConstraintUcsEntry {
+            occurrence: occurrence.map(str::to_owned),
+            name,
+            reference,
+        });
+    }
+}
+
 fn collect_ucs_entries<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
     document: u64,
@@ -124,25 +162,7 @@ fn collect_ucs_entries<O: TransactionObserver, W: WorkspaceObserver, F: Document
 ) -> (Vec<GuiConstraintUcsEntry>, Vec<GuiConstraintUcsEntry>) {
     let mut assembly_ucs = Vec::new();
     if let Ok(session) = files.workspace().session(document) {
-        for feature in session.snapshot().work_geometry.features() {
-            let PartFeatureDefinition::Ucs(def) = feature.definition() else {
-                continue;
-            };
-            if !(feature.is_visible() && def.is_visible()) {
-                continue;
-            }
-            assembly_ucs.push(GuiConstraintUcsEntry {
-                occurrence: None,
-                name: feature.name().to_owned(),
-                reference: AssemblyConstraintRef::AssemblyUcs {
-                    name: feature.name().to_owned(),
-                    origin: def.origin(),
-                    x_dir: def.x_dir(),
-                    y_dir: def.y_dir(),
-                    z_dir: def.z_dir(),
-                },
-            });
-        }
+        push_visible_ucs_entries(session.snapshot(), None, &mut assembly_ucs);
     }
     let mut occurrence_ucs = Vec::new();
     for occ in occurrences {
@@ -152,28 +172,12 @@ fn collect_ucs_entries<O: TransactionObserver, W: WorkspaceObserver, F: Document
         let Some(comp_doc) = files.document_reference(document, &occ.component) else {
             continue;
         };
-        let Ok(comp_session) = files.workspace().session(comp_doc) else {
-            continue;
-        };
-        for feature in comp_session.snapshot().work_geometry.features() {
-            let PartFeatureDefinition::Ucs(def) = feature.definition() else {
-                continue;
-            };
-            if !(feature.is_visible() && def.is_visible()) {
-                continue;
-            }
-            occurrence_ucs.push(GuiConstraintUcsEntry {
-                occurrence: Some(occ.name.clone()),
-                name: feature.name().to_owned(),
-                reference: AssemblyConstraintRef::OccurrenceUcs {
-                    occurrence: occ.name.clone(),
-                    name: feature.name().to_owned(),
-                    origin: def.origin(),
-                    x_dir: def.x_dir(),
-                    y_dir: def.y_dir(),
-                    z_dir: def.z_dir(),
-                },
-            });
+        if let Ok(comp_session) = files.workspace().session(comp_doc) {
+            push_visible_ucs_entries(
+                comp_session.snapshot(),
+                Some(&occ.name),
+                &mut occurrence_ucs,
+            );
         }
     }
     (assembly_ucs, occurrence_ucs)

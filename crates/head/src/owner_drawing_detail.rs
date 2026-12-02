@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for creating and editing drawing detail views.
-use super::*;
 use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
 use oblikovati_drawing::{
     clip_detail_lines, clip_detail_shaded, detail_extents_mm, detail_projection_view,
@@ -11,26 +10,13 @@ use oblikovati_model::drawing::{
     DrawingBaseViewDefinition, DrawingDetailPropertiesEdit, DrawingDetailSpec, DrawingDocument,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn create_drawing_detail_view(
         &mut self,
         request: &oblikovati_gui::GuiDetailViewRequest,
     ) -> Result<bool, String> {
         self.require_editable_drawing(request.drawing)?;
-        let drawing_snapshot = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let drawing_snapshot = self.workspace_snapshot(request.drawing)?
             .drawing
             .clone()
             .ok_or("active drawing: expected drawing content")?;

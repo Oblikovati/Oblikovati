@@ -3,12 +3,26 @@ use super::*;
 use oblikovati_api::wire::BodyInfo;
 use oblikovati_model::{assets::AssignmentReference, identity::DocumentGuid};
 use oblikovati_session::DocumentSession;
+pub(super) type EvaluatedDocument<'a, O> = (
+    &'a DocumentSession<O>,
+    DocumentGuid,
+    &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+        NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+);
+
 impl DesktopPartScenes {
-    pub(super) fn body_infos<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-        &self,
-        files: &FileWorkspace<O, W, F>,
+    pub(super) fn evaluated_document<
+        'a,
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &'a self,
+        files: &'a FileWorkspace<O, W, F>,
         document: u64,
-    ) -> Result<Vec<BodyInfo>, String> {
+    ) -> Result<EvaluatedDocument<'a, O>, String> {
         let workspace = files.workspace();
         let session = workspace
             .session(document)
@@ -18,6 +32,15 @@ impl DesktopPartScenes {
             .map_err(|cause| cause.to_string())?
             .internal_name;
         let evaluated = self.current(session)?;
+        Ok((session, guid, evaluated))
+    }
+
+    pub(super) fn body_infos<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &self,
+        files: &FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<Vec<BodyInfo>, String> {
+        let (session, guid, evaluated) = self.evaluated_document(files, document)?;
         evaluated
             .ordered_bodies()
             .filter(|body| !body.is_surface())
@@ -47,15 +70,7 @@ impl DesktopPartScenes {
         files: &FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<Vec<BodyRow>, String> {
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluated = self.current(session)?;
+        let (session, guid, evaluated) = self.evaluated_document(files, document)?;
         let mut counts = [0; 2];
         let mut rows = Vec::new();
         for (feature, body) in evaluated.ordered_body_outputs() {

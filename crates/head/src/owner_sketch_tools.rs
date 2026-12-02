@@ -69,15 +69,7 @@ pub(super) fn placement_failure_for(
     }
     None
 }
-impl<
-    O: super::TransactionObserver,
-    W: super::WorkspaceObserver,
-    F: super::DocumentFiles,
-    G: super::GuidSource,
-    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
-    S: super::DispatchWakeup,
-> super::DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn dismiss_sketch_placement_failure_command(&mut self) -> Result<bool, String> {
         let Some(crate::sketch_tool::SketchToolState::Placement(tool)) = self.sketch_tool.as_mut()
         else {

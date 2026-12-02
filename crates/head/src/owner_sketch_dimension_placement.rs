@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pending over-constraint resolution for placement-time sketch dimensions.
-use super::super::*;
 use crate::sketch_tool::SketchToolState;
 use oblikovati_gui::GuiDimensionAction;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_dimension_type(&mut self, kind: &str) -> Result<bool, String> {
         let parsed = crate::sketch_dimension::parse_curve_kind(kind)?;
         let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() else {
@@ -64,11 +55,7 @@ impl<
             .active_sketch_edit()
             .ok_or_else(|| "driven dimension: expected an active sketch".to_string())?;
         let (dimension, currently_driven, over_constrained, measured_expr) = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let dimension = session
                 .selected_sketch_picks(edit.sketch)
                 .into_iter()

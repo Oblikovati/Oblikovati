@@ -3,7 +3,6 @@
 #[path = "owner_move_body_seed.rs"]
 pub(in crate::owner) mod seed;
 
-use super::*;
 use oblikovati_gui::{
     GuiMoveBodyAxisRef, GuiMoveBodyEditSeed, GuiMoveBodyPick, GuiMoveBodyPickKind,
     GuiMoveBodyPickTarget, GuiMoveBodyPreview, GuiMoveBodyPreviewState, GuiMoveBodyRequest,
@@ -40,15 +39,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot, evaluation, history, guid)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_move_body_preview(
         &self,
         document: u64,
@@ -127,11 +118,7 @@ impl<
             return Ok(None);
         }
         let label = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let datums = self.part_scenes.current(session)?.datum_evaluation();
             if datums.axis(feature).is_err() {
                 return Ok(None);
@@ -177,14 +164,7 @@ impl<
             _ => return Ok(None),
         };
         let hex_key = {
-            let workspace = self.files.workspace();
-            let session = workspace
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let guid = workspace
-                .identity(document)
-                .map_err(|cause| cause.to_string())?
-                .internal_name;
+            let (session, guid) = self.workspace_session_and_guid(document)?;
             let body = self
                 .part_scenes
                 .current(session)?
@@ -209,11 +189,7 @@ impl<
         document: u64,
         kind: GuiMoveBodyPickKind,
     ) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.create_features.move_body.pick_seq += 1;
         let seq = self.create_features.move_body.pick_seq;
@@ -270,11 +246,7 @@ impl<
         self.validate_move_body(request)?;
         self.create_features.move_body.active = true;
         let datums = {
-            let session = self
-                .files
-                .workspace()
-                .session(request.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(request.document)?;
             self.part_scenes.current(session)?.datum_evaluation()
         };
         self.create_features.move_body.axis_overlay = request
@@ -296,11 +268,7 @@ impl<
         request: &GuiMoveBodyRequest,
         meta: Vec<oblikovati_model::feature::move_body::MoveBodyOperationMeta>,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(request.document)?;
         match request.feature {
             None => {
                 let prepared = oblikovati_automation::prepare_move_body_with_metadata(
@@ -324,11 +292,7 @@ impl<
                 )
                 .map_err(|cause| cause.to_string())?;
                 self.clear_extrusion_preview();
-                let session = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(request.document)?;
                 let scene = session
                     .preview_projected(
                         |candidate, _| {
@@ -350,13 +314,7 @@ impl<
                         },
                     )
                     .map_err(|cause| cause.to_string())?;
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(())
             }
         }
@@ -371,11 +329,7 @@ impl<
         match request.feature {
             None => {
                 let prepared = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(request.document)
-                        .map_err(|cause| cause.to_string())?;
+                    let session = self.workspace_session(request.document)?;
                     oblikovati_automation::prepare_move_body_with_metadata(
                         session.snapshot(),
                         request.body_key.clone(),
@@ -384,22 +338,11 @@ impl<
                     )
                     .map_err(|cause| cause.to_string())?
                 };
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    request.document,
-                    "Move Bodies",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(request.document, "Move Bodies", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             Some(feature_id) => {
                 let definition = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(request.document)
-                        .map_err(|cause| cause.to_string())?;
+                    let session = self.workspace_session(request.document)?;
                     oblikovati_automation::build_move_body_definition(
                         session.snapshot(),
                         request.body_key.clone(),

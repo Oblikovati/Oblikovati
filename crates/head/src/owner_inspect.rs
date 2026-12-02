@@ -18,24 +18,14 @@ use crate::{
 use measure_projection::first_near;
 use oblikovati_gui::{GuiInspectAction, GuiMeasurePanel};
 use oblikovati_model::sketch::SketchPlane;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportPhysicalKey};
 
 /// A vertex is a selection of its own within this reach of the pointer, in pixels.
 const VERTEX_REACH: f64 = 4.;
 /// A line's midpoint is too, nearer in: a short segment's middle is also where it is clicked.
 const MIDPOINT_REACH: f64 = 3.;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Accept a typed value into its dimension, one history step; an error keeps the old value.
     pub(super) fn edit_dimension_value(
         &mut self,
@@ -205,11 +195,7 @@ impl<
     fn start_measure(&mut self) -> Result<(), String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.retire_sketch_tool()?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -258,11 +244,7 @@ impl<
         {
             return Ok(None);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let pick = measure_block::target(session.snapshot(), edit, pixel, window)?;
         let pick = pick.filter(|candidate| match self.sketch_tool.as_ref() {
             Some(SketchToolState::Measure(tool)) => !tool.picks.contains(candidate),
@@ -325,11 +307,7 @@ impl<
                 tool.edit.sketch
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let snapshot = session.snapshot();
         let Some(pick) = measure_block::target(snapshot, tool.edit, pixel, window)? else {
             super::sketch_tools_gui::sketch_image::props::measure_image_miss(
@@ -343,17 +321,7 @@ impl<
     }
 }
 fn ends_inspection(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 fn selection_pixel(event: ViewportEvent) -> Option<[i32; 2]> {
     match event {

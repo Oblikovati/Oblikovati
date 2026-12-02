@@ -116,15 +116,7 @@ pub(in crate::owner) fn axis_display_endpoints(
     [point(t_min), point(t_max)]
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_work_axis_prompt(&self, document: u64) -> Option<String> {
         self.create_features
             .work_axis
@@ -289,65 +281,82 @@ impl<
             .then_some(active.document)
     }
 
+    fn active_work_axis_for_doc(&self, document: u64) -> Option<ActiveWorkAxis> {
+        self.create_features
+            .work_axis
+            .active
+            .clone()
+            .filter(|active| active.document == document)
+    }
+
+    fn commit_or_keep_work_axis_line<E>(
+        &mut self,
+        document: u64,
+        line: Result<WorkAxisLine, E>,
+    ) -> Result<bool, String> {
+        match line {
+            Ok(axis) => self.commit_work_axis_line(document, axis),
+            Err(_) => self.keep_work_axis_prompt(),
+        }
+    }
+
+    fn store_work_axis_pick(
+        &mut self,
+        update: impl FnOnce(&mut ActiveWorkAxis),
+    ) -> Result<bool, String> {
+        if let Some(state) = self.create_features.work_axis.active.as_mut() {
+            update(state);
+        }
+        self.keep_work_axis_prompt()
+    }
+
     pub(super) fn feed_work_axis_point(
         &mut self,
         document: u64,
         point: [f64; 3],
     ) -> Result<bool, String> {
-        let Some(active) = self.create_features.work_axis.active.clone() else {
+        let Some(active) = self.active_work_axis_for_doc(document) else {
             return Ok(false);
         };
-        if active.document != document {
-            return Ok(false);
-        }
         match active.mode {
             GuiWorkAxisMode::ThroughTwoPoints | GuiWorkAxisMode::General => {
                 if let Some(first) = active.first_point {
-                    let Ok(line) = WorkAxisLine::through_points(first, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::through_points(first, point),
+                    );
                 }
                 if let Some(plane) = active.first_plane {
-                    let Ok(line) = WorkAxisLine::normal_to_plane_through_point(plane, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::normal_to_plane_through_point(plane, point),
+                    );
                 }
                 if let Some(axis) = active.first_line {
-                    let Ok(line) = WorkAxisLine::parallel_to_line_through_point(axis, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::parallel_to_line_through_point(axis, point),
+                    );
                 }
-                if let Some(state) = self.create_features.work_axis.active.as_mut() {
-                    state.first_point = Some(point);
-                }
-                self.keep_work_axis_prompt()
+                self.store_work_axis_pick(|state| state.first_point = Some(point))
             }
             GuiWorkAxisMode::NormalToPlaneThroughPoint => {
                 if let Some(plane) = active.first_plane {
-                    let Ok(line) = WorkAxisLine::normal_to_plane_through_point(plane, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::normal_to_plane_through_point(plane, point),
+                    );
                 }
-                if let Some(state) = self.create_features.work_axis.active.as_mut() {
-                    state.first_point = Some(point);
-                }
-                self.keep_work_axis_prompt()
+                self.store_work_axis_pick(|state| state.first_point = Some(point))
             }
             GuiWorkAxisMode::ParallelToLineThroughPoint => {
                 if let Some(axis) = active.first_line {
-                    let Ok(line) = WorkAxisLine::parallel_to_line_through_point(axis, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::parallel_to_line_through_point(axis, point),
+                    );
                 }
-                if let Some(state) = self.create_features.work_axis.active.as_mut() {
-                    state.first_point = Some(point);
-                }
-                self.keep_work_axis_prompt()
+                self.store_work_axis_pick(|state| state.first_point = Some(point))
             }
             _ => self.keep_work_axis_prompt(),
         }
@@ -358,42 +367,33 @@ impl<
         document: u64,
         plane: SketchPlane,
     ) -> Result<bool, String> {
-        let Some(active) = self.create_features.work_axis.active.clone() else {
+        let Some(active) = self.active_work_axis_for_doc(document) else {
             return Ok(false);
         };
-        if active.document != document {
-            return Ok(false);
-        }
         match active.mode {
             GuiWorkAxisMode::IntersectionOfTwoPlanes | GuiWorkAxisMode::General => {
                 if let Some(first) = active.first_plane {
-                    let Ok(line) = WorkAxisLine::plane_intersection(first, plane) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::plane_intersection(first, plane),
+                    );
                 }
                 if let Some(point) = active.first_point {
-                    let Ok(line) = WorkAxisLine::normal_to_plane_through_point(plane, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::normal_to_plane_through_point(plane, point),
+                    );
                 }
-                if let Some(state) = self.create_features.work_axis.active.as_mut() {
-                    state.first_plane = Some(plane);
-                }
-                self.keep_work_axis_prompt()
+                self.store_work_axis_pick(|state| state.first_plane = Some(plane))
             }
             GuiWorkAxisMode::NormalToPlaneThroughPoint => {
                 if let Some(point) = active.first_point {
-                    let Ok(line) = WorkAxisLine::normal_to_plane_through_point(plane, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, line);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::normal_to_plane_through_point(plane, point),
+                    );
                 }
-                if let Some(state) = self.create_features.work_axis.active.as_mut() {
-                    state.first_plane = Some(plane);
-                }
-                self.keep_work_axis_prompt()
+                self.store_work_axis_pick(|state| state.first_plane = Some(plane))
             }
             _ => self.keep_work_axis_prompt(),
         }
@@ -404,32 +404,26 @@ impl<
         document: u64,
         line: WorkAxisLine,
     ) -> Result<bool, String> {
-        let Some(active) = self.create_features.work_axis.active.clone() else {
+        let Some(active) = self.active_work_axis_for_doc(document) else {
             return Ok(false);
         };
-        if active.document != document {
-            return Ok(false);
-        }
         match active.mode {
             GuiWorkAxisMode::OnLineOrEdge => self.commit_work_axis_line(document, line),
             GuiWorkAxisMode::ParallelToLineThroughPoint => {
                 if let Some(point) = active.first_point {
-                    let Ok(axis) = WorkAxisLine::parallel_to_line_through_point(line, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, axis);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::parallel_to_line_through_point(line, point),
+                    );
                 }
-                if let Some(state) = self.create_features.work_axis.active.as_mut() {
-                    state.first_line = Some(line);
-                }
-                self.keep_work_axis_prompt()
+                self.store_work_axis_pick(|state| state.first_line = Some(line))
             }
             GuiWorkAxisMode::General => {
                 if let Some(point) = active.first_point {
-                    let Ok(axis) = WorkAxisLine::parallel_to_line_through_point(line, point) else {
-                        return self.keep_work_axis_prompt();
-                    };
-                    return self.commit_work_axis_line(document, axis);
+                    return self.commit_or_keep_work_axis_line(
+                        document,
+                        WorkAxisLine::parallel_to_line_through_point(line, point),
+                    );
                 }
                 self.commit_work_axis_line(document, line)
             }

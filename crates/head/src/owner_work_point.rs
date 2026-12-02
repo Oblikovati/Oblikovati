@@ -66,15 +66,7 @@ pub(in crate::owner) struct WorkPointOwnerState {
     pub(super) session: Option<WorkPointSession>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_work_point_state(
         &self,
         document: u64,
@@ -226,11 +218,7 @@ impl<
             return Ok(None);
         };
         let definition = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             session
                 .snapshot()
                 .work_geometry
@@ -278,6 +266,22 @@ impl<
         self.command_notice = Some(DesktopCommandNotice::Ready);
     }
 
+    fn advance_work_point_session(&mut self) -> Result<bool, String> {
+        let Some(active) = self.create_features.work_point.session.as_ref() else {
+            return Ok(false);
+        };
+        let document = active.document;
+        if let Some(construction) = pick::ready_construction(active) {
+            let def = WorkPointDefinition::new(construction).map_err(|cause| cause.to_string())?;
+            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
+            self.finish_work_point_session();
+            return Ok(true);
+        }
+        let prompt = active.prompt();
+        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
+        Ok(true)
+    }
+
     fn add_work_point_plane(&mut self, reference: WorkPlaneReference) -> Result<bool, String> {
         let Some(active) = self.create_features.work_point.session.as_mut() else {
             return Ok(false);
@@ -288,17 +292,7 @@ impl<
         if !active.planes.contains(&reference) {
             active.planes.push(reference);
         }
-        let document = active.document;
-        let ready = pick::ready_construction(active);
-        if let Some(construction) = ready {
-            let def = WorkPointDefinition::new(construction).map_err(|cause| cause.to_string())?;
-            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
-            self.finish_work_point_session();
-            return Ok(true);
-        }
-        let prompt = active.prompt();
-        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
-        Ok(true)
+        self.advance_work_point_session()
     }
 
     fn add_work_point_axis(&mut self, reference: WorkAxisReference) -> Result<bool, String> {
@@ -311,17 +305,7 @@ impl<
         if !active.axes.contains(&reference) {
             active.axes.push(reference);
         }
-        let document = active.document;
-        let ready = pick::ready_construction(active);
-        if let Some(construction) = ready {
-            let def = WorkPointDefinition::new(construction).map_err(|cause| cause.to_string())?;
-            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
-            self.finish_work_point_session();
-            return Ok(true);
-        }
-        let prompt = active.prompt();
-        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
-        Ok(true)
+        self.advance_work_point_session()
     }
 
     fn pick_work_point_origin_center(&mut self) -> Result<bool, String> {
@@ -355,11 +339,7 @@ impl<
             .as_ref()
             .map(|s| s.mode);
         if mode == Some(GuiWorkPointMode::Grounded) {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let evaluated = self.part_scenes.current(session)?.datum_evaluation();
             let pos = evaluated
                 .point(feature)
@@ -419,11 +399,7 @@ impl<
         if wp.requires_named_part_replay() {
             return Ok(());
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let evaluated = self.part_scenes.current(session)?.datum_evaluation();
         wp.evaluate(&session.snapshot().parameters, &evaluated)
             .map(|_| ())

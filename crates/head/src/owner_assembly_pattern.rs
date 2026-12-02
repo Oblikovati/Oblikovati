@@ -28,15 +28,7 @@ pub(in crate::owner) struct AssemblyPatternOwnerState {
     pub(in crate::owner) next_pattern_id: u64,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_assembly_pattern_pick(
         &self,
         document: u64,
@@ -138,20 +130,8 @@ impl<
         if !self.create_features.assembly_pattern.active {
             return Ok(false);
         }
-        let Some(&(_, _, index)) = path.first() else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let generation = session.generation();
-        let Some(row) = session
-            .snapshot()
-            .assembly
-            .as_ref()
-            .and_then(|rows| rows.get(index))
+        let Some((generation, occurrence_name, component)) =
+            self.resolve_assembly_browser_occurrence(document, path)?
         else {
             return Ok(false);
         };
@@ -162,8 +142,8 @@ impl<
             generation,
             seq: state.pick_seq,
             occurrence_path: path.to_vec(),
-            occurrence_name: row.name.clone(),
-            component: row.component.clone(),
+            occurrence_name,
+            component,
         });
         Ok(true)
     }
@@ -216,12 +196,7 @@ impl<
                 request.document
             ));
         }
-        let source_rows = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let source_rows = self.workspace_snapshot(request.document)?
             .assembly
             .clone()
             .ok_or_else(|| format!("document {}: expected an assembly", request.document))?;
@@ -343,6 +318,20 @@ impl<
         Ok(true)
     }
 
+    fn find_pattern_element_mut(
+        &mut self,
+        document: u64,
+        pattern_id: u64,
+        element_index: usize,
+    ) -> Option<&mut AssemblyPatternElement> {
+        self.create_features
+            .assembly_pattern
+            .patterns
+            .get_mut(&document)
+            .and_then(|list| list.iter_mut().find(|p| p.id == pattern_id))
+            .and_then(|p| p.elements.iter_mut().find(|e| e.index == element_index))
+    }
+
     fn set_pattern_element_suppressed(
         &mut self,
         pattern_id: u64,
@@ -353,13 +342,7 @@ impl<
             return Ok(false);
         };
         let occ_name = {
-            let Some(el) = self
-                .create_features
-                .assembly_pattern
-                .patterns
-                .get_mut(&document)
-                .and_then(|list| list.iter_mut().find(|p| p.id == pattern_id))
-                .and_then(|p| p.elements.iter_mut().find(|e| e.index == element_index))
+            let Some(el) = self.find_pattern_element_mut(document, pattern_id, element_index)
             else {
                 return Ok(false);
             };
@@ -385,14 +368,7 @@ impl<
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(false);
         };
-        let Some(el) = self
-            .create_features
-            .assembly_pattern
-            .patterns
-            .get_mut(&document)
-            .and_then(|list| list.iter_mut().find(|p| p.id == pattern_id))
-            .and_then(|p| p.elements.iter_mut().find(|e| e.index == element_index))
-        else {
+        let Some(el) = self.find_pattern_element_mut(document, pattern_id, element_index) else {
             return Ok(false);
         };
         if el.suppressed || el.independent {

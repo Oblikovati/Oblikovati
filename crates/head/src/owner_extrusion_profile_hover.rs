@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient hover prehighlight and region/loop picking for Extrude profile selection.
-use super::super::*;
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::{GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick};
 use oblikovati_martensite::SketchProfilePickTarget;
@@ -21,15 +20,7 @@ pub(in crate::owner) struct ExtrusionProfileHover {
     pub(in crate::owner) scene: ViewportScene,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn select_extrude_profile(
         &mut self,
         pick: GuiExtrudeProfilePick,
@@ -48,11 +39,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, pick.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(pick.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(pick.document)?;
         if session.generation() != pick.generation || session.in_transaction() {
             return Ok(false);
         }
@@ -117,11 +104,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, pick.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(pick.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(pick.document)?;
         if session.generation() != pick.generation || session.in_transaction() {
             self.clear_extrude_profile_hover();
             return Ok(None);

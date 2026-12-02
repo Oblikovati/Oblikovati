@@ -3,9 +3,8 @@
 #[path = "owner_mirror_pick.rs"]
 mod pick;
 #[path = "owner_mirror_seed.rs"]
-mod seed;
+pub(in crate::owner) mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedMirror, build_mirror_definition, prepare_mirror_definition, replace_mirror,
 };
@@ -58,15 +57,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot, evaluation, history, guid)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_mirror_preview(
         &self,
         document: u64,
@@ -165,25 +156,12 @@ impl<
     }
 
     fn require_mirror_generation(&self, request: &GuiMirrorRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("mirror: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "mirror")
     }
 
     fn preview_mirror(&mut self, request: &GuiMirrorRequest) -> Result<MirrorOutcome, String> {
         let datums = {
-            let session = self
-                .files
-                .workspace()
-                .session(request.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(request.document)?;
             self.part_scenes.current(session)?.datum_evaluation()
         };
         let plane_frame = seed::mirror_plane_frame(&datums, request);
@@ -193,12 +171,7 @@ impl<
             plane_frame.map(|frame| (request.document, frame))
         };
 
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let Some(inputs) = seed::request_to_inputs(snapshot, &datums, request) else {
             self.clear_extrusion_preview();
             return Ok(MirrorOutcome::Incomplete);
@@ -216,14 +189,13 @@ impl<
         };
         match self.evaluate_mirror_preview_scene(request, &commit) {
             Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    let kind = super::super::owner_extrusion_preview::PreviewKind::Replacement;
-                    self.extrusion_preview =
-                        Some((request.document, request.generation, scene, kind));
-                    self.part_scenes.invalidate_presentation();
-                }
+                self.apply_optional_preview_scene(
+                    request.document,
+                    request.generation,
+                    request.preview_hidden,
+                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
+                    scene,
+                );
                 Ok(MirrorOutcome::Ready(commit))
             }
             Err(cause) => {
@@ -238,46 +210,15 @@ impl<
         request: &GuiMirrorRequest,
         commit: &MirrorCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             MirrorCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             MirrorCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_mirror(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_mirror(candidate, id, edited.clone()))
             }
         }
     }
@@ -285,24 +226,10 @@ impl<
     fn commit_mirror(&mut self, document: u64, commit: MirrorCommit) -> Result<(), String> {
         match commit {
             MirrorCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Mirror",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Mirror", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             MirrorCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Mirror",
-                    |snapshot, _| replace_mirror(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Mirror", |snapshot, _| replace_mirror(snapshot, id, *definition))?;
             }
         }
         Ok(())

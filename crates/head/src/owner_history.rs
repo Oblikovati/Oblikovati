@@ -15,15 +15,7 @@ impl DesktopHistoryAction {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_histories(
         &self,
     ) -> Result<Vec<oblikovati_api::wire::TransactionHistory>, String> {

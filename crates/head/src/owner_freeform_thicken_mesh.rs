@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Blue preview mesh and ray hit-testing for Part Freeform Thicken (#3918).
 use super::mesh::intersect_ray_with_plane;
+use super::shared::push_world_quad as push_quad;
 use oblikovati_model::{feature::freeform::FreeformPlaneSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
 
@@ -102,20 +103,4 @@ pub(crate) fn ray_hits_plane_body(
     let hx = spec.length_cm * 0.5 + 0.1;
     let hy = spec.width_cm * 0.5 + 0.1;
     (hit[0] - spec.center_cm[0]).abs() <= hx && (hit[1] - spec.center_cm[1]).abs() <= hy
-}
-
-fn push_quad(out: &mut Vec<ViewportTriangle>, pts: [[f64; 3]; 4], color: [f32; 4]) {
-    let p = pts.map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]);
-    out.push(ViewportTriangle {
-        positions: [p[0], p[1], p[2]],
-        normals: None,
-        color,
-        face_index: None,
-    });
-    out.push(ViewportTriangle {
-        positions: [p[0], p[2], p[3]],
-        normals: None,
-        color,
-        face_index: None,
-    });
 }

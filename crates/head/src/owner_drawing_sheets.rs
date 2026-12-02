@@ -1,39 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner transactions for drawing sheet management commands.
-use super::*;
 use oblikovati_gui::GuiDrawingSheetAction;
 use oblikovati_model::drawing::DrawingSheetEdit;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_sheet_action(
         &mut self,
         action: &GuiDrawingSheetAction,
     ) -> Result<bool, String> {
         match action {
             GuiDrawingSheetAction::NewSheet { drawing } => {
-                self.require_editable_drawing(*drawing)?;
-                self.files
-                    .commands(*drawing)
-                    .map_err(|cause| cause.to_string())?
-                    .run("New Sheet", |snapshot, _| {
-                        let doc = snapshot
-                            .drawing
-                            .as_mut()
-                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                        doc.add_sheet_like_active()
+                self.edit_active_drawing_sheet(*drawing, "New Sheet", |doc, _active| {
+            doc.add_sheet_like_active()
                             .map(|_| ())
                             .map_err(|cause| cause.to_string())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
+        })
             }
             GuiDrawingSheetAction::Activate {
                 drawing,
@@ -56,36 +37,16 @@ impl<
                 Ok(true)
             }
             GuiDrawingSheetAction::PreviousSheet { drawing } => {
-                self.require_editable_drawing(*drawing)?;
-                self.files
-                    .commands(*drawing)
-                    .map_err(|cause| cause.to_string())?
-                    .run("Previous Sheet", |snapshot, _| {
-                        let doc = snapshot
-                            .drawing
-                            .as_mut()
-                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                        doc.activate_previous_sheet();
+                self.edit_active_drawing_sheet(*drawing, "Previous Sheet", |doc, _| {
+            doc.activate_previous_sheet();
                         Ok::<(), String>(())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
+        })
             }
             GuiDrawingSheetAction::NextSheet { drawing } => {
-                self.require_editable_drawing(*drawing)?;
-                self.files
-                    .commands(*drawing)
-                    .map_err(|cause| cause.to_string())?
-                    .run("Next Sheet", |snapshot, _| {
-                        let doc = snapshot
-                            .drawing
-                            .as_mut()
-                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                        doc.activate_next_sheet();
+                self.edit_active_drawing_sheet(*drawing, "Next Sheet", |doc, _| {
+            doc.activate_next_sheet();
                         Ok::<(), String>(())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
+        })
             }
             GuiDrawingSheetAction::EditSheet(request) => {
                 self.require_editable_drawing(request.drawing)?;

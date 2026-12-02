@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Picking helpers for 2D Sketch Project Geometry (other sketches, solid vertices/edges, visible origin axes).
 use super::super::super::sketch_picking::{SketchPickFilter, pick_witness};
-use super::super::super::*;
 use super::{PROJECT_GEOMETRY_PROMPT, SketchProjectGeometryState};
 use crate::HeadWindow;
 use crate::part_scene::pick_candidates::{PickCandidates, PickCoverage, PickTarget};
@@ -33,15 +32,7 @@ enum ProjectPickTarget {
     },
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn project_geometry_at_pixel(
         &mut self,
         tool: &mut SketchProjectGeometryState,

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Project, document, and catalog assets for the part ribbon.
-use super::*;
 use oblikovati_api::{
     client::Client,
     contract::{Appearance, Material},
@@ -43,24 +42,12 @@ macro_rules! owned_part_asset_work_methods {
 }
 pub(super) use owned_part_asset_work_methods;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_material_choices(
         &self,
         document: u64,
     ) -> Result<Vec<GuiMaterialChoice>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let project = self.files.active_project();
         let catalog = self.files.builtin_catalog()?;
         let document = &session.snapshot().assets;

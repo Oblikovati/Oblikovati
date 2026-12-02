@@ -4,7 +4,6 @@
 mod commit;
 
 use super::super::sketch_picking::{SketchPickFilter, ordinary_click};
-use super::super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use commit::{evaluate_angle_valid, evaluate_length_positive};
 use oblikovati_gui::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus};
@@ -63,25 +62,14 @@ pub(crate) struct SketchChamferState {
     pub(super) point_chooser_open: bool,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Enter the 2D Sketch Chamfer tool on the selected sketch.
     pub(in crate::owner) fn start_sketch_chamfer(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
-        self.select_placement_sketch(document, sketch)?;
-        self.retire_sketch_tool()?;
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        self.clear_geometric_picks(edit)?;
+        let (edit, generation) = self.prepare_sketch_tool_clearing_picks(document, sketch)?;
         self.sketch_tool = Some(SketchToolState::Chamfer(Box::new(SketchChamferState {
             edit,
             generation,
@@ -250,17 +238,11 @@ impl<
         }
         let outcome = self.pick_sketch_chamfer(&mut tool, event, window);
         self.sketch_tool = Some(SketchToolState::Chamfer(tool));
-        outcome.unwrap_or_else(|cause| {
-            self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-            true
-        })
+        self.finish_sketch_tool_outcome(outcome)
     }
 
     fn cancel_sketch_chamfer(&mut self, edit: HeadSketchEdit) -> bool {
-        self.command_notice = Some(match self.clear_geometric_picks(edit) {
-            Ok(()) => DesktopCommandNotice::Ready,
-            Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-        });
+        self.cancel_sketch_tool_clearing_picks(edit, false);
         true
     }
 

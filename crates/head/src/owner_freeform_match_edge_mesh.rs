@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview geometry and achieved-tolerance calculation for Freeform Match Edge (#3918).
 use super::mesh::push_ribbon_segment;
+use super::shared::{dist3 as dist, midpoint3 as midpoint};
 use oblikovati_gui::GuiFreeformMatchEdgeContinuity;
 use oblikovati_viewport::ViewportTriangle;
 
@@ -96,21 +97,6 @@ fn sample_curve(a: [f64; 3], b: [f64; 3], arch: [f64; 3], t: f64) -> [f64; 3] {
         a[1] + (b[1] - a[1]) * t + arch[1] * bump,
         a[2] + (b[2] - a[2]) * t + arch[2] * bump,
     ]
-}
-
-fn midpoint(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        (a[0] + b[0]) * 0.5,
-        (a[1] + b[1]) * 0.5,
-        (a[2] + b[2]) * 0.5,
-    ]
-}
-
-fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
 fn push_quad(

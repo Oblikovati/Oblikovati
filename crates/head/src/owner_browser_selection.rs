@@ -9,15 +9,7 @@ use super::*;
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_session::selection::SelectionClickMode;
 pub(super) use outline::{BrowserOutlineSource, EdgeOutlineCache};
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn select_browser_sketch(
         &mut self,
         document: u64,
@@ -220,11 +212,7 @@ impl<
         else {
             return Ok(Vec::new());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let guid = self
             .files
             .workspace()
@@ -292,11 +280,7 @@ impl<
                 "document {document}, selected face {key:?}: expected exactly one current face"
             ));
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if pick.key != key
             || !self.chosen_model_edges(document).is_empty()
             || !session.selected_browser_bodies().is_empty()

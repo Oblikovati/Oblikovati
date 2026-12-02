@@ -5,7 +5,6 @@ mod pick;
 #[path = "owner_extend_surface_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedExtendSurface, build_extend_surface_definition, prepare_extend_surface_definition,
     replace_extend_surface,
@@ -55,15 +54,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_extend_surface_preview(
         &self,
         document: u64,
@@ -172,16 +163,7 @@ impl<
         &self,
         request: &GuiExtendSurfaceRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("extend surface: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "extend surface")
     }
 
     fn preview_extend_surface(
@@ -203,12 +185,7 @@ impl<
         let inputs = seed::request_to_inputs(request, target_body, extent);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_extend_surface_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 ExtendSurfaceCommit::Create(Box::new(prepared))
@@ -246,14 +223,7 @@ impl<
         request: &GuiExtendSurfaceRequest,
         commit: &ExtendSurfaceCommit,
     ) -> Result<(oblikovati_viewport::ViewportScene, f64), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(request.document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(request.document)?;
         let policy = self.extrusion_access.as_ref().map(|access| access.0);
         match commit {
             ExtendSurfaceCommit::Create(prepared) => {
@@ -332,24 +302,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             ExtendSurfaceCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Extend Surface",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Extend Surface", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             ExtendSurfaceCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Extend Surface",
-                    |snapshot, _| replace_extend_surface(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Extend Surface", |snapshot, _| replace_extend_surface(snapshot, id, *definition))?;
             }
         }
         Ok(())

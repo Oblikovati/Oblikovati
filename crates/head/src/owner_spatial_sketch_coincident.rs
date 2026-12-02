@@ -6,10 +6,7 @@ use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
-    spatial_sketch::{
-        SpatialSketch, SpatialSketchCoincident, SpatialSketchFixConstraint,
-        project_point_onto_supporting_line,
-    },
+    spatial_sketch::{SpatialSketch, SpatialSketchCoincident, project_point_onto_supporting_line},
 };
 use oblikovati_viewport::ViewportDatumAxis;
 
@@ -47,31 +44,9 @@ impl SpatialCoincidentToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_coincident(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.coincident.active = true;
         st.coincident.first = None;
         st.colinear.reset_for_sketch();
@@ -90,18 +65,10 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<bool, String> {
-        let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                return Ok(false);
-            };
-            pick_coincident_target(spatial, ray, tol)
-        };
-        let Some(target) = picked else {
+        let Some(target) = self.query_spatial_sketch(document, sketch_id, |s| {
+            pick_coincident_target(s, ray, tol)
+        })?
+        else {
             return Ok(false);
         };
         let Some(first) = self.create_features.spatial_sketch.line.coincident.first else {
@@ -121,117 +88,60 @@ impl<
         second: SpatialCoincidentTarget,
     ) -> Result<(), String> {
         use SpatialCoincidentTarget::{Line, Point};
-        match (first, second) {
-            (Point(p1), Point(p2)) if p1 != p2 => {
-                self.files
-                    .commands(document)
-                    .map_err(|cause| cause.to_string())?
-                    .run("3D Coincident", |snapshot, ids| {
-                        let current = snapshot
-                            .sketches
-                            .spatial(sketch_id)
-                            .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                            .clone();
-                        let target_pos = current
-                            .point(p2)
-                            .ok_or_else(|| format!("point {p2:?}: not found"))?
-                            .position;
-                        let mut points = current.points().to_vec();
-                        if let Some(slot) = points.iter_mut().find(|p| p.id == p1) {
-                            slot.position = target_pos;
-                        }
-                        let mut constraints = current.constraints().to_vec();
-                        if !constraints.iter().any(|c| {
-                            (c.point == p1 && c.curve == p2) || (c.point == p2 && c.curve == p1)
-                        }) {
-                            let cid = ids
-                                .allocate_sketch_entity()
-                                .map_err(|cause| cause.to_string())?;
-                            constraints.push(SpatialSketchCoincident {
-                                id: cid,
-                                point: p1,
-                                curve: p2,
-                                hidden: false,
-                                external_sketch: None,
-                            });
-                        }
-                        let lines = current.lines().to_vec();
-                        let annotations = current.length_annotations().to_vec();
-                        let updated = current.with_lines_and_constraints(
-                            points,
-                            lines,
-                            constraints,
-                            annotations,
-                        )?;
-                        snapshot
-                            .sketches
-                            .replace_spatial(updated)
-                            .map_err(|cause| cause.to_string())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                self.part_scenes.invalidate_presentation();
-                Ok(())
-            }
+        let move_op = match (first, second) {
+            (Point(p1), Point(p2)) if p1 != p2 => Some((p1, p2, true)),
             (Point(pt_id), Line(line_id)) | (Line(line_id), Point(pt_id)) => {
-                self.files
-                    .commands(document)
-                    .map_err(|cause| cause.to_string())?
-                    .run("3D Coincident", |snapshot, ids| {
-                        let current = snapshot
-                            .sketches
-                            .spatial(sketch_id)
-                            .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                            .clone();
-                        let pt_pos = current
-                            .point(pt_id)
-                            .ok_or_else(|| format!("point {pt_id:?}: not found"))?
-                            .position;
-                        let line = current
-                            .line(line_id)
-                            .ok_or_else(|| format!("line {line_id:?}: not found"))?;
-                        let (a, b) = current
-                            .line_endpoints(line)
-                            .ok_or_else(|| format!("line {line_id:?}: missing endpoints"))?;
-                        let projected = project_point_onto_supporting_line(pt_pos, a, b)?;
-                        let mut points = current.points().to_vec();
-                        if let Some(slot) = points.iter_mut().find(|p| p.id == pt_id) {
-                            slot.position = projected;
-                        }
-                        let mut constraints = current.constraints().to_vec();
-                        if !constraints
-                            .iter()
-                            .any(|c| c.point == pt_id && c.curve == line_id)
-                        {
-                            let cid = ids
-                                .allocate_sketch_entity()
-                                .map_err(|cause| cause.to_string())?;
-                            constraints.push(SpatialSketchCoincident {
-                                id: cid,
-                                point: pt_id,
-                                curve: line_id,
-                                hidden: false,
-                                external_sketch: None,
-                            });
-                        }
-                        let lines = current.lines().to_vec();
-                        let annotations = current.length_annotations().to_vec();
-                        let updated = current.with_lines_and_constraints(
-                            points,
-                            lines,
-                            constraints,
-                            annotations,
-                        )?;
-                        snapshot
-                            .sketches
-                            .replace_spatial(updated)
-                            .map_err(|cause| cause.to_string())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                self.part_scenes.invalidate_presentation();
-                Ok(())
+                Some((pt_id, line_id, false))
             }
-            _ => Ok(()),
-        }
+            _ => None,
+        };
+        let Some((pt_id, target_id, is_point_pair)) = move_op else {
+            return Ok(());
+        };
+        self.update_spatial_sketch(document, sketch_id, "3D Coincident", |current, ids| {
+            let new_pos = if is_point_pair {
+                current
+                    .point(target_id)
+                    .ok_or_else(|| format!("point {target_id:?}: not found"))?
+                    .position
+            } else {
+                let pt_pos = current
+                    .point(pt_id)
+                    .ok_or_else(|| format!("point {pt_id:?}: not found"))?
+                    .position;
+                let line = current
+                    .line(target_id)
+                    .ok_or_else(|| format!("line {target_id:?}: not found"))?;
+                let (a, b) = current
+                    .line_endpoints(line)
+                    .ok_or_else(|| format!("line {target_id:?}: missing endpoints"))?;
+                project_point_onto_supporting_line(pt_pos, a, b)?
+            };
+            let mut points = current.points().to_vec();
+            super::shared::update_point_position(&mut points, pt_id, new_pos);
+            let mut constraints = current.constraints().to_vec();
+            let exists = constraints.iter().any(|c| {
+                (c.point == pt_id && c.curve == target_id)
+                    || (is_point_pair && c.point == target_id && c.curve == pt_id)
+            });
+            if !exists {
+                let cid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                constraints.push(SpatialSketchCoincident {
+                    id: cid,
+                    point: pt_id,
+                    curve: target_id,
+                    hidden: false,
+                    external_sketch: None,
+                });
+            }
+            let lines = current.lines().to_vec();
+            let annotations = current.length_annotations().to_vec();
+            current.with_lines_and_constraints(points, lines, constraints, annotations)
+        })?;
+        self.part_scenes.invalidate_presentation();
+        Ok(())
     }
 
     pub(in crate::owner) fn apply_spatial_fix_to_selected(
@@ -255,34 +165,7 @@ impl<
         let Some(entity_id) = entity else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Fix", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut fixes = current.fix_constraints().to_vec();
-                if !fixes.iter().any(|f| f.entity == entity_id) {
-                    let fid = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    fixes.push(SpatialSketchFixConstraint {
-                        id: fid,
-                        entity: entity_id,
-                        hidden: false,
-                    });
-                }
-                let updated = current.with_fix_constraints(fixes)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
+        self.apply_spatial_fix_entity(document, sketch_id, entity_id)?;
         Ok(true)
     }
 }
@@ -350,7 +233,7 @@ pub(in crate::owner) fn append_free_points_and_fix_glyphs(
 #[cfg(all(test, target_os = "linux"))]
 pub(in crate::owner) fn fix_glyph_position(
     sketch: &SpatialSketch,
-    fix: &SpatialSketchFixConstraint,
+    fix: &oblikovati_model::spatial_sketch::SpatialSketchFixConstraint,
 ) -> Option<[f64; 3]> {
     if let Some(line) = sketch.line(fix.entity)
         && let Some((a, b)) = sketch.line_endpoints(line)

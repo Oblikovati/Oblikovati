@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Mirror tool state, viewport picking, plane preview, and apply logic.
 use super::line::SpatialLineToolState;
-use super::parallel::reset_constraint_tools;
 use super::trim::pick_trim_line;
-use super::*;
 use oblikovati_gui::{
     GuiOriginPlaneKind, GuiSpatialLastCommand, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
 };
@@ -88,32 +86,13 @@ pub(in crate::owner) fn append_mirror_plane_overlay(
     let Some(plane_kind) = state.mirror.selected_plane else {
         return;
     };
-    let (u, v) = match plane_kind {
-        GuiOriginPlaneKind::Xy => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-        GuiOriginPlaneKind::Xz => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
-        GuiOriginPlaneKind::Yz => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
-    };
-    let span = 12.0;
-    let corner = |su: f64, sv: f64| -> [f64; 3] {
-        [
-            (u[0] * su + v[0] * sv) * span,
-            (u[1] * su + v[1] * sv) * span,
-            (u[2] * su + v[2] * sv) * span,
-        ]
-    };
-    let datum = ViewportDatumPlane {
-        corners: [
-            corner(-1.0, -1.0),
-            corner(1.0, -1.0),
-            corner(1.0, 1.0),
-            corner(-1.0, 1.0),
-        ],
-        fill: MIRROR_PLANE_FILL,
-        border: MIRROR_PLANE_BORDER,
-    };
-    if datum.validate().is_ok() {
-        planes.push(datum);
-    }
+    super::shared::push_origin_plane_datum(
+        planes,
+        plane_kind,
+        12.0,
+        MIRROR_PLANE_FILL,
+        MIRROR_PLANE_BORDER,
+    );
 }
 
 fn origin_mirror_plane(kind: GuiOriginPlaneKind) -> SpatialMirrorPlane {
@@ -124,34 +103,9 @@ fn origin_mirror_plane(kind: GuiOriginPlaneKind) -> SpatialMirrorPlane {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_mirror(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.mirror.active = true;
         st.mirror.pick_mode = GuiSpatialMirrorPickMode::Select;
         st.mirror.selected_lines.clear();
@@ -211,11 +165,7 @@ impl<
             return Ok(false);
         }
         let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
                 return Ok(false);
             };
@@ -260,30 +210,15 @@ impl<
         };
         let source_count = line_ids.len();
         let mirror_plane = origin_mirror_plane(plane_kind);
-        let applied = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Mirror 3D Sketch", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let Some((updated, _)) = current.mirror_lines(&line_ids, mirror_plane, || {
-                    ids.allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())
-                })?
-                else {
-                    return Ok::<_, String>(false);
-                };
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
-            })
-            .map_err(|cause| cause.to_string())?;
+        let applied =
+            self.try_update_spatial_sketch(document, sketch_id, "Mirror 3D Sketch", |current, ids| {
+                Ok(current
+                    .mirror_lines(&line_ids, mirror_plane, || {
+                        ids.allocate_sketch_entity()
+                            .map_err(|cause| cause.to_string())
+                    })?
+                    .map(|(updated, _)| updated))
+            })?;
         if applied {
             let st = &mut self.create_features.spatial_sketch.line;
             st.mirror.selected_plane = None;

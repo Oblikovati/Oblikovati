@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Catmull-Clark rounded Freeform Box preview mesh, subdivision lines, and symmetry planes (#3918).
+pub(super) use super::shared::{local_to_world, push_world_quad};
 use oblikovati_model::{
     feature::freeform::{FreeformBoxDirection, FreeformBoxSpec},
     sketch::SketchPlane,
@@ -70,32 +71,41 @@ pub(crate) fn build_freeform_box_preview_triangles(
     translucent: bool,
 ) -> Vec<ViewportTriangle> {
     let (cage_verts, cage_quads) = build_box_control_cage(spec);
-    let (v1, q1) = catmull_clark_step(&cage_verts, &cage_quads);
-    let (v2, q2) = catmull_clark_step(&v1, &q1);
-
     let to_world = |p: [f64; 3]| local_to_world(plane, spec.center_cm, p);
-    let world_verts: Vec<[f64; 3]> = v2.iter().copied().map(to_world).collect();
+    let mut triangles = Vec::with_capacity(cage_quads.len() * 48 + 12);
+    push_catmull_clark_surface(
+        &mut triangles,
+        &cage_verts,
+        &cage_quads,
+        translucent,
+        &to_world,
+    );
+    push_symmetry_planes(&mut triangles, spec, to_world);
+    triangles
+}
+
+pub(super) fn push_catmull_clark_surface<F: Fn([f64; 3]) -> [f64; 3]>(
+    triangles: &mut Vec<ViewportTriangle>,
+    cage_verts: &[[f64; 3]],
+    cage_quads: &[[usize; 4]],
+    translucent: bool,
+    to_world: &F,
+) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
     let surface_color = if translucent {
         FREEFORM_PURPLE_TRANSLUCENT
     } else {
         FREEFORM_PURPLE
     };
-
-    let mut triangles = Vec::with_capacity(q2.len() * 2 + cage_quads.len() * 16 + 12);
+    let (v1, q1) = catmull_clark_step(cage_verts, cage_quads);
+    let (v2, q2) = catmull_clark_step(&v1, &q1);
+    let world_verts: Vec<[f64; 3]> = v2.iter().copied().map(to_world).collect();
     for quad in &q2 {
-        push_quad_triangles(&mut triangles, &world_verts, *quad, surface_color);
+        push_quad_triangles(triangles, &world_verts, *quad, surface_color);
     }
-    push_subdivision_grid_lines(
-        &mut triangles,
-        &v1,
-        &q1,
-        0.025,
-        SUBDIVISION_LINE_COLOR,
-        to_world,
-    );
+    push_subdivision_grid_lines(triangles, &v1, &q1, 0.025, SUBDIVISION_LINE_COLOR, to_world);
     if translucent {
         push_subdivision_grid_lines(
-            &mut triangles,
+            triangles,
             &v2,
             &q2,
             0.015,
@@ -103,28 +113,7 @@ pub(crate) fn build_freeform_box_preview_triangles(
             to_world,
         );
     }
-    push_symmetry_planes(&mut triangles, spec, to_world);
-    triangles
-}
-
-pub(super) fn local_to_world(
-    plane: &SketchPlane,
-    center_cm: [f64; 2],
-    local: [f64; 3],
-) -> [f64; 3] {
-    let recipe = plane.recipe();
-    let o = recipe.origin;
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let n = plane.normal();
-    let lx = local[0] + center_cm[0];
-    let ly = local[1] + center_cm[1];
-    let lz = local[2];
-    [
-        o[0] + x[0] * lx + y[0] * ly + n[0] * lz,
-        o[1] + x[1] * lx + y[1] * ly + n[1] * lz,
-        o[2] + x[2] * lx + y[2] * ly + n[2] * lz,
-    ]
+    (v1, q1)
 }
 
 pub(super) fn build_box_control_cage(spec: &FreeformBoxSpec) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
@@ -388,26 +377,6 @@ pub(super) fn push_quad_triangles(
     );
 }
 
-pub(super) fn push_world_quad(
-    out: &mut Vec<ViewportTriangle>,
-    pts: [[f64; 3]; 4],
-    color: [f32; 4],
-) {
-    let p = pts.map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]);
-    out.push(ViewportTriangle {
-        positions: [p[0], p[1], p[2]],
-        normals: None,
-        color,
-        face_index: None,
-    });
-    out.push(ViewportTriangle {
-        positions: [p[0], p[2], p[3]],
-        normals: None,
-        color,
-        face_index: None,
-    });
-}
-
 pub(super) fn push_ribbon_segment(
     out: &mut Vec<ViewportTriangle>,
     a: [f64; 3],
@@ -434,25 +403,13 @@ pub(super) fn ordered(a: usize, b: usize) -> (usize, usize) {
     if a < b { (a, b) } else { (b, a) }
 }
 
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use super::shared::add3;
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use super::shared::sub3;
 
-pub(super) fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
+pub(super) use super::shared::scale3;
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use super::shared::cross3;
 
 pub(super) fn normalize3(a: [f64; 3]) -> [f64; 3] {
     let len = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();

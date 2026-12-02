@@ -4,7 +4,6 @@
 mod helpers;
 pub(in crate::owner) use helpers::edit_seeds;
 
-use super::*;
 use helpers::{
     emboss_definition, emboss_inputs, has_open_visible_sketch, is_range_error, planes_coplanar,
     replace_emboss,
@@ -16,7 +15,7 @@ use oblikovati_automation::{
 use oblikovati_gui::{GuiEmbossAction, GuiEmbossPreview, GuiEmbossPreviewState, GuiEmbossRequest};
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, certified_sketch_regions_with_datums};
 use oblikovati_model::{
-    document_sketch::{DocumentSketchId, SketchPlacement},
+    document_sketch::DocumentSketchId,
     feature::{
         FeatureId, sketch_emboss::SketchEmbossDefinition, sketch_prism::SketchPrismSelection,
         work_geometry::WorkGeometryEvaluation,
@@ -42,15 +41,7 @@ pub(in crate::owner) struct EmbossPreview {
     result: Result<EmbossOutcome, String>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_emboss_preview(
         &self,
         document: u64,
@@ -118,16 +109,7 @@ impl<
     }
 
     fn require_emboss_generation(&self, request: &GuiEmbossRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("emboss: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "emboss")
     }
 
     fn clear_emboss_scene(&mut self) {
@@ -156,31 +138,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<WorkGeometryEvaluation, String> {
-        let placement = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .sketches
-            .get(sketch)
-            .map_err(|cause| cause.to_string())?
-            .placement();
-        if let SketchPlacement::Face(face) = placement {
-            let current =
-                self.part_scenes
-                    .current_part_datums_for_face(&mut self.files, document, &face)?;
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            return current
-                .current(session)
-                .cloned()
-                .map_err(|cause| cause.to_string());
-        }
-        self.part_scenes.datum_evaluation(&mut self.files, document)
+        self.sketch_datums_for_document(document, sketch)
     }
 
     fn resolve_emboss_profile(
@@ -196,12 +154,7 @@ impl<
         String,
     > {
         let visible_sketches: Vec<DocumentSketchId> = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             let mut unconsumed: Vec<_> = snapshot
                 .sketches
                 .sketches()
@@ -229,12 +182,7 @@ impl<
         };
         for sketch in visible_sketches {
             let datums = self.datums_for_sketch(document, sketch)?;
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             match certified_sketch_regions_with_datums(snapshot, sketch, policy, &datums) {
                 Ok(regions) => {
                     if let Some(first) = regions.into_iter().next() {
@@ -269,12 +217,7 @@ impl<
             .ok_or("emboss: expected a certified resolution policy")?;
         let Some((sketch, selection, datums)) = self.resolve_emboss_profile(document, policy)?
         else {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             if has_open_visible_sketch(snapshot) {
                 return Ok(EmbossOutcome::OpenLoop(
                     "Open loop found in sketch profile. Close the profile before embossing.".into(),
@@ -284,12 +227,7 @@ impl<
         };
         let target_body = sweep_boolean_target(&self.files, &self.part_scenes, document, None)
             .map_err(|cause| cause.to_string())?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let prepared = match prepare_emboss_definition(
             snapshot,
             &datums,
@@ -327,12 +265,7 @@ impl<
         id: FeatureId,
     ) -> Result<EmbossOutcome, String> {
         let existing = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(request.document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(request.document)?;
             emboss_definition(snapshot, id)?.clone()
         };
         let datums = self.datums_for_sketch(request.document, existing.sketch())?;
@@ -344,12 +277,7 @@ impl<
         } else {
             None
         };
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let edited = match build_emboss_definition(
             snapshot,
             &datums,
@@ -370,36 +298,13 @@ impl<
                 return Err(message);
             }
         };
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let projection = session
-            .preview_projected(
-                |candidate, _| replace_emboss(candidate, id, edited.clone()),
-                |candidate, ()| {
-                    Ok(self.part_scenes.project_feature_edit(
-                        &self.files,
-                        request.document,
-                        candidate,
-                        id,
-                    ))
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
+        let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_emboss(candidate, id, edited.clone()))?;
         match projection {
             Ok(scene) => {
                 if request.preview_hidden {
                     self.clear_emboss_scene();
                 } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
+                    self.set_replacement_preview(request.document, request.generation, scene);
                 }
                 Ok(EmbossOutcome::Ready(EmbossCommit::Edit(
                     id,
@@ -465,24 +370,10 @@ impl<
     fn commit_emboss(&mut self, document: u64, commit: EmbossCommit) -> Result<(), String> {
         match commit {
             EmbossCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Emboss",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Emboss", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             EmbossCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Emboss",
-                    |snapshot, _| replace_emboss(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Emboss", |snapshot, _| replace_emboss(snapshot, id, *definition))?;
             }
         }
         Ok(())

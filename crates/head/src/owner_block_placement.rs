@@ -3,9 +3,7 @@
 use super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_api::{client::Client, wire::AddSketchBlockArgs};
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportSketchPreview,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportSketchPreview};
 
 pub(crate) struct SketchBlockPlacement {
     pub edit: HeadSketchEdit,
@@ -21,22 +19,10 @@ pub(crate) struct BlockDefinitionEdit {
     pub definition: String,
     pub scratch_sketch: oblikovati_model::document_sketch::DocumentSketchId,
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn start_block_placement(&mut self, name: &str) -> Result<bool, String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         if !session
             .snapshot()
             .sketches
@@ -69,14 +55,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true
-            })
-        ) {
-            self.command_notice = Some(DesktopCommandNotice::Ready);
+        if self.handle_cancel_ready(event) {
             return true;
         }
         let result = self.block_placement_event(&mut tool, event, window);
@@ -125,17 +104,7 @@ impl<
         let Some(raw) = window.sketch_point(pixel, edit.plane)? else {
             return Ok(None);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let mut candidates = Vec::with_capacity(geometry.points().len() + 1);
         candidates.push([0.0, 0.0]);
         for pt in geometry.points() {
@@ -207,11 +176,7 @@ impl<
             (document, oblikovati_model::sketch::SketchPlane::xy())
         };
         let geometry = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             session
                 .snapshot()
                 .sketches
@@ -273,11 +238,7 @@ impl<
         edit: BlockDefinitionEdit,
     ) -> Result<(), String> {
         let edited_geometry = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let raw = session
                 .snapshot()
                 .sketches
@@ -321,11 +282,7 @@ impl<
         tool: &SketchBlockPlacement,
         point: [f64; 2],
     ) -> Result<Option<ViewportSketchPreview>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let definition = session
             .snapshot()
             .sketches
@@ -357,11 +314,7 @@ impl<
         tool: &mut SketchBlockPlacement,
         point: [f64; 2],
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let sketch_index = crate::sketch_geometric::wire_sketch_index(
             &session.snapshot().sketches,
             tool.edit.sketch,
@@ -377,11 +330,7 @@ impl<
             .sketch()
             .add_block_instance(&request)
             .map_err(|cause| cause.to_string())?;
-        tool.generation = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?
+        tool.generation = self.workspace_session(tool.edit.document)?
             .generation();
         Ok(())
     }

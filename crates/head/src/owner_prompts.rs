@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_model::application_prompts::{
     ApplicationPrompt, PromptFrequency, PromptPreferenceAccess,
 };
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Attach loaded prompt frequencies; example: `owner.with_prompt_preferences(Box::new(file))`.
     pub fn with_prompt_preferences(mut self, store: Box<dyn PromptPreferenceAccess>) -> Self {
         self.prompt_frequencies = store.prompt_preferences();

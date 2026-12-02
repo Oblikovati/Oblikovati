@@ -9,17 +9,9 @@ use oblikovati_gui::{
     GuiAcadImportUnit, GuiAcadUnitMode, GuiSketchAcadImportAction, GuiSketchAcadImportStage,
     GuiSketchAcadImportState,
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
+use oblikovati_viewport::ViewportEvent;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Dispatch a 2D Sketch Insert -> ACAD action from the GUI.
     pub fn sketch_acad_import_from_gui(
         &mut self,
@@ -203,15 +195,5 @@ impl<
 }
 
 fn is_cancel_event(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }

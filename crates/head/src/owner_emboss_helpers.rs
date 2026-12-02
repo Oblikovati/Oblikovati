@@ -13,7 +13,6 @@ use oblikovati_model::{
         work_geometry::{DatumAngle, DatumLength},
     },
     history::DocumentSnapshot,
-    quantity::{Dimension, Quantity},
     sketch::SketchPlane,
 };
 use std::collections::BTreeMap;
@@ -47,16 +46,7 @@ pub(in crate::owner) fn edit_seeds(
 }
 
 fn length_field(snapshot: &DocumentSnapshot, length: DatumLength) -> Option<String> {
-    match length.parameter() {
-        Some(id) => Some(snapshot.parameters.get(id)?.name.clone()),
-        None => {
-            let value = length.resolve(&snapshot.parameters).ok()?;
-            let units = snapshot.parameters.units();
-            let preferred = units.to_preferred(Quantity::new(value, Dimension::Length));
-            let unit = units.preferred_name(Dimension::Length);
-            Some(format!("{} {unit}", format_number(preferred)))
-        }
-    }
+    crate::owner::owner_shared::length_field_preferred(snapshot, length, format_number)
 }
 
 fn taper_field(snapshot: &DocumentSnapshot, angle: DatumAngle) -> String {

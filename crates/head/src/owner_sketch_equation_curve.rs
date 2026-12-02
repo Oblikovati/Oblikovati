@@ -178,15 +178,7 @@ fn format_comma_2(v: f64, suffix: &str) -> String {
     format!("{v:.2} {suffix}").replace('.', ",")
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Start the 2D Sketch Equation Curve tool on the active planar sketch.
     pub(in crate::owner) fn start_sketch_equation_curve(
         &mut self,
@@ -215,15 +207,7 @@ impl<
         self.retire_sketch_tool()?;
         let (edit, generation) = self.capture_sketch_tool_context()?;
         let curve = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry()
+            .sketch_geometry(edit)?
             .equation_curve(entity)
             .map_err(|e| e.to_string())?
             .clone();

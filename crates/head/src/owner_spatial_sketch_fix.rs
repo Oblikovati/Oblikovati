@@ -76,15 +76,7 @@ impl SpatialFixToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_fix(&mut self) -> bool {
         self.deactivate_spatial_tools_for_fix();
         self.create_features.spatial_sketch.line.fix.active = true;
@@ -105,28 +97,7 @@ impl<
     }
 
     fn deactivate_spatial_tools_for_fix(&mut self) {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        st.coincident.reset_for_sketch();
-        st.colinear.reset_for_sketch();
-        st.equal.reset_for_sketch();
-        st.parallel.reset_for_sketch();
-        st.perpendicular.reset_for_sketch();
-        st.tangent.reset_for_sketch();
-        st.fix.reset_tool();
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        self.reset_spatial_tool_state();
     }
 
     pub(in crate::owner) fn pick_spatial_constraint_tool(
@@ -261,11 +232,7 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<Option<(SpatialFixTarget, usize)>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
             return Ok(None);
         };
@@ -279,11 +246,7 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<Option<SpatialFixTarget>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
             return Ok(None);
         };
@@ -296,16 +259,8 @@ impl<
         sketch_id: DocumentSketchId,
         entity_id: SketchEntityId,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Fix", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut fixes = current.fix_constraints().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "3D Fix", |current, ids| {
+            let mut fixes = current.fix_constraints().to_vec();
                 if !fixes.iter().any(|f| f.entity == entity_id) {
                     let fid = ids
                         .allocate_sketch_entity()
@@ -317,12 +272,8 @@ impl<
                     });
                 }
                 let updated = current.with_fix_constraints(fixes)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
@@ -339,28 +290,16 @@ impl<
         else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Remove Fix Constraints", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let fixes: Vec<_> = current
+        self.update_spatial_sketch(document, sketch_id, "Remove Fix Constraints", |current, _| {
+            let fixes: Vec<_> = current
                     .fix_constraints()
                     .iter()
                     .copied()
                     .filter(|f| f.entity != entity_id)
                     .collect();
                 let updated = current.with_fix_constraints(fixes)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.create_features
             .spatial_sketch
             .line
@@ -385,11 +324,7 @@ impl<
             return Ok(false);
         };
         let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
                 return Ok(false);
             };

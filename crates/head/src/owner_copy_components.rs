@@ -92,15 +92,7 @@ impl CopyComponentsOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_copy_components_state(
         &self,
         document: u64,
@@ -294,11 +286,7 @@ impl<
         let Some(&(_, _, ordinal)) = path.first() else {
             return Ok(Some(false));
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Some(record) = session
             .snapshot()
             .assembly

@@ -14,15 +14,7 @@ impl<O, W, F, G, R, S: super::DispatchWakeup> super::DesktopOwner<O, W, F, G, R,
     }
 }
 
-impl<
-    O: super::TransactionObserver,
-    W: super::WorkspaceObserver,
-    F: super::DocumentFiles,
-    G: super::GuidSource,
-    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
-    S: super::DispatchWakeup,
-> super::DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_marking_menu_action(
         &mut self,
         assignments: &[oblikovati_api::wire::MarkingMenuView],

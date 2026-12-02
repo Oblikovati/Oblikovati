@@ -14,15 +14,7 @@ use oblikovati_model::assembly::{
 };
 use oblikovati_model::assembly_constraint::{AssemblyConstraintRef, AssemblyConstraintTab, solver};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn submit_constraint_dialog(
         &mut self,
         document: u64,
@@ -161,6 +153,11 @@ impl<
                 matches!(mode, GuiAssemblyConstraintMode::Edit(_)),
             )?;
         }
+        self.finish_constraint_dialog_commit(close_on_success);
+        Ok(true)
+    }
+
+    pub(in crate::owner) fn finish_constraint_dialog_commit(&mut self, close_on_success: bool) {
         if close_on_success {
             self.create_features.assembly_constraint.dialog = None;
             self.command_notice = Some(DesktopCommandNotice::Ready);
@@ -171,7 +168,6 @@ impl<
             d.active_selector = 0;
             d.name_text.clear();
         }
-        Ok(true)
     }
 
     pub(super) fn handle_conflict_choice(

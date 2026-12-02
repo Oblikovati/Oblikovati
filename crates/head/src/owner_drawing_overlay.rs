@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for creating, editing, and deleting drawing Overlay views.
-use super::*;
 use oblikovati_gui::{
     GuiDrawingOverlayAction, GuiDrawingOverlayCreateRequest, GuiDrawingOverlayDeleteRequest,
     GuiDrawingOverlayEditRequest,
 };
 use oblikovati_model::drawing::{DrawingOverlayEdit, DrawingOverlaySpec};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_overlay_action(
         &mut self,
         action: &GuiDrawingOverlayAction,
@@ -44,22 +35,12 @@ impl<
             style: request.style,
             layer: request.layer,
         };
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Overlay View", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let active = drawing.active_sheet();
-                drawing
-                    .add_view_overlay(active, &request.parent_view, spec.clone())
-                    .map(|_| ())
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        self.run_active_drawing_command(request.drawing, "Overlay View", |drawing, active| {
+            drawing
+                .add_view_overlay(active, &request.parent_view, spec.clone())
+                .map(|_| ())
+                .map_err(|cause| cause.to_string())
+        })
     }
 
     fn edit_drawing_overlay(

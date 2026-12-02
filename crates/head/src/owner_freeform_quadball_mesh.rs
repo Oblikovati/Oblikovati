@@ -2,8 +2,9 @@
 //! Spherical Catmull-Clark Freeform Quadball preview mesh, grid lines, blue symmetry planes, and highlighted symmetry edges (#3918).
 use super::mesh::{
     FREEFORM_PURPLE, SUBDIVISION_LINE_COLOR, catmull_clark_step, local_to_world, normalize3,
-    ordered, push_quad_triangles, push_ribbon_segment, push_world_quad, scale3,
+    ordered, push_quad_triangles, push_ribbon_segment, scale3,
 };
+use super::shared::push_axis_symmetry_plane;
 use oblikovati_model::{feature::freeform::FreeformQuadballSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
@@ -149,46 +150,19 @@ fn push_quadball_symmetry<F: Fn([f64; 3]) -> [f64; 3]>(
     let ring_r = radius * 1.009;
     let edge_w = (radius * 0.016).clamp(0.025, 0.08);
     if spec.symmetry_x {
-        push_world_quad(
-            out,
-            [
-                to_world([0.0, -ext, -ext]),
-                to_world([0.0, ext, -ext]),
-                to_world([0.0, ext, ext]),
-                to_world([0.0, -ext, ext]),
-            ],
-            QUADBALL_SYMMETRY_PLANE_BLUE,
-        );
+        push_axis_symmetry_plane(out, 0, ext, QUADBALL_SYMMETRY_PLANE_BLUE, &to_world);
         push_great_circle(out, ring_r, edge_w, |a| {
             to_world([0.0, a.cos() * ring_r, a.sin() * ring_r])
         });
     }
     if spec.symmetry_y {
-        push_world_quad(
-            out,
-            [
-                to_world([-ext, 0.0, -ext]),
-                to_world([ext, 0.0, -ext]),
-                to_world([ext, 0.0, ext]),
-                to_world([-ext, 0.0, ext]),
-            ],
-            QUADBALL_SYMMETRY_PLANE_BLUE,
-        );
+        push_axis_symmetry_plane(out, 1, ext, QUADBALL_SYMMETRY_PLANE_BLUE, &to_world);
         push_great_circle(out, ring_r, edge_w, |a| {
             to_world([a.cos() * ring_r, 0.0, a.sin() * ring_r])
         });
     }
     if spec.symmetry_z {
-        push_world_quad(
-            out,
-            [
-                to_world([-ext, -ext, 0.0]),
-                to_world([ext, -ext, 0.0]),
-                to_world([ext, ext, 0.0]),
-                to_world([-ext, ext, 0.0]),
-            ],
-            QUADBALL_SYMMETRY_PLANE_BLUE,
-        );
+        push_axis_symmetry_plane(out, 2, ext, QUADBALL_SYMMETRY_PLANE_BLUE, &to_world);
         push_great_circle(out, ring_r, edge_w, |a| {
             to_world([a.cos() * ring_r, a.sin() * ring_r, 0.0])
         });

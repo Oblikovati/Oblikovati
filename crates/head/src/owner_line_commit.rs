@@ -14,15 +14,7 @@ use oblikovati_model::{
 /// A new start this close to a vertex is at that vertex.
 const ACQUIRE_VERTEX_PIXELS: f64 = 12.;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Move or place with the pointer. A placing press with a start commits one segment.
     pub(super) fn line_pointer(
         &mut self,
@@ -53,11 +45,7 @@ impl<
         window: &dyn HeadWindow,
         pixel: [i32; 2],
     ) -> Result<Option<([f64; 2], SketchEntityId)>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let snapshot = session.snapshot();
         let geometry = snapshot
             .sketches
@@ -136,11 +124,7 @@ impl<
             }
             Err(super::placement::PlacementFailure::Other(error)) => return Err(error),
         };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let generation = session.generation();
         let display_on_creation = session
             .snapshot()
@@ -198,11 +182,7 @@ impl<
         Ok(())
     }
     fn evaluate_line_fields(&self, tool: &mut SketchPlacementState) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let parameters = &session.snapshot().parameters;
         tool.evaluate_line_values(&|index, source| {
             let dimension = line_field_dimension(index);

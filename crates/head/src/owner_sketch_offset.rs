@@ -59,15 +59,7 @@ impl SketchOffsetState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_offset_command(
         &mut self,
         action: GuiSketchOffsetAction,
@@ -202,11 +194,7 @@ impl<
     }
 
     fn require_offset_transaction_clear(&self, document: u64) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if !session.in_transaction() {
             return Ok(());
         }
@@ -223,11 +211,7 @@ impl<
             tool.preview = None;
             return Ok(());
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let geometry = session
             .snapshot()
             .sketches

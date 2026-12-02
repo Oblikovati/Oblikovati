@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session state for View > Visibility controls (Center of Gravity, Analysis, Mate Glyphs, Slice Graphics).
-use super::*;
 use oblikovati_api::{client::Client, wire::BodyPhysicalPropertiesArgs};
 use oblikovati_gui::{
     GuiBrowserAnalysis, GuiCogPromptMode, GuiCogTriad, GuiViewVisibilityAction,
@@ -50,15 +49,7 @@ impl ViewVisibilityStore {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Dispatch a View > Visibility or Inspect > Zebra Analysis GUI action.
     pub(crate) fn view_visibility_command(
         &mut self,

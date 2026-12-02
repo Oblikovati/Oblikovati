@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection post-processing for drawing Break Out operations.
-use super::*;
 use oblikovati_drawing::build_break_out_boundaries;
 use oblikovati_gui::{
     GuiDrawingBreakOutAction, GuiDrawingBreakOutBoundary, GuiDrawingBreakOutCreateRequest,
@@ -10,15 +9,7 @@ use oblikovati_model::drawing::{
     DrawingBaseViewDefinition, DrawingBreakOutEdit, DrawingBreakOutSpec,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_break_out_action(
         &mut self,
         action: &GuiDrawingBreakOutAction,
@@ -46,22 +37,12 @@ impl<
             section_all_parts: request.section_all_parts,
             components_within_section_cut: request.components_within_section_cut,
         };
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Break Out", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let active = drawing.active_sheet();
-                drawing
-                    .add_view_break_out(active, &request.view_name, spec.clone())
-                    .map(|_| ())
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        self.run_active_drawing_command(request.drawing, "Break Out", |drawing, active| {
+            drawing
+                .add_view_break_out(active, &request.view_name, spec.clone())
+                .map(|_| ())
+                .map_err(|cause| cause.to_string())
+        })
     }
 
     fn edit_drawing_break_out(

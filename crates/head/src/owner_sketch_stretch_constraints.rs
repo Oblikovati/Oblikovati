@@ -1,116 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Constraint policy evaluation, preview, and commit for 2D Sketch Stretch.
-use super::super::super::*;
 use super::{SketchStretchState, StretchStage};
 use oblikovati_gui::{
     GuiPromptMode, GuiSketchStretchDimPolicy, GuiSketchStretchGeomPolicy, GuiStretchPromptFrequency,
 };
-use oblikovati_model::sketch::{PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId};
+use oblikovati_model::sketch::{Sketch2D, SketchConstraintId, SketchEntityId};
 use oblikovati_session::SketchStretchOptions;
 use oblikovati_viewport::ViewportSketchPreview;
-use std::collections::BTreeSet;
 
 /// Inspect driving dimensions and external geometric constraints affecting the selected entities.
 pub(super) fn inspect_stretch_constraints_for_geometry(
     geometry: &Sketch2D,
     entities: &[SketchEntityId],
 ) -> (bool, Vec<SketchConstraintId>, bool) {
-    let entity_set: BTreeSet<SketchEntityId> = entities.iter().copied().collect();
-    let mut points = BTreeSet::new();
-    let index = geometry.read_index();
-    for &entity in entities {
-        if geometry.point(entity).is_ok() {
-            points.insert(entity);
-        }
-        if let Ok(entry) = index.entity(entity) {
-            points.extend(entry.points());
-        }
-    }
-    let has_driving_dims = geometry.constraints().iter().any(|c| {
-        !geometry.dimension_is_reference(c.id).unwrap_or(false)
-            && constraint_affected_by_stretch(&c.relation, geometry, &points)
-    });
-    let blocking = geometry
-        .constraints()
-        .iter()
-        .filter(|c| constraint_blocks_stretch(&c.relation, geometry, &entity_set, &points))
-        .map(|c| c.id)
-        .collect();
-    let has_shared = geometry.has_shared_points_with_unselected(entities);
-    (has_driving_dims, blocking, has_shared)
+    crate::owner::sketch_interaction::sketch_shared::inspect_sketch_transform_constraints(
+        geometry,
+        entities,
+        |relation, _, points| {
+            crate::owner::sketch_interaction::sketch_shared::constraint_affected_by_translation(
+                relation, geometry, points,
+            )
+        },
+    )
 }
 
-fn constraint_affected_by_stretch(
-    relation: &PlanarConstraint,
-    geometry: &Sketch2D,
-    points: &BTreeSet<SketchEntityId>,
-) -> bool {
-    match relation {
-        PlanarConstraint::Distance { points: [a, b], .. } => {
-            points.contains(a) ^ points.contains(b)
-        }
-        PlanarConstraint::Offset { point, line, .. } => {
-            let Ok(seg) = geometry.line(*line) else {
-                return false;
-            };
-            let line_moving =
-                points.contains(&seg.endpoints[0]) && points.contains(&seg.endpoints[1]);
-            points.contains(point) ^ line_moving
-        }
-        _ => false,
-    }
-}
-
-fn constraint_blocks_stretch(
-    relation: &PlanarConstraint,
-    geometry: &Sketch2D,
-    entities: &BTreeSet<SketchEntityId>,
-    points: &BTreeSet<SketchEntityId>,
-) -> bool {
-    match relation {
-        PlanarConstraint::Fix { point, .. } => points.contains(point),
-        PlanarConstraint::Ground { points: grounded } => {
-            grounded.iter().any(|p| points.contains(&p.id))
-        }
-        PlanarConstraint::FixCircle { circle, .. } => {
-            entities.contains(circle)
-                || geometry
-                    .circle(*circle)
-                    .is_ok_and(|shape| points.contains(&shape.center))
-        }
-        PlanarConstraint::Coincident { points: [a, b] }
-        | PlanarConstraint::Horizontal { points: [a, b] }
-        | PlanarConstraint::Vertical { points: [a, b] } => points.contains(a) ^ points.contains(b),
-        PlanarConstraint::Lines { lines: [a, b], .. } => {
-            entities.contains(a) ^ entities.contains(b)
-        }
-        PlanarConstraint::PointOnLine { point, line }
-        | PlanarConstraint::Midpoint { point, line } => {
-            points.contains(point) ^ entities.contains(line)
-        }
-        PlanarConstraint::PointOnCircularCurve { point, curve } => {
-            points.contains(point) ^ entities.contains(curve)
-        }
-        PlanarConstraint::Concentric { curves: [a, b] }
-        | PlanarConstraint::EqualRadius { curves: [a, b] } => {
-            entities.contains(a) ^ entities.contains(b)
-        }
-        PlanarConstraint::LineTangent { line, curve, .. } => {
-            entities.contains(line) ^ entities.contains(curve)
-        }
-        _ => false,
-    }
-}
-
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn enter_stretch_base(&mut self, tool: &mut SketchStretchState, base: [f64; 2]) {
         if tool.entities.is_empty() {
             self.reset_stretch_to_geometry(tool);
@@ -250,17 +164,7 @@ impl<
         &self,
         tool: &SketchStretchState,
     ) -> Result<(bool, Vec<SketchConstraintId>, bool), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         Ok(inspect_stretch_constraints_for_geometry(
             geometry,
             &tool.entities,

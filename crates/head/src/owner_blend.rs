@@ -211,24 +211,12 @@ pub(super) struct CreateFeatureState {
     pub(super) assembly_selection: owner_assembly_selection::AssemblySelectionState,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn require_blend_selection(
         &self,
         request: &oblikovati_gui::GuiFilletRequest,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(request.document)?;
         let edges: Vec<_> = self
             .chosen_model_edges(request.document)
             .iter()
@@ -245,21 +233,13 @@ impl<
     }
     fn selected_fillet(&self, document: u64, radius: &str) -> Result<PreparedFillet, String> {
         let (body, edges) = self.selected_blend_inputs(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         prepare_fillet(session.snapshot(), body, edges, radius).map_err(|cause| cause.to_string())
     }
 
     fn selected_chamfer(&self, document: u64, distance: &str) -> Result<PreparedChamfer, String> {
         let (body, edges) = self.selected_blend_inputs(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         prepare_chamfer(session.snapshot(), body, edges, distance)
             .map_err(|cause| cause.to_string())
     }
@@ -273,14 +253,7 @@ impl<
         if selected.iter().any(|edge| edge.feature != first.feature) {
             return Err("blend edges: expected edges from one body".into());
         }
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let body = self
             .part_scenes
             .current(session)?
@@ -337,11 +310,7 @@ impl<
             -> Result<oblikovati_model::feature::FeatureId, oblikovati_api::Error>,
     ) -> Result<bool, String> {
         self.clear_extrusion_preview();
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let generation = session.generation();
         let scene = session
             .preview_projected(create, |candidate, feature| {
@@ -412,11 +381,7 @@ impl<
         request: &oblikovati_gui::GuiFilletEditRequest,
     ) -> Result<(), String> {
         self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(request.document)?;
         if session.generation() != request.generation {
             return Err(format!(
                 "blend edit generation {}: expected current generation {}",
@@ -451,12 +416,7 @@ impl<
     ) -> Result<bool, String> {
         self.require_blend_edit(request)?;
         self.clear_extrusion_preview();
-        let requires_ordered_recompute = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let requires_ordered_recompute = self.workspace_snapshot(request.document)?
             .sketches
             .requires_part_dependency_recompute();
         if !requires_ordered_recompute {
@@ -464,11 +424,7 @@ impl<
                 .ensure_edit_checkpoints(&mut self.files, request.document)?;
         }
         self.require_blend_edit(request)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(request.document)?;
         let edit = super::owner_extrusion_preview::feature_distance_request(
             request.feature.0,
             &request.radius,
@@ -483,13 +439,7 @@ impl<
                 },
             )
             .map_err(|cause| cause.to_string())?;
-        self.extrusion_preview = Some((
-            request.document,
-            request.generation,
-            scene,
-            super::owner_extrusion_preview::PreviewKind::Replacement,
-        ));
-        self.part_scenes.invalidate_presentation();
+        self.set_replacement_preview(request.document, request.generation, scene);
         Ok(true)
     }
 }

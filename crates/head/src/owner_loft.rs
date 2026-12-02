@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Collect exact sketch identities from viewport picks in a Loft draft.
-use super::*;
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::{
     GuiLoftAction, GuiLoftEditSeed, GuiLoftElement, GuiLoftPathMode, GuiLoftSection,
@@ -60,15 +59,7 @@ impl LoftSelection {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn loft_command(&mut self, action: GuiLoftAction) -> Result<bool, String> {
         match action {
             GuiLoftAction::Open | GuiLoftAction::OpenEdit(_) => Ok(false),
@@ -103,11 +94,7 @@ impl<
 
     fn begin_loft(&mut self, document: u64, feature: Option<FeatureId>) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let generation = session.generation();
         let sources = feature
             .map(|id| loft_sources(session.snapshot(), id))
@@ -143,11 +130,7 @@ impl<
     }
 
     fn choose_loft_path(&mut self, document: u64, mode: GuiLoftPathMode) -> Result<bool, String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let Some(draft) = self.loft_selection.as_ref().filter(|draft| {
             draft.document == document && draft.generation == generation && draft.path_mode != mode
@@ -207,11 +190,7 @@ impl<
         document: u64,
         output: SketchLoftOutput,
     ) -> Result<bool, String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let Some(draft) = self.loft_selection.as_ref().filter(|draft| {
             draft.document == document
@@ -245,11 +224,7 @@ impl<
 
     fn commit_new_loft(&mut self, document: u64) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let draft = self
             .loft_selection
             .as_ref()
@@ -287,11 +262,7 @@ impl<
         output: SketchLoftOutput,
         path: Option<SketchLoftCenterLine>,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let prepared =
             oblikovati_automation::prepare_loft(session.snapshot(), sections, output, path)
                 .map_err(|cause| cause.to_string())?;
@@ -305,11 +276,7 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if !self.loft_selection.as_ref().is_some_and(|draft| {
             draft.document == document && draft.generation == session.generation()
         }) {
@@ -366,11 +333,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let sources = snapshot
             .sketches

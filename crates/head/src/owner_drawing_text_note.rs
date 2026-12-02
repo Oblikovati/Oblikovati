@@ -1,81 +1,39 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner transactions for drawing general text notes and referenced model parameter collection.
-use super::*;
 use oblikovati_gui::{GuiDrawingDimensionAction, GuiDrawingModelParameter, GuiDrawingModelSource};
 use oblikovati_model::{
     parameter::{ParameterValue, kind_name},
     quantity::Dimension,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_text_note_action(
         &mut self,
         action: &GuiDrawingDimensionAction,
     ) -> Result<bool, String> {
         match action {
             GuiDrawingDimensionAction::CreateTextNote { drawing, text_note } => {
-                self.require_editable_drawing(*drawing)?;
                 let def = (**text_note).clone();
-                self.files
-                    .commands(*drawing)
-                    .map_err(|cause| cause.to_string())?
-                    .run("Text", |snapshot, _| {
-                        let doc = snapshot
-                            .drawing
-                            .as_mut()
-                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                        let active = doc.active_sheet();
-                        doc.add_text_note(active, def.clone())
-                            .map(|_| ())
-                            .map_err(|cause| cause.to_string())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
+                self.run_active_drawing_command(*drawing, "Text", |doc, active| {
+                    doc.add_text_note(active, def.clone())
+                        .map(|_| ())
+                        .map_err(|cause| cause.to_string())
+                })
             }
             GuiDrawingDimensionAction::UpdateTextNote { drawing, text_note } => {
-                self.require_editable_drawing(*drawing)?;
                 let def = (**text_note).clone();
-                self.files
-                    .commands(*drawing)
-                    .map_err(|cause| cause.to_string())?
-                    .run("Edit Text", |snapshot, _| {
-                        let doc = snapshot
-                            .drawing
-                            .as_mut()
-                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                        let active = doc.active_sheet();
-                        doc.update_text_note(active, def.clone())
-                            .map_err(|cause| cause.to_string())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
+                self.run_active_drawing_command(*drawing, "Edit Text", |doc, active| {
+                    doc.update_text_note(active, def.clone())
+                        .map_err(|cause| cause.to_string())
+                })
             }
             GuiDrawingDimensionAction::DeleteTextNote { drawing, name } => {
-                self.require_editable_drawing(*drawing)?;
                 let target = name.clone();
-                self.files
-                    .commands(*drawing)
-                    .map_err(|cause| cause.to_string())?
-                    .run("Delete Text", |snapshot, _| {
-                        let doc = snapshot
-                            .drawing
-                            .as_mut()
-                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                        let active = doc.active_sheet();
-                        doc.delete_text_note(active, &target)
-                            .map(|_| ())
-                            .map_err(|cause| cause.to_string())
-                    })
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
+                self.run_active_drawing_command(*drawing, "Delete Text", |doc, active| {
+                    doc.delete_text_note(active, &target)
+                        .map(|_| ())
+                        .map_err(|cause| cause.to_string())
+                })
             }
             _ => Ok(false),
         }

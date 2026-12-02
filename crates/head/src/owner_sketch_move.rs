@@ -6,7 +6,6 @@ use oblikovati_gui::{
     GuiPrecisePoint, GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchEntityId};
-use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
 #[path = "owner_sketch_move_constraints.rs"]
 mod constraints;
@@ -49,15 +48,7 @@ impl SketchMoveState {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn sketch_move_command(
         &mut self,
         action: GuiSketchMoveAction,
@@ -231,10 +222,7 @@ impl<
         changed
     }
     fn cancel_sketch_move(&mut self, edit: HeadSketchEdit) -> bool {
-        self.command_notice = Some(match self.clear_geometric_picks(edit) {
-            Ok(()) => DesktopCommandNotice::Ready,
-            Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-        });
+        self.cancel_sketch_tool_clearing_picks(edit, false);
         true
     }
     fn move_event(
@@ -266,47 +254,13 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let entity = if let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            super::sketch_picking::SketchPickFilter::Any,
-        )? {
-            hit.entity
-        } else {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|e| e.to_string())?;
-            let Some((id, _, _)) =
-                crate::owner::sketch_tools_gui::sketch_image::props::image_boundary_pick(
-                    session.snapshot(),
-                    tool.edit,
-                    pixel,
-                    window,
-                )
-            else {
-                return Ok(false);
-            };
-            id
+        let Some(entity) = self.pick_sketch_entity_or_image(tool.edit, pixel, window)? else {
+            return Ok(false);
         };
         let single = self.sketch_memory.move_optimize_single;
-        let mode = if single {
-            SelectionClickMode::Replace
-        } else {
-            SelectionClickMode::Toggle
-        };
-        self.store_sketch_click(tool.edit, Some(entity), mode)?;
-        if single {
-            tool.entities.clear();
-            tool.entities.push(entity);
+        if self.apply_transform_entity_selection(tool.edit, &mut tool.entities, entity, single)? {
             tool.stage = MoveStage::Base;
             self.placement_notice("Move: Select base point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == entity) {
-            tool.entities.remove(index);
-        } else {
-            tool.entities.push(entity);
         }
         Ok(true)
     }
@@ -459,32 +413,16 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> Result<(), String> {
-        use super::owner_precise_input::TriadPick;
-        if is_cancel(event) {
-            self.sketch_memory.triad_pick = None;
-        } else if let Some((pixel, true)) = move_pointer(event) {
-            self.sketch_memory.triad_pick = match self.sketch_memory.triad_pick {
-                Some(TriadPick::Source) => Some(TriadPick::Target),
-                Some(TriadPick::Target) => {
-                    self.sketch_memory.triad = window.sketch_point(pixel, tool.edit.plane)?;
-                    None
-                }
-                None => None,
-            };
-        }
-        let prompt = match (self.sketch_memory.triad_pick, tool.stage) {
-            (Some(TriadPick::Source), _) => "Select the triad's origin",
-            (Some(TriadPick::Target), _) => "Select the triad's new position",
-            (None, MoveStage::Geometry) => "Move: Select geometry",
-            (None, MoveStage::Base) => "Move: Select base point",
-            (None, MoveStage::ConfirmDimRelax(_)) => "Move: Relax dimensions?",
-            (None, MoveStage::ConfirmConstraintRemoval(_)) => "Move: Remove constraints?",
-            (None, MoveStage::Target(_)) => "Move: Select end point",
-            (None, MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection) => {
+        let fallback = match tool.stage {
+            MoveStage::Geometry => "Move: Select geometry",
+            MoveStage::Base => "Move: Select base point",
+            MoveStage::ConfirmDimRelax(_) => "Move: Relax dimensions?",
+            MoveStage::ConfirmConstraintRemoval(_) => "Move: Remove constraints?",
+            MoveStage::Target(_) => "Move: Select end point",
+            MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection => {
                 "Move could not be completed"
             }
         };
-        self.placement_notice(prompt.into());
-        Ok(())
+        self.advance_sketch_triad_event(tool.edit, event, window, fallback)
     }
 }

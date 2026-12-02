@@ -42,15 +42,7 @@ impl LayoutCreation {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in super::super) fn drawing_layout_action(
         &mut self,
         request: &GuiDrawingLayoutAction,

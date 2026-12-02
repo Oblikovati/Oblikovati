@@ -3,9 +3,8 @@
 #[path = "owner_hole_pick.rs"]
 mod pick;
 #[path = "owner_hole_seed.rs"]
-mod seed;
+pub(in crate::owner) mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedHole, build_hole_definition, prepare_hole_definition, replace_hole,
 };
@@ -51,15 +50,9 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+type TerminationPlaneFrame = ([f64; 3], [f64; 3]);
+
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_hole_preview(
         &self,
         document: u64,
@@ -144,16 +137,7 @@ impl<
     }
 
     fn require_hole_generation(&self, request: &GuiHoleRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("hole: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "hole")
     }
 
     fn preview_hole(&mut self, request: &GuiHoleRequest) -> Result<HoleOutcome, String> {
@@ -174,24 +158,14 @@ impl<
         let inputs = seed::request_to_inputs(request, body.clone(), face.clone())?;
         let (definition, commit) = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_hole_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 let def = prepared.definition().clone();
                 (def, HoleCommit::Create(Box::new(prepared)))
             }
             Some(id) => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let edited =
                     build_hole_definition(snapshot, &inputs).map_err(|cause| cause.to_string())?;
                 (edited.clone(), HoleCommit::Edit(id, Box::new(edited)))
@@ -205,39 +179,15 @@ impl<
             return Ok(HoleOutcome::Ready(commit));
         }
         let eval_result = self.evaluate_hole_preview_scene(request, &commit);
-        match eval_result {
-            Ok(mut scene) => {
-                scene.triangles.extend(red_triangles);
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
-                Ok(HoleOutcome::Ready(commit))
-            }
-            Err(cause) => {
-                if !red_triangles.is_empty() {
-                    let scene = oblikovati_viewport::ViewportScene {
-                        background: [0.0, 0.0, 0.0],
-                        triangles: red_triangles,
-                    };
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Additive,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                    if request.direction_flipped {
-                        return Ok(HoleOutcome::UnchangedCut(cause));
-                    }
-                } else {
-                    self.clear_extrusion_preview();
-                }
-                Err(cause)
-            }
+        match self.apply_cut_preview_result(
+            request.document,
+            request.generation,
+            request.direction_flipped,
+            red_triangles,
+            eval_result,
+        )? {
+            None => Ok(HoleOutcome::Ready(commit)),
+            Some(cause) => Ok(HoleOutcome::UnchangedCut(cause)),
         }
     }
 
@@ -246,46 +196,15 @@ impl<
         request: &GuiHoleRequest,
         commit: &HoleCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             HoleCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             HoleCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_hole(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_hole(candidate, id, edited.clone()))
             }
         }
     }
@@ -297,28 +216,42 @@ impl<
         face_key: &[u8],
         definition: &HoleDefinition,
     ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let mut resolved = definition
-            .resolve(&session.snapshot().parameters)
-            .map_err(|cause| cause.to_string())?;
+        self.hole_preview_triangles_for_definition(document, body_key, face_key, definition, CUT_PREVIEW_RED)
+    }
+
+    fn resolve_hole_body_for_face(&self, document: u64, face: &[u8]) -> Result<Vec<u8>, String> {
+        self.resolve_face_body_key(document, face, "hole: expected a current solid face")
+    }
+
+    pub(in crate::owner) fn resolve_termination_work_plane(
+        datums: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation,
+        surface: Option<&oblikovati_model::feature::hole::HoleTerminationSurface>,
+    ) -> Result<Option<TerminationPlaneFrame>, String> {
+        let Some(oblikovati_model::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) =
+            surface
+        else {
+            return Ok(None);
+        };
+        use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+        let frame = datums.plane(*plane_id).map_err(|cause| cause.to_string())?;
+        Ok(Some((frame.recipe().origin, frame.normal())))
+    }
+
+    pub(in crate::owner) fn body_cut_preview_triangles(
+        &self,
+        document: u64,
+        body_key: &[u8],
+        color: [f32; 4],
+        missing_err: &str,
+        build: impl FnOnce(
+            &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation,
+            &oblikovati_martensite::NamedSolid,
+            &oblikovati_model::history::DocumentEditHistory,
+            oblikovati_model::identity::DocumentGuid,
+        ) -> Result<Vec<oblikovati_martensite::DisplayTriangle>, String>,
+    ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
-        if let Some(oblikovati_model::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) =
-            resolved.termination_surface
-        {
-            use oblikovati_model::feature::work_plane::WorkPlaneResolver;
-            let frame = evaluation
-                .datum_evaluation()
-                .plane(plane_id)
-                .map_err(|cause| cause.to_string())?;
-            resolved.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
-        }
         for body in evaluation.ordered_bodies() {
             let Ok(key) = body.body_reference_key(session.history(), guid) else {
                 continue;
@@ -326,68 +259,70 @@ impl<
             if key != body_key {
                 continue;
             }
-            let tris = body.hole_preview_triangles(
+            let tris = build(
+                &evaluation.datum_evaluation(),
+                body,
                 session.history(),
                 guid,
-                face_key,
-                &resolved,
-                crate::part_scene::DISPLAY_MESH,
             )?;
             return Ok(tris
                 .into_iter()
                 .map(|tri| oblikovati_viewport::ViewportTriangle {
                     positions: tri.positions.map(|p| p.map(|c| c as f32)),
                     normals: tri.normals.map(|ns| ns.map(|n| n.map(|c| c as f32))),
-                    color: CUT_PREVIEW_RED,
+                    color,
                     face_index: None,
                 })
                 .collect());
         }
-        Err("hole preview: source body not found".into())
+        Err(missing_err.into())
     }
 
-    fn resolve_hole_body_for_face(&self, document: u64, face: &[u8]) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
-        for body in evaluation.ordered_bodies() {
-            let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
-                continue;
-            };
-            if keys.iter().any(|k| k.as_slice() == face) {
-                return Ok(body.body_reference_key(session.history(), guid)?.to_vec());
+    pub(in crate::owner) fn apply_cut_preview_result(
+        &mut self,
+        document: u64,
+        generation: u64,
+        direction_flipped: bool,
+        red_triangles: Vec<oblikovati_viewport::ViewportTriangle>,
+        eval_result: Result<oblikovati_viewport::ViewportScene, String>,
+    ) -> Result<Option<String>, String> {
+        match eval_result {
+            Ok(mut scene) => {
+                scene.triangles.extend(red_triangles);
+                self.set_replacement_preview(document, generation, scene);
+                Ok(None)
+            }
+            Err(cause) => {
+                if !red_triangles.is_empty() {
+                    let scene = oblikovati_viewport::ViewportScene {
+                        background: [0.0, 0.0, 0.0],
+                        triangles: red_triangles,
+                    };
+                    self.extrusion_preview = Some((
+                        document,
+                        generation,
+                        scene,
+                        crate::owner::owner_extrusion_preview::PreviewKind::Additive,
+                    ));
+                    self.part_scenes.invalidate_presentation();
+                    if direction_flipped {
+                        return Ok(Some(cause));
+                    }
+                } else {
+                    self.clear_extrusion_preview();
+                }
+                Err(cause)
             }
         }
-        Err("hole: expected a current solid face".into())
     }
 
     fn commit_hole(&mut self, document: u64, commit: HoleCommit) -> Result<(), String> {
         match commit {
             HoleCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Hole",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Hole", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             HoleCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Hole",
-                    |snapshot, _| replace_hole(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Hole", |snapshot, _| replace_hole(snapshot, id, *definition))?;
             }
         }
         Ok(())

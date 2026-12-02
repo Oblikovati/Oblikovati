@@ -3,15 +3,7 @@ use super::*;
 use crate::HeadSketchEdit;
 use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART, DocumentType};
 use oblikovati_model::{document_sketch::DocumentSketchId, history::DocumentSketchCreation};
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn sketch_inspection_edit(
         &self,
     ) -> Option<oblikovati_automation::SketchInspectionEdit> {
@@ -333,11 +325,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<HeadSketchEdit, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let plane = if oblikovati_automation::requires_part_replay(snapshot) {
             match self.part_scenes.current(session) {
@@ -372,11 +360,7 @@ impl<
             ));
         }
         self.sketch_document_kind(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if session.in_transaction() {
             return Err(format!(
                 "sketch edit document {document}: expected no open transaction"

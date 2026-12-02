@@ -5,7 +5,6 @@ mod ops;
 #[path = "owner_repair_bodies_pick.rs"]
 mod pick;
 
-use super::*;
 use oblikovati_gui::{
     GuiRepairBodiesAction, GuiRepairBodiesEntrySeed, GuiRepairBodiesPick,
     GuiRepairEnvironmentState, GuiRepairNormalArrow, GuiRepairReverseMode, GuiRepairStitchMode,
@@ -121,15 +120,7 @@ pub(super) fn find_feature(
         .find(|feat| feat.id() == id)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_repair_bodies_pick(
         &self,
         document: u64,

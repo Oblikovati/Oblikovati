@@ -51,15 +51,7 @@ impl AssemblyPlacementSession {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn assembly_placement_action_from_gui(
         &mut self,
         action: GuiAssemblyPlacementAction,
@@ -217,11 +209,7 @@ impl<
     }
 
     fn assembly_occurrence_names(&self, document: u64) -> Result<Vec<String>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         Ok(session
             .snapshot()
             .assembly

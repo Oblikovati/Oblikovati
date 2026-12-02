@@ -4,47 +4,17 @@ use super::super::super::*;
 use super::{RotateStage, SketchRotateState};
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::GuiPrecisePoint;
-use oblikovati_session::selection::SelectionClickMode;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::ViewportEvent;
 
 fn is_cancel(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 
 fn rotate_pointer(event: ViewportEvent) -> Option<([i32; 2], bool)> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Motion { position, .. }) => Some((position, false)),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) if !modifiers.alt && !modifiers.super_key => Some((position, true)),
-        _ => None,
-    }
+    crate::owner::owner_shared::sketch_pointer_event(event)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn process_sketch_rotate(
         &mut self,
         mut tool: Box<SketchRotateState>,
@@ -117,31 +87,13 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            crate::owner::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
+        let Some(entity) = self.pick_sketch_entity_any(tool.edit, pixel, window)? else {
             return Ok(false);
         };
         let single = self.sketch_memory.rotate_optimize_single;
-        let mode = if single {
-            SelectionClickMode::Replace
-        } else {
-            SelectionClickMode::Toggle
-        };
-        self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
-        if single {
-            tool.entities.clear();
-            tool.entities.push(hit.entity);
+        if self.apply_transform_entity_selection(tool.edit, &mut tool.entities, entity, single)? {
             tool.stage = RotateStage::Center;
             self.placement_notice("Rotate: Select center point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == hit.entity) {
-            tool.entities.remove(index);
-        } else {
-            tool.entities.push(hit.entity);
         }
         Ok(true)
     }
@@ -170,54 +122,24 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<Option<[f64; 2]>, String> {
-        const SNAP_PX_SQ: i64 = 64;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
-        let mut best: Option<(i64, [f64; 2])> = None;
-        for position in geometry
-            .points()
-            .iter()
-            .map(|p| p.position)
-            .chain(std::iter::once([0.0, 0.0]))
-        {
-            if let Ok(projected) = window.sketch_pixel(edit.plane, position) {
-                let dx = i64::from(projected[0]) - i64::from(pixel[0]);
-                let dy = i64::from(projected[1]) - i64::from(pixel[1]);
-                let dist_sq = dx * dx + dy * dy;
-                if dist_sq <= SNAP_PX_SQ && best.is_none_or(|(d, _)| dist_sq < d) {
-                    best = Some((dist_sq, position));
-                }
-            }
-        }
-        if let Some((_, snapped)) = best {
-            return Ok(Some(snapped));
-        }
-        window.sketch_point(pixel, edit.plane)
+        self.snap_sketch_point_px(edit, pixel, window, 64, None)
     }
 
     pub(in crate::owner) fn rotate_precise_target(
         &self,
     ) -> Option<(HeadSketchEdit, Option<[f64; 2]>)> {
-        let Some(SketchToolState::Rotate(tool)) = &self.sketch_tool else {
+        let SketchToolState::Rotate(tool) = self.sketch_tool.as_ref()? else {
             return None;
         };
-        if !matches!(
-            tool.stage,
-            RotateStage::Center | RotateStage::PendingPreciseCenter(_)
-        ) || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-        {
-            return None;
-        }
-        Some((tool.edit, tool.pointer))
+        self.active_sketch_precise_target(
+            tool.edit,
+            tool.generation,
+            tool.pointer,
+            matches!(
+                tool.stage,
+                RotateStage::Center | RotateStage::PendingPreciseCenter(_)
+            ),
+        )
     }
 
     pub(in crate::owner) fn precise_rotate_point(
@@ -246,31 +168,15 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> Result<(), String> {
-        use crate::owner::owner_precise_input::TriadPick;
-        if is_cancel(event) {
-            self.sketch_memory.triad_pick = None;
-        } else if let Some((pixel, true)) = rotate_pointer(event) {
-            self.sketch_memory.triad_pick = match self.sketch_memory.triad_pick {
-                Some(TriadPick::Source) => Some(TriadPick::Target),
-                Some(TriadPick::Target) => {
-                    self.sketch_memory.triad = window.sketch_point(pixel, tool.edit.plane)?;
-                    None
-                }
-                None => None,
-            };
-        }
-        let prompt = match (self.sketch_memory.triad_pick, tool.stage) {
-            (Some(TriadPick::Source), _) => "Select the triad's origin",
-            (Some(TriadPick::Target), _) => "Select the triad's new position",
-            (None, RotateStage::Geometry) => "Rotate: Select geometry",
-            (None, RotateStage::Center | RotateStage::PendingPreciseCenter(_)) => {
+        let fallback = match tool.stage {
+            RotateStage::Geometry => "Rotate: Select geometry",
+            RotateStage::Center | RotateStage::PendingPreciseCenter(_) => {
                 "Rotate: Select center point"
             }
-            (None, RotateStage::ConfirmConstraintRemoval(_)) => "Rotate: Remove constraints?",
-            (None, RotateStage::Angle(_)) => "Rotate: Enter angle",
-            (None, RotateStage::ConstrainedRejection) => "Rotate could not be completed",
+            RotateStage::ConfirmConstraintRemoval(_) => "Rotate: Remove constraints?",
+            RotateStage::Angle(_) => "Rotate: Enter angle",
+            RotateStage::ConstrainedRejection => "Rotate could not be completed",
         };
-        self.placement_notice(prompt.into());
-        Ok(())
+        self.advance_sketch_triad_event(tool.edit, event, window, fallback)
     }
 }

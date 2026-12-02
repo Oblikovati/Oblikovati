@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Picking, scene clipping, translucent plane overlays, and rotate guides for Section View (#4207).
 use super::{cross3, plane_spec_from_sketch_plane, to_model_mode};
-use crate::owner::*;
 use oblikovati_gui::{GuiSectionManipulationMode, GuiSectionStage};
 use oblikovati_model::{
     feature::FeatureId,
@@ -39,15 +38,7 @@ fn to_clip_plane(spec: SectionPlaneSpec) -> SectionClipPlane {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn orient_section_plane_to_body(
         &self,
         document: u64,
@@ -158,14 +149,7 @@ impl<
         document: u64,
         face_key: &[u8],
     ) -> Result<Option<SectionPlaneSpec>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         for (_, body) in self.part_scenes.current(session)?.ordered_body_outputs() {
             if let Ok(plane) = body.face_plane(session.history(), guid, face_key) {
                 return plane_spec_from_sketch_plane(plane).map(Some);

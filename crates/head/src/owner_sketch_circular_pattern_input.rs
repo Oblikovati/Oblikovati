@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport picking, boundary region detection, and preview construction for 2D Sketch Circular Pattern.
-use super::super::super::*;
 use super::SketchCircularPatternState;
 use crate::{
     HeadWindow,
@@ -11,18 +10,9 @@ use oblikovati_gui::GuiSketchCircularPatternStage;
 use oblikovati_model::sketch::{
     Sketch2D, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryRegion,
 };
-use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner::sketch_interaction) fn process_sketch_circular_pattern(
         &mut self,
         mut tool: Box<SketchCircularPatternState>,
@@ -30,20 +20,12 @@ impl<
         window: &dyn HeadWindow,
     ) -> bool {
         if is_cancel(event) {
-            self.sketch_alias.clear();
-            self.command_notice = Some(match self.clear_geometric_picks(tool.edit) {
-                Ok(()) => DesktopCommandNotice::Ready,
-                Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-            });
+            self.cancel_sketch_tool_clearing_picks(tool.edit, true);
             return true;
         }
         let outcome = self.circular_pattern_event(&mut tool, event, window);
-        let changed = !matches!(outcome, Ok(false));
-        if let Err(cause) = outcome {
-            self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-        }
         self.sketch_tool = Some(SketchToolState::CircularPattern(tool));
-        changed
+        self.finish_sketch_tool_outcome(outcome)
     }
 
     fn circular_pattern_event(
@@ -90,33 +72,7 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let hit = match self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            super::super::super::sketch_picking::SketchPickFilter::Curves,
-        )? {
-            Some(hit) => hit,
-            None => {
-                let Some(hit) = self.resolve_sketch_hit(
-                    tool.edit,
-                    pixel,
-                    window,
-                    super::super::super::sketch_picking::SketchPickFilter::Any,
-                )?
-                else {
-                    return Ok(false);
-                };
-                hit
-            }
-        };
-        self.store_sketch_click(tool.edit, Some(hit.entity), SelectionClickMode::Toggle)?;
-        if let Some(pos) = tool.seed.iter().position(|id| *id == hit.entity) {
-            tool.seed.remove(pos);
-        } else {
-            tool.seed.push(hit.entity);
-        }
-        Ok(true)
+        self.toggle_sketch_curve_or_any_entity(tool.edit, &mut tool.seed, pixel, window)
     }
 
     fn circular_pattern_pick_axis(
@@ -181,20 +137,7 @@ impl<
         let Some(def) = tool.current_definition() else {
             return Ok(false);
         };
-        let geometry = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
-            session
-                .snapshot()
-                .sketches
-                .get(tool.edit.sketch)
-                .map_err(|cause| cause.to_string())?
-                .geometry()
-                .clone()
-        };
+        let geometry = self.sketch_geometry(tool.edit)?.clone();
         let Some(seed_center) = seed_representative_point(&geometry, &def.seed) else {
             return Ok(false);
         };
@@ -224,17 +167,7 @@ impl<
         let Some(raw) = window.sketch_point(pixel, edit.plane)? else {
             return Ok(None);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let mut best: Option<(f64, [f64; 2])> = None;
         let snap_tol = 0.25;
         let d_origin = raw[0].hypot(raw[1]);
@@ -255,11 +188,7 @@ impl<
         tool: &SketchCircularPatternState,
         click_pt: [f64; 2],
     ) -> Result<Option<SketchPatternBoundaryRegion>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let snapshot = session.snapshot();
         let geometry = snapshot
             .sketches

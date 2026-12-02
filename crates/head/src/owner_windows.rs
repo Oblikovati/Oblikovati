@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! More than one window on a document: each has its own view and its own sketch edit.
-use super::*;
 use oblikovati_gui::GuiDocumentWindow;
 
 use crate::FIRST_EXTRA_WINDOW;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// The window in front; a document with one window is its own window.
     pub(super) fn active_view_slot(&self) -> u64 {
         let Some(document) = self.files.workspace().active_document() else {

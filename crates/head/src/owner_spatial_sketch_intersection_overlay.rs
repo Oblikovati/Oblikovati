@@ -68,32 +68,13 @@ fn push_origin_plane_highlight(
     planes: &mut Vec<ViewportDatumPlane>,
     plane_kind: GuiOriginPlaneKind,
 ) {
-    let (u, v) = match plane_kind {
-        GuiOriginPlaneKind::Xy => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-        GuiOriginPlaneKind::Xz => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
-        GuiOriginPlaneKind::Yz => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
-    };
-    let span = 6.0;
-    let corner = |su: f64, sv: f64| -> [f64; 3] {
-        [
-            (u[0] * su + v[0] * sv) * span,
-            (u[1] * su + v[1] * sv) * span,
-            (u[2] * su + v[2] * sv) * span,
-        ]
-    };
-    let datum = ViewportDatumPlane {
-        corners: [
-            corner(-1.0, -1.0),
-            corner(1.0, -1.0),
-            corner(1.0, 1.0),
-            corner(-1.0, 1.0),
-        ],
-        fill: PLANE_BLUE_FILL,
-        border: PLANE_BLUE_BORDER,
-    };
-    if datum.validate().is_ok() {
-        planes.push(datum);
-    }
+    super::super::super::shared::push_origin_plane_datum(
+        planes,
+        plane_kind,
+        6.0,
+        PLANE_BLUE_FILL,
+        PLANE_BLUE_BORDER,
+    );
 }
 
 pub(in crate::owner) fn append_spatial_intersection_curves(

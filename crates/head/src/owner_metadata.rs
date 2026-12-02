@@ -36,15 +36,7 @@ pub(super) fn validate_typed_property(
     Ok(())
 }
 
-impl<
-    O: super::TransactionObserver,
-    W: super::WorkspaceObserver,
-    F: super::DocumentFiles,
-    G: super::GuidSource,
-    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
-    S: super::DispatchWakeup,
-> super::DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_typed_document_property(
         &mut self,
         request: &SetPropertyArgs,
@@ -55,11 +47,7 @@ impl<
                 request.document
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(request.document)?;
         validate_typed_property(&session.snapshot().properties, request)?;
         oblikovati_api::client::Client::new(self.document_host())
             .documents()

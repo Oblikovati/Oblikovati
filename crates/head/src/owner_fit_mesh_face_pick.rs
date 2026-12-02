@@ -1,20 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Mesh facet ray picking, brush expansion, and viewport highlighting for Fit Mesh Face (#3918).
-use super::super::*;
 use crate::owner::browser_selection::ChosenModelFace;
 use oblikovati_gui::GuiFitMeshFacePick;
 use oblikovati_model::feature::{imported_model::ImportedFileKind, part::PartFeatureDefinition};
-use oblikovati_session::selection::{SelectionFilter, SelectionKind};
+use oblikovati_session::selection::SelectionKind;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_fit_mesh_face_geometry(
         &mut self,
         document: u64,
@@ -27,13 +18,7 @@ impl<
         }
         let brush_size = state.brush_size;
         let tol_cm = state.tolerance_cm;
-        let allowed = SelectionFilter::only([SelectionKind::Face]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [SelectionKind::Face])? else {
             return Ok(None);
         };
         let crate::part_scene::pick_candidates::PickTarget::Face(feature, face_key) = picked.target

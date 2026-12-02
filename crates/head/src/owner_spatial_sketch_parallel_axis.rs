@@ -2,7 +2,6 @@
 //! Apply 3D Sketch axis/plane-parallel constraints to lines and spline endpoint handles.
 use super::super::line::SpatialLineToolState;
 use super::super::spline::ActiveSpatialSplineHandle;
-use super::super::*;
 use oblikovati_gui::GuiOriginPlaneKind;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -34,15 +33,7 @@ const HANDLE_TEAL: Rgba = Rgba {
     a: 1.0,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn apply_spatial_parallel_axis(
         &mut self,
         document: u64,
@@ -50,16 +41,8 @@ impl<
         line_id: SketchEntityId,
         axis: SpatialAxis,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Parallel Axis", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mov_line = current
+        self.update_spatial_sketch(document, sketch_id, "3D Parallel Axis", |current, ids| {
+            let mov_line = current
                     .line(line_id)
                     .ok_or_else(|| format!("line {line_id:?}: not found"))?;
                 let (mov_a, mov_b) = current
@@ -86,12 +69,8 @@ impl<
                     });
                 }
                 let updated = current.with_points_and_axis_constraints(points, axes)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.create_features
             .spatial_sketch
             .line
@@ -116,11 +95,7 @@ impl<
             return Ok(false);
         };
         let handle = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
                 return Ok(false);
             };
@@ -183,11 +158,7 @@ impl<
         axis: SpatialAxis,
     ) -> Result<bool, String> {
         let hit = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
                 return Ok(false);
             };
@@ -221,16 +192,8 @@ impl<
             return Ok(false);
         }
         let new_dir = [d[0] / norm, d[1] / norm, d[2] / norm];
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Parallel Axis", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "3D Parallel Axis", |current, _| {
+            let mut points = current.points().to_vec();
                 let ep_pos = points
                     .iter()
                     .find(|p| p.id == endpoint_id)
@@ -253,12 +216,8 @@ impl<
                 }
                 let splines = current.splines().to_vec();
                 let updated = current.with_splines_and_points(points, splines)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         if let Some(h) = self
             .create_features
             .spatial_sketch
@@ -371,30 +330,11 @@ pub(in crate::owner) fn append_parallel_plane_overlay(
     let Some(plane_kind) = state.parallel.highlighted_plane else {
         return;
     };
-    let (u, v) = match plane_kind {
-        GuiOriginPlaneKind::Xy => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-        GuiOriginPlaneKind::Xz => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
-        GuiOriginPlaneKind::Yz => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
-    };
-    let span = 12.0;
-    let corner = |su: f64, sv: f64| -> [f64; 3] {
-        [
-            (u[0] * su + v[0] * sv) * span,
-            (u[1] * su + v[1] * sv) * span,
-            (u[2] * su + v[2] * sv) * span,
-        ]
-    };
-    let datum = ViewportDatumPlane {
-        corners: [
-            corner(-1.0, -1.0),
-            corner(1.0, -1.0),
-            corner(1.0, 1.0),
-            corner(-1.0, 1.0),
-        ],
-        fill: PARALLEL_PLANE_FILL,
-        border: PARALLEL_PLANE_BORDER,
-    };
-    if datum.validate().is_ok() {
-        planes.push(datum);
-    }
+    super::super::shared::push_origin_plane_datum(
+        planes,
+        plane_kind,
+        12.0,
+        PARALLEL_PLANE_FILL,
+        PARALLEL_PLANE_BORDER,
+    );
 }

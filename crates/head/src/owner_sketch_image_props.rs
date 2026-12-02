@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Image Properties, Chroma Key, linked-image resolution, browser projection, and boundary picking.
-use super::super::super::*;
 use crate::sketch_image_decode::{
     DecodedSketchImage, decode_base64, decode_image_bytes, decode_image_file, encode_base64,
     lower_left_rgb, rgb_to_win_hsl,
@@ -220,15 +219,7 @@ fn point_to_segment_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     ((p[0] - cx).powi(2) + (p[1] - cy).powi(2)).sqrt()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn open_image_properties(
         &mut self,
         sketch: DocumentSketchId,
@@ -239,13 +230,8 @@ impl<
             .workspace()
             .active_document()
             .ok_or_else(|| "image properties: expected an active document".to_string())?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
-        let placed = session
-            .snapshot()
+        let placed = self
+            .workspace_snapshot(document)?
             .sketches
             .get(sketch)
             .map_err(|e| e.to_string())?;
@@ -416,13 +402,8 @@ impl<
             .active_document()
             .ok_or_else(|| "update image: expected an active document".to_string())?;
         let reference = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|e| e.to_string())?;
-            let placed = session
-                .snapshot()
+            let placed = self
+                .workspace_snapshot(document)?
                 .sketches
                 .get(sketch)
                 .map_err(|e| e.to_string())?;

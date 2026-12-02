@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Extend tool for extending curves to intersecting boundaries.
-use super::parallel::reset_constraint_tools;
 use super::trim::pick_trim_line;
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -39,34 +37,9 @@ impl SpatialExtendToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_extend(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.extend.active = true;
         true
     }
@@ -78,15 +51,7 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<bool, String> {
-        let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                return Ok(false);
-            };
+        let picked = self.query_spatial_sketch(document, sketch_id, |spatial| {
             let sketch_name = spatial.name().unwrap_or("3D Sketch1").to_owned();
             pick_trim_line(spatial, ray, tol).map(|(line_id, hit_point)| {
                 let has_boundary =
@@ -94,7 +59,7 @@ impl<
                         .is_some_and(|out| !matches!(out, SpatialLineExtendOutcome::NoBoundary));
                 (line_id, hit_point, has_boundary, sketch_name)
             })
-        };
+        })?;
         let Some((line_id, hit_point, has_boundary, sketch_name)) = picked else {
             let st = &mut self.create_features.spatial_sketch.line;
             st.extend.highlighted_line = None;
@@ -118,31 +83,13 @@ impl<
             st.pick_cue = Some(cue);
             return Ok(true);
         }
-        let extended = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Extend 3D Sketch", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let Some(updated) =
-                    current.extend_line(line_id, hit_point, EXTEND_INTERSECTION_TOL, || {
-                        ids.allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())
-                    })?
-                else {
-                    return Ok::<_, String>(false);
-                };
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok(true)
-            })
-            .map_err(|cause| cause.to_string())?;
+        let extended =
+            self.try_update_spatial_sketch(document, sketch_id, "Extend 3D Sketch", |current, ids| {
+                current.extend_line(line_id, hit_point, EXTEND_INTERSECTION_TOL, || {
+                    ids.allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())
+                })
+            })?;
         let st = &mut self.create_features.spatial_sketch.line;
         st.extend.pending_pick = None;
         st.extend.highlighted_line = None;

@@ -60,6 +60,8 @@ pub(in crate::owner) mod planar_pick;
 pub(in crate::owner) mod point;
 #[path = "owner_spatial_sketch_select.rs"]
 pub(in crate::owner) mod select;
+#[path = "owner_spatial_sketch_shared.rs"]
+pub(in crate::owner) mod shared;
 #[path = "owner_spatial_sketch_spline.rs"]
 pub(in crate::owner) mod spline;
 #[path = "owner_spatial_sketch_split.rs"]
@@ -89,15 +91,7 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) part_overlap: part_overlap::PartOverlapChooserState,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn active_spatial_sketch_for(
         &self,
         document: u64,
@@ -185,11 +179,7 @@ impl<
             }
             GuiSpatialSketchAction::PreviewHelicalCurve(request) => {
                 self.require_browser_document(request.document)?;
-                let session = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(request.document)?;
                 let result = helix::build_helix_from_request(session.snapshot(), &request);
                 self.create_features.spatial_sketch.preview = Some((*request, result));
                 Ok(true)
@@ -267,11 +257,52 @@ pub(in crate::owner) fn spatial_helix_edit_seeds(
     seeds
 }
 
+pub(in crate::owner) fn push_axis_seg(
+    axes: &mut Vec<oblikovati_viewport::ViewportDatumAxis>,
+    a: [f64; 3],
+    b: [f64; 3],
+    color: oblikovati_api::types::Rgba,
+    width: f32,
+    selected: bool,
+) {
+    let item = oblikovati_viewport::ViewportDatumAxis {
+        endpoints: [a, b],
+        color,
+        width,
+        selected,
+    };
+    if item.validate().is_ok() {
+        axes.push(item);
+    }
+}
+
+pub(in crate::owner) fn push_point_cross(
+    axes: &mut Vec<oblikovati_viewport::ViewportDatumAxis>,
+    center: [f64; 3],
+    half: f64,
+    color: oblikovati_api::types::Rgba,
+    selected: bool,
+) {
+    for d in [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]] {
+        let a = [center[0] - d[0], center[1] - d[1], center[2] - d[2]];
+        let b = [center[0] + d[0], center[1] + d[1], center[2] + d[2]];
+        push_axis_seg(axes, a, b, color.clone(), 1.8, selected);
+    }
+}
+
 fn format_clean(value: f64) -> String {
     let rounded = (value * 1_000_000.0).round() / 1_000_000.0;
     if (rounded - rounded.round()).abs() < 1e-9 {
         format!("{}", rounded.round() as i64)
     } else {
         format!("{rounded}")
+    }
+}
+
+impl_desktop_owner! {
+    pub(in crate::owner) fn reset_spatial_tool_state(&mut self) -> &mut line::SpatialLineToolState {
+        let st = &mut self.create_features.spatial_sketch.line;
+        shared::reset_spatial_line_tool_state(st);
+        st
     }
 }

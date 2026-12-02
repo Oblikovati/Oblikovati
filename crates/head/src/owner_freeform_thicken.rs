@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, picking, live blue preview, and commit for Part Freeform Thicken (#3918).
-use super::super::*;
 use super::thicken_mesh::{build_freeform_thicken_plane_preview_triangles, ray_hits_plane_body};
 use oblikovati_automation::append_freeform_thicken;
 use oblikovati_gui::{
@@ -37,15 +36,7 @@ impl FreeformThickenOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_thicken_preview(
         &self,
         document: u64,
@@ -125,19 +116,9 @@ impl<
         let Some(form_id) = self.active_freeform_for(document) else {
             return Ok(Some(false));
         };
-        let (generation, primitives) = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-                return Ok(Some(false));
-            };
-            let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-                return Ok(Some(false));
-            };
-            (session.generation(), def.primitives().to_vec())
+        let Some((generation, primitives)) = self.freeform_primitives_for(document, form_id)?
+        else {
+            return Ok(Some(false));
         };
         let mut hit_index = None;
         for (idx, primitive) in primitives.iter().enumerate() {
@@ -172,11 +153,7 @@ impl<
             return Ok(false);
         }
         let document = self.active_document_id()?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let label = match axis_ref {
             WorkAxisReference::OriginX => "X Axis",
@@ -206,11 +183,7 @@ impl<
             WorkAxisReference::OriginY => Ok([0.0, 1.0, 0.0]),
             WorkAxisReference::OriginZ => Ok([0.0, 0.0, 1.0]),
             WorkAxisReference::Feature(id) => {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(document)?;
                 let eval = self.part_scenes.current(session)?;
                 eval.axis(id)
                     .map(|line| line.direction())
@@ -245,11 +218,7 @@ impl<
         op: &FreeformThickenOp,
     ) -> Result<ViewportScene, String> {
         let primitives = {
-            let session = self
-                .files
-                .workspace()
-                .session(request.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(request.document)?;
             let feature = session
                 .snapshot()
                 .work_geometry

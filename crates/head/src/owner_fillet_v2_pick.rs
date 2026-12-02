@@ -8,15 +8,7 @@ use oblikovati_model::feature::FeatureId;
 
 type ResolvedModeEdges = (Vec<u8>, Vec<Vec<Vec<u8>>>);
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_fillet_v2_geometry(
         &mut self,
         document: u64,
@@ -29,11 +21,7 @@ impl<
         if mode == GuiFilletSelectionMode::Edge {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         if mode == GuiFilletSelectionMode::CornerVertex {
             let vertices = self
@@ -58,15 +46,9 @@ impl<
             }
             return Ok(None);
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let crate::part_scene::pick_candidates::PickTarget::Face(feature, face_key) = picked.target
@@ -95,14 +77,7 @@ impl<
         face_key: &[u8],
         mode: GuiFilletSelectionMode,
     ) -> Result<ResolvedModeEdges, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let body = evaluation
             .body(feature)
@@ -142,14 +117,7 @@ impl<
         if edges.len() < 3 {
             return Ok(Vec::new());
         }
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(request.document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(request.document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(bkey) = body.body_reference_key(session.history(), guid) else {
@@ -178,14 +146,7 @@ impl<
         document: u64,
         edge: &[u8],
     ) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(keys) = body.edge_reference_keys(session.history(), guid) else {

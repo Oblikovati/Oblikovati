@@ -4,10 +4,8 @@
 mod gizmo;
 pub(in crate::owner) use gizmo::append_transform_gizmo_overlay;
 
-use super::super::parallel::reset_constraint_tools;
 use super::super::pick::ray_distance_to_point;
 use super::super::trim::pick_trim_line;
-use super::super::*;
 use gizmo::{hit_plane_xy_handle, hit_rotation_y_handle};
 use oblikovati_gui::{
     GuiSpatialLastCommand, GuiSpatialTransformInlineInput, GuiSpatialTransformMode,
@@ -123,34 +121,9 @@ impl SpatialTransformToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_transform(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.transform.reset_for_sketch();
         st.transform.active = true;
         st.last_command_was_line = false;
@@ -225,12 +198,7 @@ impl<
             return false;
         };
         tr.triad_axes = frame.axes;
-        tr.space = GuiSpatialTransformSpace::Local;
-        tr.pick_mode = GuiSpatialTransformPickMode::None;
-        tr.drag_tooltip = None;
-        tr.inline_input = GuiSpatialTransformInlineInput::SingleX {
-            value: "0.0".to_owned(),
-        };
+        finish_local_triad_update(tr);
         self.part_scenes.invalidate_presentation();
         true
     }
@@ -323,11 +291,7 @@ impl<
             return Ok(true);
         }
         let pick_mode = tr.pick_mode;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
             return Ok(false);
         };
@@ -348,12 +312,7 @@ impl<
                 };
                 let tr = &mut self.create_features.spatial_sketch.line.transform;
                 tr.triad_origin = pos;
-                tr.space = GuiSpatialTransformSpace::Local;
-                tr.pick_mode = GuiSpatialTransformPickMode::None;
-                tr.drag_tooltip = None;
-                tr.inline_input = GuiSpatialTransformInlineInput::SingleX {
-                    value: "0.0".to_owned(),
-                };
+                finish_local_triad_update(tr);
                 self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
@@ -374,12 +333,7 @@ impl<
                     return Ok(false);
                 };
                 tr.triad_axes = frame.axes;
-                tr.space = GuiSpatialTransformSpace::Local;
-                tr.pick_mode = GuiSpatialTransformPickMode::None;
-                tr.drag_tooltip = None;
-                tr.inline_input = GuiSpatialTransformInlineInput::SingleX {
-                    value: "0.0".to_owned(),
-                };
+                finish_local_triad_update(tr);
                 self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
@@ -427,4 +381,13 @@ impl<
             }
         }
     }
+}
+
+fn finish_local_triad_update(tr: &mut SpatialTransformToolState) {
+    tr.space = GuiSpatialTransformSpace::Local;
+    tr.pick_mode = GuiSpatialTransformPickMode::None;
+    tr.drag_tooltip = None;
+    tr.inline_input = GuiSpatialTransformInlineInput::SingleX {
+        value: "0.0".to_owned(),
+    };
 }

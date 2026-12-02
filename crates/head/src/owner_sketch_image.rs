@@ -11,9 +11,7 @@ use oblikovati_gui::{
 };
 use oblikovati_model::document_sketch::{DocumentSketchId, SketchImage};
 use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::ViewportEvent;
 use std::path::Path;
 
 #[path = "owner_sketch_image_overlay.rs"]
@@ -64,41 +62,14 @@ fn read_directory_entries(dir: &Path) -> Vec<GuiSketchImageChooserEntry> {
 }
 
 fn is_cancel_event(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 
 fn placement_pointer(event: ViewportEvent) -> Option<([i32; 2], bool)> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Motion { position, .. }) => Some((position, false)),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) if !modifiers.alt && !modifiers.super_key => Some((position, true)),
-        _ => None,
-    }
+    crate::owner::owner_shared::sketch_pointer_event(event)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_image_command(
         &mut self,
         action: GuiSketchImageAction,

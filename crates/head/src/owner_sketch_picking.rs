@@ -36,15 +36,7 @@ pub(super) type ContextCurve = (
     oblikovati_api::types::SketchEntityKind,
 );
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn resolve_tool_candidate(
         &self,
         pixel: [i32; 2],
@@ -109,11 +101,7 @@ impl<
         entity: SketchEntityId,
     ) -> Result<bool, String> {
         use crate::sketch_tool::SketchToolState;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let picks = session.selected_sketch_picks(edit.sketch);
         match self.sketch_tool.as_ref() {
             Some(SketchToolState::Fillet(tool)) => Ok(tool.first.map(|(id, _)| id) != Some(entity)),
@@ -191,11 +179,7 @@ impl<
         Ok(true)
     }
     pub(super) fn publish_selection_count(&mut self, edit: HeadSketchEdit) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let count = session.selected_sketch_picks(edit.sketch).len();
         // Nothing selected is the sketch at rest, and the status line says so.
         self.command_notice = Some(if count == 0 {
@@ -236,11 +220,7 @@ impl<
         if self.block_selection == Some(edit) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -335,11 +315,7 @@ impl<
         window: &dyn HeadWindow,
         filter: SketchPickFilter,
     ) -> Result<Option<SketchEntityPickWitness>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let sketch = session
             .snapshot()
             .sketches

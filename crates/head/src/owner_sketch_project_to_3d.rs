@@ -51,15 +51,7 @@ pub(crate) struct SketchProjectTo3dState {
     pub target_origin_plane: Option<GuiOriginPlaneKind>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn start_sketch_project_to_3d(&mut self) -> Result<bool, String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.require_project_transaction_clear(edit.document)?;
@@ -326,49 +318,10 @@ impl<
         document: u64,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<SpatialProjectFacePlane>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) = candidates.resolve_hit(&allowed, &self.ambient_selection, 0.0)
-        else {
+        let Some((face_index, origin, x_axis, y_axis, normal)) = self.pick_face_plane_frame(document, ray)? else {
             return Ok(None);
         };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        for (body_idx, (_, body)) in self
-            .part_scenes
-            .current(session)?
-            .ordered_body_outputs()
-            .enumerate()
-        {
-            if let Ok(plane) = body.face_plane(session.history(), guid, &key) {
-                let recipe = plane.recipe();
-                let normal = cross3(recipe.x_axis, recipe.y_axis);
-                let face_index = key.iter().fold(body_idx, |acc, &b| {
-                    acc.wrapping_mul(31).wrapping_add(usize::from(b))
-                });
-                return Ok(Some(SpatialProjectFacePlane {
-                    face_index,
-                    origin: recipe.origin,
-                    x_axis: recipe.x_axis,
-                    y_axis: recipe.y_axis,
-                    normal,
-                }));
-            }
-        }
-        Ok(None)
+        Ok(Some(SpatialProjectFacePlane { face_index, origin, x_axis, y_axis, normal }))
     }
 }
 
@@ -460,14 +413,6 @@ fn origin_plane_as_face(plane: GuiOriginPlaneKind) -> SpatialProjectFacePlane {
             normal: [1.0, 0.0, 0.0],
         },
     }
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

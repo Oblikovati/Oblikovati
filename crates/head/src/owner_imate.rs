@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport face picking, certified preview, and commits for Part Author iMate (#3918).
-use super::*;
 #[path = "owner_imate_seed.rs"]
 mod seed;
 use oblikovati_automation::{
@@ -46,15 +45,7 @@ pub(in crate::owner) struct IMateOwnerState {
     pub(in crate::owner) preview_faces: Vec<(FeatureId, Vec<u8>)>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_imate_preview(
         &self,
         document: u64,
@@ -95,26 +86,9 @@ impl<
         if !self.create_features.imate.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(key) = self.pick_part_face_hex(document, ray, tolerance)? else { return Ok(None); };
         let (_, body) = self.resolve_imate_face_owner(document, &key)?;
         let state = &mut self.create_features.imate;
         state.pick_seq = state.pick_seq.saturating_add(1);
@@ -194,16 +168,7 @@ impl<
     }
 
     fn require_imate_generation(&self, request: &GuiIMateRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("iMate: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "iMate")
     }
 
     fn sync_imate_preview_highlight(&mut self, request: &GuiIMateRequest) -> Result<(), String> {
@@ -251,12 +216,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_imate_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 IMateCommit::Create {
@@ -279,28 +239,10 @@ impl<
     }
 
     fn validate_imate_candidate(&self, document: u64, commit: &IMateCommit) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             IMateCommit::Create { prepared, .. } => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map(|_| ()).map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(document, |candidate, ids| cloned.create(candidate, ids)).map(|_| ())
             }
             IMateCommit::Edit {
                 id,
@@ -311,6 +253,7 @@ impl<
                 let id = *id;
                 let edited = (**definition).clone();
                 let rename = name.clone();
+                let session = self.workspace_session(document)?;
                 let projection = session
                     .preview_projected(
                         |candidate, _| -> Result<(), oblikovati_api::Error> {
@@ -347,27 +290,7 @@ impl<
         document: u64,
         face: &[u8],
     ) -> Result<(FeatureId, Vec<u8>), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
-        for (feature, body) in evaluation.ordered_body_outputs() {
-            let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
-                continue;
-            };
-            if keys.iter().any(|k| k.as_slice() == face) {
-                return Ok((
-                    feature,
-                    body.body_reference_key(session.history(), guid)?.to_vec(),
-                ));
-            }
-        }
-        Err("iMate: expected a current body face".into())
+        self.resolve_face_owner_body(document, face, "iMate")
     }
 
     fn commit_imate(&mut self, document: u64, commit: IMateCommit) -> Result<(), String> {

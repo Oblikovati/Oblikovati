@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Helper builders for `DesktopOwner::gui_command_state` to keep `owner_command_state.rs` modular.
-use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_inference_scope(
         &self,
     ) -> Result<

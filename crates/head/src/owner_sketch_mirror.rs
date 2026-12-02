@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canvas selection, mirror-line validation, Self Symmetric option, and Apply commit for 2D Sketch Mirror.
-use super::super::*;
 use super::sketch_copy::{copy_pointer, is_cancel};
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus};
 use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_session::{is_self_symmetric_eligible, selection::SelectionClickMode};
+use oblikovati_session::is_self_symmetric_eligible;
 use oblikovati_viewport::ViewportEvent;
 
 const SELECT_GEOMETRY_PROMPT: &str = "Mirror: Select geometry";
@@ -32,15 +31,7 @@ impl SketchMirrorState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_mirror_command(
         &mut self,
         action: GuiSketchMirrorAction,
@@ -200,20 +191,12 @@ impl<
         window: &dyn HeadWindow,
     ) -> bool {
         if is_cancel(event) {
-            self.sketch_alias.clear();
-            self.command_notice = Some(match self.clear_geometric_picks(tool.edit) {
-                Ok(()) => DesktopCommandNotice::Ready,
-                Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-            });
+            self.cancel_sketch_tool_clearing_picks(tool.edit, true);
             return true;
         }
         let outcome = self.mirror_event(&mut tool, event, window);
-        let changed = !matches!(outcome, Ok(false));
-        if let Err(cause) = outcome {
-            self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-        }
         self.sketch_tool = Some(SketchToolState::Mirror(tool));
-        changed
+        self.finish_sketch_tool_outcome(outcome)
     }
 
     fn mirror_event(
@@ -243,31 +226,8 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let hit = match self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            super::super::sketch_picking::SketchPickFilter::Curves,
-        )? {
-            Some(hit) => hit,
-            None => {
-                let Some(hit) = self.resolve_sketch_hit(
-                    tool.edit,
-                    pixel,
-                    window,
-                    super::super::sketch_picking::SketchPickFilter::Any,
-                )?
-                else {
-                    return Ok(false);
-                };
-                hit
-            }
-        };
-        self.store_sketch_click(tool.edit, Some(hit.entity), SelectionClickMode::Toggle)?;
-        if let Some(pos) = tool.entities.iter().position(|id| *id == hit.entity) {
-            tool.entities.remove(pos);
-        } else {
-            tool.entities.push(hit.entity);
+        if !self.toggle_sketch_curve_or_any_entity(tool.edit, &mut tool.entities, pixel, window)? {
+            return Ok(false);
         }
         self.sync_mirror_self_symmetric(tool);
         Ok(true)

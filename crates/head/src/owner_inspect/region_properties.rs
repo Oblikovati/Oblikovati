@@ -11,15 +11,7 @@ use oblikovati_gui::{GuiRegionDualUnits, GuiRegionPanel};
 use oblikovati_model::document_sketch::SketchProjectionSource;
 use oblikovati_viewport::{ViewportEvent, ViewportTriangle};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn open_region_properties(&mut self) -> Result<(), String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.retire_sketch_tool()?;
@@ -46,11 +38,7 @@ impl<
         if tool.loops.is_empty() {
             return Ok(());
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let (results, dual_results) = region_report_sections(
             &tool.loops,
             session.snapshot().parameters.units(),
@@ -77,11 +65,7 @@ impl<
             return Ok(());
         }
         let document = tool.edit.document;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let units = session.snapshot().parameters.units().clone();
         if let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_mut() {
             let (results, dual_results) =
@@ -156,11 +140,7 @@ impl<
         let Some(point) = window.sketch_point(pixel, tool.edit.plane)? else {
             return Ok(false);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let placed = session
             .snapshot()
             .sketches

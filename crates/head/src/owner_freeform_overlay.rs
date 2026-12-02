@@ -11,7 +11,6 @@ use super::{
     thicken_mesh::build_freeform_thicken_plane_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
 };
-use crate::owner::*;
 use oblikovati_gui::GuiFreeformBoxRequest;
 use oblikovati_model::{
     feature::{
@@ -22,26 +21,14 @@ use oblikovati_model::{
     sketch::SketchPlane,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
         let Some((document, _)) = self.create_features.freeform.active_form else {
             self.clear_extrusion_preview();
             return Ok(());
         };
         self.part_scenes.ensure_current(&mut self.files, document)?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let (triangles, replace_solid) = self.active_form_overlay_with_replace(document)?;
         if triangles.is_empty() {
@@ -75,11 +62,7 @@ impl<
         let Some(form_id) = self.active_freeform_for(document) else {
             return Ok((Vec::new(), false));
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
             return Ok((Vec::new(), false));
         };
@@ -250,23 +233,12 @@ impl<
         match reference {
             WorkPlaneReference::Origin(origin) => Ok(origin.plane()),
             WorkPlaneReference::Feature(id) => {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(document)?;
                 let eval = self.part_scenes.current(session)?;
                 eval.plane(*id).map_err(|cause| cause.to_string())
             }
             WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
-                let workspace = self.files.workspace();
-                let session = workspace
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                let guid = workspace
-                    .identity(document)
-                    .map_err(|cause| cause.to_string())?
-                    .internal_name;
+                let (session, guid) = self.workspace_session_and_guid(document)?;
                 let evaluation = self.part_scenes.current(session)?;
                 for body in evaluation.ordered_bodies() {
                     if let Ok(plane) = body.face_plane(session.history(), guid, face.key()) {

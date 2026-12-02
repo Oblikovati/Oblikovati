@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assembly occurrence viewport selection, browser focus retention, and Select Other cycling.
 
-use super::*;
 use oblikovati_gui::{GuiAssemblySelectOther, GuiBrowserChoice, GuiOccurrencePath};
 use std::collections::BTreeMap;
 
@@ -39,42 +38,25 @@ fn find_occurrence_name(
     None
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn populate_assembly_selection_browser(
         &self,
         document: u64,
         browser: &mut oblikovati_gui::GuiModelBrowser,
     ) {
-        browser.selected_occurrence =
-            self.selected_occurrence.as_ref().and_then(|(owner, path)| {
+        let valid_occurrence = |entry: &Option<(u64, GuiOccurrencePath)>| {
+            entry.as_ref().and_then(|(owner, path)| {
                 (*owner == document
                     && super::model_browser::occurrences::contains_occurrence(
                         &browser.occurrences,
                         path,
                     ))
                 .then(|| path.clone())
-            });
-        browser.focused_occurrence = self
-            .create_features
-            .assembly_selection
-            .focused_occurrence
-            .as_ref()
-            .and_then(|(owner, path)| {
-                (*owner == document
-                    && super::model_browser::occurrences::contains_occurrence(
-                        &browser.occurrences,
-                        path,
-                    ))
-                .then(|| path.clone())
-            });
+            })
+        };
+        browser.selected_occurrence = valid_occurrence(&self.selected_occurrence);
+        browser.focused_occurrence =
+            valid_occurrence(&self.create_features.assembly_selection.focused_occurrence);
         browser.assembly_select_other = self
             .create_features
             .assembly_selection

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Precise input, triad handling, and sketch clipboard paste for sketch Copy.
-use super::super::super::*;
 use super::{CopyStage, SketchCopyState, copy_pointer, is_cancel};
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_api::client::Client;
@@ -16,27 +15,13 @@ pub(in crate::owner) struct SketchClipboardPayload {
     pub base: [f64; 2],
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn copy_selection_center(
         &self,
         edit: HeadSketchEdit,
         entities: &[SketchEntityId],
     ) -> Option<[f64; 2]> {
-        let session = self.files.workspace().session(edit.document).ok()?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .ok()?
-            .geometry();
+        let geometry = self.sketch_geometry_ok(edit)?;
         let first = *entities.first()?;
         if let Ok(circle) = geometry.circle(first) {
             return Some(geometry.point(circle.center).ok()?.position);
@@ -61,15 +46,15 @@ impl<
     pub(in crate::owner) fn copy_precise_target(
         &self,
     ) -> Option<(HeadSketchEdit, Option<[f64; 2]>)> {
-        let Some(SketchToolState::Copy(tool)) = &self.sketch_tool else {
+        let SketchToolState::Copy(tool) = self.sketch_tool.as_ref()? else {
             return None;
         };
-        if matches!(tool.stage, CopyStage::Geometry)
-            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-        {
-            return None;
-        }
-        Some((tool.edit, tool.pointer))
+        self.active_sketch_precise_target(
+            tool.edit,
+            tool.generation,
+            tool.pointer,
+            !matches!(tool.stage, CopyStage::Geometry),
+        )
     }
 
     pub(in crate::owner) fn transform_precise_target(
@@ -172,17 +157,7 @@ impl<
                         window,
                         super::super::super::sketch_picking::SketchPickFilter::Any,
                     )? {
-                        let session = self
-                            .files
-                            .workspace()
-                            .session(tool.edit.document)
-                            .map_err(|e| e.to_string())?;
-                        let geometry = session
-                            .snapshot()
-                            .sketches
-                            .get(tool.edit.sketch)
-                            .map_err(|e| e.to_string())?
-                            .geometry();
+                        let geometry = self.sketch_geometry(tool.edit)?;
                         if let Ok(point) = geometry.point(hit.entity) {
                             self.sketch_memory.triad = Some(point.position);
                         }

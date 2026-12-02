@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser and viewport picking for Part Pattern Circular Pattern (#3918).
 use super::seed;
-use crate::owner::*;
 use oblikovati_gui::{
     GuiCircularPatternAxisRef, GuiCircularPatternOriginAxis, GuiCircularPatternPick,
     GuiCircularPatternPickKind, GuiCircularPatternPickTarget, GuiCircularPatternPointRef,
 };
 use oblikovati_model::feature::{FeatureId, part::PartFeatureDefinition};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_circular_pattern_browser_feature(
         &mut self,
         document: u64,
@@ -57,9 +48,9 @@ impl<
         Ok(Some(true))
     }
 
-    pub(in crate::owner) fn pick_circular_pattern_origin_axis(
+    fn record_active_circular_pattern_origin_pick(
         &mut self,
-        axis: GuiCircularPatternOriginAxis,
+        kind: GuiCircularPatternPickKind,
     ) -> Result<bool, String> {
         if !self.create_features.circular_pattern.active {
             return Ok(false);
@@ -67,29 +58,27 @@ impl<
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(false);
         };
-        let kind = GuiCircularPatternPickKind::Axis {
-            axis_ref: GuiCircularPatternAxisRef::Origin(axis),
-            origin: [0.0; 3],
-            direction: axis.direction(),
-            label: axis.label().to_string(),
-        };
         self.record_circular_pattern_pick(document, kind)?;
         Ok(true)
     }
 
+    pub(in crate::owner) fn pick_circular_pattern_origin_axis(
+        &mut self,
+        axis: GuiCircularPatternOriginAxis,
+    ) -> Result<bool, String> {
+        self.record_active_circular_pattern_origin_pick(GuiCircularPatternPickKind::Axis {
+            axis_ref: GuiCircularPatternAxisRef::Origin(axis),
+            origin: [0.0; 3],
+            direction: axis.direction(),
+            label: axis.label().to_string(),
+        })
+    }
+
     pub(in crate::owner) fn pick_circular_pattern_origin_center(&mut self) -> Result<bool, String> {
-        if !self.create_features.circular_pattern.active {
-            return Ok(false);
-        }
-        let Some(document) = self.files.workspace().active_document() else {
-            return Ok(false);
-        };
-        let kind = GuiCircularPatternPickKind::Point {
+        self.record_active_circular_pattern_origin_pick(GuiCircularPatternPickKind::Point {
             point_ref: GuiCircularPatternPointRef::OriginCenter,
             label: "Center Point".to_string(),
-        };
-        self.record_circular_pattern_pick(document, kind)?;
-        Ok(true)
+        })
     }
 
     pub(in crate::owner) fn pick_circular_pattern_geometry(
@@ -123,11 +112,7 @@ impl<
         document: u64,
         kind: GuiCircularPatternPickKind,
     ) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.create_features.circular_pattern.pick_seq = self
             .create_features
@@ -148,21 +133,12 @@ impl<
         document: u64,
         feature: FeatureId,
     ) -> Result<Option<GuiCircularPatternPickKind>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let Ok(axis) = evaluation.datum_evaluation().axis(feature) else {
             return Ok(None);
         };
-        let label = session
-            .snapshot()
-            .work_geometry
-            .get(feature)
-            .map(|f| f.name().to_string())
-            .unwrap_or_else(|_| format!("Work Axis{}", feature.0));
+        let label = self.work_geometry_feature_label(document, feature, "Work Axis")?;
         Ok(Some(GuiCircularPatternPickKind::Axis {
             axis_ref: GuiCircularPatternAxisRef::WorkAxis(feature),
             origin: axis.origin(),
@@ -176,21 +152,12 @@ impl<
         document: u64,
         feature: FeatureId,
     ) -> Result<Option<GuiCircularPatternPickKind>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let evaluation = self.part_scenes.current(session)?;
         if evaluation.datum_evaluation().point(feature).is_err() {
             return Ok(None);
         }
-        let label = session
-            .snapshot()
-            .work_geometry
-            .get(feature)
-            .map(|f| f.name().to_string())
-            .unwrap_or_else(|_| format!("Work Point{}", feature.0));
+        let label = self.work_geometry_feature_label(document, feature, "Work Point")?;
         Ok(Some(GuiCircularPatternPickKind::Point {
             point_ref: GuiCircularPatternPointRef::WorkPoint(feature),
             label,
@@ -203,29 +170,11 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiCircularPatternPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
+        let Some((feature, face_key)) = self.pick_part_face_with_owner(document, ray, tolerance)?
         else {
             return Ok(None);
         };
-        let crate::part_scene::pick_candidates::PickTarget::Face(feature, face_key) = picked.target
-        else {
-            return Ok(None);
-        };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let Some(body) = evaluation.body(feature) else {
             return Ok(None);
