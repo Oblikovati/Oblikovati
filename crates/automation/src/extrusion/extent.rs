@@ -6,6 +6,7 @@ use oblikovati_model::{
         sketch_prism::{ExtrudeEndCondition, SketchPrismExtent, ThroughAllDirection},
         work_plane::{WorkPlaneFaceReference, WorkPlaneOrigin, WorkPlaneReference},
     },
+    identity::DocumentGuid,
 };
 
 pub(super) struct ParsedExtent {
@@ -27,6 +28,7 @@ impl ParsedExtent {
 }
 
 pub(super) fn reference_extent(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     input: &ExtrudeArgs,
     geom: &super::face_geom::ResolvedGeomTargets,
@@ -79,7 +81,7 @@ pub(super) fn reference_extent(
                 || !input.taper.trim().is_empty()));
 
     if wants_directional {
-        return parse_directional(snapshot, input, geom, &ext1, has_dir2);
+        return parse_directional(guid, snapshot, input, geom, &ext1, has_dir2);
     }
 
     match ext1.as_str() {
@@ -91,9 +93,9 @@ pub(super) fn reference_extent(
         "through-all" => {
             through_all(input, has_from, has_to).map(|e| ParsedExtent::legacy(Some(e)))
         }
-        "distance-from-face" => distance_from_face(snapshot, input, geom, has_from, has_to)
+        "distance-from-face" => distance_from_face(guid, snapshot, input, geom, has_from, has_to)
             .map(|e| ParsedExtent::legacy(Some(e))),
-        "to-face" | "to" | "from-to" => parse_plane_extent(snapshot, input, geom, has_from)
+        "to-face" | "to" | "from-to" => parse_plane_extent(guid, snapshot, input, geom, has_from)
             .map(|e| ParsedExtent::legacy(Some(e))),
         _ => Err(Error(format!(
             "extrude extent {:?}: expected distance, blind, through-all, through-all-both, to-next, up-to-next, to-face, up-to-surface, offset-from-surface, up-to-vertex, up-to-body, mid-plane, from-to, or distance-from-face",
@@ -103,6 +105,7 @@ pub(super) fn reference_extent(
 }
 
 fn parse_directional(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     input: &ExtrudeArgs,
     geom: &super::face_geom::ResolvedGeomTargets,
@@ -114,9 +117,9 @@ fn parse_directional(
             "directional extrude: expected positive or negative direction, not symmetric".into(),
         ));
     }
-    let (first, owned_first_scalar) = parse_direction_one(snapshot, input, geom, ext1)?;
+    let (first, owned_first_scalar) = parse_direction_one(guid, snapshot, input, geom, ext1)?;
     let (second, owned_second_scalar) = if has_dir2 {
-        let (cond, owned) = parse_direction_two(snapshot, input, geom)?;
+        let (cond, owned) = parse_direction_two(guid, snapshot, input, geom)?;
         (Some(cond), owned)
     } else {
         (None, None)
@@ -130,6 +133,7 @@ fn parse_directional(
 }
 
 fn parse_direction_one(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     input: &ExtrudeArgs,
     geom: &super::face_geom::ResolvedGeomTargets,
@@ -145,6 +149,7 @@ fn parse_direction_one(
         "to-next" | "up-to-next" => Ok((ExtrudeEndCondition::UpToNext, None)),
         "to-face" | "to" | "up-to-surface" | "to-surface" => {
             let target = resolve_plane_target(
+                guid,
                 snapshot,
                 "toFace",
                 &input.to_face,
@@ -155,6 +160,7 @@ fn parse_direction_one(
         }
         "offset-from-surface" => {
             let target = resolve_plane_target(
+                guid,
                 snapshot,
                 "toFace",
                 &input.to_face,
@@ -193,6 +199,7 @@ fn parse_direction_one(
 }
 
 fn parse_direction_two(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     input: &ExtrudeArgs,
     geom: &super::face_geom::ResolvedGeomTargets,
@@ -209,6 +216,7 @@ fn parse_direction_two(
         "to-next" | "up-to-next" => Ok((ExtrudeEndCondition::UpToNext, None)),
         "to-face" | "to" | "up-to-surface" | "to-surface" => {
             let target = resolve_plane_target(
+                guid,
                 snapshot,
                 "toFace2",
                 &input.to_face2,
@@ -219,6 +227,7 @@ fn parse_direction_two(
         }
         "offset-from-surface" => {
             let target = resolve_plane_target(
+                guid,
                 snapshot,
                 "toFace2",
                 &input.to_face2,
@@ -281,6 +290,7 @@ fn through_all(
 }
 
 fn distance_from_face(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     input: &ExtrudeArgs,
     geom: &super::face_geom::ResolvedGeomTargets,
@@ -294,6 +304,7 @@ fn distance_from_face(
     }
     let from = if has_from {
         resolve_plane_target(
+            guid,
             snapshot,
             "fromFace",
             &input.from_face,
@@ -302,6 +313,7 @@ fn distance_from_face(
         )?
     } else {
         resolve_plane_target(
+            guid,
             snapshot,
             "toFace",
             &input.to_face,
@@ -313,6 +325,7 @@ fn distance_from_face(
 }
 
 fn parse_plane_extent(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     input: &ExtrudeArgs,
     geom: &super::face_geom::ResolvedGeomTargets,
@@ -322,6 +335,7 @@ fn parse_plane_extent(
         return Err(Error("extrude plane extent: expected no Distance B".into()));
     }
     let to = resolve_plane_target(
+        guid,
         snapshot,
         "toFace",
         &input.to_face,
@@ -330,6 +344,7 @@ fn parse_plane_extent(
     )?;
     if input.extent.trim().eq_ignore_ascii_case("from-to") {
         let from = resolve_plane_target(
+            guid,
             snapshot,
             "fromFace",
             &input.from_face,
@@ -347,6 +362,7 @@ fn parse_plane_extent(
 }
 
 fn resolve_plane_target(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     field: &str,
     value: &str,
@@ -360,10 +376,11 @@ fn resolve_plane_target(
             ))
         });
     }
-    plane_reference(snapshot, field, value)
+    plane_reference(guid, snapshot, field, value)
 }
 
 fn plane_reference(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     field: &str,
     value: &str,
@@ -379,12 +396,13 @@ fn plane_reference(
                 "expected a planar face key, plane index, or origin plane".into(),
             ));
         }
-        _ => parse_named_plane(snapshot, value).map_err(|cause| error(cause.to_string()))?,
+        _ => parse_named_plane(guid, snapshot, value).map_err(|cause| error(cause.to_string()))?,
     };
     Ok(reference)
 }
 
 fn parse_named_plane(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     value: &str,
 ) -> Result<WorkPlaneReference, Error> {
@@ -399,8 +417,13 @@ fn parse_named_plane(
             _ => Err(Error("expected an ordered work plane".into())),
         };
     }
-    if value.starts_with("datum/v1/") {
-        return crate::datums::resolve_work_plane_reference(snapshot, value)
+    if value.starts_with("datum/") {
+        let guid = guid.ok_or_else(|| {
+            Error(format!(
+                "datum reference {value:?}: expected an owning document identity"
+            ))
+        })?;
+        return crate::datums::resolve_work_plane_reference(guid, snapshot, value)
             .map(WorkPlaneReference::Feature);
     }
     let bytes = crate::reference_bytes::hex_bytes(value)?;

@@ -8,10 +8,15 @@ fn sample() -> (DocumentPackage, SavedAssemblyView) {
         component: "block.opd".into(),
         ..Default::default()
     };
+    let saved_occurrence = AssemblyOccurrenceRecipe {
+        session_id: 1,
+        ..occurrence.clone()
+    };
     let package = DocumentPackage::empty(DOCUMENT_ASSEMBLY, "Assembly")
-        .with_owned_assembly_occurrences(
-            std::slice::from_ref(&occurrence),
+        .with_owned_assembly_occurrences_and_mark(
+            std::slice::from_ref(&saved_occurrence),
             &std::collections::BTreeSet::from(["block.opd".to_owned()]),
+            1,
         )
         .unwrap();
     let view = SavedAssemblyView {

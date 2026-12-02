@@ -15,7 +15,7 @@ fn body_inputs_do_not_change_datum_rows_or_collection_indices() {
         .map(|entry| entry.id())
         .collect();
     assert_eq!(ids, [FeatureId(1), FeatureId(3)]);
-    let bytes = rows::points(&snapshot, ListWorkPointsArgs::default()).unwrap();
+    let bytes = rows::points(sample_guid(), &snapshot, ListWorkPointsArgs::default()).unwrap();
     let reply: ListWorkPointsResult = serde_json::from_slice(&bytes).unwrap();
     let points = reply.points.unwrap();
     assert_eq!(points.len(), 3);

@@ -189,7 +189,7 @@ fn save_reopen_copy_and_single_axis_repick_keep_sources_and_authored_flip() {
     assert_normal(&files, [0.0, 0.0, -1.0]);
     copy_and_open(&mut files, document, &mut source);
     assert_normal(&files, [0.0, 0.0, -1.0]);
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::history::assert_copied_datum_ref(&plane_rows(&files, true)[3].ref_, &created.ref_);
     let mut args = repick(WORK_REF_Z_AXIS, WORK_REF_CENTER);
     args.repick.as_mut().unwrap().remove(1);
     redefine(&mut files, &mut source, &args).unwrap();

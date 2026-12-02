@@ -14,7 +14,8 @@ impl DocumentEditHistory {
     pub fn occurrence_high_water(&self) -> u64 {
         self.occurrence_ids.high_water()
     }
-    pub(super) fn with_occurrence_reservations(mut self, mark: u64) -> Result<Self, RecipeIdError> {
+    /// Restore occurrence reservations without rewinding deleted IDs; example: `history.with_occurrence_reservations(mark)?`.
+    pub fn with_occurrence_reservations(mut self, mark: u64) -> Result<Self, RecipeIdError> {
         self.occurrence_ids = sketch_ids::restore_mark(
             mark,
             authored_occurrence_ids(&self.current),

@@ -94,6 +94,7 @@ pub(in crate::datums) fn slots(definition: &WorkPlaneExtendedDefinition) -> Vec<
 
 pub(in crate::datums) fn create_midplane(
     request: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedGeometry, Error> {
     let refs = request.refs.as_deref().unwrap_or_default();
@@ -102,8 +103,8 @@ pub(in crate::datums) fn create_midplane(
             "midplane references {refs:?}: expected exactly two plane references"
         )));
     };
-    let first = plane_or_face_reference(snapshot, first)?;
-    let second = plane_or_face_reference(snapshot, second)?;
+    let first = plane_or_face_reference(guid, snapshot, first)?;
+    let second = plane_or_face_reference(guid, snapshot, second)?;
     Ok(PreparedGeometry::Definition(
         WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
             WorkPlaneExtendedDefinition::MidplaneTwoPlanes { first, second },
@@ -128,6 +129,7 @@ pub(in crate::datums) fn has_topology_ref(args: &CreateWorkPlaneArgs) -> bool {
 
 pub(in crate::datums) fn prepare_topology_plane(
     args: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     let refs = args.refs.as_deref().unwrap_or_default();
@@ -138,14 +140,14 @@ pub(in crate::datums) fn prepare_topology_plane(
                     "offset references {refs:?}: expected one plane or face reference"
                 )));
             };
-            let base = plane_or_face_reference(snapshot, reference)?;
+            let base = plane_or_face_reference(guid, snapshot, reference)?;
             scalars::validate_offset(snapshot, &args.offset)?;
             PreparedGeometry::Offset {
                 base,
                 expression: args.offset.clone(),
             }
         }
-        k if k == WORK_PLANE_TWO_PLANES.0 => create_midplane(args, snapshot)?,
+        k if k == WORK_PLANE_TWO_PLANES.0 => create_midplane(args, guid, snapshot)?,
         k if k == WORK_PLANE_THREE_POINTS.0 => {
             let [p0, p1, p2] = refs else {
                 return Err(Error(format!(
@@ -153,9 +155,9 @@ pub(in crate::datums) fn prepare_topology_plane(
                 )));
             };
             let points = [
-                vertex_reference(snapshot, p0)?,
-                vertex_reference(snapshot, p1)?,
-                vertex_reference(snapshot, p2)?,
+                vertex_reference(guid, snapshot, p0)?,
+                vertex_reference(guid, snapshot, p1)?,
+                vertex_reference(guid, snapshot, p2)?,
             ];
             PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
                 WorkPlaneExtendedDefinition::ThreePoints { points },
@@ -167,8 +169,8 @@ pub(in crate::datums) fn prepare_topology_plane(
                     "parallel-through-point references {refs:?}: expected plane and point"
                 )));
             };
-            let base = plane_or_face_reference(snapshot, plane)?;
-            let point = vertex_reference(snapshot, point)?;
+            let base = plane_or_face_reference(guid, snapshot, plane)?;
+            let point = vertex_reference(guid, snapshot, point)?;
             PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
                 WorkPlaneExtendedDefinition::ParallelThroughPoint { base, point },
             )))
@@ -200,8 +202,8 @@ pub(in crate::datums) fn prepare_topology_plane(
                         "normal-to-axis references {refs:?}: expected axis/edge and point"
                     )));
                 };
-                let axis = edge_reference(snapshot, axis)?;
-                let point = vertex_reference(snapshot, point)?;
+                let axis = edge_reference(guid, snapshot, axis)?;
+                let point = vertex_reference(guid, snapshot, point)?;
                 PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(
                     StdBox::new(WorkPlaneExtendedDefinition::NormalToAxisThroughPoint {
                         axis,
@@ -216,8 +218,8 @@ pub(in crate::datums) fn prepare_topology_plane(
                     "angle-around-edge references {refs:?}: expected edge/axis and plane"
                 )));
             };
-            let edge = edge_reference(snapshot, line)?;
-            let base = plane_or_face_reference(snapshot, plane)?;
+            let edge = edge_reference(guid, snapshot, line)?;
+            let base = plane_or_face_reference(guid, snapshot, plane)?;
             let normalized = normalize_angle_expression(&args.angle);
             scalars::OwnedDatumScalar::Angle.validate(snapshot, &normalized)?;
             PreparedGeometry::ExtendedAngle {
@@ -232,8 +234,8 @@ pub(in crate::datums) fn prepare_topology_plane(
                     "two-coplanar-edges references {refs:?}: expected two edges or axes"
                 )));
             };
-            let first = edge_reference(snapshot, first)?;
-            let second = edge_reference(snapshot, second)?;
+            let first = edge_reference(guid, snapshot, first)?;
+            let second = edge_reference(guid, snapshot, second)?;
             PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
                 WorkPlaneExtendedDefinition::TwoCoplanarEdges { first, second },
             )))
@@ -258,7 +260,7 @@ pub(in crate::datums) fn prepare_topology_plane(
             PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
                 WorkPlaneExtendedDefinition::TangentThroughEdge {
                     surface: surface_reference(surface)?,
-                    edge: edge_reference(snapshot, edge)?,
+                    edge: edge_reference(guid, snapshot, edge)?,
                 },
             )))
         }
@@ -271,7 +273,7 @@ pub(in crate::datums) fn prepare_topology_plane(
             PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
                 WorkPlaneExtendedDefinition::TangentThroughPoint {
                     surface: surface_reference(surface)?,
-                    point: vertex_reference(snapshot, point)?,
+                    point: vertex_reference(guid, snapshot, point)?,
                 },
             )))
         }
@@ -284,7 +286,7 @@ pub(in crate::datums) fn prepare_topology_plane(
             PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
                 WorkPlaneExtendedDefinition::TangentParallelToPlane {
                     surface: surface_reference(surface)?,
-                    plane: plane_or_face_reference(snapshot, plane)?,
+                    plane: plane_or_face_reference(guid, snapshot, plane)?,
                 },
             )))
         }
@@ -303,11 +305,12 @@ pub(in crate::datums) fn prepare_topology_plane(
 }
 
 fn plane_or_face_reference(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     value: &str,
 ) -> Result<WorkPlaneReference, Error> {
     if value.starts_with("origin/") || value.starts_with("datum/") {
-        return inputs::plane_reference(snapshot, value);
+        return inputs::plane_reference(guid, snapshot, value);
     }
     let key = crate::reference_bytes::hex_bytes(value)?;
     let face = WorkPlaneFaceReference::new(key).map_err(Error)?;
@@ -315,6 +318,7 @@ fn plane_or_face_reference(
 }
 
 fn vertex_reference(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     value: &str,
 ) -> Result<WorkPlaneVertexReference, Error> {
@@ -322,7 +326,7 @@ fn vertex_reference(
         return Ok(WorkPlaneVertexReference::Origin);
     }
     if value.starts_with("datum/") {
-        let id = reference::decode_reference(snapshot, value)?;
+        let id = reference::decode_reference(guid, snapshot, value)?;
         let definition = snapshot
             .work_geometry
             .get(id)
@@ -341,6 +345,7 @@ fn vertex_reference(
 }
 
 fn edge_reference(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     value: &str,
 ) -> Result<WorkPlaneEdgeReference, Error> {
@@ -351,7 +356,7 @@ fn edge_reference(
         _ => {}
     }
     if value.starts_with("datum/") {
-        let id = reference::decode_reference(snapshot, value)?;
+        let id = reference::decode_reference(guid, snapshot, value)?;
         let definition = snapshot
             .work_geometry
             .get(id)

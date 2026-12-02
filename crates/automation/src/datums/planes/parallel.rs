@@ -4,6 +4,7 @@ use oblikovati_model::feature::work_geometry::WorkPlaneThroughPoint;
 
 pub(in crate::datums) fn create(
     request: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedGeometry, Error> {
     let refs = request.refs.as_deref().unwrap_or_default();
@@ -13,14 +14,15 @@ pub(in crate::datums) fn create(
         )));
     };
     let source = WorkPlaneThroughPoint {
-        base: plane_reference(snapshot, base)?,
-        point: input::point_reference(snapshot, point)?,
+        base: plane_reference(guid, snapshot, base)?,
+        point: input::point_reference(guid, snapshot, point)?,
     };
     Ok(PreparedGeometry::Definition(
         WorkGeometryDefinition::ParallelThroughPoint(source),
     ))
 }
 pub(in crate::datums) fn revise(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     mut source: WorkPlaneThroughPoint,
     args: &RedefineWorkPlaneArgs,
@@ -29,9 +31,9 @@ pub(in crate::datums) fn revise(
     let repicks = args.repick.as_deref().unwrap_or_default();
     for edit in repicks {
         if edit.slot == 0 {
-            source.base = plane_reference(snapshot, &edit.ref_)?;
+            source.base = plane_reference(guid, snapshot, &edit.ref_)?;
         } else {
-            source.point = input::point_reference(snapshot, &edit.ref_)?;
+            source.point = input::point_reference(guid, snapshot, &edit.ref_)?;
         }
     }
     Ok(WorkGeometryDefinition::ParallelThroughPoint(source))

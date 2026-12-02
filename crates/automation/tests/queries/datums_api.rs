@@ -129,12 +129,19 @@ fn typed_lists_include_the_origin_frame_without_recording_edits() {
 }
 #[test]
 fn typed_creations_share_permanent_keys_and_preserve_hidden_collection_indices() {
-    let (mut files, _, mut source) = configured_files(DOCUMENT_PART, Default::default());
+    let (mut files, document, mut source) = configured_files(DOCUMENT_PART, Default::default());
+    let guid = files.workspace().identity(document).unwrap().internal_name;
     let point = create_point(&mut files, &mut source, [0.0, 0.0, 4.0], false);
     let line = create_line(&mut files, &mut source);
     assert_eq!((point.index, line.index), (1, 3));
     let keys = (point.ref_.as_str(), line.ref_.as_str());
-    assert_eq!(keys, ("datum/v1/1", "datum/v1/2"));
+    assert_eq!(
+        keys,
+        (
+            format!("datum/v2/{guid}/1").as_str(),
+            format!("datum/v2/{guid}/2").as_str()
+        )
+    );
     let hidden = create_point(&mut files, &mut source, [1.0, 2.0, 3.0], true);
     let axis = create_two_points(&mut files, &mut source, WORK_REF_CENTER, &point.ref_, true);
     assert!(axis.healthy);

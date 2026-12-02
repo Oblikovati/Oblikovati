@@ -87,12 +87,18 @@ impl_desktop_owner! {
         document: u64,
         id: oblikovati_model::feature::FeatureId,
     ) -> Result<String, String> {
+        let guid = self
+            .files
+            .workspace()
+            .identity(document)
+            .map_err(|e| e.to_string())?
+            .internal_name;
         let session = self
             .files
             .workspace()
             .session(document)
             .map_err(|e| e.to_string())?;
-        oblikovati_automation::work_plane_reference(session.snapshot(), id)
+        oblikovati_automation::work_plane_reference(guid, session.snapshot(), id)
             .map_err(|error| error.to_string())
     }
 }

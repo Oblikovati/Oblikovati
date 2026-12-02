@@ -61,7 +61,7 @@ fn invalid_owned_scalar_save_fails_before_any_storage_change() {
     let before = package.clone();
     let mut files = RefuseScalarFiles::default();
     let mut target = ParameterPackageTarget::new(&mut package, Path::new("owned.opd"), &mut files);
-    let result = target.prepare(&snapshot, 0, 9, Default::default(), 3);
+    let result = target.prepare(&snapshot, 0, 9, Default::default(), 3, 0);
     assert!(
         result
             .unwrap_err()

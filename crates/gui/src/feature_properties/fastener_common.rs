@@ -46,13 +46,9 @@ pub(crate) fn surface_label(surface: &HoleTerminationSurface) -> &'static str {
 
 pub(crate) fn parse_browser_plane(reference: &str) -> Option<HoleTerminationSurface> {
     let trimmed = reference.trim();
-    if let Some(raw_id) = trimmed.strip_prefix("datum/v1/")
-        && let Ok(id) = raw_id.parse::<u64>()
-        && id != 0
+    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
     {
-        return Some(HoleTerminationSurface::WorkPlane(
-            oblikovati_model::feature::FeatureId(id),
-        ));
+        return Some(HoleTerminationSurface::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();
     if lower.contains("xy") {

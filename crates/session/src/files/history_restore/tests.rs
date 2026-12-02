@@ -47,6 +47,7 @@ fn restoring_a_mark_below_a_live_feature_refuses_instead_of_repairing_it() {
         2,
         Default::default(),
         0,
+        0,
     )
     .unwrap_err();
     assert!(matches!(
@@ -67,10 +68,12 @@ fn restoring_marks_preserves_deleted_identity_reservations() {
         7,
         Default::default(),
         9,
+        11,
     )
     .unwrap();
     assert_eq!(history.feature_high_water(), 7);
     assert_eq!(history.derived_high_water(), 9);
+    assert_eq!(history.occurrence_high_water(), 11);
     assert_eq!(
         history.sketch_reservations(),
         SketchReservationMarks::default()

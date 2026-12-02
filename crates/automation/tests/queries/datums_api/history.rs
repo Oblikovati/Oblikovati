@@ -46,6 +46,13 @@ pub(super) fn verify_stored_key(
     assert_eq!(point_rows(files, false)[1].ref_, key);
     verify_copied_key(files, document, source, key);
 }
+pub(super) fn assert_copied_datum_ref(copied: &str, original: &str) {
+    use oblikovati_model::identity::DatumReference;
+    let copied_ref = DatumReference::parse(copied).unwrap();
+    let original_ref = DatumReference::parse(original).unwrap();
+    assert_ne!(copied_ref.document(), original_ref.document());
+    assert_eq!(copied_ref.feature(), original_ref.feature());
+}
 fn verify_copied_key(
     files: &mut DiscoveryWorkspace,
     document: u64,
@@ -57,7 +64,7 @@ fn verify_copied_key(
         .save_copy(document, copy, None, "test", source)
         .unwrap();
     let copied = open_copied_datum(files, source, copy);
-    assert_eq!(point_rows(files, false)[1].ref_, key);
+    assert_copied_datum_ref(&point_rows(files, false)[1].ref_, key);
     let next = create_point(files, source, [4.0, 5.0, 6.0], false);
     assert_ne!(next.ref_, key);
     assert_eq!(next.index, 2);

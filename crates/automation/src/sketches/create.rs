@@ -13,6 +13,11 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     part_datums: Option<&oblikovati_session::part_evaluation::CurrentPartDatums>,
 ) -> Result<Vec<u8>, Error> {
     let document = super::owner::active_sketch_host(files)?;
+    let guid = files
+        .workspace()
+        .identity(document)
+        .map_err(api_error)?
+        .internal_name;
     let snapshot = files
         .workspace()
         .session(document)
@@ -20,7 +25,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .snapshot();
     let project_origin =
         project_origin && files.document_type(document).map_err(api_error)? == DOCUMENT_PART;
-    let (definition, label) = creation_inputs(snapshot, request, project_origin)?;
+    let (definition, label) = creation_inputs(guid, snapshot, request, project_origin)?;
     let index = wire_count(snapshot.sketches.sketches().len())?;
     let mut commands = files.commands(document).map_err(api_error)?;
     match part_datums {
@@ -37,6 +42,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     }
 }
 fn creation_inputs(
+    guid: oblikovati_model::identity::DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: CreateSketchArgs,
     project_origin: bool,
@@ -48,7 +54,7 @@ fn creation_inputs(
     let orientation = request
         .orientation
         .as_deref()
-        .map(|input| orientation_input(snapshot, input))
+        .map(|input| orientation_input(guid, snapshot, input))
         .transpose()?;
     Ok((
         DocumentSketchCreation {
@@ -76,6 +82,7 @@ fn origin_plane(label: &str) -> Result<(SketchPlacement, String), Error> {
     Ok((SketchPlacement::OriginPlane(origin), normalized.into()))
 }
 fn orientation_input(
+    guid: oblikovati_model::identity::DocumentGuid,
     snapshot: &DocumentSnapshot,
     input: &SketchOrientation,
 ) -> Result<SketchOrientationDefinition, Error> {
@@ -84,7 +91,7 @@ fn orientation_input(
         Ok::<_, Error>(coordinates)
     }).transpose()?;
     Ok(SketchOrientationDefinition {
-        reference: crate::datums::axis_reference(snapshot, &input.axis).map_err(|cause| Error(format!("sketch.create orientation axis {:?}: expected an available origin or datum axis: {cause}", input.axis)))?,
+        reference: crate::datums::axis_reference(guid, snapshot, &input.axis).map_err(|cause| Error(format!("sketch.create orientation axis {:?}: expected an available origin or datum axis: {cause}", input.axis)))?,
         sketch_axis: if input.axis_is_x {
             SketchFrameAxis::X
         } else {

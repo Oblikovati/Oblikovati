@@ -205,7 +205,8 @@ fn invalid_inputs_do_not_allocate_features_or_scalars() {
     }
     assert_eq!(owner_revision(&files, document), before);
     let created = create_offset(&mut files, &mut source, "1 cm");
-    assert_eq!(created.ref_, "datum/v1/1");
+    let guid = files.workspace().identity(document).unwrap().internal_name;
+    assert_eq!(created.ref_, format!("datum/v2/{guid}/1"));
     assert_eq!(scalar_id(&files, document), 2);
 }
 

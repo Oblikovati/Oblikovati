@@ -205,7 +205,7 @@ fn save_reopen_and_copy_preserve_ordered_sources_and_authored_flip() {
         .save_copy(document, path, None, "test", &mut source)
         .unwrap();
     super::history::open_copied_datum(&mut files, &mut source, path);
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::history::assert_copied_datum_ref(&plane_rows(&files, true)[3].ref_, &created.ref_);
     let args = repick(WORK_REF_Y_AXIS, WORK_REF_X_AXIS);
     redefine(&mut files, &mut source, &args).unwrap();
     assert_eq!(normal(&files), Some(vec![0.0, 0.0, 1.0]));

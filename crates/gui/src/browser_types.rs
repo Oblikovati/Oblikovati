@@ -17,6 +17,8 @@ pub enum GuiBrowserKind {
 pub struct GuiModelBrowser {
     pub name: String,
     pub kind: GuiBrowserKind,
+    /// Persistent document identity used to emit document-qualified datum references (#3983).
+    pub document_guid: Option<oblikovati_model::identity::DocumentGuid>,
     pub has_origin: bool,
     /// Part members owned by the document, including its active member.
     pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,

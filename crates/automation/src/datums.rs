@@ -7,6 +7,7 @@ use oblikovati_model::{
         work_geometry::{WorkGeometryDefinition, WorkGeometryError, WorkGeometryEvaluation},
     },
     history::{DocumentSnapshot, RecipeReservations},
+    identity::DocumentGuid,
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -93,24 +94,25 @@ fn create<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let (document, snapshot) = datum_snapshot(files)?;
-    let prepared = input::definition(method, request, snapshot)?;
+    let (document, guid, snapshot) = datum_snapshot(files)?;
+    let prepared = input::definition(method, request, guid, snapshot)?;
     files
         .commands(document)
         .map_err(api_error)?
         .run(prepared.collection.label(), |snapshot, ids| {
-            insert(snapshot, ids, prepared)
+            insert(guid, snapshot, ids, prepared)
         })
         .map_err(api_error)
 }
 fn insert(
+    guid: DocumentGuid,
     snapshot: &mut DocumentSnapshot,
     ids: &mut RecipeReservations<'_>,
     prepared: PreparedDatum,
 ) -> Result<Vec<u8>, Error> {
     let collection = prepared.collection;
     let id = insert_feature(snapshot, ids, prepared)?;
-    rows::creation_reply(snapshot, id, collection)
+    rows::creation_reply(guid, snapshot, id, collection)
 }
 fn insert_feature(
     snapshot: &mut DocumentSnapshot,
@@ -129,16 +131,16 @@ pub(super) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let (_, snapshot) = datum_snapshot(files)?;
+    let (_, guid, snapshot) = datum_snapshot(files)?;
     if planes::requires_part_replay(snapshot) {
         return Err(Error(
             "face-dependent datum query: expected an injected part replay owner".into(),
         ));
     }
     match method {
-        METHOD_WORK_AXES_LIST => rows::axes(snapshot, query_args(method, request)?),
-        METHOD_WORK_POINTS_LIST => rows::points(snapshot, query_args(method, request)?),
-        METHOD_WORK_PLANES_LIST => planes::list(snapshot, query_args(method, request)?),
+        METHOD_WORK_AXES_LIST => rows::axes(guid, snapshot, query_args(method, request)?),
+        METHOD_WORK_POINTS_LIST => rows::points(guid, snapshot, query_args(method, request)?),
+        METHOD_WORK_PLANES_LIST => planes::list(guid, snapshot, query_args(method, request)?),
         _ => Err(Error(format!(
             "datum query {method:?}: expected {DATUM_QUERY_METHODS:?}"
         ))),
@@ -150,16 +152,16 @@ pub(crate) fn query_evaluated<O: TransactionObserver, W: WorkspaceObserver, F: D
     request: &[u8],
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<Vec<u8>, Error> {
-    let (_, snapshot) = datum_snapshot(files)?;
+    let (_, guid, snapshot) = datum_snapshot(files)?;
     match method {
         METHOD_WORK_PLANES_LIST => {
-            planes::list_evaluated(snapshot, query_args(method, request)?, evaluation)
+            planes::list_evaluated(guid, snapshot, query_args(method, request)?, evaluation)
         }
         METHOD_WORK_AXES_LIST => {
-            rows::axes_evaluated(snapshot, query_args(method, request)?, evaluation)
+            rows::axes_evaluated(guid, snapshot, query_args(method, request)?, evaluation)
         }
         METHOD_WORK_POINTS_LIST => {
-            rows::points_evaluated(snapshot, query_args(method, request)?, evaluation)
+            rows::points_evaluated(guid, snapshot, query_args(method, request)?, evaluation)
         }
         _ => Err(Error(format!(
             "datum query {method:?}: expected {DATUM_QUERY_METHODS:?}"
@@ -268,14 +270,19 @@ fn query_args<T: serde::de::DeserializeOwned + Default>(
 
 fn datum_snapshot<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
-) -> Result<(u64, &DocumentSnapshot), Error> {
+) -> Result<(u64, DocumentGuid, &DocumentSnapshot), Error> {
     let document = active_part(files)?;
+    let guid = files
+        .workspace()
+        .identity(document)
+        .map_err(api_error)?
+        .internal_name;
     let snapshot = files
         .workspace()
         .session(document)
         .map_err(api_error)?
         .snapshot();
-    Ok((document, snapshot))
+    Ok((document, guid, snapshot))
 }
 
 fn assign_metadata(
