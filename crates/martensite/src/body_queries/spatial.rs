@@ -3,10 +3,12 @@
 use super::{hex_key, require_finite_point};
 use crate::NamedSolid;
 use martensite_tkbrep::{
-    brep::BRepBuilder,
-    topods::{Compound, Shape},
+    brep::{BRepBuilder, BRepTool},
+    topexp,
+    topods::{self, Compound, Shape},
+    toptools::IndexedDataMapOfShapeListOfShape,
 };
-use martensite_tkg3d::top_abs::State;
+use martensite_tkg3d::top_abs::{ShapeEnum, State};
 use martensite_tkmath::gp::Point3;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeVertex},
@@ -68,6 +70,19 @@ impl NamedSolid {
         }
 
         if matches!(filter, None | Some("edge")) {
+            let edge_faces = if !self.is_surface() {
+                let mut map = IndexedDataMapOfShapeListOfShape::default();
+                topexp::map_shapes_and_ancestors(
+                    self.native_shape(history, document)?,
+                    ShapeEnum::Edge,
+                    ShapeEnum::Face,
+                    &mut map,
+                )
+                .map_err(|cause| cause.to_string())?;
+                Some(map)
+            } else {
+                None
+            };
             let subkeys = self.subentity_reference_keys(history, document)?;
             let mut e_idx = 0_u64;
             for key in subkeys {
@@ -77,6 +92,11 @@ impl NamedSolid {
                 }
                 e_idx += 1;
                 let edge_shape = self.native_edge(history, document, &key)?;
+                if let Some(map) = &edge_faces
+                    && is_seam_or_degenerate_edge(edge_shape, map)
+                {
+                    continue;
+                }
                 if let Some((dist, closest)) = closest_point_on_shape(&probe, edge_shape)?
                     && dist <= proximity_tolerance
                 {
@@ -256,6 +276,33 @@ impl NamedSolid {
         let distance = (raw - radius).max(0.0);
         Ok(MinimumDistanceResult { distance })
     }
+}
+
+fn is_seam_or_degenerate_edge(
+    edge_shape: &Shape,
+    edge_faces: &IndexedDataMapOfShapeListOfShape,
+) -> bool {
+    let Ok(edge) = topods::edge(edge_shape) else {
+        return false;
+    };
+    if BRepTool::degenerated(&edge).unwrap_or(false) {
+        return true;
+    }
+    let Ok(adjacent) = edge_faces.find_from_key(edge_shape) else {
+        return false;
+    };
+    let mut distinct: Vec<&Shape> = Vec::new();
+    for face in adjacent {
+        if !distinct.iter().any(|seen| seen.is_same(face)) {
+            distinct.push(face);
+        }
+    }
+    if distinct.len() == 1
+        && let Ok(face) = topods::face(distinct[0])
+    {
+        return BRepTool::is_closed_on_face(&edge, &face).unwrap_or(false);
+    }
+    false
 }
 
 fn parse_entity_kind(spelling: &str) -> Result<Option<&'static str>, String> {

@@ -165,3 +165,64 @@ impl UpperIncidenceIndex {
         self.parents.get(raw - 1).map_or(&[], Vec::as_slice)
     }
 }
+
+pub(super) struct ResultShapeSet {
+    shapes: IndexedMapOfShape,
+}
+
+impl ResultShapeSet {
+    pub(super) fn build(root: &Shape) -> Result<Self, String> {
+        let mut shapes = IndexedMapOfShape::default();
+        for kind in [ShapeEnum::Face, ShapeEnum::Edge, ShapeEnum::Vertex] {
+            martensite_tkbrep::topexp::map_shapes_of_type(root, kind, &mut shapes)
+                .map_err(|cause| cause.to_string())?;
+        }
+        Ok(Self { shapes })
+    }
+
+    pub(super) fn contains_record(&self, record: &BlendHistoryRecord) -> bool {
+        self.shapes.find_index(&record.source) != 0
+            || record
+                .modified
+                .iter()
+                .any(|shape| self.shapes.find_index(shape) != 0)
+    }
+}
+
+pub(super) fn deleted_inputs_for(
+    shape: &Shape,
+    history: &[BlendHistoryRecord],
+    inherited_deleted: &[Vec<u8>],
+    live: &[Vec<u8>],
+    splits: &SplitTopologyNames,
+) -> Result<Vec<Vec<u8>>, String> {
+    let live: BTreeSet<_> = live.iter().collect();
+    let mut deleted: BTreeSet<_> = inherited_deleted.iter().cloned().collect();
+    let mut result_shapes: Option<ResultShapeSet> = None;
+    for record in history {
+        if record.transient {
+            continue;
+        }
+        if live.contains(&record.name) || splits.contains_key(&record.name) {
+            continue;
+        }
+        if !record.deleted {
+            let present = match result_shapes.as_ref() {
+                Some(set) => set,
+                None => result_shapes.insert(ResultShapeSet::build(shape)?),
+            };
+            if present.contains_record(record) {
+                return Err(format!(
+                    "blend input {}: expected a preserved name, a split, or kernel deletion",
+                    super::super::diagnostics::format_shape_label(
+                        None,
+                        &record.name,
+                        &record.source
+                    )
+                ));
+            }
+        }
+        deleted.insert(record.name.clone());
+    }
+    Ok(deleted.into_iter().collect())
+}
