@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
+use crate::workflow_compiler as compiler;
 use oblikovati_addin_host::HostCallbackBinding;
 use oblikovati_api::{
     Error,
@@ -23,24 +22,17 @@ use std::{
     thread,
     time::Duration,
 };
-#[path = "typed_workflow/observations.rs"]
-mod observations;
+pub(crate) mod observations;
 use observations::{WorkflowFactory, WorkflowObserver};
-#[path = "typed_workflow/transport.rs"]
 mod transport;
 use transport::NativeCallbackCaller;
-#[path = "typed_workflow/assertions.rs"]
-mod assertions;
-#[path = "typed_workflow/compiler.rs"]
-mod compiler;
-#[path = "typed_workflow/report.rs"]
-mod report;
+pub(crate) mod assertions;
+pub(crate) mod report;
 #[path = "typed_workflow/client.rs"]
 mod workflow;
 use assertions::{WorkflowFiles, assert_saved_workflow};
 use workflow::WorkflowReport;
-#[path = "typed_workflow/identity.rs"]
-mod identity;
+pub(crate) mod identity;
 use identity::WorkflowGuids;
 struct WorkflowWake(Sender<()>);
 impl DispatchWakeup for WorkflowWake {
@@ -167,6 +159,3 @@ fn loaded_report(addin: &mut oblikovati_addin_host::LoadedAddIn) -> workflow::Wo
     let bytes = unsafe { addin.automation("report", &[]) }.unwrap();
     serde_json::from_slice(&bytes).unwrap()
 }
-
-#[path = "support/resources.rs"]
-mod resources;

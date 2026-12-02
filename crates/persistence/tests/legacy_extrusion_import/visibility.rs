@@ -8,9 +8,7 @@ use oblikovati_persistence::package::{
 };
 use std::collections::BTreeMap;
 
-#[allow(dead_code)]
-#[path = "../../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod fixture;
+use crate::selected_sketch_prism as fixture;
 
 struct FakeCapBinding;
 impl oblikovati_persistence::package::LegacyCapBindingVerifier for FakeCapBinding {

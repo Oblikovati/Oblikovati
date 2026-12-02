@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "common/fake_atomic_files.rs"]
-mod fake_atomic;
+use crate::fake_atomic_files as fake_atomic;
 use fake_atomic::{FakeAtomicFiles, FakeDisk};
 use oblikovati_model::theme::ThemeDefinition;
 use oblikovati_persistence::{

@@ -64,3 +64,24 @@ fn docs_validate_nested_sources_but_not_other_worktrees() {
         "{error}"
     );
 }
+
+#[test]
+fn check_paths_validates_only_requested_files() {
+    let tree = FixtureTree::new();
+    tree.put("LICENSE", "GPL");
+    tree.put("ok.rs", "// SPDX-License-Identifier: GPL-2.0-only\n");
+    tree.put("ignored_bad.rs", "missing header");
+    tree.put("ok.md", "# Title\n");
+    tree.put("ignored_bad.md", "[broken](missing.md)");
+    check_paths(tree.root(), &["ok.rs", "ok.md", "deleted.rs"]).unwrap();
+    assert!(
+        check_paths(tree.root(), &["ignored_bad.rs"])
+            .unwrap_err()
+            .contains("SPDX")
+    );
+    assert!(
+        check_paths(tree.root(), &["ignored_bad.md"])
+            .unwrap_err()
+            .contains("missing")
+    );
+}

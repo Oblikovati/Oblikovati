@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::fake_atomic_files as fake_files;
+use fake_files::{FakeAtomicFiles, FakeDisk};
 use oblikovati_persistence::atomic::replace_file;
 use std::{cell::RefCell, path::Path, rc::Rc};
-#[path = "common/fake_atomic_files.rs"]
-mod fake_files;
-use fake_files::{FakeAtomicFiles, FakeDisk};
 #[test]
 fn replacement_orders_write_and_sync_before_commit() {
     let disk = Rc::new(RefCell::new(FakeDisk::default()));

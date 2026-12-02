@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::{drawn_text, view_tab};
 use GuiShellAction::{ChooseSketchPlane, FinishSketch, Home, NewPart};
 use oblikovati_api::types::DOCUMENT_PART;
 use oblikovati_gui::*;
-#[allow(dead_code, unsafe_code)]
-#[path = "../../../test-utilities/rust/drawn_text.rs"]
-mod drawn_text;
 #[path = "support/rendered_ribbon.rs"]
 mod rendered_ribbon;
 use rendered_ribbon::{expect_caption, open_collapsed_panel, open_tool_choices, ribbon_caption};
-#[path = "ribbon_click/tab_underline.rs"]
 mod tab_underline;
-#[path = "support/view_tab.rs"]
-mod view_tab;
 
 fn ribbon_request() -> GuiFrameRequest {
     GuiFrameRequest {
@@ -472,28 +467,19 @@ fn line_commands_pass_ribbon_keyboard_focus_without_reactivating_buttons() {
     }
 }
 
-#[path = "ribbon_click/sketch_delete.rs"]
 mod sketch_delete;
 
-#[path = "ribbon_click/circular_flyouts.rs"]
 mod circular_flyouts;
 
-#[path = "ribbon_click/sketch_formats.rs"]
 mod sketch_formats;
 
-#[path = "ribbon_click/panel_overflow.rs"]
 mod panel_overflow;
 
-#[path = "ribbon_click/ellipse_dimensions.rs"]
 mod ellipse_dimensions;
 
-#[path = "ribbon_click/icon_commands.rs"]
 mod icon_commands;
 
-#[path = "ribbon_click/extrude.rs"]
 mod extrude;
-#[path = "ribbon_click/fillet.rs"]
 mod fillet;
 
-#[path = "ribbon_click/dimension_draft.rs"]
 mod dimension_draft;

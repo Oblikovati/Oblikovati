@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
-#[path = "support/compiler.rs"]
-mod compiler;
-use compiler::FixtureCompiler;
+use crate::compiler::FixtureCompiler;
 use oblikovati_addin_host::{AddInProbe, probe_library};
 use oblikovati_api::{API_MAJOR, API_MINOR};
 use std::path::Path;
@@ -98,6 +94,3 @@ fn nonexistent_library_and_embedded_nul_paths_are_named_loader_declines() {
         assert!(error.contains("expected"));
     }
 }
-
-#[path = "support/resources.rs"]
-mod resources;

@@ -5,9 +5,7 @@ use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, ItemFn, ItemImpl, ItemMod, Lit, Meta};
 
-#[path = "dockable_window_guard/infrastructure.rs"]
 mod infrastructure;
-#[path = "dockable_window_guard/infrastructure_extra.rs"]
 mod infrastructure_extra;
 use infrastructure::INFRASTRUCTURE;
 use infrastructure_extra::INFRASTRUCTURE_EXTRA;

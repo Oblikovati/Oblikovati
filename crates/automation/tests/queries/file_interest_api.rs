@@ -247,7 +247,7 @@ fn interest_commands_use_explicit_document_and_do_not_change_focus() {
 
 #[test]
 fn vetoed_interest_command_leaves_no_record_or_undo_step() {
-    let (mut workspace, id) = crate::parameters::parameter_workspace_observer(
+    let (mut workspace, id) = crate::queries::parameters::parameter_workspace_observer(
         ParameterCollection::new(UnitsOfMeasure::default()),
         QueryObserver {
             veto: true,

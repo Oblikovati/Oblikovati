@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! End-to-end tests for SolidWorks extrude end conditions, two-direction extents,
 //! flip side to cut, and multi-profile contour sets (#4228).
-mod extrude_end_conditions {
-    pub(crate) mod fixture;
-    mod offset_from_cone;
-    mod piston_replay;
-    mod symmetric_taper;
-    mod taper_apex;
-    mod target_body;
-}
-use extrude_end_conditions::fixture::Fixture;
+pub(crate) mod fixture;
+mod offset_from_cone;
+mod piston_replay;
+mod symmetric_taper;
+mod taper_apex;
+mod target_body;
+
+use fixture::Fixture;
 use serde_json::json;
 
 #[test]

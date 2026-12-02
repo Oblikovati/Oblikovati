@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#[allow(dead_code)]
-#[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
-mod compiler;
-#[allow(dead_code)]
-#[path = "../../addin-host/tests/support/resources.rs"]
-mod resources;
+use crate::compiler;
 use std::{
     path::{Path, PathBuf},
     process::Command,

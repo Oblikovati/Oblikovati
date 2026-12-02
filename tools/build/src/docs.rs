@@ -9,15 +9,38 @@ use std::{collections::BTreeMap, path::Path};
 
 pub(crate) fn check(root: &Path) -> BuildResult<()> {
     for path in source_files(root)? {
-        if path.extension().is_some_and(|ext| ext == "rs") {
-            check_source(&path)?;
-        }
-        if path.extension().is_some_and(|ext| ext == "md") {
-            check_markdown(&path)?;
+        check_path(&path)?;
+    }
+    if !root.join("LICENSE").is_file() {
+        return Err("LICENSE: required GPL-2.0 text is missing".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn check_paths(root: &Path, paths: &[&str]) -> BuildResult<()> {
+    for raw in paths {
+        let path = Path::new(raw);
+        let full = if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            root.join(path)
+        };
+        if full.is_file() {
+            check_path(&full)?;
         }
     }
     if !root.join("LICENSE").is_file() {
         return Err("LICENSE: required GPL-2.0 text is missing".into());
+    }
+    Ok(())
+}
+
+fn check_path(path: &Path) -> BuildResult<()> {
+    if path.extension().is_some_and(|ext| ext == "rs") {
+        check_source(path)?;
+    }
+    if path.extension().is_some_and(|ext| ext == "md") {
+        check_markdown(path)?;
     }
     Ok(())
 }

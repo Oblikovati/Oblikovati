@@ -54,14 +54,15 @@ fn workspace_tests_run_non_display_crates_in_parallel_and_gui_crates_serially() 
     let runner = FakeRunner::default();
     workspace_tests(&runner, &workspace).unwrap();
     let calls = runner.calls.borrow();
-    assert_eq!(calls.len(), 3);
-    assert!(calls[0].contains(&"--exclude".into()));
-    assert!(calls[0].contains(&"oblikovati-gui".into()));
-    assert!(!calls[0].contains(&"--test-threads=1".into()));
-    assert!(calls[1].contains(&"--package".into()));
+    assert_eq!(calls.len(), 4);
+    assert_eq!(calls[0], ["cargo", "nextest", "--version"]);
+    assert!(calls[1].contains(&"--exclude".into()));
     assert!(calls[1].contains(&"oblikovati-gui".into()));
-    assert!(calls[1].ends_with(&["--".into(), "--test-threads=1".into()]));
-    assert!(calls[2].contains(&"--doc".into()));
+    assert!(!calls[1].contains(&"--test-threads=1".into()));
+    assert!(calls[2].contains(&"--package".into()));
+    assert!(calls[2].contains(&"oblikovati-gui".into()));
+    assert!(calls[2].ends_with(&["--".into(), "--test-threads=1".into()]));
+    assert!(calls[3].contains(&"--doc".into()));
 }
 
 #[test]

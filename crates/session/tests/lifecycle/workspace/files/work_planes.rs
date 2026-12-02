@@ -147,7 +147,7 @@ fn rejected_private_feature_candidate_keeps_saved_document_clean() {
 }
 #[test]
 fn vetoed_private_candidate_keeps_observed_feature_ids_reserved() {
-    let mut session = crate::session(Some(EVENT_TRANSACTION_COMMITTED));
+    let mut session = crate::lifecycle::session(Some(EVENT_TRANSACTION_COMMITTED));
     for mark in 1..=2 {
         let result = session.run_private_candidate("Create plane", add_plane, |_, feature, _| {
             Ok::<_, String>(feature)

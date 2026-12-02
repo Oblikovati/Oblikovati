@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
+use crate::project_paths;
 use oblikovati_model::attachment::{ExternalAttachmentFiles, ResolvedAttachmentSource};
 use oblikovati_persistence::project::{ProjectAttachmentFiles, ProjectFileLookup};
-use std::{io, time::SystemTime};
-#[path = "support/project_paths.rs"]
-mod project_paths;
 use project_paths::native_project_fixture_root as root;
+use std::{io, time::SystemTime};
 
 fn fixture_file(directory: &str) -> String {
     let path = root(directory).join("source.bin");

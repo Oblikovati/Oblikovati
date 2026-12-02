@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
+use crate::{compiler, isolation};
 use oblikovati_addin_host::{AddInState, HostCallbackBinding, NativeAddInRegistry};
 use oblikovati_api::{Error, client::Caller, contract::AddInRegistry, ffi, types::*};
 use oblikovati_automation::dispatch::{DispatchWakeup, OwnerDispatch, owner_dispatch};
@@ -13,11 +12,7 @@ use std::{
     thread,
     time::Duration,
 };
-#[path = "registry/checks.rs"]
 mod checks;
-#[path = "support/compiler.rs"]
-mod compiler;
-#[path = "registry/shutdown.rs"]
 mod shutdown;
 struct RegistryWake(Sender<()>);
 impl DispatchWakeup for RegistryWake {
@@ -72,7 +67,7 @@ fn activate_with_owner(
 }
 
 fn isolated(test: &str) -> bool {
-    isolation::case("OBK_REGISTRY_CASE", test)
+    isolation::case("OBK_REGISTRY_CASE", &format!("registry::{test}"))
 }
 fn rust_library(compiler: &compiler::FixtureCompiler, name: &str, flags: &[&str]) -> PathBuf {
     compiler.rust_library(
@@ -97,9 +92,3 @@ fn finish_harness(harness: &mut RegistryHarness) {
 fn assert_lifecycle(registry: &NativeAddInRegistry, id: &str, expected: AddInState) {
     assert_eq!(registry.lifecycle_state(id).unwrap(), expected);
 }
-
-#[path = "support/isolation.rs"]
-mod isolation;
-
-#[path = "support/resources.rs"]
-mod resources;

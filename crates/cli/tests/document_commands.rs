@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::fake::{RecordedFiles, RecordedStore, SequenceGuids};
 use oblikovati_cli::run_with_files;
 use oblikovati_persistence::package::DocumentPackage;
 use std::{
@@ -8,9 +9,6 @@ use std::{
     path::Path,
     rc::Rc,
 };
-#[path = "new_command/fake.rs"]
-mod fake;
-use fake::{RecordedFiles, RecordedStore, SequenceGuids};
 
 fn arguments(values: &[&str]) -> Vec<OsString> {
     values.iter().map(OsString::from).collect()

@@ -2,6 +2,7 @@
 use super::*;
 #[path = "selection_events/deletion.rs"]
 mod deletion;
+use crate::selection_sink;
 use oblikovati_automation::{
     EventRelay, EventSink, SelectionClick, SelectionDispatch, SessionHost,
 };
@@ -9,8 +10,6 @@ use oblikovati_session::selection::{
     SelectionClickMode::{Replace, Toggle},
     SelectionSet, SketchPick, SketchPickTarget,
 };
-#[path = "../../support/selection_sink.rs"]
-mod selection_sink;
 use selection_sink::RecordingEventSink;
 
 fn file_click_owner(kind: DocumentType) -> (DiscoveryWorkspace, u64, DocumentSketchId, QueryGuids) {
@@ -178,7 +177,7 @@ fn change_owner_width(files: &mut DiscoveryWorkspace, document: u64) {
         .unwrap();
 }
 fn workspace_click_owner() -> (Workspace, SelectionClick) {
-    let (mut workspace, document, sketch) = crate::sketch_updates::circle_workspace();
+    let (mut workspace, document, sketch) = crate::queries::sketch_updates::circle_workspace();
     let entity = circle_identity(workspace.session(document).unwrap().snapshot(), sketch);
     let picked = workspace
         .commands(document)

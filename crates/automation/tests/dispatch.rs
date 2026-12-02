@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::dispatch_wakeup;
 use oblikovati_api::{Error, client::Caller};
 use oblikovati_automation::dispatch::*;
 use std::{
@@ -7,8 +8,6 @@ use std::{
     thread::{self, JoinHandle, ThreadId},
     time::Duration,
 };
-#[path = "support/dispatch_wakeup.rs"]
-mod dispatch_wakeup;
 #[path = "dispatch/lifecycle.rs"]
 mod lifecycle;
 use dispatch_wakeup::WakeSignal;

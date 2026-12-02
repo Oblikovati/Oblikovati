@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 use document_snapshot::empty_snapshot;
 use oblikovati_api::types::*;
 use oblikovati_model::{history::DocumentEditHistory, sketch_settings::default_sketch_settings};

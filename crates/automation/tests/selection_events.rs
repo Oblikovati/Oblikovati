@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "support/selection_sink.rs"]
-mod selection_sink;
+use crate::selection_sink;
 use oblikovati_api::wire::{EVENT_SELECTION_CHANGED, SelectionChangedEvent};
 use oblikovati_automation::EventRelay;
 use selection_sink::RecordingEventSink;

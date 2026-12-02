@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::document_snapshot;
 use oblikovati_api::types::USER_PARAM;
-#[path = "common/document_snapshot.rs"]
-mod document_snapshot;
 #[path = "work_plane_flip/history.rs"]
 mod history;
 use oblikovati_model::{

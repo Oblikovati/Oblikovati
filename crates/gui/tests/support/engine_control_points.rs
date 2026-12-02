@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{GuiFrameEngine, GuiFrameRequest, SCALE_SETTLING_FRAMES};
+use crate::drawn_text;
 
-#[allow(dead_code, unsafe_code)]
-#[path = "../../../../test-utilities/rust/drawn_text.rs"]
-mod drawn_text;
 #[allow(unsafe_code)]
 #[path = "../../../../test-utilities/rust/drawn_windows.rs"]
 mod drawn_windows;
