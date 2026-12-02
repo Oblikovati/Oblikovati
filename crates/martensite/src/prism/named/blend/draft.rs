@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 /// Resolved inputs for detached Martensite face-draft construction.
 pub(in crate::prism::named) struct DraftRequest<'a> {
+    pub feature: FeatureId,
     pub mode: DraftMode,
     pub pull_direction: &'a [u8],
     pub parting_plane: Option<([f64; 3], [f64; 3])>,
@@ -45,6 +46,7 @@ pub(super) fn build_draft_candidate(
     request: &DraftRequest<'_>,
 ) -> Result<BlendCandidate, String> {
     validate_draft_inputs(&input.source, request)?;
+    let original_sources = input.source.clone();
     let (body, sources) = input.copy_body_and_sources("draft input")?;
 
     let (pull_origin, mut pull_vec) = if !request.pull_direction.is_empty() {
@@ -87,21 +89,39 @@ pub(super) fn build_draft_candidate(
         let add_ok = maker.add_done().map_err(|cause| cause.to_string())?;
         if !add_ok {
             let status = maker.status().ok();
+            let detail = describe_problematic_shape(&maker, &body, &sources);
             return Err(format!(
-                "draft face {key:?}: cannot draft face ({status:?}); errors during the part update"
+                "draft face {key:?}: cannot draft face ({status:?}, {detail}); errors during the part update"
             ));
         }
     }
     maker.build(&ProgressRange::default()).map_err(|cause| {
+        let detail = describe_problematic_shape(&maker, &body, &sources);
         format!(
-            "draft angle {} deg: build failed ({cause}); errors during the part update",
+            "draft angle {} deg: build failed ({cause}, {detail}); errors during the part update",
             request.angle_deg
         )
     })?;
     if !maker.is_done() {
         let status = maker.status().ok();
+        let detail = describe_problematic_shape(&maker, &body, &sources);
+        input.source = original_sources;
+        if let Some(Ok(candidate)) = super::draft_fallback::try_topology_changing_draft(
+            input,
+            history,
+            document,
+            request.feature,
+            &body,
+            &sources,
+            request.faces,
+            pull_dir,
+            &neutral_plane,
+            angle_rad,
+        ) {
+            return Ok(candidate);
+        }
         return Err(format!(
-            "draft angle {} deg: operation did not complete ({status:?}); errors during the part update",
+            "draft angle {} deg: operation did not complete ({status:?}, {detail}); errors during the part update",
             request.angle_deg
         ));
     }
@@ -114,15 +134,33 @@ pub(super) fn build_draft_candidate(
             )
         })?
         .clone();
-    crate::checked_shape::require_geometry(&shape, "draft").map_err(|cause| {
-        format!("draft geometry validation failed ({cause}); errors during the part update")
-    })?;
-    let valid = BRepCheckAnalyzer::new(&shape, true, false, false)
-        .and_then(|analyzer| analyzer.is_valid())
-        .map_err(|cause| {
-            format!("draft BRep check failed ({cause}); errors during the part update")
-        })?;
-    if !valid {
+    let geom_ok = crate::checked_shape::require_geometry(&shape, "draft");
+    let topo_ok = geom_ok.as_ref().ok().and_then(|()| {
+        BRepCheckAnalyzer::new(&shape, true, false, false)
+            .and_then(|analyzer| analyzer.is_valid())
+            .ok()
+    });
+    if geom_ok.is_err() || topo_ok != Some(true) {
+        input.source = original_sources;
+        if let Some(Ok(candidate)) = super::draft_fallback::try_topology_changing_draft(
+            input,
+            history,
+            document,
+            request.feature,
+            &body,
+            &sources,
+            request.faces,
+            pull_dir,
+            &neutral_plane,
+            angle_rad,
+        ) {
+            return Ok(candidate);
+        }
+        if let Err(cause) = geom_ok {
+            return Err(format!(
+                "draft geometry validation failed ({cause}); errors during the part update"
+            ));
+        }
         return Err(format!(
             "draft angle {} deg: resulting solid failed topology validation; errors during the part update",
             request.angle_deg
@@ -261,4 +299,139 @@ fn named_face_source<'a>(
     topods::face(shape)
         .map_err(|cause| format!("draft {label} {key:?}: expected a face: {cause}"))?;
     Ok(shape)
+}
+
+fn describe_problematic_shape(
+    maker: &BRepOffsetAPIDraftAngle,
+    body: &Shape,
+    sources: &[(Vec<u8>, Shape)],
+) -> String {
+    use martensite_tkbrep::brep::BRepTool;
+    use martensite_tkbrep::topexp::{self, Explorer};
+    use martensite_tkbrep::toptools::IndexedDataMapOfShapeListOfShape;
+    use martensite_tkg3d::top_abs::ShapeEnum;
+
+    let Ok(bad) = maker.problematic_shape() else {
+        return "problematic shape unavailable".to_string();
+    };
+    if bad.is_null() {
+        return "no problematic shape reported".to_string();
+    }
+    match bad.shape_type() {
+        Ok(ShapeEnum::Face) => {
+            let name = matching_source_label(&bad, sources);
+            let center = shape_midpoint_mm(&bad);
+            format!("failing face {name} at {center}")
+        }
+        Ok(ShapeEnum::Edge) => {
+            let mut ef_map = IndexedDataMapOfShapeListOfShape::default();
+            let adjacent = if topexp::map_shapes_and_ancestors(
+                body,
+                ShapeEnum::Edge,
+                ShapeEnum::Face,
+                &mut ef_map,
+            )
+            .is_ok()
+            {
+                ef_map
+                    .find_from_key(&bad)
+                    .ok()
+                    .map(|faces| {
+                        faces
+                            .iter()
+                            .map(|f| matching_source_label(f, sources))
+                            .collect::<Vec<_>>()
+                            .join(" / ")
+                    })
+                    .unwrap_or_else(|| "unknown".to_string())
+            } else {
+                "unknown".to_string()
+            };
+            let endpoints = topods::edge(&bad)
+                .ok()
+                .and_then(|edge| {
+                    let (v1, v2) = topexp::vertices(&edge, false);
+                    let p1 = BRepTool::pnt(&v1).ok()?;
+                    let p2 = BRepTool::pnt(&v2).ok()?;
+                    Some(format!(
+                        "({:.2}, {:.2}, {:.2})->({:.2}, {:.2}, {:.2}) mm",
+                        p1.x() * 10.0,
+                        p1.y() * 10.0,
+                        p1.z() * 10.0,
+                        p2.x() * 10.0,
+                        p2.y() * 10.0,
+                        p2.z() * 10.0
+                    ))
+                })
+                .unwrap_or_else(|| shape_midpoint_mm(&bad));
+            format!("failing edge {endpoints} between faces [{adjacent}]")
+        }
+        Ok(ShapeEnum::Vertex) => {
+            let pos = topods::vertex(&bad)
+                .ok()
+                .and_then(|v| BRepTool::pnt(&v).ok())
+                .map(|p| {
+                    format!(
+                        "({:.2}, {:.2}, {:.2}) mm",
+                        p.x() * 10.0,
+                        p.y() * 10.0,
+                        p.z() * 10.0
+                    )
+                })
+                .unwrap_or_else(|| "unknown".to_string());
+            let mut vf_map = IndexedDataMapOfShapeListOfShape::default();
+            let adjacent = if topexp::map_shapes_and_ancestors(
+                body,
+                ShapeEnum::Vertex,
+                ShapeEnum::Face,
+                &mut vf_map,
+            )
+            .is_ok()
+            {
+                vf_map
+                    .find_from_key(&bad)
+                    .ok()
+                    .map(|faces| {
+                        faces
+                            .iter()
+                            .map(|f| matching_source_label(f, sources))
+                            .collect::<Vec<_>>()
+                            .join(" / ")
+                    })
+                    .unwrap_or_else(|| "unknown".to_string())
+            } else {
+                "unknown".to_string()
+            };
+            format!("failing vertex at {pos} on faces [{adjacent}]")
+        }
+        other => {
+            let _ = Explorer::new(body, ShapeEnum::Face, ShapeEnum::Shape);
+            format!("failing {other:?} at {}", shape_midpoint_mm(&bad))
+        }
+    }
+}
+
+fn matching_source_label(shape: &Shape, sources: &[(Vec<u8>, Shape)]) -> String {
+    if let Some((idx, (name, _))) = sources
+        .iter()
+        .enumerate()
+        .find(|(_, (_, src))| src.is_same(shape))
+    {
+        let center = shape_midpoint_mm(shape);
+        format!("face#{idx} ({} bytes, center {center})", name.len())
+    } else {
+        format!("unnamed face (center {})", shape_midpoint_mm(shape))
+    }
+}
+
+fn shape_midpoint_mm(shape: &Shape) -> String {
+    if let Ok(center) = super::super::bounds::shape_bounds_center(shape) {
+        return format!(
+            "({:.2}, {:.2}, {:.2}) mm",
+            center[0] * 10.0,
+            center[1] * 10.0,
+            center[2] * 10.0
+        );
+    }
+    "unknown".to_string()
 }

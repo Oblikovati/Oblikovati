@@ -196,3 +196,7 @@ path = "tests/mirror_cuts_replay.rs"
 [[test]]
 name = "symmetric_taper_extrude"
 path = "tests/symmetric_taper_extrude.rs"
+
+[[test]]
+name = "connecting_rod_draft"
+path = "tests/connecting_rod_draft.rs"

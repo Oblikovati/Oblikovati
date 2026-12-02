@@ -49,6 +49,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             ));
         }
         let request = blend::DraftRequest {
+            feature,
             mode: input.mode,
             pull_direction: &input.pull_direction,
             parting_plane,

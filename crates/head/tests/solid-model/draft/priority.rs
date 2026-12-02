@@ -2,10 +2,10 @@
 //! Desktop Wayland BDD bindings for priority Draft scenarios (draft-07..draft-11, #4228).
 use super::super::super::*;
 use super::priority_fixtures::{
-    add_circle_extrude, add_offset_work_plane_z, add_rect_extrude, add_vertical_fillets,
-    assert_all_features_healthy, click_model_face_for_draft, click_model_pull_face_for_draft,
-    face_kinds, measure_volume, open_metric_part, pick_browser_origin_plane,
-    pick_browser_work_plane, planar_face_normals,
+    add_circle_extrude, add_offset_work_plane_z, add_rect_extrude, add_tapered_stadium_extrude,
+    add_vertical_fillets, assert_all_features_healthy, click_model_face_for_draft,
+    click_model_pull_face_for_draft, face_kinds, measure_volume, open_metric_part,
+    pick_browser_origin_plane, pick_browser_work_plane, planar_face_normals,
 };
 use super::setup::{
     accept_draft_and_wait, click_draft_control, click_draft_ribbon, click_side_face_for_draft,
@@ -331,5 +331,69 @@ fn then_both_drafts_healthy_and_keep_angles(world: &mut ApplicationWorld) {
     assert!(
         kinds.iter().any(|k| k == "cone"),
         "expected cylindrical boss face to become a 2° cone, kinds={kinds:?}"
+    );
+}
+
+// --- draft-12: Draft a tilted planar face and its tangent conical face by 60 degrees ---
+
+#[given("a solid with a 4 degree tapered planar flank face tangent to a conical face")]
+fn given_solid_4_deg_tilted_plane_tangent_cone(world: &mut ApplicationWorld) {
+    open_metric_part(world);
+    add_tapered_stadium_extrude(world);
+    assert_all_features_healthy(world);
+}
+
+#[when(
+    "the user drafts both the tilted planar face and the tangent conical face by 60 degrees about the top neutral plane"
+)]
+fn when_draft_tilted_plane_and_tangent_cone_60_deg(world: &mut ApplicationWorld) {
+    click_draft_ribbon(world);
+    click_draft_control(world, "FixedPlane");
+    // Top face at Z = 0.8 cm (neutral plane & +Z pull direction).
+    click_model_pull_face_for_draft(world, &[[2.0, 1.0, 0.8], [3.0, 1.0, 0.8]]);
+    // 4°-tilted planar flank at Y ≈ 0.028 cm, Z = 0.4 cm.
+    click_model_face_for_draft(
+        world,
+        &[[2.0, 0.028, 0.4], [1.5, 0.028, 0.4], [2.5, 0.028, 0.4]],
+        1,
+    );
+    // Tangent conical end face at X ≈ 4.972 cm, Y = 1.0 cm, Z = 0.4 cm.
+    click_model_face_for_draft(
+        world,
+        &[[4.972, 1.0, 0.4], [4.687, 0.313, 0.4], [4.687, 1.687, 0.4]],
+        2,
+    );
+    replace_draft_angle(world, "60 deg");
+    let preview = world.state().draft_preview.expect("expected draft preview");
+    assert_eq!(preview.request.faces.len(), 2);
+    assert_eq!(preview.result, GuiDraftPreview::Ready);
+    accept_draft_and_wait(world);
+}
+
+#[then("the draft succeeds and both faces tilt to 60 degrees")]
+fn then_draft_60_deg_plane_and_cone_succeed(world: &mut ApplicationWorld) {
+    let browser = world.state().browser.expect("expected browser");
+    assert!(
+        browser.features.iter().any(|f| f.name == "FaceDraft1"),
+        "expected FaceDraft1 in browser"
+    );
+    assert_all_features_healthy(world);
+    let expected_nz = 60.0_f64.to_radians().sin();
+    let normals = planar_face_normals(world);
+    assert!(
+        normals
+            .iter()
+            .any(|n| (n[2].abs() - expected_nz).abs() < 1e-2),
+        "expected planar flank tilted to 60° (|nz|≈{expected_nz:.4}), normals={normals:?}"
+    );
+    let kinds = face_kinds(world);
+    assert!(
+        kinds.iter().any(|k| k.as_str() == "cone"),
+        "expected tangent conical face preserved as cone, got kinds={kinds:?}"
+    );
+    let vol = measure_volume(world);
+    assert!(
+        vol > 10.0,
+        "expected outward 60° draft to enlarge tapered stadium volume, got {vol:.4}"
     );
 }
