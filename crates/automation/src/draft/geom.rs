@@ -265,6 +265,25 @@ fn match_point_and_normal(
         }
         matched.push(face_key);
     }
+    if !matched.is_empty() {
+        return Ok(matched);
+    }
+    // Fallback for planar faces whose bounding-box centroid lies inside an inner bore/hole:
+    // match a planar face whose bounds center is within CENTER_TOL_CM and normal aligns.
+    for face_key in body.face_reference_keys(history, guid).map_err(Error)? {
+        if let Ok(plane) = body.face_plane(history, guid, &face_key)
+            && dot(plane.normal(), normal) >= NORMAL_DOT_MIN
+            && let Ok(center) = body.face_bounds_center(history, guid, &face_key)
+        {
+            let dist = ((center[0] - point[0]).powi(2)
+                + (center[1] - point[1]).powi(2)
+                + (center[2] - point[2]).powi(2))
+            .sqrt();
+            if dist <= CENTER_TOL_CM {
+                matched.push(face_key);
+            }
+        }
+    }
     Ok(matched)
 }
 

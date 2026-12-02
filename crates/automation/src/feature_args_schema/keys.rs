@@ -166,6 +166,8 @@ pub(super) const DRAFT_FIELDS: &[FieldSpec] = &[
 
 pub(super) const FILLET_KEYS: &[&str] = &[
     "edgeRefs",
+    "faceRefs",
+    "facesGeom",
     "radius",
     "edgeSets",
     "faceRefsA",
@@ -180,6 +182,8 @@ pub(super) const FILLET_KEYS: &[&str] = &[
 
 pub(super) const CHAMFER_KEYS: &[&str] = &[
     "edgeRefs",
+    "faceRefs",
+    "facesGeom",
     "distance",
     "chamferType",
     "distance2",
