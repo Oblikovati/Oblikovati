@@ -12,7 +12,8 @@ slow-timeout = { period = "60s" }
 fail-fast = false
 
 [[profile.default.overrides]]
-filter = "package(oblikovati-viewport) | package(oblikovati-head) | package(oblikovati-gui)"
+# oblikovati-gui tests use headless ImGui without X11/Vulkan and run in isolated processes under nextest.
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
 test-group = "display"
 
 [[profile.default.overrides]]
