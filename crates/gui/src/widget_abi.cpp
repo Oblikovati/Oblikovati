@@ -251,8 +251,8 @@ void oblikovati_gui_fit_dialog(const unsigned char* title, float x, float y, flo
     const ImVec2 size = keep_previous_size ? previous->SizeFull
         : ImVec2(width, near_peer ? companion_height : height);
     const ImVec2 display = ImGui::GetIO().DisplaySize;
-    const ImVec2 fitted_size(ImClamp(size.x, 1.0f, ImMax(1.0f, display.x - 32.0f)),
-                             ImClamp(size.y, 1.0f, ImMax(1.0f, display.y - 32.0f)));
+    ImVec2 fitted_size(ImClamp(size.x, 1.0f, ImMax(1.0f, display.x - 32.0f)),
+                       ImClamp(size.y, 1.0f, ImMax(1.0f, display.y - 32.0f)));
     const ImVec2 maximum(ImMax(0.0f, display.x - fitted_size.x - 16.0f),
                          ImMax(0.0f, display.y - fitted_size.y - 16.0f));
     ImVec2 fitted_position(ImClamp(position.x, 0.0f, maximum.x), ImClamp(position.y, 0.0f, maximum.y));
@@ -266,11 +266,21 @@ void oblikovati_gui_fit_dialog(const unsigned char* title, float x, float y, flo
             {fitted_position.x, peer_rect.Max.y + 8.0f},
             {fitted_position.x, peer_rect.Min.y - fitted_size.y - 8.0f},
         };
+        bool placed = false;
         for (const auto candidate : alternatives) {
             if (candidate.x >= 0.0f && candidate.x <= maximum.x &&
                 candidate.y >= 0.0f && candidate.y <= maximum.y) {
                 fitted_position = candidate;
+                placed = true;
                 break;
+            }
+        }
+        if (!placed) {
+            const float right_x = peer_rect.Max.x + 8.0f;
+            const float right_width = display.x - 16.0f - right_x;
+            if (right_width >= 520.0f) {
+                fitted_size.x = right_width;
+                fitted_position = ImVec2(right_x, maximum.y);
             }
         }
     }
