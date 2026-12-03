@@ -27,6 +27,7 @@ martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev =
 martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.8.2" }
 
 martensite-tkbo = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.9.4" }
+martensite-tksketch = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.1.3" }
 martensite-tkfillet = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.9.3" }
 martensite-tkoffset = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.11.2" }
 martensite-tkdestep = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.13.3" }

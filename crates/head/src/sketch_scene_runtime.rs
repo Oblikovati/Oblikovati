@@ -45,6 +45,7 @@ impl DesktopSketchScenes {
         let called_up = self.called_up(files, source, opened_hidden, active_sketch);
         let mut update = prepare_sketch_scene(
             files,
+            parts,
             source,
             &called_up,
             datums.as_ref(),
@@ -177,7 +178,8 @@ fn called_up_sketches<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
     called_up
 }
 fn prepare_sketch_scene<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+    files: &mut FileWorkspace<O, W, F>,
+    parts: &mut crate::part_scene::DesktopPartScenes,
     source: Option<(u64, u64)>,
     called_up: &[DocumentSketchId],
     datums: Option<&oblikovati_model::feature::work_geometry::WorkGeometryEvaluation>,
@@ -190,16 +192,40 @@ fn prepare_sketch_scene<O: TransactionObserver, W: WorkspaceObserver, F: Documen
         block_declines: Vec::new(),
     };
     if let Some((id, _)) = source {
+        let mut wrapped_supports = std::collections::BTreeMap::new();
+        let wrapped_sketches: Vec<_> = {
+            let session = files
+                .workspace()
+                .session(id)
+                .map_err(|cause| cause.to_string())?;
+            session
+                .snapshot()
+                .sketches
+                .sketches()
+                .iter()
+                .filter_map(|sketch| {
+                    sketch
+                        .wrapped_cylinder()
+                        .map(|wrapped| (sketch.id(), wrapped.clone()))
+                })
+                .collect()
+        };
+        for (sketch_id, wrapped) in wrapped_sketches {
+            if let Ok(Some(info)) = parts.wrapped_cylinder_support(files, id, &wrapped) {
+                wrapped_supports.insert(sketch_id.0, info);
+            }
+        }
         let session = files
             .workspace()
             .session(id)
             .map_err(|cause| cause.to_string())?;
         let file_name = sketch_document_file_name(files, id);
-        collect_sketches(
+        collect_sketches_with_wrapped(
             session.snapshot(),
             &file_name,
             called_up,
             datums,
+            &wrapped_supports,
             hide_overlays,
             &mut update,
         );
@@ -210,11 +236,34 @@ fn line_color([red, green, blue]: [u8; 3]) -> oblikovati_model::theme::Rgba {
     let [r, g, b] = [red, green, blue].map(|channel| f32::from(channel) / 255.);
     oblikovati_model::theme::Rgba { r, g, b, a: 1. }
 }
+#[cfg(test)]
 fn collect_sketches(
     snapshot: &DocumentSnapshot,
     file_name: &str,
     called_up: &[DocumentSketchId],
     datums: Option<&oblikovati_model::feature::work_geometry::WorkGeometryEvaluation>,
+    hide_overlays: bool,
+    update: &mut HeadSketchSceneUpdate,
+) {
+    collect_sketches_with_wrapped(
+        snapshot,
+        file_name,
+        called_up,
+        datums,
+        &std::collections::BTreeMap::new(),
+        hide_overlays,
+        update,
+    );
+}
+fn collect_sketches_with_wrapped(
+    snapshot: &DocumentSnapshot,
+    file_name: &str,
+    called_up: &[DocumentSketchId],
+    datums: Option<&oblikovati_model::feature::work_geometry::WorkGeometryEvaluation>,
+    wrapped_supports: &std::collections::BTreeMap<
+        u64,
+        oblikovati_martensite::WrappedCylinderSupportInfo,
+    >,
     hide_overlays: bool,
     update: &mut HeadSketchSceneUpdate,
 ) {
@@ -225,6 +274,36 @@ fn collect_sketches(
         .iter()
         .filter(|sketch| super::sketch_shows(sketch, called_up, !hide_overlays))
     {
+        if sketch.is_wrapped_cylinder() {
+            match wrapped_supports.get(&sketch.id().0).copied() {
+                Some(cyl) => {
+                    let blocks = scene_blocks(snapshot, file_name, sketch, update);
+                    let (geometry, text_declines) = sketch
+                        .geometry()
+                        .text_display_geometry(&snapshot.parameters, file_name);
+                    let entity_states = snapshot
+                        .sketch_entity_constraint_states(sketch.id(), datums)
+                        .unwrap_or_default();
+                    update.sketches.push(ViewportSketchDisplay {
+                        working_scale: snapshot.parameters.units().working_scale(),
+                        sketch: sketch.id(),
+                        plane: oblikovati_model::sketch::SketchPlane::xy(),
+                        geometry,
+                        text_declines,
+                        blocks,
+                        curvature: Vec::new(),
+                        line_color: sketch.line_style().color.map(line_color),
+                        entity_states,
+                        wrapped_cylinder: Some(cyl),
+                    });
+                }
+                None => update.plane_declines.push((
+                    sketch.id(),
+                    "wrapped cylindrical sketch support face is unavailable or stale".into(),
+                )),
+            }
+            continue;
+        }
         let plane = match (datums, &frames) {
             (Some(_), Some(frames)) => frames.resolve(sketch.id()),
             (Some(datums), None) => snapshot.resolve_sketch_plane_with_datums(sketch.id(), datums),
@@ -249,6 +328,7 @@ fn collect_sketches(
                     curvature: Vec::new(),
                     line_color: sketch.line_style().color.map(line_color),
                     entity_states,
+                    wrapped_cylinder: None,
                 })
             }
             Err(cause) => update.plane_declines.push((sketch.id(), cause.to_string())),

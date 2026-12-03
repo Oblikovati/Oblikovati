@@ -204,6 +204,7 @@ fn display_distant_sketch(world: &mut ApplicationWorld) {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     };
     world
         .app()

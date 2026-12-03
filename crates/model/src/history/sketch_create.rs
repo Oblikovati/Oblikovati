@@ -58,13 +58,15 @@ impl DocumentSnapshot {
         candidate
             .insert_created_sketch(sketch, request)
             .map_err(DocumentSketchCreationError::Sketch)?;
-        match datums {
-            Some(datums) => candidate.resolve_sketch_plane_with_datums(sketch, datums),
-            None => candidate.resolve_sketch_plane(sketch),
-        }
-        .map_err(placement_failure)?;
-        if request.project_origin {
-            candidate.add_created_origin(sketch, reservations, datums)?;
+        if !matches!(request.placement, SketchPlacement::WrappedCylinder(_)) {
+            match datums {
+                Some(datums) => candidate.resolve_sketch_plane_with_datums(sketch, datums),
+                None => candidate.resolve_sketch_plane(sketch),
+            }
+            .map_err(placement_failure)?;
+            if request.project_origin {
+                candidate.add_created_origin(sketch, reservations, datums)?;
+            }
         }
         *self = candidate;
         Ok(sketch)
@@ -91,6 +93,12 @@ impl DocumentSnapshot {
                 self.sketches
                     .add_on_face(sketch, &request.name, reference.clone(), geometry)?
             }
+            SketchPlacement::WrappedCylinder(wrapped) => self.sketches.add_on_wrapped_cylinder(
+                sketch,
+                &request.name,
+                wrapped.clone(),
+                geometry,
+            )?,
         }
         self.sketches.set_orientation(sketch, request.orientation)
     }

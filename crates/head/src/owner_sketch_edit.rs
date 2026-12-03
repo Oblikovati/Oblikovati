@@ -104,13 +104,20 @@ impl_desktop_owner! {
         document: u64,
         face: oblikovati_model::feature::work_plane::WorkPlaneFaceReference,
     ) -> Result<bool, String> {
+        let placement = self
+            .part_scenes
+            .sketch_placement_for_face(&mut self.files, document, face, 0.0)?;
+        let project_origin = !matches!(
+            placement,
+            oblikovati_model::document_sketch::SketchPlacement::WrappedCylinder(_)
+        );
         self.create_automatic_sketch_for_edit(
             document,
             &DocumentSketchCreation {
                 name: String::new(),
-                placement: oblikovati_model::document_sketch::SketchPlacement::Face(face),
+                placement,
                 orientation: None,
-                project_origin: true,
+                project_origin,
             },
         )?;
         Ok(true)
@@ -327,6 +334,18 @@ impl_desktop_owner! {
     ) -> Result<HeadSketchEdit, String> {
         let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
+        if snapshot
+            .sketches
+            .get(sketch)
+            .is_ok_and(|placed| placed.is_wrapped_cylinder())
+        {
+            return Ok(HeadSketchEdit {
+                document,
+                sketch,
+                plane: oblikovati_model::sketch::SketchPlane::xy(),
+                look_at_plane: false,
+            });
+        }
         let plane = if oblikovati_automation::requires_part_replay(snapshot) {
             match self.part_scenes.current(session) {
                 Ok(current) => snapshot

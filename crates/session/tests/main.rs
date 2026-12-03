@@ -11,3 +11,4 @@ mod occurrence_identity;
 mod part_evaluation;
 mod piston_performance;
 mod sketch_drag;
+mod wrapped_cylinder_lifecycle;

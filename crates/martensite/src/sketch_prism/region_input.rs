@@ -10,7 +10,7 @@ use oblikovati_model::sketch::{
 };
 use std::collections::BTreeMap;
 
-pub(in crate::sketch_prism) fn profile(
+pub(crate) fn profile(
     sketch: &Sketch2D,
     plane: SketchPlane,
 ) -> Result<(SketchProfile, BTreeMap<u64, Vec<u64>>), EvaluationFailure> {

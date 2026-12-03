@@ -30,6 +30,7 @@ pub(super) fn packet() -> ViewportSketchDisplay {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }
 }
 pub(super) fn open_display(title: &str) -> (ViewportRuntime, Viewport) {
@@ -296,6 +297,7 @@ fn spline_packet() -> ViewportSketchDisplay {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }
 }
 

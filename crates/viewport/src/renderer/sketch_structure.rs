@@ -96,6 +96,36 @@ pub(super) fn line_aspect(
     Ok(())
 }
 
+pub(super) fn curve_paths_3d_styled<P: AsRef<[[f64; 3]]>>(
+    viewer: &V3dViewer,
+    paths: &[P],
+    color: &oblikovati_model::theme::Rgba,
+    kind: AspectTypeOfLine,
+    width: f64,
+    transient: bool,
+) -> Result<SketchStructure, String> {
+    let (structure, group) = grouped_structure(viewer, transient)?;
+    line_aspect(&group, color, kind, width)?;
+    if !paths.is_empty() {
+        group.add_primitive_array(&sketch_vertices::polylines_3d(paths)?.cast(), true);
+    }
+    Ok(structure)
+}
+
+pub(super) fn point_3d(
+    viewer: &V3dViewer,
+    position: [f64; 3],
+    glyph: super::sketch_marker::SketchPointGlyph,
+    color: &oblikovati_model::theme::Rgba,
+    transient: bool,
+) -> Result<SketchStructure, String> {
+    let (structure, group) = grouped_structure(viewer, transient)?;
+    marker_aspect(&group, glyph, color)?;
+    let vertices = sketch_vertices::point_3d(position)?;
+    group.add_primitive_array(&vertices.cast(), true);
+    Ok(structure)
+}
+
 pub(super) fn point(
     viewer: &V3dViewer,
     plane: SketchPlane,

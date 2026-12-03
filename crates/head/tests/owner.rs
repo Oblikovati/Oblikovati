@@ -441,3 +441,6 @@ mod model_state_ack;
 mod sketch_point_drag;
 #[path = "owner/spatial_drag_release.rs"]
 mod spatial_drag_release;
+
+#[path = "owner/wrapped_cylinder.rs"]
+mod wrapped_cylinder;

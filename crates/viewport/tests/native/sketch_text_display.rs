@@ -81,6 +81,7 @@ fn draw_linked_text(
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }])
     .unwrap();
     view.redraw().unwrap().rgba
@@ -140,6 +141,7 @@ fn committed_text(style: SketchTextStyle) -> ViewportSketchDisplay {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }
 }
 

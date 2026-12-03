@@ -335,6 +335,7 @@ pub trait PartFeatureEvaluator {
         ))
     }
     unsupported_body_eval! {
+        evaluate_wrapped_cylinder_prism(crate::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>) => "wrapped cylinder extrusion: expected a cylindrical wrapped-profile evaluator";
         /// Mirror an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
         evaluate_mirror_feature(crate::feature::mirror::ResolvedMirrorFeature<'_>) => "mirror feature: expected an available B-rep feature mirror evaluator";
         /// Circular-pattern an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.

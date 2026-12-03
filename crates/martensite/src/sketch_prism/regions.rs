@@ -10,7 +10,7 @@ use oblikovati_model::{
     sketch::SketchEntityId,
 };
 #[path = "region_input.rs"]
-pub(super) mod input;
+pub(crate) mod input;
 
 /// One directed use of an authored sketch curve in a region boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,6 +251,24 @@ fn resolve_sketch<'a>(
     sketch_id: DocumentSketchId,
     datums: Option<&WorkGeometryEvaluation>,
 ) -> Result<ResolvedDocumentSketch<'a>, EvaluationFailure> {
+    if document
+        .sketches
+        .get(sketch_id)
+        .is_ok_and(|sketch| sketch.is_wrapped_cylinder())
+    {
+        let (sketch, verification) = document
+            .require_converged_wrapped_sketch(sketch_id)
+            .map_err(|cause| {
+                Phase::Input
+                    .refused(Kind::InvalidInput, Entity::Body, cause.to_string())
+                    .with_sketch_identity(sketch_id)
+            })?;
+        return Ok(ResolvedDocumentSketch {
+            sketch,
+            plane: oblikovati_model::sketch::SketchPlane::xy(),
+            verification,
+        });
+    }
     match datums {
         Some(datums) => document.require_converged_resolved_sketch_with_datums(sketch_id, datums),
         None => document.require_converged_resolved_sketch(sketch_id),

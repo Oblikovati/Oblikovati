@@ -162,6 +162,7 @@ pub(in crate::renderer) fn block_display(
             .map(super::api_color)
             .or_else(|| sketch.line_color.clone()),
         entity_states: Default::default(),
+        wrapped_cylinder: sketch.wrapped_cylinder,
     }
 }
 fn center_marker(point: oblikovati_model::sketch::SketchPoint2D) -> SketchDisplayEntity {

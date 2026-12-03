@@ -62,6 +62,7 @@ fn entity_color_overrides_sketch_color_but_selection_wins() {
         curvature: Vec::new(),
         line_color: Some(blue.clone()),
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     };
     let palette = crate::ViewportSketchPalette {
         geometry: green.clone(),
@@ -125,6 +126,7 @@ fn entity_color_uses_distinct_constraint_and_role_state_colors() {
         curvature: Vec::new(),
         line_color: None,
         entity_states,
+        wrapped_cylinder: None,
     };
     let colors: Vec<_> = (1..=5)
         .map(|id| entity_color(&sketch, SketchEntityId(id), false, false, None, &palette))
@@ -179,6 +181,7 @@ fn show_format_controls_entity_line_style_width_and_color() {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     };
     let entity = SketchDisplayEntity {
         entity: id,
@@ -236,6 +239,7 @@ fn entity_line_type_override_supersedes_default_role_style() {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     };
     let entity = SketchDisplayEntity {
         entity: id,

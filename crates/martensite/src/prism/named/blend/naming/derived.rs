@@ -238,6 +238,7 @@ impl BlendNamedTopology {
 
     tagged_shell_ctors!(@preserving
         from_extended_shell_preserving_body => "extend-surface",
+        from_wrapped_cylinder_preserving_body => "wrapped-cylinder",
         from_trimmed_shell_preserving_body => "surface-trim",
         from_repair_shape_preserving_body => "repair-bodies",
     );

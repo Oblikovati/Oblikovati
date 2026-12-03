@@ -30,6 +30,7 @@ fn nonempty_update() -> crate::HeadSketchSceneUpdate {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     };
     crate::HeadSketchSceneUpdate {
         source: Some((1, 2)),

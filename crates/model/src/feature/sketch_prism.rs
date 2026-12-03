@@ -7,6 +7,7 @@ mod extent;
 mod recipe;
 mod resolve;
 pub(crate) mod validation;
+mod wrapped;
 use super::work_geometry::{DatumAngle, DatumLength};
 use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 pub use boolean::{PrismBoolean, SketchPrismTarget};
@@ -17,6 +18,7 @@ pub use extent::{
 };
 pub use recipe::SketchPrismRecipe;
 pub use resolve::ResolvedSketchPrism;
+pub use wrapped::{ResolvedWrappedCylinderPrism, WrappedCylinderExtrudeKind};
 /// One authored curve in a directed boundary; reversal changes traversal, not its source identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

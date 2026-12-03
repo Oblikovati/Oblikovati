@@ -33,7 +33,7 @@ mod orientation;
 pub(crate) use orientation::UnavailableSketchAxes;
 pub use orientation::{SketchAxisReference, SketchAxisResolver, SketchOrientationDefinition};
 mod placement;
-pub use placement::SketchPlacement;
+pub use placement::{SketchPlacement, WrappedCylinderPlacement};
 mod point_projection;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
@@ -130,6 +130,9 @@ pub struct PlacedSketchRecipe {
     /// Version 12 stores the stable face name rather than a derived plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plane_face: Option<crate::feature::work_plane::WorkPlaneFaceReference>,
+    /// Version 21 stores a wrapped cylindrical face reference and explicit seam angle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrapped_cylinder: Option<WrappedCylinderPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<SketchOrientationDefinition>,
     /// Version 15 stores frame edits independently of the creation orientation.
@@ -195,42 +198,6 @@ impl PlacedSketch {
     /// Inspect the immutable geometry owner; example: `sketch.geometry().points()`.
     pub fn geometry(&self) -> &Sketch2D {
         &self.geometry
-    }
-    fn recipe(&self) -> PlacedSketchRecipe {
-        let (plane, plane_options, plane_feature, plane_face, plane_origin) = match &self.placement
-        {
-            SketchPlacement::Fixed(frame) => (
-                Some(frame.recipe()),
-                Some(frame.options()),
-                None,
-                None,
-                None,
-            ),
-            SketchPlacement::WorkPlane(id) => (None, None, Some(*id), None, None),
-            SketchPlacement::Face(reference) => (None, None, None, Some(reference.clone()), None),
-            SketchPlacement::OriginPlane(origin) => (None, None, None, None, Some(*origin)),
-        };
-        PlacedSketchRecipe {
-            id: self.id,
-            name: self.name.clone(),
-            visible: (!self.visible).then_some(false),
-            constraints_shown: self.constraints_shown.then_some(true),
-            hidden_constraint_glyphs: self.hidden_constraint_glyphs.iter().copied().collect(),
-            line_style: (self.line_style != SketchLineStyle::default())
-                .then(|| self.line_style.clone()),
-            plane,
-            plane_options,
-            plane_feature,
-            plane_face,
-            plane_origin,
-            orientation: self.orientation,
-            frame_edit: self.frame_edit.clone(),
-            point_projections: self.point_projections.clone(),
-            geometry_projections: self.geometry_projections.clone(),
-            block_instances: self.block_instances.clone(),
-            images: self.images.clone(),
-            geometry: self.geometry.recipe(),
-        }
     }
 }
 impl DocumentSketches {
@@ -376,9 +343,9 @@ impl DocumentSketches {
     }
     /// Restore a complete collection before replacing a document owner; example: `DocumentSketches::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &DocumentSketchRecipe) -> Result<Self, SketchError> {
-        if !matches!(recipe.version, 1..=19) {
+        if !matches!(recipe.version, 1..=21) {
             return Err(SketchError::Definition(format!(
-                "document sketch recipe version {}: expected 1 through 19",
+                "document sketch recipe version {}: expected 1 through 21",
                 recipe.version
             )));
         }

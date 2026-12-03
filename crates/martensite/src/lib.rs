@@ -87,6 +87,12 @@ mod validity_errors;
 
 mod planar_spline;
 pub use planar_spline::{PlanarSplineDefinition, PlanarSplineSample, evaluate_planar_spline};
+pub mod wrapped_cylinder;
+pub use wrapped_cylinder::{
+    WrappedCylinderSupportInfo, capture_cylinder_attachment, develop_cylinder_uv,
+    evaluate_wrapped_cylinder_extrusion, inspect_named_cylinder_face,
+    inspect_named_cylinder_face_with_policy, preview_wrapped_cylinder_extrusion,
+};
 
 mod evaluation_failure;
 pub use evaluation_failure::{

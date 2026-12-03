@@ -69,6 +69,30 @@ pub(super) fn derive_presentation(
         .collect::<Result<Vec<_>, _>>()?;
     Ok(PrismPresentation { faces })
 }
+pub(crate) fn derive_shape_presentation(
+    shape: &Shape,
+    options: PrismMeshOptions,
+) -> Result<PrismPresentation, String> {
+    validate_options(options)?;
+    mesh_shape(shape, options)?;
+    let mut explorer = martensite_tkbrep::topexp::Explorer::new(
+        shape,
+        martensite_tkg3d::top_abs::ShapeEnum::Face,
+        martensite_tkg3d::top_abs::ShapeEnum::Shape,
+    )
+    .map_err(|cause| format!("shape mesh explorer: {cause}"))?;
+    let mut faces = Vec::new();
+    let mut index = 0usize;
+    while explorer.more() {
+        let face = explorer.current();
+        faces.push(face_mesh(PrismFaceRole::ProfileEdge(index as u64), face)?);
+        index += 1;
+        explorer
+            .next()
+            .map_err(|cause| format!("shape mesh next face: {cause}"))?;
+    }
+    Ok(PrismPresentation { faces })
+}
 fn mesh_shape(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
     let mesher = BRepMeshIncrementalMesh::with_shape(
         shape,

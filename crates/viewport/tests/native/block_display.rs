@@ -28,6 +28,7 @@ fn block_packet() -> ViewportSketchDisplay {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }
 }
 #[test]

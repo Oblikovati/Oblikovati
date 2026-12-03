@@ -387,6 +387,7 @@ where
             .evaluate_prism_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
+    forward_body_eval!(evaluate_wrapped_cylinder_prism: crate::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>);
     fn evaluate_extrusion_pattern(
         &mut self,
         feature: FeatureId,
