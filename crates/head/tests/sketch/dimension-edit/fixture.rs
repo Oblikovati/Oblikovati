@@ -198,7 +198,29 @@ pub(super) fn open_props_for(world: &mut ApplicationWorld, param_name: &str) {
             world.pump(Vec::new());
             world.pump(Vec::new());
         }
-        let pos = annotation_pixel_for(world, param_name);
+        if attempt == 2 {
+            let _ = world
+                .app()
+                .window
+                .native
+                .view
+                .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.25 });
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+        }
+        let pos = if attempt >= 3 {
+            let ann = annotation_by_param(world, param_name);
+            world
+                .frame
+                .runs
+                .iter()
+                .rev()
+                .find(|run| diagnostics::annotation_run_matches(&run.text, &ann.text))
+                .map(|run| diagnostics::pointer_pixels(run.center()))
+                .unwrap_or_else(|| world.sketch_pixel_of(ann.position))
+        } else {
+            annotation_pixel_for(world, param_name)
+        };
         hover(world, pos);
         world.pump(Vec::new());
         right_click(world, pos);

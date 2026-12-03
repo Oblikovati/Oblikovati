@@ -115,6 +115,22 @@ fn right_click_choose_driven(world: &mut ApplicationWorld) {
     hover(world, pos);
     right_click(world, pos);
     world.pump(Vec::new());
+    if !world.shows("Driven Dimension") {
+        world.escape();
+        world.pump(Vec::new());
+        world
+            .app()
+            .window
+            .native
+            .view
+            .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.1 })
+            .unwrap();
+        world.pump(Vec::new());
+        let pos = world.sketch_pixel_of(label.position);
+        hover(world, pos);
+        right_click(world, pos);
+        world.pump(Vec::new());
+    }
     let item = diagnostics::pointer_pixels(world.run("Driven Dimension").center());
     hover(world, item);
     left_click(world, item);

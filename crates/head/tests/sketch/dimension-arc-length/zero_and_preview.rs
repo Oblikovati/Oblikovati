@@ -2,9 +2,9 @@
 //! Scenarios 07-10: Unconstrained radius to 20 mm, zero length + undo/redo, preview cancel, default reset.
 use super::super::super::{ApplicationWorld, diagnostics};
 use super::fixture::{
-    annotation_pixel_by_name, arc_geometry, arc_length_cm, arc_place_pixel, arc_point_pixel,
-    exit_to_ready, hover, left_click, open_dimension_type_submenu, reset_state,
-    select_arc_and_choose_arc_length, with_state,
+    annotation_pixel_by_name, arc_geometry, arc_length_cm, arc_place_pixel, arc_point_pixel, hover,
+    left_click, open_dimension_type_submenu, reset_state, select_arc_and_choose_arc_length,
+    with_state,
 };
 use cucumber::{given, then, when};
 use oblikovati_viewport::ViewportPhysicalKey;
@@ -32,11 +32,6 @@ fn edit_arc_length_to_20_accept(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::Enter, false);
     world.pump(Vec::new());
     world.expect_annotation("20");
-}
-
-#[when("exit General Dimension")]
-fn exit_general_dim(world: &mut ApplicationWorld) {
-    exit_to_ready(world);
 }
 
 #[when("the user open Measure and select the arc")]

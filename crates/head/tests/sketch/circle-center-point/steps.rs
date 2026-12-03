@@ -3,6 +3,8 @@
 use super::super::ApplicationWorld;
 use cucumber::{given, then, when};
 use oblikovati_viewport::ViewportPhysicalKey;
+#[path = "canonical.rs"]
+mod canonical;
 
 const CENTER: [i32; 2] = [860, 520];
 const THROUGH: [i32; 2] = [940, 520];

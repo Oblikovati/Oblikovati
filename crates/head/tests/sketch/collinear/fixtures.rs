@@ -11,25 +11,13 @@ use oblikovati_model::sketch::{LineRelation, PlanarConstraint, Sketch2D, SketchE
 pub(super) fn invoke_collinear(world: &mut ApplicationWorld) {
     for _ in 0..2 {
         world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
-        let ribbon_has_collinear = world
-            .window_text("##application-ribbon")
-            .contains("Collinear");
-        let pos = if ribbon_has_collinear {
-            diagnostics::pointer_pixels(
-                world
-                    .run_in_window("##application-ribbon", "Collinear")
-                    .center(),
-            )
-        } else {
+        if !world.frame.runs.iter().any(|run| run.text == "Collinear") {
             let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
             synthetic_hover(world, point);
             synthetic_click(world, point);
-            diagnostics::pointer_pixels(
-                world
-                    .run_in_window("##ribbon-temporary-panel", "Collinear")
-                    .center(),
-            )
-        };
+            world.pump(Vec::new());
+        }
+        let pos = diagnostics::pointer_pixels(world.run("Collinear").center());
         world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
         synthetic_hover(world, pos);
         synthetic_click(world, pos);

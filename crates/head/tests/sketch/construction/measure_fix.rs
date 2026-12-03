@@ -87,7 +87,13 @@ fn open_circle_and_lines_writable(world: &mut ApplicationWorld) {
 #[given("the user applies Fix to the separate circle")]
 fn apply_fix_to_circle(world: &mut ApplicationWorld) {
     assert_eq!(world.dimensions_needed(), 19, "initial DOF before Fix");
-    world.click_text("Fix");
+    if !world.frame.runs.iter().any(|run| run.text == "Fix") {
+        let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
+        synthetic_click(world, point);
+        world.pump(Vec::new());
+    }
+    let fix_pos = super::super::diagnostics::pointer_pixels(world.run("Fix").center());
+    synthetic_click(world, fix_pos);
     world.pump(Vec::new());
     let at = circle_circumference_pixel(world, 0.0);
     synthetic_click(world, at);
