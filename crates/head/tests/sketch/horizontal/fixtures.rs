@@ -155,25 +155,7 @@ pub(super) fn synthetic_hover(world: &mut ApplicationWorld, position: [i32; 2]) 
 }
 
 pub(super) fn invoke_horizontal(world: &mut ApplicationWorld) {
-    let ribbon_has_horizontal = world
-        .window_text("##application-ribbon")
-        .contains("Horizontal");
-    let pos = if ribbon_has_horizontal {
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##application-ribbon", "Horizontal")
-                .center(),
-        )
-    } else {
-        let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", "Horizontal")
-                .center(),
-        )
-    };
-    synthetic_click(world, pos);
+    super::equal_fixtures::click_ribbon_command(world, "Constrain", "Horizontal");
     assert_eq!(
         world.state().active_sketch_constraint,
         Some(oblikovati_gui::GuiSketchConstraint::Horizontal)
