@@ -175,9 +175,11 @@ impl BlendDialog {
                     _ => None,
                 })
         });
+        let focused =
+            ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS);
         let can_ok = local_ok && has_edges && (commit_ready || preview_failed.is_some());
         let accepted = crate::theme::property_accept(ui, can_ok)
-            || (can_ok && ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Enter));
+            || (can_ok && focused && ui.is_key_pressed_no_repeat(imgui::Key::Enter));
         if accepted && let Some(req) = req.clone() {
             if let Some(msg) = preview_failed {
                 self.chamfer_v2.failure_modal = Some(msg);
@@ -203,7 +205,7 @@ impl BlendDialog {
         drop(_dis);
         ui.same_line_with_spacing(0.0, 6.0);
         if crate::theme::property_cancel(ui)
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);
         }
@@ -282,8 +284,11 @@ impl BlendDialog {
             } else if self.v2.local_error(&self.radius).is_some() {
                 let _ = crate::theme::property_accept(ui, false);
                 ui.same_line_with_spacing(0.0, 6.0);
+                let focused = ui.is_window_focused_with_flags(
+                    imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS,
+                );
                 if crate::theme::property_cancel(ui)
-                    || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+                    || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
                 {
                     self.close(actions);
                 }
@@ -362,9 +367,11 @@ impl BlendDialog {
                 GuiShellAction::FilletV2(GuiFilletV2Action::Commit(Box::new(req.clone())))
                     .dispatchable(state)
             });
+        let focused =
+            ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS);
         let can_ok = req.is_some();
         let accepted = crate::theme::property_accept(ui, can_ok)
-            || (can_ok && ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Enter));
+            || (can_ok && focused && ui.is_key_pressed_no_repeat(imgui::Key::Enter));
         if accepted && let Some(req) = req.clone() {
             if let Some(preview) = &state.fillet_v2_preview
                 && let GuiFilletV2Preview::PartialFailure {
@@ -389,7 +396,7 @@ impl BlendDialog {
         ui.same_line_with_spacing(0.0, 6.0);
         if crate::theme::property_cancel(ui)
             || (self.v2.partial_modal.is_none()
-                && ui.is_window_focused()
+                && focused
                 && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);

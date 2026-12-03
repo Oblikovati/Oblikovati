@@ -62,13 +62,16 @@ fn max_reference_key_bytes(world: &mut ApplicationWorld) -> usize {
     let mut max_bytes = 0usize;
     for body in &bodies {
         for face in body.faces.as_deref().unwrap_or_default() {
-            max_bytes = max_bytes.max(face.key.len() * 3 / 4);
+            assert_eq!(face.key.len() % 2, 0, "expected hex-encoded face key");
+            max_bytes = max_bytes.max(face.key.len() / 2);
         }
         for edge in body.edges.as_deref().unwrap_or_default() {
-            max_bytes = max_bytes.max(edge.key.len() * 3 / 4);
+            assert_eq!(edge.key.len() % 2, 0, "expected hex-encoded edge key");
+            max_bytes = max_bytes.max(edge.key.len() / 2);
         }
         for vertex in body.vertices.as_deref().unwrap_or_default() {
-            max_bytes = max_bytes.max(vertex.key.len() * 3 / 4);
+            assert_eq!(vertex.key.len() % 2, 0, "expected hex-encoded vertex key");
+            max_bytes = max_bytes.max(vertex.key.len() / 2);
         }
     }
     max_bytes
@@ -128,8 +131,8 @@ fn when_build_cylinder_and_fifty_cuts(world: &mut ApplicationWorld) {
     for k in 0..CUT_COUNT {
         let col = (k % 10) as f64;
         let row = (k / 10) as f64;
-        let cx_cm = (col - 4.5) * 0.5;
-        let cy_cm = (row - 2.0) * 0.5;
+        let cx_mm = (col - 4.5) * 5.0;
+        let cy_mm = (row - 2.0) * 5.0;
         {
             let client = Client::new(world.app().owner.document_host());
             let sk = client
@@ -144,7 +147,7 @@ fn when_build_cylinder_and_fifty_cuts(world: &mut ApplicationWorld) {
                 .add_entity(&AddSketchEntityArgs {
                     sketch_index: sk.sketch_index,
                     kind: "circle".into(),
-                    points: Some(vec![Some(vec![cx_cm, cy_cm])]),
+                    points: Some(vec![Some(vec![cx_mm, cy_mm])]),
                     radius: "1 mm".into(),
                     ..Default::default()
                 })

@@ -92,6 +92,9 @@ fn native_feature_drafts_are_exclusive_and_extrude_actions_survive_a_short_panel
     world.click(diagnostics::pointer_pixels(cancel));
     assert!(diagnostics::window_pixel_bounds("Extrude").is_none());
 
+    if !world.shows("Extrude") {
+        world.click_text("Create");
+    }
     world.click_text("Extrude");
     assert!(diagnostics::window_pixel_bounds("Extrude").is_some());
     if !world.shows("Chamfer") {
@@ -182,18 +185,7 @@ fn native_feature_properties_align_blend_fields_and_keep_extrude_directions_in_o
     world.save_capture("chamfer-properties");
 
     world.click_text("Extrude");
-    let ([left, _], [width, _]) = diagnostics::window_geometry("Extrude").unwrap();
-    let y = world.run_in_window("Extrude", "Default").center()[1];
-    let row =
-        ribbon_appearance::icon_quads::icon_quads_inside(([left, y - 28.], [left + width, y - 4.]));
-    assert_eq!(row.len(), 4, "expected all four direction icons");
-    let pitch = (row[3].0[0] - row[0].0[0]) / 3.;
-    assert!(
-        row.windows(2)
-            .all(|pair| (pair[1].0[0] - pair[0].0[0] - pitch).abs() < 2.
-                && (pair[1].0[1] - pair[0].0[1]).abs() < 1.),
-        "direction icons must share a row and pitch, got {row:?}"
-    );
+    ribbon_chrome::assert_extrude_direction_grid(&world);
     world.save_capture("extrude-properties");
     world.close();
 }

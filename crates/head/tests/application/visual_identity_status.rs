@@ -7,9 +7,9 @@ fn native_status_bar_marks_fully_constrained_sketches_in_each_palette() {
     world.start_empty_sketch();
     assert_eq!(world.dimensions_needed(), 0);
     let sketch = world.run_in_window("Model", "Sketch1");
-    let badge = world.run_in_window("Model", "[DOF0]");
+    let badge = world.run_in_window("Model", "[DOF0][FullyConstrained]");
     assert!(badge.maximum[1] - badge.minimum[1] <= sketch.maximum[1] - sketch.minimum[1]);
-    assert!(badge.maximum[0] - badge.minimum[0] < sketch.maximum[0] - sketch.minimum[0]);
+    assert!(badge.minimum[0] > sketch.maximum[0]);
     assert_ne!(badge.color, sketch.color);
     assert!((badge.center()[1] - sketch.center()[1]).abs() < 3.);
     for (theme, success) in [

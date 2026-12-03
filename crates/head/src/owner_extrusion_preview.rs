@@ -373,10 +373,20 @@ impl_desktop_owner! {
         let backend = self.extrusion_access.as_ref().ok_or_else(|| {
             "extrusion preview: expected a certified geometry service".to_string()
         })?;
+        let guid = self
+            .files
+            .workspace()
+            .identity(document)
+            .map_err(|cause| cause.to_string())?
+            .internal_name;
         let session = self.workspace_session(document)?;
-        let prepared =
-            oblikovati_automation::prepare_extrusion(session.snapshot(), backend, request)
-                .map_err(|cause| cause.to_string())?;
+        let prepared = oblikovati_automation::prepare_extrusion_for_document(
+            guid,
+            session.snapshot(),
+            backend,
+            request,
+        )
+        .map_err(|cause| cause.to_string())?;
         session
             .preview_projected(
                 |snapshot, ids| prepared.create(snapshot, ids),
