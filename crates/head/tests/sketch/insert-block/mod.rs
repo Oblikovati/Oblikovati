@@ -2,7 +2,7 @@
 //! Native BDD step definitions for `features/sketch/insert-block`.
 mod edit_and_measure;
 
-use super::super::{ApplicationWorld, diagnostics, scenario_root};
+use super::super::{ApplicationWorld, diagnostics};
 use crate::HeadWindow;
 use cucumber::{given, then, when};
 use oblikovati_viewport::{ViewportKey, ViewportNavigation, ViewportPhysicalKey};
@@ -89,53 +89,8 @@ pub(super) fn block_definition_geometry(
         .clone()
 }
 
-#[given(
-    regex = r#"^a disposable copy of the native fixture "(fixtures/cad/insert-block-native/[^"]+\.opd)" is open with Sketch3 being edited$"#
-)]
-fn given_insert_block_fixture(world: &mut ApplicationWorld, relative: String) {
-    let source = scenario_root().join(&relative);
-    let file_name = source
-        .file_name()
-        .expect("fixture filename")
-        .to_string_lossy()
-        .into_owned();
-    let dest = world.scratch_folder().join(file_name);
-    std::fs::copy(&source, &dest)
-        .unwrap_or_else(|err| panic!("copy {source:?} -> {dest:?}: {err}"));
+pub(super) fn prepare_insert_block_sketch(world: &mut ApplicationWorld) {
     MEM.with(|slot| *slot.borrow_mut() = InsertBlockMemory::default());
-    if world.app().owner.active_sketch_edit().is_some() {
-        let _ = world.app().owner.finish_sketch_edit();
-    }
-    let document = world
-        .app()
-        .owner
-        .document_host()
-        .open_path(&dest, true)
-        .unwrap_or_else(|err| panic!("open {dest:?}: {err}"));
-    world.pump(Vec::new());
-    let sketch_id = {
-        let session = world
-            .app()
-            .owner
-            .documents()
-            .workspace()
-            .session(document)
-            .expect("opened fixture session");
-        session
-            .snapshot()
-            .sketches
-            .sketches()
-            .iter()
-            .find(|s| s.name() == "Sketch3")
-            .unwrap_or_else(|| panic!("expected Sketch3 in {relative}"))
-            .id()
-    };
-    world
-        .app()
-        .owner
-        .begin_sketch_edit(document, sketch_id)
-        .unwrap_or_else(|err| panic!("begin edit Sketch3 in {relative}: {err}"));
-    world.pump(Vec::new());
     fit_view(world);
     world.remember_edited_sketch(Vec::new());
 }
@@ -144,6 +99,7 @@ fn given_insert_block_fixture(world: &mut ApplicationWorld, relative: String) {
     "Block1 contains the reconstructed rectangle and inner circle with its local origin at the bottom-right corner"
 )]
 fn given_block1_rectangle_and_circle(world: &mut ApplicationWorld) {
+    prepare_insert_block_sketch(world);
     let geom = block_definition_geometry(world, "Block1");
     assert_eq!(
         geom.lines().len(),

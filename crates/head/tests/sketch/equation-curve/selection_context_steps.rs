@@ -228,11 +228,6 @@ fn verify_dim_selected(world: &mut ApplicationWorld) {
     assert_sole_named(world, "linear dimension");
 }
 
-#[then("the dimension returns to its unselected color")]
-fn verify_dim_unselected(world: &mut ApplicationWorld) {
-    assert_sole_named(world, "equation curve");
-}
-
 #[when("the user selects the curve and chooses Construction from its marking menu")]
 fn select_curve_toggle_construction(world: &mut ApplicationWorld) {
     select_named(world, "equation curve");

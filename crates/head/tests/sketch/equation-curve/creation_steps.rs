@@ -388,12 +388,6 @@ fn setup_first_two_curves(world: &mut ApplicationWorld) {
     create_explicit_cartesian(world, "x*x / 1 mm");
 }
 
-#[given("the sketch is Ready with 146 dimensions needed")]
-fn verify_ready_146(world: &mut ApplicationWorld) {
-    world.expect_ready();
-    world.expect_dimensions_needed(146);
-}
-
 #[when("the user start Equation Curve after the previous explicit Cartesian creation")]
 fn start_after_explicit_cartesian(world: &mut ApplicationWorld) {
     start_equation_curve(world);
