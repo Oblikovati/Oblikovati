@@ -58,7 +58,7 @@ using this status; the live scenario directory can change.
   [Find and related dock controls](receipts/2026-11-26-wayland-browser-find-3896/README.md) passed 13 scenarios on Wayland. [Model-state arithmetic](receipts/2026-11-26-model-state-arithmetic-wayland-4119/README.md) passed on Wayland and X11.
 - Ribbon Customization (#3856) passed 107 of 126 executions and 1,516 steps in the [full Wayland run](receipts/2026-11-26-ribbon-customization-current-3856/README.md). Subsequent checks passed for icon presentation and [Apply and panel removal](receipts/2026-11-26-ribbon-panel-retirement-3856/README.md) on Wayland and X11.
 - Document Saving (#3888) passed 23 dependency-ready current scenarios and 260
-  steps on Wayland. The generated Part requires Assembly Simplify (#3963).
+  steps on Wayland, plus the Assembly Simplify generated-Part save case (#3963).
   [Current run](receipts/2026-11-26-document-saving-wayland-3888/README.md)
   All 23 pinned scenarios and 218 steps passed in the
   [R0 run](receipts/2026-11-21-document-saving-r0-3888/README.md).
