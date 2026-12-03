@@ -100,7 +100,7 @@ fn opening_an_assembly_displays_its_referenced_part() {
         .clone()
         .unwrap();
     assert_eq!(selected.len(), 2);
-    assert_selected_and_unselected_solids(&mut world, true);
+    assert_selected_and_unselected_solids(&mut world, true, false);
     world.click_text("Nested:1");
     let parent = world
         .state()
@@ -111,7 +111,7 @@ fn opening_an_assembly_displays_its_referenced_part() {
         .clone()
         .unwrap();
     assert_eq!(parent.len(), 1);
-    assert_selected_and_unselected_solids(&mut world, true);
+    assert_selected_and_unselected_solids(&mut world, true, false);
     world.expect_text("Part:2");
     world.click_text("Part:1");
     let other = world
@@ -125,7 +125,7 @@ fn opening_an_assembly_displays_its_referenced_part() {
     assert_eq!(other.len(), 1);
     assert_ne!(selected, other);
     assert_ne!(parent, other);
-    assert_selected_and_unselected_solids(&mut world, false);
+    assert_selected_and_unselected_solids(&mut world, false, false);
     world.save_capture("assembly-referenced-part");
     let capture = super::super::super::capture_framebuffer(&mut world.app().window.native);
     let (minimum, maximum) = super::super::super::solid_visibility::visible_fixture_bounds(
@@ -148,7 +148,7 @@ fn opening_an_assembly_displays_its_referenced_part() {
         world.state().browser.as_ref().unwrap().selected_occurrence,
         Some(selected)
     );
-    assert_selected_and_unselected_solids(&mut world, true);
+    assert_selected_and_unselected_solids(&mut world, true, true);
     world.save_capture("assembly-picked-occurrence");
     world.click([400, 700]);
     assert!(
@@ -250,7 +250,11 @@ fn neutral_assembly_bounds(world: &mut ApplicationWorld) -> ([usize; 2], [usize;
     )
     .expect("expected a visible assembly component")
 }
-fn assert_selected_and_unselected_solids(world: &mut ApplicationWorld, selected_right: bool) {
+fn assert_selected_and_unselected_solids(
+    world: &mut ApplicationWorld,
+    selected_right: bool,
+    viewport_picked: bool,
+) {
     let capture = super::super::super::capture_framebuffer(&mut world.app().window.native);
     let width = capture.extent[0] as usize;
     let mut colors = [0usize; 2];
@@ -263,20 +267,32 @@ fn assert_selected_and_unselected_solids(world: &mut ApplicationWorld, selected_
             colors[0] += 1;
             x_totals[0] += index % width;
         }
-        if pixel[2] > pixel[0].saturating_add(30) && pixel[2] > pixel[1].saturating_add(30) {
+        let highlighted = if viewport_picked {
+            pixel[1] > pixel[0].saturating_add(20)
+                && pixel[2] > pixel[0].saturating_add(20)
+                && pixel[1] >= pixel[2]
+        } else {
+            pixel[2] > pixel[0].saturating_add(30) && pixel[2] > pixel[1].saturating_add(30)
+        };
+        if highlighted {
             colors[1] += 1;
             x_totals[1] += index % width;
         }
     }
+    let kind = if viewport_picked {
+        "teal-green"
+    } else {
+        "blue"
+    };
     assert!(
         colors.iter().all(|count| *count > 100),
-        "expected neutral and blue solids, got {colors:?}"
+        "expected neutral and {kind} solids, got {colors:?}"
     );
     let neutral_x = x_totals[0] / colors[0];
-    let blue_x = x_totals[1] / colors[1];
+    let selected_x = x_totals[1] / colors[1];
     assert_eq!(
-        blue_x > neutral_x,
+        selected_x > neutral_x,
         selected_right,
-        "blue at {blue_x}, neutral at {neutral_x}"
+        "{kind} at {selected_x}, neutral at {neutral_x}"
     );
 }
