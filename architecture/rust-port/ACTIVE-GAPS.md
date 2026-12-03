@@ -116,18 +116,15 @@ BDD receipt. Check [STATUS.md](STATUS.md) and the ledger before using counts.
   `receipts/2026-11-15-save-r4-current-1/` through `-7/`. Input is frame-loop scripted.
   A later full pinned diagnostic passed all 23 scenarios; see
   `receipts/2026-11-15-document-saving-current/`. It is not verified acceptance.
-- Document opening: Express open and Load Full are in `rust-work` (#3949).
-  The pinned journey passes 13 of 14 steps; Finish and Simplify still need
-  implementation (#3963). The scenario owner clarified that
-  this step checks visibility and enabled state only; it does not invoke the
-  commands. Saved views require matching source,
-  mesh quality and producer identity. Cache creation is unavailable on macOS
-  and Windows until the running executable can be verified (#3964). See
-  `receipts/2026-11-15-express-contract/` for the diagnostic run.
-  On the current scenario pin, the full opening feature passed 26 of 27
-  scenarios. The clarified final Express step is now bound and fails because
-  Finish is absent (#3963); see
-  `receipts/2026-11-15-document-opening-current/`.
+- Document opening / assembly loading: Express open, Load Full, and the
+  `Assemble` ribbon `Finish` (`Appearance`) and `Simplify` (`Simplification`)
+  commands are implemented and passing in `rust-work` (#3949, #3963):
+  `assembly/assembly-document-loading` (2/2), `assembly/assembly-finish` (2/2),
+  `assembly/assembly-simplify` (17/17), and `x11_opens_express_assembly_and_loads_full_geometry`.
+  Saved views require matching source, mesh quality and producer identity.
+  Cache creation is unavailable on macOS and Windows until the running
+  executable can be verified (#3964). See
+  `assembly-finish-simplify-evidence.md`.
 - Document creation: the earlier diagnostic passed 28 of 39 scenarios; its
   receipt is historical. The updated feature is capture-host only, and five
   cases are also capture-only. The portable gate cannot claim these as passes;
