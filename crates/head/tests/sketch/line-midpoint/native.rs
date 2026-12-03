@@ -19,18 +19,24 @@ fn start_midpoint_line(world: &mut ApplicationWorld) {
 #[cfg(target_os = "linux")]
 fn choose_midpoint_line(world: &mut ApplicationWorld) {
     super::super::x11_input::focus_window();
+    world.pump(Vec::new());
     let caption = world.run("Line").clone();
-    let arrow = world
-        .frame
-        .runs
-        .iter()
-        .find(|run| {
-            run.text == "▼"
-                && run.minimum[0] > caption.maximum[0]
-                && (run.center()[1] - caption.center()[1]).abs() < 4.
-        })
-        .expect("Line flyout arrow")
-        .center();
+    let arrow = if caption.text.ends_with('▼') {
+        [caption.maximum[0] - 2., caption.center()[1]]
+    } else {
+        world
+            .frame
+            .runs
+            .iter()
+            .filter(|run| {
+                run.text == "▼"
+                    && run.minimum[0] > caption.maximum[0]
+                    && (run.center()[1] - caption.center()[1]).abs() < 4.
+            })
+            .min_by(|a, b| a.minimum[0].total_cmp(&b.minimum[0]))
+            .expect("Line flyout arrow")
+            .center()
+    };
     super::super::x11_input::click(super::super::diagnostics::pointer_pixels(arrow));
     world.pump(Vec::new());
     let choice = world.run("Midpoint Line").center();
