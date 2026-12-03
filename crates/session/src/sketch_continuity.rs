@@ -112,8 +112,17 @@ fn resolve_sketches(
         None => sketches
             .iter()
             .map(|sketch| {
-                history
-                    .snapshot()
+                let snapshot = history.snapshot();
+                if let Ok(placed) = snapshot.sketches.get(*sketch)
+                    && let Some(wrapped) = placed.wrapped_cylinder()
+                {
+                    return snapshot
+                        .work_geometry
+                        .get(wrapped.face().source())
+                        .map(|_| ())
+                        .map_err(|error| error.to_string());
+                }
+                snapshot
                     .resolve_sketch_plane(*sketch)
                     .map(|_| ())
                     .map_err(|error| error.to_string())

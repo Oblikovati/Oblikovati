@@ -99,6 +99,18 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         feature: &AuthoredFeature<PartFeatureDefinition>,
         definition: &SketchPrismDefinition,
     ) -> Result<(), PartFeatureFailure<Failure>> {
+        if snapshot
+            .sketches
+            .get(definition.sketch())
+            .is_ok_and(|sketch| sketch.is_wrapped_cylinder())
+        {
+            return self.evaluate_wrapped_cylinder_prism(
+                snapshot,
+                backend,
+                feature.id(),
+                definition,
+            );
+        }
         if let Some(target) = definition.boolean_target() {
             return self.replace_with_prism(snapshot, backend, feature.id(), target, definition);
         }
@@ -160,6 +172,47 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             .map_err(PartFeatureFailure::BodyReference)?;
         self.bodies.insert(feature.id().into(), body);
         Ok(())
+    }
+
+    fn evaluate_wrapped_cylinder_prism<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut B,
+        feature: FeatureId,
+        definition: &SketchPrismDefinition,
+    ) -> Result<(), PartFeatureFailure<Failure>> {
+        let input = definition
+            .resolve_wrapped_cylinder(snapshot)
+            .map_err(PartFeatureFailure::Inputs)?;
+        let face_slot = super::body_resolution::resolve_body_face_slot(
+            &self.bodies,
+            &self.body_lineage,
+            backend,
+            input.support.face(),
+        )
+        .map_err(PartFeatureFailure::BodyReference)?;
+        if let Some(target) = definition.boolean_target() {
+            let target_slot = resolve_body_slot(
+                &self.bodies,
+                &self.body_lineage,
+                backend,
+                target.source(),
+                target.key(),
+            )
+            .map_err(PartFeatureFailure::BodyReference)?;
+            if target_slot != face_slot {
+                return Err(PartFeatureFailure::BodyReference(format!(
+                    "wrapped cylinder extrusion target {target_slot:?}: expected support body {face_slot:?}"
+                )));
+            }
+        }
+        let body = self.bodies.get(&face_slot).ok_or_else(|| {
+            PartFeatureFailure::BodyReference(format!(
+                "wrapped cylinder support {face_slot:?}: expected an active body"
+            ))
+        })?;
+        let result = backend.evaluate_wrapped_cylinder_prism(feature, body, input)?;
+        self.commit_replaced_body(face_slot, feature, result)
     }
 
     pub(super) fn evaluate_loft<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(

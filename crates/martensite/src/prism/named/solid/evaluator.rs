@@ -307,6 +307,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_prism_boolean(feature, body, input, kind)
     }
+    delegate_named_body_eval!(evaluate_wrapped_cylinder_prism(oblikovati_model::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>) => evaluate_named_wrapped_cylinder;);
     fn evaluate_extrusion_pattern(
         &mut self,
         feature: FeatureId,

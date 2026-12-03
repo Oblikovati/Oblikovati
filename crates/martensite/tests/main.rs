@@ -49,3 +49,4 @@ mod symmetric_taper_extrude;
 mod taper_apex_extrude;
 mod tilted_arc_profile;
 mod unwrap;
+mod wrapped_cylinder;

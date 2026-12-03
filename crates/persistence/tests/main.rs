@@ -89,3 +89,4 @@ mod theme_lifecycle;
 mod theme_preferences;
 mod ui_scale;
 mod unhealthy_parameters;
+mod wrapped_cylinder_roundtrip;

@@ -26,6 +26,37 @@ impl DocumentSketches {
     }
 }
 
+/// Authored wrapped cylindrical sketch support: a stable named face and explicit seam angle (radians).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WrappedCylinderPlacement {
+    face: WorkPlaneFaceReference,
+    seam_angle: f64,
+}
+impl WrappedCylinderPlacement {
+    /// Validate a named cylindrical face and finite seam angle in radians.
+    /// Example: `WrappedCylinderPlacement::new(face_ref, 0.0)?`.
+    pub fn new(face: WorkPlaneFaceReference, seam_angle: f64) -> Result<Self, SketchError> {
+        if !seam_angle.is_finite() {
+            return Err(SketchError::Definition(format!(
+                "wrapped cylinder seam angle {seam_angle}: expected a finite radian value"
+            )));
+        }
+        Ok(Self { face, seam_angle })
+    }
+    /// Stable support face reference on the parent cylindrical part body.
+    pub fn face(&self) -> &WorkPlaneFaceReference {
+        &self.face
+    }
+    /// Explicit unwrapped seam angle in radians assigned developed arc-length zero.
+    pub fn seam_angle(&self) -> f64 {
+        self.seam_angle
+    }
+    pub(super) fn same_recipe(&self, other: &Self) -> bool {
+        self.face == other.face && self.seam_angle.to_bits() == other.seam_angle.to_bits()
+    }
+}
+
 /// Authored placement; a feature reference stores no derived frame.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SketchPlacement {
@@ -33,6 +64,7 @@ pub enum SketchPlacement {
     Fixed(SketchPlane),
     WorkPlane(FeatureId),
     Face(WorkPlaneFaceReference),
+    WrappedCylinder(WrappedCylinderPlacement),
 }
 impl SketchPlacement {
     pub(super) fn same_recipe(&self, other: &Self) -> bool {
@@ -41,6 +73,9 @@ impl SketchPlacement {
             (Self::Fixed(first), Self::Fixed(second)) => first.same_recipe(*second),
             (Self::WorkPlane(first), Self::WorkPlane(second)) => first == second,
             (Self::Face(first), Self::Face(second)) => first == second,
+            (Self::WrappedCylinder(first), Self::WrappedCylinder(second)) => {
+                first.same_recipe(second)
+            }
             _ => false,
         }
     }
@@ -54,21 +89,26 @@ impl SketchPlacement {
             recipe.plane_feature,
             &recipe.plane_face,
             recipe.plane_origin,
+            &recipe.wrapped_cylinder,
         ) {
-            (Some(frame), Some(options), None, None, None) => {
+            (Some(frame), Some(options), None, None, None, None) => {
                 SketchPlane::from_recipe(frame, options).map(Self::Fixed)
             }
-            (None, None, Some(feature), None, None) if version >= 2 && feature.0 != 0 => {
+            (None, None, Some(feature), None, None, None) if version >= 2 && feature.0 != 0 => {
                 Ok(Self::WorkPlane(feature))
             }
-            (None, None, None, Some(reference), None) if version >= 12 => {
+            (None, None, None, Some(reference), None, None) if version >= 12 => {
                 Ok(Self::Face(reference.clone()))
             }
-            (None, None, None, None, Some(origin)) if version >= 13 => {
+            (None, None, None, None, Some(origin), None) if version >= 13 => {
                 Ok(Self::OriginPlane(origin))
             }
+            (None, None, None, None, None, Some(wrapped)) if version >= 21 => {
+                WrappedCylinderPlacement::new(wrapped.face().clone(), wrapped.seam_angle())
+                    .map(Self::WrappedCylinder)
+            }
             shape => Err(SketchError::Definition(format!(
-                "sketch {:?} placement {shape:?} in recipe version {version}: expected one fixed frame, work-plane feature, or version 12 face or version 13 origin-plane reference",
+                "sketch {:?} placement {shape:?} in recipe version {version}: expected one fixed frame, work-plane feature, version 12 face, version 13 origin-plane, or version 21 wrapped-cylinder reference",
                 recipe.id
             ))),
         }
@@ -78,6 +118,17 @@ impl PlacedSketch {
     /// Inspect the authored reference; example: `placed.placement()` for dependency queries.
     pub fn placement(&self) -> SketchPlacement {
         self.placement.clone()
+    }
+    /// Inspect wrapped cylindrical support when this sketch lives in developed cylinder coordinates.
+    pub fn wrapped_cylinder(&self) -> Option<&WrappedCylinderPlacement> {
+        match &self.placement {
+            SketchPlacement::WrappedCylinder(wrapped) => Some(wrapped),
+            _ => None,
+        }
+    }
+    /// True when this sketch is wrapped on a named cylindrical face.
+    pub fn is_wrapped_cylinder(&self) -> bool {
+        self.wrapped_cylinder().is_some()
     }
     /// Attribute local dimensions and the host feature; example: `placed.read_footprint()` for feature replay.
     pub fn read_footprint(&self) -> FeatureReadFootprint {
@@ -101,6 +152,9 @@ impl PlacedSketch {
             SketchPlacement::WorkPlane(feature) => keys.push(FeatureReadKey::Feature(*feature)),
             SketchPlacement::Face(reference) => {
                 keys.push(FeatureReadKey::Feature(reference.source()))
+            }
+            SketchPlacement::WrappedCylinder(wrapped) => {
+                keys.push(FeatureReadKey::Feature(wrapped.face().source()))
             }
             SketchPlacement::Fixed(_) | SketchPlacement::OriginPlane(_) => {}
         }
@@ -151,6 +205,12 @@ impl PlacedSketch {
             SketchPlacement::Face(reference) => planes
                 .ok_or_else(|| crate::feature::work_plane::unavailable_face(reference))?
                 .face(reference),
+            SketchPlacement::WrappedCylinder(wrapped) => {
+                Err(WorkPlaneError::Frame(SketchError::Definition(format!(
+                    "wrapped cylindrical sketch on face {:?}: expected cylindrical support, not a planar frame",
+                    wrapped.face().source()
+                ))))
+            }
         }
     }
 }
@@ -164,6 +224,22 @@ impl DocumentSketches {
         geometry: Sketch2D,
     ) -> Result<(), SketchError> {
         self.insert_placed(id, name, SketchPlacement::Face(face), geometry)
+    }
+    /// Create a wrapped sketch on a named cylindrical face in developed coordinates.
+    /// Example: `sketches.add_on_wrapped_cylinder(id, "Sketch", wrapped, geometry)?`.
+    pub fn add_on_wrapped_cylinder(
+        &mut self,
+        id: DocumentSketchId,
+        name: &str,
+        wrapped: WrappedCylinderPlacement,
+        geometry: Sketch2D,
+    ) -> Result<(), SketchError> {
+        self.insert_placed(
+            id,
+            name,
+            SketchPlacement::WrappedCylinder(wrapped),
+            geometry,
+        )
     }
     /// Attach without changing local geometry or retaining a frame; example: `sketches.attach_work_plane(sketch, feature)?`.
     pub fn attach_work_plane(
