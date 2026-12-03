@@ -161,7 +161,7 @@ fn geom_props_no_degree(world: &mut ApplicationWorld) {
 }
 
 #[then(regex = r"^the dialog closes and Ready shows (\d+) dimensions needed$")]
-#[then(regex = r"^Ready returns with (\d+) dimensions needed$")]
+#[then(regex = r"^Ready returns with (85|92|133) dimensions needed$")]
 #[then(regex = r"^Ready shows (\d+) dimensions needed with the open fixture retained$")]
 fn dialog_closes_ready_dof(world: &mut ApplicationWorld, dof: usize) {
     world.expect_ready();

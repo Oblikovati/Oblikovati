@@ -320,7 +320,23 @@ fn outer_circle_stays_in_place(world: &mut ApplicationWorld) {
 
 #[then("a Tangent glyph appears and the command requests its first curve again")]
 fn tangent_glyph_and_first_curve(world: &mut ApplicationWorld) {
-    world.expect_annotation("T");
+    assert!(
+        world
+            .app()
+            .owner
+            .sketch_constraint_marks()
+            .iter()
+            .any(|mark| mark.text == "T"),
+        "expected Tangent constraint mark"
+    );
+    assert!(
+        world
+            .frame
+            .runs
+            .iter()
+            .any(|run| run.list == 0 && (run.text == "T" || run.text.ends_with('T'))),
+        "expected Tangent glyph annotation"
+    );
     world.expect_status("Tangent: Select first curve");
 }
 

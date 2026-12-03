@@ -256,9 +256,6 @@ fn verify_d151_geometry(world: &mut ApplicationWorld) {
     assert!(sketch.lines().len() >= 6);
 }
 
-#[given("the sketch shows 122 dimensions needed")]
-fn sketch_122_dof(_world: &mut ApplicationWorld) {}
-
 #[given(
     "the user creates vertical dimension d150 on the diagonal at 164.5210814 mm during this edit session and exits General Dimension"
 )]

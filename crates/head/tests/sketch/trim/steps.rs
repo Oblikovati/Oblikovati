@@ -80,9 +80,11 @@ fn open_trim_fixture(world: &mut ApplicationWorld, name: &str) {
 }
 
 pub(super) fn invoke_trim(world: &mut ApplicationWorld) {
-    let center = world.run("Trim").center();
-    synthetic_click(world, diagnostics::pointer_pixels(center));
-    world.pump(Vec::new());
+    if !world.frame.runs.iter().any(|run| run.text == "Trim") {
+        let point = super::super::ribbon_display::compact_panel_point(world, "Modify");
+        world.click(point);
+    }
+    world.click_text("Trim");
     assert!(
         world.state().sketch_trim_active,
         "expected Trim command to be active"
@@ -252,12 +254,69 @@ fn trim_measured_circle_upper_right(world: &mut ApplicationWorld) {
 fn escape_and_measure_remaining_arc(world: &mut ApplicationWorld) {
     world.escape();
     world.pump(Vec::new());
+    let pick = {
+        let g = world.edited_geometry();
+        let arc = g.arcs().first().expect("expected remaining arc after Trim");
+        let center = g.point(arc.center).unwrap().position;
+        let start = g.point(arc.start).unwrap().position;
+        let end = g.point(arc.end).unwrap().position;
+        let r = (start[0] - center[0]).hypot(start[1] - center[1]);
+        let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+        let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+        let a = if arc.counter_clockwise {
+            let mut sweep = (a1 - a0).rem_euclid(std::f64::consts::TAU);
+            if sweep == 0.0 {
+                sweep = std::f64::consts::TAU;
+            }
+            a0 + sweep * 0.25
+        } else {
+            let mut sweep = (a0 - a1).rem_euclid(std::f64::consts::TAU);
+            if sweep == 0.0 {
+                sweep = std::f64::consts::TAU;
+            }
+            a0 - sweep * 0.25
+        };
+        [center[0] + r * a.cos(), center[1] + r * a.sin()]
+    };
     open_measure(world);
-    let angle = (-60.0_f64).to_radians();
-    let pick = [
-        2.7574 + 0.41875 * angle.cos(),
-        -8.5283 + 0.41875 * angle.sin(),
-    ];
+    let pixel = world.sketch_pixel_of(pick);
+    if let Some((pos, size)) = diagnostics::window_geometry("Measure") {
+        let [px, py] = [pixel[0] as f32, pixel[1] as f32];
+        if px >= pos[0] && px <= pos[0] + size[0] && py >= pos[1] && py <= pos[1] + size[1] {
+            let from = diagnostics::pointer_pixels([pos[0] + 60.0, pos[1] + 12.0]);
+            let to = [320, 220];
+            let modifiers = Default::default();
+            world.pump(vec![
+                ViewportEvent::Input(ViewportInput::Motion {
+                    position: from,
+                    modifiers,
+                }),
+                ViewportEvent::Input(ViewportInput::Button {
+                    button: ViewportButton::Left,
+                    pressed: true,
+                    position: from,
+                    modifiers,
+                }),
+            ]);
+            world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
+                position: to,
+                modifiers,
+            })]);
+            world.pump(vec![
+                ViewportEvent::Input(ViewportInput::Motion {
+                    position: to,
+                    modifiers,
+                }),
+                ViewportEvent::Input(ViewportInput::Button {
+                    button: ViewportButton::Left,
+                    pressed: false,
+                    position: to,
+                    modifiers,
+                }),
+            ]);
+            world.pump(Vec::new());
+        }
+    }
     click_sketch_point(world, pick);
 }
 
