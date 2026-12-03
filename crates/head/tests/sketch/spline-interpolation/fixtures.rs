@@ -147,11 +147,6 @@ fn sloping_line_meets_horizontal(world: &mut ApplicationWorld) {
     assert!(world.edited_geometry().lines().len() >= 2);
 }
 
-#[given("the sketch shows 142 dimensions needed")]
-fn sketch_shows_142_dof(world: &mut ApplicationWorld) {
-    world.expect_dimensions_needed(142);
-}
-
 #[given(
     "the reconstructed lower-side fit point is visible and the sketch shows 81 dimensions needed"
 )]

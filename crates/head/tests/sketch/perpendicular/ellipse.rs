@@ -182,7 +182,9 @@ fn right_click_isolated_glyph_beside_line(world: &mut ApplicationWorld) {
         })
         .expect("expected Perpendicular glyph beside the line")
         .center();
-    synthetic_right_click(world, diagnostics::pointer_pixels(glyph_center));
+    let target = diagnostics::pointer_pixels(glyph_center);
+    super::horizontal_fixtures::synthetic_hover(world, target);
+    synthetic_right_click(world, target);
 }
 
 #[then("the line and ellipse highlight blue and both corresponding glyphs highlight red")]

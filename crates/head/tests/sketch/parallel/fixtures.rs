@@ -30,26 +30,11 @@ pub(super) fn with_scratch<R>(f: impl FnOnce(&mut ParallelScratch) -> R) -> R {
 }
 
 pub(super) fn invoke_parallel(world: &mut ApplicationWorld) {
-    let ribbon_has_parallel = world
-        .window_text("##application-ribbon")
-        .contains("Parallel");
-    let pos = if ribbon_has_parallel {
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##application-ribbon", "Parallel")
-                .center(),
-        )
-    } else {
+    if !world.frame.runs.iter().any(|run| run.text == "Parallel") {
         let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", "Parallel")
-                .center(),
-        )
-    };
-    synthetic_hover(world, pos);
-    synthetic_click(world, pos);
+        world.click(point);
+    }
+    world.click_text("Parallel");
     assert_eq!(
         world.state().active_sketch_constraint,
         Some(oblikovati_gui::GuiSketchConstraint::Parallel)
@@ -122,7 +107,7 @@ pub(super) fn open_measure_and_pick_both_lines(world: &mut ApplicationWorld) {
     );
     let (upper, lower) = upper_and_lower_lines(&world.edited_geometry());
     let p1 = line_fraction_pixel(world, upper, 0.25);
-    let p2 = line_fraction_pixel(world, lower, 0.25);
+    let p2 = line_fraction_pixel(world, lower, 0.75);
     synthetic_click(world, p1);
     synthetic_click(world, p2);
 }
@@ -184,7 +169,7 @@ fn parallel_select_upper_then_lower(world: &mut ApplicationWorld) {
     invoke_parallel(world);
     let (upper, lower) = upper_and_lower_lines(&world.edited_geometry());
     let p1 = line_fraction_pixel(world, upper, 0.25);
-    let p2 = line_fraction_pixel(world, lower, 0.25);
+    let p2 = line_fraction_pixel(world, lower, 0.75);
     synthetic_click(world, p1);
     synthetic_click(world, p2);
 }

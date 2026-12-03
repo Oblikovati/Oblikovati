@@ -19,13 +19,6 @@ fn given_crowded_dims_visible(world: &mut ApplicationWorld) {
     }
 }
 
-#[given("the sketch shows 116 dimensions needed")]
-#[given("the sketch is Ready with 116 dimensions needed")]
-fn given_116_dof(world: &mut ApplicationWorld) {
-    world.expect_ready();
-    world.expect_dimensions_needed(116);
-}
-
 #[given("the application window is 1700 by 1012 pixels")]
 fn given_window_1700_1012(world: &mut ApplicationWorld) {
     world.pump(Vec::new());

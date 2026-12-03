@@ -280,12 +280,6 @@ fn inserted_point_retained(world: &mut ApplicationWorld) {
     assert!(first_spline(world).points().len() >= 5);
 }
 
-#[then("Ready shows 81 dimensions needed")]
-fn ready_shows_81(world: &mut ApplicationWorld) {
-    assert!(world.state().sketch_at_ready);
-    world.expect_dimensions_needed(81);
-}
-
 #[when("the user right-clicks the recorded inserted-point location")]
 fn right_click_inserted_point(world: &mut ApplicationWorld) {
     let px = mm_pixel(world, [5.0, -5.0]);

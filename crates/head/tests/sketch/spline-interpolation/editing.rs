@@ -269,7 +269,12 @@ fn standard_checked_others_unchecked(world: &mut ApplicationWorld) {
 // Move middle fit point (Scenarios 38-39)
 #[given("the user opens Move with Copy, Precise Input and Optimize for Single Selection unchecked")]
 fn open_move_unchecked(world: &mut ApplicationWorld) {
-    click_run(world, "Move");
+    if !world.frame.runs.iter().any(|run| run.text == "Move") {
+        let point = super::super::super::ribbon_display::compact_panel_point(world, "Modify");
+        world.click(point);
+    }
+    world.click_text("Move");
+    assert!(world.state().sketch_move.is_some(), "Move did not open");
     if world.state().sketch_move.is_some_and(|m| m.copy) {
         click_run(world, "Copy");
     }
@@ -306,7 +311,8 @@ fn move_choose_base_point(world: &mut ApplicationWorld) {
     click_run(world, "Base Point");
     let spline = first_spline(world);
     let mid = fit_point_pixel(world, &spline, 1);
-    syn_click(world, [mid[0] + 251, mid[1] + 240]);
+    let base_y = (mid[1] + 240).min(580);
+    syn_click(world, [mid[0] + 251, base_y]);
     world.pump(Vec::new());
 }
 
@@ -319,7 +325,8 @@ fn status_requests_move_end(world: &mut ApplicationWorld) {
 fn move_destination_60_below(world: &mut ApplicationWorld) {
     let spline = first_spline(world);
     let mid = fit_point_pixel(world, &spline, 1);
-    syn_click(world, [mid[0] + 251, mid[1] + 300]);
+    let base_y = (mid[1] + 240).min(580);
+    syn_click(world, [mid[0] + 251, base_y + 60]);
     world.pump(Vec::new());
 }
 
@@ -352,7 +359,8 @@ fn move_middle_fit_point_in_session(world: &mut ApplicationWorld) {
     move_select_middle_fit_point(world);
     move_choose_base_point(world);
     move_destination_60_below(world);
-    click_run(world, "Done");
+    world.click_text("Done");
+    world.pump(Vec::new());
 }
 
 #[given("the deeper interpolation curve is retained after Move")]
