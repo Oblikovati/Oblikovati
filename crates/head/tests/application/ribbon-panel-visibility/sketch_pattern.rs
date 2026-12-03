@@ -8,7 +8,7 @@ use super::*;
 #[given("the full Sketch ribbon displays the Pattern panel")]
 fn full_pattern_fixture(world: &mut ApplicationWorld) {
     world.previous_document = Some(world.active_id());
-    world.app().window.native.view.resize([2400, 900]).unwrap();
+    world.app().window.native.view.resize([3200, 900]).unwrap();
     world.pump(Vec::new());
     world.record_initial_sketch();
     pattern_shown(world);

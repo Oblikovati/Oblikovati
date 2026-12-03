@@ -344,7 +344,26 @@ fn remains_left(world: &mut ApplicationWorld) {
         "column at {position:?}: expected the left edge"
     );
     expect_primary_tab_on_left(world);
-    expect_vertical(world, &["Manage", "View"]);
+    let manage = left_tab_center(world, "Manage");
+    let view = left_tab_center(world, "View");
+    assert!(
+        view[1] > manage[1],
+        "rows [\"Manage\", \"View\"]: expected each below the last"
+    );
+    assert!(
+        (view[0] - manage[0]).abs() < 40.,
+        "rows [\"Manage\", \"View\"]: expected one column"
+    );
+}
+fn left_tab_center(world: &ApplicationWorld, label: &str) -> [f32; 2] {
+    let wanted = super::world::squeezed(label);
+    world
+        .frame
+        .runs
+        .iter()
+        .find(|run| super::world::squeezed(&run.text) == wanted && run.center()[0] < 90.)
+        .unwrap_or_else(|| panic!("expected {label:?} in the left tab column"))
+        .center()
 }
 fn expect_primary_tab_on_left(world: &mut ApplicationWorld) {
     use oblikovati_gui::GuiBrowserKind;
@@ -353,16 +372,10 @@ fn expect_primary_tab_on_left(world: &mut ApplicationWorld) {
         Some(GuiBrowserKind::SheetMetal) => "Sheet Metal",
         _ => "3D Model",
     };
-    let label = super::world::squeezed(primary_tab);
-    let manage = world.run("Manage").center();
+    let primary = left_tab_center(world, primary_tab);
+    let manage = left_tab_center(world, "Manage");
     assert!(
-        world.frame.runs.iter().any(|run| {
-            let [x, y] = run.center();
-            super::world::squeezed(&run.text) == label
-                && x < 90.
-                && (x - manage[0]).abs() < 40.
-                && y < manage[1]
-        }),
+        (primary[0] - manage[0]).abs() < 40. && primary[1] < manage[1],
         "expected {primary_tab} above Manage in the left tab column"
     );
 }

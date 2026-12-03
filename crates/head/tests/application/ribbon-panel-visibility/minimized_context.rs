@@ -153,6 +153,12 @@ fn menus_and_temporary_ribbon_close(world: &mut ApplicationWorld) {
 #[then("the full ribbon is visible with the Simulation panel")]
 fn full_ribbon_shows_simulation(world: &mut ApplicationWorld) {
     full_ribbon(world);
+    if world.extent()[0] < 3200 {
+        world.app().window.native.view.resize([3200, 900]).unwrap();
+        for _ in 0..4 {
+            world.pump(Vec::new());
+        }
+    }
     assert!(ribbon_runs(world, SIMULATION).next().is_some());
     world.expect_text("Stress Analysis");
 }

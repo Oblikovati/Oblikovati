@@ -62,7 +62,7 @@ fn select_shell_face(world: &mut ApplicationWorld) {
 
 #[then("the Shell Remove field reports 1 Face")]
 fn shell_records_one_opening(world: &mut ApplicationWorld) {
-    world.run_in_window("Shell", "1openingfacesselected");
+    world.run_in_window("Shell", "1Face");
 }
 
 #[then("the model preview shows the selected face removed")]

@@ -59,10 +59,14 @@ fn sketches_are_the_only_target_row(world: &mut ApplicationWorld) {
 
 #[when("the user adds \"Circle (Center Point)\" and a separator to the custom panel list")]
 fn add_circle_and_separator(world: &mut ApplicationWorld) {
+    super::list_steps::scroll_source_to(world, CENTER_CIRCLE);
     click_in_customize(world, CENTER_CIRCLE);
     transfer_to_target(world);
-    let rows = source_rows(world);
-    if !rows.iter().any(|row| row.text == "<Separator>") {
+    for _ in 0..6 {
+        let rows = source_rows(world);
+        if rows.iter().any(|row| row.text == "<Separator>") {
+            break;
+        }
         let first = rows.first().expect("expected visible sketch commands");
         let point = diagnostics::pointer_pixels(first.center());
         world.hover(point);
@@ -95,6 +99,7 @@ fn remove_separator_and_circle(world: &mut ApplicationWorld) {
     remove_target_row(world, "<Separator>");
     let circle = circle_target_label(world).to_owned();
     remove_target_row(world, &circle);
+    super::list_steps::scroll_source_to(world, CENTER_CIRCLE);
     source_row(world, CENTER_CIRCLE);
 }
 
