@@ -260,7 +260,11 @@ fn run_application_shard(shard: usize) {
             let area = scenario_source::selected_area(setting).unwrap();
             let _reports = report_destination::reserve(&world::reports_folder())
                 .unwrap_or_else(|error| panic!("{error}"));
-            run_scenarios_sharded(feature_root(area), |_| true, active_shard);
+            run_scenarios_sharded(
+                feature_root(area),
+                binding_inventory::accepted_application_feature,
+                active_shard,
+            );
         })
         .unwrap()
         .join()
