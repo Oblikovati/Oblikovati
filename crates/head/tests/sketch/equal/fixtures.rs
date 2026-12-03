@@ -17,23 +17,41 @@ pub(super) fn invoke_fix(world: &mut ApplicationWorld) {
     invoke_constraint(world, "Fix", GuiSketchConstraint::Fix);
 }
 
+fn ribbon_has_button(world: &ApplicationWorld, label: &str) -> bool {
+    let Some((pos, size)) = diagnostics::window_geometry("##application-ribbon") else {
+        return false;
+    };
+    let target = label.replace(' ', "");
+    world.frame.runs.iter().any(|run| {
+        let center = run.center();
+        run.text == target
+            && center[0] >= pos[0]
+            && center[0] <= pos[0] + size[0]
+            && center[1] >= pos[1]
+            && center[1] <= pos[1] + size[1]
+    })
+}
+
+pub(super) fn click_ribbon_command(world: &mut ApplicationWorld, panel: &str, label: &str) {
+    world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
+    let pos = if ribbon_has_button(world, label) {
+        diagnostics::pointer_pixels(world.run_in_window("##application-ribbon", label).center())
+    } else {
+        let point = super::super::ribbon_display::compact_panel_point(world, panel);
+        world.click(point);
+        let run = if diagnostics::window_geometry("##ribbon-temporary-panel").is_some() {
+            world.run_in_window("##ribbon-temporary-panel", label)
+        } else {
+            world.run(label)
+        };
+        diagnostics::pointer_pixels(run.center())
+    };
+    world.click(pos);
+}
+
 fn invoke_constraint(world: &mut ApplicationWorld, label: &str, expected: GuiSketchConstraint) {
     for _ in 0..2 {
-        world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
-        let ribbon_has = world.window_text("##application-ribbon").contains(label);
-        let pos = if ribbon_has {
-            diagnostics::pointer_pixels(world.run_in_window("##application-ribbon", label).center())
-        } else {
-            let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-            synthetic_click(world, point);
-            diagnostics::pointer_pixels(
-                world
-                    .run_in_window("##ribbon-temporary-panel", label)
-                    .center(),
-            )
-        };
-        world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
-        synthetic_click(world, pos);
+        click_ribbon_command(world, "Constrain", label);
         if world.state().active_sketch_constraint == Some(expected) {
             return;
         }

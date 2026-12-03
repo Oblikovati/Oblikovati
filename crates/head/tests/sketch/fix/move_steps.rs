@@ -17,21 +17,7 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportEvent;
 
 fn invoke_move(world: &mut ApplicationWorld) {
-    world.pump(vec![ViewportEvent::Focus(true)]);
-    let ribbon_has_move = world.window_text("##application-ribbon").contains("Move");
-    let pos = if ribbon_has_move {
-        diagnostics::pointer_pixels(world.run_in_window("##application-ribbon", "Move").center())
-    } else {
-        let point = super::super::ribbon_display::compact_panel_point(world, "Modify");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", "Move")
-                .center(),
-        )
-    };
-    world.pump(vec![ViewportEvent::Focus(true)]);
-    synthetic_click(world, pos);
+    super::equal_fixtures::click_ribbon_command(world, "Modify", "Move");
     assert!(
         world.state().sketch_move.is_some(),
         "expected Move tool to open"
@@ -42,11 +28,11 @@ fn invoke_move(world: &mut ApplicationWorld) {
                 .run_in_window("Move", "Optimize for Single Selection")
                 .center(),
         );
-        synthetic_click(world, opt);
+        world.click(opt);
     }
     if world.state().sketch_move.unwrap().copy {
         let copy = diagnostics::pointer_pixels(world.run_in_window("Move", "Copy").center());
-        synthetic_click(world, copy);
+        world.click(copy);
     }
 }
 
@@ -63,15 +49,36 @@ fn click_move_done(world: &mut ApplicationWorld) {
     );
 }
 
+fn move_dialog_clear_of(world: &mut ApplicationWorld, pixel: [i32; 2]) {
+    let Some((pos, size)) = diagnostics::window_geometry("Move") else {
+        return;
+    };
+    let px = [pixel[0] as f32, pixel[1] as f32];
+    if px[0] >= pos[0] - 8.0
+        && px[0] <= pos[0] + size[0] + 8.0
+        && px[1] >= pos[1] - 8.0
+        && px[1] <= pos[1] + size[1] + 8.0
+    {
+        let from = diagnostics::pointer_pixels([pos[0] + size[0] * 0.5, pos[1] + 12.0]);
+        let to = [360, 260];
+        world.drag(from, to);
+        world.pump(Vec::new());
+    }
+}
+
 // fix-05
 #[when("Move is used with the fixed point and a base point")]
 fn move_fixed_point_and_base(world: &mut ApplicationWorld) {
     invoke_move(world);
     let point_px = standalone_point_pixel(world);
+    move_dialog_clear_of(world, point_px);
     synthetic_click(world, point_px);
+    let move_state = world.state().sketch_move.unwrap();
     assert_eq!(
-        world.state().sketch_move.unwrap().stage,
-        GuiSketchMoveStage::Base
+        move_state.stage,
+        GuiSketchMoveStage::Base,
+        "point_px={point_px:?}, move_win={:?}, move_state={move_state:?}",
+        diagnostics::window_geometry("Move")
     );
     let base_px = sketch_pixel(world, [0.0, 0.0]);
     synthetic_click(world, base_px);
@@ -137,6 +144,7 @@ fn point_still_at_original_coordinates(world: &mut ApplicationWorld) {
 fn move_free_point_distinct_destination(world: &mut ApplicationWorld) {
     invoke_move(world);
     let point_px = standalone_point_pixel(world);
+    move_dialog_clear_of(world, point_px);
     synthetic_click(world, point_px);
     let base_px = sketch_pixel(world, [0.0, 0.0]);
     synthetic_click(world, base_px);

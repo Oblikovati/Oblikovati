@@ -278,6 +278,26 @@ fn then_constraint_red_line_ref_blue(world: &mut ApplicationWorld) {
 #[then("the linear dimension remains in its unselected color")]
 #[then("the dimension returns to its unselected color")]
 fn then_linear_dim_unselected(world: &mut ApplicationWorld) {
+    if let Some(edit) = world.app().owner.active_sketch_edit() {
+        let picks = world
+            .app()
+            .owner
+            .documents()
+            .workspace()
+            .session(edit.document)
+            .expect("session")
+            .selected_sketch_picks(edit.sketch);
+        assert!(
+            picks.iter().all(|pick| {
+                !matches!(
+                    pick.target(),
+                    oblikovati_session::selection::SketchPickTarget::Dimension(_)
+                )
+            }),
+            "expected 2D sketch dimension unselected, got {picks:?}"
+        );
+        return;
+    }
     assert!(spatial_state(world).dimension.annotations.iter().all(|a| !a.selected));
 }
 

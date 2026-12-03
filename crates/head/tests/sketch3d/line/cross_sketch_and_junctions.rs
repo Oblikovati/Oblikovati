@@ -440,6 +440,9 @@ fn exit_line_and_show_constraints(world: &mut ApplicationWorld) {
 #[when("the user starts Line and clicks the existing junction")]
 #[when("the user starts Line and clicks that existing junction")]
 fn start_line_and_click_junction(world: &mut ApplicationWorld) {
+    if try_2d_junction_click(world) {
+        return;
+    }
     click_3d_line_button(world);
     click_model_point(world, [0.0, 0.0, 0.0]);
 }
@@ -453,6 +456,9 @@ fn pending_preview_and_hud_visible(world: &mut ApplicationWorld) {
 
 #[then("the ordinary sketch-selection candidate list is not open")]
 fn candidate_list_not_open(world: &mut ApplicationWorld) {
+    if try_2d_candidate_list_closed(world) {
+        return;
+    }
     assert!(spatial_line_state(world).candidates.is_empty());
     assert!(diagnostics::window_geometry("##spatial-candidate-list").is_none());
 }

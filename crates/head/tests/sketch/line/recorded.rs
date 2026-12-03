@@ -81,7 +81,7 @@ pub(super) fn finish_and_save(world: &mut ApplicationWorld) {
 }
 // line-17
 #[given("a horizontal source segment in an editable YZ sketch")]
-fn horizontal_source(world: &mut ApplicationWorld) {
+pub(super) fn horizontal_source(world: &mut ApplicationWorld) {
     world.start_sketch_on("YZ Plane");
     world.select_line_tool();
     for corner in SOURCE_PIXELS {
@@ -92,7 +92,7 @@ fn horizontal_source(world: &mut ApplicationWorld) {
     world.observed_counts = vec![world.dimensions_needed()];
 }
 #[given("Line is active at its endpoint with Precise Input open")]
-fn line_at_endpoint(world: &mut ApplicationWorld) {
+pub(super) fn line_at_endpoint(world: &mut ApplicationWorld) {
     world.select_line_tool();
     world.open_precise_input();
 }
@@ -101,7 +101,7 @@ fn drag_from_source_end(world: &mut ApplicationWorld, to: [i32; 2]) {
     world.last_drag = Some([SOURCE_PIXELS[1], to]);
 }
 #[when("the user drag from the endpoint and release")]
-fn drag_with_toolbar(world: &mut ApplicationWorld) {
+pub(super) fn drag_with_toolbar(world: &mut ApplicationWorld) {
     drag_from_source_end(world, FIRST_DRAG);
 }
 #[then("the pending preview remains straight")]
@@ -152,7 +152,7 @@ fn restart_and_close(world: &mut ApplicationWorld) {
     world.close_precise_input();
 }
 #[when("the user acquire the source endpoint and drag from it, then release")]
-fn acquire_and_drag(world: &mut ApplicationWorld) {
+pub(super) fn acquire_and_drag(world: &mut ApplicationWorld) {
     drag_from_source_end(world, LATER_DRAG);
 }
 #[then("only the accepted horizontal source remains")]
@@ -166,13 +166,13 @@ fn only_source(world: &mut ApplicationWorld) {
 }
 // line-18
 #[given("the recorded YZ sketch fixture contains an isolated horizontal reference curve")]
-fn isolated_reference(world: &mut ApplicationWorld) {
+pub(super) fn isolated_reference(world: &mut ApplicationWorld) {
     world.start_sketch_on("YZ Plane");
     exact_typed_line(world, REFERENCE_START, REFERENCE_LENGTH, "90");
 }
 /// With Precise Input up the recorded start is exact; otherwise any clear pixel will do.
 #[when("the user start Line and choose a start point")]
-fn start_point(world: &mut ApplicationWorld) {
+pub(super) fn start_point(world: &mut ApplicationWorld) {
     world.select_line_tool();
     world.pump(Vec::new());
     if super::super::super::diagnostics::window_geometry("Precise Input").is_some() {
@@ -235,7 +235,7 @@ fn same_rows(world: &mut ApplicationWorld) {
 }
 // line-19
 #[given("the recorded YZ sketch fixture contains the numeric line and horizontal reference")]
-fn numeric_and_reference(world: &mut ApplicationWorld) {
+pub(super) fn numeric_and_reference(world: &mut ApplicationWorld) {
     isolated_reference(world);
     exact_typed_line(world, NUMERIC_START, "10", "30");
 }
@@ -288,7 +288,7 @@ fn pointer_chain(world: &mut ApplicationWorld, corners: &[[i32; 2]]) {
     world.pump(Vec::new());
 }
 #[given("the retained Line groups after Ready-state Redo show 20 dimensions needed")]
-fn retained_groups(world: &mut ApplicationWorld) {
+pub(super) fn retained_groups(world: &mut ApplicationWorld) {
     world.start_sketch_on("YZ Plane");
     pointer_chain(world, &SOURCE_PIXELS);
     world.expect_dimensions_needed(3);

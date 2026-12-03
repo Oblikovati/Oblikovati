@@ -96,10 +96,14 @@ fn command_ended(world: &mut ApplicationWorld) {
     world.expect_segment_drawn(SEGMENT[0], SEGMENT[1]);
 }
 
+#[path = "canonical_steps.rs"]
+mod canonical_steps;
 #[path = "chain.rs"]
 mod chain;
 #[path = "inspect.rs"]
 mod inspect;
+#[path = "live_and_junction.rs"]
+mod live_and_junction;
 #[path = "numeric.rs"]
 mod numeric;
 #[path = "recorded.rs"]

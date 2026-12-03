@@ -65,7 +65,7 @@ fn following_line(world: &mut ApplicationWorld) {
     world.escape();
     world.pump(Vec::new());
 }
-fn build_arc_fixture(world: &mut ApplicationWorld) {
+pub(super) fn build_arc_fixture(world: &mut ApplicationWorld) {
     world.start_sketch_on("YZ Plane");
     world.seed_dimensions_needed(SEEDED_BEFORE_ARC_FIXTURE);
     arc_source(world);
@@ -74,12 +74,12 @@ fn build_arc_fixture(world: &mut ApplicationWorld) {
     world.expect_ready();
     world.expect_dimensions_needed(28);
 }
-fn measure_arc(world: &mut ApplicationWorld) {
+pub(super) fn measure_arc(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::M, false);
     let at = world.arc_pixel();
     world.sketch_click(at);
 }
-fn expect_arc_rows(world: &ApplicationWorld) {
+pub(super) fn expect_arc_rows(world: &ApplicationWorld) {
     world.expect_measure("Radius 2.580 mm");
     world.expect_measure("Diameter 5.160 mm");
     world.expect_measure("Length 4.200 mm");
@@ -115,7 +115,11 @@ fn retained_chain(world: &mut ApplicationWorld) {
     build_arc_fixture(world);
     world.key(ViewportPhysicalKey::F8, false);
     world.pump(Vec::new());
-    world.expect_annotation("V");
+    assert!(
+        world.annotation_shown("V") || world.annotation_shown("VT"),
+        "expected vertical constraint annotation in {:?}",
+        world.text()
+    );
 }
 #[when("Undo first hides constraint glyphs")]
 #[when("the user press Undo once")]
@@ -126,6 +130,7 @@ fn undo_hides_glyphs(world: &mut ApplicationWorld) {
 #[then("constraint glyphs disappear while geometry and the 28-dimension count remain")]
 fn count_stays(world: &mut ApplicationWorld) {
     world.expect_no_annotation("V");
+    world.expect_no_annotation("VT");
     world.expect_dimensions_needed(28);
     assert_eq!(world.edited_geometry().arcs().len(), 1, "expected the arc");
 }
@@ -206,7 +211,7 @@ fn arc_matches(world: &mut ApplicationWorld) {
     expect_arc_rows(world);
 }
 // line-30
-const DRAG_END: [i32; 2] = [1000, 520];
+pub(super) const DRAG_END: [i32; 2] = [1000, 520];
 const PREVIEW_LENGTH_CM: f64 = 1.0271;
 const PREVIEW_ANGLE_DEGREES: f64 = 229.88;
 const SEEDED_BEFORE_SOURCE: usize = 24;
