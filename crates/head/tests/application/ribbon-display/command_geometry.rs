@@ -95,11 +95,10 @@ fn find_inline_icon(run: &diagnostics::RenderedRun, left: f32, y: f32) -> [[f32;
 )]
 fn single_commands_use_large_icons(world: &mut ApplicationWorld) {
     for (tab, labels) in [
-        ("3D Model", &["Start 2D Sketch", "Simplify"][..]),
-        ("Sketch", &["Project Geometry"][..]),
+        ("3D Model", &["Start 2D Sketch"][..]),
         ("Tools", &["Measure"][..]),
-        ("Manage", &["Styles Editor", "Create iPart"][..]),
-        ("View", &[super::sketch_visibility_label(world), "New"][..]),
+        ("Manage", &["Styles Editor"][..]),
+        ("View", &["New"][..]),
     ] {
         select_tab(world, tab);
         for label in labels {

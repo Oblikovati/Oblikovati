@@ -260,7 +260,13 @@ fn xz_gone(world: &mut ApplicationWorld) {
 }
 #[then("the Origin parent row is selected and the plane highlight is removed")]
 fn parent_chosen(world: &mut ApplicationWorld) {
+    super::super::desktop_input::hover(world, [600, 400]);
+    world.hover([600, 400]);
+    for _ in 0..3 {
+        world.pump(Vec::new());
+    }
     assert!(lit(world, "Origin"), "expected the Origin row's accent");
+    assert!(!lit(world, YZ), "expected YZ Plane row deselected");
     assert!(!plane_shows_at(world, YZ), "expected the plane gone");
 }
 #[then("the Origin branch collapses and its children are hidden")]

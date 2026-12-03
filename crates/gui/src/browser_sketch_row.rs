@@ -381,7 +381,7 @@ fn sketch_context_menu(
     muted_menu_item(ui, "Redefine");
     muted_menu_item(
         ui,
-        if row.consumed_by.is_some() {
+        if is_spatial && row.consumed_by.is_some() {
             "Unshare"
         } else {
             "Share Sketch"

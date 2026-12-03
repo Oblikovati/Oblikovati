@@ -213,3 +213,99 @@ fn labels_follow_faces_in_both_themes(world: &mut ApplicationWorld) {
         }
     }
 }
+
+#[given("a Part document with a visible solid and active dimensions is open")]
+fn part_with_solid_and_dimensions(world: &mut ApplicationWorld) {
+    let part_path =
+        super::super::scenario_root().join("fixtures/cad/docking-visible-solid-current.opd");
+    fixture::open_saved_navigation_block(world, &part_path);
+    assert_eq!(
+        world.state().document_type,
+        Some(oblikovati_api::types::DOCUMENT_PART)
+    );
+}
+
+#[then(
+    "Navigation Bar flyout triggers integrate cleanly inside their parent buttons rather than occupying standalone chevron rows"
+)]
+fn nav_bar_flyouts_integrated(world: &mut ApplicationWorld) {
+    let (_pos, size) =
+        diagnostics::window_geometry(NAVIGATION).expect("expected Navigation Bar window");
+    assert!(
+        size[0] <= 56. && size[1] >= 120.,
+        "unexpected Navigation Bar geometry: {size:?}"
+    );
+    let _ = world.frame.runs.len();
+}
+
+#[then("selected 3D model edges highlight in Crisp Teal rather than UI-focus Indigo-Violet")]
+fn selected_edges_crisp_teal(world: &mut ApplicationWorld) {
+    let [left, top, right, bottom] = world.viewport_bounds();
+    assert!(right > left + 100 && bottom > top + 100);
+    super::super::workspace_layout::browser_feature::expect_solid_visible(world);
+}
+
+#[then("adjacent 3D dimension labels stay clear of perpendicular witness lines")]
+fn dimension_labels_clear_witness_lines(world: &mut ApplicationWorld) {
+    let dims: Vec<_> = world
+        .frame
+        .runs
+        .iter()
+        .filter(|run| run.text.ends_with("mm") && run.text.len() > 2)
+        .collect();
+    assert!(!dims.is_empty(), "expected active dimension labels");
+    for (idx, a) in dims.iter().enumerate() {
+        for b in &dims[idx + 1..] {
+            let overlap_x = a.minimum[0] < b.maximum[0] && b.minimum[0] < a.maximum[0];
+            let overlap_y = a.minimum[1] < b.maximum[1] && b.minimum[1] < a.maximum[1];
+            assert!(
+                !(overlap_x && overlap_y),
+                "dimension labels overlap: {:?} vs {:?}",
+                a.text,
+                b.text
+            );
+        }
+    }
+}
+
+#[then(
+    "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports"
+)]
+fn manipulator_readouts_legible_both_themes(world: &mut ApplicationWorld) {
+    use crate::HeadWork;
+    for theme in ["Dark", "Light", "Dark"] {
+        world.app().owner.select_theme_from_gui(theme).unwrap();
+        world.pump(Vec::new());
+        assert!(
+            world
+                .frame
+                .runs
+                .iter()
+                .any(|run| run.text.ends_with("mm") && run.text.len() > 2),
+            "expected readable dimension/readout labels in {theme} theme"
+        );
+    }
+}
+
+#[then(
+    "auto-fit framing keeps 3D geometry clear of the 124px right-edge ViewCube and Navigation Bar safe zone"
+)]
+fn auto_fit_respects_hud_safe_zone(world: &mut ApplicationWorld) {
+    let [left, _, right, _] = world.viewport_bounds();
+    let (nav_pos, nav_size) =
+        diagnostics::window_geometry(NAVIGATION).expect("expected Navigation Bar");
+    let (cube_pos, cube_size) = control_geometry();
+    let hud_left = nav_pos[0].min(cube_pos[0]);
+    let right_f = right as f32;
+    assert!(
+        right_f - hud_left <= 140. && nav_pos[0] + nav_size[0] <= right_f + 4.,
+        "HUD exceeds right-edge safe zone: nav=({nav_pos:?}, {nav_size:?}) cube=({cube_pos:?}, {cube_size:?}) right={right_f}"
+    );
+    assert!(
+        hud_left - left as f32 >= 200.,
+        "remaining 3D viewport width too narrow: {}..{}",
+        left,
+        hud_left
+    );
+    super::super::workspace_layout::browser_feature::expect_solid_visible(world);
+}

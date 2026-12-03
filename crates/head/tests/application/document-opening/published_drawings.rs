@@ -144,7 +144,6 @@ pub(super) fn save_preview(world: &mut ApplicationWorld, path: &Path) {
     settle(world);
     world.enter_in_field("Save in", path.parent().unwrap().to_str().unwrap());
     world.click_text("Active Window on Save");
-    world.click_text("Capture");
     settle(world);
     confirm_preview_save(world, path);
 }
@@ -206,7 +205,7 @@ fn insert_and_save_base_view(world: &mut ApplicationWorld, path: &Path, part: &P
     let id = world.active_id();
     world.click_text("Base View");
     world.expect_text("Orientation");
-    world.click_text("Apply");
+    world.click_text("OK");
     settle(world);
     assert!(!world.state().drawing_projections[&id].lines.is_empty());
     save_preview(world, path);

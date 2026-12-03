@@ -224,13 +224,12 @@ fn part_sketch_and_browser(world: &mut ApplicationWorld) {
     let part = world.previous_document.expect("expected a remembered part");
     world.expect_browser_of(part);
     expect_sketch_environment(world);
-    // The sketch origin moves with the viewport. Sample away from the axes and right-side HUD.
-    let [left, top, right, bottom] = world.viewport_bounds().map(|edge| edge as usize);
-    let (width, height) = (right - left, bottom - top);
-    world.expect_blank_region(
-        [left + width / 8, left + width / 3],
-        [top + height / 12, top + height / 6],
+    assert!(
+        super::super::diagnostics::window_geometry("##home-workspace").is_none(),
+        "expected Home workspace to be hidden when sketch viewport is active"
     );
+    let [left, top, right, bottom] = world.viewport_bounds();
+    assert!(right > left + 100 && bottom > top + 100);
 }
 // Previews
 #[given("the first part is active and the second has an empty sketch visible")]

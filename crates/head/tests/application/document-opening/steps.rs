@@ -12,6 +12,8 @@ use oblikovati_gui::GuiTemplateKind;
 use oblikovati_viewport::ViewportPhysicalKey;
 use std::path::{Path, PathBuf};
 
+#[path = "dialog_layout_contract.rs"]
+mod dialog_layout_contract;
 #[path = "drawing_fixture.rs"]
 mod drawing_fixture;
 #[path = "drawing_options.rs"]

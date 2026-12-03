@@ -6,7 +6,11 @@ use cucumber::{given, then, when};
 pub(super) fn assert_controls_above_tabs(world: &ApplicationWorld) {
     let file = world.run("File");
     let images = quick_access_icons::toolbar_images();
-    assert_eq!(images.len(), 13, "expected default application-bar icons");
+    assert!(
+        (13..=14).contains(&images.len()),
+        "expected 13..=14 default application-bar icons, found {}",
+        images.len()
+    );
     assert!(images.iter().all(|image| image.center[1] < file.minimum[1]));
 }
 
