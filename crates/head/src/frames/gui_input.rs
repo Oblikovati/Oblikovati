@@ -1,5 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{HeadWindow, HeadWork, ViewportEvent, ViewportInput};
+use oblikovati_viewport::ViewportPhysicalKey;
+
+fn is_modifier_key(key: ViewportPhysicalKey) -> bool {
+    matches!(
+        key,
+        ViewportPhysicalKey::LeftCtrl
+            | ViewportPhysicalKey::RightCtrl
+            | ViewportPhysicalKey::LeftShift
+            | ViewportPhysicalKey::RightShift
+            | ViewportPhysicalKey::LeftAlt
+            | ViewportPhysicalKey::RightAlt
+            | ViewportPhysicalKey::LeftSuper
+            | ViewportPhysicalKey::RightSuper
+    )
+}
 
 pub(super) fn update_tool_candidate(
     window: &mut dyn HeadWindow,
@@ -7,13 +22,20 @@ pub(super) fn update_tool_candidate(
     event: &ViewportEvent,
 ) -> Result<bool, String> {
     let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event else {
-        let should_clear = matches!(
-            event,
+        let should_clear = match event {
+            ViewportEvent::Input(ViewportInput::PhysicalKey {
+                key, pressed: true, ..
+            }) => !is_modifier_key(*key),
             ViewportEvent::Input(
-                ViewportInput::Button { pressed: true, .. } | ViewportInput::Wheel { .. }
-            ) | ViewportEvent::Mapped(false)
-                | ViewportEvent::Resized(_)
-        );
+                ViewportInput::Button { pressed: true, .. }
+                | ViewportInput::Wheel { .. }
+                | ViewportInput::Key { pressed: true, .. },
+            )
+            | ViewportEvent::Focus(false)
+            | ViewportEvent::Mapped(false)
+            | ViewportEvent::Resized(_) => true,
+            _ => false,
+        };
         if should_clear {
             let cleared = owner.clear_extrude_profile_hover();
             return Ok(window.set_tool_feedback(None)? || cleared);
