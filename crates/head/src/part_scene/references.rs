@@ -57,6 +57,132 @@ impl DesktopPartScenes {
         let key = self.selected_face_key(files, document, feature, &face)?;
         oblikovati_model::feature::work_plane::WorkPlaneFaceReference::new(key).map(Some)
     }
+
+    pub(crate) fn sketch_placement_for_face<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        document: u64,
+        face: oblikovati_model::feature::work_plane::WorkPlaneFaceReference,
+        seam_angle: f64,
+    ) -> Result<oblikovati_model::document_sketch::SketchPlacement, String> {
+        let wrapped = oblikovati_model::document_sketch::WrappedCylinderPlacement::new(
+            face.clone(),
+            seam_angle,
+        )
+        .map_err(|cause| cause.to_string())?;
+        if self
+            .wrapped_cylinder_support(files, document, &wrapped)?
+            .is_some()
+        {
+            return Ok(
+                oblikovati_model::document_sketch::SketchPlacement::WrappedCylinder(wrapped),
+            );
+        }
+        Ok(oblikovati_model::document_sketch::SketchPlacement::Face(
+            face,
+        ))
+    }
+
+    pub(crate) fn wrapped_cylinder_support<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        document: u64,
+        wrapped: &oblikovati_model::document_sketch::WrappedCylinderPlacement,
+    ) -> Result<Option<oblikovati_martensite::WrappedCylinderSupportInfo>, String> {
+        self.ensure_current(files, document)?;
+        self.wrapped_cylinder_support_cached(files, document, wrapped)
+    }
+
+    pub(crate) fn wrapped_cylinder_support_cached<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &self,
+        files: &FileWorkspace<O, W, F>,
+        document: u64,
+        wrapped: &oblikovati_model::document_sketch::WrappedCylinderPlacement,
+    ) -> Result<Option<oblikovati_martensite::WrappedCylinderSupportInfo>, String> {
+        let workspace = files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|error| error.to_string())?;
+        let guid = workspace
+            .identity(document)
+            .map_err(|error| error.to_string())?
+            .internal_name;
+        let policy = self
+            .resolution
+            .unwrap_or_else(crate::part_scene::resolution_policy::desktop_policy);
+        self.current(session)?.inspect_body_reference(
+            wrapped.face().source(),
+            wrapped.face().key(),
+            |body| {
+                oblikovati_martensite::inspect_named_cylinder_face_with_policy(
+                    body,
+                    session.history(),
+                    guid,
+                    wrapped.face().key(),
+                    wrapped.seam_angle(),
+                    policy,
+                )
+            },
+        )
+    }
+
+    pub(crate) fn preview_wrapped_cylinder_extrusion<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        document: u64,
+        input: oblikovati_model::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>,
+        policy: oblikovati_martensite::PrismResolutionPolicy,
+    ) -> Result<oblikovati_martensite::PrismPresentation, String> {
+        self.ensure_current(files, document)?;
+        let workspace = files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|error| error.to_string())?;
+        let guid = workspace
+            .identity(document)
+            .map_err(|error| error.to_string())?
+            .internal_name;
+        self.current(session)?.inspect_body_reference(
+            input.support.face().source(),
+            input.support.face().key(),
+            |body| {
+                oblikovati_martensite::preview_wrapped_cylinder_extrusion(
+                    body,
+                    session.history(),
+                    guid,
+                    oblikovati_model::feature::sketch_prism::ResolvedWrappedCylinderPrism {
+                        sketch: input.sketch,
+                        verification: input.verification,
+                        support: input.support,
+                        selection: input.selection,
+                        additional_outputs: input.additional_outputs,
+                        depth: input.depth,
+                        kind: input.kind,
+                    },
+                    policy,
+                    crate::part_scene::DISPLAY_MESH,
+                    || false,
+                )
+                .map_err(|cause| cause.to_string())
+            },
+        )
+    }
 }
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartUpdateAccess<O, W, F>
     for DesktopPartScenes

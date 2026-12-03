@@ -128,6 +128,14 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         self.clear_extrusion_preview();
         let document = preview.document;
+        if self
+            .workspace_snapshot(document)?
+            .sketches
+            .get(preview.sketch)
+            .is_ok_and(|sketch| sketch.is_wrapped_cylinder())
+        {
+            return self.set_wrapped_cylinder_extrusion_preview(preview);
+        }
         let needs_extended = preview.operation.is_some()
             || preview.flip_side_to_cut
             || preview.taper.is_some()

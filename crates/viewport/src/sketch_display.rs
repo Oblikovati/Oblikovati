@@ -22,6 +22,8 @@ pub struct ViewportSketchDisplay {
         oblikovati_model::sketch::SketchEntityId,
         oblikovati_model::sketch::SketchEntityConstraintState,
     >,
+    /// Optional cylindrical support mapping developed `(s, z)` coordinates onto a 3D cylinder (#4187).
+    pub wrapped_cylinder: Option<oblikovati_martensite::WrappedCylinderSupportInfo>,
 }
 /// Requested density and maximum tooth length as a fraction of the curve span.
 #[derive(Clone, Copy, Debug, PartialEq)]

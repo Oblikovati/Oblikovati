@@ -147,13 +147,24 @@ impl SketchContinuityResolver for PartSketchContinuity {
         let datums = self.datums(history);
         sketches
             .iter()
-            .map(|sketch| match &datums {
-                Ok(datums) => history
-                    .snapshot()
-                    .resolve_sketch_plane_with_datums(*sketch, datums)
-                    .map(|_| ())
-                    .map_err(|error| error.to_string()),
-                Err(error) => Err(error.clone()),
+            .map(|sketch| {
+                if let Ok(placed) = snapshot.sketches.get(*sketch)
+                    && let Some(wrapped) = placed.wrapped_cylinder()
+                {
+                    return snapshot
+                        .work_geometry
+                        .get(wrapped.face().source())
+                        .map(|_| ())
+                        .map_err(|error| error.to_string());
+                }
+                match &datums {
+                    Ok(datums) => history
+                        .snapshot()
+                        .resolve_sketch_plane_with_datums(*sketch, datums)
+                        .map(|_| ())
+                        .map_err(|error| error.to_string()),
+                    Err(error) => Err(error.clone()),
+                }
             })
             .collect()
     }

@@ -186,6 +186,16 @@ impl_desktop_owner! {
         if (!keep_cue && self.sketch_tool.is_some()) || window.navigation_active() {
             self.sketch_pick_cue = None;
         }
+        if self.sketch_tool.is_none() {
+            match self.handle_wrapped_cylinder_drag_event(event, window) {
+                Ok(true) => return true,
+                Ok(false) => {}
+                Err(cause) => {
+                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                    return true;
+                }
+            }
+        }
         // #3816: one press belongs to one tool, including the press that completes it.
         match self.sketch_tool.take() {
             Some(SketchToolState::Fillet(tool)) => self.process_sketch_fillet(tool, event, window),

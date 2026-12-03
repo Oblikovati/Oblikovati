@@ -68,6 +68,8 @@ mod model_state_table;
 pub(crate) mod owner_precise_input;
 #[path = "owner_work_sketch.rs"]
 mod owner_work_sketch;
+#[path = "owner_wrapped_cylinder.rs"]
+mod owner_wrapped_cylinder;
 #[path = "owner_parameters.rs"]
 mod parameters_gui;
 #[path = "owner_part_assets.rs"]
@@ -240,6 +242,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     sketch_store: Option<Box<dyn oblikovati_model::application_options::SketchPreferenceAccess>>,
     part_store: Option<Box<dyn oblikovati_model::application_options::PartPreferenceAccess>>,
     sketch_construction: oblikovati_martensite::planar_curve::MartensiteSketchConstruction,
+    wrapped_cylinder_drag: Option<owner_wrapped_cylinder::WrappedCylinderPointDrag>,
 }
 impl<
     O: TransactionObserver,
@@ -363,6 +366,7 @@ impl<
             decimal_comma: false,
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
+            wrapped_cylinder_drag: None,
         }
     }
     /// Enable view capture with an injected output configuration.
