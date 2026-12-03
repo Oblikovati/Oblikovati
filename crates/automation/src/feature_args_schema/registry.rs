@@ -118,4 +118,10 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         accepted: MIRROR_KEYS,
         fields: &[],
     },
+    KindSchema {
+        kind: crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE,
+        summary: "Promote a transient B-Rep body or inline BrepBodyDefinition (including explicit NURBS surfaces and curves) into a persistent Part base feature.",
+        accepted: NON_PARAMETRIC_BASE_KEYS,
+        fields: NON_PARAMETRIC_BASE_FIELDS,
+    },
 ];

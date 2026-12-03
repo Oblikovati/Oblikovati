@@ -340,6 +340,25 @@ impl BlendNamedTopology {
         Self::from_tagged_shell(history, document, feature, "freeform", shape, resolution)
     }
 
+    pub(crate) fn from_non_parametric_base(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        output_type: oblikovati_model::feature::non_parametric_base::NonParametricBaseOutputType,
+        has_faces: bool,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        use oblikovati_model::feature::non_parametric_base::NonParametricBaseOutputType;
+        let tag = match output_type {
+            NonParametricBaseOutputType::Solid => "base-solid",
+            NonParametricBaseOutputType::Surface => "base-surface",
+            NonParametricBaseOutputType::Composite if has_faces => "base-surface",
+            NonParametricBaseOutputType::Composite => "base-wire",
+        };
+        Self::from_tagged_shell(history, document, feature, tag, shape, resolution)
+    }
+
     pub(crate) fn from_mirror_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,

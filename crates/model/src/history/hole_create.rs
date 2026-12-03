@@ -12,6 +12,8 @@ mod fit_mesh_face_create;
 mod freeform_create;
 #[path = "imate_create.rs"]
 mod imate_create;
+#[path = "non_parametric_base_create.rs"]
+mod non_parametric_base_create;
 #[path = "simplify_create.rs"]
 mod simplify_create;
 use super::*;

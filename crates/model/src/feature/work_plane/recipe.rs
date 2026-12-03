@@ -48,6 +48,7 @@ pub enum WorkPlaneDefinitionRecipe {
     FitMeshFace(crate::feature::fit_mesh_face::FitMeshFaceRecipe),
     BendPart(crate::feature::bend_part::BendPartRecipe),
     Freeform(crate::feature::freeform::FreeformRecipe),
+    NonParametricBase(crate::feature::non_parametric_base::NonParametricBaseRecipe),
     RepairBodies(crate::feature::repair_bodies::RepairBodiesRecipe),
     Simplify(crate::feature::simplify::SimplifyRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
@@ -129,6 +130,7 @@ impl WorkPlaneDefinition {
             Self::FitMeshFace(definition) => Source::FitMeshFace(definition.recipe()),
             Self::BendPart(definition) => Source::BendPart(definition.recipe()),
             Self::Freeform(definition) => Source::Freeform(definition.recipe()),
+            Self::NonParametricBase(definition) => Source::NonParametricBase(definition.recipe()),
             Self::RepairBodies(definition) => Source::RepairBodies(definition.recipe()),
             Self::Simplify(definition) => Source::Simplify(definition.recipe()),
             Self::MoveBody(definition) => Source::MoveBody(definition.recipe()),
@@ -279,6 +281,11 @@ fn restore_definition(
         CopyObject(recipe) => crate::feature::copy_object::restore_definition(recipe),
         BendPart(recipe) => crate::feature::bend_part::restore_definition(recipe),
         Freeform(recipe) => crate::feature::freeform::restore_definition(recipe),
+        NonParametricBase(recipe) => {
+            crate::feature::non_parametric_base::NonParametricBaseDefinition::from_recipe(&recipe)
+                .map(|definition| WorkPlaneDefinition::NonParametricBase(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
         Simplify(recipe) => crate::feature::simplify::restore_definition(recipe),
         BoundaryPatch(recipe) => {
             crate::feature::boundary_patch::BoundaryPatchDefinition::from_recipe(recipe)

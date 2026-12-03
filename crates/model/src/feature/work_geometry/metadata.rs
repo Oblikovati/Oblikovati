@@ -15,6 +15,7 @@ impl AuthoredFeature<WorkGeometryDefinition> {
                     | WorkGeometryDefinition::SketchDecal(_)
                     | WorkGeometryDefinition::DerivedPart(_)
                     | WorkGeometryDefinition::ImportedModel(_)
+                    | WorkGeometryDefinition::NonParametricBase(_)
                     | WorkGeometryDefinition::Unwrap(_)
                     | WorkGeometryDefinition::DeleteBody(_)
                     | WorkGeometryDefinition::Fillet(_)

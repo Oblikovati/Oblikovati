@@ -17,6 +17,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             "decal",
             "derive",
             "import",
+            crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE,
             featureargs::KIND_UNWRAP,
             featureargs::KIND_REVOLVE,
             featureargs::KIND_SWEEP,
@@ -59,6 +60,14 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             "decal" => crate::decal::apply(self.files, replay, args),
             "derive" => crate::derive::apply(self.files, replay, args),
             "import" => crate::import::apply(self.files, replay, args),
+            crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE => {
+                crate::non_parametric_base::apply(
+                    self.files,
+                    replay,
+                    self.transient_brep.as_ref(),
+                    args,
+                )
+            }
             featureargs::KIND_UNWRAP => crate::unwrap::apply(self.files, replay, args),
             featureargs::KIND_REVOLVE => crate::revolve::apply(self.files, replay, args),
             featureargs::KIND_SWEEP => crate::sweep::apply(self.files, replay, args),

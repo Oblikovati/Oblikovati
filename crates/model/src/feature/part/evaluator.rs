@@ -432,6 +432,7 @@ pub trait PartFeatureEvaluator {
         @create
         /// Construct a finished Freeform B-rep solid body from resolved Freeform primitives.
         evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => "freeform: expected an available freeform evaluator";
+        evaluate_non_parametric_base(crate::feature::non_parametric_base::ResolvedNonParametricBase) => "nonParametricBaseFeature: expected an available evaluator";
         /// Construct a named imported body from an external STL or STEP file.
         evaluate_imported_model(crate::feature::imported_model::ResolvedImportedModel) => "import: expected an available imported-model evaluator";
         /// Construct a named solid from a solved profile and path. Example: `backend.evaluate_sweep(feature, input)?`.
@@ -486,9 +487,7 @@ pub trait PartFeatureEvaluator {
         _: ResolvedSketchPrism<'_>,
         _: SurfaceExtrudeBounds<'_, Self::Body>,
     ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "extrude to curved surface unsupported".into(),
-        ))
+        Err(PartFeatureFailure::Unsupported("extrude to surface".into()))
     }
     /// Construct an isolated result from checked inputs; example: `backend.evaluate_prism(feature.id(), input)?`.
     fn evaluate_prism(
