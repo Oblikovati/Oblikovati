@@ -174,6 +174,11 @@ impl_desktop_owner! {
         self.store_sketch_target(edit, picked, mode)?;
         if picked.is_none() {
             self.begin_sketch_window_select(edit, position, mode);
+        } else if mode == SelectionClickMode::Replace
+            && self.block_selection != Some(edit)
+            && let Some(SketchPickTarget::Entity(entity)) = picked
+        {
+            self.begin_sketch_point_drag_if_point(edit, entity, position)?;
         }
         self.publish_selection_count(edit)?;
         Ok(true)

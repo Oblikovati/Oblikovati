@@ -113,6 +113,15 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session
             .move_sketch_entities_with_options(sketch, entities, vector, options)
     }
+    /// Commit a certified constraint-preserving 2D sketch drag in one history step.
+    /// Example: `commands.commit_certified_sketch_drag(sketch, &[target])?;`.
+    pub fn commit_certified_sketch_drag(
+        &mut self,
+        sketch: DocumentSketchId,
+        targets: &[oblikovati_model::sketch::SketchPoint2D],
+    ) -> Result<crate::SessionSketchDragCommit, CommandError<SketchError>> {
+        self.session.commit_certified_sketch_drag(sketch, targets)
+    }
     /// Offset sketch curves in one atomic history step.
     pub fn offset_sketch_curves(
         &mut self,

@@ -42,6 +42,7 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub last_pointer: Option<[f64; 2]>,
     pub window_select:
         Option<crate::owner::sketch_interaction::sketch_window_select::SketchWindowSelectState>,
+    pub point_drag: Option<crate::owner::sketch_interaction::sketch_drag::SketchPointDragState>,
     /// Where relative values are measured from; none means the sketch origin.
     pub triad: Option<[f64; 2]>,
     pub triad_pick: Option<TriadPick>,
@@ -109,6 +110,7 @@ impl Default for SketchCommandMemory {
             clipboard: None,
             last_pointer: None,
             window_select: None,
+            point_drag: None,
             triad: None,
             triad_pick: None,
             context: None,

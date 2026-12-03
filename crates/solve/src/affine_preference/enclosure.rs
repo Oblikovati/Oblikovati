@@ -20,6 +20,10 @@ pub(super) fn coordinate(
     Ok(CertifiedCoordinate { rounded, bounds })
 }
 
+pub(super) fn upper_bound(value: &BigRational) -> Result<f64, AffinePreferenceError> {
+    Ok(coordinate(value)?.bounds()[1])
+}
+
 fn checked_bounds(value: &BigRational, rounded: f64) -> Result<[f64; 2], AffinePreferenceError> {
     let exact = rational(rounded)?;
     let bounds = match exact.cmp(value) {
@@ -37,7 +41,7 @@ fn checked_bounds(value: &BigRational, rounded: f64) -> Result<[f64; 2], AffineP
     }
     Ok(bounds)
 }
-fn rational(value: f64) -> Result<BigRational, AffinePreferenceError> {
+pub(super) fn rational(value: f64) -> Result<BigRational, AffinePreferenceError> {
     BigRational::from_float(value).ok_or_else(|| {
         AffinePreferenceError::Enclosure(format!(
             "enclosure endpoint {value:?}: expected finite binary64"

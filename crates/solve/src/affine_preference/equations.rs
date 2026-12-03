@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Prepare and verify KKT equations for explicit affine inputs.
-use super::{AffinePreferenceError, AffinePreferenceInput, policy::Policy};
+use super::{
+    AffinePreferenceError, AffinePreferenceInput, CertifiedCoordinate, enclosure, policy::Policy,
+};
 use num_rational::BigRational;
-use num_traits::{One, Zero};
+use num_traits::{One, Signed, Zero};
 use std::collections::BTreeSet;
 
 pub(super) struct Problem {
@@ -239,4 +241,33 @@ fn dot<F: FnMut() -> bool>(
         policy.check(&total)?;
     }
     Ok(total)
+}
+
+/// Compute guaranteed binary64 upper bounds on rounded coordinate error and equation residual.
+pub(super) fn rounded_bounds<F: FnMut() -> bool>(
+    problem: &Problem,
+    solution: &[BigRational],
+    coordinates: &[CertifiedCoordinate],
+    policy: &mut Policy<'_, F>,
+) -> Result<(f64, f64), AffinePreferenceError> {
+    let n = problem.initial.len();
+    let mut rounded_rationals = Vec::with_capacity(n);
+    let mut coordinate_error_upper = 0.0_f64;
+    for (exact, coord) in solution[..n].iter().zip(coordinates) {
+        policy.poll()?;
+        let approx = enclosure::rational(coord.rounded())?;
+        let error = (&approx - exact).abs();
+        policy.check(&error)?;
+        coordinate_error_upper = coordinate_error_upper.max(enclosure::upper_bound(&error)?);
+        rounded_rationals.push(approx);
+    }
+    let mut residual_upper = 0.0_f64;
+    for (row, expected) in problem.rows.iter().zip(&problem.rhs) {
+        policy.poll()?;
+        let actual = dot(row, &rounded_rationals, policy)?;
+        let residual = (&actual - expected).abs();
+        policy.check(&residual)?;
+        residual_upper = residual_upper.max(enclosure::upper_bound(&residual)?);
+    }
+    Ok((coordinate_error_upper, residual_upper))
 }

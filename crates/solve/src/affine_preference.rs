@@ -76,11 +76,44 @@ impl CertifiedCoordinate {
 #[derive(Clone, Debug)]
 pub struct AffinePreferenceCertificate {
     coordinates: Vec<CertifiedCoordinate>,
+    coordinate_error_upper: f64,
+    residual_upper: f64,
 }
 impl AffinePreferenceCertificate {
     /// Read the enclosed optimizer coordinates; example: `certificate.coordinates()`.
     pub fn coordinates(&self) -> &[CertifiedCoordinate] {
         &self.coordinates
+    }
+    /// Guaranteed binary64 upper bound on max |rounded - exact|; example: `certificate.coordinate_error_upper()`.
+    pub fn coordinate_error_upper(&self) -> f64 {
+        self.coordinate_error_upper
+    }
+    /// Guaranteed binary64 upper bound on max |A * rounded - b|; example: `certificate.residual_upper()`.
+    pub fn residual_upper(&self) -> f64 {
+        self.residual_upper
+    }
+    /// Return rounded coordinates when both coordinate error and residual stay within `tolerance`.
+    /// Example: `certificate.verify_rounded_tolerance(1e-10)?`.
+    pub fn verify_rounded_tolerance(
+        &self,
+        tolerance: f64,
+    ) -> Result<Vec<f64>, AffinePreferenceError> {
+        if !tolerance.is_finite() || tolerance < 0.0 {
+            return Err(AffinePreferenceError::Input(format!(
+                "affine rounding tolerance {tolerance:?}: expected finite non-negative tolerance"
+            )));
+        }
+        if self.coordinate_error_upper > tolerance || self.residual_upper > tolerance {
+            return Err(AffinePreferenceError::Verification(format!(
+                "affine rounded bounds (coord_err<={:?}, residual<={:?}): expected both <= {tolerance:?}",
+                self.coordinate_error_upper, self.residual_upper
+            )));
+        }
+        Ok(self
+            .coordinates
+            .iter()
+            .map(CertifiedCoordinate::rounded)
+            .collect())
     }
 }
 
@@ -101,5 +134,11 @@ pub fn certify_affine_preference(
         policy.poll()?;
         coordinates.push(enclosure::coordinate(value)?);
     }
-    Ok(AffinePreferenceCertificate { coordinates })
+    let (coordinate_error_upper, residual_upper) =
+        equations::rounded_bounds(&problem, &solution, &coordinates, &mut policy)?;
+    Ok(AffinePreferenceCertificate {
+        coordinates,
+        coordinate_error_upper,
+        residual_upper,
+    })
 }

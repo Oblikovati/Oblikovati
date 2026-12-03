@@ -106,6 +106,9 @@ impl_desktop_owner! {
         {
             return Some(preview.clone());
         }
+        if let Some(preview) = self.sketch_point_drag_preview() {
+            return Some(preview.clone());
+        }
         if let Some((edit, generation, preview)) = self
             .sketch_tool
             .as_ref()

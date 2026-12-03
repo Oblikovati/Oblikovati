@@ -303,7 +303,8 @@ mod conditional_root;
 pub use conditional_root::{ConditionalSketchRoot, FixedCoordinateAssumption};
 mod conditional_affine;
 pub use conditional_affine::{
-    ConditionalSketchAffineOptimum, ConditionalSketchAffineSystem, SketchAffineError,
+    CertifiedRoundedSketchOptimum, ConditionalSketchAffineOptimum, ConditionalSketchAffineSystem,
+    DEFAULT_AFFINE_DRAG_LIMITS, SketchAffineError, SketchDragDecline, SketchDragOutcome,
 };
 
 mod parameter_bound;
