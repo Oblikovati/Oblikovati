@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Sharded CI gate execution and LCOV coverage merging.
+
+use crate::{
+    cargo_tree::inventory,
+    dependencies, nextest,
+    process::{BuildResult, Runner},
+    quality,
+    tree::write_text,
+};
+use serde::Serialize;
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Serialize)]
+struct MergedReport {
+    data: Vec<MergedUnit>,
+}
+
+#[derive(Serialize)]
+struct MergedUnit {
+    files: Vec<MergedFile>,
+}
+
+#[derive(Serialize)]
+struct MergedFile {
+    filename: String,
+    summary: MergedSummary,
+}
+
+#[derive(Serialize)]
+struct MergedSummary {
+    lines: MergedLines,
+}
+
+#[derive(Serialize)]
+struct MergedLines {
+    count: u64,
+    covered: u64,
+}
+
+pub(crate) fn gate_shard(root: &Path, runner: &dyn Runner, output: &Path) -> BuildResult<()> {
+    dependencies::check_pins(root)?;
+    let workspaces = inventory(root, runner)?;
+    quality::check_display_env(&workspaces)?;
+    quality::gate_tool_versions(root, runner)?;
+    if let Some(parent) = output.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("create {}: {error}", parent.display()))?;
+    }
+    for (index, workspace) in workspaces.iter().enumerate() {
+        let target = if workspaces.len() == 1 {
+            output.to_path_buf()
+        } else {
+            let stem = output
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("shard");
+            output.with_file_name(format!("{stem}-{index}.lcov"))
+        };
+        write_text(&target, "")?;
+        nextest::run_gate_coverage_lcov(runner, &workspace.workspace_root, &target)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn gate_merge(root: &Path, runner: &dyn Runner, shards_dir: &Path) -> BuildResult<()> {
+    dependencies::check_pins(root)?;
+    let workspaces = inventory(root, runner)?;
+    quality::gate_tool_versions(root, runner)?;
+    let mut failures = Vec::new();
+    quality::record_gate_failure(
+        &mut failures,
+        "BDD ledger",
+        quality::gate_behavior_ledger(root, runner),
+    );
+    let merged_json = merge_lcov_dir(shards_dir);
+    for (index, workspace) in workspaces.iter().enumerate() {
+        let directory = &workspace.workspace_root;
+        quality::record_gate_failure(
+            &mut failures,
+            &format!("Lint {}", directory.display()),
+            quality::workspace_command(runner, directory, "lint"),
+        );
+        quality::record_gate_failure(
+            &mut failures,
+            &format!("Doctests {}", directory.display()),
+            quality::doctests(runner, directory),
+        );
+        let coverage_result = merged_json.as_ref().map_err(Clone::clone).and_then(|json| {
+            let report = root.join(format!("target/quality/coverage-{index}.json"));
+            write_text(&report, json)?;
+            quality::check_coverage(json, workspace)
+        });
+        quality::record_gate_failure(
+            &mut failures,
+            &format!("Coverage {}", directory.display()),
+            coverage_result,
+        );
+    }
+    quality::record_gate_failure(
+        &mut failures,
+        "Repository checks",
+        quality::gate_repository_checks(root, runner),
+    );
+    if failures.is_empty() {
+        println!(
+            "Merged gate passed for {} discovered Cargo workspace(s).",
+            workspaces.len()
+        );
+        return Ok(());
+    }
+    Err(format!("Gate failed in: {}", failures.join(", ")))
+}
+
+pub(crate) fn merge_lcov_dir(shards_dir: &Path) -> BuildResult<String> {
+    let mut files = Vec::new();
+    collect_lcov_files(shards_dir, &mut files)?;
+    files.sort();
+    if files.is_empty() {
+        return Err(format!(
+            "coverage merge {}: expected at least one .lcov shard file",
+            shards_dir.display()
+        ));
+    }
+    let mut per_file: BTreeMap<String, BTreeMap<u64, u64>> = BTreeMap::new();
+    for path in &files {
+        let content = fs::read_to_string(path)
+            .map_err(|error| format!("read {}: {error}", path.display()))?;
+        parse_lcov_into(&content, &mut per_file)?;
+    }
+    let merged_files = per_file
+        .into_iter()
+        .map(|(filename, lines)| {
+            let count = lines.len() as u64;
+            let covered = lines.values().filter(|&&hits| hits > 0).count() as u64;
+            MergedFile {
+                filename,
+                summary: MergedSummary {
+                    lines: MergedLines { count, covered },
+                },
+            }
+        })
+        .collect();
+    let report = MergedReport {
+        data: vec![MergedUnit {
+            files: merged_files,
+        }],
+    };
+    serde_json::to_string_pretty(&report)
+        .map_err(|error| format!("serialize coverage JSON: {error}"))
+}
+
+fn collect_lcov_files(dir: &Path, out: &mut Vec<PathBuf>) -> BuildResult<()> {
+    let entries = fs::read_dir(dir).map_err(|error| format!("read {}: {error}", dir.display()))?;
+    for entry in entries {
+        let path = entry
+            .map_err(|error| format!("read {}: {error}", dir.display()))?
+            .path();
+        if path.is_dir() {
+            collect_lcov_files(&path, out)?;
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("lcov") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn parse_lcov_into(
+    content: &str,
+    per_file: &mut BTreeMap<String, BTreeMap<u64, u64>>,
+) -> BuildResult<()> {
+    let mut current: Option<String> = None;
+    for line in content.lines() {
+        if let Some(path) = line.strip_prefix("SF:") {
+            current = Some(path.to_owned());
+        } else if line == "end_of_record" {
+            current = None;
+        } else if let Some(rest) = line.strip_prefix("DA:") {
+            let Some(file) = current.as_deref() else {
+                continue;
+            };
+            let mut parts = rest.split(',');
+            let line_no: u64 = parts
+                .next()
+                .ok_or_else(|| format!("lcov DA line {line:?}: missing line number"))?
+                .parse()
+                .map_err(|error| format!("lcov DA line {line:?}: {error}"))?;
+            let hits: u64 = parts
+                .next()
+                .ok_or_else(|| format!("lcov DA line {line:?}: missing hit count"))?
+                .parse()
+                .map_err(|error| format!("lcov DA line {line:?}: {error}"))?;
+            let entry = per_file
+                .entry(file.to_owned())
+                .or_default()
+                .entry(line_no)
+                .or_insert(0);
+            *entry = entry.saturating_add(hits);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merges_disjoint_and_overlapping_lcov_shards() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("shard-1.lcov"),
+            "SF:/repo/crates/demo/src/lib.rs\nDA:1,3\nDA:2,0\nDA:3,0\nend_of_record\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("shard-2.lcov"),
+            "SF:/repo/crates/demo/src/lib.rs\nDA:1,2\nDA:2,1\nDA:3,0\nend_of_record\n",
+        )
+        .unwrap();
+        let json = merge_lcov_dir(dir.path()).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let summary = &value["data"][0]["files"][0]["summary"]["lines"];
+        assert_eq!(summary["count"], 3);
+        assert_eq!(summary["covered"], 2);
+    }
+
+    #[test]
+    fn rejects_empty_shards_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let error = merge_lcov_dir(dir.path()).unwrap_err();
+        assert!(error.contains("expected at least one .lcov shard file"));
+    }
+}
