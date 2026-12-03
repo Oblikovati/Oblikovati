@@ -6,7 +6,7 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT},
-    System::Threading::{CreateEventW, INFINITE, SetEvent},
+    System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject},
     UI::WindowsAndMessaging::{MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, QS_ALLINPUT},
 };
 
@@ -62,7 +62,7 @@ impl ViewportWake {
                 native_events: false,
             }),
             s if s == WAIT_OBJECT_0 + 1 => Ok(ViewportReady {
-                worker_wake: false,
+                worker_wake: unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0,
                 native_events: true,
             }),
             WAIT_TIMEOUT => Ok(ViewportReady::default()),
