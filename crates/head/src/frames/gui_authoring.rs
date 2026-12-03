@@ -15,6 +15,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.move_selection_kind_from_gui(*from, *to)
         }
         GuiShellAction::ResetSelectionFilter => owner.reset_selection_filter_from_gui(),
+        GuiShellAction::AdvancedSurfacing(action) => {
+            owner.advanced_surfacing_action_from_gui(*action)
+        }
         GuiShellAction::OpenSelectionFilter | GuiShellAction::OpenHistoryBrowser => Ok(false),
         GuiShellAction::JumpHistoryTo { document, position } => {
             owner.jump_history_from_gui(*document, *position)

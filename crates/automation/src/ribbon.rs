@@ -8,6 +8,7 @@ use oblikovati_api::{
     wire::{ListRibbonResult, RibbonControlInfo, RibbonPanelInfo, RibbonTabInfo},
 };
 
+mod ribbon_advanced_surfacing;
 mod ribbon_presentation;
 
 /// Build the document ribbon from its selected key; example: `list(PART_RIBBON)`.
@@ -257,6 +258,7 @@ fn part_tabs() -> Vec<RibbonTabInfo> {
                 unavailable_compact_panel("Mesh", &["Import Mesh", "Repair", "Convert"]),
             ],
         ),
+        ribbon_advanced_surfacing::tab(),
         tab(
             "Manage",
             vec![panel("Parameters", vec![text("File.Save", "Save")])],

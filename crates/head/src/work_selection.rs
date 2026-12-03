@@ -45,6 +45,15 @@ macro_rules! selection_work_methods {
         fn reset_selection_filter_from_gui(&mut self) -> Result<bool, String> {
             Err("selection filter reset: expected a desktop selection owner".into())
         }
+        /// Apply an Advanced Surfacing P0 action; example: `work.advanced_surfacing_action_from_gui(action)?`.
+        fn advanced_surfacing_action_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAdvancedSurfacingAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "advanced surfacing action {action:?}: expected a desktop selection owner"
+            ))
+        }
         /// The chosen row's outline, in model space; example: to draw it over the view.
         fn selected_browser_outline(&mut self) -> Vec<[[f64; 3]; 2]> {
             Vec::new()

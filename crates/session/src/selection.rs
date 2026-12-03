@@ -6,12 +6,14 @@ mod click;
 mod filter;
 mod set;
 mod sketch;
+mod surface_filter;
 pub use ambient::{AmbientSelectionFilter, SelectionPriority};
 pub use browser::{BrowserBodyPick, BrowserSketchPick};
 pub use click::SelectionClickMode;
 pub use filter::SelectionFilter;
 pub use set::{Selectable, SelectionSet};
 pub use sketch::{SketchPick, SketchPickTarget};
+pub use surface_filter::{SURFACING_PICK_KINDS, SurfacePickFilter};
 
 /// Internal desktop categories, not the public API's wire entity kinds.
 #[derive(
@@ -41,4 +43,10 @@ pub enum SelectionKind {
     MeshFace,
     SketchDimension,
     SketchConstraint,
+    Curve,
+    Surface,
+    ControlVertex,
+    Hull,
+    TrimEdge,
+    Construction,
 }

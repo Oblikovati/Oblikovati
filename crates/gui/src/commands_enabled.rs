@@ -408,6 +408,7 @@ impl GuiShellAction {
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
+            Self::AdvancedSurfacing(action) => action.enabled(state),
             Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
                 sketch_enabled::format_available(state)
             }

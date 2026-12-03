@@ -242,6 +242,16 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::FreeformTools => {
             freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::AdvancedSurfacing(panel) => {
+            crate::ribbon_advanced_surfacing::draw_panel_content(
+                ui,
+                panel,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
+        }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);
         }

@@ -32,6 +32,12 @@ macro_rules! forward_owner_view_work {
         fn reset_selection_filter_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.reset_selection_filter_from_gui()
         }
+        fn advanced_surfacing_action_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAdvancedSurfacingAction,
+        ) -> Result<bool, String> {
+            self.$owner.advanced_surfacing_action_from_gui(action)
+        }
         fn jump_history_from_gui(&mut self, document: u64, position: i64) -> Result<bool, String> {
             self.$owner.jump_history_from_gui(document, position)
         }

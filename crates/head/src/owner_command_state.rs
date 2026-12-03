@@ -485,6 +485,7 @@ impl_desktop_owner! {
             sketch_doctor: self.gui_sketch_doctor_state(),
             sketch_acad_import: self.gui_sketch_acad_import_state(),
             rules: self.rules.snapshot(Some(document)),
+            advanced_surfacing: self.gui_advanced_surfacing_state(),
         })
     }
 }
