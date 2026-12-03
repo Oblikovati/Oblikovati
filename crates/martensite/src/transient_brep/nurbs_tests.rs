@@ -271,3 +271,130 @@ fn invalid_weights_report_validation_issue() {
     assert_eq!(res.handle, 0);
     assert!(res.issues.is_some());
 }
+
+#[test]
+fn adjacent_untrimmed_nurbs_patches_in_one_shell_stitch_shared_edge() {
+    let patch_a = bicubic_crown_surface();
+    let mut patch_b = bicubic_crown_surface();
+    for p in &mut patch_b.poles {
+        p.x += 10.0;
+    }
+    let def = BrepBodyModel {
+        faces: vec![
+            BrepFaceModel {
+                surface: BrepSurfaceModel {
+                    kind: "bspline".into(),
+                    bspline: Some(patch_a),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            BrepFaceModel {
+                surface: BrepSurfaceModel {
+                    kind: "bspline".into(),
+                    bspline: Some(patch_b),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        lumps: vec![BrepLumpModel {
+            shells: vec![BrepShellModel { faces: vec![0, 1] }],
+            wires: vec![],
+        }],
+        ..Default::default()
+    };
+    let mut reg = TransientBrepRegistry::new();
+    let res = reg.create_from_model_definition(&def).expect("stitched");
+    assert!(res.issues.is_none());
+    assert!(res.handle > 0);
+    assert_eq!(res.stats.faces, 2, "expected 2 faces: {:?}", res.stats);
+    assert_eq!(
+        res.stats.shells, 1,
+        "expected 1 stitched shell: {:?}",
+        res.stats
+    );
+    assert_eq!(
+        res.stats.edges, 7,
+        "expected 7 unique edges (1 shared boundary): {:?}",
+        res.stats
+    );
+    assert_eq!(
+        res.stats.vertices, 6,
+        "expected 6 unique vertices: {:?}",
+        res.stats
+    );
+}
+
+#[test]
+fn open_curves_on_surface_build_as_exact_free_wires_and_validate() {
+    let cos_diag = BsplineCurve2dModel {
+        degree: 2,
+        poles: vec![p2(0.1, 0.2), p2(0.5, 0.6), p2(0.9, 0.8)],
+        weights: None,
+        knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+        periodic: false,
+    };
+    let cos_cross = BsplineCurve2dModel {
+        degree: 1,
+        poles: vec![p2(0.2, 0.8), p2(0.8, 0.2)],
+        weights: None,
+        knots: vec![0.0, 0.0, 1.0, 1.0],
+        periodic: false,
+    };
+    let def = BrepBodyModel {
+        faces: vec![BrepFaceModel {
+            surface: BrepSurfaceModel {
+                kind: "bspline".into(),
+                bspline: Some(bicubic_crown_surface()),
+                ..Default::default()
+            },
+            curves_on_surface: vec![cos_diag.clone(), cos_cross],
+            ..Default::default()
+        }],
+        lumps: vec![BrepLumpModel {
+            shells: vec![BrepShellModel { faces: vec![0] }],
+            wires: vec![],
+        }],
+        ..Default::default()
+    };
+    let mut reg = TransientBrepRegistry::new();
+    let res = reg.create_from_model_definition(&def).expect("cos body");
+    assert!(res.issues.is_none());
+    assert!(res.handle > 0);
+    assert_eq!(res.stats.faces, 1);
+    assert_eq!(
+        res.stats.wires, 2,
+        "expected 2 free COS wires: {:?}",
+        res.stats
+    );
+    assert_eq!(
+        res.stats.edges, 6,
+        "expected 4 natural boundary + 2 COS edges: {:?}",
+        res.stats
+    );
+
+    // Reject curvesOnSurface on non-bspline (analytic plane) face.
+    let bad_plane = BrepBodyModel {
+        faces: vec![BrepFaceModel {
+            surface: BrepSurfaceModel {
+                kind: "plane".into(),
+                origin: Some(vec![0.0, 0.0, 0.0]),
+                normal: Some(vec![0.0, 0.0, 1.0]),
+                ..Default::default()
+            },
+            curves_on_surface: vec![cos_diag],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let res_bad = reg
+        .create_from_model_definition(&bad_plane)
+        .expect("validate plane cos");
+    assert_eq!(res_bad.handle, 0);
+    let issues = res_bad.issues.expect("expected validation issue");
+    assert!(
+        issues.iter().any(|i| i.path == "faces[0].curvesOnSurface"),
+        "expected curvesOnSurface issue: {issues:?}"
+    );
+}

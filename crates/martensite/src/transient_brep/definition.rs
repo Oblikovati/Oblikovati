@@ -77,9 +77,9 @@ pub(crate) fn build_model_definition_shape(
     }
     let verts = build_vertices(def)?;
     let edges = build_edges(def, &verts)?;
-    let (faces, face_keys) = build_faces(def, &edges)?;
+    let (faces, face_keys, cos_edges) = build_faces(def, &edges)?;
     let has_faces = !faces.is_empty();
-    let shape = assemble_lumps(def, &edges, &faces)?;
+    let shape = assemble_lumps(def, &edges, &faces, &cos_edges)?;
     Ok((shape, face_keys, has_faces))
 }
 
@@ -151,12 +151,18 @@ fn build_single_edge(e: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String
     }
 }
 
-fn build_faces(def: &BrepBodyModel, edges: &[Edge]) -> Result<(Vec<Face>, Vec<String>), String> {
+fn build_faces(
+    def: &BrepBodyModel,
+    edges: &[Edge],
+) -> Result<(Vec<Face>, Vec<String>, Vec<Edge>), String> {
     let mut faces = Vec::new();
     let mut keys = Vec::new();
+    let mut cos_edges = Vec::new();
     for (idx, f) in def.faces.iter().enumerate() {
         let mut face = if f.surface.kind == "bspline" {
-            build_bspline_face(idx, f, edges)?
+            let (face, face_cos) = build_bspline_face(idx, f, edges)?;
+            cos_edges.extend(face_cos);
+            face
         } else {
             build_analytic_face(idx, f, edges)?
         };
@@ -178,10 +184,14 @@ fn build_faces(def: &BrepBodyModel, edges: &[Edge]) -> Result<(Vec<Face>, Vec<St
         };
         keys.push(key);
     }
-    Ok((faces, keys))
+    Ok((faces, keys, cos_edges))
 }
 
-fn build_bspline_face(idx: usize, f: &BrepFaceModel, edges: &[Edge]) -> Result<Face, String> {
+fn build_bspline_face(
+    idx: usize,
+    f: &BrepFaceModel,
+    edges: &[Edge],
+) -> Result<(Face, Vec<Edge>), String> {
     let bspline = f
         .surface
         .bspline
@@ -200,9 +210,16 @@ fn build_bspline_face(idx: usize, f: &BrepFaceModel, edges: &[Edge]) -> Result<F
             .add(&inner)
             .map_err(|cause| format!("definition face[{idx}] inner loop: {cause}"))?;
     }
-    maker
+    let face = maker
         .face()
-        .map_err(|cause| format!("definition face[{idx}]: {cause}"))
+        .map_err(|cause| format!("definition face[{idx}]: {cause}"))?;
+    let mut cos_edges = Vec::with_capacity(f.curves_on_surface.len());
+    for (ci, cos) in f.curves_on_surface.iter().enumerate() {
+        let edge = build_pcurve_edge(cos, &surface)
+            .map_err(|cause| format!("definition face[{idx}] curvesOnSurface[{ci}]: {cause}"))?;
+        cos_edges.push(edge);
+    }
+    Ok((face, cos_edges))
 }
 
 fn build_analytic_face(idx: usize, f: &BrepFaceModel, edges: &[Edge]) -> Result<Face, String> {
@@ -294,18 +311,31 @@ fn make_face_on_surface(f: &BrepFaceModel, outer: &Wire) -> Result<BRepBuilderAP
     }
 }
 
-fn assemble_lumps(def: &BrepBodyModel, edges: &[Edge], faces: &[Face]) -> Result<Shape, String> {
+fn assemble_lumps(
+    def: &BrepBodyModel,
+    edges: &[Edge],
+    faces: &[Face],
+    cos_edges: &[Edge],
+) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);
     if def.lumps.is_empty() {
         if !faces.is_empty() {
             let sewn = sew_faces(faces)?;
-            return if def.solid {
-                promote_solid_or_keep(sewn)
+            let base = if def.solid {
+                promote_solid_or_keep(sewn)?
             } else {
-                Ok(sewn)
+                sewn
             };
+            if cos_edges.is_empty() {
+                return Ok(base);
+            }
+            builder
+                .add(&mut compound, &base)
+                .map_err(|cause| cause.to_string())?;
+            add_cos_wires(&builder, &mut compound, cos_edges)?;
+            return Ok(Shape::from(compound));
         }
         let mut maker = BRepBuilderAPIMakeWire::new();
         for edge in edges {
@@ -351,7 +381,28 @@ fn assemble_lumps(def: &BrepBodyModel, edges: &[Edge], faces: &[Face]) -> Result
                 .map_err(|cause| cause.to_string())?;
         }
     }
+    add_cos_wires(&builder, &mut compound, cos_edges)?;
     Ok(Shape::from(compound))
+}
+
+fn add_cos_wires(
+    builder: &BRepBuilder,
+    compound: &mut Compound,
+    cos_edges: &[Edge],
+) -> Result<(), String> {
+    for (ci, edge) in cos_edges.iter().enumerate() {
+        let mut maker = BRepBuilderAPIMakeWire::new();
+        maker
+            .add_edge(edge)
+            .map_err(|cause| format!("definition curvesOnSurface[{ci}] wire edge: {cause}"))?;
+        let wire = maker
+            .wire()
+            .map_err(|cause| format!("definition curvesOnSurface[{ci}] wire: {cause}"))?;
+        builder
+            .add(compound, &Shape::from(wire))
+            .map_err(|cause| cause.to_string())?;
+    }
+    Ok(())
 }
 
 fn sew_faces(faces: &[Face]) -> Result<Shape, String> {
