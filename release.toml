@@ -15,8 +15,8 @@ revision = "609c679a880b991b165c2fbc6e2cc020d511cdd4"
 
 [kernel]
 repository = "Oblikovati/Martensite"
-version = "0.18.0"
-revision = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0"
+version = "0.18.1"
+revision = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2"
 
 [linuxdeploy]
 url = ""

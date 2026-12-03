@@ -84,7 +84,7 @@ fn a_changed_or_local_sdk_cannot_execute_its_installer() {
 fn a_changed_renderer_pin_is_rejected_before_fetching_the_installer() {
     let fixture = NativeRuntimeFixture::new();
     let lock = include_str!("../../../Cargo.lock")
-        .replace("86693ce75c56e8d3f87cb76be30e0bbce2a637d0", &"0".repeat(40));
+        .replace("1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", &"0".repeat(40));
     fixture.files.put("Cargo.lock", &lock);
     let runner = fixture.runner();
     let error = prepare(

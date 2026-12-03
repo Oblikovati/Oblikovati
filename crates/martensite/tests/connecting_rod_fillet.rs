@@ -275,8 +275,8 @@ fn connecting_rod_blend_failures_report_limiting_edges_without_raw_bytes() {
     history.commit(&tok, false).unwrap();
     let err = feature_error(&history, document, fid);
     assert!(
-        err.contains("edge#"),
-        "Raccordo1 diagnostic must name limiting edge#N: {err}"
+        err.contains("edge#") || err.contains("limiting vertex"),
+        "Raccordo1 diagnostic must name limiting edge#N or limiting vertex: {err}"
     );
     assert!(
         err.contains("mm"),

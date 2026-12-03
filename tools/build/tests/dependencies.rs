@@ -44,7 +44,7 @@ fn previous_martensite_release_is_refused_for_renderer_and_sketch_packages() {
         };
         let cause = verify_renderer_package(&package).unwrap_err();
         assert!(cause.contains(name));
-        assert!(cause.contains("86693ce75c56e8d3f87cb76be30e0bbce2a637d0"));
+        assert!(cause.contains("1c5f3191c9fd0d1b8a366a6b0613966413e9dba2"));
     }
 }
 
@@ -55,8 +55,8 @@ fn application_lock_consumes_the_pinned_kernel_modeling_release() {
     tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
     let pin = crate::release_config::load(tree.root()).unwrap().kernel;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
-    assert_eq!(pin.version, "0.18.0");
-    assert_eq!(pin.revision, "86693ce75c56e8d3f87cb76be30e0bbce2a637d0");
+    assert_eq!(pin.version, "0.18.1");
+    assert_eq!(pin.revision, "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2");
     for name in [
         "martensite-tkprim",
         "martensite-tkbrep",
