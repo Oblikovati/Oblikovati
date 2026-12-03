@@ -2,17 +2,25 @@
 //! The offset-plane command starts from the native 3D Model ribbon.
 use super::ApplicationWorld;
 
+pub(super) fn click_plane(world: &mut ApplicationWorld) {
+    if !world.frame.runs.iter().any(|run| run.text == "Plane") {
+        world.click_text("Work Features");
+        world.pump(Vec::new());
+    }
+    world.click_text("Plane");
+}
+
 #[test]
 fn plane_command_requests_a_base_before_creating_a_work_plane() {
     let mut world = ApplicationWorld::new();
     world.add_part();
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.expect_text("Offset Plane");
     world.expect_text("Select Plane");
     assert!(!world.run_is_enabled("OK"));
     world.click_text("Cancel");
     assert!(world.state().browser.unwrap().features.is_empty());
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.key(oblikovati_viewport::ViewportPhysicalKey::Escape, false);
     world.pump(Vec::new());
     world.expect_no_text("Offset Plane");
@@ -25,7 +33,7 @@ fn offset_plane_from_xz_is_created_and_supports_history() {
     use oblikovati_viewport::ViewportPhysicalKey;
     let mut world = ApplicationWorld::new();
     world.add_part();
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.click_text("XZ Plane");
     world.expect_text("1 Plane");
     world.click_text("10 mm");
@@ -48,7 +56,7 @@ fn offset_plane_from_xz_is_created_and_supports_history() {
         .as_ref()
         .expect("expected evaluated plane origin");
     assert!(
-        (origin[1].abs() - 5.0).abs() < 1e-9,
+        (origin[1].abs() - 50.0).abs() < 1e-9,
         "expected 50 mm offset, got {origin:?}"
     );
     world.key(ViewportPhysicalKey::Z, true);
@@ -108,7 +116,7 @@ fn offset_plane_from_xz_is_created_and_supports_history() {
         .iter()
         .find(|plane| plane.name == "Work Plane1")
         .expect("expected reopened plane");
-    assert!((plane.origin.as_ref().unwrap()[1].abs() - 5.0).abs() < 1e-9);
+    assert!((plane.origin.as_ref().unwrap()[1].abs() - 50.0).abs() < 1e-9);
     world.close();
 }
 
@@ -117,7 +125,7 @@ fn rejected_zero_offset_keeps_the_draft_and_creates_no_plane() {
     use oblikovati_viewport::ViewportPhysicalKey;
     let mut world = ApplicationWorld::new();
     world.add_part();
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.click_text("XZ Plane");
     world.click_text("10 mm");
     world.key(ViewportPhysicalKey::A, true);
@@ -181,7 +189,7 @@ fn selected_solid_face_can_be_the_offset_plane_base() {
     world.click(point);
     world.pump(Vec::new());
     assert!(world.state().model_face_chosen);
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.expect_text("1 Plane");
     world.click_text("OK");
     world.pump(Vec::new());
@@ -204,12 +212,12 @@ fn existing_work_plane_can_be_the_offset_plane_base() {
     use oblikovati_api::client::Client;
     let mut world = ApplicationWorld::new();
     world.add_part();
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.click_text("XZ Plane");
     world.click_text("OK");
     world.pump(Vec::new());
     world.click_text("Work Plane1");
-    world.click_text("Plane");
+    click_plane(&mut world);
     world.expect_text("1 Plane");
     world.click_text("OK");
     world.pump(Vec::new());
