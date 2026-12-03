@@ -137,3 +137,69 @@ fn assert_current_green_gui(recorder: &RecordingDevice) {
             .all(|vertex| vertex.color == [0., 1., 0., 1.])
     );
 }
+
+#[test]
+fn lazy_present_frame_and_capture_checked_preserve_generations_and_reject_stale_frames() {
+    let (mut view, compiler, recorder) = checked_fixture();
+    assert!(view.present_frame().unwrap());
+    let completed = view.completed_generations().unwrap();
+    let ViewportPresentation::Completed(capture) = view.capture_checked().unwrap() else {
+        panic!("expected a completed lazy capture");
+    };
+    assert_eq!(capture.extent, [64, 48]);
+    assert_eq!(
+        [
+            capture.scene_generation,
+            capture.camera_generation,
+            capture.surface_generation,
+            capture.overlay_generation
+        ],
+        completed
+    );
+    assert_eq!(recorder.state.lock().unwrap().frames.len(), 1);
+    view.submit(&scene()).unwrap();
+    assert_eq!(view.completed_generations(), None);
+    assert!(view.capture().is_err());
+    assert!(view.capture_checked().is_err());
+    assert!(view.present_frame().unwrap());
+    view.set_camera(ViewportCamera::default()).unwrap();
+    assert!(view.capture_checked().is_err());
+    assert!(view.present_frame().unwrap());
+    view.submit_gui_frame(&compiler, &frame([64, 48], [128; 4], [0., 0., 64., 48.]))
+        .unwrap();
+    assert!(view.capture_checked().is_err());
+}
+
+#[test]
+fn lazy_capture_checked_handles_resize_between_draw_and_capture() {
+    let (mut view, compiler, recorder) = checked_fixture();
+    assert!(view.present_frame().unwrap());
+    let Some(ViewTarget::Offscreen(window)) = &view.target else {
+        panic!("expected offscreen target");
+    };
+    window.set_size(80, 60);
+    assert_eq!(
+        view.capture_checked().unwrap(),
+        ViewportPresentation::SurfaceChanged([80, 60])
+    );
+    assert_eq!(view.completed_generations(), None);
+    assert!(view.capture().is_err());
+    assert_gui_surface_replacement(&mut view, &compiler, &recorder, 1);
+}
+
+#[test]
+fn lazy_present_and_capture_faults_clear_completed_and_never_hide_errors() {
+    let (mut view, _, recorder) = checked_fixture();
+    recorder.state.lock().unwrap().fail = true;
+    let error = view.present_frame().unwrap_err();
+    assert!(error.contains("recorded device fault"), "{error}");
+    assert_eq!(view.completed_generations(), None);
+    assert!(view.capture_checked().is_err());
+    recorder.state.lock().unwrap().fail = false;
+    recorder.state.lock().unwrap().reported_extent = Some([32, 24]);
+    assert!(view.present_frame().unwrap());
+    let error = view.capture_checked().unwrap_err();
+    assert!(error.contains("expected extent"), "{error}");
+    assert_eq!(view.completed_generations(), None);
+    assert!(view.capture().is_err());
+}

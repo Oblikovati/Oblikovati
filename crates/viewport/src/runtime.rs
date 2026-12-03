@@ -306,7 +306,9 @@ impl Viewport {
         Ok(self.draw_current_surface()? && self.observe_draw_extent()?.is_none())
     }
     fn capture_completed_surface(&mut self) -> Result<ViewportPresentation, String> {
-        let result = self.live()?.renderer.capture();
+        self.completed = None;
+        // #4032 / Martensite #501: viewport captures only consume RGBA, so skip depth readback.
+        let result = self.live()?.renderer.capture_color();
         let Some(frame) = self.checked_gui_result(result, "capture")? else {
             return Ok(ViewportPresentation::SurfaceChanged(self.extent));
         };
@@ -342,7 +344,7 @@ impl Viewport {
         let preview = self.live()?.preview_source();
         self.set_sketch_preview(preview.as_ref())?;
         self.refresh_sketch_display()?;
-        let result = self.live()?.renderer.try_redraw();
+        let result = self.live()?.renderer.try_present();
         self.checked_gui_result(result, "redraw")
             .map(|draw| draw.is_some())
     }
@@ -359,7 +361,7 @@ impl Viewport {
         let frame = self
             .live()?
             .renderer
-            .capture()
+            .capture_color()
             .map_err(|error| format!("viewport {} capture: {error}", self.id))?;
         self.require_frame_extent([frame.width, frame.height])?;
         Ok(self.capture_from(frame))

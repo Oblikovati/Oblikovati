@@ -44,6 +44,21 @@ impl NativeGui {
 
 #[cfg(target_os = "linux")]
 impl NativeGui {
+    pub(in crate::native) fn needs_immediate_preview_capture(
+        &self,
+        completed: Option<[u64; 4]>,
+    ) -> bool {
+        self.engine.needs_immediate_preview_capture(completed)
+    }
+    pub(in crate::native) fn note_presented_without_preview(
+        &mut self,
+        completed: Option<[u64; 4]>,
+    ) {
+        self.engine.note_presented_without_preview(completed);
+    }
+    pub(in crate::native) fn front_preview_changes(&self, commands: &GuiCommandState) -> bool {
+        self.engine.front_preview_changes(commands)
+    }
     pub(in crate::native) fn note_window_preview_pixels(
         &mut self,
         extent: [u32; 2],
@@ -96,6 +111,8 @@ impl NativeHeadWindow {
         self.publish_status_telemetry(event, extent, commands);
         let backing_scale = desktop_gui_scale(self.view.backing_scale(), commands.ui_scale);
         self.ensure_native_gui()?;
+        #[cfg(target_os = "linux")]
+        self.capture_pending_preview_if_needed(event, commands)?;
         let elapsed = self.gui_epoch.elapsed();
         let last_frame = self.gui.as_ref().and_then(|gui| gui.last_frame);
         let now = monotonic_gui_now(
@@ -151,6 +168,54 @@ impl NativeHeadWindow {
             .min();
         Ok(update)
     }
+
+    #[cfg(target_os = "linux")]
+    fn capture_pending_preview_if_needed(
+        &mut self,
+        event: Option<&ViewportEvent>,
+        commands: &GuiCommandState,
+    ) -> Result<(), String> {
+        let Some(completed) = self.view.completed_generations() else {
+            return Ok(());
+        };
+        let Some(gui) = self.gui.as_mut() else {
+            return Ok(());
+        };
+        if !gui.needs_frame_pixels(Some(completed)) {
+            return Ok(());
+        }
+        if !gui.front_preview_changes(commands) && !event_requires_preview_flush(event) {
+            return Ok(());
+        }
+        let sampled = self
+            .view
+            .capture_preview_pixels(|extent, generations, pixels| {
+                gui.note_window_preview_pixels(extent, generations, pixels);
+            })?;
+        if !sampled {
+            gui.require_publication();
+        }
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn event_requires_preview_flush(event: Option<&ViewportEvent>) -> bool {
+    use oblikovati_viewport::{ViewportInput, ViewportKey};
+    matches!(
+        event,
+        Some(
+            ViewportEvent::CloseRequested
+                | ViewportEvent::Input(
+                    ViewportInput::Button { pressed: true, .. }
+                        | ViewportInput::Key {
+                            key: ViewportKey::Save,
+                            pressed: true,
+                        }
+                        | ViewportInput::PhysicalKey { pressed: true, .. }
+                )
+        )
+    )
 }
 
 pub(super) fn desktop_gui_scale(
