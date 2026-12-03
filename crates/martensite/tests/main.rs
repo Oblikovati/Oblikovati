@@ -44,6 +44,7 @@ mod sketch_display;
 mod sketch_driven_pattern_replay;
 mod sketch_prism;
 mod sketch_projection;
+mod surfacing_cv_transforms_symmetry;
 mod sweep_helical_spring;
 mod symmetric_taper_extrude;
 mod taper_apex_extrude;
