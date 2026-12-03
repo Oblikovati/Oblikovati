@@ -99,6 +99,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetSelectionEnabled { .. }
         | GuiShellAction::MoveSelectionKind { .. }
         | GuiShellAction::ResetSelectionFilter
+        | GuiShellAction::AdvancedSurfacing(_)
         | GuiShellAction::ActivateDocument(_)
         | GuiShellAction::OpenDocument(_)
         | GuiShellAction::LoadFullDocument(_)

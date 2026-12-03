@@ -156,3 +156,83 @@ fn gui_filter_action_reaches_the_document_owner() {
             .enabled
     );
 }
+
+#[test]
+fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner() {
+    use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacePickFilter};
+    use oblikovati_session::selection::{SelectionKind, SurfacePickFilter};
+
+    let observations = DesktopObservations::default();
+    let workspace = FileWorkspace::new(observations.clone(), MemoryDocumentFiles::default());
+    let mut owner = DesktopOwner::new(
+        workspace,
+        OwnerThreadGuids::default(),
+        observations,
+        "test".into(),
+        TestWake,
+        DesktopDispatchOptions::default(),
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetPickFilter(
+                GuiSurfacePickFilter::Cv
+            ))
+            .is_err()
+    );
+
+    owner.create_part_document().unwrap();
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(
+                true
+            ))
+            .unwrap()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetPickFilter(
+                GuiSurfacePickFilter::Cv
+            ))
+            .unwrap()
+    );
+    assert_eq!(owner.surface_pick_filter(), &SurfacePickFilter::Cv);
+    assert!(
+        owner
+            .surface_pick_filter()
+            .accepts(SelectionKind::ControlVertex)
+    );
+    assert!(!owner.surface_pick_filter().accepts(SelectionKind::Hull));
+
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateConstructionPlane)
+            .unwrap()
+    );
+    let state = owner.gui_command_state().unwrap();
+    assert!(state.advanced_surfacing.workspace_enabled);
+    assert_eq!(
+        state.advanced_surfacing.pick_filter,
+        GuiSurfacePickFilter::Cv
+    );
+    assert_eq!(
+        state
+            .advanced_surfacing
+            .active_construction_plane
+            .as_deref(),
+        Some("cplane#1")
+    );
+
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleConstructionPlane)
+            .unwrap()
+    );
+    assert_eq!(
+        owner
+            .gui_command_state()
+            .unwrap()
+            .advanced_surfacing
+            .active_construction_plane,
+        None
+    );
+}

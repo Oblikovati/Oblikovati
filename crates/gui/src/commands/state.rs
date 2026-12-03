@@ -493,7 +493,7 @@ pub struct GuiCommandState {
     pub sketch_doctor: crate::GuiSketchDoctorState,
     pub sketch_acad_import: crate::GuiSketchAcadImportState,
     pub rules: crate::GuiRuleState,
+    pub advanced_surfacing: crate::GuiAdvancedSurfacingState,
 }
-
 #[path = "state_methods.rs"]
 mod methods;

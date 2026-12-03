@@ -66,6 +66,7 @@ pub(crate) enum RibbonTab {
     Sketch3D,
     Inspect,
     Freeform,
+    AdvancedSurfaces,
     Repair,
     Analysis,
     Tools,
@@ -86,6 +87,7 @@ impl RibbonTab {
             Self::Sketch3D => "3D Sketch",
             Self::Inspect => "Inspect",
             Self::Freeform => "Freeform",
+            Self::AdvancedSurfaces => "Advanced Surfaces",
             Self::Repair => "Repair",
             Self::Analysis => "Analysis",
             Self::Tools => "Tools",
@@ -197,7 +199,8 @@ impl DocumentRibbon {
         let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
         let sheet_metal = active_sheet_metal(state);
         let repair = state.repair_environment.is_some();
-        let tabs = document_tabs(
+        let surfacing = state.advanced_surfacing.workspace_enabled;
+        let mut tabs = document_tabs(
             &key,
             sketch,
             sketch3d,
@@ -206,6 +209,14 @@ impl DocumentRibbon {
             sheet_metal,
             repair,
         );
+        if surfacing && key == PART_RIBBON {
+            let insert_at = tabs
+                .iter()
+                .position(|tab| *tab == RibbonTab::Freeform)
+                .map(|idx| idx + 1)
+                .unwrap_or(1);
+            tabs.insert(insert_at, RibbonTab::AdvancedSurfaces);
+        }
         let identity = (
             key,
             sketch,

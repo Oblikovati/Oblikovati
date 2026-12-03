@@ -332,6 +332,14 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartSpline
             | crate::GuiSpatialSketchAction::StartInterpolationSpline,
         ) => IconGlyph::SplineInterpolation,
+        GuiShellAction::AdvancedSurfacing(action) => match action {
+            crate::GuiAdvancedSurfacingAction::SetPickFilter(_)
+            | crate::GuiAdvancedSurfacingAction::ClearSelection => IconGlyph::Select,
+            crate::GuiAdvancedSurfacingAction::CreateConstructionPlane
+            | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane => IconGlyph::WorkPlane,
+            crate::GuiAdvancedSurfacingAction::SetWorkspaceEnabled(_)
+            | crate::GuiAdvancedSurfacingAction::CenterPivot => IconGlyph::RuledSurface,
+        },
         _ => return None,
     })
 }

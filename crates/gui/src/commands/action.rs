@@ -495,4 +495,5 @@ pub enum GuiShellAction {
     SketchDoctor(crate::GuiSketchDoctorAction),
     SketchAcadImport(crate::GuiSketchAcadImportAction),
     Rule(crate::GuiRuleAction),
+    AdvancedSurfacing(crate::GuiAdvancedSurfacingAction),
 }

@@ -292,6 +292,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         | RibbonPanel::AnalysisGenerate
         | RibbonPanel::AnalysisResult => IconGlyph::ShapeGenerator,
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
+        RibbonPanel::AdvancedSurfacing(panel) => panel.collapsed_icon(),
         RibbonPanel::FreeformEdit => IconGlyph::FreeformEditForm,
         RibbonPanel::FreeformModify => IconGlyph::FreeformCreaseEdges,
         RibbonPanel::FreeformTools => IconGlyph::FreeformToggleSmooth,
