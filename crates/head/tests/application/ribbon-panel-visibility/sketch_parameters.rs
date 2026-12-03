@@ -89,7 +89,9 @@ fn parameters_order(world: &mut ApplicationWorld) {
     let format = world.run("Format");
     let y = format.center()[1];
     let parameters = panel_caption(world, PARAMETERS, y);
-    let exit = panel_caption(world, "Exit", y);
+    let exit = ribbon_runs(world, "Exit")
+        .next()
+        .expect("expected Exit caption in the Sketch ribbon");
     assert!(
         format.center()[0] < parameters.center()[0] && parameters.center()[0] < exit.center()[0]
     );

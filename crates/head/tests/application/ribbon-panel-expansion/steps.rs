@@ -308,6 +308,12 @@ fn modify_unpinned(world: &mut ApplicationWorld) {
 #[when("the user clicks the Simplification panel expansion arrow")]
 #[when("the user opens the Simplification additional command area")]
 fn open_simplification(world: &mut ApplicationWorld) {
+    if world.extent()[0] < 3200 {
+        world.app().window.native.view.resize([3200, 900]).unwrap();
+        for _ in 0..4 {
+            world.pump(Vec::new());
+        }
+    }
     click_expansion_arrow(world, "Simplification");
 }
 #[then("the Simplification additional command area opens")]

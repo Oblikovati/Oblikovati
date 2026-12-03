@@ -63,6 +63,12 @@ fn modify_positions_restored(world: &mut ApplicationWorld) {
 
 #[given("Primitives is hidden and Create and Modify are visible")]
 fn primitives_before_create_hidden(world: &mut ApplicationWorld) {
+    if world.extent()[0] < 1900 {
+        world.app().window.native.view.resize([1900, 900]).unwrap();
+        for _ in 0..4 {
+            world.pump(Vec::new());
+        }
+    }
     assert!(model_panel_run(world, "Primitives").is_none());
     create_before_modify(world);
 }

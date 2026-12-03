@@ -237,7 +237,11 @@ fn sheet_row_shown(world: &ApplicationWorld) -> bool {
 #[when("I select the expansion control beside the sheet branch again")]
 #[when("the user selects the expansion control beside the sheet branch again")]
 fn toggle_sheet_branch(world: &mut ApplicationWorld) {
-    world.press_disclosure("Sheet:1");
+    // Sheet rows use open_on_arrow(true) with a 4-space icon prefix before "Sheet:1".
+    let label = world.run("Sheet:1").clone();
+    let at = [label.minimum[0] as i32 - 26, label.center()[1] as i32];
+    world.click(at);
+    world.pump(Vec::new());
 }
 #[then("the sheet branch collapses and its child entries are hidden")]
 fn sheet_collapsed(world: &mut ApplicationWorld) {

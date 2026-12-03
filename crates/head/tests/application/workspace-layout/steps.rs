@@ -188,7 +188,6 @@ fn browser_hidden(world: &mut ApplicationWorld) {
 }
 #[then("the viewport extends into the space it occupied")]
 #[then("the drawing area extends into the space it occupied")]
-#[then("the sketch viewport extends into the freed space")]
 #[then("the viewport occupies the space previously used by the docked browser")]
 pub(super) fn left_space_free(world: &mut ApplicationWorld) {
     let extent = world.extent();
@@ -206,6 +205,50 @@ pub(super) fn left_space_free(world: &mut ApplicationWorld) {
         "viewport must extend into the former browser space"
     );
     world.expect_blank_region([40, 290], [area[1] as usize + 40, area[1] as usize + 160]);
+}
+
+#[then("the sketch viewport extends into the freed space")]
+fn sketch_left_space_free(world: &mut ApplicationWorld) {
+    let extent = world.extent();
+    let area = world
+        .app()
+        .window
+        .native
+        .gui
+        .as_ref()
+        .unwrap()
+        .document_area(extent)
+        .unwrap();
+    assert!(
+        area[0] < 20,
+        "sketch viewport must extend into the former browser space"
+    );
+    let capture = super::capture_framebuffer(&mut world.app().window.native);
+    let controls = super::diagnostics::window_occlusions();
+    let (x0, x1) = (40usize, 290usize);
+    let (y0, y1) = (area[1] as usize + 40, area[1] as usize + 160);
+    assert!(
+        controls.iter().all(|b| b[2] <= x0 as f32
+            || b[0] >= x1 as f32
+            || b[3] <= y0 as f32
+            || b[1] >= y1 as f32),
+        "expected no GUI window covering freed sketch region"
+    );
+    let width = capture.extent[0] as usize;
+    let row_mode = |row: usize| -> [u8; 4] {
+        let mut counts = std::collections::HashMap::new();
+        for col in x0..x1 {
+            let off = (row * width + col) * 4;
+            let px: [u8; 4] = capture.rgba[off..off + 4].try_into().unwrap();
+            *counts.entry(px).or_insert(0usize) += 1;
+        }
+        counts.into_iter().max_by_key(|(_, n)| *n).unwrap().0
+    };
+    let first = row_mode(y0);
+    assert!(
+        (y0 + 1..y1).any(|row| row_mode(row) != first),
+        "expected sketch viewport gradient in freed left region"
+    );
 }
 
 #[then("the Model Browser option is unchecked")]

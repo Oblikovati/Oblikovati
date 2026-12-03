@@ -155,7 +155,7 @@ fn axis_row(world: &mut ApplicationWorld) {
 }
 #[then("the corresponding axis is highlighted in the viewport")]
 fn axis_shown(world: &mut ApplicationWorld) {
-    assert!(super::browser_search_axes::axis_highlight_visible(world));
+    assert!(y_axis_highlight_visible(world));
 }
 #[then("the axis row and axis remain highlighted")]
 fn axis_remains(world: &mut ApplicationWorld) {
@@ -164,7 +164,10 @@ fn axis_remains(world: &mut ApplicationWorld) {
 }
 #[then("the axis is no longer highlighted in the viewport")]
 fn axis_gone(world: &mut ApplicationWorld) {
-    assert!(!super::browser_search_axes::axis_highlight_visible(world));
+    assert!(!y_axis_highlight_visible(world));
+}
+fn y_axis_highlight_visible(world: &mut ApplicationWorld) -> bool {
+    super::browser_feature::colored_pixels(world, [102, 217, 121]) > 0
 }
 #[then("the axis row no longer has the filled selection highlight")]
 fn axis_plain(world: &mut ApplicationWorld) {

@@ -134,9 +134,13 @@ fn select_sketch_category(world: &mut ApplicationWorld) {
 }
 #[then("the available list displays sketch commands including \"Circle (Center Point)\"")]
 fn sketch_category_commands(world: &mut ApplicationWorld) {
-    let content = world.window_text("Customize");
-    assert!(content.contains("Circle(CenterPoint)"));
-    assert!(!content.contains("3DAnnotations"));
+    assert!(!world.window_text("Customize").contains("3DAnnotations"));
+    list_steps::scroll_source_to(world, "Circle(CenterPoint)");
+    assert!(
+        world
+            .window_text("Customize")
+            .contains("Circle(CenterPoint)")
+    );
     scroll_source_to_line(world);
     assert!(world.window_text("Customize").contains("Line"));
 }
