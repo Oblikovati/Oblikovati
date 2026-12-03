@@ -30,6 +30,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchBlock(action) => owner.sketch_block_from_gui(action),
         GuiShellAction::SketchImage(action) => owner.sketch_image_from_gui(action.clone()),
         GuiShellAction::UpdatePart => owner.update_part_from_gui(),
+        GuiShellAction::Rule(action) => owner.rule_action_from_gui(action),
         GuiShellAction::SelectInferenceGeometry(entities) => {
             owner.select_inference_geometry_from_gui(entities.as_deref())
         }

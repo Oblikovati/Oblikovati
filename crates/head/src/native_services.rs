@@ -152,6 +152,12 @@ impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> HeadWork
     }
     crate::work_forwarding_core::forward_owner_core_work!(owner);
     crate::work_forwarding::forward_owner_view_work!(owner);
+    fn rule_action_from_gui(
+        &mut self,
+        action: &oblikovati_gui::GuiRuleAction,
+    ) -> Result<bool, String> {
+        self.owner.rule_action_from_gui(action)
+    }
     fn take_command_notice(&mut self) -> Option<crate::DesktopCommandNotice> {
         self.startup
             .as_mut()

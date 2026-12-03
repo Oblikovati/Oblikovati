@@ -15,6 +15,8 @@ pub(crate) mod document_dock_tabs;
 pub(crate) mod object_visibility;
 #[path = "panel_tabs.rs"]
 pub(crate) mod panel_tabs;
+#[path = "rule_panels.rs"]
+pub(crate) mod rule_panels;
 #[path = "status_bar.rs"]
 pub(crate) mod status_bar;
 /// The document tab row and the gap above it.
@@ -257,6 +259,7 @@ impl WorkspaceLayout {
                 .build(|| self.panels.log_area(ui));
             self.panels.set_open(panel_tabs::DockPanel::Log, open);
         }
+        rule_panels::draw_rule_panels(ui, &mut self.panels, state, focus, actions);
         if self.panels.favorites_visible() {
             let mut open = true;
             panel_tabs::FavoritesPanelWindow::tabbed_dockable_window(
@@ -280,8 +283,7 @@ impl WorkspaceLayout {
         ui: &Ui,
         area: WorkspaceArea,
     ) -> Option<crate::widget_abi::DockTabAction> {
-        let panels = &self.panels;
-        if panels.model_open || panels.log_open || panels.favorites_visible() {
+        if self.panels.any_open() {
             return None;
         }
         let _padding = crate::widget_abi::window_padding(ui, [3., 3.]);
@@ -453,7 +455,7 @@ impl WorkspaceLayout {
                 self.panels
                     .set_open(panel_tabs::DockPanel::Model, model_open);
             }
-            deferred_rule_panel_checkboxes(ui);
+            rule_panels::draw_rule_panel_checkboxes(ui, &mut self.panels);
             let mut log_open = self.panels.log_open;
             if ui.checkbox("Log Panel", &mut log_open) {
                 self.panels.set_open(panel_tabs::DockPanel::Log, log_open);
@@ -474,15 +476,6 @@ impl WorkspaceLayout {
             ] {
                 ui.checkbox(label, flag);
             }
-        }
-    }
-}
-fn deferred_rule_panel_checkboxes(ui: &Ui) {
-    let _disabled = ui.begin_disabled(true);
-    for label in ["Rule Log", "Rule Automation"] {
-        ui.checkbox(label, &mut false);
-        if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text("Rule panels are unavailable in this build.");
         }
     }
 }

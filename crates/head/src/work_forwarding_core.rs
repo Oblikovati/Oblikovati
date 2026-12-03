@@ -117,6 +117,12 @@ macro_rules! forward_owner_core_work {
         fn gui_command_state(&mut self) -> Result<oblikovati_gui::GuiCommandState, String> {
             self.$owner.gui_command_state()
         }
+        fn record_rule_run_outcome(&mut self, entry: oblikovati_gui::GuiRuleLogEntry) {
+            self.$owner.record_rule_run_outcome(entry)
+        }
+        fn set_running_rule(&mut self, rule_id: Option<u64>) {
+            self.$owner.set_running_rule(rule_id)
+        }
         fn sketch_motion_fast_path(&self) -> Option<(bool, bool)> {
             self.$owner.sketch_motion_fast_path()
         }

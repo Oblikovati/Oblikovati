@@ -494,4 +494,5 @@ pub enum GuiShellAction {
     SketchImage(crate::GuiSketchImageAction),
     SketchDoctor(crate::GuiSketchDoctorAction),
     SketchAcadImport(crate::GuiSketchAcadImportAction),
+    Rule(crate::GuiRuleAction),
 }
