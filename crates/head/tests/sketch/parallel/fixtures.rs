@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared Parallel helpers and basic scenarios (parallel-01, parallel-03, parallel-05).
 use super::horizontal_fixtures::{
-    line_fraction_pixel, open_fixture_with_sketch, sketch_pixel, synthetic_click, synthetic_hover,
+    line_fraction_pixel, open_fixture_with_sketch, sketch_pixel, synthetic_click,
 };
 use super::vertical_fixtures::annotation_count;
 use super::*;
