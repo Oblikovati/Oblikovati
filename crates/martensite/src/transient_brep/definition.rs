@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Bottom-up B-Rep construction from `BrepBodyDefinition` (`brep.createFromDefinition`) (#4217).
-use super::{TransientBrepRegistry, definition_validate::validate_definition};
+//! Bottom-up B-Rep construction from `BrepBodyModel` (`brep.createFromDefinition`) (#4217, #4246).
+use super::{
+    TransientBrepRegistry,
+    definition_validate::validate_definition,
+    nurbs::{
+        build_bspline_surface, build_nurbs_edge, build_pcurve_edge, certify_face,
+        make_trimmed_nurbs_face, make_untrimmed_nurbs_face,
+    },
+};
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topods::{Compound, Edge, Face, Shape, Shell, Vertex, Wire},
 };
-use martensite_tkernel::message::ProgressRange;
+use martensite_tkernel::{message::ProgressRange, standard::Handle};
+use martensite_tkg3d::geom::GeomSurface;
 use martensite_tkmath::gp::{
     Axis2, Axis3, Circle3, Cone3, Cylinder3, Direction3, Plane3, Point3, Sphere3, Torus3,
 };
@@ -14,8 +22,11 @@ use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeVertex, BRepBuilderAPIMakeWire, BRepBuilderAPISewing,
 };
 use oblikovati_api::{
-    types::{BrepBodyDefinition, BrepEdgeDef, BrepFaceDef, BrepLoopDef},
+    types::BrepBodyDefinition,
     wire::{BrepBodyStats, BrepCreateFromDefinitionResult},
+};
+use oblikovati_model::feature::non_parametric_base::{
+    BrepBodyModel, BrepEdgeModel, BrepFaceModel, BrepLoopModel,
 };
 
 impl TransientBrepRegistry {
@@ -23,6 +34,15 @@ impl TransientBrepRegistry {
     pub fn create_from_definition(
         &mut self,
         def: &BrepBodyDefinition,
+    ) -> Result<BrepCreateFromDefinitionResult, String> {
+        let model = BrepBodyModel::from(def);
+        self.create_from_model_definition(&model)
+    }
+
+    /// Validate a NURBS-capable `BrepBodyModel` and, when valid, construct and adopt the body.
+    pub fn create_from_model_definition(
+        &mut self,
+        def: &BrepBodyModel,
     ) -> Result<BrepCreateFromDefinitionResult, String> {
         let issues = validate_definition(def);
         if !issues.is_empty() {
@@ -33,11 +53,8 @@ impl TransientBrepRegistry {
             });
         }
 
-        let verts = build_vertices(def)?;
-        let edges = build_edges(def, &verts)?;
-        let (faces, face_keys) = build_faces(def, &edges)?;
-        let shape = assemble_lumps(def, &edges, &faces)?;
-        let adopted = self.adopt_with_keys(shape, face_keys)?;
+        let (shape, face_keys, _) = build_model_definition_shape(def)?;
+        let adopted = self.adopt_with_definition(shape, face_keys, Some(def.clone()))?;
         Ok(BrepCreateFromDefinitionResult {
             handle: adopted.handle,
             stats: adopted.stats,
@@ -46,37 +63,55 @@ impl TransientBrepRegistry {
     }
 }
 
-fn build_vertices(def: &BrepBodyDefinition) -> Result<Vec<Vertex>, String> {
+/// Build a certified Martensite `Shape` from a validated `BrepBodyModel`.
+/// Returns `(shape, face_keys, has_faces)`.
+pub(crate) fn build_model_definition_shape(
+    def: &BrepBodyModel,
+) -> Result<(Shape, Vec<String>, bool), String> {
+    let issues = validate_definition(def);
+    if let Some(first) = issues.first() {
+        return Err(format!(
+            "invalid B-Rep definition at {}: {}",
+            first.path, first.problem
+        ));
+    }
+    let verts = build_vertices(def)?;
+    let edges = build_edges(def, &verts)?;
+    let (faces, face_keys) = build_faces(def, &edges)?;
+    let has_faces = !faces.is_empty();
+    let shape = assemble_lumps(def, &edges, &faces)?;
+    Ok((shape, face_keys, has_faces))
+}
+
+fn build_vertices(def: &BrepBodyModel) -> Result<Vec<Vertex>, String> {
     let mut out = Vec::new();
-    for v in def.vertices.as_deref().unwrap_or(&[]) {
-        let p = v.position.as_deref().unwrap_or(&[]);
-        let vert = BRepBuilderAPIMakeVertex::new(Point3::new(p[0], p[1], p[2]))
-            .map_err(|cause| cause.to_string())?
-            .vertex()
-            .map_err(|cause| cause.to_string())?;
+    for v in &def.vertices {
+        let vert =
+            BRepBuilderAPIMakeVertex::new(Point3::new(v.position[0], v.position[1], v.position[2]))
+                .map_err(|cause| cause.to_string())?
+                .vertex()
+                .map_err(|cause| cause.to_string())?;
         out.push(vert);
     }
     Ok(out)
 }
 
-fn build_edges(def: &BrepBodyDefinition, verts: &[Vertex]) -> Result<Vec<Edge>, String> {
+fn build_edges(def: &BrepBodyModel, verts: &[Vertex]) -> Result<Vec<Edge>, String> {
     let mut out = Vec::new();
-    for e in def.edges.as_deref().unwrap_or(&[]) {
+    for e in &def.edges {
         out.push(build_single_edge(e, verts)?);
     }
     Ok(out)
 }
 
-fn build_single_edge(e: &BrepEdgeDef, verts: &[Vertex]) -> Result<Edge, String> {
-    let v0 = &verts[e.start_vertex as usize];
-    let v1 = &verts[e.end_vertex as usize];
+fn build_single_edge(e: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String> {
     match e.curve.kind.as_str() {
         "lineSegment" | "polyline" => {
             let pts = e.curve.points.as_deref().unwrap_or(&[]);
             let p0 = Point3::new(pts[0], pts[1], pts[2]);
             let last = pts.len() - 3;
             let p1 = Point3::new(pts[last], pts[last + 1], pts[last + 2]);
-            let _ = (v0, v1);
+            let _ = verts;
             BRepBuilderAPIMakeEdge::from_points(p0, p1)
                 .map_err(|cause| format!("definition line edge: {cause}"))?
                 .edge()
@@ -105,35 +140,35 @@ fn build_single_edge(e: &BrepEdgeDef, verts: &[Vertex]) -> Result<Edge, String> 
                     .map_err(|cause| format!("definition arc edge: {cause}"))
             }
         }
+        "bspline" => {
+            let bspline =
+                e.curve.bspline.as_ref().ok_or_else(|| {
+                    "definition bspline edge: missing bspline payload".to_string()
+                })?;
+            build_nurbs_edge(bspline)
+        }
         other => Err(format!("unsupported curve kind {other:?}")),
     }
 }
 
-fn build_faces(
-    def: &BrepBodyDefinition,
-    edges: &[Edge],
-) -> Result<(Vec<Face>, Vec<String>), String> {
+fn build_faces(def: &BrepBodyModel, edges: &[Edge]) -> Result<(Vec<Face>, Vec<String>), String> {
     let mut faces = Vec::new();
     let mut keys = Vec::new();
-    for (idx, f) in def.faces.as_deref().unwrap_or(&[]).iter().enumerate() {
-        let loops = f.loops.as_deref().unwrap_or(&[]);
-        let outer = build_loop_wire(&loops[0], edges)?;
-        let mut maker = make_face_on_surface(f, &outer)?;
-        for inner_loop in &loops[1..] {
-            let inner = build_loop_wire(inner_loop, edges)?;
-            maker
-                .add(&inner)
-                .map_err(|cause| format!("definition face[{idx}] inner loop: {cause}"))?;
-        }
-        let mut face = maker
-            .face()
-            .map_err(|cause| format!("definition face[{idx}]: {cause}"))?;
+    for (idx, f) in def.faces.iter().enumerate() {
+        let mut face = if f.surface.kind == "bspline" {
+            build_bspline_face(idx, f, edges)?
+        } else {
+            build_analytic_face(idx, f, edges)?
+        };
         if f.param_reversed {
             let mut s = Shape::from(face);
             s.reverse();
             face = martensite_tkbrep::topods::face(&s)
                 .map(|fv| fv.to_face())
                 .map_err(|cause| cause.to_string())?;
+        }
+        if f.surface.kind == "bspline" {
+            certify_face(&face, &format!("definition face[{idx}]"))?;
         }
         faces.push(face);
         let key = if f.associative_id != 0 {
@@ -146,10 +181,56 @@ fn build_faces(
     Ok((faces, keys))
 }
 
-fn build_loop_wire(lp: &BrepLoopDef, edges: &[Edge]) -> Result<Wire, String> {
+fn build_bspline_face(idx: usize, f: &BrepFaceModel, edges: &[Edge]) -> Result<Face, String> {
+    let bspline = f
+        .surface
+        .bspline
+        .as_ref()
+        .ok_or_else(|| format!("definition face[{idx}]: missing bspline surface payload"))?;
+    let surface = build_bspline_surface(bspline)?;
+    let mut maker = if f.loops.is_empty() {
+        make_untrimmed_nurbs_face(&surface)?
+    } else {
+        let outer = build_loop_wire(&f.loops[0], edges, Some(&surface))?;
+        make_trimmed_nurbs_face(&surface, &outer)?
+    };
+    for inner_loop in f.loops.iter().skip(1) {
+        let inner = build_loop_wire(inner_loop, edges, Some(&surface))?;
+        maker
+            .add(&inner)
+            .map_err(|cause| format!("definition face[{idx}] inner loop: {cause}"))?;
+    }
+    maker
+        .face()
+        .map_err(|cause| format!("definition face[{idx}]: {cause}"))
+}
+
+fn build_analytic_face(idx: usize, f: &BrepFaceModel, edges: &[Edge]) -> Result<Face, String> {
+    let outer = build_loop_wire(&f.loops[0], edges, None)?;
+    let mut maker = make_face_on_surface(f, &outer)?;
+    for inner_loop in &f.loops[1..] {
+        let inner = build_loop_wire(inner_loop, edges, None)?;
+        maker
+            .add(&inner)
+            .map_err(|cause| format!("definition face[{idx}] inner loop: {cause}"))?;
+    }
+    maker
+        .face()
+        .map_err(|cause| format!("definition face[{idx}]: {cause}"))
+}
+
+fn build_loop_wire(
+    lp: &BrepLoopModel,
+    edges: &[Edge],
+    surface: Option<&Handle<dyn GeomSurface>>,
+) -> Result<Wire, String> {
     let mut maker = BRepBuilderAPIMakeWire::new();
-    for u in lp.uses.as_deref().unwrap_or(&[]) {
-        let mut edge = edges[u.edge as usize].clone();
+    for u in &lp.uses {
+        let mut edge = if let (Some(pcurve), Some(surf)) = (&u.pcurve, surface) {
+            build_pcurve_edge(pcurve, surf)?
+        } else {
+            edges[u.edge as usize].clone()
+        };
         if u.opposed {
             let mut s = Shape::from(edge);
             s.reverse();
@@ -166,7 +247,7 @@ fn build_loop_wire(lp: &BrepLoopDef, edges: &[Edge]) -> Result<Wire, String> {
         .map_err(|cause| format!("definition loop wire: {cause}"))
 }
 
-fn make_face_on_surface(f: &BrepFaceDef, outer: &Wire) -> Result<BRepBuilderAPIMakeFace, String> {
+fn make_face_on_surface(f: &BrepFaceModel, outer: &Wire) -> Result<BRepBuilderAPIMakeFace, String> {
     let s = &f.surface;
     let o = s.origin.as_deref().unwrap_or(&[0.0, 0.0, 0.0]);
     let pt = Point3::new(o[0], o[1], o[2]);
@@ -213,31 +294,35 @@ fn make_face_on_surface(f: &BrepFaceDef, outer: &Wire) -> Result<BRepBuilderAPIM
     }
 }
 
-fn assemble_lumps(
-    def: &BrepBodyDefinition,
-    edges: &[Edge],
-    faces: &[Face],
-) -> Result<Shape, String> {
+fn assemble_lumps(def: &BrepBodyModel, edges: &[Edge], faces: &[Face]) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);
-    let lumps = def.lumps.as_deref().unwrap_or(&[]);
-
-    if lumps.is_empty() {
-        let sewn = sew_faces(faces)?;
-        return if def.solid {
-            promote_solid_or_keep(sewn)
-        } else {
-            Ok(sewn)
-        };
+    if def.lumps.is_empty() {
+        if !faces.is_empty() {
+            let sewn = sew_faces(faces)?;
+            return if def.solid {
+                promote_solid_or_keep(sewn)
+            } else {
+                Ok(sewn)
+            };
+        }
+        let mut maker = BRepBuilderAPIMakeWire::new();
+        for edge in edges {
+            maker
+                .add_edge(edge)
+                .map_err(|cause| format!("definition wire edge: {cause}"))?;
+        }
+        return maker
+            .wire()
+            .map(Shape::from)
+            .map_err(|cause| format!("definition wire: {cause}"));
     }
 
-    for lump in lumps {
-        for sh in lump.shells.as_deref().unwrap_or(&[]) {
+    for lump in &def.lumps {
+        for sh in &lump.shells {
             let subset: Vec<Face> = sh
                 .faces
-                .as_deref()
-                .unwrap_or(&[])
                 .iter()
                 .map(|&fi| faces[fi as usize].clone())
                 .collect();
@@ -251,9 +336,9 @@ fn assemble_lumps(
                 .add(&mut compound, &piece)
                 .map_err(|cause| cause.to_string())?;
         }
-        for wire_def in lump.wires.as_deref().unwrap_or(&[]) {
+        for wire_def in &lump.wires {
             let mut maker = BRepBuilderAPIMakeWire::new();
-            for &ei in wire_def.edges.as_deref().unwrap_or(&[]) {
+            for &ei in &wire_def.edges {
                 maker
                     .add_edge(&edges[ei as usize])
                     .map_err(|cause| format!("definition free wire edge {ei}: {cause}"))?;

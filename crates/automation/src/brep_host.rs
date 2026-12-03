@@ -38,7 +38,7 @@ impl Default for TransientBrepStore<'_> {
 }
 
 impl TransientBrepStore<'_> {
-    fn as_ref(&self) -> &TransientBrepRegistry {
+    pub(crate) fn as_ref(&self) -> &TransientBrepRegistry {
         match self {
             Self::Owned(reg) => reg,
             Self::Borrowed(reg) => reg,
@@ -77,10 +77,14 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             encode(&reply)
         }
         METHOD_BREP_CREATE_FROM_DEFINITION => {
-            let args: BrepCreateFromDefinitionArgs = decode(method, encoded)?;
+            #[derive(Default, serde::Deserialize)]
+            struct WireCreateFromDefinitionArgs {
+                definition: oblikovati_model::feature::non_parametric_base::BrepBodyModel,
+            }
+            let args: WireCreateFromDefinitionArgs = decode(method, encoded)?;
             let reply = store
                 .as_mut()
-                .create_from_definition(&args.definition)
+                .create_from_model_definition(&args.definition)
                 .map_err(Error)?;
             encode(&reply)
         }

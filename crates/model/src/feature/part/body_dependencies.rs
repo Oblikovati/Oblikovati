@@ -135,7 +135,8 @@ fn track_replacement(
         PartFeatureDefinition::ExtendSurface(extend) => extend.body_source(),
         PartFeatureDefinition::RuledSurface(_)
         | PartFeatureDefinition::FitMeshFace(_)
-        | PartFeatureDefinition::Freeform(_) => {
+        | PartFeatureDefinition::Freeform(_)
+        | PartFeatureDefinition::NonParametricBase(_) => {
             owners.insert(id, id);
             return;
         }

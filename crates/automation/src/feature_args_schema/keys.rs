@@ -440,3 +440,13 @@ pub(super) const MIRROR_KEYS: &[&str] = &[
     "removeOriginal",
     "operation",
 ];
+
+pub(super) const NON_PARAMETRIC_BASE_KEYS: &[&str] =
+    &["bodyHandle", "definition", "outputType", "name"];
+
+pub(super) const NON_PARAMETRIC_BASE_FIELDS: &[FieldSpec] = &[
+    field("bodyHandle", "integer"),
+    field("definition", "object"),
+    enum_field("outputType", "string", &["surface", "solid", "composite"]),
+    field("name", "string"),
+];

@@ -35,6 +35,8 @@ mod body_queries;
 mod brep_advanced;
 #[path = "body_brep/brep_ops.rs"]
 mod brep_ops;
+#[path = "body_brep/nurbs_base_feature.rs"]
+mod nurbs_base_feature;
 
 #[derive(Default)]
 pub(crate) struct SilentObserver;

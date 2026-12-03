@@ -61,6 +61,9 @@ pub(super) fn feature_kind_name(
         oblikovati_model::feature::part::PartFeatureDefinition::Mirror(_) => "Mirror",
         oblikovati_model::feature::part::PartFeatureDefinition::FitMeshFace(_) => "Fit Mesh Face",
         oblikovati_model::feature::part::PartFeatureDefinition::Simplify(_) => "Simplify",
+        oblikovati_model::feature::part::PartFeatureDefinition::NonParametricBase(_) => {
+            "Base Feature"
+        }
         oblikovati_model::feature::part::PartFeatureDefinition::RectangularPattern(_) => {
             "Rectangular Pattern"
         }

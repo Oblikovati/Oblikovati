@@ -136,6 +136,7 @@ mod emboss;
 mod fit_mesh_face;
 mod freeform;
 pub mod import;
+mod non_parametric_base;
 mod revolve;
 mod rib;
 pub mod sweep;

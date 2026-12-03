@@ -265,6 +265,7 @@ where
         evaluate_coil: crate::feature::sketch_coil::ResolvedSketchCoil<'_>,
         evaluate_derived_part: crate::feature::derived_part::ResolvedDerivedPart,
         evaluate_imported_model: crate::feature::imported_model::ResolvedImportedModel,
+        evaluate_non_parametric_base: crate::feature::non_parametric_base::ResolvedNonParametricBase,
         evaluate_sweep: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
         evaluate_boundary_patch: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
     );
