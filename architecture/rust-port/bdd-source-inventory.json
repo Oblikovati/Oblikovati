@@ -1,1029 +1,1584 @@
 {
   "features": {
+    "features/application/appearance-browser/appearance-browser.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "b641706194ed78c2eda783c61f3ef43b6ca8c30e3879d245d9903b7fea287d13"
+    },
+    "features/application/appearance-editor/appearance-editor.feature": {
+      "outlines": 3,
+      "scenario_declarations": 63,
+      "sha256": "252519c1d1db7417401810f1b270fc7f1f862d55bdf7789a03fa94e029889efa"
+    },
     "features/application/application-closing/application-closing.feature": {
       "outlines": 0,
-      "scenario_declarations": 3,
-      "sha256": "d87eaf041fc93701e0de5c911dd3b4c0622386d184f05954a8409400e412c0d0"
+      "scenario_declarations": 7,
+      "sha256": "1ffa84cea78602ce78d6917cf92019bc7b1dbda5a2c328f774080717730b0a61"
+    },
+    "features/application/asset-browser-shared/asset-browser-shared.feature": {
+      "outlines": 6,
+      "scenario_declarations": 6,
+      "sha256": "c40c17f0395188df09f4ab24b13f5ad89168b478a740a9824f4d42af7a078398"
     },
     "features/application/body-properties/body-properties.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "0b20ae95482d755cafe546d0bae98db647acdaa2ebfb5353e3fcb3bc6af0cf50"
+      "sha256": "c5c03d177d60e4b4e140a82603daa2ba705b71850645e0a966ec74205c0c5441"
+    },
+    "features/application/docking-system/docking-system.feature": {
+      "outlines": 0,
+      "scenario_declarations": 14,
+      "sha256": "17f097e09d22306a405640ecd1aa42b69cded31f3eef93cbbf3d69c3e958cce0"
+    },
+    "features/application/document-creation/document-creation-basic-native.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "6d0348226793e8a95006de16b608e84eec3ff1d5f7d002cdea5392eb07a2ba71"
+    },
+    "features/application/document-creation/document-creation-cancel.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "10dc71b1a1a269a815f423a00aa7f6d3a7c24b813c981a1ba1fa1935dd7e59e4"
+    },
+    "features/application/document-creation/document-creation-catalog-basics.feature": {
+      "outlines": 0,
+      "scenario_declarations": 21,
+      "sha256": "c68710719d1c2609d17291b3a2ccbae88fc15f0ae3bee5102326bfdcf81fdbb9"
+    },
+    "features/application/document-creation/document-creation-navigation-native.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5f82c082e930e17c6dd189ae62e130269bbb505afe1b9e385f961faf361d6cb4"
+    },
+    "features/application/document-creation/document-creation-populated-layout.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "d9336c2a99b51246344f200657ce8da9d1dd501e3f3e02efddfa83afcd21d220"
+    },
+    "features/application/document-creation/document-creation-project-dialog.feature": {
+      "outlines": 0,
+      "scenario_declarations": 1,
+      "sha256": "125282520c9cdaf1cbfe308f01a5d1bc649dafdc3bbdb67b985500136d94609d"
+    },
+    "features/application/document-creation/document-creation-template-content.feature": {
+      "outlines": 0,
+      "scenario_declarations": 1,
+      "sha256": "c21198a073773c344ee131b6aea3f5e4b33db761382831ed339e8569bfacead9"
+    },
+    "features/application/document-creation/document-creation-template-restart.feature": {
+      "outlines": 0,
+      "scenario_declarations": 1,
+      "sha256": "a4c1893e7055cdcced5cb4c75bca76bddf41952a332a54bc7132e3d8d3561850"
     },
     "features/application/document-creation/document-creation.feature": {
       "outlines": 0,
-      "scenario_declarations": 39,
-      "sha256": "c6211904fc75d1a044949a77a5e1cd089522b4e8951d9ab2e66c2fa72da223a3"
+      "scenario_declarations": 1,
+      "sha256": "a411bdf1da0c8cbc7285e788798a8d43f0f1539f43d8dd4c773d54ecd12a64f8"
     },
     "features/application/document-opening/document-opening.feature": {
       "outlines": 0,
-      "scenario_declarations": 27,
-      "sha256": "ce0be44dd1e0ded53c12de6a96465ffafca2307db3029351147c6d9606bf4b8b"
+      "scenario_declarations": 28,
+      "sha256": "15a9c3e00171c17aabb13ccb9c71d273e5e41333e6b347d9679e475a70e7e8ca"
     },
     "features/application/document-saving/document-saving.feature": {
       "outlines": 0,
-      "scenario_declarations": 23,
-      "sha256": "ee58ca1d01af2e1db700be89fa237cee19f7d42c477fbe6c8f5f62d07683cbd2"
+      "scenario_declarations": 24,
+      "sha256": "5af65f3f25d96f107e81f365259f2e477c2028fcc058b85013b073bc104f0fb3"
     },
     "features/application/document-tabs/document-tabs.feature": {
       "outlines": 0,
-      "scenario_declarations": 38,
-      "sha256": "2738bff62d9968e32a59d426e9a3e762938981a2bdb7e074f77bdf59c5d4928f"
+      "scenario_declarations": 41,
+      "sha256": "77ce73e14e0451fe4c5b8334d85fd70a4756c66154e1ad37563da24720776e0d"
     },
     "features/application/file-menu/file-menu.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "fd33924caea15cf97ba75ad3600c7244cf17592b6bdf26bdc9882f7cae71fb91"
+      "scenario_declarations": 9,
+      "sha256": "4a998a52714c17d6149e33f831083b5f3456248e936d9dbba83eadb09caca5b5"
     },
     "features/application/home-recent-documents/home-recent-documents.feature": {
       "outlines": 0,
-      "scenario_declarations": 35,
-      "sha256": "573d517b49ca58326f70a7c1ebd30509b6f43eb14040efa56e62de36db4028dc"
+      "scenario_declarations": 37,
+      "sha256": "8627fd79d9ceba4a66e7e2d984aedaa44570f491a31c2f35daa6dd214b08b6b9"
+    },
+    "features/application/main-window-frame/main-window-frame.feature": {
+      "outlines": 3,
+      "scenario_declarations": 13,
+      "sha256": "4027611f40b253af499bdc357fb7a7f510d47aa2d04f88aa07c57fe687a9c607"
+    },
+    "features/application/material-browser/material-browser.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "b8bd2d1b826d00f6c4aeaa953f129b31e8f40049f5d0e7d83ad1b625e617f888"
+    },
+    "features/application/material-editor/material-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "a7e5a94838614b5ff43b58a6ad228fba9e517cc0f4069f4912c64757bc1f42db"
     },
     "features/application/model-browser/model-browser.feature": {
       "outlines": 0,
-      "scenario_declarations": 100,
-      "sha256": "603382ec4009d73a74e960c5981d255c4ca9ac5489b94fcf57193c7b09458b2e"
+      "scenario_declarations": 101,
+      "sha256": "74a8d225a9b9afbd7c60fab24defb413b2cf1b84616e5c35ec2c2f95e400a189"
+    },
+    "features/application/object-visibility/object-visibility.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "c169be6bf69daa093344d22955ec57db55c5cba3dea800704339b5697bd25049"
     },
     "features/application/project-dialog/project-dialog.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "c38e881942205983e27a3924f950a5732d2cae0e2cb09ae40a16b88e9f581f3d"
+      "sha256": "f6bf3b4ce9163573bb3cba7f4e5fac068eeebbbf0633a93a471933cb3d3f9fad"
     },
     "features/application/quick-access-toolbar/quick-access-toolbar.feature": {
-      "outlines": 0,
-      "scenario_declarations": 12,
-      "sha256": "b41c73273ab305e213f8ec983680c59d6e219015f085071e2756dd7ceb0a512e"
+      "outlines": 1,
+      "scenario_declarations": 13,
+      "sha256": "21dce733a8cd3147d4c0f4fa5faef4e4ce1b6bbdeaf034f12ccb2bfa68065018"
     },
     "features/application/ribbon-appearance/ribbon-appearance.feature": {
       "outlines": 0,
       "scenario_declarations": 18,
-      "sha256": "7ebd05f3a8b347bd7eee5a132e7782ba9731a16f1bb0e8ac26a756fe5da312fa"
+      "sha256": "8f7a78d393c0fd4acf70c20b2aadb3a2cb7d6b2372fc0d8c0c34e6b3dfdb774b"
     },
     "features/application/ribbon-command-availability/ribbon-command-availability.feature": {
       "outlines": 0,
-      "scenario_declarations": 3,
-      "sha256": "59959ff37cf45000a2fc634c665c70a0b784ae721f6fe8db1dd7d4399d659a0d"
+      "scenario_declarations": 5,
+      "sha256": "a12b733c9599f6f744b81326881e5c046a16099bcfdf63fd5455a2f571ea89e7"
     },
     "features/application/ribbon-customization/ribbon-customization.feature": {
       "outlines": 3,
       "scenario_declarations": 122,
-      "sha256": "c338bc2ca7723cbc58a28c13b97869e61ad0697ed3290c67843149e1e608a73e"
+      "sha256": "16d62fc6baa947530187d44abc4101416b12ba80df1d93caf3cca54d31cfb4b4"
     },
     "features/application/ribbon-display/ribbon-display.feature": {
       "outlines": 0,
-      "scenario_declarations": 50,
-      "sha256": "82542b170cbae71ede004fcb11be64a14bedbb10fdaf9b40df7b2eec462f636e"
+      "scenario_declarations": 53,
+      "sha256": "f3dff39862fb43742e390e6f1bacc4229b542eb51f7f3c118ad50f0d1d54489f"
     },
     "features/application/ribbon-docking/ribbon-docking.feature": {
       "outlines": 0,
       "scenario_declarations": 22,
-      "sha256": "35ca58e5b39b0e08d7b10b0f9d82654e8373d34cb72e6db92ea6875525a61eaf"
+      "sha256": "0b7b27483f6be93a63fe32625880dd5e10bfc5dafbf20276001565dfb9ef9724"
     },
     "features/application/ribbon-keyboard-navigation/ribbon-keyboard-navigation.feature": {
       "outlines": 0,
       "scenario_declarations": 18,
-      "sha256": "835ba9fd1dfa3e007e9555b4b890cbf75a006e40c4e14b4285709f93ab5889d4"
+      "sha256": "fd44aa235ec7af710f1ab4f2255e9cf48cb849e7643a094c9dd7c622393cb3cf"
     },
     "features/application/ribbon-panel-expansion/ribbon-panel-expansion.feature": {
       "outlines": 0,
       "scenario_declarations": 67,
-      "sha256": "645576c3b62e89cdb6c668d5579123e6880a33f9e4a8020f922f1b08e0502ca2"
+      "sha256": "75cdaceda4ac740431a55eab92792d176c476ecad3aaacd260217cbcbc500c95"
     },
     "features/application/ribbon-panel-visibility/ribbon-panel-visibility.feature": {
       "outlines": 1,
       "scenario_declarations": 54,
-      "sha256": "2a475fd633348f2ab3bc100be152dde52c2ef0d548947de439f50b8fa379c7ab"
+      "sha256": "3d99012c849ea879406b1c9aa7f30d57f5ead0ec52555f804db431b734190d28"
+    },
+    "features/application/section-view/section-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 17,
+      "sha256": "b07b40117d1071ac04ff349855129d77f7b644635aad95ef0fe096b878078d4b"
+    },
+    "features/application/view-visibility/view-visibility.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "81ad714578b765fcac286721404d4d9a60b022d129880f58d90ad66b26b3e465"
+    },
+    "features/application/viewport-entity-selection/viewport-entity-selection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 10,
+      "sha256": "3b1dcc03a8d775b65d57592e81655ebcb14e3be14af3010880d7a6376a2fd875"
     },
     "features/application/viewport-navigation-wheel/viewport-navigation-wheel.feature": {
       "outlines": 0,
       "scenario_declarations": 12,
-      "sha256": "9793d6a9ad9655ef4412295075dfbf9f6f5a5f97566e5564f2ca9f5a9c68f62a"
+      "sha256": "c78db32a41361d3726a07d403c81efe70c7a9b15ac23f20a4b7a251dc1e0bc55"
     },
     "features/application/viewport-orbit/viewport-orbit.feature": {
       "outlines": 1,
       "scenario_declarations": 9,
-      "sha256": "d0e82e1671dc51da3c8eafa7d25101dc66713552639adf9dec041fac6d05eeb6"
+      "sha256": "4939dc9aef7fd87a7cfce57e0019b0f2a5be82d53663a2d2790c8d61726d179a"
     },
     "features/application/viewport-orientation/viewport-orientation.feature": {
       "outlines": 0,
-      "scenario_declarations": 20,
-      "sha256": "5fbf06d51afb265f1c022d8d5f93aa0107f8c79f31445beccd986aa373b64f62"
+      "scenario_declarations": 28,
+      "sha256": "a7eae6ca070f9fe10241244e1a6dd1bf175e593b81ddffed3f1de097dc2b5003"
     },
     "features/application/viewport-pan/viewport-pan.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "4303c8a64b9262841dba3b8b48a74e51581a6a0ef9d98798286d514c53155647"
+      "sha256": "f19459644da0c9bd4d1c9b2d02d1111a5777ea0fbc6f19bee160d11298056739"
     },
     "features/application/viewport-zoom/viewport-zoom.feature": {
       "outlines": 0,
       "scenario_declarations": 7,
-      "sha256": "cb07444a13797a6d98fac5b8f26463343a1cbff5ed4781c359290bd6e4856e9c"
+      "sha256": "89899bca3d06c042c7e2090f3ce2b18d332fe3ba67c22b8382fb7b80dbde58f2"
     },
     "features/application/workspace-layout/workspace-layout.feature": {
       "outlines": 1,
-      "scenario_declarations": 44,
-      "sha256": "72f20c5bcf466b9ee01a4d3a547a4412ed9a1ae243c07f256a027e237ed2e554"
+      "scenario_declarations": 52,
+      "sha256": "73f96b4cbb5250847d3f92e49cf398e9b28a12022afa57654e9aed87efc8a962"
+    },
+    "features/assembly/assembly-bill-of-materials/assembly-bill-of-materials.feature": {
+      "outlines": 0,
+      "scenario_declarations": 15,
+      "sha256": "38a35427dcfe233668e3b1d559265acf7e37e518fdcbc9788bee3714da24758e"
+    },
+    "features/assembly/assembly-browser-tree/assembly-browser-tree.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "f0e902ed2777e3029f6bf511fcefceb8bba224b04f86cc9ea894125ece65511f"
+    },
+    "features/assembly/assembly-component-copy/assembly-component-copy.feature": {
+      "outlines": 0,
+      "scenario_declarations": 14,
+      "sha256": "4f06d2d41fc8e10728fade913f9b793247807450e4a47c45b11f105817b69174"
+    },
+    "features/assembly/assembly-component-mirror/assembly-component-mirror.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "a8f2518b55b6e4f2991359e03e0fb27ef500611e25a01ef4c10e1bbccd416f50"
+    },
+    "features/assembly/assembly-component-pattern/assembly-component-pattern.feature": {
+      "outlines": 0,
+      "scenario_declarations": 9,
+      "sha256": "42989b68a46d1ba132338a0210c3708766adeb51427ce8e31c2df9d55a6b45e8"
+    },
+    "features/assembly/assembly-component-placement/assembly-component-placement.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "a70acdb455ea340566d7a061d8e7f30b034a44a87b68d1f5ca7be8bfc772ceb2"
+    },
+    "features/assembly/assembly-constraint-dialog/assembly-constraint-dialog.feature": {
+      "outlines": 0,
+      "scenario_declarations": 91,
+      "sha256": "54610b8cf75b08997a44587a6e8c8d428ffb44d9c34c29bdf37260c9c745b0fe"
+    },
+    "features/assembly/assembly-constraint-set/assembly-constraint-set.feature": {
+      "outlines": 0,
+      "scenario_declarations": 7,
+      "sha256": "ca6779cf66618658687380c7c9e2fb01b5524c9847e525d7afe1557c59bdec08"
+    },
+    "features/assembly/assembly-document-basics/assembly-document-basics.feature": {
+      "outlines": 0,
+      "scenario_declarations": 7,
+      "sha256": "192e4506a213a90d831a51a76e257d7d982639b03e336a4d6cf8387ac39904a7"
+    },
+    "features/assembly/assembly-document-creation/assembly-document-creation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "d4133942273becb2762a631d54d42d51cf8e9335e844f63449639fd9a16ac62c"
+    },
+    "features/assembly/assembly-document-loading/assembly-document-loading.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "73446c9ce4ad008a83017496bff3f40b1fcd6126b62e5f5e1c005b8aa2c70977"
+    },
+    "features/assembly/assembly-document-saving/assembly-document-saving.feature": {
+      "outlines": 0,
+      "scenario_declarations": 7,
+      "sha256": "7735f3208f463f5f57b02674fe4e86a09a4c69372c2cae6a62ff104ccbc3c3cd"
+    },
+    "features/assembly/assembly-finish/assembly-finish.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d082c5ee4d2ce90b36d41de8228ddb53884a1dfb605e12b6baf7cdbdb83e1787"
+    },
+    "features/assembly/assembly-free-move/assembly-free-move.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d1d36d8729f143c75104bcb19f358a35c6177a82e8c4412ffc1be08021a7647e"
+    },
+    "features/assembly/assembly-in-place-component/assembly-in-place-component.feature": {
+      "outlines": 0,
+      "scenario_declarations": 21,
+      "sha256": "0017cd3c742b2663243f657e0cb5a6b2ec29c5f2ee1fd324321fa2c3de0ec6e1"
+    },
+    "features/assembly/assembly-joint-dialog/assembly-joint-dialog.feature": {
+      "outlines": 0,
+      "scenario_declarations": 84,
+      "sha256": "39427d20f93ad0d314c870db0a1bc6219e351f7bc814fe507fd3b7d48e580aa8"
+    },
+    "features/assembly/assembly-root-context-menu/assembly-root-context-menu.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "bb6644f74898aa4e194cc6cfb32bca6fbfe32a8ccd7a16bb9770959a2846265f"
+    },
+    "features/assembly/assembly-simplify/assembly-simplify.feature": {
+      "outlines": 0,
+      "scenario_declarations": 17,
+      "sha256": "17a11a3a38fb8ee6bd0a2eaa3d823a0a511a73f2e8624aeb28f1455a507296ef"
+    },
+    "features/assembly/common-occurrence-context-menu/common-occurrence-context-menu.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "c2fb7943221c9c3d3ccdf1a22ec02498c3cdce2fa17c1c26410fb4100f01f4e8"
+    },
+    "features/assembly/common-relationship-conflict/common-relationship-conflict.feature": {
+      "outlines": 2,
+      "scenario_declarations": 3,
+      "sha256": "ae3d2588f391f342170ba623d2c943baaef4fa1653c9a9e6e88c968c85b45b88"
+    },
+    "features/assembly/common-relationship-drive/common-relationship-drive.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "9719a46eb6a0a25ce501af60d28d776a275206ba1b0d07a7ccd241621caf8a90"
+    },
+    "features/assembly/common-relationship-edit/common-relationship-edit.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "505a0561f23ba3333e67c587c7e51d3f6decb394fb266a577bf3c58a5126c7bc"
+    },
+    "features/assembly/common-relationship-other-half/common-relationship-other-half.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "2f9c6b88fa28393cd4080e2b196fb9bc81c6d2c27c81bc72923f40b85a9a8cae"
+    },
+    "features/assembly/common-relationship-placement/common-relationship-placement.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "3f3475bc589f94e0003206765c89db21775b7d6b350a32afc05ea6f79697a615"
+    },
+    "features/assembly/common-relationship-suppression/common-relationship-suppression.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "c9fcf9779b5e8f94be01e427f16fd7adff2e6000a37f600e3e0cd867ecbf3bd2"
+    },
+    "features/assembly/common-relationship-visibility/common-relationship-visibility.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "01a05da09516ed3fd0c98f7a7e6d24635fcb65d3ded7eb4c4279bde122e30750"
+    },
+    "features/assembly/occurrence-browser-tree/occurrence-browser-tree.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1a688c846c4537efba732c946b118f75793e1fc1064e460ccddaa9de7a23acd0"
+    },
+    "features/assembly/occurrence-enabled/occurrence-enabled.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "974c5d98288ed94eb8a63b416c40b0e4c9c47939adf45835f1af4020fceba2ac"
+    },
+    "features/assembly/occurrence-grounding/occurrence-grounding.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c74206319ecf1cfea060028dfd3db0a3e08e2fe3b3c353e0ec1bf4e7596f8235"
+    },
+    "features/assembly/occurrence-selection/occurrence-selection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "fddda336f8ce4ee1a637189a5062f0d717011aca4de265ef8c1ce60555d8d1f0"
+    },
+    "features/assembly/occurrence-suppression/occurrence-suppression.feature": {
+      "outlines": 0,
+      "scenario_declarations": 1,
+      "sha256": "b56d267af52b6466f395662052761374bd841477ce27e06c821f3b96c6fe9add"
+    },
+    "features/assembly/occurrence-visibility/occurrence-visibility.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9a64179fa28220de62a139adf8bfad94b94f0ccd55b5f4c056520d2a00a95b60"
+    },
+    "features/drawing/auxiliary-view/auxiliary-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 7,
+      "sha256": "19f039dc2f433d5a7463fcd5ab699b0f626de597f70698d5c3194f2291aa77ed"
+    },
+    "features/drawing/base-view/base-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 11,
+      "sha256": "287fe173bc5c5d858306d3ee89fb7feb14ade2aae601c06f99dbc8ac2f854d21"
+    },
+    "features/drawing/baseline-dimension-set/baseline-dimension-set.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "4349c1d68b3f44efa5ebfe38c9b02bf27f0c6583a192757945b396a57211d198"
+    },
+    "features/drawing/baseline-dimension/baseline-dimension.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "bef272d33080d06133a7ccb97237b0762f1bff546b0a15661126f848ac28d8ea"
+    },
+    "features/drawing/break-out/break-out.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "8a72c31f1dc8fac8840320be7009aa3a1cb9dd0ecc099c4786177b7bac4545e0"
+    },
+    "features/drawing/break-view/break-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 7,
+      "sha256": "bfe1f7c0e5139984c2ce617c07ff5bb69fafe2659940b7377ab2d5f772485163"
+    },
+    "features/drawing/crop-view/crop-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "cbee6ef30e50b219928f93d9e8768ffecbd89f6c252447ffa2d09373461a79ae"
+    },
+    "features/drawing/detail-view/detail-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 10,
+      "sha256": "a2425bb630ad4ae3c712e1542f93f90f88c52037809305184b26d03caf038011"
+    },
+    "features/drawing/drawing-view-shared/drawing-view-shared.feature": {
+      "outlines": 1,
+      "scenario_declarations": 1,
+      "sha256": "1dbaa860a41759f6a29d16746d659aa7b4c198221dd649b8eb31414135cf7630"
+    },
+    "features/drawing/general-dimension/general-dimension.feature": {
+      "outlines": 0,
+      "scenario_declarations": 29,
+      "sha256": "6ab86ec3e6f665c11cb69c35a7cbc135ce0920780f3320cd94b7ff3d236bea77"
+    },
+    "features/drawing/general-table/general-table.feature": {
+      "outlines": 0,
+      "scenario_declarations": 30,
+      "sha256": "936fa9738c723ebd0bed240404517c8fc607263864de280ea33e6cc083f444a4"
+    },
+    "features/drawing/leader-text/leader-text.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "17069352e5c85cef4d7130c5f1aa2293941d283672d137d509178fecd19372c9"
+    },
+    "features/drawing/ordinate-dimension-set/ordinate-dimension-set.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "a4ef363d67989d37635f0c2019a47886927b1fc91bf02c77253f56499b0d3860"
+    },
+    "features/drawing/ordinate-dimension/ordinate-dimension.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d6222a727d9f3b73017a662b63205a08f5c95e8b7501fb55083ed3abcc7ff0a1"
+    },
+    "features/drawing/overlay-view/overlay-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "247521a5c1dbd9316c82a7bd6ae83871986db7deac5234d78d13132098140fb8"
+    },
+    "features/drawing/projected-view/projected-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 11,
+      "sha256": "84b9339c26b4fbf5ee9e37f6b4a6f7df5a30731beb1f1ec756d676ece3859eec"
+    },
+    "features/drawing/section-view/section-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 10,
+      "sha256": "7c9d9cf74a25d7e257d7a6e62ff77cdcc1366ebda0a0d1205a6d4c3ef69494e5"
+    },
+    "features/drawing/sheets/sheets.feature": {
+      "outlines": 0,
+      "scenario_declarations": 13,
+      "sha256": "a313c6bfee2575bab961432791fd58fffdd8acb3020661edaf225ddb66af1998"
+    },
+    "features/drawing/slice-view/slice-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b713392ff642b2a1f27d58bd2a98b78a8a7fb8bee25ab311589646820878249f"
+    },
+    "features/drawing/text-note/text-note.feature": {
+      "outlines": 0,
+      "scenario_declarations": 11,
+      "sha256": "44d490d1d569e43a1c02793a83c48faa8ad66fbf446b91a6d8d12b6bf112d9f3"
     },
     "features/sketch/acad-import/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "2d33cd7a4c35379bba44d4142e6c30e45a4cf1b061a3a76db131fe0c30795ee6"
+      "scenario_declarations": 7,
+      "sha256": "d8091a084998e893e0b6a32304d4c35dfe8ddb72e725f40b144d5c716fb90310"
     },
     "features/sketch/arc-center-point/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "35d69dce04958b8bb0b086450fce097d2cc8c99ca367600311c1b6284599469f"
+      "sha256": "a98e91c9b28bae4ed134b212a237d0a127afb1098fa236914aac8b985a0cc7e1"
     },
     "features/sketch/arc-tangent/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 13,
-      "sha256": "29b932e3d42bd2d6ab59092629768d29e0a9fbc512a387223c07b72beb4b8eac"
+      "scenario_declarations": 9,
+      "sha256": "ac1b3ddb461f33508462c586acb59a2ddc7d1036eb2df2759a7f33d022c9c336"
     },
     "features/sketch/arc-three-point/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 16,
-      "sha256": "8903f946c37beaed357b59f483346bab8d5d72af3ae86afafc6a8a99ca7dfc44"
+      "outlines": 2,
+      "scenario_declarations": 21,
+      "sha256": "9ea1b5dec783e8703acbe5a19c3dc16075fdafef73799352158bbf6eac412014"
     },
     "features/sketch/auto-dimension/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 11,
-      "sha256": "68270db5abb43313d70485e96c658dc559921c5345ba2034f6d745be149958a9"
+      "sha256": "b7d8850d26c4a6cef3da7f95c9c10eb61f2df68865e5c0758ab68c13447b2bc1"
     },
     "features/sketch/block-properties/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "bd9e6dad4159995688985af79abba050e0307ac04f161333fde147f867fd8a84"
+      "sha256": "2acc0b091177b62794b2f2a3376a47c8b1b73e14e9b80f88fec23e27df1b2f11"
     },
     "features/sketch/bridge-curve/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 13,
-      "sha256": "64f2807024d14ac1bf4954d452fb775b68d5adf78a1c24db972637c32170f713"
+      "sha256": "0af14c623bfeb81d67d1906bbba7f2ce9f46eab2ea719b44f0e70193d3263a26"
     },
     "features/sketch/centerline/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 14,
-      "sha256": "30da45e8befc813fa3abbcf257d0160bc5c1ce61936fa404d52764cd0212d9cc"
+      "scenario_declarations": 18,
+      "sha256": "ffbcd5ee4df1949377eb6f6483f8c34a1e46a0e628067ce1e4ba1ee024a8237d"
     },
     "features/sketch/chamfer/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "dce1044d773cf1682908291dffa569ebd8c8a647a7919049a36715bd07976675"
+      "sha256": "db93d3e98626d136f2b2b771856d654c8777ca86f36ad83bf0cd41a9abd3f6c9"
     },
     "features/sketch/circle-center-point/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 9,
-      "sha256": "a18dcad10755d0ceb8b49b1d907b3800b1c6847c8b3548eb5d2535487b2be445"
+      "outlines": 2,
+      "scenario_declarations": 16,
+      "sha256": "db8034c23a2751ca5742049264da0f5894edcb90bda9e143db2a17125909703d"
     },
     "features/sketch/circle-tangent/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "797cfb5712edbe61c67cc3730dd30ce55cb26338cdff9ff943123a5ce31c3d2a"
+      "sha256": "9d5c6ca958941199b4864ee8eedb85be4a77557dd69d767cdea7d612b75f24bb"
     },
     "features/sketch/coincident/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "a2d31789402dfca6ebb083bc02002b722f8518266c822d8c04b4ae45b8251c7f"
+      "scenario_declarations": 10,
+      "sha256": "30702e313b8c630d81f919f2d329367970cabfb5114b3821f1043f23760b70a9"
     },
     "features/sketch/collinear/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "7df8655c2330f6d0934186599014da4c6aac4f447e8d5f83a9f9af2b5b8c2b20"
+      "sha256": "b9246421f183460b879a20d1bf062b08ad84b2980f260751b8ddfe3bbc6924f8"
     },
     "features/sketch/concentric/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "8734f8e6fdffb5a01385f3637fa4778e9db22581a6b65bcd25eb73eac6114a3c"
+      "sha256": "00297311dee812630092692853cc8ccaa2cb42e6b85c5528a1a02bef9120acc5"
     },
     "features/sketch/constraint-glyph-hover/constraint-glyph-hover.feature": {
       "outlines": 0,
-      "scenario_declarations": 1,
-      "sha256": "5d30dc6745bfc4bf6415c21558d7d6ff3cae1df3b50862583a87ebd4e38f2926"
+      "scenario_declarations": 6,
+      "sha256": "a4e80ddaf688aacb72cd418a0d84dcd939941d11359da4251c05bfca2e0a7110"
     },
     "features/sketch/constraint-inference-scope/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "91a3fdd6d43589c27536aa8e605125541613a32e26aa42f758bfb062633a0857"
+      "sha256": "14abdfb98d8af3e85e93a4c58ad11c9e2089fdc9eaa6b20d7912124766c7cf3a"
     },
     "features/sketch/constraint-settings/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "b68e527f1199915eb593449dc8d971a526d7e56cbd2485511568b9e5fdd56862"
+      "sha256": "91250324c95c7879acf18ac07097600a03ae8b2e47dcd7450d329f5f4400fc56"
+    },
+    "features/sketch/constraint-state-display/scenario.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "cedf769b69d5450d92a30fdd06e6c420d87b8a7ff84399d07ebef068507a0c86"
     },
     "features/sketch/construction/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 10,
-      "sha256": "bfc8e5df1ebcca7101b6de8481c6a83364970d25c2e1355c3714a4b3b129c2e3"
+      "scenario_declarations": 16,
+      "sha256": "8475b2cd5bab87c57f087dfa538cb3720a366db08db05a031ad61f2650f2cdab"
     },
     "features/sketch/copy/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 27,
-      "sha256": "c6c4ce06bf63d163e4e8bc8c5ef1718c640647b854b7e66a892126d8f8416e97"
+      "sha256": "399a6db78affe64d503cd7ac3ab9780e88e82294fe7645672d5eed7ef427a20e"
     },
     "features/sketch/create-block/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 13,
-      "sha256": "2f5bbbdb52b33c78056c60ffa5d5b331d5477aa542e08cc5e5587042e2323098"
+      "sha256": "9ade9370009dc186f3ba4d07fed2ef564b936c475a9e2e72da66b0f279cd43a6"
     },
     "features/sketch/degrees-of-freedom/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 4,
-      "sha256": "637b9d731edef63577801a11efc8baefc9331cec4929bb57d4c3ba4c75f984ec"
+      "scenario_declarations": 5,
+      "sha256": "89eede3e70ad6f43d729616d7f2f7252863a40a1db1d497e3bc3065ac3c0c893"
     },
     "features/sketch/dimension-aligned/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 16,
-      "sha256": "18d19629e2cd536e0f665bd6ce3cf23bf9a2f2d1550f42c4a274ef4f89c650d0"
+      "sha256": "044f5ae108c600eef2477031e93cfa7a27563a890ce24588e8cde03c6aee0584"
     },
     "features/sketch/dimension-angular/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 16,
-      "sha256": "fc79973474a48071c652fb905678f3f479e60dd63e4c6b353169539e732c72f2"
+      "sha256": "aadad41e496a6dabff7c5f6846a759c39a48616aec976c801267257f9bf3eeeb"
     },
     "features/sketch/dimension-arc-length/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 15,
-      "sha256": "ed85eb9d1d7038e1a9011ec0697327dbf794cc37c9909adf2f753a639a9ab3b6"
+      "sha256": "3e14ce4c650513e17d429b063bde95664c26e7b0c960dbeff576e04e682d5f02"
     },
     "features/sketch/dimension-diameter/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 18,
-      "sha256": "b6039644752919906c3c94202ba37ad1fd152c0a8724ae9f0d7bc21f9ecb4418"
+      "sha256": "a2d9af5d4130a40a3504162c74ecb8b682a969e79a30c8551338709d4a33b779"
     },
     "features/sketch/dimension-driven/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "0eaa7ce929b6497e4146209c7cadf391a8b261f255fe21b6b1a92e71d9ee799e"
+      "sha256": "4212443851cd9975f3298b407705410ad4c3fa6c4a0e668c8f232cdff0b11b92"
     },
     "features/sketch/dimension-edit/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 49,
-      "sha256": "7877ea68adf836faab3aee1546cff912eb1e8aae133099c97374f0878d7489db"
+      "sha256": "2749169a88937197e391578208cd9d055fbbe5b580227c61d0d2ce93d36bc67d"
     },
     "features/sketch/dimension-expression/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 15,
-      "sha256": "6c6c325d1189667b261e770fcce865d6c27e25d5eec6c4afa81fce9966647110"
+      "sha256": "ea0da4ccdcb0e75ded7091358bb7c0d5a35bc8f31b661623d835b81302e57d4a"
     },
     "features/sketch/dimension-linear/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 24,
-      "sha256": "788f75e7f39163c99851fe6b21bb7ec65f986be3058347862078b829c40d1096"
+      "sha256": "997e775204e832e2a54bc1973c23df1f8bd71934fd8268700d3b758549f07282"
     },
     "features/sketch/dimension-radius/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 19,
-      "sha256": "aad55c90a30f1abb06fdb7e746092701be1db4d7f4aa73375a576e26bc7fb8b9"
+      "outlines": 1,
+      "scenario_declarations": 20,
+      "sha256": "29889087377fe593713d2e3a2c5c8aa909480c618b92cf5840dd56458e0f1901"
     },
     "features/sketch/dimension-settings/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 17,
-      "sha256": "ea2eed222bebe5f76e0b04720cd2a8f284fa29baf9853f5e0001e250a3e8cb96"
+      "sha256": "2d144fdcf07cd023dc2efd08a62eebcdd2e92ffacd2cc59d6aa19967a3a8d855"
     },
     "features/sketch/edit-coordinate-system/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 9,
-      "sha256": "728c67d3050660b10a7bd8e1c1b4c74f4044609e2640c9e0a335688e9bdfb9a4"
+      "scenario_declarations": 8,
+      "sha256": "8e74deebdfc4dbd88ceb4f3664b620aa7f312240a1b267a53928613c7b99702a"
     },
     "features/sketch/ellipse/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 19,
-      "sha256": "af53af88f7a32b441d76154fd75aeb36e68d4e673c47d21ecefa5be14cef5a6f"
+      "outlines": 1,
+      "scenario_declarations": 26,
+      "sha256": "901d9f2628703a7b5f16ce205c3d5328ef0f4afe3a9cd2c648232147728fda80"
     },
     "features/sketch/equal/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 12,
-      "sha256": "1a5984c4c11d150bbc47b844e144e2050d37e6dc62053cab7128c29c4648f049"
+      "sha256": "e95a76e3b25815b4ca37eb499bf299f031b79633acaf273df88d764395ef1dec"
     },
     "features/sketch/equation-curve/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 19,
-      "sha256": "78bab1b56aa7d6bb0ff69c004b9710fadf2efd3323e284a14233b22c4953a409"
+      "outlines": 3,
+      "scenario_declarations": 31,
+      "sha256": "cd092f0cc2e95eef7a6b442b8b6349d35342111f74671b3f3c8cd5195f121e69"
     },
     "features/sketch/explode-block/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "0aa6d0c36bc26bfac8ea4d9963fd67ba7874fc2f90f34c4d2b73cc3b9220056a"
+      "sha256": "380cefc4e6a661d03e7a6876687fff2337f3e1aed5b310f54effca69b02ab0c5"
     },
     "features/sketch/extend/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "a050ae26bed40e8d8d1839276f2900306cc8c80debccf4b0d11d3a5c00e630ec"
+      "scenario_declarations": 7,
+      "sha256": "74c6ef6ba452de0c5e73ffaf250be08e5eb253042530f899fba9e5584a79d0db"
     },
     "features/sketch/fillet/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "38d6aa866a66b03c320584f9f8ca140cea3ae44b4bcdedccabd85b1d41f557d3"
+      "sha256": "abe9aafecd32ddf982ba316eb80d26ac9a70a209dc59c26261459c83c28c0c2c"
     },
     "features/sketch/fix/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "20eb61e732aac70e2a4f566970d5cc059b35f590e55bb36431c287ab910e5be6"
+      "sha256": "c1b0d1c2cfb4491ce6ccc130610c53b26630ec046603c34c531e5e3d4a0ad2a0"
     },
     "features/sketch/geometry-format/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 20,
-      "sha256": "47ad4ddca342e668856d5336ef0370c42d06cf2f8d4dd2c78448bf402eb451c8"
+      "scenario_declarations": 21,
+      "sha256": "21a4995dc675bb6ca0b19276b63a6be26ba46e187fc700a4d6168d5dffe6357f"
     },
     "features/sketch/geometry-properties/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "f910bb086867ff471b8d286e3a052649f6babdb0fb8579d21664ff21b065b8c1"
+      "sha256": "6e1b2eac5cc6d95b1bc31b33094702c4fd981a4700236ba43599d93b5e2b3f42"
     },
     "features/sketch/geometry-text/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 21,
-      "sha256": "12d091195f3105e430e7a622fea4b59a80e95edbbe27a469a2ebda39a65d225b"
+      "sha256": "a0b97070465efda4e903e899a44cde2da5491dbef880816aebdd576b08cd3a31"
     },
     "features/sketch/horizontal/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 14,
-      "sha256": "aa4a08451398b553813a5241b806ce9ffffb1f0c562b3f65c6c2f8abe960d226"
+      "scenario_declarations": 15,
+      "sha256": "a58e73eff1ffd8df49ebdb92080570d3dfe0f5a428f70ce69f17b7ec53e64f69"
     },
     "features/sketch/image/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 19,
-      "sha256": "63e614ad5c358ccbab48e02db77993f36f7996370da293c9b53e06b66be72ba8"
+      "sha256": "72d55b682bde9c1514cebb8d58e05d3df8b15ab7e42f0c5ae4ddec601840ca0c"
     },
     "features/sketch/insert-block/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "0e240116c1c451e56c8c4673dff45c707fcb8c98810d624829abce95a5187e89"
+      "sha256": "a83fcd21282ce0c2f37f578b2be263ef4860d0316c40321b423ed7dd266ee202"
     },
     "features/sketch/line-midpoint/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "7c31c8adf5d08f6aadb45aec873f97f779111d6c8939723e269bfd5100514dbc"
+      "sha256": "46969215e800fb4c6d683e0779195aed3c2c32733e3d43359ad6f19a865ec187"
     },
     "features/sketch/line/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 29,
-      "sha256": "da19a8fdf28b30b343b963d0da5b05a00d305254d07797cfc74cf19544425aae"
+      "scenario_declarations": 28,
+      "sha256": "0ab813922d44407d112d75b4c3442f23c450dbc7a9ac01f24ac7c64fcac5cd0a"
     },
     "features/sketch/measure-entity-picking/measure-entity-picking.feature": {
       "outlines": 0,
       "scenario_declarations": 2,
-      "sha256": "a4f61db6185add10d22ac01f80259578cc85a68abb9301454ddf8b7c9f6a23af"
+      "sha256": "e9c111d6f0325a338c584a51432d835f726cd4a14a5ccd83e5ac20909ec73452"
     },
     "features/sketch/mirror/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 16,
-      "sha256": "dc8b5281e3e83f151d0990be2502306d05a5f77f4d48d6bc34e90f4aeadf1c44"
+      "scenario_declarations": 17,
+      "sha256": "ad7a871ed101cd9bee0932d245e0b8f0de3fda9fea862837c541af4b49d89c95"
     },
     "features/sketch/move/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 27,
-      "sha256": "42fe188a2145d98a47e57b310df3e4ba7cd80f071d54cd1df9ada567c2b94f1b"
+      "scenario_declarations": 31,
+      "sha256": "bedb713b0db753f472352936aedbc4eaa448440ef9bc0c30fe6496baa8c07bd3"
     },
     "features/sketch/new-sketch/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 10,
-      "sha256": "e4011485e2cfe78197b73450bea0d26ba2b0dbc54f2307d3b27364ffe9d9a20d"
+      "scenario_declarations": 12,
+      "sha256": "0520e6612ab231329ab39813e7af67590f3a423680ade1cfa4b37ac182ee8080"
     },
     "features/sketch/offset/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 12,
-      "sha256": "f7aad639915877601b9227956ba601a7f5f3292e2e8f0827f81723dcd3523614"
+      "scenario_declarations": 15,
+      "sha256": "4ab57415ad3abe54f988cdaa98525dba11151bfb9ad70d99ec1d9646ca2f567d"
     },
     "features/sketch/parallel/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "969a3b4dcad739c88a35e4306615ef0f029447d3b9c524c80f7210f3981ada76"
+      "sha256": "e008d39db42875fee679023111474c3ad8106d95a59cc36d723b34299e2df258"
     },
     "features/sketch/pattern-circular/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 35,
-      "sha256": "131e27b824ac3eab2b2dc1878bd1ff85dc8a6680777f1c07ecce5b26a0d6df79"
+      "sha256": "5363389188a03ed88ed0ce6c51e221d6fa4d40be2fef8a9437d44443c40e7256"
     },
     "features/sketch/pattern-rectangular/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 54,
-      "sha256": "ef218083da75fe1838110f1f62662cc538c43fc1130fadfc878ebb486e2accc9"
+      "sha256": "91e362895ae50f677abd91d9621203fd4bbf7fd15c5b3ee54ed12ab2b10484d1"
     },
     "features/sketch/perpendicular/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "b09afd7327a1a5e6b60d7da7be9735e7635522576cee0b76a164f193cb833da2"
+      "sha256": "25e0dde609fd71c1dd1134744b2b82935906c564311f4d9a2ab9f7943d0c9420"
     },
     "features/sketch/point/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 9,
-      "sha256": "d35dc30890fa50b930dcb1b19fd91396c0302ceed365290f5ded0f30b00af3c2"
+      "outlines": 1,
+      "scenario_declarations": 14,
+      "sha256": "6eb805a874cf7ba08798c4f331ac10040997cd7f304775838a2862e2fed105c4"
     },
     "features/sketch/points-import/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 12,
-      "sha256": "5a08553e6b3383c24ccfb7982785ed690a480e04312a28f0cb1038b0bc320b5f"
+      "scenario_declarations": 13,
+      "sha256": "6d7fd905146b2037c39bdc8f2d35afdf7e0eb5a91892a88534c72ff356bfa7b7"
     },
     "features/sketch/polygon/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 28,
-      "sha256": "23a4fd1f77aac570edf228ed553fb3bdf60b3c180c3e9c0370d0822d86099926"
+      "sha256": "6e0b3e1c3052e3125a9d70d468084f852161da08a5c65a9c5afea131ffd3a78b"
     },
     "features/sketch/precise-input/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 7,
-      "sha256": "c899c48604a4310e5c0734482f8a436f5545f66db1fcbf365acf51fd733f1b44"
+      "scenario_declarations": 6,
+      "sha256": "4d055e68227c4d370d68ca972072a12e20e68263ac5a4e1777e8e41917fbb57f"
     },
     "features/sketch/project-cut-edges/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "3bc81b9bcf560bfa145d76bc6980111fe059ccc1e2d14870ae570457016f7860"
+      "sha256": "e216d49ab8cac8f5e7f1bb3749cbbf3e685a3e490147397102b64b295dec5aed"
     },
     "features/sketch/project-dwg-geometry/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "673ca646862a1ba9e123cd44390dae354f124003c88ab812db792748427258a7"
+      "sha256": "f1c33f67816df3c2f65f939c5308d2ce3f68ac9c1d219ed83b5464815dc0b435"
     },
     "features/sketch/project-flat-pattern/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "3f82108edf3a63f6dcba3f1518a0295f7625dfc14e0ecb31033b177a4e074101"
+      "sha256": "8713ceee688259d8cf97e665a6cb0f61b0a1083ef52915376a03913f4ae9880a"
     },
     "features/sketch/project-geometry/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 17,
-      "sha256": "2f4df0ec8af24f4d6c20a2a1ec0e5c4ceb87164e4437487f00be91c51dfd5473"
+      "sha256": "5bbe8ce8ba7ca5f09ff812b358b60a3f9a7be41f8dc88d20a99095d8ce7baf39"
     },
     "features/sketch/project-to-3d-sketch/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 7,
-      "sha256": "d22309b5fb56f2ff177e09615efbf83f156071bf5c51e989d3a765725786c922"
+      "sha256": "491ef5cc92d1121a47ebc0ac2f5fa4a9972c270a99c4a4c41028e817bec3b124"
     },
     "features/sketch/rectangle-center/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 15,
-      "sha256": "6440c265d9702d4aef2b05abffc454e23c47e9f9d952a873527ecd538361926f"
+      "sha256": "9f6fdfe55acfc9ac481ab9bb7becf5808028638a4e42812c2b289df7b25700f9"
     },
     "features/sketch/rectangle-three-point-center/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 14,
-      "sha256": "c2966a5afc879a79ea511e2335002bf9b0622c9bc42c2e1e0aaea072073b549f"
+      "scenario_declarations": 18,
+      "sha256": "fba8c2fc3773edbc976a165d05e3fe89fc2c5d01161741f8ca917411e3a1d8c0"
     },
     "features/sketch/rectangle-three-point/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 11,
-      "sha256": "5a220e7a030d7158e9a8b5a334dc037190b63c4fdb23f2be6f715aa9db5ccf69"
+      "scenario_declarations": 13,
+      "sha256": "a143a180d0b1ec7dd65d90edcc8b2214dcf8f7270214223637348285a5637260"
     },
     "features/sketch/rectangle-two-point/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "76882454042afe7a01b2a43ebfb7b83d95e9f25d8fcfa75ebe4cf1a373ec783e"
+      "sha256": "7ce3819ed9551ca92ba750702009f373377b38732d9f5007bea32217643fa502"
     },
     "features/sketch/region-properties/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "a0d18f97be86c97fa47b6b1e76b21763c0a27321e44b509eef130c70cbba0197"
+      "scenario_declarations": 9,
+      "sha256": "390a65e3a3253fced2340ac6530065017299e08d96e57908c5ae1e4990c98b7c"
     },
     "features/sketch/rotate/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 22,
-      "sha256": "032d572083d708e1d678f81f31bcf40cc6dd01d90c6e2f08093968e5b223e3b8"
+      "sha256": "191c0fa2e536c2817459b2f5a1e69554eb3f4c083a6410e0ae4613bc50963e2b"
     },
     "features/sketch/scale/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 33,
-      "sha256": "4b088a1e24b298964f60833f6c811a9be6991a0d7221d3c3ba451bffda3dfd3b"
+      "sha256": "1e9f2e88aa39a2e633cca05e258d8b65f074a17d8051a31689ed93812f8dd6a7"
+    },
+    "features/sketch/shared-tool-lifecycle/shared-tool-lifecycle.feature": {
+      "outlines": 2,
+      "scenario_declarations": 2,
+      "sha256": "ec5e8f9c836f6dd8eeaed57e5252078aa03042095189c8fa1860684d4f0fd0ea"
     },
     "features/sketch/sketch-doctor/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "c3e99c1679196479c0dfb1d4483fdfa50add2c2026bdc9149ea1c49c25491b60"
+      "sha256": "e8d42f74d93fe1a6b07a9fb75546049870aaeaf10cce5e182cd9fe20eba9ec22"
     },
     "features/sketch/sketch-preferences/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 3,
-      "sha256": "7a5a5e600f8213f97978d926448c9f7be5431f71e2155e6b2fbf5ed0fa9cd7c6"
+      "scenario_declarations": 4,
+      "sha256": "d1cdeb8279cb02660f7c2d0f3a6c18fd403739fc5c6d0fd03881c76d0aa5a3d7"
     },
     "features/sketch/sketch-visibility/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 2,
-      "sha256": "84ce1cf47dee8bbb27a8ee769a6a2599c2c6bf7262bacb7c313b86843645e65b"
+      "sha256": "8c541bd3df1c76a6abfd817432fb1d0547a97b8584f6b43c5650d0429ec63f10"
     },
     "features/sketch/slot-arc/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 21,
-      "sha256": "d1d73cb7f681a20efce9ed928a8767e583896d14a26de0e5e02758e95c3fb753"
+      "scenario_declarations": 22,
+      "sha256": "33156d6648dc4e0a1e193bdc63d56164d9caaf5c2572ecb5a8a1475d91d560e2"
     },
     "features/sketch/slot-center-point-arc/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 19,
-      "sha256": "c65854f3f246db02b2279bda0926f23d1c223075e4d9cc007d997889bae73209"
+      "sha256": "7d5724b6bd86a4859e84bcdc2b67253fe3b17903362433ba9cb9f5f775106ba3"
     },
     "features/sketch/slot-center-point/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "9abca7666ff008518a630a15a89ff5eb7701fb3c98421024b68fd23a91d9288d"
+      "sha256": "05cb95e49c4295b7ad879585bd07da85c91cebf6f9ebae1963d891dfb7ba290a"
     },
     "features/sketch/slot-center-to-center/scenario.feature": {
       "outlines": 0,
-      "scenario_declarations": 16,
-      "sha256": "8c621c81c11363be58cdf369dd13196616ff5a94a4ff2ed78123da8b83b21e76"
+      "scenario_declarations": 17,
+      "sha256": "f6b12d7a07fce668d36f1d8ff9c337f7775fd860efedadafc0c3c081cb6a133b"
     },
     "features/sketch/slot-overall/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 16,
-      "sha256": "180849eb06757d8cc7e765a8483319630f52dace4baae790fee010213f18ceb4"
+      "sha256": "ecd998c3f8d424e156c82a1dfad69da37e3d66808599a7347b4a704154130fed"
     },
     "features/sketch/smooth/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "d0eec1a8c0789bcec629b8513d487ad245d79e15d860b379180491c2139bb00e"
+      "sha256": "dbe4c98ee0ce340685ee175d43d2c7346596acc85f7853440a6036ade7e0608d"
     },
     "features/sketch/snap-to-grid/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "5deb3f3ae689d75fe78621d6cad3f6a7fc97d702e64896a21b4c17355a42d92b"
+      "sha256": "967288fc1171b399e80086620ab7f7950feae10de279f3258b13871f18aa3b5e"
     },
     "features/sketch/spline-control-vertex/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 38,
-      "sha256": "bc44d796a869445f124dcac9b673474ebe441471562cdfa983b64e75db14b4b0"
+      "outlines": 1,
+      "scenario_declarations": 54,
+      "sha256": "da9e9258f07285eb67064819fd43f8be1d24b4cefb137846b39211153dfb8d85"
     },
     "features/sketch/spline-interpolation/scenario.feature": {
-      "outlines": 0,
-      "scenario_declarations": 40,
-      "sha256": "b8985f948c332e98d1571c255bf3a2ce3ac910dd68deab349be6c6eafe7cf1dc"
+      "outlines": 7,
+      "scenario_declarations": 55,
+      "sha256": "8e26147ac5699166014c349b8178f96cad7fbe6033dbe6b15db33e4d8acab652"
     },
     "features/sketch/split/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "dac9b2b387d0627adc56ced1dd0ff7b0abb507648885efb7bb3c8bf3acf09ae1"
+      "sha256": "b7ce5fdb4fd2318148a0b71a86fae7d14c7ca3a92006ece0ea323253f53dda54"
     },
     "features/sketch/stretch/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 54,
-      "sha256": "e5df9940caba7d2f92300f0c2e142d70bb22f6fd03f9f0ceaf8f6e57328fa348"
+      "sha256": "429506703a6fdddbc2dd727e01c22d95601f48747a6b9b534202df771fd9cb51"
     },
     "features/sketch/symmetric/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 12,
-      "sha256": "eb58fa5237780bfd08fd2b41b24f2b3fb4699b42ccc4925492e64955d00706fb"
+      "sha256": "c27b472036f84997cf60fdc78257ce65d6086b340943c92487f939213f3bfe0c"
     },
     "features/sketch/tangent/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "5185254dee93de22a69043247628adcc18bc19ada940224a04d37a82da8cc66f"
+      "sha256": "ebc2f5fc0fd4efcb1f9c5802c3366cf50b41b32b96e3e6d92b05946d1c8a0b33"
     },
     "features/sketch/text/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 38,
-      "sha256": "0e8f627cd0eb991bc18c2615f759ca92be1e1c121eb0c7a819b68f2b08706a3d"
+      "sha256": "daf3e2ebc0d6243ece3183a354b396a2a46d5269f6e408b9844ec3c1f1a00628"
     },
     "features/sketch/trim/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "41b5ce316783606e93a45617c776a75f42725bb7d59f0c38fa1b845a35e45607"
+      "sha256": "7d9ddbb2e912384f5c580a899d27f084744a2d9f0160272620b9aa182d665539"
     },
     "features/sketch/vertical/scenario.feature": {
       "outlines": 0,
       "scenario_declarations": 14,
-      "sha256": "662dd235f803483916bdb0d04c8424ca6a1daa0736d4e4004845cfff84bfdba1"
+      "sha256": "9bb3e05f47fc47f0ff7112207e0181328634b544953a603d51f9592b513b1e19"
     },
     "features/sketch/viewport-entity-interaction/viewport-entity-interaction.feature": {
+      "outlines": 14,
+      "scenario_declarations": 69,
+      "sha256": "5a2b8d5f398815a73214f6e9e11466d8bf45ee3b65c998eaedb0bca5f51a59dc"
+    },
+    "features/sketch3d/3d-transform/3d-transform.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "b026f6a89824c1c50b8d6d2f7d9ae4c6fecd5c25f0cb6f87fa05063b205841d7"
+      "scenario_declarations": 13,
+      "sha256": "cab059fa8dfcc658caa7852480df93e3fcc5c13ad3f8122eebf02e8a2c95fdab"
+    },
+    "features/sketch3d/arc/arc-selection-fixture.feature": {
+      "outlines": 2,
+      "scenario_declarations": 6,
+      "sha256": "78e9e4666b6c36b1a5b624ac04b96b65d43f58e4a00d1615a4c5bb682d48da14"
     },
     "features/sketch3d/arc/arc.feature": {
       "outlines": 0,
-      "scenario_declarations": 2,
-      "sha256": "fcd1324aa9693faa6643ec83225fefe91a59e4636d6a14fb75e85a5f90530796"
+      "scenario_declarations": 14,
+      "sha256": "c1c7ae85f6eff12353268d24cd4659a8e0ffadb86b834655a1356ffa0737334c"
     },
-    "features/sketch3d/helical-curve/helical-curve.feature": {
+    "features/sketch3d/bend/bend.feature": {
+      "outlines": 1,
+      "scenario_declarations": 11,
+      "sha256": "80ed9640ac6dbe974a71753cf29d5b6457ecf50bdac04b83ac46aa4e41d528b5"
+    },
+    "features/sketch3d/coincident/coincident.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "56d55b7878b3c03176880a4a9ef7649f4e6971749d3d2867cdd4ee7a016e22ea"
+    },
+    "features/sketch3d/colinear/colinear.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "79cad9a48314b8c12d83ac13be4da7963abcedadc22a3370dc0936243a9b5f05"
+      "sha256": "ad9ee0f1dc9ca9070001e55058cbc05a7ec8e3f3e302b88dfd7611a5e6d5944d"
+    },
+    "features/sketch3d/construction/construction.feature": {
+      "outlines": 0,
+      "scenario_declarations": 9,
+      "sha256": "9306474448336dd7ea87270e6e8933932a540d4415f03d58f2784693ddbd3e6e"
+    },
+    "features/sketch3d/curve-on-face/curve-on-face.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "f0d3633cc4e64bb8c70a5eee6fed735be4915f2972877f8c661fe8d80d794b37"
+    },
+    "features/sketch3d/dimension/dimension.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "38deb3bc28a10975177e07c6f29dd6716e04c165348431e962da0a25a69cb6fe"
+    },
+    "features/sketch3d/equal/equal.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "5847469e7c4172d606fe84bb30105b3cb6956eb8e01dd5fb8de341302ff645d2"
+    },
+    "features/sketch3d/equation-curve/equation-curve.feature": {
+      "outlines": 2,
+      "scenario_declarations": 15,
+      "sha256": "711e43c336ef8f4432d100338fcda5d44a6c50643bc99fdf566d0bddc219dade"
+    },
+    "features/sketch3d/extend/extend.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "af1574ff03dd2f066c290200794483915e24a16f725ff0a7c402f12705cd4e67"
+    },
+    "features/sketch3d/fix/fix.feature": {
+      "outlines": 0,
+      "scenario_declarations": 9,
+      "sha256": "039ac6141b8d49ba1ef27f9d36d69dc44b344eb37e6db21615086d95d9e2adcc"
+    },
+    "features/sketch3d/helical-curve/helical-curve.feature": {
+      "outlines": 1,
+      "scenario_declarations": 20,
+      "sha256": "d2cbb9768042d064c3dd35bcdd0f2d88ae201705e4456f7cb2e67f95b4e4c36e"
+    },
+    "features/sketch3d/include-geometry/include-geometry.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "de16db30dd430617ff120fa2269aad5a3074393d0702f9a7f5b3110684495e76"
+    },
+    "features/sketch3d/insert-acad/insert-acad.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "62eb8be0e73143afb3e1497856a1136e836a52f9219c6c636120a1e971feae9c"
+    },
+    "features/sketch3d/insert-points/insert-points.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1d26154ebcdce780bab8d32d64f8f7e768e5674eeaa9100bf0ced3b8f0789edd"
+    },
+    "features/sketch3d/intersection-curve/intersection-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "d9ff84061db124492b84113f8e5627b0b45ea4e14aa0c843a7e2d5f5499c2c39"
     },
     "features/sketch3d/line/line.feature": {
+      "outlines": 1,
+      "scenario_declarations": 25,
+      "sha256": "d2a52f1d7218fc8224f80281500bf9db66ad168b57d1c16884f66758882fd6c3"
+    },
+    "features/sketch3d/mirror/mirror.feature": {
       "outlines": 0,
-      "scenario_declarations": 1,
-      "sha256": "5bb14c2437708738603572a315eb8be666ee9655d51840e8080c624abd75fa8e"
+      "scenario_declarations": 10,
+      "sha256": "196e19127cb2cafa28fb221881e0cd33b6729642f5369d3e39c645a918a4d91f"
+    },
+    "features/sketch3d/on-face/on-face.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e362329aa94b5f6dcc6266d95e19fe5a1abfcdcd6015d33d6ac7286f8231c72d"
+    },
+    "features/sketch3d/parallel-x/parallel-x.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "55d567e158f1bcf62e65f6acbb3b18e9fa4f9fccebedeb59d066ff1aaaca7669"
+    },
+    "features/sketch3d/parallel-xy-plane/parallel-xy-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3f72f64a62acad545cf48d5941e8063daf2043500abc1f80aa996e251139054b"
+    },
+    "features/sketch3d/parallel-xz-plane/parallel-xz-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ffbdd0f9f1d97e18b586b9c480273b3ce4e4d9e389d031445a9fbf9d1fd72439"
+    },
+    "features/sketch3d/parallel-y/parallel-y.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "f12dd4faf2565c87f5d4003d298e5ad9f5df94a95775c94d9d47119f406f3e69"
+    },
+    "features/sketch3d/parallel-yz-plane/parallel-yz-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "22c450c48fdccefdc08bd258f9154e4b09b5b12613ce53ece3385c0af4128fe7"
+    },
+    "features/sketch3d/parallel-z/parallel-z.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "cae9ad9655eb17647ddb0c0de9e46f42e50bf98e4ea4cf7ad656f0f99c41d585"
+    },
+    "features/sketch3d/parallel/parallel.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "96fe442ebe05d073d36082c37b3d52c8eabad786dfc9d8887439b8c00d276573"
+    },
+    "features/sketch3d/perpendicular/perpendicular.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "15b44bee8d4f6a3e9f86a90021040c8d60bda9bcc1c3d50734ebe39848c0068f"
+    },
+    "features/sketch3d/point/point.feature": {
+      "outlines": 2,
+      "scenario_declarations": 17,
+      "sha256": "9e33b46b4a52a4a741021277590181da9edaabbf702023cffd92ed5bd55e17f2"
+    },
+    "features/sketch3d/project-to-surface/project-to-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e313e95a4005c61862793aaa87d834b1dc46ef839b6a79256ecfe03d25ce45b4"
     },
     "features/sketch3d/shared-tool-lifecycle/shared-tool-lifecycle.feature": {
-      "outlines": 1,
+      "outlines": 24,
+      "scenario_declarations": 111,
+      "sha256": "145e4c9363fc369c78f6432912cafa89575ca5f102235ff9fc8a1ddd936415ee"
+    },
+    "features/sketch3d/show-constraints/show-constraints.feature": {
+      "outlines": 2,
+      "scenario_declarations": 8,
+      "sha256": "8c32b37407d5306eb27bf0eeefbf9f5f2bfebb0d012c4ba56802e51b30c122d3"
+    },
+    "features/sketch3d/silhouette-curve/silhouette-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 8,
+      "sha256": "2f7ddb37d90db7b92153f1915cd05af83f5627969a33ebbae87850c7f100fd4c"
+    },
+    "features/sketch3d/smooth-g2/smooth-g2.feature": {
+      "outlines": 0,
+      "scenario_declarations": 1,
+      "sha256": "881acd2645c8f0d611b1a0a329516d8144620768bbfdb18673b5f07610f8fb0f"
+    },
+    "features/sketch3d/spline/spline.feature": {
+      "outlines": 9,
+      "scenario_declarations": 33,
+      "sha256": "ab8af8c1dff8bd9a9c7c6cd0f50fbb17b5cea6d799d5edbc32265bff44e839e8"
+    },
+    "features/sketch3d/split/split.feature": {
+      "outlines": 0,
+      "scenario_declarations": 1,
+      "sha256": "1f46ddfde4c51af8c0f432b9d598412343e55bbe6add281a7fb3e78f49a90f52"
+    },
+    "features/sketch3d/tangent/tangent.feature": {
+      "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "1be38d8680a6dcf5dbcc75fc44026a25d42aba70ec1ee099c821168e8b7317d0"
+      "sha256": "1a1e9bbb61edf1257dd16bbc0b6b35f77e6c010c5dcecb9873898449a580241b"
+    },
+    "features/sketch3d/trim/trim.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "ca0a8641299ddebbf9971e90db7d23744a6793e43d953556c668f98778fea1d9"
     },
     "features/solid-model/bend-part/bend-part.feature": {
       "outlines": 0,
       "scenario_declarations": 7,
-      "sha256": "fd5acdcd636ef73a7a5fabe8bd7d28f31a011a9ec4242225b29f170e30f2dc68"
+      "sha256": "cceba3028e165c306d69ef4d325b30f1dcffbed2e93b74887d8f499401e5fbe3"
     },
     "features/solid-model/boundary-patch/boundary-patch.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "14c466ffd579a4acca7c2573eba2db625aa08c945481f66f8e1f7c25fc415ecb"
+      "sha256": "d1f952650def460278a6090719751aa666ab543d76366dd22eff9e69db4c2867"
     },
     "features/solid-model/chamfer/chamfer.feature": {
       "outlines": 0,
-      "scenario_declarations": 9,
-      "sha256": "ff93ecfc751384091e485ea672340224e5eefb35fbadeb36785c8b26a7f45fd6"
+      "scenario_declarations": 14,
+      "sha256": "27d9cd4eabd8f4d2f0dd51242f391e9b01f5864c7fd5b9774c725d0f4f939c14"
     },
     "features/solid-model/circular-pattern/circular-pattern.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "b94a3cb909bdb053566e91ee5e50bb96e78d73aadd39568440b8dc110e652465"
+      "sha256": "af9d44079df14b902b58a52c4ce427ac048ca5da732920866300d56bcd5dce43"
     },
     "features/solid-model/coil/coil.feature": {
       "outlines": 0,
       "scenario_declarations": 7,
-      "sha256": "c2c243eef059d7be4acfb68af471b3390256e658410c45238946067085c5c0ea"
+      "sha256": "8bcb4a2ed3c1ad642068b1cef449fbd0b94c70468bc45cc01601c1e485ecca1c"
     },
     "features/solid-model/combine/combine.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "3b968b223daad012b0bdcc628ee4aaff39b6611ba792fe10d58947fc2dbfdd45"
+      "sha256": "5b93ecea1517d2bbc8f791c795826dbbf8f0e5bf27f2325938d0baff693ed76a"
     },
     "features/solid-model/content-center-feature/content-center-feature.feature": {
       "outlines": 0,
       "scenario_declarations": 2,
-      "sha256": "a5b752b1f3608fc6675b91e30d20f213c24508bc9e321fd963a770631234e01e"
+      "sha256": "f88228f46444dc531da1d547e4fc26670f48ecc2e4d347a4e2da5475e18f2d12"
     },
     "features/solid-model/copy-object/copy-object.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "2f602c768e06783d438992934561e38603c3942772068b1e14cf130cd76e7843"
+      "sha256": "027f3c002522355b6edc040fe7f80917b6c9c8a7cbe6c2e9e4b0c87c7d377c00"
     },
     "features/solid-model/create-ipart/create-ipart.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "c7c46ca2912a466f2391733f2e737589381475ded1adc2cad6dc50d798c1537a"
+      "scenario_declarations": 9,
+      "sha256": "ae34c2f9daa0f918c70d06b6e9de922f332c2fae31871a313614a72715c91835"
     },
     "features/solid-model/decal/decal.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "7071116f251d7f7a1ff8926ba5781dcde2bdcc918abc8b789fa9bad3fa6b63f1"
+      "sha256": "160b6c41ed017a70b48a69a92eb14e3702082d29f2ab9acf06bd053f27c7c671"
     },
     "features/solid-model/delete-face/delete-face.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "ac1c892092568bd6e6eb7221f74b6b7b6090aaa85b37c4a182b69537da782db9"
+      "sha256": "c5d692ab5575d307018c75f6aa860d1d9a1e523a90bce5e4fe0e07cc8641f460"
     },
     "features/solid-model/derive/derive.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "9db7ce3b9b3dd9454bd04f9386f4e78d261445d08139fcad33ce95c6bb3059e7"
+      "sha256": "13c7c9e36e9a38e8323d5fde77a0095eba9f0b2da6100bda016c5ab57451402d"
     },
     "features/solid-model/direct-edit/direct-edit.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "4074200a86d2f12185e4e7bccc9e0d1cb5961b5f98e5c36b2dcf93197f0b20b8"
+      "sha256": "ff3d816eaf5b48144c68b662e55451cd6f3439168b5c95f87d5d4eb18186bf46"
     },
     "features/solid-model/draft/draft.feature": {
       "outlines": 0,
-      "scenario_declarations": 6,
-      "sha256": "a7e1a05ea5679ee6f94a7979cabaf63b1a1335b5fda02c6e3d8ba91e877cae6d"
+      "scenario_declarations": 13,
+      "sha256": "0513f46dd91df2f45af5e9c1f5ed24502694142c829fb901112df42fd9d25b29"
     },
     "features/solid-model/edit-factory-scope/edit-factory-scope.feature": {
       "outlines": 0,
       "scenario_declarations": 2,
-      "sha256": "26c3f9a2e781d247fe703754806e66cfd3804ec384cc89eb0696271235f3bf3a"
+      "sha256": "3a39b0cf8f5582dc2b04a3e27d36dbde1f7ed19df5a5213ae69e8b257b29ce58"
     },
     "features/solid-model/emboss/emboss.feature": {
       "outlines": 0,
       "scenario_declarations": 7,
-      "sha256": "5da25988b16abd736b6f7a675270dbc1a50b03a7841e08969e6325ef8e412491"
+      "sha256": "569814b31ea3152b8f768e9c54fca1b44eef5f070ef0098d0e92222bddafacc9"
     },
     "features/solid-model/export-objects/export-objects.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "1d5f04ce9385bd06c08daf81f83346cb82079f12f55ba4c1f0f980745ffc839c"
+      "sha256": "3969a054abc6b494a9a825708ff633ba83b48fe1c8f137c7457dee7c6e6278cb"
     },
     "features/solid-model/extend-surface/extend-surface.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "7da2f41361d3a0ccbbb390f80569dfddfe61457454cb2c1c23462a825f4f335b"
+      "sha256": "0ffe827504eb517a1f07c61b0b84fcaed110ab6aa132a9656345251a37967daf"
     },
     "features/solid-model/extract-ifeature/extract-ifeature.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "58ce8c27b32e73279dd1d48146dbcf2b9e4353fece5c38cbd900a86227f441e4"
+      "sha256": "959042123755bd0ec866a4aa907a900ca84ceb2e5e1ec463e6ba60f8c8c84350"
     },
     "features/solid-model/extrusion/extrusion.feature": {
-      "outlines": 0,
-      "scenario_declarations": 31,
-      "sha256": "ccb973b10334aa2f8f31a189392ad8049212caaa2938db03b034bc9f49008821"
+      "outlines": 4,
+      "scenario_declarations": 72,
+      "sha256": "e69ba8d13dc291175c969afd9a7004d46314f42721ee4434d90789e7f9e55cc7"
+    },
+    "features/solid-model/feature-properties/feature-properties.feature": {
+      "outlines": 13,
+      "scenario_declarations": 32,
+      "sha256": "7280c8696c349bce6603ae3383174203f3be62651ff4647478280003c70420ea"
     },
     "features/solid-model/fillet/fillet.feature": {
       "outlines": 0,
-      "scenario_declarations": 14,
-      "sha256": "9b5ab54a030e2c9a12c6506cd6ce355a85a10d4c875fd2641e023dc9d86ce60e"
+      "scenario_declarations": 22,
+      "sha256": "e1ade7d1474686998530e34334fc0833d7e139631b7f588828ff46402aaca0e0"
     },
     "features/solid-model/finish/finish.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "3970fcbc2ab68ff6feaecf7d282fcf7eeda03e1c8d8b5bb269227f13223429f5"
+      "sha256": "d93eee01f1432268bf92b3fba7bf6f705288801867c1c9dde94f5ce7182798b5"
     },
     "features/solid-model/fit-mesh-face/fit-mesh-face.feature": {
       "outlines": 0,
       "scenario_declarations": 16,
-      "sha256": "3c66202b885e5df93f5dfb6b1971fdae57614e1b95c83c51eff36a6e2c915c37"
+      "sha256": "a704040568b1a46eac78f0a7bde141cee2a6b53cf11b071921ab721e34e09b9d"
     },
     "features/solid-model/freeform-add-distance/freeform-add-distance.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "86f97bfa088b205a89e8b10152c19a88684d27682f0c3c8fc4435d0a54455110"
+      "sha256": "6d9b4bbbb5d29ed1a2264ee335a8e970631575d31758d0f8a44ce03d5bff86b3"
     },
     "features/solid-model/freeform-align-form/freeform-align-form.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "62fb60cf1c9c874120faa0d2aa67a8f14c452c5d67923c9486876693618e8d36"
+      "sha256": "f27f7ff9f8692531423ce87dacd02c2d60516e024895b9621f12c9e920cf443e"
     },
     "features/solid-model/freeform-box/freeform-box.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "b480184315ca661ff70f0417ee33fcbfc1a81579d543db587b128127d12d7110"
+      "sha256": "4153e6f525b4bdabde31f8954d9fcc6167c494d1d9d20fde15fe0e6684430113"
     },
     "features/solid-model/freeform-bridge/freeform-bridge.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "3a9d8d7d7eb30ab66421ffa3b2fc866a06139d7c3031931768442d4f3016e47e"
+      "sha256": "e29554722c30c153361b1295e19f21b4e758d9f1d875450f3b7dd2aded50ee25"
     },
     "features/solid-model/freeform-convert/freeform-convert.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "3794866fb8b108ecf110cdfeec877cfa0c61887285311e75fd7ce6dafb5a96ba"
+      "sha256": "2e75c3e0cfdfb69d0d31fd60d607d06b616086eb21f99eeffbda3119cea78ccd"
     },
     "features/solid-model/freeform-crease-edges/freeform-crease-edges.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "95a6dfffcb754e819e1f941196b7f25497c9bfef62bf2d1cb48d6c62203643bc"
+      "sha256": "05b662a0bd8483db8ae9a1f06398f1376311d14c38a885180e2f753b695f726a"
     },
     "features/solid-model/freeform-cylinder/freeform-cylinder.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "83da1c4c62f3a2b5712ddd488ea4be2628414fcdaf6a75d52e733e91d57f6dc8"
+      "sha256": "8789da472f910282ef627fc3c2000544058ccf2220a6568936fd47809e9bd133"
     },
     "features/solid-model/freeform-edit-form/freeform-edit-form.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "a62c43817018b3b19a710ee8bd1ca64171fdfc62ae94a1ae5c71f100b16f1ed5"
+      "sha256": "05f6872514f7aed89d47fff8ec0a8c8e69c9c8e2228c042ee976fd943745e1d3"
     },
     "features/solid-model/freeform-face/freeform-face.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "7c9c640a4fe91fe981bc82892f25729bc0aec562744e9ff23f60c58adf5b050e"
+      "sha256": "9fca569ac008004e1ea1e24e2df194c2517c3d2c3917687241f2fac6e722b0db"
     },
     "features/solid-model/freeform-flatten/freeform-flatten.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "d34b082b9b28dce9a5eb7a076c191e4cbb734887312abf3cbe6f9e32f0ca2a8f"
+      "sha256": "b937e1d3903b36ed4fd9f567b53706158e7c48d096a2293861b1c1a06501d8ee"
     },
     "features/solid-model/freeform-insert-edge/freeform-insert-edge.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "7c58044ffa1c42f441b24d4bee2fec633fe711de6811101ae349f009a141a937"
+      "sha256": "1295b56d7de636a4c6bd9accab55784602a42962e8f6b3c2e089caa7ce24ecef"
     },
     "features/solid-model/freeform-make-uniform/freeform-make-uniform.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "c555f259c297028c04345f80fde78b1995352024ce48eb042926682ab86fe1d7"
+      "sha256": "e64b36e920d37e8cd9ac93110481d01ea542875fd3b46bf4ff5287e524376eb7"
     },
     "features/solid-model/freeform-match-edge/freeform-match-edge.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "dbb69b482f91b66059b04d266ff1df969a5ba2525c74bc38566babfe32775244"
+      "sha256": "8c6190c81e43ff2546560eb0179b083196a711bd314b03040c68704c00ea245b"
     },
     "features/solid-model/freeform-merge-edges/freeform-merge-edges.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "c22867f69dbaf67ecdf0333ec3dbb4f9db02866734e3864e8c8ca5028b924b99"
+      "sha256": "6d2970cb126a16c426cc50dc0d5558aac8949191461f7552e9766cb1b4e1577b"
     },
     "features/solid-model/freeform-mirror/freeform-mirror.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "703479bc4a74a101f297c4b3276323a6cfdfd6c8afade818c0e6d4131ea386d9"
+      "sha256": "062cc2e1a900ed9c79621267e408234baaca38e301083b46b84bf9fa49b977fc"
     },
     "features/solid-model/freeform-plane/freeform-plane.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "94c3f4725bc46de4eec605c2fbeee5a503d46851f6808f908cc3eb43d8d3c8c6"
+      "sha256": "2a08b433a91a56e54030ef3cb911dfa90da32e7414565690028c5e09dcc3ff00"
     },
     "features/solid-model/freeform-quadball/freeform-quadball.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "50e3fcc96871190501a71fa3aff44b40875ac183e3b040b14face1dddb2f6068"
+      "sha256": "178a7a0b6030c132ad6e944abff091a05be9622626f98004008c97df0c412dae"
     },
     "features/solid-model/freeform-select-through/freeform-select-through.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "64c1fc93b7470303c1fe2b8395ae9c76aaea6f0d1828c497d9ff5eee1ddc0780"
+      "sha256": "16b2f74bc5e05d8dcb21f4d9bfdab8c9fd7346daa6d530066e83734d86a67210"
     },
     "features/solid-model/freeform-sphere/freeform-sphere.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "cce97719bdf31def3cba01ff32f687c87ce68e6f82e8c76248c40b89db2766fc"
+      "sha256": "530f833595d74855a59b672451dce5e207d3aeb4493948bdb26faf39e1d0c54b"
     },
     "features/solid-model/freeform-subdivide/freeform-subdivide.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "ba52891b6e71f467c3f3bcfb7658a8d687579bf83959d490fdc091bf925eafe1"
+      "sha256": "312ae30ff3801835716d2096110e285bd6e323a65b3b12cd6b20277a4247e057"
     },
     "features/solid-model/freeform-symmetry/freeform-symmetry.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "97b08363dd4cedb2298b44fce482c03370f0b58ec827ca28a6c3c7db024ac722"
+      "sha256": "72c2c706fb0a12a2d4af07c20d0105af5df896457f64bc10c5d236107a6daf8f"
     },
     "features/solid-model/freeform-thicken/freeform-thicken.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "6e03052b13ab70fc8ab20e027dc9526071a865f0c9bb1080c1eb553b0a3d71b0"
+      "sha256": "8b80388b07f691a79a39a99ba9142fb63668ada19c2a55983e44ce82d50de11b"
     },
     "features/solid-model/freeform-toggle-smooth/freeform-toggle-smooth.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "60b7c10f1489f1cd1373fb3c9994f9abbfd4d88751f8bb28764fed236b605886"
+      "sha256": "510f29bf323b4ae1993fde528b7510f75d200752c8bb1614f2cd8d87e665f6b2"
     },
     "features/solid-model/freeform-toggle-translucent/freeform-toggle-translucent.feature": {
       "outlines": 0,
       "scenario_declarations": 3,
-      "sha256": "3e70504c217361a88f43267e2559e9deb90adf17ca17074466f5027adad3de96"
+      "sha256": "cb4d3a20736f8395de948b9a5b670a26478ecf69591efc73d0f500d7624dd908"
     },
     "features/solid-model/freeform-torus/freeform-torus.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "5aa9667a0cc38ff35d8e1d9da48d250a88c13a8e08567cc1b739cd9cf2d4e3f1"
+      "sha256": "3b541d01429474db7508237510523dd99fbc3d21a9da3c0b2c17aa7096e9bb60"
     },
     "features/solid-model/freeform-weld-vertices/freeform-weld-vertices.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "76b63dec22789420610f51d95403855a2969a2090b83694ee617ec172b6299da"
+      "sha256": "4aeea0c280cf438a3fb194ad3aa4a943cea6e070efa921a4a94e4f5b92c671c3"
     },
     "features/solid-model/hole/hole.feature": {
       "outlines": 0,
-      "scenario_declarations": 11,
-      "sha256": "d5f034d8164f78d59d732d270c0d9ac827ced5974e24b7b18257fa1d2aa0a77b"
+      "scenario_declarations": 14,
+      "sha256": "e554cf2369ffbf28d0b2cb3699494bd371648ac96600a2c0a442f36726f85cb0"
     },
     "features/solid-model/ifeature-boss-round/ifeature-boss-round.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "9bdb26d43867683a13f24b327d880a1300135f691cdcfe023547bff6efc688cb"
+      "sha256": "c8197b889cabd76b9db3e184b0015ddf45b511893133edfe9087eab95906596f"
     },
     "features/solid-model/imate/imate.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "8db95956571e8439f98f50c8af5bed5ee80a0f485b282790fea84058869c263d"
+      "sha256": "5bf63066c0f820fe8b8f085037c6960158c7764eb10c79c505c5bf72ace373b4"
     },
     "features/solid-model/import/import.feature": {
       "outlines": 0,
       "scenario_declarations": 12,
-      "sha256": "10ad8cdc267a1965b03e4ae1b809b77206651196a8a44c1c3b8a5cf124ef4dbf"
+      "sha256": "b68cec951382371e6f3be9c051da89fb4e3c3f631b466e6b3db11c692cfbeb2b"
     },
     "features/solid-model/insert-ifeature/insert-ifeature.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "4b430254aba8fae9988b28aa6f92f802f68cb60557d68647909d0eac6ec405e8"
+      "sha256": "e6c4cdf89db3e35d6fcb16247c0606f7f412d702647a6202ef919cfe54627527"
     },
     "features/solid-model/loft/loft.feature": {
       "outlines": 0,
-      "scenario_declarations": 15,
-      "sha256": "b207a6437cbe2927fdfb6c6ab136497ad41ceb59365a43113d70351738d15874"
+      "scenario_declarations": 22,
+      "sha256": "d4a6e8434d7f0bbfd09207a3363561ceec78100d5b9b387c9ffae2b70929cffd"
     },
     "features/solid-model/mark/mark.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "3f1a17a8c74fbc263e24fcbc5ad7ce313017838cdf70c41fdb12c2f09332fade"
+      "sha256": "ef66dd3c8d7cb7b9f8d32e573d97b995aa8d9c66036f5a0631baeff18c57ee5b"
     },
     "features/solid-model/mirror/mirror.feature": {
       "outlines": 0,
-      "scenario_declarations": 7,
-      "sha256": "4419101a8350e008ba4d46e1007ffaf8e460c2bb84392dceff70e4191d6b9101"
+      "scenario_declarations": 11,
+      "sha256": "fb7f0497990a24fb5028bc3ea4970e197009e7ccf755a8f93396577925c4a456"
     },
     "features/solid-model/move-bodies/move-bodies.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "fabebd4176df77b4387d46f680ae80ee890fb5cae18d420da2afb048300b1ace"
+      "sha256": "a0f830006f22328c26e12751c1c520b7322f32e9978da6ed569397db9d36aed8"
+    },
+    "features/solid-model/profile-selection/profile-selection.feature": {
+      "outlines": 2,
+      "scenario_declarations": 8,
+      "sha256": "84b4d3ad12d533a9865ecf618fdb75b129ea96a133f5841876cc4918545effb2"
     },
     "features/solid-model/projection-fixtures/projection-fixtures.feature": {
       "outlines": 0,
       "scenario_declarations": 2,
-      "sha256": "388c48377a48ee052cdf8b521d907d4c092138d7a86a3298a7134c16aefb4c65"
+      "sha256": "052354aa4e08a73d9d8a06e57660cc1e2f6ef611e5a052246c10c420d5d35e9b"
     },
     "features/solid-model/rectangular-pattern/rectangular-pattern.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "afcea5dbcc42c53b47fab0ba92c37026e91cfc7b57dbef77571d95b1adfcaa22"
+      "scenario_declarations": 9,
+      "sha256": "c78cbb1f6089243ecd03f0d67054faca1a31eb8ed0b47caaeb2f8dca6f11c4e7"
     },
     "features/solid-model/repair-bodies/repair-bodies.feature": {
       "outlines": 0,
       "scenario_declarations": 13,
-      "sha256": "7e0f35c1fdeae903632ed8ce40a190746243df5715870b19759badee4344480c"
+      "sha256": "bc4c83a0347fa496454b4edd3ec4e2481529fa27436bd6898d39733af429e17b"
     },
     "features/solid-model/replace-face/replace-face.feature": {
       "outlines": 0,
       "scenario_declarations": 4,
-      "sha256": "0b5a9622e4351423939272d40ef9ecd990daaf4805a402ad2726204d66f10d8b"
+      "sha256": "c3982839b5827d1e8f872d140c8141b599f44a509a5257499abc69b4cd4f111c"
     },
     "features/solid-model/revolve/revolve.feature": {
       "outlines": 0,
       "scenario_declarations": 27,
-      "sha256": "2f0b4ba0366f792a61d9d83a7396061a18ca89b9cde3fcbff251cf41beb07e84"
+      "sha256": "7ed19673c969287e3ebc32a768307df650268ffc38a6d451b8c8b668fdb11073"
     },
     "features/solid-model/rib/rib.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "732286c4828c3c4c077c00144418036cc13bb62904772ee00dd038b60495a378"
+      "sha256": "e39bb613a76141b7bf5d6f3dc26d0246389c785f1c0190aa32cd163c69547fca"
     },
     "features/solid-model/ruled-surface/ruled-surface.feature": {
       "outlines": 0,
       "scenario_declarations": 10,
-      "sha256": "491c2428c32487457efd0ecb8ad04056c142a04ff543aed03ee6b53702207b9f"
+      "sha256": "8001a861856d6f9e468e7dcaf2230df38dd2a2ee8defacbb1012a19554aa9026"
     },
     "features/solid-model/sculpt/sculpt.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "d55988606a98042dde13f585eb1a86d8fc1be7a1c3d4d721ee3decc85337c1a2"
+      "sha256": "6cb7ea190fb8fdea8da5121f301d3e4f0c7cddb96ad67071e2427621ca1afc8c"
     },
     "features/solid-model/shape-generator/shape-generator.feature": {
       "outlines": 0,
       "scenario_declarations": 30,
-      "sha256": "54445adcbb9e72a412daf254c23150b148179edd1cd053ff41fc8483674ec7d7"
+      "sha256": "c3f760694df6de68334a7e5b08fe7ab0ac9199e80952173b9d973cc47b1d5966"
     },
     "features/solid-model/shell/shell.feature": {
       "outlines": 0,
       "scenario_declarations": 7,
-      "sha256": "55287f08621a215e16430e73119e1ba1a4a065068ceff45c523c1270cf0d8187"
+      "sha256": "ad10aa7e1b5b24158711abd0143be6f6c12e282d3f53b2a83f1cf54ba90a51d2"
     },
     "features/solid-model/simplify/simplify.feature": {
       "outlines": 0,
-      "scenario_declarations": 17,
-      "sha256": "9a2709116886edf60a90a6baef9a497d8a1496251c7754e4e1761b4549517c14"
+      "scenario_declarations": 20,
+      "sha256": "aa7ffff5fa4f4ceb8645bdff02672293693591470414aa86f2389c5aa0511910"
     },
     "features/solid-model/sketch-driven-pattern/sketch-driven-pattern.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "59501c69e69076271f996c48e88301d32ff49ef7031b0b270d56ea9690666286"
+      "sha256": "a78b5a2728b75e770064934456a02a2416242a0adebc5a44bbade98daf170b5f"
     },
     "features/solid-model/slot/slot.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "f283d6e7d297043f9e41bea5ce03cd7883a47b86c4e4e6685e2663d9539a5e06"
+      "sha256": "03f29a1a78389ea8e86c04067b68723c6fcd7f9a3871f17724479069272467d5"
     },
     "features/solid-model/split/split.feature": {
       "outlines": 0,
-      "scenario_declarations": 7,
-      "sha256": "47c16634a4bd3cd520e54c718a86736cbc4c30f8134d7942f5a43203ad79fe59"
+      "scenario_declarations": 8,
+      "sha256": "a1edd7448579f5f5737956cdd8a487574d12e867335297a4f2b3fd7b373b0b8f"
     },
     "features/solid-model/stitch/stitch.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "6523c0e18cf864ec9cb5baf763293999485d94c9fd13bf5d879bdc19312750a0"
+      "sha256": "a1c59eb29c1c255b8dc21a23ee412d3f62102ab06b7011d6e6d08af5cf3b0e68"
     },
     "features/solid-model/surface-trim/surface-trim.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "59998677cd439f037517c669f3bc0c0a9101e6e793d3967501886e0a026c85d1"
+      "sha256": "fba322ef650e80edecdefdca5e83475d8fdb21695ed31a3e08f703d91a9e520e"
+    },
+    "features/solid-model/sweep-helical-spring/spring.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "842451dd92893c4850ad0e3eb25f4199620af2dd0c099dbc0b60c208b0353a90"
     },
     "features/solid-model/sweep/sweep.feature": {
       "outlines": 0,
       "scenario_declarations": 21,
-      "sha256": "d9e0f3cc4302efd4460da91c5289f67621cdf6a3c425f004b7de12920d4a72de"
+      "sha256": "2990dae3a3ef743043fc60c57da3f6992b00e9b71d9ad111bf75d6a7b7659dc4"
     },
     "features/solid-model/thicken-offset/thicken-offset.feature": {
       "outlines": 0,
       "scenario_declarations": 9,
-      "sha256": "f659c0f017390880194b6e8de25eee22493091dd218854f56c61f69aa0c6bf18"
+      "sha256": "79d38957c1b45ead69397f98d3abe77f5e75ecf3d93b4ed1272bbc6ba3385a84"
     },
     "features/solid-model/thread/thread.feature": {
       "outlines": 0,
-      "scenario_declarations": 10,
-      "sha256": "f4aa9cb24b033a3c254c847dad807770b237d575eee25056c3bebcad6c93df2b"
+      "scenario_declarations": 13,
+      "sha256": "5c5e2ea785a517018c0a4a9e658da0d1f2340677f609150f82d985a68d28e983"
     },
     "features/solid-model/unwrap/unwrap.feature": {
       "outlines": 0,
       "scenario_declarations": 6,
-      "sha256": "24784419281e0824a0cf84b54d0397d4cb2725fc58c4abf1bc38aa97defece6a"
+      "sha256": "f920b8a768d451ecc4f1f2f3de05526899eef4cb5e4d84f9198f04c790c95571"
     },
     "features/solid-model/user-coordinate-system/user-coordinate-system.feature": {
       "outlines": 0,
       "scenario_declarations": 5,
-      "sha256": "50cff3509170d176c23a7cc0d429f4df9257c8b8184034214ed837917651a2a3"
+      "sha256": "efe147d6112a407c0d36a8bad3f5180979d292a663b4e83838d3be8f708adfc5"
     },
     "features/solid-model/viewport-feature-interaction/viewport-feature-interaction.feature": {
       "outlines": 0,
-      "scenario_declarations": 8,
-      "sha256": "75678c715f07c208dcabf9e60a81194b01b5a6c2f95dcc13e231ea5cf45b5229"
+      "scenario_declarations": 7,
+      "sha256": "75978719de005bdd6b967585bd32a4dab8a1c7f5a61e6fb9a679938268699822"
     },
     "features/solid-model/viewport-feature-picking/viewport-feature-picking.feature": {
       "outlines": 0,
-      "scenario_declarations": 6,
-      "sha256": "af7517e1bcfb924b4da96f4e5d09490bb063d81e0a870c0db0eb1c2b93f36bd0"
+      "scenario_declarations": 8,
+      "sha256": "ae3b12c49c8aad17c0d9e07ed6c02a2a1c122b9b3472c6e851938c6aaff7e8f3"
     },
     "features/solid-model/work-axis/work-axis.feature": {
       "outlines": 0,
-      "scenario_declarations": 9,
-      "sha256": "f5fc75373453892f16e2a9a2017aea35c196468ba6ae1c30f5fca1aa3d157b08"
+      "scenario_declarations": 10,
+      "sha256": "6c6590b03abe4735f90ce88eedf04ef16299138e54a78823fdf9a29b3387dcc8"
     },
     "features/solid-model/work-plane/work-plane.feature": {
       "outlines": 0,
-      "scenario_declarations": 12,
-      "sha256": "7d9d1aed890c755eb3ea1bae741d2d8c1fd61a50afaec01676238ed98842dbc7"
+      "scenario_declarations": 14,
+      "sha256": "82b11264c6f5e9db2f3096604127238deac7886911b68551268bce37be93b407"
     },
     "features/solid-model/work-point/work-point.feature": {
       "outlines": 0,
       "scenario_declarations": 8,
-      "sha256": "d2fbd66b5c0c7b258316dd4ff7bcd032b3957c8b0293092b29c218be287fb9c2"
+      "sha256": "91f711e0d7c4e9418b88b07e419d5701c28e7e78b8295d3f9295485d6357b772"
     }
   },
   "source": "/mnt/vininas-projects/MCAD-Scenarios",

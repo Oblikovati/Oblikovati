@@ -1,11 +1,11 @@
 {
-  "snapshot_commit": "b576445b98cffd686dcc05aa8c017de2a591c8c8",
+  "snapshot_commit": "7b3150a01243379490d74d4b9b243faba1c91c33",
   "branch": "snapshot",
-  "bundle": "mcad-scenarios-2026-11-16-b576445.bundle",
-  "bundle_sha256": "d77689de7e09eaaa28dd49b8ad14aeb78119e8b6efbdd58df868f8014c3106be",
-  "manifest": "mcad-scenarios-2026-11-16-b576445.sha256.json",
-  "manifest_sha256": "840fbebaaa530fda1805b9b1a0c07c850539d364044727f9f7f834a15a82a181",
-  "file_count": 1338,
-  "captured_utc_date": "2026-11-16",
-  "provenance": "Local snapshot of unversioned MCAD-Scenarios. This is not an upstream commit. BLOCKERS.md and reference captures are excluded."
+  "bundle": "mcad-scenarios-2026-12-03-7b3150a.bundle",
+  "bundle_sha256": "e7cb7fb9c1b7eecd78a8be52d2ee35f13fea4b08d8efc865cf04728b99536cbf",
+  "manifest": "mcad-scenarios-2026-12-03-7b3150a.sha256.json",
+  "manifest_sha256": "51433c6d97da7013be2db43a7df0951a84f4732367378f7046f2946d321a0b4b",
+  "file_count": 3239,
+  "captured_utc_date": "2026-12-03",
+  "provenance": "Local snapshot of unversioned MCAD-Scenarios. This is not an upstream commit. BLOCKERS.md, advanced-surfacing, build artifacts, and reference captures are excluded."
 }
