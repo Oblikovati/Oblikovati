@@ -166,7 +166,7 @@ fn panel_titles_toggle_from_active_tab_context_menu() {
 fn hidden_captions_keep_narrow_collapsed_panels_named() {
     let mut world = ApplicationWorld::new();
     world.add_part();
-    world.app().window.native.view.resize([700, 600]).unwrap();
+    world.app().window.native.view.resize([960, 600]).unwrap();
     world.pump(Vec::new());
     world.click_text("Manage");
     world.pump(Vec::new());

@@ -59,12 +59,16 @@ fn mouse_wheel_selects_adjacent_ribbon_tabs() {
     world.expect_text("Finish Sketch");
     world.expect_no_text("Extrude");
     scroll_tab(&mut world, "Sketch", -1);
+    world.expect_text("Zebra");
+    scroll_tab(&mut world, "Inspect", -1);
     world.expect_text("Application Options");
     scroll_tab(&mut world, "Tools", -1);
     world.expect_text("Parameters");
     scroll_tab(&mut world, "Manage", 1);
     world.expect_text("Application Options");
     scroll_tab(&mut world, "Tools", 1);
+    world.expect_text("Zebra");
+    scroll_tab(&mut world, "Inspect", 1);
     world.expect_text("Finish Sketch");
     scroll_tab(&mut world, "Sketch", 1);
     world.expect_text("Extrude");
@@ -376,7 +380,7 @@ fn tabs_only_tools_closes_temporary_commands_after_opening_settings() {
 fn widening_an_open_width_collapsed_panel_closes_its_popup() {
     let mut world = ApplicationWorld::new();
     part_with_full_ribbon(&mut world);
-    world.app().window.native.view.resize([700, 600]).unwrap();
+    world.app().window.native.view.resize([960, 600]).unwrap();
     world.pump(Vec::new());
     let modify = world.run("Modify").center();
     world.click(super::super::diagnostics::pointer_pixels([
@@ -389,7 +393,7 @@ fn widening_an_open_width_collapsed_panel_closes_its_popup() {
     world.pump(Vec::new());
     world.expect_text("Hole");
     assert!(world.run("Hole").minimum[1] < band_height());
-    world.app().window.native.view.resize([700, 600]).unwrap();
+    world.app().window.native.view.resize([960, 600]).unwrap();
     world.pump(Vec::new());
     world.expect_no_text("Hole");
     world.close();

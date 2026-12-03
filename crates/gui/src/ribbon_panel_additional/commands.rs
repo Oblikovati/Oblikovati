@@ -106,16 +106,16 @@ fn draw_additional_entry(
                 .as_ref()
                 .is_none_or(|action| !action.dispatchable(context.state)),
     );
-    let bend_context_click =
-        bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
     let pressed = match button_size {
         Some(size) => context.owners.icons.button(ui, label, glyph, size),
         None => context.owners.icons.flyout_button(ui, label, glyph),
     };
+    let bend_context_click =
+        bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
     let clicked = pressed || bend_context_click;
     if clicked && coordinate {
         coordinate_restriction::open(ui);
-    } else if bend_context_click {
+    } else if clicked && bend && !has_visible_sketch(context.state) {
         bend_notice.request(context.state);
     } else if clicked && let Some(action) = action.as_ref() {
         context.actions.push(action.clone());

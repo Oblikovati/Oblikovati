@@ -310,7 +310,6 @@ fn draw_window(
             if !expansion.pinned
                 && !expansion.bend_notice.active()
                 && !format_popup_active
-                && !crate::widget_abi::any_popup_open(ui)
                 && !preserve_tab_press
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
                 && !inside_window(ui)

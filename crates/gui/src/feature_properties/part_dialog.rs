@@ -418,10 +418,10 @@ pub(crate) fn draw_scrollable_body(
     ui: &Ui,
     child_id: &str,
     footer_h: f32,
-    min_h: f32,
+    _min_h: f32,
     body: impl FnOnce(),
 ) {
-    let body_h = (ui.content_region_avail()[1] - footer_h).max(min_h);
+    let body_h = (ui.content_region_avail()[1] - footer_h).max(24.0);
     ui.child_window(child_id).size([0.0, body_h]).build(body);
 }
 
