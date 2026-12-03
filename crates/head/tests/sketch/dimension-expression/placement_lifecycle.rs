@@ -16,7 +16,8 @@ fn place_line_dimension(world: &mut ApplicationWorld) {
 }
 fn place_dimension(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::D, false);
-    world.sketch_click([800, 475]);
+    let on_line = world.line_point(0, 0.25);
+    world.sketch_click(on_line);
     world.sketch_click([800, 560]);
     world.pump(Vec::new());
 }
@@ -117,16 +118,10 @@ fn refused_driving_dimension_can_be_placed_as_reference() {
     let draft = world.state().dimension_draft.unwrap();
     assert!(draft.committed.is_none());
     assert!(draft.refusal.is_some());
-    assert!(
-        world
-            .window_text("Edit Dimension")
-            .contains("dimensioncreation")
-    );
+    assert!(draft.choice_required);
+    world.expect_text("over-constrain");
     assert_eq!(dimension_count(&mut world), 0);
-    world.click_text("Reference (driven)");
-    assert!(world.checked("Reference (driven)"));
-    world.click_text(&draft.expression);
-    world.key(ViewportPhysicalKey::Enter, false);
+    world.click_text("Accept");
     let rows = Client::new(world.app().owner.document_host())
         .sketch()
         .dimensions(&Default::default())
