@@ -210,8 +210,32 @@ const DRAG_END: [i32; 2] = [1000, 520];
 const PREVIEW_LENGTH_CM: f64 = 1.0271;
 const PREVIEW_ANGLE_DEGREES: f64 = 229.88;
 const SEEDED_BEFORE_SOURCE: usize = 24;
+fn scroll_options_to_sketch_hud(world: &mut ApplicationWorld) {
+    use oblikovati_viewport::{ViewportEvent, ViewportInput};
+    let (position, size) = super::super::super::diagnostics::window_geometry("Application Options")
+        .expect("expected Application Options window to be open");
+    let at = super::super::super::diagnostics::pointer_pixels([
+        position[0] + size[0] * 0.5,
+        position[1] + size[1] * 0.5,
+    ]);
+    for _ in 0..8 {
+        if world.shows("Sketch HUD") {
+            return;
+        }
+        world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
+            position: at,
+            modifiers: Default::default(),
+        })]);
+        world.pump(vec![ViewportEvent::Input(ViewportInput::Wheel {
+            position: at,
+            notches: -2,
+        })]);
+        world.pump(Vec::new());
+    }
+}
 fn toggle_sketch_hud(world: &mut ApplicationWorld) {
     world.open_application_options();
+    scroll_options_to_sketch_hud(world);
     world.click_text("Sketch HUD");
     world.click_text("Apply");
     world.pump(Vec::new());
@@ -229,6 +253,7 @@ fn source_end_for_drag(world: &mut ApplicationWorld) -> [f64; 2] {
 #[given("Sketch HUD is enabled")]
 fn hud_enabled(world: &mut ApplicationWorld) {
     world.open_application_options();
+    scroll_options_to_sketch_hud(world);
     assert!(world.checked("Sketch HUD"), "expected Sketch HUD checked");
     world.close_application_options();
 }
@@ -289,6 +314,7 @@ fn retained_twenty_eight(world: &mut ApplicationWorld) {
 fn hud_restored(world: &mut ApplicationWorld) {
     toggle_sketch_hud(world);
     world.open_application_options();
+    scroll_options_to_sketch_hud(world);
 }
 #[then("HUD is checked again")]
 fn hud_checked(world: &mut ApplicationWorld) {

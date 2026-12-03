@@ -111,7 +111,7 @@ fn native_overconstraint_prompt_cancels_or_creates_driven_dimension() {
     prepare_overconstraint_fixture(&mut world);
     for accept in [false, true] {
         world.key(ViewportPhysicalKey::D, false);
-        let line = world.sketch_pixel_of([3., 4.5]);
+        let line = world.sketch_pixel_of([2.5, 3.25]);
         world.sketch_click(line);
         let label = world.sketch_pixel_of([0.5, 5.5]);
         world.sketch_click(label);
@@ -143,7 +143,7 @@ fn native_dimension_editor_obeys_creation_preference() {
             })
             .unwrap();
         world.key(ViewportPhysicalKey::D, false);
-        let line = world.sketch_pixel_of([3., 4.5]);
+        let line = world.sketch_pixel_of([2.5, 3.25]);
         world.sketch_click(line);
         let label = world.sketch_pixel_of([0.5, 5.5]);
         world.sketch_click(label);
@@ -233,7 +233,7 @@ fn x11_prompt_interaction(world: &mut ApplicationWorld, accept: bool) {
     x11_input::press_keysym(u32::from(b'd'));
     world.pump(Vec::new());
     assert!(world.state().dimension_tool_active);
-    for point in [[3., 4.5], [0.5, 5.5]] {
+    for point in [[2.5, 3.25], [0.5, 5.5]] {
         let pixel = world.sketch_pixel_of(point);
         x11_input::click(pixel);
         world.pump(Vec::new());

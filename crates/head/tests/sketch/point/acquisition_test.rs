@@ -15,6 +15,9 @@ fn native_point_acquisition_honors_disabled_inference_settings() {
     ] {
         let mut world = ApplicationWorld::new();
         world.start_empty_sketch();
+        let mut options = world.state().sketch_options.unwrap();
+        options.snap_to_grid = false;
+        world.app().owner.change_sketch_options(options).unwrap();
         let edit = world.app().owner.active_sketch_edit().unwrap();
         let source = world
             .app()
