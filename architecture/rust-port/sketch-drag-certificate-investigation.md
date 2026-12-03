@@ -73,9 +73,30 @@ equations over a caller-supplied finite box. It requires singleton derivatives a
 an exactly representable intercept, then checks that the exact optimum enclosure
 stays inside that box. It rejects uncertain targets and unsupported or nonsmooth
 relations. The retained system is a snapshot: callers must check source changes.
-The proof depends on the interval implementation and supplied target bounds; it
-does not cover projected document anchors, rounded geometry, or sketch validity.
-It is not connected to dragging and does not establish interactive performance.
+The proof depends on the interval implementation and supplied target bounds.
+
+The affine certificate (`oblikovati-solve`) now also computes guaranteed binary64
+upper bounds on the stored rounded coordinate error (`coordinate_error_upper`) and
+exact affine equation residual (`residual_upper`), and verifies both against the
+caller's sketch tolerance (`verify_rounded_tolerance`), including non-dyadic optima
+such as `3x + y = 0` -> `(1/10, -3/10)`. `oblikovati-model` extends this with
+projected document anchor rows, interval verification of the rounded sketch
+equations against `SolveOptions::relative_tolerance` (`verify_rounded`), and a
+typed `Sketch2D::certify_point_drag` outcome that distinguishes certified affine
+optima from `BlockedAnchor`, `UncertifiedRelation` (such as unit-circle
+`PointOnCircularCurve` and other nonlinear relations), `Indeterminate`,
+`Inconsistent`, `OutsideDomain`, `ToleranceExceeded`, `ResourceLimit`, and
+`Cancelled`.
+
+`oblikovati-session` and `oblikovati-head` now wire certified constraint-preserving
+2D sketch point dragging through `preview_certified_sketch_drag` and
+`commit_certified_sketch_drag` with preview/commit parity, Escape cancellation,
+and single-command undo/redo. Certified affine cases (such as a fixed-start
+horizontal line dragged diagonally, or connected affine chains) smoothly slide to
+the certified best-fit position, while nonlinear, singular, inconsistent, or
+blocked cases explicitly decline without mutating geometry or history. Local
+certification for nonlinear constraints (regularity, first-order, and constrained
+second-order evidence) remains open.
 
 SolveSpace forces dragged points toward the pointer, then solves authored
 constraints with weighted Newton iterations. Its success and rank checks do not

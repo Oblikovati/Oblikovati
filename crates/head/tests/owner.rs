@@ -437,5 +437,7 @@ mod part_view_table_history;
 #[path = "owner/model_state_ack.rs"]
 mod model_state_ack;
 
+#[path = "owner/sketch_point_drag.rs"]
+mod sketch_point_drag;
 #[path = "owner/spatial_drag_release.rs"]
 mod spatial_drag_release;
