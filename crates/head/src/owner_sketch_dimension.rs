@@ -160,8 +160,8 @@ impl_desktop_owner! {
         let tool = self.checked_dimension_draft(id)?;
         let duplicate = tool.duplicate_warning;
         let had_committed = tool.committed.is_some();
-        let linear = tool.proposal.as_ref().is_some_and(|proposal| {
-            crate::sketch_dimension::single_escape_dimension_kind(&proposal.kind)
+        let single_escape_cancel = tool.proposal.as_ref().is_some_and(|proposal| {
+            proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_ANGLE.0.as_ref()
         });
         if duplicate {
             let edit = tool.edit;
@@ -178,7 +178,7 @@ impl_desktop_owner! {
         }
         self.reset_dimension_draft(id)?;
         if had_committed
-            && !linear
+            && !single_escape_cancel
             && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut()
         {
             tool.escape_once_after_accept = true;
