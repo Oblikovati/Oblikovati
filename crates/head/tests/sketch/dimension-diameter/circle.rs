@@ -8,6 +8,20 @@ use super::fixture::{
 use cucumber::{given, then, when};
 use oblikovati_viewport::ViewportPhysicalKey;
 
+fn zoom_to_circle(world: &mut ApplicationWorld) {
+    let (center, radius) = circle_geometry(world);
+    let mut camera = world.app().window.native.view.camera_state().unwrap();
+    let offset: [f64; 3] = std::array::from_fn(|i| camera.eye[i] - camera.target[i]);
+    let plane = world.app().owner.active_sketch_edit().unwrap().plane;
+    let world_center = plane.to_model(center).unwrap();
+    camera.target = world_center;
+    camera.eye = std::array::from_fn(|i| camera.target[i] + offset[i]);
+    camera.scale = (radius * 10.0).max(0.5);
+    world.app().window.native.view.set_camera(camera).unwrap();
+    world.pump(Vec::new());
+    world.pump(Vec::new());
+}
+
 fn place_circle_diameter(world: &mut ApplicationWorld) {
     if !world.state().dimension_tool_active {
         world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
@@ -20,6 +34,7 @@ fn place_circle_diameter(world: &mut ApplicationWorld) {
     let place = circle_placement_pixel(world);
     hover(world, place);
     left_click(world, place);
+    world.pump(Vec::new());
     world.pump(Vec::new());
 }
 
@@ -81,6 +96,7 @@ fn circle_has_driving_diameter_6(world: &mut ApplicationWorld) {
 
 #[when("another diameter placement is attempted")]
 fn another_diameter_attempted(world: &mut ApplicationWorld) {
+    zoom_to_circle(world);
     if !world.state().dimension_tool_active {
         world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
         world.key(ViewportPhysicalKey::D, false);
@@ -282,6 +298,7 @@ fn annotation_7908_and_112(world: &mut ApplicationWorld) {
 // Scenario 08
 #[when("the user invoke General Dimension and select that circle")]
 fn invoke_d_and_select_circle(world: &mut ApplicationWorld) {
+    zoom_to_circle(world);
     world.key(ViewportPhysicalKey::D, false);
     world.pump(Vec::new());
     let hit = circle_pixel(world);

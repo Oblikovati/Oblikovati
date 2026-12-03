@@ -371,9 +371,10 @@ fn select_left_circle_perimeter(world: &mut ApplicationWorld) {
 #[when("the user clicks inside the shared lens away from both perimeters and center markers")]
 fn click_inside_shared_lens(world: &mut ApplicationWorld) {
     let circles = sorted_circles(world);
+    let r = circles[0].0.radius.min(circles[1].0.radius);
     let mid = [
         0.5 * (circles[0].1[0] + circles[1].1[0]),
-        0.5 * (circles[0].1[1] + circles[1].1[1]),
+        0.5 * (circles[0].1[1] + circles[1].1[1]) + r * 0.35,
     ];
     let px = world.sketch_pixel_of(mid);
     left_click(world, px);
@@ -425,14 +426,14 @@ fn create_two_circles_and_arc_with_radius(world: &mut ApplicationWorld) {
         wire::{AddDimensionArgs, AddSketchEntityArgs},
     };
     let client = Client::new(world.app().owner.document_host());
-    for cx in [-0.8, 0.8] {
+    for cx in [-8.0, 8.0] {
         client
             .sketch()
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: 0,
                 kind: "circle".into(),
-                points: Some(vec![Some(vec![cx, 0.0])]),
-                radius: "1.5".into(),
+                points: Some(vec![Some(vec![cx, 20.0])]),
+                radius: "15".into(),
                 ..Default::default()
             })
             .expect("add circle");
@@ -444,9 +445,9 @@ fn create_two_circles_and_arc_with_radius(world: &mut ApplicationWorld) {
             kind: "arc".into(),
             variant: "centerStartEnd".into(),
             points: Some(vec![
-                Some(vec![5.0, 0.0]),
-                Some(vec![6.5, 0.0]),
-                Some(vec![5.0, 1.5]),
+                Some(vec![50.0, 0.0]),
+                Some(vec![65.0, 0.0]),
+                Some(vec![50.0, 15.0]),
             ]),
             ccw: true,
             ..Default::default()
@@ -458,7 +459,7 @@ fn create_two_circles_and_arc_with_radius(world: &mut ApplicationWorld) {
             kind: "radius".into(),
             sketch_index: 0,
             entities: Some(vec![arc.entity_id]),
-            text_point: Some(vec![6.0, 1.2]),
+            text_point: Some(vec![60.0, 12.0]),
             expression: "15 mm".into(),
             ..Default::default()
         })
@@ -493,5 +494,6 @@ fn click_arc_radius_leader(world: &mut ApplicationWorld) {
 #[then("the radius dimension returns to its unselected color and its pick cue closes")]
 fn radius_dim_unselected(world: &mut ApplicationWorld) {
     assert!(world.state().sketch_selection.entities.is_empty());
+    assert!(world.state().selected_sketch_dimensions.is_empty());
     assert!(world.state().sketch_pick_cue.is_none());
 }

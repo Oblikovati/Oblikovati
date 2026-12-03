@@ -136,6 +136,27 @@ pub(in crate::native::gui_loop_tests::application_bdd) fn complete_spline_select
 pub(in crate::native::gui_loop_tests::application_bdd) fn choose_second_curve_2d(
     world: &mut ApplicationWorld,
 ) {
+    if world.edited_geometry().splines().is_empty() {
+        let row = world.run("Select Other");
+        let mut items: Vec<_> = world
+            .frame
+            .runs
+            .iter()
+            .filter(|run| {
+                run.minimum[0] > row.maximum[0]
+                    && (run.minimum[1] - row.minimum[1]).abs() < 220.
+                    && matches!(run.text.as_str(), "Circle" | "Curve" | "Arc" | "Line")
+            })
+            .map(|run| (run.minimum[1], diagnostics::pointer_pixels(run.center())))
+            .collect();
+        items.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (_, px) = items.get(1).unwrap_or_else(|| {
+            panic!("expected second Curve candidate in Select Other: {items:?}")
+        });
+        syn_click(world, *px);
+        world.pump(Vec::new());
+        return;
+    }
     let sp = first_cv_spline(world);
     let edit = world.app().owner.active_sketch_edit().unwrap();
     world
