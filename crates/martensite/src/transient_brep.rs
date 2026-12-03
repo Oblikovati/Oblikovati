@@ -32,9 +32,11 @@ mod nurbs;
 #[cfg(test)]
 mod nurbs_tests;
 mod ops;
+mod surfacing;
 
 pub(crate) use definition::build_model_definition_shape;
 pub(crate) use nurbs::certify_shape;
+pub use surfacing::SurfacingBodyMetrics;
 
 #[derive(Clone)]
 pub(crate) struct TransientBodyEntry {
