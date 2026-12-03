@@ -151,10 +151,9 @@ fn build_single_edge(e: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String
     }
 }
 
-fn build_faces(
-    def: &BrepBodyModel,
-    edges: &[Edge],
-) -> Result<(Vec<Face>, Vec<String>, Vec<Edge>), String> {
+type BuiltFaces = (Vec<Face>, Vec<String>, Vec<Edge>);
+
+fn build_faces(def: &BrepBodyModel, edges: &[Edge]) -> Result<BuiltFaces, String> {
     let mut faces = Vec::new();
     let mut keys = Vec::new();
     let mut cos_edges = Vec::new();
