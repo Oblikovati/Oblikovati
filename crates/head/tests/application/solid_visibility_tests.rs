@@ -43,6 +43,21 @@ fn visibility_accepts_solid_fill_in_plain_selected_and_dimmed_colors() {
     }
 }
 #[test]
+fn red_plane_solid_visibility_accepts_tinted_solid_and_rejects_empty_plane() {
+    assert!(visible_solid_fill_through_red_plane(
+        &capture_with_patch([190, 173, 178, 255], true),
+        &[]
+    ));
+    assert!(!visible_solid_fill_through_red_plane(
+        &capture_with_patch([112, 46, 49, 255], true),
+        &[]
+    ));
+    assert!(!visible_solid_fill_through_red_plane(
+        &capture_with_patch([190, 173, 178, 255], false),
+        &[]
+    ));
+}
+#[test]
 fn a_blue_outline_or_gui_fill_does_not_prove_a_visible_solid() {
     assert!(!visible_solid_fill(
         &capture_with_patch([63, 153, 255, 255], false),
