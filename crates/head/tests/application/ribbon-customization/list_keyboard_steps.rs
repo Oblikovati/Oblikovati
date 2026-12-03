@@ -80,7 +80,7 @@ fn shift_selection_keeps_the_range_endpoint_visible_and_the_target_clean() {
     row_selection::shift_down(&mut world);
     adjacent_source_commands_highlighted(&mut world);
     assert!(!world.window_text("Customize").contains("ZoomWindow"));
-    for _ in 0..48 {
+    for _ in 0..56 {
         row_selection::shift_down(&mut world);
     }
     world.pump(Vec::new());

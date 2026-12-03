@@ -18,6 +18,10 @@ pub(super) fn toolbar_images() -> Vec<ToolbarImage> {
         .expect("expected a live GUI context")
         .DisplayFramebufferScale;
     let brand = icon_texture(|glyph, _| glyph == "BrandMark");
+    let search = super::drawn_windows::window_geometry("##quick-access-below")
+        .is_none()
+        .then(|| icon_texture(|glyph, _| glyph == "Find"))
+        .flatten();
     let mut images = Vec::new();
     for list in draws.draw_lists() {
         for command in list.commands() {
@@ -35,6 +39,7 @@ pub(super) fn toolbar_images() -> Vec<ToolbarImage> {
             let side = [b[0] - a[0], b[1] - a[1]];
             let center = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
             if Some(cmd_params.texture_id.id()) != brand
+                && Some(cmd_params.texture_id.id()) != search
                 && on_toolbar(center)
                 && (14. ..=22.).contains(&(side[0] * scale.x))
                 && (14. ..=22.).contains(&(side[1] * scale.y))
