@@ -46,7 +46,7 @@ fn drawing_sheet_displays_the_referenced_part_projection() {
     let before = super::super::super::super::capture_framebuffer(&mut world.app().window.native);
     world.click_text("Base View");
     world.expect_text("Orientation");
-    world.click_text("Preview");
+    world.pump(Vec::new());
     let preview_capture =
         super::super::super::super::capture_framebuffer(&mut world.app().window.native);
     let state = world.app().owner.gui_command_state().unwrap();
@@ -81,9 +81,9 @@ fn drawing_sheet_displays_the_referenced_part_projection() {
     assert!(state.drawing_projections[&drawing].lines.is_empty());
     world.click_text("Base View");
     world.expect_text("Orientation");
-    world.click_text("Preview");
+    world.pump(Vec::new());
     let (position, size) =
-        super::super::super::super::diagnostics::window_geometry("Base View").unwrap();
+        super::super::super::super::diagnostics::window_geometry("Drawing View").unwrap();
     let close = super::super::super::super::diagnostics::pointer_pixels([
         position[0] + size[0] - 13.,
         position[1] + 10.,
@@ -93,7 +93,7 @@ fn drawing_sheet_displays_the_referenced_part_projection() {
     assert!(state.drawing_projections[&drawing].lines.is_empty());
     world.click_text("Base View");
     world.expect_text("Orientation");
-    world.click_text("Apply");
+    world.click_text("OK");
     world.pump(Vec::new());
     let after = super::super::super::super::capture_framebuffer(&mut world.app().window.native);
     let width = after.extent[0] as usize;

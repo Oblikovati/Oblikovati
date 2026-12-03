@@ -177,5 +177,5 @@ fn axis_no_longer_visible(world: &mut ApplicationWorld) {
 }
 
 pub(super) fn axis_highlight_visible(world: &mut ApplicationWorld) -> bool {
-    super::browser_feature::colored_pixels(world, [64, 153, 255]) > 0
+    super::browser_feature::colored_pixels(world, [240, 106, 106]) > 0
 }

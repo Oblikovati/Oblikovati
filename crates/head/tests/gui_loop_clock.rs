@@ -327,3 +327,50 @@ fn idle_sketch_motion_gate_rejects_pointer_and_gui_interactions() {
     gui.focused = false;
     assert!(!gui.allows_ready_sketch_motion([300, 200]));
 }
+
+#[test]
+fn pending_layout_and_queued_input_run_before_gui_tick_elapses() {
+    let mut gui = NativeGui::new(None).unwrap();
+    let commands = GuiCommandState::default();
+    for tick in 0..8 {
+        gui_step(&mut gui, tick, None);
+    }
+    let settled = GUI_TICK * 8;
+    gui.deadline = Some(settled + GUI_TICK);
+    assert!(!gui.frame_due(
+        settled + Duration::from_millis(1),
+        [640, 480],
+        1.0,
+        None,
+        &commands,
+        None
+    ));
+    gui.activity.pending_layout = true;
+    assert!(gui.frame_due(
+        settled + Duration::from_millis(1),
+        [640, 480],
+        1.0,
+        None,
+        &commands,
+        None
+    ));
+    gui.activity.pending_layout = false;
+    gui.activity.queued_input = true;
+    assert!(gui.frame_due(
+        settled + Duration::from_millis(1),
+        [640, 480],
+        1.0,
+        None,
+        &commands,
+        None
+    ));
+    gui.mapped = false;
+    assert!(!gui.frame_due(
+        settled + Duration::from_millis(1),
+        [640, 480],
+        1.0,
+        None,
+        &commands,
+        None
+    ));
+}

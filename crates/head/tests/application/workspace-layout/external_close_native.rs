@@ -414,13 +414,13 @@ fn native_browser_search_origin_axis_keeps_selection_after_clear() {
     native_search_query(&mut world, "axis");
     super::dockspace_restart::native_click_label(&mut world, "X Axis");
     assert!(
-        super::browser_feature::colored_pixels(&mut world, [64, 153, 255]) > 0,
+        super::browser_feature::colored_pixels(&mut world, [240, 106, 106]) > 0,
         "expected highlighted X Axis pixels"
     );
     click_model_search_clear(&mut world);
     world.expect_text("XY Plane");
     assert!(
-        super::browser_feature::colored_pixels(&mut world, [64, 153, 255]) > 0,
+        super::browser_feature::colored_pixels(&mut world, [240, 106, 106]) > 0,
         "expected highlighted X Axis pixels after clear"
     );
     world.close();
