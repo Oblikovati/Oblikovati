@@ -46,34 +46,27 @@ fn collapse_origin(world: &mut ApplicationWorld) {
 fn expect_row_accent(world: &mut ApplicationWorld, label: &str, shown: bool) {
     assert_eq!(world.row_highlighted(label), shown, "{label} row accent");
 }
-/// A place on the YZ plane clear of the solid, the axes and the browser, as a pixel.
-fn plane_probe(world: &mut ApplicationWorld) -> [usize; 2] {
-    let plane = oblikovati_model::sketch::SketchPlane::yz();
-    let pixel = crate::HeadWindow::sketch_pixel(&world.app().window, plane, PLANE_PROBE).unwrap();
-    pixel.map(|value| value as usize)
-}
-/// The view's background is dark and even: the clear surface brightens it well past this.
+/// The view's background is dark and even: the clear surface brightens its axis channel well past this.
 fn plane_shows(world: &mut ApplicationWorld) -> bool {
-    let at = plane_probe(world);
-    let pixel = world.pixel_at(at);
-    pixel[1] > PLANE_TINT && pixel[1] > pixel[0]
+    plane_shows_at(world, "YZ Plane")
 }
 /// A chosen row's accent against the same column well below the tree, which reads plain.
 pub(in super::super) fn row_accent(world: &mut ApplicationWorld, label: &str) -> bool {
     world.row_highlighted(label)
 }
-/// A place on a named origin plane clear of the block, as a pixel; a shown plane tints it.
+/// A place on a named origin plane clear of the block, as a pixel; a shown plane tints its normal's RGB channel.
 pub(in super::super) fn plane_shows_at(world: &mut ApplicationWorld, row: &str) -> bool {
     use oblikovati_model::sketch::SketchPlane;
-    let plane = match row {
-        "XY Plane" => SketchPlane::xy(),
-        "XZ Plane" => SketchPlane::xz(),
-        _ => SketchPlane::yz(),
+    let (plane, dominant) = match row {
+        "XY Plane" => (SketchPlane::xy(), 2),
+        "XZ Plane" => (SketchPlane::xz(), 1),
+        _ => (SketchPlane::yz(), 0),
     };
     let pixel = crate::HeadWindow::sketch_pixel(&world.app().window, plane, PLANE_PROBE).unwrap();
     let at = pixel.map(|value| value as usize);
     let color = world.pixel_at(at);
-    color[1] > PLANE_TINT && color[1] > color[0]
+    color[dominant] > PLANE_TINT
+        && (0..3).all(|channel| channel == dominant || color[dominant] > color[channel])
 }
 #[given("Auto-Resize is enabled for the YZ Plane in the captured session")]
 fn enable_plane_auto_resize(world: &mut ApplicationWorld) {

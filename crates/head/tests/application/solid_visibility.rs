@@ -46,6 +46,15 @@ fn point_in_window(point: [usize; 2], window: [f32; 4]) -> bool {
 pub(super) fn visible_solid_fill(capture: &ViewportCapture, windows: &[[f32; 4]]) -> bool {
     visible_fill(capture, windows, &fixture_hue)
 }
+/// Shaded neutral solid either unoccluded or seen through a translucent red YZ origin plane.
+pub(super) fn visible_solid_fill_through_red_plane(
+    capture: &ViewportCapture,
+    windows: &[[f32; 4]],
+) -> bool {
+    visible_fill(capture, windows, &|pixel| {
+        fixture_hue(pixel) || red_plane_tinted_fixture_hue(pixel)
+    })
+}
 pub(super) fn visible_selected_fill(capture: &ViewportCapture, windows: &[[f32; 4]]) -> bool {
     visible_fill(capture, windows, &blue_selection_hue)
 }
@@ -149,6 +158,16 @@ pub(super) fn neutral_fixture_hue(pixel: &[u8]) -> bool {
 }
 fn fixture_hue(pixel: &[u8]) -> bool {
     neutral_fixture_hue(pixel) || blue_selection_hue(pixel)
+}
+/// Neutral cool-gray solid (`R <= G <= B`) blended under the translucent red YZ plane (`[0.92, 0.24, 0.24, 0.16]`).
+fn red_plane_tinted_fixture_hue(pixel: &[u8]) -> bool {
+    pixel[0] > 100
+        && pixel[0] < 250
+        && pixel[1] > 80
+        && pixel[2] > 80
+        && pixel[1] <= pixel[2]
+        && pixel[0] > pixel[1]
+        && pixel[0] - pixel[1] < 80
 }
 fn blue_selection_hue(pixel: &[u8]) -> bool {
     pixel[2] > pixel[0].saturating_add(HUE_MARGIN) && pixel[2] > pixel[1].saturating_add(HUE_MARGIN)

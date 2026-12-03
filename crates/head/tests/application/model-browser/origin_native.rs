@@ -122,9 +122,9 @@ fn origin_axis_auto_resize_changes_visible_extent_on_a_large_part() {
     open_large_origin_fixture(&mut world);
     native_menu(&mut world, "X Axis");
     assert!(world.checked("Auto-Resize"));
-    let automatic = blue_axis_pixels(&mut world);
+    let automatic = x_axis_highlight_pixels(&mut world);
     native_click(&mut world, "Auto-Resize");
-    let fixed = blue_axis_pixels(&mut world);
+    let fixed = x_axis_highlight_pixels(&mut world);
     assert!(
         automatic > fixed,
         "automatic axis pixels {automatic}: expected more than fixed {fixed}"
@@ -132,7 +132,7 @@ fn origin_axis_auto_resize_changes_visible_extent_on_a_large_part() {
     native_menu(&mut world, "X Axis");
     assert!(!world.checked("Auto-Resize"));
     native_click(&mut world, "Auto-Resize");
-    assert!(blue_axis_pixels(&mut world) > fixed);
+    assert!(x_axis_highlight_pixels(&mut world) > fixed);
     world.close();
 }
 

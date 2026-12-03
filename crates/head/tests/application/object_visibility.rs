@@ -189,12 +189,12 @@ fn object_visibility_hides_and_restores_origin_axis_and_sketch_dimensions() {
     view_selected(&mut world);
     world.click_text("X Axis");
     open_checklist(&mut world);
-    let blue_axis = [64, 153, 255];
-    assert!(colored_pixels(&mut world, blue_axis) > 0);
+    let x_axis = [240, 106, 106];
+    assert!(colored_pixels(&mut world, x_axis) > 0);
     click(&mut world, "Origin Axes");
-    assert_eq!(colored_pixels(&mut world, blue_axis), 0);
+    assert_eq!(colored_pixels(&mut world, x_axis), 0);
     click(&mut world, "Origin Axes");
-    assert!(colored_pixels(&mut world, blue_axis) > 0);
+    assert!(colored_pixels(&mut world, x_axis) > 0);
     world.expect_text("40 mm");
     click(&mut world, "Sketch Dimensions");
     world.expect_no_text("40 mm");
