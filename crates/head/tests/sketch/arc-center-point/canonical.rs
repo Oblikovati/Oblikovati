@@ -43,6 +43,11 @@ fn open_fixture_with_sketch(world: &mut ApplicationWorld, relative: &str) {
     world.remember_sketch_baseline();
 }
 
+#[given("an editable planar sketch is active")]
+fn editable_planar_sketch_active(world: &mut ApplicationWorld) {
+    world.ensure_editable_sketch();
+}
+
 #[given("`fixtures/cad/ellipse/empty-yz.opd` is open with Sketch1 active and Ready")]
 fn empty_yz_ready(world: &mut ApplicationWorld) {
     open_fixture_with_sketch(world, "fixtures/cad/ellipse/empty-yz.opd");
@@ -157,7 +162,7 @@ fn start_general_dimension_on_arc(world: &mut ApplicationWorld) {
         .unwrap();
     world.pump(Vec::new());
     world.key(ViewportPhysicalKey::D, false);
-    let at = arc_fraction_pixel(world, 0.5);
+    let at = arc_fraction_pixel(world, 0.25);
     world.sketch_click(at);
     world.sketch_click([at[0] - 80, at[1] - 80]);
     world.pump(Vec::new());

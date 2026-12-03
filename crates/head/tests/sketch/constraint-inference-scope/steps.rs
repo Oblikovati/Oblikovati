@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Native entry, selection, cancel, and accepted-scope behavior for the current sketch.
-use super::super::{ApplicationWorld, diagnostics, ribbon_panel_expansion};
+use super::super::{ApplicationWorld, diagnostics, ribbon_panel_expansion, scenario_root};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
     INFERENCE_SCOPE_ALL_GEOMETRY, INFERENCE_SCOPE_CURRENT_COMMAND,
@@ -11,12 +11,6 @@ use oblikovati_viewport::ViewportNavigation;
 
 const DIALOG: &str = "Constraint Inference Scope";
 const EXPANSION: &str = "##ribbon-additional-Constrain";
-
-fn scenario_root() -> std::path::PathBuf {
-    std::env::var_os("OBK_BDD_ROOT")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios"))
-}
 
 fn ensure_wide_window(world: &mut ApplicationWorld) {
     if !world.text().contains("CONSTRAIN") {

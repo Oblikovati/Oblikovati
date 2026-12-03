@@ -54,7 +54,7 @@ fn recover_expression(world: &mut ApplicationWorld) {
 }
 #[then("the annotation reads 12 and the geometry changes")]
 fn changed_height(world: &mut ApplicationWorld) {
-    world.expect_annotation("12");
+    world.expect_annotation("fx:12");
     assert!(model_height(world) > world.observed_counts[0]);
 }
 #[when("the user exit General Dimension and measure its top and bottom curves")]

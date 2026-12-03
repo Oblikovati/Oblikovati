@@ -13,13 +13,15 @@ fn separate_segments(world: &mut ApplicationWorld) {
 #[when("I invoke Coincident")]
 #[when("the user invoke Coincident")]
 pub(super) fn invoke_coincident(world: &mut ApplicationWorld) {
-    if !world.shows("Coincident") {
+    if !world.frame.runs.iter().any(|run| run.text == "Coincident") {
         world.click(super::super::ribbon_display::compact_panel_point(
             world,
             "Constrain",
         ));
+        world.pump(Vec::new());
     }
-    world.click_text("Coincident");
+    let pos = diagnostics::pointer_pixels(world.run("Coincident").center());
+    world.click(pos);
 }
 #[when("I select the first segment end followed by the second segment start")]
 #[when("the user select the first segment end followed by the second segment start")]

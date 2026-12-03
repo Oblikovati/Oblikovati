@@ -10,14 +10,16 @@ use oblikovati_viewport::ViewportPhysicalKey;
 
 fn place_circle_diameter(world: &mut ApplicationWorld) {
     if !world.state().dimension_tool_active {
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
         world.key(ViewportPhysicalKey::D, false);
         world.pump(Vec::new());
     }
     let hit = circle_pixel(world);
+    hover(world, hit);
     left_click(world, hit);
     let place = circle_placement_pixel(world);
+    hover(world, place);
     left_click(world, place);
-    world.pump(Vec::new());
     world.pump(Vec::new());
 }
 
@@ -79,7 +81,19 @@ fn circle_has_driving_diameter_6(world: &mut ApplicationWorld) {
 
 #[when("another diameter placement is attempted")]
 fn another_diameter_attempted(world: &mut ApplicationWorld) {
-    place_circle_diameter(world);
+    if !world.state().dimension_tool_active {
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
+        world.key(ViewportPhysicalKey::D, false);
+        world.pump(Vec::new());
+    }
+    let (center, radius) = circle_geometry(world);
+    let hit = world.sketch_pixel_of([center[0] + radius, center[1]]);
+    hover(world, hit);
+    left_click(world, hit);
+    let place = world.sketch_pixel_of([center[0] + radius * 2.2, center[1] - radius * 1.6]);
+    hover(world, place);
+    left_click(world, place);
+    world.pump(Vec::new());
 }
 
 #[then("Create Diameter Dimension reports Sketch dimension already exists with Cancel")]
@@ -349,6 +363,34 @@ fn isolated_settings_profile(world: &mut ApplicationWorld) {
 fn enable_auto_scale_in_application_options(world: &mut ApplicationWorld) {
     world.open_application_options();
     world.pump(Vec::new());
+    if let Some((pos, size)) = diagnostics::window_geometry("Application Options") {
+        let center = [
+            (pos[0] + size[0] * 0.5) as i32,
+            (pos[1] + size[1] * 0.5) as i32,
+        ];
+        for _ in 0..8 {
+            if world
+                .window_text("Application Options")
+                .contains("Autoscalesketchgeometriesoninitialdimension")
+            {
+                break;
+            }
+            world.pump(vec![
+                oblikovati_viewport::ViewportEvent::Input(
+                    oblikovati_viewport::ViewportInput::Motion {
+                        position: center,
+                        modifiers: Default::default(),
+                    },
+                ),
+                oblikovati_viewport::ViewportEvent::Input(
+                    oblikovati_viewport::ViewportInput::Wheel {
+                        notches: -3,
+                        position: center,
+                    },
+                ),
+            ]);
+        }
+    }
     let checkbox = world
         .run_in_window(
             "Application Options",

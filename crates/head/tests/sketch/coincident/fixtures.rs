@@ -28,13 +28,15 @@ pub(super) fn open_coincident_fixture(world: &mut ApplicationWorld, relative: &s
 }
 
 pub(super) fn invoke_fix(world: &mut ApplicationWorld) {
-    if !world.shows("Fix") {
+    if !world.frame.runs.iter().any(|run| run.text == "Fix") {
         world.click(super::super::ribbon_display::compact_panel_point(
             world,
             "Constrain",
         ));
+        world.pump(Vec::new());
     }
-    world.click_text("Fix");
+    let pos = diagnostics::pointer_pixels(world.run("Fix").center());
+    world.click(pos);
 }
 
 pub(super) fn free_standalone_points(

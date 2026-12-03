@@ -7,24 +7,12 @@ use oblikovati_model::sketch::{PlanarConstraint, Sketch2D, SketchEntityId};
 use oblikovati_viewport::{ViewportEvent, ViewportInput};
 
 pub(super) fn invoke_concentric(world: &mut ApplicationWorld) {
-    let ribbon_has_concentric = world
-        .window_text("##application-ribbon")
-        .contains("Concentric");
-    let pos = if ribbon_has_concentric {
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##application-ribbon", "Concentric")
-                .center(),
-        )
-    } else {
+    if !world.frame.runs.iter().any(|run| run.text == "Concentric") {
         let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
         synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", "Concentric")
-                .center(),
-        )
-    };
+        world.pump(Vec::new());
+    }
+    let pos = diagnostics::pointer_pixels(world.run("Concentric").center());
     synthetic_click(world, pos);
     assert_eq!(
         world.state().active_sketch_constraint,

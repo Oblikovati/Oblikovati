@@ -99,7 +99,6 @@ fn select_diameter_again_and_place(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-#[then("Edit Dimension d75 opens with 40.0000000 mm selected")]
 #[then("d75 opens with 40.0000000 mm selected")]
 fn d75_opens_40_selected(world: &mut ApplicationWorld) {
     expect_editor_selected(world, "d75", "40.0000000 mm");

@@ -60,7 +60,7 @@ pub(super) fn open_diameter_fixture(
         .window
         .native
         .view
-        .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.7 })
+        .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.25 })
         .unwrap();
     world.pump(Vec::new());
     world.pump(Vec::new());
