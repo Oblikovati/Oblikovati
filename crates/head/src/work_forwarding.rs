@@ -447,6 +447,12 @@ macro_rules! forward_owner_view_work {
             self.$owner.select_block_geometry_from_gui(active)
         }
         $crate::work_datum::forward_datum_work_methods!($owner);
+        fn cancel_spatial_pointer(
+            &mut self,
+            window: &mut dyn $crate::HeadWindow,
+        ) -> Result<bool, String> {
+            self.$owner.cancel_spatial_pointer(window)
+        }
         fn take_scene(&mut self) -> Result<Option<$crate::HeadSceneUpdate>, String> {
             self.$owner.take_scene()
         }

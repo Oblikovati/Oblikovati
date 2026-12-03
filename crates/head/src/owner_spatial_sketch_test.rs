@@ -304,6 +304,22 @@ impl_desktop_owner! {
         .unwrap()
     }
 
+    pub(crate) fn fix_spatial_point_for_test(&mut self, document: u64, point: SketchEntityId) {
+        self.mutate_active_spatial_for_test(document, "Fix Point", |current, ids| {
+            let mut fixes = current.fix_constraints().to_vec();
+            let id = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            fixes.push(oblikovati_model::spatial_sketch::SpatialSketchFixConstraint {
+                id,
+                entity: point,
+                hidden: false,
+            });
+            Ok((current.with_fix_constraints(fixes)?, ()))
+        })
+        .unwrap();
+    }
+
     pub(crate) fn add_spatial_line_for_test(
         &mut self,
         document: u64,

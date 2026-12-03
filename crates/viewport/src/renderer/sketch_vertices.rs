@@ -72,3 +72,31 @@ pub(super) fn point(
         .map_err(|cause| cause.to_string())?;
     Ok(vertices)
 }
+
+pub(super) fn world_vertices(
+    kind: Graphic3dTypeOfPrimitiveArray,
+    positions: &[[f64; 3]],
+) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
+    let count = i32::try_from(positions.len())
+        .map_err(|_| format!("world vertices {}: expected an i32 count", positions.len()))?;
+    let vertices = Handle::new(
+        Graphic3dArrayOfPrimitives::new(kind, count, 0, 0, 0).map_err(|cause| cause.to_string())?,
+    );
+    for &position in positions {
+        let [x, y, z] = renderable(position)?.map(f64::from);
+        vertices
+            .add_vertex_f64(x, y, z)
+            .map_err(|cause| cause.to_string())?;
+    }
+    Ok(vertices)
+}
+
+pub(super) fn renderable(position: [f64; 3]) -> Result<[f32; 3], String> {
+    let render = position.map(|value| value as f32);
+    if render.iter().any(|value| !value.is_finite()) {
+        return Err(format!(
+            "spatial position {position:?}: expected finite f32 render coordinates"
+        ));
+    }
+    Ok(render)
+}

@@ -13,7 +13,7 @@ impl Drop for SketchStructure {
         self.0.remove();
     }
 }
-fn grouped_structure(
+pub(super) fn grouped_structure(
     viewer: &V3dViewer,
     transient: bool,
 ) -> Result<(SketchStructure, Handle<dyn Graphic3dGroup>), String> {
@@ -72,6 +72,19 @@ pub(super) fn curve_paths_styled<P: AsRef<[[f64; 2]]>>(
     transient: bool,
 ) -> Result<SketchStructure, String> {
     let (structure, group) = grouped_structure(viewer, transient)?;
+    line_aspect(&group, color, kind, width)?;
+    if !paths.is_empty() {
+        group.add_primitive_array(&sketch_vertices::polylines(plane, paths)?.cast(), true);
+    }
+    Ok(structure)
+}
+
+pub(super) fn line_aspect(
+    group: &Handle<dyn Graphic3dGroup>,
+    color: &oblikovati_model::theme::Rgba,
+    kind: AspectTypeOfLine,
+    width: f64,
+) -> Result<(), String> {
     let rgba = srgb_rgba(color)?;
     let style = Handle::new(
         Graphic3dAspectLine3d::new(*rgba.rgb(), kind, width).map_err(|cause| cause.to_string())?,
@@ -80,11 +93,9 @@ pub(super) fn curve_paths_styled<P: AsRef<[[f64; 2]]>>(
     // v0.7 line rasterization admits blending through the explicit MaskBlend aspect.
     style.set_alpha_mode(Graphic3dAlphaMode::MaskBlend, 0.);
     group.set_group_primitives_aspect(&style.cast());
-    if !paths.is_empty() {
-        group.add_primitive_array(&sketch_vertices::polylines(plane, paths)?.cast(), true);
-    }
-    Ok(structure)
+    Ok(())
 }
+
 pub(super) fn point(
     viewer: &V3dViewer,
     plane: SketchPlane,
@@ -94,15 +105,24 @@ pub(super) fn point(
     transient: bool,
 ) -> Result<SketchStructure, String> {
     let (structure, group) = grouped_structure(viewer, transient)?;
+    marker_aspect(&group, glyph, color)?;
+    let vertices = sketch_vertices::point(plane, point)?;
+    group.add_primitive_array(&vertices.cast(), true);
+    Ok(structure)
+}
+
+pub(super) fn marker_aspect(
+    group: &Handle<dyn Graphic3dGroup>,
+    glyph: super::sketch_marker::SketchPointGlyph,
+    color: &oblikovati_model::theme::Rgba,
+) -> Result<(), String> {
     let rgba = srgb_rgba(color)?;
     let style = Handle::new(super::sketch_marker::theme_marker(rgba, glyph)?);
     style.set_interior_color_rgba(rgba);
     // v0.7 line rasterization admits blending through the explicit MaskBlend aspect.
     style.set_alpha_mode(Graphic3dAlphaMode::MaskBlend, 0.);
     group.set_group_primitives_aspect(&style.cast());
-    let vertices = sketch_vertices::point(plane, point)?;
-    group.add_primitive_array(&vertices.cast(), true);
-    Ok(structure)
+    Ok(())
 }
 
 fn srgb_rgba(value: &oblikovati_model::theme::Rgba) -> Result<ColorRgba, String> {

@@ -288,6 +288,9 @@ fn application_scenarios_shard_3() {
 }
 mod benchmark_paths;
 mod benchmark_runner;
+#[cfg(target_os = "linux")]
+#[path = "spatial_browser_edit.rs"]
+mod spatial_browser_edit;
 use benchmark_paths::{
     feature_root, report_parser_errors, scenario_root, scenario_selected, verify_scenario_source,
 };

@@ -23,6 +23,7 @@ mod sketch_palette;
 mod sketch_preview;
 mod sketch_structure;
 mod sketch_vertices;
+mod spatial_preview;
 #[path = "renderer/status_text.rs"]
 mod status_text;
 pub(crate) struct SavedViewCamera {
@@ -42,6 +43,7 @@ pub(crate) struct RenderView {
     status: status_text::StatusTextOverlay,
     preview: sketch_preview::SketchPreviewOverlay,
     sketches: sketch_display::SketchDisplayOverlay,
+    spatial_preview: Option<spatial_preview::SpatialPreviewOverlay>,
     sketch_hover: sketch_hover::SketchHoverOverlay,
 }
 impl RenderView {
@@ -73,6 +75,7 @@ impl RenderView {
             status: Default::default(),
             preview: Default::default(),
             sketches: Default::default(),
+            spatial_preview: None,
             sketch_hover: Default::default(),
         };
         result.configure(window)?;

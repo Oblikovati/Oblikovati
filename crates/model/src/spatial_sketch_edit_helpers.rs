@@ -157,6 +157,26 @@ impl SpatialSketch {
         Ok(built)
     }
 
+    /// Move an existing spatial point to a new validated 3D position.
+    pub fn with_moved_point(
+        mut self,
+        point: SketchEntityId,
+        position: [f64; 3],
+    ) -> Result<Self, String> {
+        if position.iter().any(|value| !value.is_finite()) {
+            return Err(format!(
+                "spatial point {point:?} position {position:?}: expected finite coordinates"
+            ));
+        }
+        let slot = self
+            .points
+            .iter_mut()
+            .find(|pt| pt.id == point)
+            .ok_or_else(|| format!("spatial point {point:?}: expected an existing point"))?;
+        slot.position = position;
+        self.rebuild_validated()
+    }
+
     pub(super) fn is_point_referenced_with(
         &self,
         pt_id: SketchEntityId,
@@ -207,3 +227,53 @@ pub(super) fn project_param_on_segment(point: [f64; 3], a: [f64; 3], b: [f64; 3]
 }
 
 pub(super) use crate::vec3::{dist as dist3, dot as dot3, lerp as lerp3, sub as sub3};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::document_sketch::DocumentSketchId;
+
+    #[test]
+    fn with_moved_point_updates_position_and_rejects_invalid_inputs() {
+        let p1 = SketchEntityId(1);
+        let p2 = SketchEntityId(2);
+        let line_id = SketchEntityId(3);
+        let sketch = SpatialSketch::new(
+            DocumentSketchId(1),
+            Some("3D Sketch1".into()),
+            vec![
+                SpatialSketchPoint {
+                    id: p1,
+                    position: [0.0, 0.0, 0.0],
+                },
+                SpatialSketchPoint {
+                    id: p2,
+                    position: [5.0, 0.0, 0.0],
+                },
+            ],
+            vec![SpatialSketchLine {
+                id: line_id,
+                endpoints: [p1, p2],
+                construction: false,
+            }],
+        )
+        .unwrap();
+
+        let moved = sketch
+            .clone()
+            .with_moved_point(p1, [1.5, -2.5, 3.0])
+            .unwrap();
+        assert_eq!(moved.point(p1).unwrap().position, [1.5, -2.5, 3.0]);
+        assert_eq!(moved.point(p2).unwrap().position, [5.0, 0.0, 0.0]);
+        assert_eq!(moved.lines().len(), 1);
+        assert_eq!(moved.lines()[0].endpoints, [p1, p2]);
+
+        assert!(
+            sketch
+                .clone()
+                .with_moved_point(SketchEntityId(99), [1.0, 2.0, 3.0])
+                .is_err()
+        );
+        assert!(sketch.with_moved_point(p1, [f64::NAN, 0.0, 0.0]).is_err());
+    }
+}

@@ -110,6 +110,8 @@ pub use gui_render::{GuiFrameCompiler, compile_gui_frame};
 
 mod sketch_preview;
 pub use sketch_preview::ViewportSketchPreview;
+mod spatial_preview;
+pub use spatial_preview::ViewportSpatialPreview;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod camera_transition;

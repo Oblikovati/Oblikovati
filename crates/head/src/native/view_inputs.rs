@@ -91,6 +91,24 @@ macro_rules! native_view_inputs {
         ) -> Result<(bool, Option<std::time::Duration>), String> {
             self.advance_orientation()
         }
+        fn spatial_pointer_scope(&self, document: u64, generation: u64) -> Option<[u64; 3]> {
+            self.displayed_spatial_scope(document, generation)
+        }
+        fn spatial_point_at(
+            &self,
+            document: u64,
+            generation: u64,
+            points: &[oblikovati_model::spatial_sketch::SpatialSketchPoint],
+            pixel: [i32; 2],
+        ) -> Result<Option<oblikovati_model::spatial_sketch::SpatialSketchPoint>, String> {
+            self.displayed_spatial_point(document, generation, points, pixel)
+        }
+        fn set_spatial_drag_preview(
+            &mut self,
+            preview: Option<(u64, u64, &oblikovati_viewport::ViewportSpatialPreview)>,
+        ) -> Result<bool, String> {
+            self.set_displayed_spatial_preview(preview)
+        }
         fn process_view_input(&mut self, event: &ViewportEvent) -> Result<bool, String> {
             self.apply_navigation_inputs(&[*event])
         }

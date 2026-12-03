@@ -447,6 +447,7 @@ impl Viewport {
 }
 
 mod projection;
+mod spatial_projection;
 
 mod sketch_preview;
 

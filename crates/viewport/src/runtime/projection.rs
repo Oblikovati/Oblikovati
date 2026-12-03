@@ -39,6 +39,8 @@ impl Viewport {
             .view
             .convert_with_proj(pixel[0], pixel[1])
             .map_err(|cause| format!("viewport pixel {pixel:?}: {cause}"))?;
+        // The native conversion reads the live drawable size again.
+        self.require_projection_extent()?;
         Ok([[x, y, z], [dx, dy, dz]])
     }
     /// Project a sketch point to the kernel's integer framebuffer pixel convention.
@@ -115,7 +117,10 @@ impl Viewport {
         self.require_projection_extent()?;
         self.model_pixel_checked_extent([x, y, z])
     }
-    fn model_pixel_checked_extent(&self, [x, y, z]: [f64; 3]) -> Result<[i32; 2], String> {
+    pub(super) fn model_pixel_checked_extent(
+        &self,
+        [x, y, z]: [f64; 3],
+    ) -> Result<[i32; 2], String> {
         self.require_representable_projection(Point3::new(x, y, z))?;
         self.live()?
             .view
@@ -132,7 +137,7 @@ impl Viewport {
         }
         Ok(())
     }
-    fn require_projection_extent(&self) -> Result<[i32; 2], String> {
+    pub(super) fn require_projection_extent(&self) -> Result<[i32; 2], String> {
         self.live()?;
         let actual = self.target.as_ref().expect("live target").extent();
         if actual != self.extent {

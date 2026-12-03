@@ -50,6 +50,7 @@ impl NativeHeadWindow {
         self.refresh_title()?;
         if completed {
             self.note_orientation_presented();
+            self.note_spatial_source_presented();
             return Ok(HeadPresentation::Completed);
         }
         if let Some(gui) = &mut self.gui {
