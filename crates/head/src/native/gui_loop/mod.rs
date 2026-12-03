@@ -376,6 +376,7 @@ impl NativeGui {
             || self.backing_scale != Some(backing_scale)
             || self.commands.as_deref() != Some(commands)
             || self.notice.as_deref() != notice
+            || (self.mapped && (self.activity.pending_layout || self.activity.queued_input))
             || self.wake_after(now) == Some(Duration::ZERO)
     }
     fn wake_after(&self, now: Duration) -> Option<Duration> {
