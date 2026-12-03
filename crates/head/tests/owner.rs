@@ -444,3 +444,6 @@ mod spatial_drag_release;
 
 #[path = "owner/wrapped_cylinder.rs"]
 mod wrapped_cylinder;
+
+#[path = "owner/in_place_return.rs"]
+mod in_place_return;

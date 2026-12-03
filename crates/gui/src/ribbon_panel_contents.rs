@@ -107,6 +107,14 @@ pub(crate) fn draw_panel_content(
                 owners.icons,
             );
         }
+        RibbonPanel::InPlaceReturn => {
+            crate::assembly_in_place_dialog::return_menu::draw_ribbon_return_panel(
+                ui,
+                state,
+                owners.icons,
+                actions,
+            );
+        }
         RibbonPanel::UserCommands => {
             let right = owners.customization.draw_panel(
                 ui,

@@ -32,9 +32,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::Open) => {
             IconGlyph::CreateInPlaceComponent
         }
-        GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::ReturnToParent) => {
-            IconGlyph::FinishSketch
-        }
+        GuiShellAction::AssemblyInPlace(
+            crate::GuiAssemblyInPlaceAction::ReturnToParent
+            | crate::GuiAssemblyInPlaceAction::ReturnToTop,
+        ) => IconGlyph::FinishSketch,
         GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start)
         | GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTrim) => {
             IconGlyph::Trim
