@@ -35,7 +35,7 @@ mod region_access;
 pub use region_access::ExtrudeRegionAccess;
 mod replay;
 pub use replay::commit_prepared_extrusion;
-use replay::create;
+use replay::{create, next_name, sketch_index};
 #[path = "extrusion/wire.rs"]
 mod wire_args;
 pub use wire_args::ExtrudeArgs;
@@ -274,8 +274,35 @@ pub fn prepare_extrusion(
     input: &Extrude,
 ) -> Result<PreparedExtrusion, Error> {
     let args = ExtrudeArgs::from(input);
-    let geom = face_geom::ResolvedGeomTargets::default();
-    prepare_extrusion_for_target(None, snapshot, backend, &args, &[], None, None, &geom)
+    prepare_extrusion_for_target(
+        None,
+        snapshot,
+        backend,
+        &args,
+        &[],
+        None,
+        None,
+        &Default::default(),
+    )
+}
+/// Resolve a canonical Extrude request scoped to a document GUID (for `datum/v2` references).
+pub fn prepare_extrusion_for_document(
+    guid: DocumentGuid,
+    snapshot: &DocumentSnapshot,
+    backend: &dyn ExtrudeRegionAccess,
+    input: &Extrude,
+) -> Result<PreparedExtrusion, Error> {
+    let args = ExtrudeArgs::from(input);
+    prepare_extrusion_for_target(
+        Some(guid),
+        snapshot,
+        backend,
+        &args,
+        &[],
+        None,
+        None,
+        &Default::default(),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -455,34 +482,6 @@ fn prepare_distance_prism(
     })
 }
 
-fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketchId, Error> {
-    usize::try_from(index)
-        .ok()
-        .and_then(|index| snapshot.sketches.sketches().get(index))
-        .map(|sketch| sketch.id())
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch index {index}: expected an index in 0..{}",
-                snapshot.sketches.sketches().len()
-            ))
-        })
-}
-fn next_name(snapshot: &DocumentSnapshot) -> Result<String, Error> {
-    let features = snapshot.work_geometry.features();
-    let limit = features
-        .len()
-        .checked_add(1)
-        .ok_or_else(|| Error("feature count: expected room for another feature name".into()))?;
-    for index in 1..=limit {
-        let candidate = format!("Extrusion{index}");
-        if features.iter().all(|feature| feature.name() != candidate) {
-            return Ok(candidate);
-        }
-    }
-    Err(Error(format!(
-        "feature names through {limit}: expected an available extrusion name"
-    )))
-}
 fn api_error(cause: impl std::fmt::Display) -> Error {
     Error(cause.to_string())
 }

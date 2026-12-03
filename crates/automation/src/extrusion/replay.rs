@@ -171,3 +171,33 @@ pub(super) fn adopt_extrude_candidate<
             ))
         })
 }
+pub(super) fn sketch_index(
+    snapshot: &DocumentSnapshot,
+    index: i64,
+) -> Result<DocumentSketchId, Error> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| snapshot.sketches.sketches().get(index))
+        .map(|sketch| sketch.id())
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch index {index}: expected an index in 0..{}",
+                snapshot.sketches.sketches().len()
+            ))
+        })
+}
+pub(super) fn next_name(snapshot: &DocumentSnapshot) -> Result<String, Error> {
+    let features = snapshot.work_geometry.features();
+    let limit = features
+        .len()
+        .checked_add(1)
+        .ok_or_else(|| Error("feature count: expected room for another feature name".into()))?;
+    (1..=limit)
+        .map(|index| format!("Extrusion{index}"))
+        .find(|candidate| features.iter().all(|feature| feature.name() != candidate))
+        .ok_or_else(|| {
+            Error(format!(
+                "feature names through {limit}: expected an available extrusion name"
+            ))
+        })
+}
