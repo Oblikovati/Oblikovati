@@ -233,3 +233,150 @@ fn nurbs_create_from_definition_and_promote_to_non_parametric_base_round_trips_o
     );
     assert!(names.contains(&"Base1"), "missing Base1 in {names:?}");
 }
+
+#[test]
+fn nurbs_patch_and_deviating_stl_scan_mesh_combine_and_round_trip_opd() {
+    // Write a small ASCII STL scan mesh in millimeters deviating 0..3 mm from the 100x100 mm NURBS patch.
+    let stl_path = std::env::temp_dir().join(format!(
+        "oblikovati-patch-and-scan-{}.stl",
+        std::process::id()
+    ));
+    let stl_ascii = "\
+solid scan
+  facet normal 0 0 1
+    outer loop
+      vertex 0 0 0
+      vertex 100 0 1.5
+      vertex 100 100 3.0
+    endloop
+  endfacet
+  facet normal 0 0 1
+    outer loop
+      vertex 0 0 0
+      vertex 100 100 3.0
+      vertex 0 100 1.0
+    endloop
+  endfacet
+endsolid scan
+";
+    std::fs::write(&stl_path, stl_ascii).expect("write stl");
+
+    let mut files: FileWorkspace<SilentObserver, SilentObserver, MemoryDocumentFiles> =
+        FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
+    let mut guids = TestGuids(200);
+    let policy = test_policy();
+    let mut replay = PartReplayService::with_policy(policy).unwrap();
+    let extrude = TestExtrudeAccess(policy);
+    let mut registry = TransientBrepRegistry::new();
+    let mut factory = SilentFactory;
+
+    let reopened_id = {
+        let host = FileHost::new(&mut files, &mut guids, "test")
+            .with_observer_factory(&mut factory)
+            .with_part_update(&mut replay)
+            .with_extrusion(&extrude)
+            .with_transient_brep(&mut registry);
+
+        let doc: DocumentInfo = wire_call(
+            &host,
+            METHOD_DOCUMENTS_CREATE,
+            &CreateDocumentArgs {
+                type_: "part".into(),
+                name: "patch-and-scan".into(),
+                ..Default::default()
+            },
+        )
+        .expect("create part");
+
+        // 1. Add NURBS patch via nonParametricBaseFeature
+        let nurbs_args = serde_json::to_string(&json!({
+            "name": "TargetPatch",
+            "definition": adr0044_nurbs_definition(),
+            "outputType": "surface"
+        }))
+        .unwrap();
+        let _: serde_json::Value = wire_call(
+            &host,
+            METHOD_FEATURES_ADD,
+            &AddFeatureArgs {
+                kind: "nonParametricBaseFeature".into(),
+                args: JsonValue::parse(&nurbs_args).unwrap(),
+            },
+        )
+        .expect("add NURBS patch");
+
+        // 2. Add deviating STL scan mesh via features.add{ kind = "import" }
+        let import_args = serde_json::to_string(&json!({
+            "sourcePath": stl_path.to_string_lossy(),
+            "stlUnits": "millimeters"
+        }))
+        .unwrap();
+        let _: serde_json::Value = wire_call(
+            &host,
+            METHOD_FEATURES_ADD,
+            &AddFeatureArgs {
+                kind: "import".into(),
+                args: JsonValue::parse(&import_args).unwrap(),
+            },
+        )
+        .expect("add STL scan import");
+
+        // 3. Save .opd, close, and reopen cleanly
+        let opd_path = "/virtual/patch-and-scan.opd";
+        let _: serde_json::Value = wire_call(
+            &host,
+            METHOD_DOCUMENTS_SAVE_AS,
+            &SaveDocumentAsArgs {
+                document: doc.id,
+                new_full_document_name: opd_path.into(),
+            },
+        )
+        .expect("saveAs .opd");
+        let _: serde_json::Value = wire_call(
+            &host,
+            METHOD_DOCUMENTS_CLOSE,
+            &CloseDocumentArgs {
+                id: doc.id,
+                force: true,
+            },
+        )
+        .expect("close");
+        let reopened: DocumentInfo = wire_call(
+            &host,
+            METHOD_DOCUMENTS_OPEN,
+            &OpenDocumentArgs {
+                full_document_name: opd_path.into(),
+                visible: true,
+                ..Default::default()
+            },
+        )
+        .expect("reopen .opd");
+        assert!(reopened.id > 0);
+        reopened.id
+    };
+
+    let active = files
+        .workspace()
+        .session(reopened_id)
+        .expect("reopened session");
+    let names: Vec<&str> = active
+        .snapshot()
+        .work_geometry
+        .features()
+        .iter()
+        .map(|f| f.name())
+        .collect();
+    let expected_import_name = stl_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .expect("stl filename");
+    assert!(
+        names.contains(&"TargetPatch"),
+        "missing TargetPatch in {names:?}"
+    );
+    assert!(
+        names.contains(&expected_import_name),
+        "missing {expected_import_name} in {names:?}"
+    );
+    let _ = std::fs::remove_file(&stl_path);
+}

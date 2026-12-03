@@ -22,12 +22,19 @@ pub enum ImportMode {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum StlImportUnits {
     #[default]
+    #[serde(alias = "templateUnits")]
     TemplateUnits,
+    #[serde(alias = "inch", alias = "inches", alias = "in")]
     Inch,
+    #[serde(alias = "foot", alias = "feet", alias = "ft")]
     Foot,
+    #[serde(alias = "centimeter", alias = "centimeters", alias = "cm")]
     Centimeter,
+    #[serde(alias = "millimeter", alias = "millimeters", alias = "mm")]
     Millimeter,
+    #[serde(alias = "meter", alias = "meters", alias = "m")]
     Meter,
+    #[serde(alias = "micron", alias = "microns", alias = "um")]
     Micron,
 }
 

@@ -168,7 +168,7 @@ pub struct BrepLoopModel {
     pub uses: Vec<BrepEdgeUseModel>,
 }
 
-/// Face definition: surface, optional loops (empty allowed for untrimmed NURBS), and sense.
+/// Face definition: surface, optional loops (empty allowed for untrimmed NURBS), open COS, and sense.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrepFaceModel {
@@ -177,6 +177,12 @@ pub struct BrepFaceModel {
     pub param_reversed: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub loops: Vec<BrepLoopModel>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        rename = "curvesOnSurface"
+    )]
+    pub curves_on_surface: Vec<BsplineCurve2dModel>,
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     pub associative_id: i32,
 }
@@ -296,6 +302,7 @@ impl From<&oblikovati_api::types::BrepBodyDefinition> for BrepBodyModel {
                                 .collect(),
                         })
                         .collect(),
+                    curves_on_surface: Vec::new(),
                     associative_id: f.associative_id as i32,
                 })
                 .collect(),

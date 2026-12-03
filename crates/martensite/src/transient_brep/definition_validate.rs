@@ -82,6 +82,19 @@ pub(crate) fn validate_definition(def: &BrepBodyModel) -> Vec<BrepDefinitionIssu
                 }
             }
         }
+        if !f.curves_on_surface.is_empty() && f.surface.kind != "bspline" {
+            issues.push(issue(
+                format!("faces[{i}].curvesOnSurface"),
+                "curvesOnSurface is only valid on bspline faces",
+            ));
+        } else {
+            for (ci, cos) in f.curves_on_surface.iter().enumerate() {
+                let path = format!("faces[{i}].curvesOnSurface[{ci}]");
+                if let Err(problem) = validate_bspline_curve2d(cos, &path) {
+                    issues.push(issue(path, problem));
+                }
+            }
+        }
     }
     if lumps.is_empty() && faces.is_empty() && edges.is_empty() {
         issues.push(issue(
