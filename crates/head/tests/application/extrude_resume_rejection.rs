@@ -7,13 +7,15 @@ fn rejected_extrusion_retains_draft_and_success_commits_once() {
     let (mut world, document) = requested_extrusion_fixture();
     let generation = document_generation(&mut world, document);
     set_extrusion_profile(&mut world, "1 Profile", "0", "99");
+    assert!(!world.run_is_enabled("OK"));
     world.click_text("OK");
     world.pump(Vec::new());
-    world.expect_text("Extrusion failed");
+    world.expect_text("Command failed: profile index 99");
     world.expect_text("Distance A");
     assert_no_feature(&mut world, document, generation);
     set_extrusion_profile(&mut world, "Profile 100", "99", "0");
     assert!(world.state().extrude_preview_active);
+    assert!(world.run_is_enabled("OK"));
     world.click_text("OK");
     world.pump(Vec::new());
     world.expect_no_text("Distance A");
