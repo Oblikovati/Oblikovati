@@ -12,8 +12,8 @@ pub struct GuiSketchGrid {
 
 // Match the global orientation triad so an axis keeps its identity (#4148).
 const COLORS: [[f32; 4]; 2] = [[0.92, 0.18, 0.18, 1.], [0.20, 0.80, 0.28, 1.]];
-const MINOR_GRID_COLOR: [f32; 4] = [0.58, 0.64, 0.72, 0.30];
-const MAJOR_GRID_COLOR: [f32; 4] = [0.68, 0.76, 0.86, 0.60];
+const MINOR_GRID_COLOR: [f32; 4] = [0.58, 0.64, 0.72, 0.18];
+const MAJOR_GRID_COLOR: [f32; 4] = [0.68, 0.76, 0.86, 0.35];
 
 pub(crate) fn draw(ui: &Ui, request: &GuiFrameRequest) {
     let scale = request.layout_scale();
