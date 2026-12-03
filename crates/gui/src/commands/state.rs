@@ -492,6 +492,7 @@ pub struct GuiCommandState {
     pub sketch_pattern_ui: crate::GuiSketchPatternUiState,
     pub sketch_doctor: crate::GuiSketchDoctorState,
     pub sketch_acad_import: crate::GuiSketchAcadImportState,
+    pub rules: crate::GuiRuleState,
 }
 
 #[path = "state_methods.rs"]

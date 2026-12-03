@@ -88,3 +88,36 @@ fn panel_visibility_requests_one_follow_up_layout() {
     assert!(panels.visibility_changed_since_layout());
     assert!(!panels.visibility_changed_since_layout());
 }
+
+#[test]
+fn rule_panels_open_close_and_persist_independently() {
+    let mut panels = DockPanels::default();
+    assert!(!panels.rule_log_open && !panels.rule_automation_open);
+    panels.open_panel(DockPanel::RuleAutomation);
+    assert!(panels.rule_automation_open && !panels.rule_log_open);
+    assert_eq!(panels.take_tab_focus(), Some(DockPanel::RuleAutomation));
+    assert!(panels.visibility_changed_since_layout());
+
+    panels.open_panel(DockPanel::RuleLog);
+    assert!(panels.rule_automation_open && panels.rule_log_open);
+    assert_eq!(panels.take_tab_focus(), Some(DockPanel::RuleLog));
+
+    let saved = panels.settings();
+    let mut restored = DockPanels::default();
+    restored.restore(&saved);
+    assert!(restored.rule_automation_open && restored.rule_log_open);
+
+    restored.set_open(DockPanel::RuleAutomation, false);
+    assert!(!restored.rule_automation_open && restored.rule_log_open);
+    restored.set_open(DockPanel::RuleLog, false);
+    assert!(!restored.rule_automation_open && !restored.rule_log_open);
+}
+
+#[test]
+fn legacy_panel_settings_without_rule_fields_default_rule_panels_closed() {
+    let json = r#"{"model":true,"log":false,"favorites":false,"active":"Model"}"#;
+    let settings: BrowserPanelSettings = serde_json::from_str(json).unwrap();
+    let mut panels = DockPanels::default();
+    panels.restore(&settings);
+    assert!(panels.model_open && !panels.rule_log_open && !panels.rule_automation_open);
+}

@@ -89,6 +89,7 @@ impl_desktop_owner! {
             template_size_issue,
             template_materials,
             document_loading: self.gui_document_loading(),
+            rules: self.rules.snapshot(None),
             ..Default::default()
         }
     }

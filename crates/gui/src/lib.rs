@@ -490,3 +490,5 @@ mod model_state_table_acceptance;
 mod model_state_table_cells;
 mod model_state_table_extra;
 mod model_state_table_rows;
+mod rules;
+pub use rules::{GuiDocumentRule, GuiRuleAction, GuiRuleLogEntry, GuiRuleLogStatus, GuiRuleState};

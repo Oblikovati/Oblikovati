@@ -470,6 +470,7 @@ impl<
         self.finish_owner_poll(serviced)
     }
     crate::work_datum::datum_view_owner_methods!();
+    crate::work_rules::rule_owner_methods!();
     fn take_scene(&mut self) -> Result<Option<crate::HeadSceneUpdate>, String> {
         self.take_scene_with_view_visibility()
     }

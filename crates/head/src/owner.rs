@@ -243,6 +243,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     part_store: Option<Box<dyn oblikovati_model::application_options::PartPreferenceAccess>>,
     sketch_construction: oblikovati_martensite::planar_curve::MartensiteSketchConstruction,
     wrapped_cylinder_drag: Option<owner_wrapped_cylinder::WrappedCylinderPointDrag>,
+    rules: crate::owner_rules::DesktopRuleStore,
 }
 impl<
     O: TransactionObserver,
@@ -367,6 +368,7 @@ impl<
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
             wrapped_cylinder_drag: None,
+            rules: Default::default(),
         }
     }
     /// Enable view capture with an injected output configuration.
