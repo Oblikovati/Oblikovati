@@ -18,6 +18,7 @@ mod design_catalog;
 mod catalog;
 
 mod cache;
+mod disk_cache;
 pub(crate) use cache::{GuiIconCache, GuiRibbonIcons, IconSize};
 pub(crate) use catalog::{IconGlyph, document_glyph};
 

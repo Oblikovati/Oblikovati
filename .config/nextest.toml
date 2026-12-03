@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+experimental = ["wrapper-scripts"]
+
+[scripts.wrapper.xvfb-slot]
+command = { command-line = "tools/nextest-display-slot.sh", relative-to = "workspace-root" }
+
 [test-groups]
 # Native capture and GUI tests share the foreground display (#3563);
-# serialize only display-sensitive crates while running all others in parallel.
+# serialize display-sensitive crates by default (Windows/macOS and single-Xvfb Linux).
 display = { max-threads = 1 }
+# Multi-slot Xvfb on Linux gives each concurrent display test its own isolated Xvfb display.
+display-parallel = { max-threads = 4 }
 
 [profile.default]
 status-level = "pass"
@@ -20,3 +27,28 @@ test-group = "display"
 # Timing-budget tests need uncontended CPU so parallel tests do not inflate elapsed time.
 filter = "test(/perf|performance|budget/)"
 threads-required = "num-cpus"
+
+[profile.parallel-display]
+status-level = "pass"
+final-status-level = "slow"
+slow-timeout = { period = "60s" }
+fail-fast = false
+
+[[profile.parallel-display.overrides]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+test-group = "display-parallel"
+
+[[profile.parallel-display.overrides]]
+platform = 'cfg(not(target_os = "linux"))'
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+test-group = "display"
+
+[[profile.parallel-display.overrides]]
+filter = "test(/perf|performance|budget/)"
+threads-required = "num-cpus"
+
+[[profile.parallel-display.scripts]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+run-wrapper = "xvfb-slot"

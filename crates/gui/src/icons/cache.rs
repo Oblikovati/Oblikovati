@@ -164,6 +164,12 @@ impl GuiIconCache {
             self.populate_masks_from_shared(preparation.edges);
             return Ok((*cached).clone());
         }
+        let disk_dir = super::disk_cache::default_dir();
+        let filename = super::disk_cache::cache_filename(key.edges, key.colors, key.identity_mode);
+        if let Some(bank) = super::disk_cache::load_from_dir(&disk_dir, &filename) {
+            let images = self.install_cached_bank(key, bank);
+            return Ok(images);
+        }
         let mut images = Vec::new();
         for glyph in GLYPHS {
             for size in [IconSize::Small, IconSize::Large] {
@@ -172,11 +178,60 @@ impl GuiIconCache {
                 images.push((self.presentation.key(*glyph, size), image));
             }
         }
+        let masks = self.collect_masks_for_edges(preparation.edges);
+        let bank = super::disk_cache::CachedBank {
+            images: images.iter().map(|(_, atlas)| atlas.clone()).collect(),
+            masks,
+        };
+        super::disk_cache::save_to_dir(&disk_dir, &filename, &bank);
         shared_composed()
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
             .insert(key, Arc::new(images.clone()));
         Ok(images)
+    }
+    fn install_cached_bank(
+        &mut self,
+        key: PreparationKey,
+        bank: super::disk_cache::CachedBank,
+    ) -> Vec<(GuiTextureKey, GuiAtlas)> {
+        {
+            let mut shared = shared_masks()
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            for (glyph, edge, mask) in bank.masks {
+                shared.entry((glyph, edge)).or_insert_with(|| mask.clone());
+                self.masks.entry((glyph, edge)).or_insert(mask);
+            }
+        }
+        let mut images = Vec::with_capacity(bank.images.len());
+        let mut atlases = bank.images.into_iter();
+        for glyph in GLYPHS {
+            for size in [IconSize::Small, IconSize::Large] {
+                if let Some(atlas) = atlases.next() {
+                    images.push((self.presentation.key(*glyph, size), atlas));
+                }
+            }
+        }
+        shared_composed()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .insert(key, Arc::new(images.clone()));
+        images
+    }
+    fn collect_masks_for_edges(
+        &self,
+        edges: [u32; 2],
+    ) -> Vec<(IconGlyph, u32, Arc<IconRoleMasks>)> {
+        let mut out = Vec::new();
+        for glyph in GLYPHS {
+            for edge in edges {
+                if let Some(mask) = self.masks.get(&(*glyph, edge)) {
+                    out.push((*glyph, edge, mask.clone()));
+                }
+            }
+        }
+        out
     }
     fn populate_masks_from_shared(&mut self, edges: [u32; 2]) {
         let shared = shared_masks()

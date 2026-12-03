@@ -440,19 +440,43 @@ fn sketch_step_binding_diagnostic() {
     );
 }
 
-#[test]
-fn sketch_scenarios_use_the_native_window() {
+fn run_sketch_shard(shard: usize) {
+    let filtered = benchmark_runner::explicit_bdd_filter_active();
+    if filtered && shard != 0 {
+        return;
+    }
+    let active_shard = (!filtered).then_some(shard);
     std::thread::Builder::new()
-        .name("sketch-scenarios".into())
+        .name(format!("sketch-scenarios-{shard}"))
         .stack_size(SCENARIO_STACK_BYTES)
-        .spawn(|| {
+        .spawn(move || {
             let _reports = report_destination::reserve(&world::reports_folder())
                 .unwrap_or_else(|error| panic!("{error}"));
-            run_scenarios(feature_root("sketch"), accepted_sketch_feature)
+            run_scenarios_sharded(
+                feature_root("sketch"),
+                accepted_sketch_feature,
+                active_shard,
+            )
         })
         .unwrap()
         .join()
         .unwrap();
+}
+#[test]
+fn sketch_scenarios_use_the_native_window() {
+    run_sketch_shard(0);
+}
+#[test]
+fn sketch_scenarios_shard_1() {
+    run_sketch_shard(1);
+}
+#[test]
+fn sketch_scenarios_shard_2() {
+    run_sketch_shard(2);
+}
+#[test]
+fn sketch_scenarios_shard_3() {
+    run_sketch_shard(3);
 }
 /// A folder asked for by name runs alone; otherwise only finished features count against the gate.
 fn accepted_sketch_feature(feature: &cucumber::gherkin::Feature) -> bool {

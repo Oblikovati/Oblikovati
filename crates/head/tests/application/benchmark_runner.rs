@@ -4,8 +4,44 @@ use super::*;
 use cucumber::writer;
 use std::{fs, path::PathBuf};
 
-/// Run one area's features. `OBK_BDD_SCENARIO` narrows a run to matching scenario names.
-pub(super) fn run_scenarios(root: PathBuf, keep_feature: fn(&cucumber::gherkin::Feature) -> bool) {
+pub(super) const BDD_SHARD_COUNT: usize = 4;
+
+/// True when the caller narrowed the BDD run via environment variables.
+pub(super) fn explicit_bdd_filter_active() -> bool {
+    [
+        "OBK_BDD_FEATURE",
+        "OBK_BDD_SCENARIO",
+        "OBK_BDD_AREA",
+        "OBK_BDD_DIAGNOSTIC",
+        "OBK_BDD_REPORTS",
+    ]
+    .iter()
+    .any(|key| std::env::var_os(key).is_some())
+}
+
+pub(super) fn feature_shard_bucket(feature: &cucumber::gherkin::Feature) -> usize {
+    let key = feature
+        .path
+        .as_ref()
+        .and_then(|path| path.parent())
+        .and_then(|folder| folder.file_name())
+        .and_then(|name| name.to_str())
+        .unwrap_or(&feature.name);
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in key.as_bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    (hash as usize) % BDD_SHARD_COUNT
+}
+
+/// Run one area's features (optionally restricted to one deterministic shard bucket).
+/// `OBK_BDD_SCENARIO` narrows a run to matching scenario names.
+pub(super) fn run_scenarios_sharded(
+    root: PathBuf,
+    keep_feature: fn(&cucumber::gherkin::Feature) -> bool,
+    shard: Option<usize>,
+) {
     let before = scenario_revision::inspect(&root);
     let source = gap_runner::read_sources(&root);
     if std::env::var_os("OBK_BDD_DIAGNOSTIC").is_some() {
@@ -63,6 +99,11 @@ pub(super) fn run_scenarios(root: PathBuf, keep_feature: fn(&cucumber::gherkin::
             .filter_run(root.clone(), move |feature, rule, scenario| {
                 if let Some(reason) = capture_only::reason(feature, rule, scenario) {
                     println!("Not executed ({reason}): {}", scenario.name);
+                    return false;
+                }
+                if let Some(target_shard) = shard
+                    && feature_shard_bucket(feature) != target_shard
+                {
                     return false;
                 }
                 keep_feature(feature) && scenario_selected(&scenario.name)

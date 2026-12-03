@@ -243,12 +243,16 @@ mod workspace_layout;
 /// Unoptimized Cucumber futures hold every step on the stack, so the suite outgrows a test
 /// thread's default as scenarios arrive. The window and its GUI context live on this one thread.
 const SCENARIO_STACK_BYTES: usize = 256 * 1024 * 1024;
-#[test]
-fn application_scenarios_use_the_native_window() {
+fn run_application_shard(shard: usize) {
+    let filtered = benchmark_runner::explicit_bdd_filter_active();
+    if filtered && shard != 0 {
+        return;
+    }
+    let active_shard = (!filtered).then_some(shard);
     std::thread::Builder::new()
-        .name("application-scenarios".into())
+        .name(format!("application-scenarios-{shard}"))
         .stack_size(SCENARIO_STACK_BYTES)
-        .spawn(|| {
+        .spawn(move || {
             let configured = std::env::var_os("OBK_BDD_AREA");
             let setting = configured
                 .as_deref()
@@ -256,15 +260,31 @@ fn application_scenarios_use_the_native_window() {
             let area = scenario_source::selected_area(setting).unwrap();
             let _reports = report_destination::reserve(&world::reports_folder())
                 .unwrap_or_else(|error| panic!("{error}"));
-            run_scenarios(feature_root(area), |_| true);
+            run_scenarios_sharded(feature_root(area), |_| true, active_shard);
         })
         .unwrap()
         .join()
         .unwrap();
+}
+#[test]
+fn application_scenarios_use_the_native_window() {
+    run_application_shard(0);
+}
+#[test]
+fn application_scenarios_shard_1() {
+    run_application_shard(1);
+}
+#[test]
+fn application_scenarios_shard_2() {
+    run_application_shard(2);
+}
+#[test]
+fn application_scenarios_shard_3() {
+    run_application_shard(3);
 }
 mod benchmark_paths;
 mod benchmark_runner;
 use benchmark_paths::{
     feature_root, report_parser_errors, scenario_root, scenario_selected, verify_scenario_source,
 };
-use benchmark_runner::run_scenarios;
+use benchmark_runner::run_scenarios_sharded;

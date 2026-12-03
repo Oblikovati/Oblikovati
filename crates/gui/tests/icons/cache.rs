@@ -164,3 +164,53 @@ fn separate_caches_share_rasterized_icon_atlases() {
     ));
     assert_eq!(second.masks.len(), legacy_mask_count());
 }
+
+#[test]
+fn disk_cache_round_trips_composed_atlases_and_rejects_corrupt_files() {
+    use crate::icons::disk_cache::{CachedBank, cache_filename, load_from_dir, save_to_dir};
+
+    let mut cache = GuiIconCache::new(font()).unwrap();
+    let frame = request(1., 1., 1.);
+    assert!(cache.prepare(&frame, &font()).unwrap());
+
+    let prepared = cache.prepared.as_ref().unwrap();
+    let key = PreparationKey::from(prepared);
+    let filename = cache_filename(key.edges, key.colors, key.identity_mode);
+    let mut expected_images = Vec::new();
+    for glyph in catalog::GLYPHS {
+        for size in [IconSize::Small, IconSize::Large] {
+            let tex_key = cache.presentation.key(*glyph, size);
+            expected_images.push(cache.resources.source(tex_key).unwrap().pixels().clone());
+        }
+    }
+    let bank = CachedBank {
+        images: expected_images.clone(),
+        masks: cache.collect_masks_for_edges(prepared.edges),
+    };
+
+    let dir =
+        std::env::temp_dir().join(format!("oblikovati-icon-cache-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(load_from_dir(&dir, &filename).is_none());
+
+    save_to_dir(&dir, &filename, &bank);
+    let loaded = load_from_dir(&dir, &filename).expect("round-trip disk cache load");
+    assert_eq!(loaded.images.len(), expected_images.len());
+    assert_eq!(loaded.masks.len(), legacy_mask_count());
+    assert_eq!(loaded.images[0], expected_images[0]);
+
+    // Corruption resilience: flip a byte in the payload -> checksum mismatch -> None.
+    let path = dir.join(&filename);
+    let mut corrupt = std::fs::read(&path).unwrap();
+    corrupt[16] ^= 0xff;
+    std::fs::write(&path, &corrupt).unwrap();
+    assert!(load_from_dir(&dir, &filename).is_none());
+
+    // Truncated / garbage file -> None.
+    std::fs::write(&path, b"OBKICO01short").unwrap();
+    assert!(load_from_dir(&dir, &filename).is_none());
+    std::fs::write(&path, b"not-a-cache").unwrap();
+    assert!(load_from_dir(&dir, &filename).is_none());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
