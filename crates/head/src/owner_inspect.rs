@@ -143,6 +143,9 @@ impl_desktop_owner! {
         }) = event
         {
             if self.sketch_memory.context.is_none()
+                && !self
+                    .gui_sketch_pick_cue()
+                    .is_some_and(|c| c.candidates.len() >= 2)
                 && let Some(edit) = self.active_sketch_edit()
             {
                 let _ = self.clear_geometric_picks(edit);
@@ -181,7 +184,12 @@ impl_desktop_owner! {
             ViewportPhysicalKey::M => self.start_measure()?,
             ViewportPhysicalKey::F8 => self.set_constraints_shown(true)?,
             ViewportPhysicalKey::F9 => self.set_constraints_shown(false)?,
-            ViewportPhysicalKey::Escape if self.sketch_memory.context.is_none() => {
+            ViewportPhysicalKey::Escape
+                if self.sketch_memory.context.is_none()
+                    && !self
+                        .gui_sketch_pick_cue()
+                        .is_some_and(|c| c.candidates.len() >= 2) =>
+            {
                 if let Some(edit) = self.active_sketch_edit() {
                     let _ = self.clear_geometric_picks(edit);
                     let _ = self.publish_selection_count(edit);
