@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Create In-Place Component dialog for assemblies.
 pub(crate) mod properties_dialog;
+pub(crate) mod return_menu;
 mod subdialogs;
 pub(crate) mod types;
 

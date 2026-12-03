@@ -2,6 +2,7 @@
 //! The customizable command row: which commands each document kind shows, and where the row sits.
 mod clear_appearance;
 mod materials;
+mod return_button;
 mod standard_buttons;
 mod standard_commands;
 use standard_commands::{STANDARD, StandardCommand};
@@ -162,7 +163,12 @@ impl QuickAccessToolbar {
             Some(StandardCommand::Home) => GuiShellAction::ShowHome,
             Some(StandardCommand::Update) => GuiShellAction::UpdatePart,
             Some(StandardCommand::IProperties) => GuiShellAction::OpenIProperties,
-            Some(StandardCommand::Return) => GuiShellAction::FinishSketch,
+            Some(StandardCommand::Return) => {
+                let Some(action) = return_button::primary_action(state) else {
+                    return;
+                };
+                action
+            }
             Some(StandardCommand::ClearAppearance) => {
                 let Some(action) = clear_appearance::action(state) else {
                     return;

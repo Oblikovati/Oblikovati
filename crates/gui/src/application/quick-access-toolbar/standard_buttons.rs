@@ -116,21 +116,7 @@ impl QuickAccessToolbar {
             | StandardCommand::AdjustAppearance
             | StandardCommand::DesignDoctor => muted_button(ui, label),
             StandardCommand::ClearAppearance => clear_appearance::button(ui, state, actions),
-            StandardCommand::Return => {
-                crate::chrome::command_button(
-                    ui,
-                    label,
-                    GuiShellAction::FinishSketch,
-                    state,
-                    [0.; 2],
-                    actions,
-                );
-                if !GuiShellAction::FinishSketch.enabled(state)
-                    && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
-                {
-                    ui.tooltip_text("Return requires an idle sketch edit.");
-                }
-            }
+            StandardCommand::Return => return_button::button(ui, label, state, actions),
             StandardCommand::IProperties => crate::chrome::command_button(
                 ui,
                 label,

@@ -26,6 +26,7 @@ impl_desktop_owner! {
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
         let (face_toolbar_anchor, model_pick_cue) = self.gui_model_pick_presentation();
+        let (undo_label, redo_label, undo_labels) = self.gui_history_labels(document, session);
         let cf = &self.create_features;
         let (wp, sp) = (&cf.work_plane, &cf.spatial_sketch);
         Ok(oblikovati_gui::GuiCommandState {
@@ -175,13 +176,9 @@ impl_desktop_owner! {
             dimension_display_type: self.dimension_display_type(),
             assembly_bom_components: bom::components(&self.files, document),
             authoring: self.gui_authoring_context(document)?,
-            undo_label: session.undo_label().map(str::to_owned),
-            redo_label: session.redo_label().map(str::to_owned),
-            undo_labels: session
-                .undo_labels()
-                .iter()
-                .map(|&label| label.to_owned())
-                .collect(),
+            undo_label,
+            redo_label,
+            undo_labels,
             transaction_open: session.in_transaction(),
             extrude_available: self.extrusion_access.is_some(),
             extrude_distance_validation: self

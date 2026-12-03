@@ -64,6 +64,13 @@ impl_desktop_owner! {
         {
             return Some(DesktopCommandNotice::HistoryCompleted { document, action });
         }
+        let in_place_restored = match action {
+            DesktopHistoryAction::Undo => self.try_undo_in_place_transition(document),
+            DesktopHistoryAction::Redo => self.try_redo_in_place_transition(document),
+        };
+        if matches!(in_place_restored, Ok(true)) {
+            return Some(DesktopCommandNotice::HistoryCompleted { document, action });
+        }
         Some(self.call_document_history(document, action, window))
     }
     fn call_document_history(
