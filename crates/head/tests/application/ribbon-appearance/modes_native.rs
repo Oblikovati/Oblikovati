@@ -252,6 +252,17 @@ fn simplification_expansion_keeps_icons_and_no_command_labels() {
     let mut world = ApplicationWorld::new();
     world.add_part();
     world.click_text("Simplification");
+    if !world.shows("Remove Details") {
+        let title = world
+            .frame
+            .runs
+            .iter()
+            .filter(|run| run.text.eq_ignore_ascii_case("Simplification"))
+            .max_by(|a, b| a.center()[1].total_cmp(&b.center()[1]))
+            .expect("expected Simplification panel title in flyout")
+            .center();
+        world.click(diagnostics::pointer_pixels(title));
+    }
     world.expect_text("Remove Details");
     choose_appearance(&mut world, "Modify", "Text Off");
     let (origin, size) =

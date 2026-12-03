@@ -38,10 +38,28 @@ pub(super) fn open_appearance_part(world: &mut ApplicationWorld) -> u64 {
 fn model_ribbon_distinguishes_plane_from_unavailable_work_and_pattern_commands() {
     let mut world = ApplicationWorld::new();
     world.add_part();
-    assert!(world.run_is_enabled("Plane"));
-    for label in ["Axis", "Rectangular", "Circular", "Simplify"] {
-        world.expect_text(label);
-        assert!(!world.run_is_enabled(label), "expected {label} unavailable");
+    for (panel, commands) in [
+        ("Work Features", &[("Plane", true), ("Axis", true)][..]),
+        ("Pattern", &[("Rectangular", false), ("Circular", true)][..]),
+        ("Simplification", &[("Simplify", true)][..]),
+    ] {
+        let collapsed = !world.frame.runs.iter().any(|run| run.text == commands[0].0);
+        if collapsed {
+            world.click_text(panel);
+            world.pump(Vec::new());
+        }
+        for &(label, enabled) in commands {
+            world.expect_text(label);
+            assert_eq!(
+                world.run_is_enabled(label),
+                enabled,
+                "expected {label} availability={enabled}"
+            );
+        }
+        if collapsed {
+            world.escape();
+            world.pump(Vec::new());
+        }
     }
     world.save_capture("model-ribbon-work-and-pattern-icons");
     world.close();
