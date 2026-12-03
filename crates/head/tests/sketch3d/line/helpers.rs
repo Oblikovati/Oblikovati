@@ -226,3 +226,38 @@ pub(super) fn create_two_connected_segments_and_exit(world: &mut ApplicationWorl
     click_model_point(world, [2.0, 1.5, 0.0]);
     press_key(world, ViewportPhysicalKey::Escape, false, false);
 }
+
+pub(super) fn try_2d_junction_click(world: &mut ApplicationWorld) -> bool {
+    if world.app().owner.active_sketch_edit().is_none() {
+        return false;
+    }
+    let pt = {
+        let geometry = world.edited_geometry();
+        geometry
+            .constraints()
+            .iter()
+            .find_map(|c| match c.relation {
+                oblikovati_model::sketch::PlanarConstraint::PointOnLine { point, .. } => {
+                    geometry.point(point).ok().map(|p| p.position)
+                }
+                _ => None,
+            })
+            .expect("expected 2D PointOnLine T-junction")
+    };
+    world.select_line_tool();
+    let px = world.sketch_pixel_of(pt);
+    world.sketch_click(px);
+    true
+}
+
+pub(super) fn try_2d_candidate_list_closed(world: &mut ApplicationWorld) -> bool {
+    if world.app().owner.active_sketch_edit().is_none() {
+        return false;
+    }
+    assert!(
+        diagnostics::window_geometry("Select Other").is_none()
+            && diagnostics::window_geometry("##sketch-pick-candidates").is_none(),
+        "expected ordinary 2D sketch-selection candidate list to be closed"
+    );
+    true
+}

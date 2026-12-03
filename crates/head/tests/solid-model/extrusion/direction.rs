@@ -50,8 +50,20 @@ pub(super) fn direction_icons(world: &ApplicationWorld) -> Vec<([f32; 2], [f32; 
     use super::super::{diagnostics, ribbon_appearance::icon_quads};
     let ([left, _], [width, _]) = diagnostics::window_geometry("Extrude").unwrap();
     if world.window_text("Extrude").contains("Default") {
-        let y = world.run_in_window("Extrude", "Default").center()[1];
-        return icon_quads::icon_quads_inside(([left, y - 28.], [left + width, y - 4.]));
+        let top_y = world.run_in_window("Extrude", "Default").center()[1];
+        let bottom_y = if world.window_text("Extrude").contains("Asymmetric") {
+            world.run_in_window("Extrude", "Asymmetric").center()[1]
+        } else {
+            top_y
+        };
+        let mut icons =
+            icon_quads::icon_quads_inside(([left, top_y - 28.], [left + width, bottom_y - 4.]));
+        icons.sort_by(|a, b| {
+            let row_a = (a.0[1] / 4.).round() as i32;
+            let row_b = (b.0[1] / 4.).round() as i32;
+            row_a.cmp(&row_b).then_with(|| a.0[0].total_cmp(&b.0[0]))
+        });
+        return icons;
     }
     let y = world.run_in_window("Extrude", "Direction").center()[1];
     let mut icons = icon_quads::icon_quads_inside(([left, y + 7.], [left + width, y + 47.]));

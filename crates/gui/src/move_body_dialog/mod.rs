@@ -137,11 +137,17 @@ impl MoveBodyDialog {
         let mut open = true;
         Self::dockable_window(ui, "Move Bodies", &mut open).build(|| {
             crate::theme::floating_property_shadow(ui);
-            self.draw_body_selector(ui, state, actions);
-            ui.separator();
-            self.draw_move_list(ui, actions);
-            ui.separator();
-            self.draw_active_entry(ui, actions);
+            let footer_h = 38.0;
+            let body_h = (ui.content_region_avail()[1] - footer_h).max(40.0);
+            ui.child_window("##move-body-body")
+                .size([0.0, body_h])
+                .build(|| {
+                    self.draw_body_selector(ui, state, actions);
+                    ui.separator();
+                    self.draw_move_list(ui, actions);
+                    ui.separator();
+                    self.draw_active_entry(ui, actions);
+                });
             self.refresh_preview(state, actions);
             ui.separator();
             self.draw_footer(ui, state, actions);

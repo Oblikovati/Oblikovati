@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The desktop executable on Windows is a GUI-subsystem program, so launching it opens no terminal.
-#![cfg(windows)]
 
 const IMAGE_SUBSYSTEM_WINDOWS_GUI: u16 = 2;
 

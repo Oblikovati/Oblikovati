@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::{drawn_text, view_tab};
 use oblikovati_gui::*;
-#[allow(dead_code, unsafe_code)]
-#[path = "../../../test-utilities/rust/drawn_text.rs"]
-mod drawn_text;
-#[path = "support/view_tab.rs"]
-mod view_tab;
 use oblikovati_model::theme::ThemeLibrary;
 fn editor_request(library: &ThemeLibrary) -> GuiFrameRequest {
     GuiFrameRequest {

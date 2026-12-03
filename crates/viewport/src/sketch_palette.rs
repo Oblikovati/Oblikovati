@@ -26,7 +26,9 @@ impl ViewportSketchPalette {
             preview: theme.color(&oblikovati_api::types::TOKEN_SKETCH_PREVIEW),
             selected: theme.color(&oblikovati_api::types::TOKEN_SKETCH_SELECTED),
             candidate: theme.color(&oblikovati_api::types::TOKEN_SKETCH_CANDIDATE),
-            curvature: theme.color(&oblikovati_api::types::TOKEN_DIMENSION_SKETCH),
+            // Keep curvature combs green and distinct from sketch curves even when
+            // TOKEN_DIMENSION_SKETCH matches the purple identity sketch geometry color.
+            curvature: curvature_color(light_bg),
         }
     }
     /// Colour for under-constrained sketch geometry.
@@ -72,6 +74,10 @@ fn fully_constrained_color(light_bg: bool) -> Rgba {
             a: 1.0,
         }
     }
+}
+
+fn curvature_color(light_bg: bool) -> Rgba {
+    fully_constrained_color(light_bg)
 }
 
 fn construction_color(light_bg: bool) -> Rgba {
@@ -136,9 +142,10 @@ mod tests {
                 palette.candidate,
                 theme.color(&oblikovati_api::types::TOKEN_SKETCH_CANDIDATE)
             );
-            assert_eq!(
-                palette.curvature,
-                theme.color(&oblikovati_api::types::TOKEN_DIMENSION_SKETCH)
+            assert!(
+                palette.curvature.g > palette.curvature.r.max(palette.curvature.b) + 0.15,
+                "expected green curvature comb color, got {:?}",
+                palette.curvature
             );
             let mut custom = theme.duplicate("Workshop").unwrap();
             custom

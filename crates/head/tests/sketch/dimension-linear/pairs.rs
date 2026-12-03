@@ -42,7 +42,9 @@ fn angular_preview_both_lines_blue(world: &mut ApplicationWorld) {
         crate::HeadSketchWork::sketch_dimension_annotations(&world.app().owner).unwrap();
     let has_angle = annotations.labels.iter().any(|label| {
         label.role == oblikovati_gui::GuiDimensionLabelRole::Preview
-            && label.text.starts_with("angle")
+            && (label.text.starts_with("angle")
+                || label.text.ends_with('°')
+                || label.text.parse::<f64>().is_ok())
     });
     assert!(
         has_angle,

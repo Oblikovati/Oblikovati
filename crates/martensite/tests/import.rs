@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify STL and STEP exchange inspection, Martensite shape evaluation, and v50 persistence.
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,

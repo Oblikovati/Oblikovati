@@ -2,8 +2,7 @@
 
 use oblikovati_model::identity::{ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme};
 
-#[path = "reference/support.rs"]
-mod support;
+use crate::reference_support as support;
 use support::hex_bytes;
 
 #[test]

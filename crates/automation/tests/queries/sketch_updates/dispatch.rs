@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::dispatch_wakeup;
+use dispatch_wakeup::WakeSignal;
 use oblikovati_automation::dispatch::owner_dispatch;
 use std::{sync::mpsc, thread, time::Duration};
-#[path = "../../support/dispatch_wakeup.rs"]
-mod dispatch_wakeup;
-use dispatch_wakeup::WakeSignal;
 #[test]
 fn a_worker_typed_client_edit_recomputes_only_when_the_borrowed_session_owner_drains() {
     let expected = direct_edit_radius();

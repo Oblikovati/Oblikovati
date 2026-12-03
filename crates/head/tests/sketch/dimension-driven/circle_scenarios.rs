@@ -205,6 +205,21 @@ fn choose_driven_in_radius_menu(world: &mut ApplicationWorld) {
     let pos = annotation_by_name_pixel(world, "d74");
     right_click(world, pos);
     world.pump(Vec::new());
+    if !world.shows("Driven Dimension") {
+        world.escape();
+        world.pump(Vec::new());
+        world
+            .app()
+            .window
+            .native
+            .view
+            .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.1 })
+            .unwrap();
+        world.pump(Vec::new());
+        let pos = annotation_by_name_pixel(world, "d74");
+        right_click(world, pos);
+        world.pump(Vec::new());
+    }
     let item = diagnostics::pointer_pixels(world.run("Driven Dimension").center());
     left_click(world, item);
     world.pump(Vec::new());

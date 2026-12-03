@@ -18,7 +18,12 @@ const CONCRETE_NAME: &str = "Default Concrete";
 
 #[when("I choose Concrete from the create-appearance menu")]
 #[given("a new concrete appearance is open in the Appearance Editor")]
-fn create_concrete(world: &mut ApplicationWorld) {
+pub(super) fn create_concrete(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry(EDITOR).is_some()
+        && world.window_text(EDITOR).contains("DefaultConcrete")
+    {
+        return;
+    }
     click_in(world, BROWSER, "Createappearance");
     select_menu_item(world, "Concrete");
     concrete_open(world, CONCRETE_NAME.into());

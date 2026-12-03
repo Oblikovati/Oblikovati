@@ -172,6 +172,7 @@ pub(super) fn draw_start_sketch_split(
     ui: &Ui,
     state: &GuiCommandState,
     icons: &crate::icons::GuiRibbonIcons,
+    sketch_tip: bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let host = icons.appearance.single_cell();
@@ -183,6 +184,9 @@ pub(super) fn draw_start_sketch_split(
         crate::ribbon_split::primary_size(host),
         actions,
     );
+    if sketch_tip {
+        crate::ribbon_key_tips::badge(ui, "SK");
+    }
     if crate::ribbon_split::trigger(ui, icons, "##sketch-variants", host[1]) {
         ui.open_popup("##sketch-variant-menu");
     }

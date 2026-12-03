@@ -1,8 +1,39 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Check repository documentation before a commit can capture invalid state.
+# Check only staged Rust and Markdown files before a commit can capture invalid state.
 set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-cargo xtask docs
-make docs-lint
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -z "$staged" ]; then
+    exit 0
+fi
+
+# Collect staged .rs and .md paths for xtask docs.
+set --
+while IFS= read -r file; do
+    case "$file" in
+        *.rs|*.md) set -- "$@" "$file" ;;
+    esac
+done <<EOF
+$staged
+EOF
+
+if [ "$#" -gt 0 ]; then
+    cargo xtask docs "$@"
+fi
+
+# Collect staged .md paths for markdownlint-cli2.
+set --
+while IFS= read -r file; do
+    case "$file" in
+        *.md) set -- "$@" "$file" ;;
+    esac
+done <<EOF
+$staged
+EOF
+
+if [ "$#" -gt 0 ]; then
+    npm exec --offline -- markdownlint-cli2 -- "$@"
+fi

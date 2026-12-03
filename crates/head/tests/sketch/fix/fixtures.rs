@@ -31,21 +31,7 @@ pub(super) fn reset_scratch() {
 }
 
 pub(super) fn invoke_fix(world: &mut ApplicationWorld) {
-    world.pump(vec![ViewportEvent::Focus(true)]);
-    let ribbon_has_fix = world.window_text("##application-ribbon").contains("Fix");
-    let pos = if ribbon_has_fix {
-        diagnostics::pointer_pixels(world.run_in_window("##application-ribbon", "Fix").center())
-    } else {
-        let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", "Fix")
-                .center(),
-        )
-    };
-    world.pump(vec![ViewportEvent::Focus(true)]);
-    synthetic_click(world, pos);
+    super::equal_fixtures::click_ribbon_command(world, "Constrain", "Fix");
     assert_eq!(
         world.state().active_sketch_constraint,
         Some(oblikovati_gui::GuiSketchConstraint::Fix)

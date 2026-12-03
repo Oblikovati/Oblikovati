@@ -137,7 +137,13 @@ impl ShellFeatureDialog {
         let mut open = true;
         Self::dockable_window(ui, "Shell", &mut open).build(|| {
             crate::theme::floating_property_shadow(ui);
-            self.v2.draw_body(ui, &mut self.thickness, actions);
+            let footer_h = 38.;
+            let body_h = (ui.content_region_avail()[1] - footer_h).max(40.);
+            ui.child_window("##shell-body")
+                .size([0., body_h])
+                .build(|| {
+                    self.v2.draw_body(ui, &mut self.thickness, actions);
+                });
             self.refresh_v2_preview(document, state, actions);
             ui.separator();
             self.controls(document, ui, state, actions);
@@ -211,8 +217,10 @@ impl ShellFeatureDialog {
             ))));
         }
         ui.same_line_with_spacing(0., 6.);
+        let focused =
+            ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS);
         if crate::theme::property_cancel(ui)
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);
         }

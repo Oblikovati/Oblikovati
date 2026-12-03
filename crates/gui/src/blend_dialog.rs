@@ -234,8 +234,10 @@ impl BlendDialog {
         let request = self
             .request(state)
             .filter(|request| self.create_action(request.clone()).dispatchable(state));
+        let focused =
+            ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS);
         if (crate::theme::property_accept(ui, request.is_some())
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Enter)))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Enter)))
             && let Some(request) = request
         {
             self.submitted = Some(request.clone());
@@ -243,7 +245,7 @@ impl BlendDialog {
         }
         ui.same_line_with_spacing(0., 6.);
         if crate::theme::property_cancel(ui)
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);
         }
@@ -287,8 +289,10 @@ impl BlendDialog {
         let request = self
             .edit_request()
             .filter(|request| self.commit_edit_action(request.clone()).dispatchable(state));
+        let focused =
+            ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS);
         if (crate::theme::property_accept(ui, request.is_some())
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Enter)))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Enter)))
             && let Some(request) = request
         {
             self.submitted_edit = Some(request.clone());
@@ -296,7 +300,7 @@ impl BlendDialog {
         }
         ui.same_line_with_spacing(0., 6.);
         if crate::theme::property_cancel(ui)
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);
         }

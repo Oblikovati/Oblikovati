@@ -21,6 +21,7 @@ use windows_sys::Win32::{
 };
 mod app_icon;
 mod clipboard;
+mod frame;
 mod input;
 mod pixels;
 pub use clipboard::WindowsClipboard;
@@ -29,6 +30,7 @@ pub use clipboard::WindowsClipboard;
 struct WindowEvents {
     queue: RefCell<VecDeque<ViewportEvent>>,
     frame: RefCell<Option<pixels::WindowFrame>>,
+    custom_frame: Cell<bool>,
     mapped: Cell<bool>,
     wheel: Cell<i32>,
     releasing_capture: Cell<bool>,
@@ -101,10 +103,14 @@ impl NativeWindow {
         }
         app_icon::apply(hwnd, dpi);
         let events = std::rc::Rc::<WindowEvents>::default();
+        events.custom_frame.set(style == STYLE);
         let window = Handle::new(AspectNeutralWindow::default());
         window.set_virtual(true);
         window.set_size(width, height);
         unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, ptr::from_ref(events.as_ref()) as isize) };
+        if style == STYLE {
+            frame::apply_custom_frame(hwnd);
+        }
         let native = Self {
             events,
             hwnd,
@@ -310,6 +316,15 @@ fn dispatch(
     lparam: LPARAM,
 ) -> Option<LRESULT> {
     match msg {
+        WM_NCCALCSIZE if events.custom_frame.get() => {
+            return Some(frame::handle_nc_calc_size(hwnd, wparam, lparam));
+        }
+        WM_NCHITTEST if events.custom_frame.get() => {
+            return Some(frame::handle_nc_hit_test(hwnd, lparam));
+        }
+        WM_NCACTIVATE if events.custom_frame.get() => {
+            return Some(frame::handle_nc_activate());
+        }
         WM_CLOSE => events.push(ViewportEvent::CloseRequested),
         WM_DPICHANGED => {
             // Windows supplies a physical-pixel rectangle preserving the window's
@@ -398,6 +413,9 @@ fn window_rect(width: i32, height: i32, style: u32) -> Result<RECT, String> {
         right: width,
         bottom: height,
     };
+    if style == STYLE {
+        return Ok(rect);
+    }
     if unsafe { AdjustWindowRectEx(&mut rect, style, 0, 0) } == 0 {
         return Err(win_error("size viewport window frame"));
     }

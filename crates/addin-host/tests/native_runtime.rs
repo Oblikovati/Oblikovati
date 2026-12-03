@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
+use crate::{
+    compiler as fixture_compiler, isolation,
+    typed_workflow::{
+        assertions::{WorkflowFiles, assert_saved_workflow},
+        identity::WorkflowGuids,
+        observations::{WorkflowFactory, WorkflowObserver},
+        report::WorkflowReport,
+    },
+    workflow_compiler,
+};
 use oblikovati_addin_host::{AddInState, NativeAddInRuntime, NativeCompletion};
-use oblikovati_api::{Error, client::Caller, contract::AddInRegistry, types::*, wire::*};
-use oblikovati_automation::{DocumentObserverFactory, FileHost, dispatch::DispatchWakeup};
+use oblikovati_api::{Error, client::Caller, contract::AddInRegistry, types::*};
+use oblikovati_automation::{FileHost, dispatch::DispatchWakeup};
 use oblikovati_persistence::file_access::NativeDocumentFiles;
-use oblikovati_session::files::FileWorkspace;
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -14,25 +21,6 @@ use std::{
     },
     time::Duration,
 };
-#[path = "support/compiler.rs"]
-mod fixture_compiler;
-#[path = "support/isolation.rs"]
-mod isolation;
-#[path = "typed_workflow/observations.rs"]
-mod observations;
-#[path = "typed_workflow/compiler.rs"]
-mod workflow_compiler;
-use observations::{WorkflowFactory, WorkflowObserver};
-#[path = "typed_workflow/report.rs"]
-mod report;
-use report::WorkflowReport;
-#[path = "typed_workflow/assertions.rs"]
-mod assertions;
-use assertions::{WorkflowFiles, assert_saved_workflow};
-#[path = "typed_workflow/identity.rs"]
-mod identity;
-use identity::WorkflowGuids;
-#[path = "native_runtime/controls.rs"]
 mod controls;
 #[derive(Clone)]
 struct NativeWakeCount(Arc<AtomicUsize>);
@@ -68,7 +56,7 @@ impl DocumentRuntimeOwner {
 fn owner_runtime_runs_loaded_go_and_rust_document_workflows_with_live_catalog_queries() {
     if isolation::case(
         "OBK_RUNTIME_CASE",
-        "owner_runtime_runs_loaded_go_and_rust_document_workflows_with_live_catalog_queries",
+        "native_runtime::owner_runtime_runs_loaded_go_and_rust_document_workflows_with_live_catalog_queries",
     ) {
         return;
     }
@@ -151,8 +139,4 @@ fn verify_runtime_report(
     serde_json::from_slice(&bytes).unwrap()
 }
 
-#[path = "native_runtime/failures.rs"]
 mod failures;
-
-#[path = "support/resources.rs"]
-mod resources;

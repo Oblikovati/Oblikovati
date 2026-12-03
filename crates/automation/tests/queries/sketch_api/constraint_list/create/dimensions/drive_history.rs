@@ -72,7 +72,7 @@ fn protected_user_targets_cannot_be_mutated_by_a_dimension_drive() {
 }
 
 fn copy_settings(files: &mut DiscoveryWorkspace, reopened: u64, source: &mut QueryGuids) {
-    crate::file_discovery::sketch_api::entities::activate_copy(
+    crate::queries::file_discovery::sketch_api::entities::activate_copy(
         files,
         reopened,
         source,

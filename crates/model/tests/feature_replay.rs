@@ -2,12 +2,9 @@
 
 use oblikovati_model::feature::*;
 
-mod feature_replay {
-    use super::*;
-    mod exhaustive;
-    mod prefix;
-    mod protocol;
-}
+mod exhaustive;
+mod prefix;
+mod protocol;
 
 #[derive(Debug, Eq, PartialEq)]
 enum ReplayFault {

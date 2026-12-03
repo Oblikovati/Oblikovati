@@ -41,7 +41,7 @@ fn input_closed(world: &mut ApplicationWorld) {
 }
 // line-05
 #[given("Line is active and a start point has been selected")]
-fn start_and_end_inputs(world: &mut ApplicationWorld) {
+pub(super) fn start_and_end_inputs(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     world.select_line_tool();
     world.sketch_click(START);
@@ -224,7 +224,7 @@ fn new_start(world: &mut ApplicationWorld) {
 #[given(
     "two connected straight segments in the recorded triangle fixture have been accepted with Line still active"
 )]
-fn two_with_line_active(world: &mut ApplicationWorld) {
+pub(super) fn two_with_line_active(world: &mut ApplicationWorld) {
     use oblikovati_viewport::ViewportPhysicalKey::{Enter, Tab};
     world.start_empty_sketch();
     world.select_line_tool();
@@ -263,7 +263,7 @@ const DRAG_END: [i32; 2] = [960, 380];
 const CLICK_END: [i32; 2] = [980, 450];
 const LATER_DRAG: [i32; 2] = [860, 560];
 #[given("the recorded source line ends at (1550,190) with Line active")]
-fn source_with_line_active(world: &mut ApplicationWorld) {
+pub(super) fn source_with_line_active(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     world.select_line_tool();
     world.sketch_click(SOURCE[0]);
@@ -306,7 +306,7 @@ fn pending_disappears(world: &mut ApplicationWorld) {
     world.expect_segment_absent(CLICK_END, LATER_DRAG);
 }
 #[given("the retained source visibly ends near (1590,295)")]
-fn retained_source(world: &mut ApplicationWorld) {
+pub(super) fn retained_source(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     world.select_line_tool();
     world.sketch_click(SOURCE[0]);

@@ -44,6 +44,7 @@ mod tangent_arc_loop;
 #[cfg(target_os = "linux")]
 mod taper;
 mod taper_apex;
+mod taper_through_all;
 mod two_arc_two_line_profile;
 #[cfg(target_os = "linux")]
 mod viewport_chamfer;

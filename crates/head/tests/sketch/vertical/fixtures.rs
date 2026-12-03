@@ -82,25 +82,11 @@ pub(super) fn double_redo_snapshot() -> (Sketch2D, bool) {
 }
 
 pub(super) fn invoke_vertical(world: &mut ApplicationWorld) {
-    let ribbon_has_vertical = world
-        .window_text("##application-ribbon")
-        .contains("Vertical");
-    let pos = if ribbon_has_vertical {
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##application-ribbon", "Vertical")
-                .center(),
-        )
-    } else {
+    if !world.frame.runs.iter().any(|run| run.text == "Vertical") {
         let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", "Vertical")
-                .center(),
-        )
-    };
-    synthetic_click(world, pos);
+        world.click(point);
+    }
+    world.click_text("Vertical");
     assert_eq!(
         world.state().active_sketch_constraint,
         Some(oblikovati_gui::GuiSketchConstraint::Vertical)
@@ -287,13 +273,6 @@ fn no_vertical_glyph_added(world: &mut ApplicationWorld) {
 }
 
 // vertical-03
-#[given(
-    "a writable copy of `fixtures/cad/snap-to-grid/four-dof.opd` is open with Sketch1 being edited"
-)]
-fn open_four_dof_sketch(world: &mut ApplicationWorld) {
-    open_fixture_with_sketch(world, "fixtures/cad/snap-to-grid/four-dof.opd");
-}
-
 #[given("the user invokes Vertical and selects one endpoint of its unconstrained line")]
 fn vertical_select_one_endpoint(world: &mut ApplicationWorld) {
     invoke_vertical(world);

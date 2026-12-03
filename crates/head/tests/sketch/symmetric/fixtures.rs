@@ -12,20 +12,11 @@ use oblikovati_viewport::ViewportPhysicalKey;
 pub(super) fn invoke_constraint(world: &mut ApplicationWorld, choice: GuiSketchConstraint) {
     let label = choice.label();
     world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
-    let ribbon_has_button = world.window_text("##application-ribbon").contains(label);
-    let pos = if ribbon_has_button {
-        diagnostics::pointer_pixels(world.run_in_window("##application-ribbon", label).center())
-    } else {
+    if !world.frame.runs.iter().any(|run| run.text == label) {
         let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", label)
-                .center(),
-        )
-    };
-    world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
-    synthetic_click(world, pos);
+        world.click(point);
+    }
+    world.click_text(label);
     assert_eq!(world.state().active_sketch_constraint, Some(choice));
 }
 

@@ -40,7 +40,8 @@ fn minimum_docks_and_ribbon(world: &mut ApplicationWorld) {
         .frame
         .runs
         .iter()
-        .find(|run| run.list == row.list && run.text.starts_with("3DPri"))
+        .filter(|run| run.list == row.list)
+        .max_by(|a, b| a.center()[0].total_cmp(&b.center()[0]))
         .expect("the compact 3D Print group must remain visible");
     desktop_input::click(world, diagnostics::pointer_pixels(print.center()));
     world.expect_text("Export STL");
@@ -92,8 +93,8 @@ fn floating_panel_is_clamped(world: &mut ApplicationWorld) {
         "floating Shell {panel:?} outside viewport {view:?}"
     );
     world.save_capture("floating-shell-at-minimum");
-    let cancel = world.run_in_window(SHELL, "Cancel").center();
-    desktop_input::click(world, diagnostics::pointer_pixels(cancel));
+    world.escape();
+    world.pump(Vec::new());
     assert!(diagnostics::window_geometry(SHELL).is_none());
     assert_eq!(world.state().document, world.previous_document);
 }

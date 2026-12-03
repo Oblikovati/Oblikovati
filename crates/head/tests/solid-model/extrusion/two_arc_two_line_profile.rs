@@ -13,10 +13,10 @@ use oblikovati_api::{
 };
 use std::path::PathBuf;
 
-const ORIGIN_CM: [f64; 3] = [
-    -5.6918949666668895e-18,
-    -0.03947300232920622,
-    -0.13205652381991434,
+const ORIGIN_MM: [f64; 3] = [
+    -5.691_894_966_666_89e-17,
+    -0.3947300232920622,
+    -1.3205652381991434,
 ];
 const X_AXIS: [f64; 3] = [-1.0, -4.129655938309494e-17, 1.2343950435497456e-17];
 const Y_AXIS: [f64; 3] = [
@@ -75,7 +75,7 @@ fn when_author_two_arc_two_line_profile(world: &mut ApplicationWorld) {
         .work_planes()
         .create(&CreateWorkPlaneArgs {
             kind: "fixed-frame".into(),
-            origin: Some(ORIGIN_CM.to_vec()),
+            origin: Some(ORIGIN_MM.to_vec()),
             x_axis: Some(X_AXIS.to_vec()),
             y_axis: Some(Y_AXIS.to_vec()),
             ..Default::default()
@@ -98,11 +98,7 @@ fn when_author_two_arc_two_line_profile(world: &mut ApplicationWorld) {
                 sketch_index: si,
                 kind: "arc".into(),
                 variant: "centerStartEnd".into(),
-                points: Some(
-                    pts.iter()
-                        .map(|p| Some(vec![p[0] / 10.0, p[1] / 10.0]))
-                        .collect(),
-                ),
+                points: Some(pts.iter().map(|p| Some(vec![p[0], p[1]])).collect()),
                 ccw,
                 ..Default::default()
             })
@@ -115,11 +111,7 @@ fn when_author_two_arc_two_line_profile(world: &mut ApplicationWorld) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: si,
                 kind: "line".into(),
-                points: Some(
-                    pts.iter()
-                        .map(|p| Some(vec![p[0] / 10.0, p[1] / 10.0]))
-                        .collect(),
-                ),
+                points: Some(pts.iter().map(|p| Some(vec![p[0], p[1]])).collect()),
                 ..Default::default()
             })
             .unwrap()

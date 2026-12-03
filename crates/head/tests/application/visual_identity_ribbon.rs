@@ -24,6 +24,11 @@ fn native_normal_modify_rows_fill_the_flyout_and_share_one_pitch() {
 
 fn check_move_bodies_at_minimum_size(world: &mut ApplicationWorld) {
     let features = world.state().browser.unwrap().features.len();
+    let label = world.run_in_window("Move Bodies", "Bodies").minimum[0];
+    for axis in ["XOffset", "YOffset", "ZOffset"] {
+        let axis_label = world.run_in_window("Move Bodies", axis);
+        assert!((axis_label.minimum[0] - label).abs() < 2.);
+    }
     x11_input::resize_application_window([640, 480]);
     for _ in 0..3 {
         world.pump(Vec::new());
@@ -44,15 +49,15 @@ fn assert_move_body_properties_fit(world: &mut ApplicationWorld) {
     let panel = diagnostics::window_pixel_bounds(title).expect("visible Move Bodies properties");
     assert!(panel[0] >= viewport[0] && panel[1] >= viewport[1]);
     assert!(panel[2] <= viewport[2] && panel[3] <= viewport[3]);
-    let label = world.run_in_window(title, "Body");
-    let body = world.run_in_window(title, "Solid1");
+    let label = world.run_in_window(title, "Bodies");
+    let body = world.run_in_window(title, "SelectBody");
     assert!(
         label.maximum[0] < body.minimum[0],
-        "Body label must lead the selector"
+        "Bodies label must lead the selector"
     );
-    for axis in ["X", "Y", "Z"] {
-        let axis_label = world.run_in_window(title, axis);
-        assert!((axis_label.minimum[0] - label.minimum[0]).abs() < 2.);
+    for section in ["MoveList", "MoveType"] {
+        let row = world.run_in_window(title, section);
+        assert!((row.minimum[0] - label.minimum[0]).abs() < 2.);
     }
     let cancel = world.run_in_window(title, "Cancel");
     assert!(cancel.maximum[1] < panel[3] && panel[3] - cancel.maximum[1] < 40.);
@@ -176,4 +181,27 @@ fn native_document_list_is_centered_and_active_caption_clears_underline() {
     world.click(diagnostics::pointer_pixels(button.center()));
     world.expect_text("Close Tabs");
     world.close();
+}
+
+pub(super) fn assert_extrude_direction_grid(world: &ApplicationWorld) {
+    let ([left, _], [width, _]) = diagnostics::window_geometry("Extrude").unwrap();
+    let top_y = world.run_in_window("Extrude", "Default").center()[1];
+    let bottom_y = world.run_in_window("Extrude", "Asymmetric").center()[1];
+    let mut grid = ribbon_appearance::icon_quads::icon_quads_inside((
+        [left, top_y - 28.],
+        [left + width, bottom_y - 4.],
+    ));
+    grid.sort_by(|a, b| {
+        ((a.0[1] / 4.).round() as i32)
+            .cmp(&((b.0[1] / 4.).round() as i32))
+            .then_with(|| a.0[0].total_cmp(&b.0[0]))
+    });
+    assert_eq!(grid.len(), 4, "expected all four direction icons");
+    assert!(
+        (grid[1].0[1] - grid[0].0[1]).abs() < 1.
+            && (grid[3].0[1] - grid[2].0[1]).abs() < 1.
+            && (grid[2].0[0] - grid[0].0[0]).abs() < 2.
+            && (grid[3].0[0] - grid[1].0[0]).abs() < 2.,
+        "direction icons must align on a 2x2 grid, got {grid:?}"
+    );
 }

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
 use oblikovati_model::identity::SystemGuidSource;
 use oblikovati_persistence::{
     load::{NativePackageReader, read_parameter_package},

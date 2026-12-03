@@ -19,6 +19,8 @@ mod measure;
 mod mode_policy;
 #[cfg(target_os = "linux")]
 mod overflow;
+#[cfg(target_os = "linux")]
+mod quiet_tiles_contract;
 mod sketch_exit;
 mod tabs_only;
 #[cfg(target_os = "linux")]

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 use oblikovati_api::types::{
     INFER_HORIZONTAL, INFER_PARALLEL, INFER_PERPENDICULAR, INFER_VERTICAL,
 };
@@ -230,5 +229,43 @@ fn disable_constraint_application(history: &mut DocumentEditHistory) {
             snapshot.sketch_settings = Some(settings);
             Ok(())
         })
+        .unwrap();
+}
+
+#[test]
+fn arc_end_line_1e9_mm_offset_converges() {
+    let mut g = Sketch2D::default();
+    let y = 10.000000001_f64 / 10.0;
+    g.add_point(SketchEntityId(1), [0.0, 0.0]).unwrap();
+    g.add_point(SketchEntityId(2), [1.0, 0.0]).unwrap();
+    g.add_point(SketchEntityId(3), [0.0, y]).unwrap();
+    g.add_arc(
+        SketchEntityId(4),
+        SketchEntityId(1),
+        [SketchEntityId(2), SketchEntityId(3)],
+        true,
+    )
+    .unwrap();
+    let mut doc = owner(g);
+    let token = doc.begin("Create inferred line").unwrap();
+    let report = doc
+        .edit(&token, |snapshot, ids| {
+            let policy = SketchInferencePolicy::for_units(snapshot.parameters.units());
+            let r = snapshot
+                .create_inferred_sketch_line(
+                    DocumentSketchId(1),
+                    &input([[0.0, y], [-1.0, y]]),
+                    policy,
+                    Default::default(),
+                    ids,
+                )
+                .unwrap();
+            r.prepare_inference(snapshot, Default::default()).unwrap();
+            Ok::<_, oblikovati_model::history::SketchLineCreationError>(r)
+        })
+        .unwrap();
+    doc.commit(&token, false).unwrap();
+    report
+        .verify_inference_preserved(doc.snapshot(), Default::default())
         .unwrap();
 }

@@ -130,7 +130,12 @@ fn plane_stays(world: &mut ApplicationWorld) {
         plane_shows_at(world, YZ),
         "expected the plane to stay shown"
     );
-    expect_solid_visible(world);
+    let capture = super::super::capture_framebuffer(&mut world.app().window.native);
+    let windows = super::super::diagnostics::window_occlusions();
+    assert!(
+        super::super::solid_visibility::visible_solid_fill_through_red_plane(&capture, &windows),
+        "expected a shaded solid visible beside or through the translucent YZ plane"
+    );
 }
 #[then("the plane is hidden and the block remains visible")]
 fn plane_hidden(world: &mut ApplicationWorld) {
@@ -143,7 +148,11 @@ fn plane_hidden(world: &mut ApplicationWorld) {
 #[given("the Origin branch is expanded and the X Axis is hidden")]
 fn x_axis_hidden(world: &mut ApplicationWorld) {
     world.expect_text("X Axis");
-    assert_eq!(blue_axis_pixels(world), 0, "expected no axis highlight");
+    assert_eq!(
+        x_axis_highlight_pixels(world),
+        0,
+        "expected no axis highlight"
+    );
 }
 #[when("I right-click the X Axis row")]
 #[when("the user right-clicks the X Axis row")]
@@ -155,11 +164,14 @@ fn right_click_axis(world: &mut ApplicationWorld) {
 #[then("the row is highlighted and the axis is highlighted in blue in the viewport")]
 fn axis_lit(world: &mut ApplicationWorld) {
     assert!(lit(world, "X Axis"), "expected the row's accent");
-    assert!(blue_axis_pixels(world) > 0, "expected the blue axis");
+    assert!(
+        x_axis_highlight_pixels(world) > 0,
+        "expected the highlighted X axis"
+    );
 }
 
-fn blue_axis_pixels(world: &mut ApplicationWorld) -> usize {
-    super::super::workspace_layout::browser_feature::colored_pixels(world, [64, 153, 255])
+fn x_axis_highlight_pixels(world: &mut ApplicationWorld) -> usize {
+    super::super::workspace_layout::browser_feature::colored_pixels(world, X_AXIS_HIGHLIGHT)
 }
 #[then("Visibility is unchecked and Auto Resize is checked in the context menu")]
 fn axis_menu_marks(world: &mut ApplicationWorld) {
@@ -168,18 +180,21 @@ fn axis_menu_marks(world: &mut ApplicationWorld) {
 }
 #[then("the axis remains visible as a line beside the block")]
 fn axis_stays(world: &mut ApplicationWorld) {
-    let muted = super::super::workspace_layout::browser_feature::colored_pixels(world, MUTED_LINE);
-    assert!(muted > 0, "expected the muted axis");
+    let visible =
+        super::super::workspace_layout::browser_feature::colored_pixels(world, X_AXIS_VISIBLE);
+    assert!(visible > 0, "expected the visible X axis");
 }
 #[then("the axis is hidden and the block remains visible")]
 fn axis_hidden(world: &mut ApplicationWorld) {
     world.escape();
     click_empty_viewport(world);
-    let muted = super::super::workspace_layout::browser_feature::colored_pixels(world, MUTED_LINE);
-    assert_eq!(muted, 0, "expected no axis");
+    let visible =
+        super::super::workspace_layout::browser_feature::colored_pixels(world, X_AXIS_VISIBLE);
+    assert_eq!(visible, 0, "expected no axis");
     expect_solid_visible(world);
 }
-const MUTED_LINE: [u8; 3] = [191, 153, 77];
+const X_AXIS_HIGHLIGHT: [u8; 3] = [240, 106, 106];
+const X_AXIS_VISIBLE: [u8; 3] = [235, 56, 56];
 // The center point
 #[then("its context menu offers Copy, Measure, Create Note and Visibility")]
 fn point_rows(world: &mut ApplicationWorld) {
@@ -245,7 +260,13 @@ fn xz_gone(world: &mut ApplicationWorld) {
 }
 #[then("the Origin parent row is selected and the plane highlight is removed")]
 fn parent_chosen(world: &mut ApplicationWorld) {
+    super::super::desktop_input::hover(world, [600, 400]);
+    world.hover([600, 400]);
+    for _ in 0..3 {
+        world.pump(Vec::new());
+    }
     assert!(lit(world, "Origin"), "expected the Origin row's accent");
+    assert!(!lit(world, YZ), "expected YZ Plane row deselected");
     assert!(!plane_shows_at(world, YZ), "expected the plane gone");
 }
 #[then("the Origin branch collapses and its children are hidden")]

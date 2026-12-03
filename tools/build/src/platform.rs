@@ -11,6 +11,43 @@ pub(crate) struct Platform {
     pub(crate) head: bool,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CiMatrixEntry {
+    pub(crate) target: &'static str,
+    pub(crate) runner: &'static str,
+    pub(crate) suffix: &'static str,
+    pub(crate) head: bool,
+    pub(crate) shard: String,
+}
+
+pub(crate) const LINUX_NATIVE_SHARDS: usize = 4;
+
+pub(crate) fn ci_matrix() -> Vec<CiMatrixEntry> {
+    let mut entries = Vec::new();
+    for entry in PLATFORMS {
+        if entry.target == "x86_64-unknown-linux-gnu" {
+            for shard in 1..=LINUX_NATIVE_SHARDS {
+                entries.push(CiMatrixEntry {
+                    target: entry.target,
+                    runner: entry.runner,
+                    suffix: entry.suffix,
+                    head: entry.head,
+                    shard: format!("hash:{shard}/{LINUX_NATIVE_SHARDS}"),
+                });
+            }
+        } else {
+            entries.push(CiMatrixEntry {
+                target: entry.target,
+                runner: entry.runner,
+                suffix: entry.suffix,
+                head: entry.head,
+                shard: String::new(),
+            });
+        }
+    }
+    entries
+}
+
 pub(crate) const PLATFORMS: [Platform; 6] = [
     Platform {
         target: "x86_64-unknown-linux-gnu",

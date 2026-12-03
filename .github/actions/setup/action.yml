@@ -16,6 +16,9 @@ runs:
       with:
         toolchain: 1.99.0
         components: rustfmt, clippy, llvm-tools-preview
+    - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      with:
+        tool: nextest@0.9.148
     - name: Keep cache cleanup within the build owner
       shell: bash
       run: |
@@ -49,7 +52,7 @@ runs:
         # These packages all come from Ubuntu. Runner-provided vendor feeds are unrelated.
         ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
         packages=(libglfw3-dev libvulkan-dev libxkbcommon-dev pkg-config xvfb openbox x11-utils
-                  mesa-vulkan-drivers vulkan-validationlayers glslc libfreetype6 fonts-dejavu-core)
+                  mesa-vulkan-drivers vulkan-validationlayers glslc libfreetype6 fontconfig fonts-dejavu-core)
         if [ "$RUNNER_ARCH" = X64 ]; then
           # The pinned lavapipe archive links LLVM 20 and libdisplay-info.so.1.
           packages+=(libllvm20 libdisplay-info1)

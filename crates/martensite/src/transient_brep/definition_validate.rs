@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Validation for bottom-up `BrepBodyDefinition` graphs (#4217).
-use oblikovati_api::types::{
-    BrepBodyDefinition, BrepCurveDef, BrepDefinitionIssue, BrepSurfaceDef,
+//! Validation for bottom-up `BrepBodyModel` graphs including explicit NURBS (#4217, #4246).
+use super::nurbs::{validate_bspline_curve, validate_bspline_curve2d, validate_bspline_surface};
+use oblikovati_api::types::BrepDefinitionIssue;
+use oblikovati_model::feature::non_parametric_base::{
+    BrepBodyModel, BrepCurveModel, BrepSurfaceModel,
 };
 
 fn issue(path: impl Into<String>, problem: impl Into<String>) -> BrepDefinitionIssue {
@@ -11,15 +13,15 @@ fn issue(path: impl Into<String>, problem: impl Into<String>) -> BrepDefinitionI
     }
 }
 
-pub(crate) fn validate_definition(def: &BrepBodyDefinition) -> Vec<BrepDefinitionIssue> {
+pub(crate) fn validate_definition(def: &BrepBodyModel) -> Vec<BrepDefinitionIssue> {
     let mut issues = Vec::new();
-    let vertices = def.vertices.as_deref().unwrap_or(&[]);
-    let edges = def.edges.as_deref().unwrap_or(&[]);
-    let faces = def.faces.as_deref().unwrap_or(&[]);
-    let lumps = def.lumps.as_deref().unwrap_or(&[]);
+    let vertices = &def.vertices;
+    let edges = &def.edges;
+    let faces = &def.faces;
+    let lumps = &def.lumps;
 
     for (i, v) in vertices.iter().enumerate() {
-        if !valid_xyz(v.position.as_deref()) {
+        if !valid_xyz(Some(&v.position)) {
             issues.push(issue(
                 format!("vertices[{i}]"),
                 "position must have 3 finite coordinates",
@@ -27,51 +29,69 @@ pub(crate) fn validate_definition(def: &BrepBodyDefinition) -> Vec<BrepDefinitio
         }
     }
     for (i, e) in edges.iter().enumerate() {
-        if e.start_vertex < 0 || (e.start_vertex as usize) >= vertices.len() {
-            issues.push(issue(
-                format!("edges[{i}].startVertex"),
-                format!(
-                    "vertex index {} out of range 0..{}",
-                    e.start_vertex,
-                    vertices.len()
-                ),
-            ));
-        }
-        if e.end_vertex < 0 || (e.end_vertex as usize) >= vertices.len() {
-            issues.push(issue(
-                format!("edges[{i}].endVertex"),
-                format!(
-                    "vertex index {} out of range 0..{}",
-                    e.end_vertex,
-                    vertices.len()
-                ),
-            ));
+        if !vertices.is_empty() || e.curve.kind != "bspline" {
+            if e.start_vertex < 0 || (e.start_vertex as usize) >= vertices.len() {
+                issues.push(issue(
+                    format!("edges[{i}].startVertex"),
+                    format!(
+                        "vertex index {} out of range 0..{}",
+                        e.start_vertex,
+                        vertices.len()
+                    ),
+                ));
+            }
+            if e.end_vertex < 0 || (e.end_vertex as usize) >= vertices.len() {
+                issues.push(issue(
+                    format!("edges[{i}].endVertex"),
+                    format!(
+                        "vertex index {} out of range 0..{}",
+                        e.end_vertex,
+                        vertices.len()
+                    ),
+                ));
+            }
         }
         validate_curve(i, &e.curve, &mut issues);
     }
     for (i, f) in faces.iter().enumerate() {
         validate_surface(i, &f.surface, &mut issues);
-        let loops = f.loops.as_deref().unwrap_or(&[]);
-        if loops.is_empty() {
+        if f.loops.is_empty() && f.surface.kind != "bspline" {
             issues.push(issue(
                 format!("faces[{i}].loops"),
-                "face must have at least one loop",
+                "face must have at least one loop (empty loops allowed only for bspline surfaces)",
             ));
         }
-        for (li, lp) in loops.iter().enumerate() {
-            let uses = lp.uses.as_deref().unwrap_or(&[]);
-            if uses.is_empty() {
+        for (li, lp) in f.loops.iter().enumerate() {
+            if lp.uses.is_empty() {
                 issues.push(issue(
                     format!("faces[{i}].loops[{li}]"),
                     "loop must have at least one edge use",
                 ));
             }
-            for (ui, u) in uses.iter().enumerate() {
-                if u.edge < 0 || (u.edge as usize) >= edges.len() {
+            for (ui, u) in lp.uses.iter().enumerate() {
+                let path = format!("faces[{i}].loops[{li}].uses[{ui}]");
+                if let Some(pcurve) = &u.pcurve {
+                    if let Err(problem) = validate_bspline_curve2d(pcurve, &path) {
+                        issues.push(issue(format!("{path}.pcurve"), problem));
+                    }
+                } else if u.edge < 0 || (u.edge as usize) >= edges.len() {
                     issues.push(issue(
-                        format!("faces[{i}].loops[{li}].uses[{ui}]"),
+                        path,
                         format!("edge index {} out of range 0..{}", u.edge, edges.len()),
                     ));
+                }
+            }
+        }
+        if !f.curves_on_surface.is_empty() && f.surface.kind != "bspline" {
+            issues.push(issue(
+                format!("faces[{i}].curvesOnSurface"),
+                "curvesOnSurface is only valid on bspline faces",
+            ));
+        } else {
+            for (ci, cos) in f.curves_on_surface.iter().enumerate() {
+                let path = format!("faces[{i}].curvesOnSurface[{ci}]");
+                if let Err(problem) = validate_bspline_curve2d(cos, &path) {
+                    issues.push(issue(path, problem));
                 }
             }
         }
@@ -83,8 +103,8 @@ pub(crate) fn validate_definition(def: &BrepBodyDefinition) -> Vec<BrepDefinitio
         ));
     }
     for (li, lump) in lumps.iter().enumerate() {
-        for (si, sh) in lump.shells.as_deref().unwrap_or(&[]).iter().enumerate() {
-            for (fi, &face_idx) in sh.faces.as_deref().unwrap_or(&[]).iter().enumerate() {
+        for (si, sh) in lump.shells.iter().enumerate() {
+            for (fi, &face_idx) in sh.faces.iter().enumerate() {
                 if face_idx < 0 || (face_idx as usize) >= faces.len() {
                     issues.push(issue(
                         format!("lumps[{li}].shells[{si}].faces[{fi}]"),
@@ -93,8 +113,8 @@ pub(crate) fn validate_definition(def: &BrepBodyDefinition) -> Vec<BrepDefinitio
                 }
             }
         }
-        for (wi, wire) in lump.wires.as_deref().unwrap_or(&[]).iter().enumerate() {
-            for (ei, &edge_idx) in wire.edges.as_deref().unwrap_or(&[]).iter().enumerate() {
+        for (wi, wire) in lump.wires.iter().enumerate() {
+            for (ei, &edge_idx) in wire.edges.iter().enumerate() {
                 if edge_idx < 0 || (edge_idx as usize) >= edges.len() {
                     issues.push(issue(
                         format!("lumps[{li}].wires[{wi}].edges[{ei}]"),
@@ -107,7 +127,7 @@ pub(crate) fn validate_definition(def: &BrepBodyDefinition) -> Vec<BrepDefinitio
     issues
 }
 
-fn validate_curve(idx: usize, c: &BrepCurveDef, issues: &mut Vec<BrepDefinitionIssue>) {
+fn validate_curve(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitionIssue>) {
     match c.kind.as_str() {
         "lineSegment" => {
             let pts = c.points.as_deref().unwrap_or(&[]);
@@ -142,14 +162,25 @@ fn validate_curve(idx: usize, c: &BrepCurveDef, issues: &mut Vec<BrepDefinitionI
                 ));
             }
         }
+        "bspline" => {
+            let path = format!("edges[{idx}].curve.bspline");
+            match &c.bspline {
+                Some(bspline) => {
+                    if let Err(problem) = validate_bspline_curve(bspline, &path) {
+                        issues.push(issue(path, problem));
+                    }
+                }
+                None => issues.push(issue(path, "bspline curve kind requires a bspline payload")),
+            }
+        }
         other => issues.push(issue(
             format!("edges[{idx}].curve.kind"),
-            format!("unknown curve kind {other:?} (want lineSegment, arc or polyline)"),
+            format!("unknown curve kind {other:?} (want lineSegment, arc, polyline or bspline)"),
         )),
     }
 }
 
-fn validate_surface(idx: usize, s: &BrepSurfaceDef, issues: &mut Vec<BrepDefinitionIssue>) {
+fn validate_surface(idx: usize, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefinitionIssue>) {
     match s.kind.as_str() {
         "plane" => {
             if !valid_xyz(s.origin.as_deref()) || !valid_xyz(s.normal.as_deref()) {
@@ -203,6 +234,20 @@ fn validate_surface(idx: usize, s: &BrepSurfaceDef, issues: &mut Vec<BrepDefinit
                     format!("faces[{idx}].surface"),
                     "torus requires finite origin, axis, positive majorRadius and minorRadius",
                 ));
+            }
+        }
+        "bspline" => {
+            let path = format!("faces[{idx}].surface.bspline");
+            match &s.bspline {
+                Some(bspline) => {
+                    if let Err(problem) = validate_bspline_surface(bspline, &path) {
+                        issues.push(issue(path, problem));
+                    }
+                }
+                None => issues.push(issue(
+                    path,
+                    "bspline surface kind requires a bspline payload",
+                )),
             }
         }
         other => issues.push(issue(

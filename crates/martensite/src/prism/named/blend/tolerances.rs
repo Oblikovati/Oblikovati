@@ -91,7 +91,7 @@ fn require_budget(
     }
     Ok(())
 }
-fn measure(shape: &Shape, operation: &str) -> Result<PrismAchievedTolerance, String> {
+pub(super) fn measure(shape: &Shape, operation: &str) -> Result<PrismAchievedTolerance, String> {
     Ok(PrismAchievedTolerance {
         vertex: maximum(shape, ShapeEnum::Vertex, operation)?,
         edge: maximum(shape, ShapeEnum::Edge, operation)?,

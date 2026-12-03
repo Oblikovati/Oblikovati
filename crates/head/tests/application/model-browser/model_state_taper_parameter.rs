@@ -104,8 +104,20 @@ fn copy_taper(world: &mut ApplicationWorld) {
 
 #[then("the other three members show d1 as 0 degrees")]
 fn inherited_taper(world: &mut ApplicationWorld) {
-    for member in INACTIVE {
-        assert_eq!(grid_cell_text(world, "d1", member), "0deg");
+    let view = Client::new(world.app().owner.document_host())
+        .model_states()
+        .get_table(&Default::default())
+        .unwrap();
+    let members: Vec<String> = view
+        .rows
+        .unwrap()
+        .into_iter()
+        .filter(|row| row.name != COPY)
+        .map(|row| row.name)
+        .collect();
+    assert_eq!(members.len(), 3);
+    for member in members {
+        assert_eq!(grid_cell_text(world, "d1", &member), "0deg");
     }
 }
 

@@ -8,6 +8,7 @@ const EXISTING_DOF: usize = 35;
 const FRACTION: SketchTextFraction = SketchTextFraction { start: 0, end: 3 };
 
 #[given("the existing blue Text is open in Format Text")]
+#[given("the user reopens the blue Text in Format Text")]
 pub(super) fn existing_blue_text(world: &mut ApplicationWorld) {
     open_blue_text_with_freedoms(world, EXISTING_DOF);
 }
@@ -126,6 +127,7 @@ fn longest_blue_run(row: &[[u8; 4]]) -> usize {
 const WIDTH_WARNING: &str = "Width is out of the expected range. Enter a positive width.";
 
 #[given("the existing fraction editor shows width 50")]
+#[given("the user created a stacked fraction, reopened Format Text and set its width to 50")]
 fn existing_narrow_fraction(world: &mut ApplicationWorld) {
     existing_blue_text(world);
     replace_with_fraction(world);

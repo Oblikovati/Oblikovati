@@ -60,7 +60,7 @@ pub(super) fn open_diameter_fixture(
         .window
         .native
         .view
-        .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.7 })
+        .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.25 })
         .unwrap();
     world.pump(Vec::new());
     world.pump(Vec::new());
@@ -239,10 +239,25 @@ pub(super) fn expect_editor_selected(world: &mut ApplicationWorld, name: &str, v
         editor.contains(&compact),
         "expected Edit Dimension to contain {compact:?}, got {editor:?}"
     );
-    let run = world.run_in_window("Edit Dimension", &compact).clone();
+    let (win_pos, win_size) = diagnostics::window_geometry("Edit Dimension")
+        .expect("expected Edit Dimension window geometry");
+    let run = world
+        .frame
+        .runs
+        .iter()
+        .rev()
+        .find(|run| {
+            run.text.contains(&compact)
+                && run.minimum[0] >= win_pos[0]
+                && run.minimum[1] >= win_pos[1]
+                && run.maximum[0] <= win_pos[0] + win_size[0]
+                && run.maximum[1] <= win_pos[1] + win_size[1]
+        })
+        .cloned()
+        .unwrap_or_else(|| world.run_in_window("Edit Dimension", &compact).clone());
     assert!(
         world.text_run_is_selected(&run),
-        "expected {compact:?} to be selected in Edit Dimension"
+        "expected {compact:?} to be selected in Edit Dimension (run={run:?}, win={win_pos:?} {win_size:?})"
     );
 }
 

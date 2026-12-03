@@ -78,19 +78,11 @@ pub(super) fn invoke_constraint(
     label: &str,
     expected: oblikovati_gui::GuiSketchConstraint,
 ) {
-    let ribbon_has_label = world.window_text("##application-ribbon").contains(label);
-    let pos = if ribbon_has_label {
-        diagnostics::pointer_pixels(world.run_in_window("##application-ribbon", label).center())
-    } else {
+    if !world.frame.runs.iter().any(|run| run.text == label) {
         let point = super::super::ribbon_display::compact_panel_point(world, "Constrain");
-        synthetic_click(world, point);
-        diagnostics::pointer_pixels(
-            world
-                .run_in_window("##ribbon-temporary-panel", label)
-                .center(),
-        )
-    };
-    synthetic_click(world, pos);
+        world.click(point);
+    }
+    world.click_text(label);
     assert_eq!(world.state().active_sketch_constraint, Some(expected));
 }
 

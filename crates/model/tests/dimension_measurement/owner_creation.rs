@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-#[path = "../common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 use oblikovati_api::types::{MODEL_PARAM, USER_PARAM};
 use oblikovati_model::{
     document_sketch::{DocumentSketchId, PlacedSketchHealth, SketchEvaluation},

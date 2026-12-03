@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
+use crate::drawing_fixture;
 use std::{
     path::Path,
     process::{Command, Output},
 };
-#[path = "support/drawing_fixture.rs"]
-mod drawing_fixture;
 fn cli(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_oblikovati-cli"))
         .args(arguments)

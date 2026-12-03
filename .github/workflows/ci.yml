@@ -20,15 +20,48 @@ env:
   GIT_CONFIG_COUNT: '1'
   GIT_CONFIG_KEY_0: core.longpaths
   GIT_CONFIG_VALUE_0: 'true'
-  # Keep every check, but avoid retaining full type debug data on ephemeral runners.
+  # Run CI test suites optimized with no debug symbols for faster execution and smaller artifacts.
   CARGO_INCREMENTAL: '0'
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
-  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+  CARGO_PROFILE_TEST_OPT_LEVEL: '2'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
 defaults:
   run:
     shell: bash
 jobs:
+  gate-shard:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Reclaim unused runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/boost
+          df -h /
+      - uses: ./.github/actions/setup
+        with:
+          quality: 'true'
+      - name: Run sharded coverage tests
+        env:
+          CARGO_BUILD_JOBS: '2'
+          OBK_NEXTEST_PARTITION: hash:${{ matrix.shard }}/4
+        run: ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask gate-shard "target/quality/shard-${{ matrix.shard }}.lcov"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: gate-coverage-shard-${{ matrix.shard }}
+          path: target/quality/shard-${{ matrix.shard }}.lcov
+          retention-days: 1
   gate:
+    needs: gate-shard
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -43,7 +76,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           quality: 'true'
-      - run: make gate-xvfb
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: gate-coverage-shard-*
+          path: target/quality/shards
+          merge-multiple: true
+      - name: Merge coverage and run repository gate checks
+        run: cargo xtask gate-merge target/quality/shards
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -61,7 +100,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - id: matrix
-        run: echo "platforms=$(cargo xtask matrix)" >> "$GITHUB_OUTPUT"
+        run: echo "platforms=$(cargo xtask ci-matrix)" >> "$GITHUB_OUTPUT"
   native:
     needs: matrix
     strategy:
@@ -108,12 +147,13 @@ jobs:
         id: native-workspaces
         env:
           TARGET_TRIPLE: ${{ matrix.target }}
+          OBK_NEXTEST_PARTITION: ${{ matrix.shard }}
         run: |
           if [ "$TARGET_TRIPLE" = aarch64-pc-windows-msvc ] || [ "$TARGET_TRIPLE" = x86_64-apple-darwin ] || [ "$TARGET_TRIPLE" = aarch64-unknown-linux-gnu ]; then
             cargo xtask lint
             cargo xtask build
           elif [ "$RUNNER_OS" = Linux ]; then
-            ./tools/with-xvfb.sh --window-manager cargo xtask native
+            CARGO_BUILD_JOBS=2 ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask native
           elif [ "$RUNNER_OS" = Windows ]; then
             if [ "$RUNNER_ARCH" = X64 ]; then
               # A later native abort must not hide an earlier test's panic output.

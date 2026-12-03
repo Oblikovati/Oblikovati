@@ -2,8 +2,7 @@
 //! Certified Martensite Circular Pattern verification: 4-occurrence Emboss pattern around Y axis,
 //! irregular member override, distribution change, count=1 preservation, Optimized failure,
 //! Fixed orientation + Base Point, Extents boundary + Offset + Inclusion, and v81 persistence.
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy};
 use oblikovati_model::{

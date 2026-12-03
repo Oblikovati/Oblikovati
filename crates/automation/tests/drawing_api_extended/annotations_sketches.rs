@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::helpers::drawing_workspace;
+use crate::drawing_api_extended::helpers::drawing_workspace;
 use oblikovati_api::{
     client::Client,
     json::EmptyObject,

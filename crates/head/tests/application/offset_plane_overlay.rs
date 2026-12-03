@@ -30,7 +30,7 @@ fn pixel(capture: &ViewportCapture, [x, y]: [i32; 2]) -> [u8; 4] {
 }
 
 fn create_plane(world: &mut ApplicationWorld) {
-    world.click_text("Plane");
+    super::offset_plane_native::click_plane(world);
     world.click_text("XY Plane");
     world.click_text("OK");
     world.pump(Vec::new());
@@ -246,7 +246,7 @@ fn viewport_selected_work_plane_is_an_offset_base() {
     camera(&mut world);
     create_plane(&mut world);
     select_plane_from_view(&mut world);
-    world.click_text("Plane");
+    super::offset_plane_native::click_plane(&mut world);
     world.expect_text("1 Plane");
     world.click_text("OK");
     world.pump(Vec::new());
@@ -260,6 +260,6 @@ fn viewport_selected_work_plane_is_an_offset_base() {
         .iter()
         .find(|plane| plane.name == "Work Plane2")
         .unwrap();
-    assert!((second.origin.as_ref().unwrap()[2] - 2.).abs() < 1e-9);
+    assert!((second.origin.as_ref().unwrap()[2] - 20.).abs() < 1e-9);
     world.close();
 }

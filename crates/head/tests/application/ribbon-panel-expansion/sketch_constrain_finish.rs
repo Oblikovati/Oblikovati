@@ -11,6 +11,10 @@ fn x11_finishing_sketch_closes_constrain_area() {
     let mut world = ApplicationWorld::new();
     part_with_sketch(&mut world);
     sketch_visible_outside_edit(&mut world);
+    super::super::super::x11_input::resize_application_window([1900, 900]);
+    for _ in 0..3 {
+        world.pump(Vec::new());
+    }
     let row = diagnostics::pointer_pixels(world.run(SKETCH).center());
     super::super::super::x11_input::right_click(row);
     world.pump(Vec::new());

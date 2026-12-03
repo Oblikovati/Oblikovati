@@ -125,6 +125,7 @@ impl WorkGeometryDefinition {
             | FitMeshFace(_)
             | BendPart(_)
             | Freeform(_)
+            | NonParametricBase(_)
             | RepairBodies(_)
             | Simplify(_)
             | Shell(_)

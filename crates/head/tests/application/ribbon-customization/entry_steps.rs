@@ -105,8 +105,12 @@ fn clean_dialog_controls(world: &mut ApplicationWorld) {
         "Document Settings"
     };
     assert_eq!(world.run_in_window(title, "Close").alpha, u8::MAX);
-    for label in ["Cancel", "Apply"] {
-        assert_ne!(world.run_in_window(title, label).alpha, u8::MAX);
+    if title == "Customize" {
+        for label in ["Cancel", "Apply"] {
+            assert_ne!(world.run_in_window(title, label).alpha, u8::MAX);
+        }
+    } else {
+        assert_ne!(world.run_in_window(title, "Apply").alpha, u8::MAX);
     }
 }
 

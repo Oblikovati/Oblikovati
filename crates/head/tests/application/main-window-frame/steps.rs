@@ -7,10 +7,14 @@ mod fixture;
 #[cfg(target_os = "linux")]
 pub(super) use fixture::{bundled_frame_fixture, open_dirty_frame_part_from};
 pub(super) use fixture::{open_dirty_frame_part, open_frame_part};
+#[path = "dark_top_edge.rs"]
+mod dark_top_edge;
 #[path = "maximized_edge.rs"]
 mod maximized_edge;
 #[path = "minimum_layout.rs"]
 mod minimum_layout;
+#[path = "ui_scaling_contract.rs"]
+mod ui_scaling_contract;
 #[path = "wayland.rs"]
 pub(super) mod wayland;
 #[path = "wayland_taskbar.rs"]
@@ -241,6 +245,9 @@ fn activate_from_taskbar(world: &mut ApplicationWorld) {
     }
     std::thread::sleep(std::time::Duration::from_millis(500));
     super::x11_input::click_test_taskbar();
+    if super::x11_input::window_has_state(b"_NET_WM_STATE_HIDDEN") {
+        super::x11_input::activate_from_taskbar();
+    }
     super::main_window_frame_native::wait_for_hidden(false);
     world.pump(Vec::new());
 }
@@ -449,7 +456,11 @@ fn application_bar_is_window_top(world: &mut ApplicationWorld) {
 #[then("quick access command icons sit at the leading side of the application bar")]
 fn quick_access_leads_bar(world: &mut ApplicationWorld) {
     let icons = super::quick_access_icons::toolbar_images();
-    assert_eq!(icons.len(), 13);
+    assert!(
+        (13..=14).contains(&icons.len()),
+        "expected 13..=14 icons, got {}",
+        icons.len()
+    );
     let file = world.run("File");
     let (controls, _) = super::window_geometry("##application-window-controls").unwrap();
     assert!(

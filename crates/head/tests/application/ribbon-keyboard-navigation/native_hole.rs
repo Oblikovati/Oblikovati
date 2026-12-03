@@ -38,11 +38,16 @@ fn assert_hole_properties_fit_at_minimum_size(world: &mut ApplicationWorld) {
         "properties {bounds:?}, viewport {viewport:?}"
     );
     world.save_capture("hole-at-minimum-size");
-    let depth = world.run_in_window("Hole", "Depth");
-    let through_all = world.run_in_window("Hole", "Throughall");
-    assert!(depth.maximum[0] < through_all.minimum[0]);
+    let simple = world.run_in_window("Hole", "Simple");
+    let taper = world.run_in_window("Hole", "Taper");
+    assert!(simple.maximum[0] < taper.minimum[0]);
     assert!(
-        through_all.maximum[0] <= bounds[2] - 4.,
-        "Depth hint extends past the panel"
+        taper.maximum[0] <= bounds[2] - 4.,
+        "Type row extends past the panel"
+    );
+    let cancel = world.run_in_window("Hole", "Cancel");
+    assert!(
+        cancel.maximum[0] <= bounds[2] - 4. && cancel.maximum[1] <= bounds[3],
+        "Cancel action extends past the panel"
     );
 }

@@ -287,8 +287,8 @@ fn side_model_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
         PartSimulation => &[PartConvert],
         _ => &[],
     };
-    // Parameters and PartSurface are placed explicitly on the side ribbon.
-    (!matches!(panel, Parameters | PartSurface))
+    // Parameters is placed right after Surface on the side ribbon.
+    (panel != Parameters)
         .then_some(panel)
         .into_iter()
         .chain(extra.iter().copied())

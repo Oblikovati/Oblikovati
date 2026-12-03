@@ -35,7 +35,7 @@ mod region_access;
 pub use region_access::ExtrudeRegionAccess;
 mod replay;
 pub use replay::commit_prepared_extrusion;
-use replay::create;
+use replay::{create, next_name, sketch_index};
 #[path = "extrusion/wire.rs"]
 mod wire_args;
 pub use wire_args::ExtrudeArgs;
@@ -274,8 +274,35 @@ pub fn prepare_extrusion(
     input: &Extrude,
 ) -> Result<PreparedExtrusion, Error> {
     let args = ExtrudeArgs::from(input);
-    let geom = face_geom::ResolvedGeomTargets::default();
-    prepare_extrusion_for_target(None, snapshot, backend, &args, &[], None, None, &geom)
+    prepare_extrusion_for_target(
+        None,
+        snapshot,
+        backend,
+        &args,
+        &[],
+        None,
+        None,
+        &Default::default(),
+    )
+}
+/// Resolve a canonical Extrude request scoped to a document GUID (for `datum/v2` references).
+pub fn prepare_extrusion_for_document(
+    guid: DocumentGuid,
+    snapshot: &DocumentSnapshot,
+    backend: &dyn ExtrudeRegionAccess,
+    input: &Extrude,
+) -> Result<PreparedExtrusion, Error> {
+    let args = ExtrudeArgs::from(input);
+    prepare_extrusion_for_target(
+        Some(guid),
+        snapshot,
+        backend,
+        &args,
+        &[],
+        None,
+        None,
+        &Default::default(),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -352,12 +379,7 @@ fn prepare_prism(
             } else {
                 SketchPrismDirection::Positive
             };
-            let taper = (!input.taper.trim().is_empty())
-                .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
-                .transpose()?;
-            let owned_taper = taper
-                .filter(|angle| angle.parameter_id().is_none())
-                .map(|_| input.taper.trim().to_owned());
+            let (taper, owned_taper) = length::parse_taper(snapshot, &input.taper)?;
             let definition =
                 SketchPrismDefinition::directional(sketch, primary, direction, first, second)
                     .and_then(|def| def.with_taper(taper))
@@ -371,16 +393,24 @@ fn prepare_prism(
             }
         }
         Some(extent) => {
-            if !input.taper.trim().is_empty() {
+            let allow_taper = matches!(extent, SketchPrismExtent::ThroughAll { .. });
+            if !allow_taper && !input.taper.trim().is_empty() {
                 return Err(Error("Extrude Taper A requires a distance extent.".into()));
             }
+            let (taper, owned_taper) = if allow_taper {
+                length::parse_taper(snapshot, &input.taper)?
+            } else {
+                (None, None)
+            };
+            let definition = SketchPrismDefinition::between_planes(sketch, primary, extent)
+                .and_then(|def| def.with_taper(taper))
+                .map_err(api_error)?;
             PreparedExtrusion {
                 name: next_name(snapshot)?,
-                definition: SketchPrismDefinition::between_planes(sketch, primary, extent)
-                    .map_err(api_error)?,
+                definition,
                 owned_distance: None,
                 owned_second_distance: None,
-                owned_taper: None,
+                owned_taper,
             }
         }
         None => prepare_distance_prism(
@@ -435,12 +465,7 @@ fn prepare_distance_prism(
         .transpose()?;
     let owned_second_distance = matches!(second, Some(DatumLength::Constant(_)))
         .then(|| input.second_distance.trim().to_owned());
-    let taper = (!input.taper.trim().is_empty())
-        .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
-        .transpose()?;
-    let owned_taper = taper
-        .filter(|angle| angle.parameter_id().is_none())
-        .map(|_| input.taper.trim().to_owned());
+    let (taper, owned_taper) = length::parse_taper(snapshot, &input.taper)?;
     let definition = match second {
         Some(depth) => definition.with_second_depth(depth),
         None => definition.with_direction(direction),
@@ -457,34 +482,6 @@ fn prepare_distance_prism(
     })
 }
 
-fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketchId, Error> {
-    usize::try_from(index)
-        .ok()
-        .and_then(|index| snapshot.sketches.sketches().get(index))
-        .map(|sketch| sketch.id())
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch index {index}: expected an index in 0..{}",
-                snapshot.sketches.sketches().len()
-            ))
-        })
-}
-fn next_name(snapshot: &DocumentSnapshot) -> Result<String, Error> {
-    let features = snapshot.work_geometry.features();
-    let limit = features
-        .len()
-        .checked_add(1)
-        .ok_or_else(|| Error("feature count: expected room for another feature name".into()))?;
-    for index in 1..=limit {
-        let candidate = format!("Extrusion{index}");
-        if features.iter().all(|feature| feature.name() != candidate) {
-            return Ok(candidate);
-        }
-    }
-    Err(Error(format!(
-        "feature names through {limit}: expected an available extrusion name"
-    )))
-}
 fn api_error(cause: impl std::fmt::Display) -> Error {
     Error(cause.to_string())
 }

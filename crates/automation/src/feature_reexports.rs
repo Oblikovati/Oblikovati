@@ -66,8 +66,8 @@ pub use super::extract_ifeature::{
 pub use super::extrusion::{
     CapturedExtrudeCandidate, ExtrudeArgs, ExtrudePrefixReplay, ExtrudeRegionAccess,
     ExtrudeReplayPrefix, PreparedExtrusion, commit_prepared_extrusion, evaluated_extrude_distance,
-    prepare_extrusion, prepare_owned_extrusion, prepare_owned_extrusion_args,
-    prepare_owned_extrusion_profiles, validate_extrude_distance,
+    prepare_extrusion, prepare_extrusion_for_document, prepare_owned_extrusion,
+    prepare_owned_extrusion_args, prepare_owned_extrusion_profiles, validate_extrude_distance,
 };
 pub use super::feature_lifecycle::{
     FEATURE_LIFECYCLE_METHODS, apply_chamfer_distance_edit, apply_feature_distance_edit,

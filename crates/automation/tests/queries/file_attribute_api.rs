@@ -254,7 +254,7 @@ fn attribute_reads_and_invalid_edits_do_not_change_snapshot_or_history() {
 
 #[test]
 fn vetoed_attribute_commands_leave_the_document_and_history_unchanged() {
-    let (mut workspace, id) = crate::parameters::parameter_workspace_observer(
+    let (mut workspace, id) = crate::queries::parameters::parameter_workspace_observer(
         ParameterCollection::new(UnitsOfMeasure::default()),
         QueryObserver {
             veto: true,

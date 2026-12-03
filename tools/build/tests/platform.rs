@@ -56,7 +56,18 @@ fn rust_ci_runs_for_the_working_branch() {
     let workflow = include_str!("../../../.github/workflows/ci.yml");
     assert!(workflow.contains("branches: [rust, rust-work]"));
     assert!(workflow.contains("cargo xtask native"));
-    assert!(workflow.contains("make gate-xvfb"));
+    assert!(workflow.contains("cargo xtask gate-shard"));
+    assert!(workflow.contains("cargo xtask gate-merge"));
+    assert!(workflow.contains("cargo xtask ci-matrix"));
+    let entries = ci_matrix();
+    assert_eq!(entries.len(), PLATFORMS.len() - 1 + LINUX_NATIVE_SHARDS);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry.target == "x86_64-unknown-linux-gnu")
+            .count(),
+        LINUX_NATIVE_SHARDS
+    );
 }
 
 #[test]

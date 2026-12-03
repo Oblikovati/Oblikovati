@@ -78,6 +78,7 @@ fn expect_fraction_default(world: &mut ApplicationWorld, caption: &str, width: &
 }
 
 #[given("the saved preset g")]
+#[given("the user reopens that Text with saved preset g selected")]
 fn reopen_saved_g(world: &mut ApplicationWorld) {
     save_g_with_a_different_last_accepted_width(world);
     world.text_creation_baseline = Some(world.edited_geometry());

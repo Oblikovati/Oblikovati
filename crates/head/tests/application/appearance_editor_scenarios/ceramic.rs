@@ -12,7 +12,12 @@ const CERAMIC_NAME: &str = "Default Ceramic";
 #[when("I choose Ceramic from the create-appearance menu")]
 #[given("a newly created ceramic appearance is open in the Appearance Editor")]
 #[given("a ceramic appearance is open in the Appearance Editor")]
-fn create_ceramic(world: &mut ApplicationWorld) {
+pub(super) fn create_ceramic(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry(EDITOR).is_some()
+        && world.window_text(EDITOR).contains("DefaultCeramic")
+    {
+        return;
+    }
     click_in(world, BROWSER, "Createappearance");
     select_menu_item(world, "Ceramic");
     separate_window(world, CERAMIC_NAME.into());
@@ -85,13 +90,13 @@ fn effects(world: &mut ApplicationWorld) {
 }
 
 #[when("I select Ceramic as its Type")]
-fn choose_ceramic(world: &mut ApplicationWorld) {
+pub(super) fn choose_ceramic(world: &mut ApplicationWorld) {
     click_in(world, EDITOR, "Porcelain");
     select_menu_item(world, "Ceramic");
 }
 
 #[when("I select Matte as its Finish")]
-fn choose_matte(world: &mut ApplicationWorld) {
+pub(super) fn choose_matte(world: &mut ApplicationWorld) {
     world.last_capture = Some(capture_framebuffer(&mut world.app().window.native));
     click_in(world, EDITOR, "HighGloss/Glazed");
     select_menu_item(world, "Matte");

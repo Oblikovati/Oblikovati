@@ -66,6 +66,10 @@ fn copy_context(world: &mut ApplicationWorld) {
 fn x11_plane_group_moves_and_keeps_its_main_action() {
     let mut world = ApplicationWorld::new();
     world.add_part();
+    super::super::x11_input::resize_application_window([1900, 900]);
+    for _ in 0..3 {
+        world.pump(Vec::new());
+    }
     let part = world.active_id();
     native_plane_context(&mut world);
     native_click(&mut world, "Move to Expanded Panel");
@@ -100,9 +104,11 @@ fn x11_plane_group_moves_and_keeps_its_main_action() {
 fn x11_plane_group_can_ungroup_and_regroup() {
     let mut world = ApplicationWorld::new();
     world.add_part();
-    world.app().window.native.view.resize([2400, 900]).unwrap();
-    world.pump(Vec::new());
-    let plane = world.run("Plane");
+    super::super::x11_input::resize_application_window([1900, 900]);
+    for _ in 0..3 {
+        world.pump(Vec::new());
+    }
+    let plane = world.run_in_window("##application-ribbon", "Plane").clone();
     let arrow = world
         .frame
         .runs
@@ -110,7 +116,7 @@ fn x11_plane_group_can_ungroup_and_regroup() {
         .filter(|run| {
             matches!(run.text.as_str(), "v" | "▼")
                 && run.minimum[0] > plane.maximum[0]
-                && (run.center()[1] - plane.center()[1]).abs() < 18.
+                && (run.center()[1] - plane.center()[1]).abs() < 32.
         })
         .min_by(|left, right| left.minimum[0].total_cmp(&right.minimum[0]))
         .expect("expected the Plane drop-down arrow")
@@ -122,11 +128,17 @@ fn x11_plane_group_can_ungroup_and_regroup() {
     world.pump(Vec::new());
     native_plane_context(&mut world);
     native_click(&mut world, "Ungroup Commands from Drop-Down Menu");
+    if !world.frame.runs.iter().any(|run| run.text == "Plane") {
+        native_click(&mut world, "Work Features");
+    }
     assert!(world.run_is_enabled("Midplane between Two Planes"));
     world.expect_text("Three Points");
     native_plane_context(&mut world);
     native_click(&mut world, "Group Commands into Drop-Down Menu");
     world.expect_no_text("Midplane");
+    if !world.frame.runs.iter().any(|run| run.text == "Plane") {
+        native_click(&mut world, "Work Features");
+    }
     native_click(&mut world, "Plane");
     world.expect_text("Offset Plane");
     super::super::x11_input::press_escape();

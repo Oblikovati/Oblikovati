@@ -7,6 +7,9 @@ const FIRST: &str = "ooo";
 const SECOND: &str = "oooo";
 
 #[given("the existing Text content is selected")]
+#[given(
+    "the user created and accepted lowercase ab text, reopened Format Text and selected the content"
+)]
 fn existing_multiline_text_is_selected(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, [900, 580]);

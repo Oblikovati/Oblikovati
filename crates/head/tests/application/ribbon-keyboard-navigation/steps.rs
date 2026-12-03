@@ -317,6 +317,7 @@ fn scaled_ribbon_key_tips_start_the_sketch_tool() {
     world.add_part();
     let scale = oblikovati_model::ui_scale::UiScaleOptions::new(1.5, 1.).unwrap();
     world.app().owner.set_ui_scale_from_gui(scale).unwrap();
+    world.app().window.native.view.resize([1800, 900]).unwrap();
     world.pump(Vec::new());
     alt(&mut world);
     assert!(exact_tip(&world, "M"));

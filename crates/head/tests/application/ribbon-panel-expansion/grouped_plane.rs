@@ -5,10 +5,20 @@ use cucumber::{given, then, when};
 
 const EXPANSION: &str = "##ribbon-additional-PartWorkFeatures";
 
+fn ensure_work_features_expanded(world: &mut ApplicationWorld) {
+    if world.extent()[0] < 1900 {
+        world.app().window.native.view.resize([1900, 900]).unwrap();
+        for _ in 0..4 {
+            world.pump(Vec::new());
+        }
+    }
+}
+
 #[given("the grouped \"Plane\" control is in the 3D Model Work Features main panel")]
 fn plane_in_main_panel(world: &mut ApplicationWorld) {
+    ensure_work_features_expanded(world);
     world.expect_text("Work Features");
-    world.expect_text("Plane");
+    world.run_in_window("##application-ribbon", "Plane");
 }
 
 #[given("the 3D Model Work Features panel contains a grouped \"Plane\" command")]
@@ -82,6 +92,7 @@ fn grouped_plane_choices(world: &mut ApplicationWorld) {
 #[given("the 3D Model ribbon is compact after regrouping the Plane choices")]
 fn compact_after_regrouping(world: &mut ApplicationWorld) {
     assert!(!world.app().window.native.view.window_maximized().unwrap());
+    ensure_work_features_expanded(world);
     ungroup_plane_choices(world);
     show_compact_work_features(world);
     regroup_plane_choices(world);
@@ -274,7 +285,11 @@ fn no_work_plane_created(world: &mut ApplicationWorld) {
 }
 #[when("the user right-clicks \"Plane\" and selects \"Move to Expanded Panel\"")]
 fn move_plane_to_expanded(world: &mut ApplicationWorld) {
-    let plane = diagnostics::pointer_pixels(world.run("Plane").center());
+    let plane = diagnostics::pointer_pixels(
+        world
+            .run_in_window("##application-ribbon", "Plane")
+            .center(),
+    );
     world.right_click(plane);
     world.expect_text("Move to Expanded Panel");
     world.click_text("Move to Expanded Panel");

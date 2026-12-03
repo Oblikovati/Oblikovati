@@ -310,11 +310,24 @@ fn build_candidate(
     let mut copier = crate::checked_shape::copy_shape(input.body, "blend input")
         .map_err(|cause| cause.to_string())?;
     let copied = copy_named_sources(&mut copier, input.source)?;
-    let shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-    let (shape, history_records) = construct_candidate(&shape, &copied, edges, operation)?;
+    let source_shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    let (shape, history_records) = construct_candidate(&source_shape, &copied, edges, operation)?;
+    let op_name = match operation {
+        BlendOperation::Fillet(_) => "fillet",
+        BlendOperation::Chamfer(_) => "chamfer",
+    };
+    let achieved = diagnostics::check_blend_tolerance_budget(
+        &source_shape,
+        &shape,
+        input.resolution,
+        &copied,
+        edges,
+        op_name,
+        operation.distance(),
+    )?;
     Ok(BlendCandidate {
         resolution: input.resolution,
-        achieved_tolerance: None,
+        achieved_tolerance: achieved,
         shape,
         history: history_records,
         source_bodies: input.source_bodies,

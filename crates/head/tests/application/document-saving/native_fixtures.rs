@@ -8,7 +8,13 @@ use oblikovati_api::{
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
+
+#[path = "generated_part_save.rs"]
+mod generated_part_save;
+
+static STAGED_SAVE_AS_FOLDER: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 const SAVED_EMPTY: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -28,13 +34,34 @@ const SUBFOLDER_NAME: &str = "Subfolder";
 const SAVE_AS_PACKAGE: &str = "fixtures/cad/document-saving/SaveAsNativeFolder";
 
 pub(super) fn native_save_as_folder() -> Option<PathBuf> {
-    let folder = std::env::current_dir().ok()?;
-    (folder.ends_with("SaveAsNativeFolder") && folder.join(EXISTING_NAME).is_file())
-        .then_some(folder)
+    if let Ok(folder) = std::env::current_dir()
+        && folder.ends_with("SaveAsNativeFolder")
+        && folder.join(EXISTING_NAME).is_file()
+    {
+        return Some(folder);
+    }
+    let staged = STAGED_SAVE_AS_FOLDER.lock().unwrap().clone()?;
+    (staged.ends_with("SaveAsNativeFolder") && staged.join(EXISTING_NAME).is_file())
+        .then_some(staged)
 }
 
 pub(super) fn published_save_as_parts() -> PathBuf {
     super::super::scenario_root().join(SAVE_AS_PACKAGE)
+}
+
+fn ensure_staged_save_as_folder(world: &mut ApplicationWorld) -> PathBuf {
+    if let Some(folder) = native_save_as_folder() {
+        return folder;
+    }
+    let folder = world.scratch_folder().join("SaveAsNativeFolder");
+    fs::create_dir_all(folder.join(SUBFOLDER_NAME)).unwrap();
+    for name in [EXISTING_NAME, SOLID_NAME] {
+        fs::copy(published_save_as_parts().join(name), folder.join(name)).unwrap();
+    }
+    *STAGED_SAVE_AS_FOLDER.lock().unwrap() = Some(folder.clone());
+    let _ = std::env::set_current_dir(&folder);
+    world.enter_in_field(SAVE_IN, folder.to_str().unwrap());
+    folder
 }
 
 #[given(
@@ -53,8 +80,7 @@ pub(super) fn published_save_as_parts() -> PathBuf {
     "the current folder is a writable copy of `fixtures/cad/document-saving/SaveAsNativeFolder` with its part file and subfolder"
 )]
 fn published_save_as_folder(world: &mut ApplicationWorld) {
-    let folder = native_save_as_folder()
-        .expect("expected the test process in its disposable SaveAsNativeFolder");
+    let folder = ensure_staged_save_as_folder(world);
     for name in [EXISTING_NAME, SOLID_NAME] {
         let path = folder.join(name);
         assert_eq!(

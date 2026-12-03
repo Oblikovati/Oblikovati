@@ -10,11 +10,13 @@ mod docs;
 mod driver;
 mod executable_names;
 mod fetched_source;
+mod gate_shards;
 mod kache;
 mod linux;
 mod macos;
 mod native_package;
 mod native_validation;
+mod nextest;
 mod packaging;
 mod platform;
 mod process;
@@ -53,6 +55,9 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         [task @ ("build" | "test" | "lint")] => quality::run(root, runner, task),
         ["gui"] => quality::gui(root, runner),
         ["matrix"] => print_matrix(),
+        ["ci-matrix"] => print_ci_matrix(),
+        ["gate-shard", output] => gate_shards::gate_shard(root, runner, Path::new(output)),
+        ["gate-merge", shards_dir] => gate_shards::gate_merge(root, runner, Path::new(shards_dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
         ["scenario-ledger", path, revision] => {
             scenarios::print_ledger(Path::new(path), revision, runner)
@@ -62,6 +67,7 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
             native_validation::prepare(root, runner, Path::new(directory), Path::new(environment))
         }
         ["version", channel] => print_version(root, runner, channel),
+        ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
         [
             task @ ("native" | "gate" | "docs" | "tools" | "cache-tools" | "script-docs"
             | "script-docs-check" | "wasm-check" | "wasm-build"),
@@ -72,6 +78,10 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
 }
 fn print_matrix() -> BuildResult<()> {
     println!("{}", serde_json::json!({"include": platform::PLATFORMS}));
+    Ok(())
+}
+fn print_ci_matrix() -> BuildResult<()> {
+    println!("{}", serde_json::json!({"include": platform::ci_matrix()}));
     Ok(())
 }
 fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
@@ -139,7 +149,13 @@ fn print_version(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult
 }
 
 fn native(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    for task in ["lint", "build", "test"] {
+    let tasks: &[&str] =
+        if nextest::is_secondary_partition(nextest::configured_partition().as_deref()) {
+            &["build", "test"]
+        } else {
+            &["lint", "build", "test"]
+        };
+    for task in tasks {
         quality::run(root, runner, task)?;
     }
     Ok(())

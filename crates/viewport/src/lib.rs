@@ -6,6 +6,7 @@ mod clipboard;
 mod window_frame;
 pub use window_frame::ViewportWindowAction;
 mod input;
+pub mod win32_frame_math;
 pub use clipboard::ViewportClipboard;
 #[cfg(target_os = "linux")]
 pub use clipboard::{NativeClipboardEndpoint, NativeClipboardHandoff, NativeClipboardOptions};

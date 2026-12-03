@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::file_discovery::sketch_api::entities;
+use crate::queries::file_discovery::sketch_api::entities;
 use oblikovati_api::client::Caller;
 #[test]
 fn empty_list_is_an_array_and_structural_origin_sources_are_not_dimensions() {

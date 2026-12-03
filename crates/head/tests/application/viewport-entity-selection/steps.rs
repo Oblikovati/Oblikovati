@@ -10,6 +10,8 @@ use oblikovati_gui::GuiAuthoringContext;
 mod pixels;
 #[path = "sketch_selection.rs"]
 mod sketch_selection;
+#[path = "spatial_selection.rs"]
+mod spatial_selection;
 pub(super) use pixels::empty_viewport_point;
 
 #[given("the MCAD Software is in the part modeling workspace")]
@@ -109,6 +111,18 @@ fn selected_entity_is_identified(world: &mut ApplicationWorld) {
 
 #[then("a compact contextual toolbar appears beside the pointer")]
 fn face_toolbar_beside_pointer(world: &mut ApplicationWorld) {
+    if world.state().model_pick_cue.is_none() {
+        assert!(
+            world
+                .app()
+                .owner
+                .part_overlap_state_for_test()
+                .cue
+                .is_some(),
+            "expected a face pick position or spatial overlap cue"
+        );
+        return;
+    }
     let cue = world
         .state()
         .model_pick_cue
@@ -148,6 +162,10 @@ fn standard_face_context_menu(world: &mut ApplicationWorld) {
 fn radial_face_context_menu(world: &mut ApplicationWorld) {
     if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
         super::assembly_occurrence_selection::assert_assembly_radial_menu(world);
+        return;
+    }
+    if world.state().active_spatial_sketch.is_some() {
+        world.expect_text("Finish 3D Sketch");
         return;
     }
     let top = expect_context_menu_row(world, "New Sketch").center();

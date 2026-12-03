@@ -472,6 +472,7 @@ mod color_schemes;
 mod inventory;
 mod keymap;
 mod marking_menu;
+mod non_parametric_base;
 mod part_sketch_continuity;
 mod part_topology;
 mod part_update;

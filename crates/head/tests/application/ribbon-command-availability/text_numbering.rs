@@ -9,6 +9,9 @@ const PARAGRAPH_INSERTION: [i32; 2] = [900, 580];
 const NUMBERED_PARAGRAPHS: &str = "  1. a\n  2. b";
 
 #[given("the selected Text preview")]
+#[given(
+    "the user has created and accepted lowercase ab text, reopened its editor and selected the content"
+)]
 fn prepare_selected_preview(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, [900, 580]);
@@ -54,6 +57,7 @@ fn choose_numeric_numbering(world: &mut ApplicationWorld) {
 }
 
 #[given("the restored No Preset editor is empty")]
+#[given("the user starts a fresh Text placement and the editor is empty")]
 fn open_empty_paragraph_editor(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     world.seed_dimensions_needed(PARAGRAPH_FIXTURE_FREEDOMS);

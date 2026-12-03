@@ -16,13 +16,11 @@ mod overlap;
 #[path = "rectangle_measure.rs"]
 mod rectangle_measure;
 
-#[given("the MCAD Software is editing an editable metric sketch")]
-fn editable_metric_sketch(world: &mut ApplicationWorld) {
-    world.start_sketch_on_plane(oblikovati_model::sketch::SketchPlane::yz());
-}
-
 #[given("rectangle height d50 evaluates to 10.000 mm")]
 fn ten_millimetre_height(world: &mut ApplicationWorld) {
+    if !world.edited_geometry().lines().is_empty() {
+        overlap::editable_metric_sketch(world);
+    }
     super::rectangle_two_point::typed_rectangle(world, "10", "6");
     let parameter = world
         .state()
@@ -79,7 +77,7 @@ fn complete_normal(world: &mut ApplicationWorld) {
 #[then("the editor closes and the reframed height annotation reads 12")]
 fn accepted_twelve(world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry("Edit Dimension").is_none());
-    world.expect_annotation("12");
+    world.expect_annotation("fx:12");
 }
 
 #[given("the accepted d50 expression is 2 mm * 6 ul")]
@@ -91,7 +89,7 @@ fn accepted_arithmetic(world: &mut ApplicationWorld) {
     world.open_dimension_label("10");
     world.type_text("2*6");
     world.key(ViewportPhysicalKey::Enter, false);
-    world.expect_annotation("12");
+    world.expect_annotation("fx:12");
     world.observed_counts = vec![rectangle_height(world)];
 }
 #[when("the user enter d50 into d50 and press Return")]
@@ -107,7 +105,7 @@ fn prior_expression_and_height(world: &mut ApplicationWorld) {
 #[given("d50 retains 2 mm * 6 ul and evaluates to 12")]
 fn accepted_expression_open(world: &mut ApplicationWorld) {
     accepted_arithmetic(world);
-    world.open_dimension_label("12");
+    world.open_dimension_label("fx:12");
 }
 #[when("the user replace the selected expression with 9 and press Escape")]
 fn cancel_proposed_expression(world: &mut ApplicationWorld) {
@@ -116,7 +114,7 @@ fn cancel_proposed_expression(world: &mut ApplicationWorld) {
 }
 #[when("reopen d50")]
 fn reopen_arithmetic(world: &mut ApplicationWorld) {
-    world.open_dimension_label("12");
+    world.open_dimension_label("fx:12");
 }
 #[then("the original normalized expression remains and the annotation still reads 12")]
 fn normalized_expression_and_height(world: &mut ApplicationWorld) {
@@ -134,7 +132,7 @@ fn rectangle_height(world: &mut ApplicationWorld) -> usize {
 fn open_d50_from_dimension_tool(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::D, false);
     assert!(world.state().dimension_tool_active);
-    world.click(world.exact_run_center("12"));
+    world.click(world.exact_run_center("fx:12"));
 }
 #[then("Edit Dimension d50 shows 2 mm * 6 ul")]
 #[then("the retained expression is 2 mm * 6 ul")]
@@ -153,7 +151,7 @@ fn undo_shorter(world: &mut ApplicationWorld) {
 }
 #[then("the annotation reads 12 and the rectangle is taller")]
 fn redo_taller(world: &mut ApplicationWorld) {
-    world.expect_annotation("12");
+    world.expect_annotation("fx:12");
     assert_eq!(rectangle_height(world), world.observed_counts[0]);
 }
 #[when("the user replace its selected expression with 9")]
@@ -169,13 +167,13 @@ fn proposal_normal(world: &mut ApplicationWorld) {
 #[when("the user press Escape and reopen d50")]
 fn discard_and_reopen(world: &mut ApplicationWorld) {
     world.escape();
-    world.click(world.exact_run_center("12"));
+    world.click(world.exact_run_center("fx:12"));
 }
 #[when("the user replace it with d50 using individual d, 5 and 0 keys")]
 fn enter_self_reference(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::D, false);
     assert!(world.state().dimension_tool_active);
-    world.click(world.exact_run_center("12"));
+    world.click(world.exact_run_center("fx:12"));
     for letter in ["d", "5", "0"] {
         world.type_text(letter);
     }
@@ -194,7 +192,7 @@ fn self_reference_rejected(world: &mut ApplicationWorld) {
 fn cancel_and_reopen(world: &mut ApplicationWorld) {
     world.click_text("OK");
     world.escape();
-    world.click(world.exact_run_center("12"));
+    world.click(world.exact_run_center("fx:12"));
 }
 #[then("the previous arithmetic expression is retained")]
 fn previous_expression(world: &mut ApplicationWorld) {
@@ -202,7 +200,7 @@ fn previous_expression(world: &mut ApplicationWorld) {
 }
 #[then("the height annotation remains 12")]
 fn height_remains(world: &mut ApplicationWorld) {
-    world.expect_annotation("12");
+    world.expect_annotation("fx:12");
 }
 #[when("the user press Escape twice")]
 fn escape_twice(world: &mut ApplicationWorld) {
@@ -218,6 +216,9 @@ fn dimension_exits(world: &mut ApplicationWorld) {
 #[given("d64 is 50 mm and source d63 is 20 mm")]
 #[given("d64 is 50 mm and d63 is 20 mm")]
 fn component_dimensions(world: &mut ApplicationWorld) {
+    if !world.edited_geometry().lines().is_empty() {
+        overlap::editable_metric_sketch(world);
+    }
     line_fixture::create(world);
     world.expect_annotation("20");
     world.expect_annotation("50");

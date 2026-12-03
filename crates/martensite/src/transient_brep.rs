@@ -19,18 +19,28 @@ use martensite_tktopalgo::{
     brep_gprop::BRepGProp,
 };
 use oblikovati_api::wire::{BrepBodyStats, BrepHandleResult, CreatePrimitiveArgs};
-use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
+use oblikovati_model::{
+    feature::non_parametric_base::BrepBodyModel, history::DocumentEditHistory,
+    identity::DocumentGuid,
+};
 use std::collections::BTreeMap;
 
 mod definition;
 mod definition_validate;
 mod identical;
+mod nurbs;
+#[cfg(test)]
+mod nurbs_tests;
 mod ops;
+
+pub(crate) use definition::build_model_definition_shape;
+pub(crate) use nurbs::certify_shape;
 
 #[derive(Clone)]
 pub(crate) struct TransientBodyEntry {
     pub(crate) shape: Shape,
     pub(crate) face_keys: Vec<String>,
+    pub(crate) definition: Option<BrepBodyModel>,
 }
 
 /// Ownerless transient B-Rep bodies addressed by 1-based handles.
@@ -227,10 +237,29 @@ impl TransientBrepRegistry {
         self.adopt_with_keys(shape, face_keys)
     }
 
+    /// Return the originating `BrepBodyModel` for a handle created via `create_from_model_definition`.
+    pub fn definition_for_handle(&self, handle: i64) -> Result<&BrepBodyModel, String> {
+        let entry = self.entry(handle)?;
+        entry.definition.as_ref().ok_or_else(|| {
+            format!(
+                "transient body handle {handle}: expected a definition-backed body from brep.createFromDefinition"
+            )
+        })
+    }
+
     pub(crate) fn adopt_with_keys(
         &mut self,
         shape: Shape,
         face_keys: Vec<String>,
+    ) -> Result<BrepHandleResult, String> {
+        self.adopt_with_definition(shape, face_keys, None)
+    }
+
+    pub(crate) fn adopt_with_definition(
+        &mut self,
+        shape: Shape,
+        face_keys: Vec<String>,
+        definition: Option<BrepBodyModel>,
     ) -> Result<BrepHandleResult, String> {
         let stats = brep_stats(&shape)?;
         let handle = if self.next_handle <= 0 {
@@ -239,8 +268,14 @@ impl TransientBrepRegistry {
             self.next_handle
         };
         self.next_handle = handle + 1;
-        self.bodies
-            .insert(handle, TransientBodyEntry { shape, face_keys });
+        self.bodies.insert(
+            handle,
+            TransientBodyEntry {
+                shape,
+                face_keys,
+                definition,
+            },
+        );
         Ok(BrepHandleResult { handle, stats })
     }
 
@@ -253,8 +288,14 @@ impl TransientBrepRegistry {
         if !self.bodies.contains_key(&handle) {
             return Err(format!("no transient body with handle {handle}"));
         }
-        self.bodies
-            .insert(handle, TransientBodyEntry { shape, face_keys });
+        self.bodies.insert(
+            handle,
+            TransientBodyEntry {
+                shape,
+                face_keys,
+                definition: None,
+            },
+        );
         Ok(())
     }
 

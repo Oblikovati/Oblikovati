@@ -2,6 +2,7 @@
 //! Desktop Wayland BDD bindings for Part Modify Fillet scenarios (fillet-01..fillet-08, fillet-11).
 mod piston_setup;
 mod piston_steps;
+mod revolved_dish;
 mod setbacks_and_modes;
 pub(super) mod setup;
 

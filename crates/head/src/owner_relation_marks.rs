@@ -178,7 +178,7 @@ fn relation_marks_for(
 }
 fn axis_mark_point(geometry: &Sketch2D, axis: SketchAxisOperand) -> Option<[f64; 2]> {
     match axis {
-        SketchAxisOperand::Line { line } => line_middle(geometry, line),
+        SketchAxisOperand::Line { line } => line_fraction(geometry, line, 0.32),
         SketchAxisOperand::Ellipse {
             ellipse,
             major_axis,

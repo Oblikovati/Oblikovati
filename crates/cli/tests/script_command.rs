@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(any(target_os = "linux", target_os = "windows"))]
+use crate::fake::{self, RecordedFiles, SequenceGuids};
 use oblikovati_cli::{ScriptSources, run_script_with_files};
 
 use oblikovati_script::{IsolatedLuaEngine, WORKER_ARGUMENT};
@@ -9,9 +9,6 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
-#[path = "new_command/fake.rs"]
-mod fake;
-use fake::{RecordedFiles, SequenceGuids};
 struct FakeScriptSources {
     text: String,
     reads: Vec<PathBuf>,
@@ -232,4 +229,86 @@ fn verify_owner_file_failures() {
     )
     .unwrap_err();
     assert!(failure.contains("write refused"));
+}
+
+#[test]
+fn lua_script_authors_nurbs_patch_and_promotes_non_parametric_base_feature() {
+    let files = RecordedFiles::default();
+    let store = files.store.clone();
+    let source = r#"local doc = oblikovati.documents.create{ type = "part", name = "two-patch-g0-gap" }
+local res = oblikovati.brep.createFromDefinition{
+  definition = {
+    solid = false,
+    faces = {
+      {
+        surface = {
+          kind = "bspline",
+          bspline = {
+            degreeU = 3, degreeV = 3,
+            polesU = 4, polesV = 4,
+            poles = {
+              { x = 0,     y = 0,     z = 0   }, { x = 0,     y = 3.333, z = 0.5 }, { x = 0,     y = 6.667, z = 0.5 }, { x = 0,     y = 10, z = 0   },
+              { x = 3.333, y = 0,     z = 0.4 }, { x = 3.333, y = 3.333, z = 1.0 }, { x = 3.333, y = 6.667, z = 1.0 }, { x = 3.333, y = 10, z = 0.4 },
+              { x = 6.667, y = 0,     z = 0.4 }, { x = 6.667, y = 3.333, z = 1.0 }, { x = 6.667, y = 6.667, z = 1.0 }, { x = 6.667, y = 10, z = 0.4 },
+              { x = 10,    y = 0,     z = 0   }, { x = 10,    y = 3.333, z = 0.5 }, { x = 10,    y = 6.667, z = 0.5 }, { x = 10,    y = 10, z = 0   },
+            },
+            knotsU = { 0, 0, 0, 0, 1, 1, 1, 1 },
+            knotsV = { 0, 0, 0, 0, 1, 1, 1, 1 },
+          },
+        },
+      },
+    },
+    vertices = {
+      { position = { 0, -2, 0 } },
+      { position = { 10, -2, 0 } },
+    },
+    edges = {
+      {
+        startVertex = 0,
+        endVertex = 1,
+        curve = {
+          kind = "bspline",
+          bspline = {
+            degree = 3,
+            poles = {
+              { x = 0,     y = -2, z = 0 },
+              { x = 3.333, y = -1, z = 0 },
+              { x = 6.667, y = -3, z = 0 },
+              { x = 10,    y = -2, z = 0 },
+            },
+            knots = { 0, 0, 0, 0, 1, 1, 1, 1 },
+          },
+        },
+      },
+    },
+    lumps = {
+      {
+        shells = { { faces = { 0 } } },
+        wires = { { edges = { 0 } } },
+      },
+    },
+  },
+}
+assert(res.handle > 0)
+oblikovati.features.add{
+  kind = "nonParametricBaseFeature",
+  args = {
+    name = "P1AndCurve",
+    bodyHandle = res.handle,
+    outputType = "composite",
+  },
+}
+oblikovati.documents.saveAs{
+  document = doc.id,
+  newFullDocumentName = "/models/two-patch-g0-gap.opd",
+}
+print("nurbs-ok")"#;
+    let output = run_script(&["run", "nurbs.lua"], source, files).unwrap();
+    assert_eq!(output, "nurbs-ok\n");
+    assert!(
+        store
+            .borrow()
+            .files
+            .contains_key(Path::new("/models/two-patch-g0-gap.opd"))
+    );
 }

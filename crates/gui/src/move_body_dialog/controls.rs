@@ -205,8 +205,10 @@ impl MoveBodyDialog {
         }
         ui.same_line();
         let close_label = if self.applied_once { "Done" } else { "Cancel" };
+        let focused =
+            ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS);
         if widget_abi::button(ui, close_label, [72.0, 28.0])
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+            || (focused && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);
         }

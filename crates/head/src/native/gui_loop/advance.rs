@@ -97,20 +97,13 @@ impl NativeHeadWindow {
         let backing_scale = desktop_gui_scale(self.view.backing_scale(), commands.ui_scale);
         self.ensure_native_gui()?;
         let elapsed = self.gui_epoch.elapsed();
-        let now = match event {
-            Some(_) => {
-                let batch = match self.input_batch_now {
-                    Some(previous) => previous + Duration::from_millis(1),
-                    None => elapsed,
-                };
-                self.input_batch_now = Some(batch);
-                batch
-            }
-            None => self
-                .input_batch_now
-                .take()
-                .map_or(elapsed, |previous| elapsed.max(previous)),
-        };
+        let last_frame = self.gui.as_ref().and_then(|gui| gui.last_frame);
+        let now = monotonic_gui_now(
+            elapsed,
+            last_frame,
+            &mut self.input_batch_now,
+            event.is_some(),
+        );
         let notice = self.native_gui_notice()?;
         let gui = self.gui.as_mut().expect("initialized GUI");
         let previous_area = gui.document_area;
@@ -173,10 +166,32 @@ pub(super) fn desktop_gui_scale(
     backing_scale
 }
 
+fn monotonic_gui_now(
+    elapsed: Duration,
+    last_frame: Option<Duration>,
+    input_batch_now: &mut Option<Duration>,
+    has_event: bool,
+) -> Duration {
+    let floor = last_frame.map_or(elapsed, |previous| elapsed.max(previous));
+    if has_event {
+        let batch = match *input_batch_now {
+            Some(previous) => floor.max(previous + Duration::from_millis(1)),
+            None => floor,
+        };
+        *input_batch_now = Some(batch);
+        batch
+    } else {
+        input_batch_now
+            .take()
+            .map_or(floor, |previous| floor.max(previous))
+    }
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::desktop_gui_scale;
+    use super::{desktop_gui_scale, monotonic_gui_now};
     use oblikovati_model::ui_scale::UiScaleOptions;
+    use std::time::Duration;
 
     #[test]
     fn automatic_layout_softens_only_x11_upscaling() {
@@ -187,5 +202,24 @@ mod tests {
             assert_eq!(desktop_gui_scale(backing, explicit), backing);
             assert_eq!(desktop_gui_scale(backing, None), backing);
         }
+    }
+
+    #[test]
+    fn monotonic_gui_now_never_regresses_after_fast_input_batch() {
+        let mut batch = None;
+        let mut last_frame = None;
+        for _ in 0..10 {
+            let t = monotonic_gui_now(Duration::from_millis(100), last_frame, &mut batch, true);
+            last_frame = Some(t);
+        }
+        assert_eq!(last_frame, Some(Duration::from_millis(109)));
+        let flush = monotonic_gui_now(Duration::from_millis(101), last_frame, &mut batch, false);
+        assert_eq!(flush, Duration::from_millis(109));
+        last_frame = Some(flush);
+        let next = monotonic_gui_now(Duration::from_millis(102), last_frame, &mut batch, false);
+        assert_eq!(next, Duration::from_millis(109));
+        let next_event =
+            monotonic_gui_now(Duration::from_millis(103), last_frame, &mut batch, true);
+        assert_eq!(next_event, Duration::from_millis(109));
     }
 }

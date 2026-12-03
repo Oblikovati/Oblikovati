@@ -27,7 +27,7 @@ mod selection;
 #[path = "tension.rs"]
 mod tension;
 
-pub(super) const EMPTY_VIEWPORT: [i32; 2] = [1220, 740];
+pub(super) const EMPTY_VIEWPORT: [i32; 2] = [1100, 650];
 
 /// Focus-resilient synthetic left click: pairs Motion + Press in one pump and Motion + Release next.
 pub(super) fn syn_click(world: &mut ApplicationWorld, position: [i32; 2]) {

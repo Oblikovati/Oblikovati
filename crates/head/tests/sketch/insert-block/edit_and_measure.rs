@@ -2,7 +2,7 @@
 //! Scenarios 05 (definition edit propagation) and 06 (snapped line placement + measure).
 use super::{
     ApplicationWorld, MEM, block_definition_geometry, block_instances, diagnostics, fit_view,
-    invoke_place_block,
+    invoke_place_block, prepare_insert_block_sketch,
 };
 use crate::HeadWindow;
 use cucumber::{given, then, when};
@@ -13,6 +13,7 @@ use oblikovati_viewport::ViewportPhysicalKey;
     "two instances reference Block1 and a separate rectangle and circle are unlinked sketch geometry"
 )]
 fn given_two_instances_and_unlinked_geometry(world: &mut ApplicationWorld) {
+    prepare_insert_block_sketch(world);
     let instances = block_instances(world);
     assert_eq!(instances.len(), 2, "expected 2 Block1 instances");
     for inst in &instances {
@@ -158,6 +159,7 @@ fn then_sketch_editing_resumes(world: &mut ApplicationWorld) {
 
 #[given("Block1 contains a 206.514 mm line with its local origin at one endpoint")]
 fn given_block1_line_206_514(world: &mut ApplicationWorld) {
+    prepare_insert_block_sketch(world);
     let geom = block_definition_geometry(world, "Block1");
     assert_eq!(geom.lines().len(), 1, "expected 1 line in Block1");
     let line = &geom.lines()[0];

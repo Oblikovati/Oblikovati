@@ -33,6 +33,7 @@ pub mod imported_model;
 pub mod mark;
 pub mod mirror;
 pub mod move_body;
+pub mod non_parametric_base;
 pub mod part;
 pub mod rectangular_pattern;
 pub mod repair_bodies;

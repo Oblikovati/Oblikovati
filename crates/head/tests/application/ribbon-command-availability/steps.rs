@@ -279,13 +279,13 @@ fn insert_group_shows_unavailable_commands_during_sketch_edit() {
     super::workspace_layout::browser_feature::open_visible_extruded_part(&mut world);
     open_sketch(&mut world);
     world.expect_text("Insert");
-    assert!(!world.run_is_enabled("Project Geometry"));
+    assert!(world.run_is_enabled("Project Geometry"));
     if !world.shows("Image") {
         let label = world.run("Insert").center();
         world.click(diagnostics::pointer_pixels([label[0], label[1] - 35.]));
     }
-    for label in ["Image", "Points"] {
-        assert!(!world.run_is_enabled(label));
+    for label in ["Image", "Points", "ACAD"] {
+        assert!(world.run_is_enabled(label), "{label}: expected enabled");
     }
     world.close();
 }

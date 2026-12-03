@@ -34,10 +34,14 @@ pub(super) fn source_rows(world: &ApplicationWorld) -> Vec<&diagnostics::Rendere
 }
 
 pub(super) fn scroll_source_to_line(world: &mut ApplicationWorld) {
+    scroll_source_to(world, "Line");
+}
+
+pub(super) fn scroll_source_to(world: &mut ApplicationWorld, target: &str) {
     use oblikovati_viewport::{ViewportEvent, ViewportInput};
-    for _ in 0..12 {
+    for _ in 0..16 {
         let rows = source_rows(world);
-        if rows.iter().any(|row| row.text == "Line") {
+        if rows.iter().any(|row| row.text == target) {
             return;
         }
         let row = rows.first().expect("expected visible source commands");
@@ -48,7 +52,7 @@ pub(super) fn scroll_source_to_line(world: &mut ApplicationWorld) {
             position: at,
         })]);
     }
-    panic!("expected Line in the available commands list");
+    panic!("expected {target} in the available commands list");
 }
 
 fn expect_source_prefix(world: &ApplicationWorld, expected: &[&str]) {

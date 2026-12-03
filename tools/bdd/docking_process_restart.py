@@ -86,8 +86,8 @@ class NativePointer:
             self.x11.XDisplayWidth(self.display, screen),
             self.x11.XDisplayHeight(self.display, screen),
         )
-        if extent != (1440, 900):
-            raise RuntimeError(f"X11 display size {extent}: expected (1440, 900)")
+        if extent[0] < 1440 or extent[1] < 900:
+            raise RuntimeError(f"X11 display size {extent}: expected at least (1440, 900)")
 
     def move(self, point: tuple[int, int]) -> None:
         """Move the pointer; for example, `pointer.move((500, 140))`."""
@@ -134,9 +134,23 @@ def check_group(settings: WorkspaceSettings) -> list[PanelRecord]:
     return panels
 
 
+def active_window_id() -> str:
+    """Return the active X11 window ID, or 'root' as fallback."""
+    try:
+        active = subprocess.check_output(
+            ["xprop", "-root", "_NET_ACTIVE_WINDOW"], text=True
+        )
+        wid = active.strip().split()[-1]
+        if wid.startswith("0x") and wid != "0x0":
+            return wid
+    except Exception:
+        pass
+    return "root"
+
+
 def capture(path: Path) -> None:
-    """Capture the X11 screen; for example, `capture(Path('before.png'))`."""
-    subprocess.run(["import", "-window", "root", str(path)], check=True)
+    """Capture the active application window on X11; for example, `capture(Path('before.png'))`."""
+    subprocess.run(["import", "-window", active_window_id(), str(path)], check=True)
 
 
 def compare_panel(before: Path, after: Path) -> None:
@@ -199,9 +213,33 @@ def launch(binary: Path, fixture: Path, environment: dict[str, str]) -> subproce
     )
 
 
+def close_button_point() -> tuple[int, int]:
+    """Locate the active window's X close button on X11; fallback to (1416, 16)."""
+    try:
+        active = subprocess.check_output(
+            ["xprop", "-root", "_NET_ACTIVE_WINDOW"], text=True
+        )
+        wid = active.strip().split()[-1]
+        if wid.startswith("0x") and wid != "0x0":
+            info = subprocess.check_output(["xwininfo", "-id", wid], text=True)
+            vals = {}
+            for line in info.splitlines():
+                for key in ("Absolute upper-left X:", "Absolute upper-left Y:", "Width:"):
+                    if key in line:
+                        vals[key] = int(line.split(":")[-1].strip())
+            if len(vals) == 3:
+                return (
+                    vals["Absolute upper-left X:"] + vals["Width:"] - 24,
+                    vals["Absolute upper-left Y:"] + 16,
+                )
+    except Exception:
+        pass
+    return (1416, 16)
+
+
 def close_process(process: subprocess.Popen[bytes], pointer: NativePointer) -> None:
     """Close the desktop through its X button; for example, `close_process(child, pointer)`."""
-    pointer.click((1416, 16))
+    pointer.click(close_button_point())
     try:
         code = process.wait(timeout=20)
     except subprocess.TimeoutExpired:

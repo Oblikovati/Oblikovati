@@ -29,6 +29,8 @@ mod text_drag_placement;
 mod text_edit;
 #[path = "text_expanded_reopen.rs"]
 mod text_expanded_reopen;
+#[path = "text_fixture_bindings.rs"]
+mod text_fixture_bindings;
 #[path = "text_font_height.rs"]
 mod text_font_height;
 #[path = "text_format_choices.rs"]
@@ -127,6 +129,7 @@ fn activate_text(world: &mut ApplicationWorld) {
 }
 
 #[given("the user canceled new text containing lowercase a without accepting it")]
+#[given("the user started Text, entered lowercase a, and canceled it without accepting it")]
 fn cancel_pending_sample(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, [850, 550]);

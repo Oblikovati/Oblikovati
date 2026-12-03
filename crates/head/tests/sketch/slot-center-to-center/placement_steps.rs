@@ -131,12 +131,6 @@ fn accepted_profile_and_ready(world: &mut ApplicationWorld) {
 }
 
 // slot-center-to-center-06
-#[given("the sketch is Ready with 186 dimensions needed")]
-fn ready_with_186(world: &mut ApplicationWorld) {
-    world.expect_ready();
-    world.expect_dimensions_needed(186);
-}
-
 #[when("the user starts Center to Center Slot and select its start center")]
 fn start_and_select_start_center(world: &mut ApplicationWorld) {
     h::start_slot_tool(world);

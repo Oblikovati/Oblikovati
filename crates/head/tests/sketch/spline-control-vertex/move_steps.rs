@@ -55,6 +55,7 @@ fn perform_coupled_move(world: &mut ApplicationWorld) {
     let base = [v_px[0] + 41, v_px[1] + 99];
     syn_click(world, base);
     world.pump(Vec::new());
+    dismiss_move_dim_relax(world);
     let dest = [base[0], base[1] + 80];
     syn_click(world, dest);
     world.pump(Vec::new());
@@ -178,6 +179,20 @@ fn choose_move_point_candidate(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
+fn dismiss_move_dim_relax(world: &mut ApplicationWorld) {
+    if world
+        .state()
+        .sketch_move
+        .is_some_and(|m| m.stage == oblikovati_gui::GuiSketchMoveStage::ConfirmDimRelax)
+    {
+        let _ = crate::HeadSketchWork::sketch_move_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSketchMoveAction::RespondDimRelax(false),
+        );
+        world.pump(Vec::new());
+    }
+}
+
 #[when(
     "the user chooses a free-canvas Base Point 41 screen pixels right and 99 pixels down from that vertex"
 )]
@@ -187,6 +202,7 @@ fn choose_move_base_point(world: &mut ApplicationWorld) {
     ensure_move_at_base(world, v_px);
     syn_click(world, [v_px[0] + 41, v_px[1] + 99]);
     world.pump(Vec::new());
+    dismiss_move_dim_relax(world);
 }
 
 #[when("the user chooses a destination 80 screen pixels below that base")]
@@ -207,6 +223,11 @@ fn coupled_deformation_visible(world: &mut ApplicationWorld) {
 #[then("the deformation remains and Ready returns")]
 #[then("the initial control polygon and curve return")]
 fn deformation_or_initial_ready(world: &mut ApplicationWorld) {
-    assert!(world.state().sketch_at_ready);
+    assert!(
+        world.state().sketch_at_ready,
+        "expected Ready; sketch_move={:?}, status={:?}",
+        world.state().sketch_move,
+        world.status_text()
+    );
     assert!(!world.edited_geometry().splines().is_empty());
 }

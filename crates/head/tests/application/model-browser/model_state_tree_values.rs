@@ -18,6 +18,9 @@ use oblikovati_api::{
 
 #[given("The MCAD Software has model states Primary and Copy State")]
 fn state_fixture(world: &mut ApplicationWorld) {
+    if super::model_state_fixture::has_named_states(world) {
+        return;
+    }
     three_state_prism(world);
     persist_parameter_column(world);
     let client = Client::new(world.app().owner.document_host());

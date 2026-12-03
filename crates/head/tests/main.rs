@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+#[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
+mod compiler;
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+#[path = "owner/files.rs"]
+mod files;
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+#[path = "../../addin-host/tests/support/resources.rs"]
+mod resources;
+
+#[cfg(target_os = "linux")]
+mod addin_startup;
+mod arguments;
+#[cfg(target_os = "linux")]
+mod history_browser;
+#[cfg(target_os = "linux")]
+mod native;
+#[cfg(target_os = "linux")]
+mod piston_frame_perf;
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+mod scripts;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod scripts_native;
+#[cfg(target_os = "linux")]
+mod selection_filter;
+#[cfg(target_os = "linux")]
+mod sketch_drag_frame_perf;
+#[cfg(windows)]
+mod windows_subsystem;

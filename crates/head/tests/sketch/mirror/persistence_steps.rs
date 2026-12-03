@@ -17,7 +17,8 @@ fn given_finish_sketch_and_save(world: &mut ApplicationWorld) {
     let path = h::MIRROR_MEM
         .with(|m| m.borrow().saved_path.clone())
         .or_else(super::move_helpers::saved_path)
-        .expect("saved path");
+        .or_else(|| world.saved_path.clone())
+        .unwrap_or_else(|| world.scratch_folder().join("Part6.opd"));
     let document = world.active_id();
     oblikovati_api::client::Client::new(world.app().owner.document_host())
         .documents()
@@ -26,6 +27,7 @@ fn given_finish_sketch_and_save(world: &mut ApplicationWorld) {
             new_full_document_name: path.to_string_lossy().into_owned(),
         })
         .expect("save part");
+    world.saved_path = Some(path);
     world.pump(Vec::new());
 }
 

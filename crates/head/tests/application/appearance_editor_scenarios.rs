@@ -12,6 +12,11 @@ const BLUE: [u8; 3] = [0, 128, 192];
 #[when("I choose New Generic Appearance from the create-appearance menu")]
 #[given("a new generic appearance is open in the Appearance Editor")]
 fn create_generic(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry(EDITOR).is_some()
+        && world.window_text(EDITOR).contains("DefaultGeneric")
+    {
+        return;
+    }
     click_in(world, BROWSER, "Createappearance");
     world.click_text("New Generic Appearance");
     world.pump(Vec::new());
@@ -152,6 +157,9 @@ fn can_apply(world: &mut ApplicationWorld) {
 
 #[given("its color is RGB 0, 128, 192")]
 fn blue_draft(world: &mut ApplicationWorld) {
+    if world.window_text(EDITOR).contains("Color0,128,192") {
+        return;
+    }
     open_color(world);
     choose_blue(world);
     confirm_color(world);
@@ -229,7 +237,9 @@ fn document_appearance_caption<'a>(
 
 #[then("its type is Generic and its category is Uncategorized")]
 fn result_metadata(world: &mut ApplicationWorld) {
-    click_in(world, BROWSER, "Documentview");
+    let at = super::asset_browser_shared::document_view_run(world, BROWSER).center();
+    world.click(diagnostics::pointer_pixels(at));
+    world.pump(Vec::new());
     world.click_text("Thumbnail View");
     world.click_text("List View");
     world.escape();
@@ -416,6 +426,7 @@ fn document_appearance_information_survives_reopening_the_part() {
 mod ceramic;
 mod concrete;
 mod effects;
+mod fixture_setup;
 mod metal;
 mod preview;
 mod texture;

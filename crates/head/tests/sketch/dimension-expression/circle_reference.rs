@@ -4,6 +4,9 @@ use super::*;
 use oblikovati_api::wire::AddDimensionArgs;
 
 #[given("the earlier d1 dimension editor is open and d0 identifies the circle diameter parameter")]
+#[given(
+    "d0 identifies the circle diameter parameter and the user opens the line dimension d1 editor"
+)]
 fn circle_and_line(world: &mut ApplicationWorld) {
     world.start_empty_sketch();
     world.click_text("Circle");

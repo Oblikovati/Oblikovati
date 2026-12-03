@@ -9,10 +9,7 @@ use oblikovati_model::{
 };
 use std::error::Error;
 
-mod feature_suppression {
-    use super::*;
-    mod replay;
-}
+mod replay;
 
 fn parameters(value: f64, dimension: Dimension) -> ParameterCollection<u64> {
     let mut parameters = ParameterCollection::new(UnitsOfMeasure::default());

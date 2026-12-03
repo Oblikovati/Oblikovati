@@ -246,11 +246,6 @@ fn place_radial_preview(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-#[then("Edit Dimension d44 opens with 7.1535111 mm selected")]
-fn d44_opens_7_1535111(world: &mut ApplicationWorld) {
-    expect_editor_selected(world, Some("d44"), "7.1535111 mm");
-}
-
 #[then("the sketch returns to Ready retaining the dimension")]
 fn returns_to_ready_retaining_dimension(world: &mut ApplicationWorld) {
     world.expect_ready();

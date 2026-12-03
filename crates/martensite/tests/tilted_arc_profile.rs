@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Regression tests for issue #4212: two-arc, two-line closed profile on a tilted work plane
 //! (Cut positive/negative, Join, New Solid) and contextual join-pair refusal diagnostics.
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use martensite_tkbo::profile_extrusion::{
     DisplayTolerance, ProfileCurve, ProfileCurveId, ProfilePlane, ProfileVertex, ProfileVertexId,

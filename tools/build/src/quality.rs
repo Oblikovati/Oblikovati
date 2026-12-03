@@ -2,7 +2,7 @@
 
 use crate::{
     cargo_tree::{Metadata, inventory, requires_display},
-    dependencies, docs,
+    dependencies, docs, nextest,
     process::{BuildResult, Runner, execute},
     tree::{read_text, write_text},
 };
@@ -121,6 +121,7 @@ fn execute_tests(runner: &dyn Runner, workspace: &Path, command: &[&str]) -> Bui
 }
 
 // Gate evidence must use the same pinned scenario source as the ledger.
+#[cfg(test)]
 fn execute_gate_tests(runner: &dyn Runner, workspace: &Path, command: &[&str]) -> BuildResult<()> {
     stream_tests(
         runner,
@@ -142,7 +143,7 @@ fn stream_tests(
     runner.stream_env(workspace, args[0], &args[1..], environment)
 }
 
-fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
+pub(crate) fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
     execute_tests(
         runner,
         workspace,
@@ -179,6 +180,13 @@ fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
 
 fn workspace_tests(runner: &dyn Runner, workspace: &Metadata) -> BuildResult<()> {
     let root = &workspace.workspace_root;
+    if nextest::available(runner, root) {
+        nextest::run_workspace(runner, root)?;
+        if nextest::is_secondary_partition(nextest::configured_partition().as_deref()) {
+            return Ok(());
+        }
+        return doctests(runner, root);
+    }
     let serial = serial_packages(workspace)?;
     if serial.is_empty() {
         stream_command(
@@ -231,11 +239,7 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<(
     }
     let workspaces = inventory(root, runner)?;
     if task == "test" {
-        check_display(
-            &workspaces,
-            cfg!(target_os = "linux"),
-            std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
-        )?;
+        check_display_env(&workspaces)?;
     }
     for workspace in &workspaces {
         if task == "test" {
@@ -245,6 +249,14 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<(
         }
     }
     Ok(())
+}
+
+pub(crate) fn check_display_env(workspaces: &[Metadata]) -> BuildResult<()> {
+    check_display(
+        workspaces,
+        cfg!(target_os = "linux"),
+        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
+    )
 }
 
 fn check_display(workspaces: &[Metadata], linux: bool, present: bool) -> BuildResult<()> {
@@ -262,11 +274,7 @@ fn check_display(workspaces: &[Metadata], linux: bool, present: bool) -> BuildRe
 pub(crate) fn gate(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     dependencies::check_pins(root)?;
     let workspaces = inventory(root, runner)?;
-    check_display(
-        &workspaces,
-        cfg!(target_os = "linux"),
-        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
-    )?;
+    check_display_env(&workspaces)?;
     gate_tool_versions(root, runner)?;
     run_gate_checks(root, runner, &workspaces)?;
     println!(
@@ -318,14 +326,18 @@ fn run_workspace_checks(
     );
 }
 
-fn record_gate_failure(failures: &mut Vec<String>, stage: &str, result: BuildResult<()>) {
+pub(crate) fn record_gate_failure(
+    failures: &mut Vec<String>,
+    stage: &str,
+    result: BuildResult<()>,
+) {
     if let Err(error) = result {
         eprintln!("Gate stage {stage} failed:\n{error}");
         failures.push(stage.to_owned());
     }
 }
 
-fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+pub(crate) fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     let tool = std::env::current_exe()
         .map_err(|error| format!("ledger generator: expected current executable: {error}"))?;
     let executable = tool
@@ -364,7 +376,7 @@ fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     Ok(())
 }
 
-fn gate_tool_versions(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+pub(crate) fn gate_tool_versions(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     require_tool(runner, root, "rustc", &["--version"], "rustc 1.99.0 ")?;
     require_tool(runner, root, "kache", &["--version"], "kache 2.0.0")?;
     require_tool(
@@ -377,7 +389,7 @@ fn gate_tool_versions(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     Ok(())
 }
 
-fn gate_repository_checks(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+pub(crate) fn gate_repository_checks(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     execute(
         runner,
         root,
@@ -433,26 +445,11 @@ fn gate_workspace(
     workspace_command(runner, directory, "build")?;
     let report = root.join(format!("target/quality/coverage-{index}.json"));
     write_text(&report, "")?;
-    execute_gate_tests(
-        runner,
-        directory,
-        &[
-            "cargo",
-            "llvm-cov",
-            "--locked",
-            "--workspace",
-            "--all-targets",
-            "--all-features",
-            "--no-fail-fast",
-            "--json",
-            "--output-path",
-            &report.to_string_lossy(),
-        ],
-    )?;
+    nextest::run_gate_coverage(runner, directory, &report)?;
     check_coverage(&read_text(&report)?, workspace)
 }
 
-fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()> {
+pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()> {
     let report: CoverageReport =
         serde_json::from_str(json).map_err(|error| format!("coverage JSON: {error}"))?;
     let mut totals = BTreeMap::<String, (u64, u64)>::new();

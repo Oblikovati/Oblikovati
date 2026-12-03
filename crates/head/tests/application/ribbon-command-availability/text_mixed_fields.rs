@@ -11,11 +11,21 @@ use text_format_choices::choose_format;
 use text_linked_journey::{append_text_paragraph, capture_when_requested, complete_text_placement};
 
 const FILE_NAME: &str = "Part6.opd";
-const MIXED_PREVIEW: &str = "Part6.opd\n10.00";
 const BEFORE_COUNT: usize = 45;
 
 #[given("a fresh empty Format Text editor in Part6")]
+#[given("a fresh empty Format Text editor is open")]
 fn start_part6_text(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        let active = world.active_id();
+        if world.document_name(active) == "Part6" {
+            world.expect_dimensions_needed(BEFORE_COUNT);
+            activate_text(world);
+            open_editor(world, [975, 600]);
+            assert!(world.state().sketch_text.unwrap().content.is_empty());
+            return;
+        }
+    }
     let part = begin_part6_sketch_two(world);
     seed_text_before_mixed_fields(world);
     world.seed_dimensions_needed(BEFORE_COUNT);
@@ -36,6 +46,10 @@ fn start_part6_text(world: &mut ApplicationWorld) {
 pub(super) fn begin_part6_sketch_two(world: &mut ApplicationWorld) -> u64 {
     for _ in 0..6 {
         world.add_part();
+        let id = world.active_id();
+        if world.document_name(id) == "Part6" {
+            break;
+        }
     }
     let part = world.active_id();
     assert_eq!(world.document_name(part), "Part6");
@@ -51,6 +65,7 @@ fn show_standard_properties(world: &mut ApplicationWorld) {
 }
 
 #[then("Source shows the primary Part6 model and Precision is unavailable")]
+#[then("Source shows the primary current model and Precision is unavailable")]
 fn standard_source_is_part6(world: &mut ApplicationWorld) {
     assert_editor_source(world, "Part6");
     assert!(!world.run_is_enabled("Precision"));
@@ -93,6 +108,7 @@ fn show_user_parameters(world: &mut ApplicationWorld) {
 }
 
 #[then("Source is Part6 and no parameter is available in this fixture")]
+#[then("Source is the current model and no user parameter is available in this fixture")]
 fn user_source_has_no_parameters(world: &mut ApplicationWorld) {
     assert_editor_source(world, "Part6");
     assert!(!world.run_is_enabled("Field"));
@@ -117,6 +133,9 @@ fn filename_is_retained(world: &mut ApplicationWorld) {
 }
 
 #[given("the filename property remains in the fresh editor")]
+#[given(
+    "the user starts a fresh Text placement and inserts the current document filename property in its editor"
+)]
 fn start_mixed_field_editor(world: &mut ApplicationWorld) {
     start_part6_text(world);
     show_standard_properties(world);
@@ -164,6 +183,19 @@ fn append_model_field(world: &mut ApplicationWorld) {
     click_editor_button(world, "Insert");
 }
 
+fn active_document_filename(world: &mut ApplicationWorld) -> String {
+    let active = world.active_id();
+    world
+        .app()
+        .owner
+        .documents()
+        .path(active)
+        .ok()
+        .and_then(|path| path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| FILE_NAME.to_string())
+}
+
 #[then("the added model field displays 10.00")]
 fn model_field_is_two_decimals(world: &mut ApplicationWorld) {
     let editor = world.state().sketch_text_editor_fields.unwrap();
@@ -172,7 +204,8 @@ fn model_field_is_two_decimals(world: &mut ApplicationWorld) {
     assert_eq!(field.kind, SKETCH_TEXT_FIELD_MODEL_PARAMETER);
     assert_eq!(field.parameter, "d0");
     assert_eq!(field.precision.as_deref(), Some(&2));
-    expect_field_preview(world, MIXED_PREVIEW);
+    let expected = format!("{}\n10.00", active_document_filename(world));
+    expect_field_preview(world, &expected);
 }
 
 #[when("the user accepts Format Text and press Escape")]
@@ -184,14 +217,19 @@ fn commit_mixed_fields(world: &mut ApplicationWorld) {
 fn mixed_fields_remain(world: &mut ApplicationWorld) {
     world.expect_ready();
     let shown = reopened_scene_text(world);
-    assert_eq!(shown.len(), 5);
-    assert_eq!(shown[4], MIXED_PREVIEW);
+    let expected = format!("{}\n10.00", active_document_filename(world));
+    assert_eq!(shown.last().map(String::as_str), Some(expected.as_str()));
     capture_when_requested(world, "mixed-fields-at-ready");
 }
 
 #[then("the earlier linked Text still displays 10.000")]
 fn earlier_field_remains(world: &mut ApplicationWorld) {
-    assert_eq!(reopened_scene_text(world)[3], "10.000");
+    assert!(
+        reopened_scene_text(world)
+            .iter()
+            .any(|text| text == "10.000"),
+        "expected an earlier linked Text showing 10.000"
+    );
 }
 
 #[then("the status shows 47 dimensions needed")]

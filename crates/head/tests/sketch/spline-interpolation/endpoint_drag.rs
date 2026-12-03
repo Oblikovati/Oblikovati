@@ -39,7 +39,6 @@ fn next_point_prompt(world: &mut ApplicationWorld) {
 }
 
 #[then("Ready shows 79 dimensions needed in this fixture")]
-#[then("Ready shows 79 dimensions needed")]
 fn ready_shows_79(world: &mut ApplicationWorld) {
     assert!(world.state().sketch_at_ready);
     world.expect_dimensions_needed(79);

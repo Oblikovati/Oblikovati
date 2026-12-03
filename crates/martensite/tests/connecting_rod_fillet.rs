@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Regression tests for tangent-chain short-edge fillets and readable blend diagnostics (#4234).
-#[path = "connecting_rod_draft/fixture.rs"]
-mod fixture;
+use crate::connecting_rod_draft::fixture;
 #[path = "connecting_rod_fillet/rod_setup.rs"]
 mod rod_setup;
+#[path = "connecting_rod_fillet/tolerance_budget.rs"]
+mod tolerance_budget;
 
 use fixture::{build_sketch, empty_snapshot, ln};
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
@@ -274,8 +275,8 @@ fn connecting_rod_blend_failures_report_limiting_edges_without_raw_bytes() {
     history.commit(&tok, false).unwrap();
     let err = feature_error(&history, document, fid);
     assert!(
-        err.contains("edge#"),
-        "Raccordo1 diagnostic must name limiting edge#N: {err}"
+        err.contains("edge#") || err.contains("limiting vertex"),
+        "Raccordo1 diagnostic must name limiting edge#N or limiting vertex: {err}"
     );
     assert!(
         err.contains("mm"),

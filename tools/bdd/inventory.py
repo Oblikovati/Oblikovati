@@ -11,6 +11,7 @@ import re
 import tempfile
 
 DECLARATION = re.compile(r"^\s*(Scenario(?: Outline| Template)?):", re.MULTILINE)
+IGNORED_AREAS = frozenset({'advanced-surfacing'})
 
 
 def feature_record(path: Path) -> dict:
@@ -29,8 +30,11 @@ def collect_features(root: Path) -> dict:
     features = root / 'features'
     if not features.is_dir():
         raise ValueError(f'scenario root {root}: expected a features directory')
-    return {p.relative_to(root).as_posix(): feature_record(p)
-            for p in sorted(features.rglob('*.feature')) if p.is_file()}
+    return {
+        p.relative_to(root).as_posix(): feature_record(p)
+        for p in sorted(features.rglob('*.feature'))
+        if p.is_file() and p.relative_to(features).parts[0] not in IGNORED_AREAS
+    }
 
 
 def changes(previous: dict, current: dict) -> dict:

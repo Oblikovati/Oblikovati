@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-gui"
+autotests = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -31,3 +32,7 @@ rustix = { version = "=1.1.6", features = ["event"] }
 
 [build-dependencies]
 cc = "=1.7.0"
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"

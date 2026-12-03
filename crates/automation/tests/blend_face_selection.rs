@@ -12,8 +12,7 @@ use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use serde_json::json;
 use std::f64::consts::PI;
 
-#[path = "draft/harness.rs"]
-mod harness;
+use crate::draft_harness as harness;
 use harness::{
     SilentObserver, TestExtrudeAccess, TestFiles, TestGuids, add_extruded_block_40x20x30_mm,
     current_volume_and_normals, part_workspace_mm,

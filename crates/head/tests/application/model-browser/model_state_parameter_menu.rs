@@ -13,6 +13,10 @@ use oblikovati_api::{
     "The MCAD Software displays a four-member model-state table with angular parameter d1 included"
 )]
 fn angular_parameter_table(world: &mut ApplicationWorld) {
+    if super::model_state_fixture::has_named_states(world) {
+        let _ = grid_run(world, "d1");
+        return;
+    }
     three_state_prism(world);
     let client = Client::new(world.app().owner.document_host());
     client

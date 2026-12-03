@@ -13,8 +13,7 @@ use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use serde_json::json;
 
-#[path = "draft/harness.rs"]
-mod harness;
+use crate::draft_harness as harness;
 use harness::{
     SilentObserver, TestExtrudeAccess, TestFiles, TestGuids, current_volume_and_normals,
     part_workspace_mm,

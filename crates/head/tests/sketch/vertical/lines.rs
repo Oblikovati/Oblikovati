@@ -207,6 +207,17 @@ fn verify_lower_line_aligned(world: &mut ApplicationWorld) {
 fn vertical_selects_lower_aligned_line(world: &mut ApplicationWorld) {
     invoke_vertical(world);
     let lower = lower_line_id(world);
+    let p0 = line_fraction_pixel(world, lower, 0.0);
+    let p1 = line_fraction_pixel(world, lower, 1.0);
+    if ((p1[0] - p0[0]) as f64).hypot((p1[1] - p0[1]) as f64) < 80.0 {
+        let _ = world
+            .app()
+            .window
+            .native
+            .view
+            .navigate(oblikovati_viewport::ViewportNavigation::Fit { margin: 0.35 });
+        world.pump(Vec::new());
+    }
     let pixel = line_fraction_pixel(world, lower, 0.25);
     synthetic_click(world, pixel);
 }

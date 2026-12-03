@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
+use crate::compiler as workflow_compiler;
 use oblikovati_automation::dispatch::PollingDispatchWakeup;
 use oblikovati_head::HeadSketchWork;
 use oblikovati_head::{
@@ -184,12 +183,6 @@ fn direct_ui_host_access_remains_available_around_console_execution() {
     assert!(!desktop.console().is_active());
 }
 
-#[allow(dead_code)]
-#[path = "../../addin-host/tests/support/resources.rs"]
-mod resources;
-#[allow(dead_code)]
-#[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
-mod workflow_compiler;
 #[test]
 fn real_script_console_reads_the_native_catalog_and_model_owner() {
     let mut owner = desktop().into_document_owner();
