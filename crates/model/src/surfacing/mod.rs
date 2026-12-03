@@ -12,6 +12,7 @@ mod cv_edit_tests;
 mod cv_frame;
 pub mod keypoint_curves;
 pub mod pivot;
+pub mod primary_surfaces;
 pub mod symmetry;
 pub mod tool_contract;
 pub mod transform;

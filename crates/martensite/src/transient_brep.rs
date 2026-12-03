@@ -249,6 +249,13 @@ impl TransientBrepRegistry {
         })
     }
 
+    /// Return the underlying Martensite `Shape` for a transient body handle.
+    ///
+    /// Example: `let shape = registry.shape_for_handle(res.handle)?;`
+    pub fn shape_for_handle(&self, handle: i64) -> Result<&Shape, String> {
+        self.shape(handle)
+    }
+
     pub(crate) fn adopt_with_keys(
         &mut self,
         shape: Shape,

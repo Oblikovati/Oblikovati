@@ -33,6 +33,7 @@ mod planar_curve_boundary;
 mod planar_intersections;
 mod planar_pick;
 mod planar_spline;
+mod primary_surfaces_m49;
 mod prism;
 mod profile_regions;
 mod release_probe;
