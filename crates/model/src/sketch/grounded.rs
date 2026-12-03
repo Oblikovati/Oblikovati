@@ -82,15 +82,24 @@ pub(super) fn prepare_with_fixed_scalars(
     scalars: &[(super::variables::SketchVariable, f64)],
 ) -> Result<GroundedSketch, SketchError> {
     let (prepared, layout, constants) = prepare_coordinates(sketch, parameters, anchors, scalars)?;
-    let sources = prepared
-        .sources
+    let (origins, sources): (Vec<_>, Vec<_>) = prepared
+        .origins
         .into_iter()
-        .map(|source| GroundedResidual::new(source, &layout))
-        .collect();
+        .zip(prepared.sources)
+        .filter_map(|(origin, source)| {
+            let residual = GroundedResidual::new(source, &layout);
+            if matches!(origin, SketchRelationId::ArcCircularity(_))
+                && residual.variables.is_empty()
+            {
+                return None;
+            }
+            Some((origin, residual))
+        })
+        .unzip();
     Ok(GroundedSketch {
         values: layout.active_values(&prepared.values),
         constants: layout.active_constants(&constants),
-        origins: prepared.origins,
+        origins,
         parameter_dependencies: prepared.parameter_dependencies,
         sources,
         layout,
