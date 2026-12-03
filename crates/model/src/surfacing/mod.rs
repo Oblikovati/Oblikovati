@@ -4,6 +4,7 @@
 
 pub mod construction;
 pub mod pivot;
+pub mod primary_surfaces;
 pub mod tool_contract;
 
 pub use construction::{
