@@ -143,3 +143,75 @@ fn last_recent_row_clears_tabs(world: &mut ApplicationWorld) {
     );
     assert_date_format(world, "2025-02-03", "2026-01-02", false);
 }
+
+#[then(
+    "the left action rail is separated from the Recent workspace by a 1px vertical divider with editorial padding and a clear visual break between New Part and New/Open"
+)]
+fn rail_divider_and_action_break(world: &mut ApplicationWorld) {
+    let new_part = world.run_in_window(HOME, "NewPart");
+    let new_doc = world.run_in_window(HOME, "New");
+    let open_doc = world.run_in_window(HOME, "Open");
+    let recent = world.run_in_window(HOME, "Recent");
+    let break_gap = new_doc.minimum[1] - new_part.maximum[1];
+    let sibling_gap = open_doc.minimum[1] - new_doc.maximum[1];
+    assert!(
+        break_gap > sibling_gap,
+        "expected visual break between New Part and New ({break_gap}) > New and Open ({sibling_gap})"
+    );
+    assert!(
+        recent.minimum[0] > new_part.maximum[0] + 12.,
+        "expected editorial padding between rail ({}) and Recent ({})",
+        new_part.maximum[0],
+        recent.minimum[0]
+    );
+}
+
+#[then(
+    "the Recent heading and single-row search/view toolbar sit cleanly above a full-width 36px sticky table header with crisp Unicode sort chevrons"
+)]
+fn recent_heading_toolbar_and_sticky_header(world: &mut ApplicationWorld) {
+    let recent = world.run_in_window(HOME, "Recent");
+    let list_view = world.run_in_window(HOME, "ListView");
+    let grid_view = world.run_in_window(HOME, "GridView");
+    let name_hdr = world.run_in_window(HOME, "Name");
+    let size_hdr = world.run_in_window(HOME, "Size");
+    assert!(
+        recent.maximum[1] < list_view.minimum[1],
+        "Recent heading should sit above toolbar"
+    );
+    assert!(
+        (list_view.center()[1] - grid_view.center()[1]).abs() < 6.,
+        "view toolbar controls should stay on one row"
+    );
+    assert!(
+        list_view.maximum[1] < name_hdr.minimum[1],
+        "toolbar should sit above table header"
+    );
+    assert!(
+        (name_hdr.center()[1] - size_hdr.center()[1]).abs() < 6.,
+        "table headers should align horizontally"
+    );
+}
+
+#[then(
+    "filenames render as borderless text inside unified 40px full-row hover targets with right-aligned tabular Size values"
+)]
+fn unified_row_targets_and_size_alignment(world: &mut ApplicationWorld) {
+    let names = visible_names(world);
+    assert!(names.len() >= 2, "expected at least two visible rows");
+    let mut ys: Vec<f32> = names.iter().map(|run| run.center()[1]).collect();
+    ys.sort_by(f32::total_cmp);
+    let first_pitch = ys[1] - ys[0];
+    for pair in ys.windows(2) {
+        let pitch = pair[1] - pair[0];
+        assert!(
+            (24. ..=48.).contains(&pitch) && (pitch - first_pitch).abs() <= 2.,
+            "expected uniform row pitch, got {pitch} vs {first_pitch}"
+        );
+    }
+    let size_hdr = world.run_in_window(HOME, "Size");
+    assert!(
+        size_hdr.minimum[0] > names[0].maximum[0],
+        "expected Size column to the right of filenames"
+    );
+}

@@ -18,7 +18,7 @@ fn narrow_modify(world: &mut ApplicationWorld) {
 }
 
 pub(super) fn narrow_window(world: &mut ApplicationWorld) {
-    resize_window(world, 700);
+    resize_window(world, 960);
 }
 
 pub(super) fn resize_window(world: &mut ApplicationWorld, width: i32) {

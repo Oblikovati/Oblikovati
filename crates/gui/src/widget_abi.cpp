@@ -442,19 +442,19 @@ std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Open dockable windows");
         actions |= dock_panel_menu();
 
-        if (ImGui::TabItemButton("   ##dock-search", trailing)) actions |= 1u << 8;
-        const ImVec2 search_min = ImGui::GetItemRectMin(), search_max = ImGui::GetItemRectMax();
-        const ImVec2 search_center(ImFloor((search_min.x + search_max.x) * 0.5f),
-                                   ImFloor((search_min.y + search_max.y) * 0.5f));
-        const float lens = optical * 0.72f;
-        draw->AddCircle(ImVec2(search_center.x - lens * 0.25f, search_center.y - lens * 0.25f),
-                        lens, icon_color, 16, 1.4f);
-        draw->AddLine(ImVec2(search_center.x + lens * 0.45f, search_center.y + lens * 0.45f),
-                      ImVec2(search_center.x + optical, search_center.y + optical), icon_color, 1.5f);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Find in Model Browser");
-
         const ImGuiWindow* model = ImGui::FindWindowByName("Model");
         if (model && model->DockNode == node) {
+            if (ImGui::TabItemButton("   ##dock-search", trailing)) actions |= 1u << 8;
+            const ImVec2 search_min = ImGui::GetItemRectMin(), search_max = ImGui::GetItemRectMax();
+            const ImVec2 search_center(ImFloor((search_min.x + search_max.x) * 0.5f),
+                                       ImFloor((search_min.y + search_max.y) * 0.5f));
+            const float lens = optical * 0.72f;
+            draw->AddCircle(ImVec2(search_center.x - lens * 0.25f, search_center.y - lens * 0.25f),
+                            lens, icon_color, 16, 1.4f);
+            draw->AddLine(ImVec2(search_center.x + lens * 0.45f, search_center.y + lens * 0.45f),
+                          ImVec2(search_center.x + optical, search_center.y + optical), icon_color, 1.5f);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Find in Model Browser");
+
             const bool visible = selected_window == model;
             if (!visible) {
                 ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.0f);

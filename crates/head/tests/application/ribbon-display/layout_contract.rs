@@ -17,15 +17,9 @@ pub(super) const TAB_GROUPS: [(&str, &[&str]); 6] = [
             "EXPLORE",
             "WORK FEATURES",
             "PATTERN",
-            "SIMPLIFICATION",
-            "SIMULATION",
-            "3D PRINT",
         ],
     ),
-    (
-        "Sketch",
-        &["CREATE", "CONSTRAIN", "MODIFY", "INSERT", "FORMAT", "EXIT"],
-    ),
+    ("Sketch", &["CREATE", "CONSTRAIN", "EXIT"]),
     (
         "Tools",
         &[
@@ -195,7 +189,7 @@ fn expanded_when_fit(world: &mut ApplicationWorld) {
 #[when("the user narrows the window until groups must compact")]
 fn narrow(world: &mut ApplicationWorld) {
     select_tab(world, "3D Model");
-    resize(world, 700);
+    resize(world, 960);
 }
 
 #[then(

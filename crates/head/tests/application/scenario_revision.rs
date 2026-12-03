@@ -27,13 +27,36 @@ pub(super) fn inspect(feature_root: &Path) -> ScenarioRevision {
             dirty: None,
         };
     }
-    let commit = git_output(&root, &["rev-parse", "HEAD"]);
+    let Some(commit) = git_output_optional(&root, &["rev-parse", "HEAD"]) else {
+        return ScenarioRevision {
+            root,
+            commit: None,
+            dirty: None,
+        };
+    };
     let dirty = !git_output(&root, &["status", "--porcelain", "--untracked-files=all"]).is_empty();
     ScenarioRevision {
         root,
         commit: Some(commit),
         dirty: Some(dirty),
     }
+}
+fn git_output_optional(root: &Path, args: &[&str]) -> Option<String> {
+    let result = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .ok()?;
+    if !result.status.success() {
+        return None;
+    }
+    Some(
+        String::from_utf8(result.stdout)
+            .expect("Git output: expected UTF-8")
+            .trim()
+            .to_owned(),
+    )
 }
 fn git_output(root: &Path, args: &[&str]) -> String {
     let result = Command::new("git")

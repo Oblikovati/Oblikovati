@@ -47,16 +47,9 @@ fn expect_row_accent(world: &mut ApplicationWorld, label: &str, shown: bool) {
     assert_eq!(world.row_highlighted(label), shown, "{label} row accent");
 }
 /// A place on the YZ plane clear of the solid, the axes and the browser, as a pixel.
-fn plane_probe(world: &mut ApplicationWorld) -> [usize; 2] {
-    let plane = oblikovati_model::sketch::SketchPlane::yz();
-    let pixel = crate::HeadWindow::sketch_pixel(&world.app().window, plane, PLANE_PROBE).unwrap();
-    pixel.map(|value| value as usize)
-}
 /// The view's background is dark and even: the clear surface brightens it well past this.
 fn plane_shows(world: &mut ApplicationWorld) -> bool {
-    let at = plane_probe(world);
-    let pixel = world.pixel_at(at);
-    pixel[1] > PLANE_TINT && pixel[1] > pixel[0]
+    plane_shows_at(world, "YZ Plane")
 }
 /// A chosen row's accent against the same column well below the tree, which reads plain.
 pub(in super::super) fn row_accent(world: &mut ApplicationWorld, label: &str) -> bool {
@@ -73,7 +66,11 @@ pub(in super::super) fn plane_shows_at(world: &mut ApplicationWorld, row: &str) 
     let pixel = crate::HeadWindow::sketch_pixel(&world.app().window, plane, PLANE_PROBE).unwrap();
     let at = pixel.map(|value| value as usize);
     let color = world.pixel_at(at);
-    color[1] > PLANE_TINT && color[1] > color[0]
+    match row {
+        "XY Plane" => color[2] > PLANE_TINT && color[2] > color[0].saturating_add(18),
+        "XZ Plane" => color[1] > PLANE_TINT && color[1] > color[0].saturating_add(18),
+        _ => color[0] > PLANE_TINT && color[0] > color[1].saturating_add(18),
+    }
 }
 #[given("Auto-Resize is enabled for the YZ Plane in the captured session")]
 fn enable_plane_auto_resize(world: &mut ApplicationWorld) {

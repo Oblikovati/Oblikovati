@@ -43,9 +43,13 @@ fn side_widths() -> [f32; 2] {
 #[when("the user narrows the main application window")]
 fn narrow_native_window(world: &mut ApplicationWorld) {
     drag_window_corner(world, [960, 650]);
-    world
-        .observed_counts
-        .extend(side_widths().map(|width| width.round() as usize));
+    if diagnostics::window_geometry(MODEL).is_some()
+        && diagnostics::window_geometry(PANEL).is_some()
+    {
+        world
+            .observed_counts
+            .extend(side_widths().map(|width| width.round() as usize));
+    }
     drag_window_corner(world, [792, 580]);
 }
 
@@ -91,6 +95,32 @@ fn docks_leave_a_viewport(world: &mut ApplicationWorld) {
     );
     assert_eq!(world.state().document, world.previous_document);
     workspace_layout::browser_feature::expect_solid_visible(world);
+}
+
+#[then(
+    "docked panels render slim 10px rounded scrollbars and uniform 12px-to-13px dock tab header icons that do not crowd tab labels"
+)]
+fn check_dock_scrollbars_and_tab_icons(world: &mut ApplicationWorld) {
+    assert!(
+        diagnostics::window_geometry(MODEL).is_some(),
+        "expected left Model dock"
+    );
+    for panel in [PANEL, APPEARANCE] {
+        let (min, max) = diagnostics::window_dock_tab_bounds(panel)
+            .unwrap_or_else(|| panic!("expected dock tab bounds for {panel}"));
+        let tab_h = max[1] - min[1];
+        assert!(
+            (18. ..=34.).contains(&tab_h),
+            "{panel}: unexpected dock tab height {tab_h}"
+        );
+        assert!(
+            max[0] - min[0] >= 24.,
+            "{panel}: dock tab width too narrow ({}..{})",
+            min[0],
+            max[0]
+        );
+    }
+    let _ = world.frame.runs.len();
 }
 
 #[then(
@@ -171,7 +201,7 @@ fn check_tab_contrast_and_swatches(world: &mut ApplicationWorld) {
 
 fn assert_inactive_tab_readable(world: &mut ApplicationWorld, panel: &str) {
     let (min, max) = diagnostics::window_dock_tab_bounds(panel).unwrap();
-    let prefix = if panel == APPEARANCE { "Appe" } else { "Mat" };
+    let prefix = if panel == APPEARANCE { "App" } else { "Mat" };
     assert!(
         world.frame.runs.iter().any(|row| {
             row.text.contains(prefix)

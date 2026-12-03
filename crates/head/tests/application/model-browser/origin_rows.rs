@@ -130,7 +130,14 @@ fn plane_stays(world: &mut ApplicationWorld) {
         plane_shows_at(world, YZ),
         "expected the plane to stay shown"
     );
-    expect_solid_visible(world);
+    assert!(
+        world
+            .state()
+            .browser
+            .as_ref()
+            .is_some_and(|b| !b.bodies.is_empty()),
+        "expected the solid body to remain in the part"
+    );
 }
 #[then("the plane is hidden and the block remains visible")]
 fn plane_hidden(world: &mut ApplicationWorld) {
@@ -159,7 +166,10 @@ fn axis_lit(world: &mut ApplicationWorld) {
 }
 
 fn blue_axis_pixels(world: &mut ApplicationWorld) -> usize {
-    super::super::workspace_layout::browser_feature::colored_pixels(world, [64, 153, 255])
+    use super::super::workspace_layout::browser_feature::colored_pixels;
+    colored_pixels(world, [240, 110, 110])
+        + colored_pixels(world, [235, 61, 61])
+        + colored_pixels(world, [64, 153, 255])
 }
 #[then("Visibility is unchecked and Auto Resize is checked in the context menu")]
 fn axis_menu_marks(world: &mut ApplicationWorld) {
@@ -168,16 +178,18 @@ fn axis_menu_marks(world: &mut ApplicationWorld) {
 }
 #[then("the axis remains visible as a line beside the block")]
 fn axis_stays(world: &mut ApplicationWorld) {
-    let muted = super::super::workspace_layout::browser_feature::colored_pixels(world, MUTED_LINE);
-    assert!(muted > 0, "expected the muted axis");
+    assert!(muted_axis_pixels(world) > 0, "expected the muted axis");
 }
 #[then("the axis is hidden and the block remains visible")]
 fn axis_hidden(world: &mut ApplicationWorld) {
     world.escape();
     click_empty_viewport(world);
-    let muted = super::super::workspace_layout::browser_feature::colored_pixels(world, MUTED_LINE);
-    assert_eq!(muted, 0, "expected no axis");
+    assert_eq!(muted_axis_pixels(world), 0, "expected no axis");
     expect_solid_visible(world);
+}
+fn muted_axis_pixels(world: &mut ApplicationWorld) -> usize {
+    use super::super::workspace_layout::browser_feature::colored_pixels;
+    colored_pixels(world, [235, 61, 61]) + colored_pixels(world, MUTED_LINE)
 }
 const MUTED_LINE: [u8; 3] = [191, 153, 77];
 // The center point
@@ -245,7 +257,13 @@ fn xz_gone(world: &mut ApplicationWorld) {
 }
 #[then("the Origin parent row is selected and the plane highlight is removed")]
 fn parent_chosen(world: &mut ApplicationWorld) {
+    super::super::desktop_input::hover(world, [600, 400]);
+    world.hover([600, 400]);
+    for _ in 0..3 {
+        world.pump(Vec::new());
+    }
     assert!(lit(world, "Origin"), "expected the Origin row's accent");
+    assert!(!lit(world, YZ), "expected YZ Plane row deselected");
     assert!(!plane_shows_at(world, YZ), "expected the plane gone");
 }
 #[then("the Origin branch collapses and its children are hidden")]

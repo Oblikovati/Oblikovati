@@ -267,6 +267,7 @@ pub(crate) fn follow_keys(
     let step = moved(cursor, key);
     view.selected_origin_row = step.cursor.row;
     view.focused_origin_row = step.cursor.row;
+    view.hovered_origin_row = None;
     view.origin_folder_chosen = step.cursor.folder;
     view.set_origin_open(step.set_open);
     if step.cursor.row != cursor.row {

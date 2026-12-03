@@ -298,13 +298,36 @@ fn select_material(world: &mut ApplicationWorld) {
 }
 
 pub(super) fn select_tab(world: &mut ApplicationWorld, panel: &str) {
+    if diagnostics::window_dock_tab_visible(panel) == Some(true) {
+        return;
+    }
     let (min, max) = diagnostics::window_dock_tab_bounds(panel).unwrap();
-    world.click(diagnostics::pointer_pixels([
-        (min[0] + max[0]) * 0.5,
-        (min[1] + max[1]) * 0.5,
-    ]));
+    let x = (min[0] + 5.).min((min[0] + max[0]) * 0.5);
+    let y = (min[1] + max[1]) * 0.5;
+    let point = diagnostics::pointer_pixels([x, y]);
+    world.click(point);
     world.pump(Vec::new());
-    assert_eq!(diagnostics::window_dock_tab_visible(panel), Some(true));
+    world.pump(Vec::new());
+    if diagnostics::window_dock_tab_visible(panel) != Some(true) {
+        // When the dock is very narrow, use the tab-bar list dropdown beside the first tab.
+        let dropdown = diagnostics::pointer_pixels([min[0] - 10., y]);
+        world.click(dropdown);
+        world.pump(Vec::new());
+        if world.shows(panel) {
+            world.click_text(panel);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+        } else {
+            world.escape();
+            world.pump(Vec::new());
+        }
+    }
+    assert_eq!(
+        diagnostics::window_dock_tab_visible(panel),
+        Some(true),
+        "select_tab({panel}) failed: bounds=({min:?}, {max:?}) click={point:?} extent={:?}",
+        world.extent()
+    );
 }
 
 #[then("Appearance Browser contents become visible in the dock region")]

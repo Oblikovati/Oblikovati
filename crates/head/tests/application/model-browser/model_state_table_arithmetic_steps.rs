@@ -137,6 +137,17 @@ fn native_parameter_panel_distinguishes_nominal_and_toleranced_model_value() {
 
 #[given("The MCAD Software has a Primary model state with d0 set to 1 in")]
 fn primary_parameter_fixture(world: &mut ApplicationWorld) {
+    if super::model_state_fixture::has_named_states(world) {
+        Client::new(world.app().owner.document_host())
+            .documents()
+            .set_units(&SetDocumentUnitsArgs {
+                length_unit: Some(Box::new("in".into())),
+                ..Default::default()
+            })
+            .unwrap();
+        world.pump(Vec::new());
+        return;
+    }
     three_state_prism(world);
     Client::new(world.app().owner.document_host())
         .documents()
