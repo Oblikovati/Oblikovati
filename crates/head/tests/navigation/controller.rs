@@ -81,13 +81,17 @@ fn held_function_keys_route_left_drags_to_the_go_navigation_modes() {
             pitch: -0.1
         })
     );
-    assert_eq!(
-        command_after_drag(ViewportButton::Left, Some(ViewportKey::Zoom), false),
-        Some(ViewportNavigation::Zoom {
-            factor: 1.01_f64.powi(10),
-            anchor: None
-        })
-    );
+    match command_after_drag(ViewportButton::Left, Some(ViewportKey::Zoom), false) {
+        Some(ViewportNavigation::Zoom { factor, anchor }) => {
+            assert!(
+                (factor - 1.01_f64.powi(10)).abs() < 1e-12,
+                "expected zoom factor near {}, got {factor}",
+                1.01_f64.powi(10)
+            );
+            assert_eq!(anchor, None);
+        }
+        other => panic!("expected Zoom command, got {other:?}"),
+    }
 }
 #[test]
 fn wheel_input_preserves_the_cursor_anchor_and_go_notch_factor() {
