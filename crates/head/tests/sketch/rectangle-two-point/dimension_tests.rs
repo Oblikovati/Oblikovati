@@ -8,15 +8,15 @@ fn native_dimension_editor_retains_arithmetic_through_undo_and_redo() {
     world.type_text("2*6");
     world.key(ViewportPhysicalKey::Enter, false);
     world.pump(Vec::new());
-    world.expect_annotation("12");
-    world.open_dimension_label("12");
+    world.expect_annotation("fx:12");
+    world.open_dimension_label("fx:12");
     assert!(world.window_text("Edit Dimension").contains("2mm*6ul"));
     world.escape();
     world.undo();
     world.expect_annotation("10");
     world.redo();
-    world.expect_annotation("12");
-    world.open_dimension_label("12");
+    world.expect_annotation("fx:12");
+    world.open_dimension_label("fx:12");
     assert!(world.window_text("Edit Dimension").contains("2mm*6ul"));
     world.close();
 }
@@ -48,6 +48,6 @@ fn native_dimension_editor_keeps_rejected_input_for_correction() {
     assert!(valid[1] > 100 && valid[2] > 100, "{valid:?}");
     world.key(ViewportPhysicalKey::Enter, false);
     world.pump(Vec::new());
-    world.expect_annotation("12");
+    world.expect_annotation("fx:12");
     world.close();
 }

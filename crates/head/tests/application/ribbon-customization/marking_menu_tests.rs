@@ -38,7 +38,7 @@ fn marking_menu_horizontal_constrains_a_drawn_line() {
         .expect("expected Horizontal in sketch marking menu")
         .center();
     world.click(diagnostics::pointer_pixels(entry));
-    world.sketch_click([730, 360]);
+    world.sketch_click([675, 330]);
     assert_eq!(world.edited_geometry().constraints().len(), before + 1);
     world.close();
 }
@@ -257,7 +257,7 @@ fn sketch_context_delete_requires_selection_and_undo_restores_the_line() {
         .model()
         .selection()
         .unwrap();
-    world.right_click([620, 300]);
+    world.right_click([730, 360]);
     world.pump(Vec::new());
     assert_eq!(
         Client::new(world.app().owner.document_host())

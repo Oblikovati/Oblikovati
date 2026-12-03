@@ -147,3 +147,20 @@ fn text_only_scale_changes_invalidate_layout_without_recomposing_icons() {
     assert_eq!(cache.resources, previous);
     assert!(!cache.prepare(&request(2., 1., 1.), &font()).unwrap());
 }
+
+#[test]
+fn separate_caches_share_rasterized_icon_atlases() {
+    let mut first = GuiIconCache::new(font()).unwrap();
+    let mut second = GuiIconCache::new(font()).unwrap();
+    let frame = request(1., 1., 1.);
+    assert!(first.prepare(&frame, &font()).unwrap());
+    assert!(second.prepare(&frame, &font()).unwrap());
+    let key = first
+        .presentation
+        .key(IconGlyph::Rectangle, IconSize::Large);
+    assert!(Arc::ptr_eq(
+        &first.resources.source(key).unwrap().pixels().rgba,
+        &second.resources.source(key).unwrap().pixels().rgba
+    ));
+    assert_eq!(second.masks.len(), legacy_mask_count());
+}
