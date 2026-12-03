@@ -234,10 +234,11 @@ pub(in crate::owner) fn ordered_context_curves(
             (d <= reach).then_some((d, witness))
         })
         .collect();
-    candidates.sort_by(|a, b| {
-        let da = if a.0 <= 1.5 { 0.0 } else { a.0 };
-        let db = if b.0 <= 1.5 { 0.0 } else { b.0 };
-        da.total_cmp(&db).then(b.1.entity.cmp(&a.1.entity))
+    candidates.sort_by(|a, b| match (a.0 <= 1.5, b.0 <= 1.5) {
+        (true, true) => b.1.entity.cmp(&a.1.entity),
+        (true, false) => std::cmp::Ordering::Less,
+        (false, true) => std::cmp::Ordering::Greater,
+        (false, false) => a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)),
     });
     candidates
         .into_iter()
