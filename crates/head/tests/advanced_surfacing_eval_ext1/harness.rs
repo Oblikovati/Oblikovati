@@ -129,13 +129,16 @@ pub(super) fn open_disposable_fixture(
     let mut meshes = Vec::new();
     if rel_fixture_path.ends_with("patch-and-scan.opd") {
         let obj_path = root.join("fixtures/cad/advanced-surfacing/patch-and-scan-scan.obj");
-        if obj_path.is_file() {
-            let obj_text = std::fs::read_to_string(&obj_path)
-                .unwrap_or_else(|e| panic!("failed to read {}: {e}", obj_path.display()));
-            let mesh = TriangleMesh::from_obj_str(&obj_text)
-                .expect("valid OBJ scan mesh for patch-and-scan");
-            meshes.push(mesh);
-        }
+        assert!(
+            obj_path.is_file(),
+            "required scan mesh fixture missing: {}",
+            obj_path.display()
+        );
+        let obj_text = std::fs::read_to_string(&obj_path)
+            .unwrap_or_else(|e| panic!("failed to read {}: {e}", obj_path.display()));
+        let mesh = TriangleMesh::from_obj_str(&obj_text)
+            .expect("valid OBJ scan mesh for patch-and-scan");
+        meshes.push(mesh);
     }
 
     assert!(

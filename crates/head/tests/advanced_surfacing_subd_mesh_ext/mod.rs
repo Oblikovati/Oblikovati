@@ -15,7 +15,7 @@ mod steps_subd_ops_c;
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{
     SilentFactory, SilentObserver, SubdMeshExtDesktopOwner, TestExtrudeAccess, TestFiles,
-    TestGuids, TestHost, bdd_root, create_doc, default_policy, ensure_owner_part,
+    TestGuids, TestHost, create_doc, default_policy, ensure_owner_part,
     new_desktop_owner,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
@@ -31,7 +31,6 @@ use oblikovati_model::surfacing::{
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
 use options::ToolOptionSpec;
-use std::path::PathBuf;
 
 #[derive(cucumber::World)]
 struct SubdMeshExtWorld {
@@ -268,16 +267,12 @@ const ALL_SUBD_MESH_EXT_FEATURES: &[(&str, usize)] = &[
 ];
 
 fn run_feature(rel_feature: &str, expected_scenarios: usize) -> (usize, usize) {
-    let Some(root) = bdd_root() else {
+    let rel_path = format!("features/advanced-surfacing/{rel_feature}");
+    let Some(feature_path) = crate::advanced_surfacing_bdd_root::resolve_bdd_feature(&rel_path)
+    else {
         eprintln!("skipping {rel_feature}: set OBK_BDD_ROOT to MCAD-Scenarios checkout");
         return (0, 0);
     };
-    let feature_path: PathBuf = root.join("features/advanced-surfacing").join(rel_feature);
-    assert!(
-        feature_path.is_file(),
-        "feature file missing: {}",
-        feature_path.display()
-    );
     let name = rel_feature.to_string();
     std::thread::Builder::new()
         .name(format!("bdd-{name}"))
@@ -308,7 +303,7 @@ fn run_feature(rel_feature: &str, expected_scenarios: usize) -> (usize, usize) {
 
 #[test]
 fn subd_mesh_ext_all_45_features_bdd() {
-    if bdd_root().is_none() {
+    if crate::advanced_surfacing_bdd_root::resolve_bdd_root().is_none() {
         eprintln!("skipping subd_mesh_ext_all_45_features_bdd: OBK_BDD_ROOT not set");
         return;
     }

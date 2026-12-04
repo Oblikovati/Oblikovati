@@ -29,7 +29,7 @@ use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use serde::{Serialize, de::DeserializeOwned};
 use std::f64::consts::TAU;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Default)]
 pub(super) struct SilentObserver;
@@ -182,20 +182,6 @@ pub(super) fn create_doc(host: &TestHost<'_>, doc_type: &str, name: &str) -> u64
     )
     .expect("create document");
     created.id
-}
-
-pub(super) fn bdd_root() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let path = PathBuf::from(root);
-        assert!(
-            path.is_dir(),
-            "OBK_BDD_ROOT is set, but {} is not a directory",
-            path.display()
-        );
-        return Some(path);
-    }
-    let fallback = PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios");
-    fallback.is_dir().then_some(fallback)
 }
 
 pub(super) fn extract_fixture_geometry(

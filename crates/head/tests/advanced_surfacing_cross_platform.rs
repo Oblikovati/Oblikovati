@@ -55,43 +55,12 @@ fn automation_advanced_surfaces_ribbon_matches_gui_ribbon_panels_and_items() {
 
 #[test]
 fn pick_mode_option_windows_never_leak_demo_geometry_fields() {
-    const ALL_TOOLS: [GuiSurfacingToolKind; 34] = [
-        GuiSurfacingToolKind::Skin,
-        GuiSurfacingToolKind::Rail,
-        GuiSurfacingToolKind::Square,
-        GuiSurfacingToolKind::SurfaceRevolve,
-        GuiSurfacingToolKind::SurfacePrimitive,
-        GuiSurfacingToolKind::SurfaceFillet,
-        GuiSurfacingToolKind::TrimSurface,
-        GuiSurfacingToolKind::UntrimSurface,
-        GuiSurfacingToolKind::ExtendSurface,
-        GuiSurfacingToolKind::AlignSurface,
-        GuiSurfacingToolKind::RebuildSurface,
-        GuiSurfacingToolKind::FairSurface,
-        GuiSurfacingToolKind::SubdSurface,
-        GuiSurfacingToolKind::CvCurve,
-        GuiSurfacingToolKind::EditPointCurve,
-        GuiSurfacingToolKind::BlendCurve,
-        GuiSurfacingToolKind::KeypointCurve,
-        GuiSurfacingToolKind::CurveFillet,
-        GuiSurfacingToolKind::ReverseCurve,
-        GuiSurfacingToolKind::RebuildCurve,
-        GuiSurfacingToolKind::FairCurve,
-        GuiSurfacingToolKind::PlanarizeCurve,
-        GuiSurfacingToolKind::ProjectCos,
-        GuiSurfacingToolKind::OffsetCurve,
-        GuiSurfacingToolKind::LatticeFfd,
-        GuiSurfacingToolKind::BendDeform,
-        GuiSurfacingToolKind::TwistDeform,
-        GuiSurfacingToolKind::TaperDeform,
-        GuiSurfacingToolKind::StretchDeform,
-        GuiSurfacingToolKind::MeshSmooth,
-        GuiSurfacingToolKind::MeshReduce,
-        GuiSurfacingToolKind::MeshHoleFill,
-        GuiSurfacingToolKind::MeshOffset,
-        GuiSurfacingToolKind::FitNurbsFromMesh,
-    ];
-    for kind in ALL_TOOLS {
+    assert_eq!(
+        GuiSurfacingToolKind::ALL.len(),
+        35,
+        "expected all 35 GuiSurfacingToolKind variants"
+    );
+    for kind in GuiSurfacingToolKind::ALL {
         if !tool_requires_picks(kind) {
             continue;
         }
@@ -105,9 +74,11 @@ fn pick_mode_option_windows_never_leak_demo_geometry_fields() {
     }
 }
 
+type SpecFieldCheck = (&'static str, GuiSurfacingToolKind, &'static [(&'static str, &'static str)]);
+
 #[test]
 fn functional_md_spec_fields_match_gui_option_schema_cross_platform() {
-    const CHECKS: [(&str, GuiSurfacingToolKind, &[(&str, &str)]); 6] = [
+    const CHECKS: [SpecFieldCheck; 6] = [
         (
             "skin-surface",
             GuiSurfacingToolKind::Skin,

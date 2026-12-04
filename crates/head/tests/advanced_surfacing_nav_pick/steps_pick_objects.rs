@@ -157,8 +157,8 @@ fn when_pick_all_objects(world: &mut NavPickWorld) {
             .studio
             .layers
             .layer_by_name(&obj.layer)
-            .map(|l| l.allows_picking())
-            .unwrap_or(true);
+            .expect("layer must exist")
+            .allows_picking();
         if obj.visible && layer_visible {
             world.picked_objects.insert(obj.id.clone());
         }

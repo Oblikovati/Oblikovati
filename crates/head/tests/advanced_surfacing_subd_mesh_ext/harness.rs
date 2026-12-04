@@ -28,7 +28,7 @@ use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Default)]
 pub(super) struct SilentObserver;
@@ -201,20 +201,6 @@ pub(super) fn assert_healthy(host: &TestHost<'_>) {
         wire_call(host, METHOD_ANALYSIS_MODEL_HEALTH, &ModelHealthArgs {}).unwrap();
     assert_eq!(health.overall, "ok", "unhealthy: {:?}", health.unhealthy);
     assert_eq!(health.sick_count, 0);
-}
-
-pub(super) fn bdd_root() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let path = PathBuf::from(root);
-        assert!(
-            path.is_dir(),
-            "OBK_BDD_ROOT is set, but {} is not a directory",
-            path.display()
-        );
-        return Some(path);
-    }
-    let fallback = PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios");
-    fallback.is_dir().then_some(fallback)
 }
 
 pub(super) fn make_grid_mesh(

@@ -3,7 +3,6 @@
 #[allow(dead_code)]
 #[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
 mod compiler;
-#[cfg(target_os = "linux")]
 #[allow(dead_code)]
 #[path = "owner/files.rs"]
 mod files;
@@ -40,7 +39,6 @@ mod advanced_surfacing_menu_ws2;
 mod advanced_surfacing_nav_pick;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
-#[cfg(target_os = "linux")]
 mod advanced_surfacing_parity_gate;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_primary;
