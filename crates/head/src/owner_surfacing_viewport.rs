@@ -275,6 +275,76 @@ pub(super) fn push_ribbon_segment(
     });
 }
 
+const SYMMETRY_PLANE_COLOR: [f32; 4] = [0.15, 0.78, 0.92, 1.0];
+const PIVOT_AXIS_COLORS: [[f32; 4]; 3] = [
+    [0.95, 0.25, 0.22, 1.0],
+    [0.22, 0.88, 0.32, 1.0],
+    [0.24, 0.52, 0.96, 1.0],
+];
+
+fn append_symmetry_plane_overlay(
+    out: &mut Vec<ViewportTriangle>,
+    plane: &oblikovati_model::surfacing::SymmetryPlane,
+) {
+    let n = plane.normal;
+    let ref_axis = if n[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let u_raw = [
+        n[1] * ref_axis[2] - n[2] * ref_axis[1],
+        n[2] * ref_axis[0] - n[0] * ref_axis[2],
+        n[0] * ref_axis[1] - n[1] * ref_axis[0],
+    ];
+    let u_len = (u_raw[0] * u_raw[0] + u_raw[1] * u_raw[1] + u_raw[2] * u_raw[2]).sqrt();
+    if !u_len.is_finite() || u_len <= 1e-12 {
+        return;
+    }
+    let u = [u_raw[0] / u_len, u_raw[1] / u_len, u_raw[2] / u_len];
+    let v = [
+        n[1] * u[2] - n[2] * u[1],
+        n[2] * u[0] - n[0] * u[2],
+        n[0] * u[1] - n[1] * u[0],
+    ];
+    let ext = 5.0;
+    let o = plane.origin;
+    let corner = |su: f64, sv: f64| {
+        [
+            o[0] + u[0] * su + v[0] * sv,
+            o[1] + u[1] * su + v[1] * sv,
+            o[2] + u[2] * su + v[2] * sv,
+        ]
+    };
+    let c0 = corner(-ext, -ext);
+    let c1 = corner(ext, -ext);
+    let c2 = corner(ext, ext);
+    let c3 = corner(-ext, ext);
+    let w = 0.06;
+    push_ribbon_segment(out, c0, c1, w, SYMMETRY_PLANE_COLOR);
+    push_ribbon_segment(out, c1, c2, w, SYMMETRY_PLANE_COLOR);
+    push_ribbon_segment(out, c2, c3, w, SYMMETRY_PLANE_COLOR);
+    push_ribbon_segment(out, c3, c0, w, SYMMETRY_PLANE_COLOR);
+    push_ribbon_segment(out, corner(-ext, 0.0), corner(ext, 0.0), w * 0.7, SYMMETRY_PLANE_COLOR);
+    push_ribbon_segment(out, corner(0.0, -ext), corner(0.0, ext), w * 0.7, SYMMETRY_PLANE_COLOR);
+}
+
+fn append_pivot_marker_overlay(
+    out: &mut Vec<ViewportTriangle>,
+    pivot: oblikovati_model::surfacing::ObjectPivot,
+) {
+    let o = pivot.origin;
+    let len = 1.8;
+    let w = 0.07;
+    for (axis, color) in [pivot.x_axis, pivot.y_axis, pivot.z_axis]
+        .into_iter()
+        .zip(PIVOT_AXIS_COLORS)
+    {
+        let end = [o[0] + axis[0] * len, o[1] + axis[1] * len, o[2] + axis[2] * len];
+        push_ribbon_segment(out, o, end, w, color);
+    }
+}
+
 impl_desktop_owner! {
     /// Append green isoparm wireframes, CV markers, hull lines, committed 3D curves, and active
     /// interactive curve previews for surfacing features.
@@ -312,6 +382,17 @@ impl_desktop_owner! {
         if let Some(active) = self.surfacing_studio.active_session.as_ref() {
             curve_viewport::append_active_curve_preview(&mut scene.triangles, active);
         }
+        if self.surfacing_studio.symmetry.enabled
+            && !self.surfacing_studio.symmetry.display_suspended
+        {
+            append_symmetry_plane_overlay(
+                &mut scene.triangles,
+                &self.surfacing_studio.symmetry.plane,
+            );
+        }
+        if self.surfacing_studio.show_pivot_marker {
+            append_pivot_marker_overlay(&mut scene.triangles, self.surfacing_studio.pivot);
+        }
     }
 
     /// Summarize the active (most recently committed) surfacing feature for the Control Panel.
@@ -344,6 +425,12 @@ impl_desktop_owner! {
             .compute_active_part_bounds_center(document)
             .unwrap_or([0.0; 3]);
         self.surfacing_studio.pivot = oblikovati_model::surfacing::ObjectPivot::at(center);
+        self.surfacing_studio.show_pivot_marker = true;
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(format!(
+            "Pivot centered at ({:.2}, {:.2}, {:.2}).",
+            center[0], center[1], center[2]
+        ));
         Ok(true)
     }
 

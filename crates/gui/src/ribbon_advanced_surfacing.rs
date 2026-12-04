@@ -14,7 +14,7 @@ use entries::{
     blend_fillet_panel_entries, construction_panel_entries, curve_edit_panel_entries,
     curve_panel_entries, deform_panel_entries, evaluate_panel_entries, mesh_panel_entries,
     shell_panel_entries, subdivision_panel_entries, surface_edit_panel_entries,
-    surface_panel_entries, symmetry_panel_entries,
+    surface_panel_entries, symmetry_panel_entries, transform_panel_entries,
 };
 use imgui::Ui;
 
@@ -115,6 +115,72 @@ pub(crate) fn all_panels() -> Vec<RibbonPanel> {
     SurfacingRibbonPanel::ALL
         .into_iter()
         .map(RibbonPanel::AdvancedSurfacing)
+        .collect()
+}
+
+/// Return the ordered `(panel_label, item_labels)` inventory of the live GUI `Advanced Surfaces`
+/// ribbon tab for Automation-vs-GUI parity verification (M49 Sections 5q/5r).
+pub fn advanced_surfacing_ribbon_panels() -> Vec<(&'static str, Vec<&'static str>)> {
+    SurfacingRibbonPanel::ALL
+        .into_iter()
+        .map(|panel| {
+            let items: Vec<&'static str> = match panel {
+                SurfacingRibbonPanel::Select => GuiSurfacePickFilter::ALL
+                    .into_iter()
+                    .map(GuiSurfacePickFilter::label)
+                    .collect(),
+                SurfacingRibbonPanel::Curve => {
+                    curve_panel_entries().into_iter().map(|(l, _, _)| l).collect()
+                }
+                SurfacingRibbonPanel::CurveEdit => curve_edit_panel_entries()
+                    .into_iter()
+                    .map(|(l, _, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Surface => surface_panel_entries()
+                    .into_iter()
+                    .map(|(l, _, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::BlendFillet => blend_fillet_panel_entries()
+                    .into_iter()
+                    .map(|(l, _, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::SurfaceEdit => surface_edit_panel_entries()
+                    .into_iter()
+                    .map(|(l, _, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Shell => {
+                    shell_panel_entries().into_iter().map(|(l, _)| l).collect()
+                }
+                SurfacingRibbonPanel::Transform => transform_panel_entries()
+                    .into_iter()
+                    .map(|(l, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Deform => deform_panel_entries()
+                    .into_iter()
+                    .map(|(l, _, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Symmetry => symmetry_panel_entries()
+                    .into_iter()
+                    .map(|(l, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Subdivision => subdivision_panel_entries()
+                    .into_iter()
+                    .map(|(l, _, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Mesh => {
+                    mesh_panel_entries().into_iter().map(|(l, _, _)| l).collect()
+                }
+                SurfacingRibbonPanel::Construction => construction_panel_entries()
+                    .into_iter()
+                    .map(|(l, _)| l)
+                    .collect(),
+                SurfacingRibbonPanel::Evaluate => evaluate_panel_entries()
+                    .into_iter()
+                    .map(|(l, _)| l)
+                    .collect(),
+            };
+            (panel.label(), items)
+        })
         .collect()
 }
 
@@ -286,10 +352,22 @@ fn draw_transform_panel(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
-    let action = GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CenterPivot);
-    icons.command_button(ui, "Center Pivot", action, state, size, actions);
+    for (index, (label, action)) in transform_panel_entries().into_iter().enumerate() {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        let active = matches!(
+            &action,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleLocalAxes)
+        ) && state.advanced_surfacing.local_axes_active;
+        let lit = active.then(|| {
+            ui.push_style_color(
+                imgui::StyleColor::Button,
+                ui.style_color(imgui::StyleColor::ButtonActive),
+            )
+        });
+        icons.command_button(ui, label, action, state, size, actions);
+        drop(lit);
+    }
 }
 
 fn draw_symmetry_panel(

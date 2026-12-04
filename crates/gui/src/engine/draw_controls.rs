@@ -65,7 +65,6 @@ impl GuiFrameEngine {
             },
             &mut selected,
         );
-        self.ribbon.draw_aux_docks(ui, request, &mut selected);
         let visibility = self.workspace.tool_visibility;
         self.material_browser.set_open(visibility.material);
         self.appearance_browser.set_open(visibility.appearance);
@@ -165,6 +164,7 @@ impl GuiFrameEngine {
             .draw(ui, &request.commands, &mut selected);
         self.history_browser
             .draw(ui, &request.commands, &mut selected);
+        self.ribbon.draw_aux_docks(ui, request, band_height, &mut selected);
         let parameter_actions = self.parameter_editor.panel(ui);
         self.workspace
             .panels

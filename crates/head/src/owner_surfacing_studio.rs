@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live Advanced Surfacing & Studio shell state and command wiring on `DesktopOwner` (M49, #4248/#4255/#4260/#4261).
 
+#[path = "owner_surfacing_studio_ops.rs"]
+mod ops;
 #[path = "owner_surfacing_tools.rs"]
 mod tools;
 
 use oblikovati_gui::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
-    GuiConstructionPlaneMode, GuiSurfacingToolKind, GuiSymmetryPlanePreset,
-    clamp_isoparm_display_spans,
+    GuiConstructionPlaneMode, GuiSurfacingToolKind, clamp_isoparm_display_spans,
 };
-use oblikovati_model::feature::AuthoredFeature;
 use oblikovati_model::surfacing::{
-    ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState, SymmetryPlane,
+    ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState,
     studio::StudioShellState,
 };
 pub(super) use tools::{DesktopSurfacingStudioState, SurfacingToolSession};
@@ -92,6 +92,9 @@ impl_desktop_owner! {
             symmetry_active: studio.symmetry.enabled,
             symmetry_display_suspended: studio.symmetry.display_suspended,
             symmetry_plane_name: studio.symmetry.plane.name.clone(),
+            symmetry_options_open: studio.symmetry_options_open,
+            show_pivot_marker: studio.show_pivot_marker,
+            local_axes_active: studio.local_axes_active,
             symmetric_geometry_count: studio.symmetric_geometry_count,
             show_isoparms: studio.show_isoparms,
             isoparm_display_spans: studio.isoparm_display_spans,
@@ -159,10 +162,9 @@ impl_desktop_owner! {
                 Ok(true)
             }
             CreateConstructionPlane(mode) => self.create_construction_plane(mode),
-            ToggleConstructionPlane => {
-                self.construction_aids.toggle_active_plane();
-                Ok(true)
-            }
+            CreateConstructionPoint => self.create_construction_point(),
+            CreateConstructionVector => self.create_construction_vector(),
+            ToggleConstructionPlane => self.toggle_construction_plane_visibility(),
             PromoteConstructionPlane => self.promote_active_construction_plane(),
             SetSurfacingToolParam { key, value } => self.set_surfacing_tool_param(&key, value),
             SetSurfacingPickMode(_) | AddSurfacingPickCandidate(_) | ClearSurfacingPicks => {
@@ -201,24 +203,53 @@ impl_desktop_owner! {
                 }
             }
             CenterPivot => self.center_surfacing_pivot(),
+            SetPivot(origin) => self.set_surfacing_pivot(origin),
+            ToggleLocalAxes => self.toggle_local_axes(),
             ToggleSymmetry => {
                 let next = !self.surfacing_studio.symmetry.enabled;
                 self.surfacing_studio.symmetry.set_enabled(next);
+                self.surfacing_studio.symmetry_options_open = next;
                 let active_layer = self.surfacing_studio.studio_shell.layers.active_layer_id();
                 let _ = self
                     .surfacing_studio
                     .studio_shell
                     .layers
                     .set_symmetry(active_layer, next);
+                self.part_scenes.invalidate_presentation();
+                let plane_name = self
+                    .surfacing_studio
+                    .symmetry
+                    .plane
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| "World XZ".to_string());
+                self.set_studio_status(if next {
+                    format!("Symmetric Modeling enabled ({plane_name}).")
+                } else {
+                    "Symmetric Modeling disabled.".to_string()
+                });
+                Ok(true)
+            }
+            SetSymmetryOptionsOpen(open) => {
+                if self.surfacing_studio.symmetry_options_open == open {
+                    return Ok(false);
+                }
+                self.surfacing_studio.symmetry_options_open = open;
                 Ok(true)
             }
             ToggleSuspendSymmetryDisplay => {
                 let next = !self.surfacing_studio.symmetry.display_suspended;
                 self.surfacing_studio.symmetry.set_display_suspended(next);
+                self.part_scenes.invalidate_presentation();
+                self.set_studio_status(if next {
+                    "Symmetry display suspended."
+                } else {
+                    "Symmetry display active."
+                });
                 Ok(true)
             }
             SetSymmetryPlane(preset) => self.set_symmetry_plane(preset),
-            CreateSymmetricGeometry => self.create_symmetric_geometry(),
+            CreateSymmetricGeometry => self.realize_symmetric_geometry(),
             ToggleIsoparmDisplay => {
                 self.surfacing_studio.show_isoparms = !self.surfacing_studio.show_isoparms;
                 self.part_scenes.invalidate_presentation();
@@ -236,6 +267,13 @@ impl_desktop_owner! {
             ToggleSurfacingControlPanel => {
                 self.surfacing_studio.control_panel_open =
                     !self.surfacing_studio.control_panel_open;
+                Ok(true)
+            }
+            SetSurfacingControlPanelOpen(open) => {
+                if self.surfacing_studio.control_panel_open == open {
+                    return Ok(false);
+                }
+                self.surfacing_studio.control_panel_open = open;
                 Ok(true)
             }
             ToggleCvDisplay => {
@@ -337,43 +375,14 @@ impl_desktop_owner! {
                 ConstructionPlaneAid::from_sketch_plane(name, frame, ConstructionPlaneMode::Geom)
             }
         };
-        let idx = self.construction_aids.add_plane(plane);
-        self.construction_aids.set_active_plane(Some(idx))?;
-        Ok(true)
-    }
-
-    fn promote_active_construction_plane(&mut self) -> Result<bool, String> {
-        let plane = self
-            .construction_aids
-            .active_plane()
-            .cloned()
-            .ok_or_else(|| "promote construction plane: no active construction plane".to_string())?;
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| "promote construction plane: no active document".to_string())?;
-        let definition = plane.to_work_plane_definition();
         let plane_name = plane.name.clone();
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Promote Construction Plane", |snapshot, ids| {
-                let id = ids
-                    .allocate_feature()
-                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
-                let feature = AuthoredFeature::datum(id, &plane_name, definition);
-                snapshot
-                    .work_geometry
-                    .append(feature)
-                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
-                snapshot
-                    .work_geometry
-                    .set_datum_visible(id, true)
-                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
-                Ok::<_, oblikovati_api::Error>(id)
-            })
-            .map_err(|cause| cause.to_string())?;
+        let idx = self.construction_aids.add_plane(plane.clone());
+        self.construction_aids.set_active_plane(Some(idx))?;
+        self.append_construction_plane_datum(&plane)?;
+        self.set_studio_status(format!(
+            "Created construction plane '{plane_name}' ({}).",
+            mode.label()
+        ));
         Ok(true)
     }
 
@@ -451,45 +460,6 @@ impl_desktop_owner! {
             })
             .map_err(|cause| cause.to_string())?;
         self.surfacing_studio.active_session = None;
-        self.command_notice = Some(crate::DesktopCommandNotice::Ready);
-        Ok(true)
-    }
-
-    fn set_symmetry_plane(&mut self, preset: GuiSymmetryPlanePreset) -> Result<bool, String> {
-        let plane = match preset {
-            GuiSymmetryPlanePreset::Xz => SymmetryPlane::world_xz(),
-            GuiSymmetryPlanePreset::Yz => SymmetryPlane::world_yz(),
-            GuiSymmetryPlanePreset::Xy => SymmetryPlane::world_xy(),
-            GuiSymmetryPlanePreset::ActiveConstructionPlane => {
-                let cplane = self.construction_aids.active_plane().ok_or_else(|| {
-                    "align symmetry plane: no active construction plane".to_string()
-                })?;
-                let wp = cplane.to_work_plane_definition();
-                SymmetryPlane::from_work_plane_definition(&wp)
-                    .ok_or_else(|| "align symmetry plane: expected a fixed plane frame".to_string())?
-                    .with_name(cplane.name.clone())
-            }
-        };
-        self.surfacing_studio.symmetry.set_plane(plane.clone());
-        self.surfacing_studio
-            .studio_shell
-            .layers
-            .set_symmetry_plane(plane);
-        Ok(true)
-    }
-
-    fn create_symmetric_geometry(&mut self) -> Result<bool, String> {
-        if !self.surfacing_studio.symmetry.enabled {
-            return Err(
-                "create symmetric geometry: enable Symmetric Modeling before realizing mirrored geometry"
-                    .to_string(),
-            );
-        }
-        SymmetryPlane::new(
-            self.surfacing_studio.symmetry.plane.origin,
-            self.surfacing_studio.symmetry.plane.normal,
-        )?;
-        self.surfacing_studio.symmetric_geometry_count += 1;
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);
         Ok(true)
     }

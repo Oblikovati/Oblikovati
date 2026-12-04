@@ -5,9 +5,12 @@
 use super::{new_seeded_part_owner, open_action_for};
 use crate::advanced_surfacing_bdd_root::resolve_bdd_feature;
 use oblikovati_gui::{
-    GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameRequest, GuiSurfacingToolKind,
+    GuiAdvancedSurfacingAction, GuiAuthoringContext, GuiCommandState, GuiConstructionPlaneMode,
+    GuiFrameEngine, GuiFrameRequest, GuiSurfacePrimitiveKind, GuiSurfacingToolKind,
+    GuiSymmetryPlanePreset, tool_option_field_labels, tool_requires_picks,
 };
 use oblikovati_head::HeadWork;
+use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_model::feature::surfacing_feature::{
     SurfaceTrimTool, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind, SurfacingOperation,
 };
@@ -189,65 +192,70 @@ pub(super) fn assert_expected_operation(kind: GuiSurfacingToolKind, op: &Surfaci
     );
 }
 
-/// Mapping from spec short ID and `MCAD-Scenarios/features/advanced-surfacing/<folder>/FUNCTIONAL.md`
-/// to its `GuiSurfacingToolKind` in `oblikovati_gui`.
-const CORE_TOOL_SPECS: [(&str, &str, GuiSurfacingToolKind); 13] = [
-    ("srf-skin", "skin-surface", GuiSurfacingToolKind::Skin),
-    ("srf-rail", "rail-surface", GuiSurfacingToolKind::Rail),
-    ("srf-square", "square-surface", GuiSurfacingToolKind::Square),
+/// Mapping from spec short ID, `FUNCTIONAL.md` folder, `GuiSurfacingToolKind`, and key
+/// `(functional_md_needle, gui_label_needle)` pairs verified against `tool_option_field_labels(kind, true)`.
+const CORE_TOOL_SPECS: [(&str, &str, GuiSurfacingToolKind, &[(&str, &str)]); 13] = [
     (
-        "srf-revolve",
-        "revolve-class-a",
-        GuiSurfacingToolKind::SurfaceRevolve,
+        "srf-skin",
+        "skin-surface",
+        GuiSurfacingToolKind::Skin,
+        &[("crown", "Crown"), ("rebuild", "Rebuild"), ("topology", "Topology")],
     ),
+    ("srf-rail", "rail-surface", GuiSurfacingToolKind::Rail, &[("rail", "Crown")]),
+    ("srf-square", "square-surface", GuiSurfacingToolKind::Square, &[("boundary", "Crown")]),
+    ("srf-revolve", "revolve-class-a", GuiSurfacingToolKind::SurfaceRevolve, &[("angle", "Angle")]),
     (
         "srf-fillet",
         "class-a-surface-fillet",
         GuiSurfacingToolKind::SurfaceFillet,
+        &[("radius", "Radius"), ("form factor", "Form Factor")],
     ),
-    (
-        "srf-trim",
-        "trim-surface-class-a",
-        GuiSurfacingToolKind::TrimSurface,
-    ),
+    ("srf-trim", "trim-surface-class-a", GuiSurfacingToolKind::TrimSurface, &[("trim", "Trim Type")]),
     (
         "srf-extend",
         "extend-surface-class-a",
         GuiSurfacingToolKind::ExtendSurface,
+        &[("extend", "Extend Type"), ("merge", "Merge"), ("distance", "Distance")],
     ),
     (
         "srf-align",
         "align-continuity",
         GuiSurfacingToolKind::AlignSurface,
+        &[("continuity", "Continuity")],
     ),
     (
         "srf-rebuild",
         "rebuild-surface",
         GuiSurfacingToolKind::RebuildSurface,
+        &[("degree", "U Degree"), ("spans", "U Spans")],
     ),
     (
         "srf-fair",
         "smooth-surface",
         GuiSurfacingToolKind::FairSurface,
+        &[
+            ("smoothing factor", "Smoothing Factor"),
+            ("smooth u", "Smooth U"),
+            ("edge influence", "Edge Influence"),
+        ],
     ),
     (
         "crv-new-cv-curve",
         "new-cv-curve",
         GuiSurfacingToolKind::CvCurve,
+        &[("degree", "Degree")],
     ),
-    ("def-bend", "bend-rig", GuiSurfacingToolKind::BendDeform),
-    (
-        "msh-smooth",
-        "mesh-smooth",
-        GuiSurfacingToolKind::MeshSmooth,
-    ),
+    ("def-bend", "bend-rig", GuiSurfacingToolKind::BendDeform, &[("bend", "Angle")]),
+    ("msh-smooth", "mesh-smooth", GuiSurfacingToolKind::MeshSmooth, &[("iteration", "Iterations")]),
 ];
+
+const FORBIDDEN_PICK_DEMO_LABELS: [&str; 3] = ["Width", "Height", "Length"];
 
 #[test]
 fn core_tools_functional_md_option_window_inventory_matches_gui() {
     let mut engine = GuiFrameEngine::new().expect("GUI frame engine");
 
-    for (spec_id, folder, kind) in CORE_TOOL_SPECS {
+    for (spec_id, folder, kind, expected_pairs) in CORE_TOOL_SPECS {
         let rel_path = format!("features/advanced-surfacing/{folder}/FUNCTIONAL.md");
         let Some(doc_path) = resolve_bdd_feature(&rel_path) else {
             eprintln!(
@@ -264,11 +272,29 @@ fn core_tools_functional_md_option_window_inventory_matches_gui() {
             doc_path.display()
         );
         let lower = content.to_ascii_lowercase();
-        assert!(
-            lower.contains("option") || lower.contains("window") || lower.contains("prompt"),
-            "{spec_id} ({}) expected option/window/prompt documentation",
-            doc_path.display()
-        );
+        let pick_labels = tool_option_field_labels(kind, true);
+
+        if tool_requires_picks(kind) {
+            for forbidden in FORBIDDEN_PICK_DEMO_LABELS {
+                assert!(
+                    !pick_labels.iter().any(|lbl| lbl.eq_ignore_ascii_case(forbidden)),
+                    "{spec_id} ({kind:?}): forbidden demo field '{forbidden}' leaked into pick-mode options: {pick_labels:?}"
+                );
+            }
+        }
+        for (doc_needle, gui_label) in expected_pairs {
+            assert!(
+                lower.contains(doc_needle),
+                "{spec_id} ({}): expected spec needle '{doc_needle}' in FUNCTIONAL.md",
+                doc_path.display()
+            );
+            assert!(
+                pick_labels
+                    .iter()
+                    .any(|lbl| lbl.to_ascii_lowercase().contains(&gui_label.to_ascii_lowercase())),
+                "{spec_id} ({kind:?}): expected GUI option label containing '{gui_label}' in {pick_labels:?}"
+            );
+        }
 
         // 1. Verify non-empty option window title and command prompt exposed by `oblikovati_gui`.
         let title = kind.option_window_title();
@@ -321,4 +347,157 @@ fn core_tools_functional_md_option_window_inventory_matches_gui() {
             "{spec_id} ({kind:?}): floating option window must emit draw batches"
         );
     }
+}
+
+#[test]
+fn control_panel_dismissal_and_studio_symmetry_construction_transform_work_visibly() {
+    let mut owner = new_seeded_part_owner();
+    let doc = owner
+        .documents()
+        .workspace()
+        .active_document()
+        .expect("seeded part doc");
+
+    // Create a surface primitive so Symmetry, Construction, and Center Pivot act on real geometry.
+    owner
+        .advanced_surfacing_action_from_gui(
+            GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(GuiSurfacePrimitiveKind::Plane),
+        )
+        .unwrap();
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::AcceptSurfacingTool)
+        .unwrap();
+    let base_tris = owner
+        .take_scene()
+        .unwrap()
+        .expect("baseline scene")
+        .scene
+        .triangles
+        .len();
+
+    // 1. Open Control Panel, run Studio ribbon actions while open, then dismiss cleanly via X & toggle.
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel)
+        .unwrap();
+    assert!(owner.gui_command_state().unwrap().advanced_surfacing.control_panel_open);
+
+    // Symmetry > Symmetric Modeling opens options dialog + draws symmetry plane overlay.
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleSymmetry)
+        .unwrap();
+    let sym_state = owner.gui_command_state().unwrap().advanced_surfacing;
+    assert!(sym_state.symmetry_active);
+    assert!(sym_state.symmetry_options_open);
+    let sym_tris = owner
+        .take_scene()
+        .unwrap()
+        .expect("symmetry scene")
+        .scene
+        .triangles
+        .len();
+    assert!(
+        sym_tris > base_tris,
+        "enabling Symmetry must add visible symmetry plane overlay triangles ({sym_tris} vs {base_tris})"
+    );
+
+    // Symmetry > Create Symmetric commits a real mirrored surfacing feature into PartDocument.
+    let before_surfacing = owner
+        .documents()
+        .workspace()
+        .session(doc)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features()
+        .iter()
+        .filter(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))
+        .count();
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+            GuiSymmetryPlanePreset::Yz,
+        ))
+        .unwrap();
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateSymmetricGeometry)
+        .unwrap();
+    let after_surfacing = owner
+        .documents()
+        .workspace()
+        .session(doc)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features()
+        .iter()
+        .filter(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))
+        .count();
+    assert_eq!(
+        after_surfacing,
+        before_surfacing + 1,
+        "Create Symmetric must commit a mirrored surfacing feature"
+    );
+
+    // Construction > World Plane, Point, Vector create real visible datums in PartDocument.
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateConstructionPlane(
+            GuiConstructionPlaneMode::World,
+        ))
+        .unwrap();
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateConstructionPoint)
+        .unwrap();
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateConstructionVector)
+        .unwrap();
+    let features = owner
+        .documents()
+        .workspace()
+        .session(doc)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features();
+    assert!(features.iter().any(|f| f.name().starts_with("cplane#")));
+    assert!(features.iter().any(|f| f.name().starts_with("CPoint")));
+    assert!(features.iter().any(|f| f.name().starts_with("CVector")));
+
+    // Transform > Center Pivot updates pivot, shows pivot marker, and adds viewport triad triangles.
+    let before_pivot_tris = owner
+        .take_scene()
+        .unwrap()
+        .expect("pre-pivot scene")
+        .scene
+        .triangles
+        .len();
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CenterPivot)
+        .unwrap();
+    assert!(owner.gui_command_state().unwrap().advanced_surfacing.show_pivot_marker);
+    let after_pivot_tris = owner
+        .take_scene()
+        .unwrap()
+        .expect("post-pivot scene")
+        .scene
+        .triangles
+        .len();
+    assert!(
+        after_pivot_tris > before_pivot_tris,
+        "Center Pivot must emit visible viewport pivot triad ({after_pivot_tris} vs {before_pivot_tris})"
+    );
+
+    // Dismiss Control Panel via idempotent X action, then re-open and dismiss via ribbon toggle.
+    owner
+        .advanced_surfacing_action_from_gui(
+            GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(false),
+        )
+        .unwrap();
+    assert!(!owner.gui_command_state().unwrap().advanced_surfacing.control_panel_open);
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel)
+        .unwrap();
+    assert!(owner.gui_command_state().unwrap().advanced_surfacing.control_panel_open);
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel)
+        .unwrap();
+    assert!(!owner.gui_command_state().unwrap().advanced_surfacing.control_panel_open);
 }

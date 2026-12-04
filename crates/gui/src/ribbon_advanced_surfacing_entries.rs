@@ -291,6 +291,14 @@ pub(super) fn construction_panel_entries() -> Vec<(&'static str, GuiShellAction)
         })
         .collect();
     entries.push((
+        "Construction Point",
+        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateConstructionPoint),
+    ));
+    entries.push((
+        "Construction Vector",
+        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateConstructionVector),
+    ));
+    entries.push((
         "Toggle Plane",
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleConstructionPlane),
     ));
@@ -299,6 +307,23 @@ pub(super) fn construction_panel_entries() -> Vec<(&'static str, GuiShellAction)
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::PromoteConstructionPlane),
     ));
     entries
+}
+
+pub(super) fn transform_panel_entries() -> [(&'static str, GuiShellAction); 3] {
+    [
+        (
+            "Center Pivot",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CenterPivot),
+        ),
+        (
+            "Set Pivot",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetPivot([0.0; 3])),
+        ),
+        (
+            "Local Axes",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleLocalAxes),
+        ),
+    ]
 }
 
 pub(super) fn symmetry_panel_entries() -> [(&'static str, GuiShellAction); 5] {

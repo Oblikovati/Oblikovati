@@ -91,7 +91,7 @@ fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_
     assert_eq!(shell[0].0, "Stitch");
 
     let construction = construction_panel_entries();
-    assert_eq!(construction.len(), 7);
+    assert_eq!(construction.len(), 9);
     for (_, action) in &construction {
         assert!(action.enabled(&state));
     }

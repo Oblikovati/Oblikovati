@@ -110,6 +110,9 @@ impl GuiFrameEngine {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.ribbon.customization.sync_before_docking(state);
+        self.ribbon
+            .surfacing_control_panel
+            .sync_before_docking(state);
         self.create_block.sync_before_docking(state, actions);
         self.sketch_text.synchronize(state);
         self.workspace.sync_before_docking(state, self.home.active);
