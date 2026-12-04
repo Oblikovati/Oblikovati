@@ -22,9 +22,13 @@ use oblikovati_model::{
     feature::surfacing_feature::SurfacingFeatureDefinition,
     history::DocumentSnapshot,
     surfacing::{
-        ObjectPivot, SymmetryLayerState, SymmetryPlane,
+        ContinuityOrder, ObjectPivot, SurfaceStructureMode, SymmetryLayerState, SymmetryPlane,
         diagnostics::DiagnosticShaderMode,
+        fillets_blends::SurfaceFilletMode,
+        primary_surfaces::{SkinCrownMode, SkinOptions},
         studio::{DEFAULT_LAYER_NAME, StudioShellState},
+        symmetry::SurfaceBoundaryEdge,
+        trim_extend::{ExtendMode, TrimKeepRegion},
     },
 };
 use std::collections::BTreeMap;
@@ -80,165 +84,8 @@ impl SurfacingToolSession {
     /// Start a new interactive session populated with sensible Class-A defaults.
     pub fn new(tool: GuiSurfacingToolKind) -> Self {
         let mut params = BTreeMap::new();
-        match tool {
-            GuiSurfacingToolKind::Skin => {
-                params.insert("width".into(), 4.0);
-                params.insert("length".into(), 4.0);
-                params.insert("crown".into(), 0.0);
-                params.insert("sections".into(), 2.0);
-            }
-            GuiSurfacingToolKind::Rail => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 2.0);
-                params.insert("crown".into(), 0.0);
-            }
-            GuiSurfacingToolKind::Square => {
-                params.insert("width".into(), 4.0);
-                params.insert("length".into(), 4.0);
-                params.insert("crown".into(), 0.0);
-            }
-            GuiSurfacingToolKind::SurfaceRevolve => {
-                params.insert("radius".into(), 2.0);
-                params.insert("height".into(), 3.0);
-                params.insert("angle_deg".into(), 180.0);
-            }
-            GuiSurfacingToolKind::SurfacePrimitive => {
-                params.insert("primitive_kind".into(), 0.0);
-                params.insert("width".into(), 4.0);
-                params.insert("depth".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("radius".into(), 2.0);
-                params.insert("top_radius".into(), 1.0);
-                params.insert("major_radius".into(), 4.0);
-                params.insert("minor_radius".into(), 1.0);
-            }
-            GuiSurfacingToolKind::SurfaceFillet => {
-                params.insert("radius".into(), 1.0);
-                params.insert("form_factor".into(), 1.0);
-                params.insert("u_samples".into(), 9.0);
-            }
-            GuiSurfacingToolKind::TrimSurface => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("u_min".into(), 0.2);
-                params.insert("u_max".into(), 0.8);
-                params.insert("v_min".into(), 0.2);
-                params.insert("v_max".into(), 0.8);
-            }
-            GuiSurfacingToolKind::UntrimSurface => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("face_index".into(), 0.0);
-            }
-            GuiSurfacingToolKind::ExtendSurface => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("distance".into(), 2.0);
-                params.insert("mode".into(), 0.0);
-            }
-            GuiSurfacingToolKind::AlignSurface => {
-                params.insert("gap".into(), 0.2);
-                params.insert("continuity".into(), 2.0);
-            }
-            GuiSurfacingToolKind::RebuildSurface => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("u_degree".into(), 3.0);
-                params.insert("v_degree".into(), 3.0);
-                params.insert("u_spans".into(), 2.0);
-                params.insert("v_spans".into(), 2.0);
-            }
-            GuiSurfacingToolKind::FairSurface => {
-                params.insert("smoothing_factor".into(), 0.5);
-                params.insert("iterations".into(), 6.0);
-                params.insert("lock_boundary".into(), 1.0);
-            }
-            GuiSurfacingToolKind::SubdSurface => {
-                params.insert("width".into(), 4.0);
-                params.insert("depth".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("subdiv_levels".into(), 2.0);
-                params.insert("crease_sharpness".into(), 0.0);
-            }
-            GuiSurfacingToolKind::CvCurve | GuiSurfacingToolKind::EditPointCurve => {
-                params.insert("length".into(), 4.0);
-                params.insert("height".into(), 1.0);
-                params.insert("degree".into(), 3.0);
-            }
-            GuiSurfacingToolKind::BlendCurve => {
-                params.insert("gap".into(), 2.0);
-                params.insert("continuity".into(), 2.0);
-                params.insert("scale".into(), 1.0);
-            }
-            GuiSurfacingToolKind::KeypointCurve => {
-                params.insert("kind".into(), 0.0);
-                params.insert("radius".into(), 2.0);
-                params.insert("length".into(), 4.0);
-            }
-            GuiSurfacingToolKind::CurveFillet => {
-                params.insert("radius".into(), 1.0);
-                params.insert("length".into(), 4.0);
-            }
-            GuiSurfacingToolKind::ReverseCurve
-            | GuiSurfacingToolKind::RebuildCurve
-            | GuiSurfacingToolKind::FairCurve
-            | GuiSurfacingToolKind::PlanarizeCurve => {
-                params.insert("length".into(), 4.0);
-                params.insert("height".into(), 1.0);
-            }
-            GuiSurfacingToolKind::ProjectCos => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-            }
-            GuiSurfacingToolKind::OffsetCurve => {
-                params.insert("length".into(), 4.0);
-                params.insert("distance".into(), 1.0);
-            }
-            GuiSurfacingToolKind::LatticeFfd => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("displacement".into(), 0.8);
-            }
-            GuiSurfacingToolKind::BendDeform => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("angle_deg".into(), 20.0);
-            }
-            GuiSurfacingToolKind::TwistDeform => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("rate_deg".into(), 15.0);
-            }
-            GuiSurfacingToolKind::TaperDeform => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("factor".into(), 0.15);
-            }
-            GuiSurfacingToolKind::StretchDeform => {
-                params.insert("width".into(), 4.0);
-                params.insert("height".into(), 4.0);
-                params.insert("scale".into(), 1.5);
-            }
-            GuiSurfacingToolKind::MeshSmooth => {
-                params.insert("width".into(), 4.0);
-                params.insert("iterations".into(), 3.0);
-            }
-            GuiSurfacingToolKind::MeshReduce => {
-                params.insert("width".into(), 4.0);
-                params.insert("target_triangles".into(), 12.0);
-            }
-            GuiSurfacingToolKind::MeshHoleFill => {
-                params.insert("width".into(), 4.0);
-            }
-            GuiSurfacingToolKind::MeshOffset => {
-                params.insert("width".into(), 4.0);
-                params.insert("distance".into(), 0.5);
-            }
-            GuiSurfacingToolKind::FitNurbsFromMesh => {
-                params.insert("width".into(), 4.0);
-                params.insert("u_degree".into(), 3.0);
-                params.insert("v_degree".into(), 3.0);
-            }
+        for field in oblikovati_gui::tool_option_schema(tool) {
+            params.insert(field.key.into(), field.default_value);
         }
         Self {
             tool,
@@ -305,6 +152,105 @@ impl SurfacingToolSession {
             ));
         }
         Ok(rounded as usize)
+    }
+
+    pub(super) fn skin_options(&self) -> Option<SkinOptions> {
+        let crown_val = self.param("crown").unwrap_or(0.0);
+        let crown_mode = self.params.get("crown_mode").copied().unwrap_or(0.0).round() as usize;
+        let crown = if crown_val.abs() > 1e-9 {
+            match crown_mode {
+                1 => SkinCrownMode::Absolute(crown_val),
+                _ => SkinCrownMode::Proportional(crown_val),
+            }
+        } else {
+            SkinCrownMode::Off
+        };
+        let flow = |key: &str| match self.params.get(key).copied().unwrap_or(0.0).round() as usize {
+            1 => ContinuityOrder::G1Tangent,
+            2 => ContinuityOrder::G2Curvature,
+            _ => ContinuityOrder::FreeBoundary,
+        };
+        let start_continuity = flow("flow_control_start");
+        let end_continuity = flow("flow_control_end");
+        let structure = match self.params.get("topology").copied().unwrap_or(0.0).round() as usize {
+            1 => SurfaceStructureMode::MultipleSurfaces,
+            _ => SurfaceStructureMode::SingleSurface,
+        };
+        let rebuild = self.params.get("rebuild").copied().unwrap_or(0.0) != 0.0;
+        let min_span = self.params.get("min_span").copied().unwrap_or(0.01).max(1e-4);
+        let has_custom = !matches!(crown, SkinCrownMode::Off)
+            || rebuild
+            || start_continuity != ContinuityOrder::FreeBoundary
+            || end_continuity != ContinuityOrder::FreeBoundary
+            || (min_span - 0.01).abs() > 1e-6;
+        has_custom.then(|| SkinOptions {
+            crown,
+            rebuild_spans: rebuild.then_some(4),
+            min_span_length: min_span,
+            structure,
+            start_continuity,
+            end_continuity,
+            ..Default::default()
+        })
+    }
+
+    pub(super) fn extend_options(&self) -> Result<(ExtendMode, SurfaceBoundaryEdge, bool), String> {
+        let mode = match self.usize_param("mode", 0, 3)? {
+            0 => ExtendMode::Linear,
+            1 | 2 => ExtendMode::Extrapolate,
+            _ => ExtendMode::AlongEdge,
+        };
+        let edge = match self.usize_param("edge", 0, 3).unwrap_or(1) {
+            0 => SurfaceBoundaryEdge::UMin,
+            1 => SurfaceBoundaryEdge::UMax,
+            2 => SurfaceBoundaryEdge::VMin,
+            _ => SurfaceBoundaryEdge::VMax,
+        };
+        let merge = self.params.get("merge").copied().unwrap_or(0.0) != 0.0;
+        Ok((mode, edge, merge))
+    }
+
+    pub(super) fn trim_keep_region(&self) -> Result<TrimKeepRegion, String> {
+        Ok(match self.usize_param("trim_type", 0, 2).unwrap_or(0) {
+            1 => TrimKeepRegion::KeepOutside,
+            2 => TrimKeepRegion::Divide,
+            _ => TrimKeepRegion::KeepInside,
+        })
+    }
+
+    pub(super) fn align_continuity(&self) -> Result<ContinuityOrder, String> {
+        Ok(match self.usize_param("continuity", 0, 3)? {
+            0 => ContinuityOrder::G0Position,
+            1 => ContinuityOrder::G1Tangent,
+            2 => ContinuityOrder::G2Curvature,
+            _ => ContinuityOrder::G3CurvatureRate,
+        })
+    }
+
+    pub(super) fn fillet_options(
+        &self,
+    ) -> Result<(SurfaceFilletMode, ContinuityOrder, bool, bool), String> {
+        let (mode, continuity) = match self.usize_param("continuity", 0, 3).unwrap_or(1) {
+            0 => (SurfaceFilletMode::G0Chamfer, ContinuityOrder::G0Position),
+            1 => (SurfaceFilletMode::Circular, ContinuityOrder::G1Tangent),
+            2 => (SurfaceFilletMode::G2Curvature, ContinuityOrder::G2Curvature),
+            _ => (SurfaceFilletMode::G3Curvature, ContinuityOrder::G3CurvatureRate),
+        };
+        let flip_a = self.params.get("flip_normal_a").copied().unwrap_or(0.0) != 0.0;
+        let flip_b = self.params.get("flip_normal_b").copied().unwrap_or(1.0) != 0.0;
+        Ok((mode, continuity, flip_a, flip_b))
+    }
+
+    pub(super) fn fair_options(&self) -> (bool, bool, f64) {
+        let smooth_u = self.params.get("smooth_u").copied().unwrap_or(1.0) != 0.0;
+        let smooth_v = self.params.get("smooth_v").copied().unwrap_or(1.0) != 0.0;
+        let edge_influence = self
+            .params
+            .get("edge_influence")
+            .copied()
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0);
+        (smooth_u, smooth_v, edge_influence)
     }
 }
 
