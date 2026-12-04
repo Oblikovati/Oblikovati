@@ -85,7 +85,7 @@ impl SurfaceFilletSpec {
             mid_r
         };
         let mut first_err: Option<String> = None;
-        for (flip_a, flip_b) in candidates {
+        for &(flip_a, flip_b) in &candidates {
             self.flip_normal_a = flip_a;
             self.flip_normal_b = flip_b;
             let sign_a = if flip_a { -1.0 } else { 1.0 };
@@ -101,8 +101,43 @@ impl SurfaceFilletSpec {
                 }
             }
         }
+        if let Some((fa, fb)) = self.probe_working_flip_combination(&candidates, initial_r, n_stations)
+        {
+            return Err(format!(
+                "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
+            ));
+        }
         Err(first_err.unwrap_or_else(|| {
             "No fillet: sets do not meet within radius (try flipping surface normals)".into()
         }))
+    }
+
+    /// Probe `(flip_normal_a, flip_normal_b)` combinations not in `already_tried` and return the
+    /// first combination where the rolling-ball solver succeeds.
+    pub(crate) fn probe_working_flip_combination(
+        &self,
+        already_tried: &[(bool, bool)],
+        initial_r: f64,
+        n_stations: usize,
+    ) -> Option<(bool, bool)> {
+        const ALL: [(bool, bool); 4] = [(false, false), (true, true), (true, false), (false, true)];
+        let mut probe = self.clone();
+        for (flip_a, flip_b) in ALL {
+            if already_tried.contains(&(flip_a, flip_b)) {
+                continue;
+            }
+            probe.flip_normal_a = flip_a;
+            probe.flip_normal_b = flip_b;
+            let sign_a = if flip_a { -1.0 } else { 1.0 };
+            let sign_b = if flip_b { -1.0 } else { 1.0 };
+            if fillet_solver::trace_fillet_stations_symmetric(
+                &probe, sign_a, sign_b, initial_r, n_stations,
+            )
+            .is_ok()
+            {
+                return Some((flip_a, flip_b));
+            }
+        }
+        None
     }
 }

@@ -331,14 +331,14 @@ fn assert_stitched_shell_no_shared_free_edge(
         .ordered_body_outputs()
         .filter(|(_, b)| b.is_surface())
         .collect();
-    assert_eq!(surfaces.len(), 3, "expected 2 input surfaces + 1 stitched");
-    let analysis = analyze_stitch_surfaces(
-        &[surfaces[0].1, surfaces[1].1],
-        session.history(),
-        guid,
-        0.001,
-    )
-    .expect("analyze stitch");
+    assert_eq!(
+        surfaces.len(),
+        1,
+        "expected Stitch to consume its 2 input surfaces, leaving 1 stitched surface"
+    );
+    let stitched = surfaces[0].1;
+    let analysis = analyze_stitch_surfaces(&[stitched], session.history(), guid, 0.001)
+        .expect("analyze stitch");
     assert_eq!(analysis.stitched_edge_count, 1, "expected 1 stitched edge");
     assert!(
         analysis.free_edges.iter().all(|e| {
@@ -348,7 +348,6 @@ fn assert_stitched_shell_no_shared_free_edge(
         "expected 0 free edges along shared boundary x={shared_x}, got {:?}",
         analysis.free_edges
     );
-    let stitched = surfaces[2].1;
     let key = stitched
         .body_reference_key(session.history(), guid)
         .unwrap();

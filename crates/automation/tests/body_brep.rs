@@ -37,6 +37,8 @@ mod brep_advanced;
 mod brep_ops;
 #[path = "body_brep/car_c2_uvloop_reports.rs"]
 mod car_c2_uvloop_reports;
+#[path = "body_brep/car_c3_stitch_mirror_fillet.rs"]
+mod car_c3_stitch_mirror_fillet;
 #[path = "body_brep/car_w1_mirror_trim_range.rs"]
 mod car_w1_mirror_trim_range;
 #[path = "body_brep/nurbs_base_feature.rs"]

@@ -367,8 +367,8 @@ oblikovati.features.add{
   args = { tolerance = "0.01 mm", maintainAsSurface = true },
 }
 local bodies = oblikovati.body.list{}
-assert(bodies.bodies and #bodies.bodies == 3, "expected 3 bodies after stitch")
-assert(bodies.bodies[3].shells == 1 and bodies.bodies[3].faces == 2, "expected 1 stitched shell with 2 faces")
+assert(bodies.bodies and #bodies.bodies == 1, "expected 1 stitched body after stitch consumes inputs")
+assert(bodies.bodies[1].shells == 1 and bodies.bodies[1].faces == 2, "expected 1 stitched shell with 2 faces")
 
 -- Probe P3: section NURBS surface with offset work plane at z = 10 mm (x = 5 cm).
 local wp = oblikovati.workPlanes.create{

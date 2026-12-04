@@ -90,12 +90,19 @@ pub fn replace_stitch(
 }
 
 #[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum WireTolerance {
+    Number(f64),
+    Expr(String),
+}
+
+#[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WireStitchArgs {
     #[serde(default)]
     surface_refs: Vec<String>,
     #[serde(default)]
-    tolerance: Option<String>,
+    tolerance: Option<WireTolerance>,
     #[serde(default)]
     maximum_tolerance_mm: Option<f64>,
     #[serde(default = "default_true")]
@@ -176,15 +183,30 @@ fn resolve_tolerance_mm(snapshot: &DocumentSnapshot, input: &WireStitchArgs) -> 
     if let Some(mm) = input.maximum_tolerance_mm {
         return Ok(mm);
     }
-    if let Some(raw) = input.tolerance.as_deref().map(str::trim)
-        && !raw.is_empty()
-    {
-        let cm = snapshot
-            .parameters
-            .evaluate_scalar_expression(raw, oblikovati_model::quantity::Dimension::Length)
-            .map(|q| q.value)
-            .map_err(|cause| Error(format!("stitch tolerance {raw:?}: {cause}")))?;
-        return Ok(cm * 10.0);
+    match &input.tolerance {
+        Some(WireTolerance::Number(mm)) => {
+            if !mm.is_finite() || *mm <= 0.0 {
+                return Err(Error(format!(
+                    "stitch tolerance {mm}: expected a finite positive number in mm"
+                )));
+            }
+            return Ok(*mm);
+        }
+        Some(WireTolerance::Expr(raw)) => {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                let cm = snapshot
+                    .parameters
+                    .evaluate_scalar_expression(
+                        trimmed,
+                        oblikovati_model::quantity::Dimension::Length,
+                    )
+                    .map(|q| q.value)
+                    .map_err(|cause| Error(format!("stitch tolerance {trimmed:?}: {cause}")))?;
+                return Ok(cm * 10.0);
+            }
+        }
+        None => {}
     }
     Ok(0.01)
 }
