@@ -60,6 +60,23 @@ pub(crate) fn transient_key_offsets(
 }
 
 impl NamedSolid {
+    /// Resolve a 0-based face index to its hex-encoded persistent reference key.
+    pub fn face_wire_key_at(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        face_index: usize,
+    ) -> Result<String, String> {
+        let keys = self.face_reference_keys(history, document)?;
+        let key = keys.get(face_index).ok_or_else(|| {
+            format!(
+                "faceIndex {face_index}: expected an index in 0..{}",
+                keys.len()
+            )
+        })?;
+        Ok(hex_key(key))
+    }
+
     /// Batched surface evaluation on one face addressed by its reference key.
     pub fn body_face_evaluate(
         &self,
@@ -90,9 +107,17 @@ impl NamedSolid {
         let mut v_tangents = Vec::new();
         let mut uvs = Vec::new();
 
-        match mode {
+        let effective_mode = if mode.trim().is_empty() {
+            FACE_EVAL_POINT_AT_PARAM
+        } else {
+            mode
+        };
+        let midpoint = [0.5 * (u_min + u_max), 0.5 * (v_min + v_max)];
+        let param_inputs: &[f64] = if inputs.is_empty() { &midpoint } else { inputs };
+
+        match effective_mode {
             FACE_EVAL_POINT_AT_PARAM => {
-                for pair in inputs.as_chunks::<2>().0 {
+                for pair in param_inputs.as_chunks::<2>().0 {
                     let pt = surf
                         .value(pair[0], pair[1])
                         .map_err(|cause| format!("faceEvaluate pointAtParam: {cause}"))?;
@@ -100,7 +125,7 @@ impl NamedSolid {
                 }
             }
             FACE_EVAL_NORMAL_AT_PARAM => {
-                for pair in inputs.as_chunks::<2>().0 {
+                for pair in param_inputs.as_chunks::<2>().0 {
                     let (pt, du, dv) = eval_d1(&surf, pair[0], pair[1])?;
                     let n = oriented_unit_normal(du, dv, reversed);
                     points.extend_from_slice(&pt);
@@ -108,7 +133,7 @@ impl NamedSolid {
                 }
             }
             FACE_EVAL_TANGENTS => {
-                for pair in inputs.as_chunks::<2>().0 {
+                for pair in param_inputs.as_chunks::<2>().0 {
                     let (pt, du, dv) = eval_d1(&surf, pair[0], pair[1])?;
                     points.extend_from_slice(&pt);
                     u_tangents.extend_from_slice(&du);

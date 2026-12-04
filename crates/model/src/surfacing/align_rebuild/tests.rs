@@ -320,3 +320,158 @@ fn gap20_align_surface_edge_with_report_measures_before_after_and_cv_delta() {
         "expected max_cv_delta >= gap_before: {report:?}"
     );
 }
+
+fn make_skin_sections(xs: &[f64], y_start: f64, y_dir: f64, z_scale: f64) -> Vec<NurbsCurve3D> {
+    xs.iter()
+        .map(|&x| {
+            let z_base = 280.0 + (1150.0 - x) * 0.52;
+            NurbsCurve3D::from_cvs(
+                3,
+                vec![
+                    [x, y_start, z_base],
+                    [x, y_start + y_dir * 40.0, z_base + 12.0 * z_scale],
+                    [x, y_start + y_dir * 90.0, z_base + 18.0 * z_scale],
+                    [x, y_start + y_dir * 150.0, z_base + 5.0 * z_scale],
+                ],
+                None,
+            )
+            .expect("section curve")
+        })
+        .collect()
+}
+
+#[test]
+fn b4_nearest_point_continuity_handles_reparameterized_and_reversed_edges() {
+    use crate::surfacing::primary_surfaces::skin_surface;
+    let xs_8 = [1200.0, 1150.0, 1080.0, 1000.0, 920.0, 840.0, 780.0, 720.0];
+    let xs_7 = [1150.0, 1080.0, 1000.0, 920.0, 840.0, 780.0, 720.0];
+    let xs_7_rev = [720.0, 780.0, 840.0, 920.0, 1000.0, 1080.0, 1150.0];
+
+    let hood = skin_surface(&make_skin_sections(&xs_8, 440.0, -1.0, 1.0)).expect("hood");
+    let fender_fwd = skin_surface(&make_skin_sections(&xs_7, 440.0, 1.0, -1.0)).expect("fender");
+    let fender_rev =
+        skin_surface(&make_skin_sections(&xs_7_rev, 440.0, 1.0, -1.0)).expect("fender rev");
+
+    for (label, fender) in [("forward", &fender_fwd), ("reversed", &fender_rev)] {
+        let rep = measure_surface_edge_continuity(
+            &hood,
+            SurfaceBoundaryEdge::UMin,
+            fender,
+            SurfaceBoundaryEdge::UMin,
+            33,
+        )
+        .expect("continuity");
+        assert!(
+            rep.max_position_gap_mm < 1e-4,
+            "{label}: expected ~0 gap on coincident differently-parameterized edge, got {rep:?}"
+        );
+        assert!(
+            rep.max_tangent_angle_deg < 1e-3,
+            "{label}: expected ~0 angle on coincident edge, got {rep:?}"
+        );
+    }
+}
+
+#[test]
+fn b2_b3_mismatched_span_align_g1_g2_and_low_cross_degree_elevation() {
+    use crate::surfacing::primary_surfaces::skin_surface;
+    let xs_8 = [1200.0, 1150.0, 1080.0, 1000.0, 920.0, 840.0, 780.0, 720.0];
+    let xs_7 = [1150.0, 1080.0, 1000.0, 920.0, 840.0, 780.0, 720.0];
+    let hood = skin_surface(&make_skin_sections(&xs_8, 436.0, -1.0, 1.0)).expect("hood");
+    let fender = skin_surface(&make_skin_sections(&xs_7, 442.5, 1.0, 2.2)).expect("fender");
+    let tol = ClassAContinuityTolerances::default();
+
+    let (aligned_g1, rep_g1) = align_surface_edge_with_report(
+        &hood,
+        SurfaceBoundaryEdge::UMin,
+        &fender,
+        SurfaceBoundaryEdge::UMin,
+        ContinuityOrder::G1Tangent,
+        AlignSurfaceOptions::default(),
+    )
+    .expect("align G1");
+    assert!(
+        rep_g1.gap_after < 0.01,
+        "B2: expected gap_after < 0.01 mm, got {}",
+        rep_g1.gap_after
+    );
+    assert!(
+        rep_g1.angle_after_deg < 0.1,
+        "B2: expected angle_after_deg < 0.1 deg, got {}",
+        rep_g1.angle_after_deg
+    );
+    let cont_g1 = measure_surface_edge_continuity(
+        &hood,
+        SurfaceBoundaryEdge::UMin,
+        &aligned_g1,
+        SurfaceBoundaryEdge::UMin,
+        33,
+    )
+    .expect("cont G1");
+    assert!(cont_g1.meets(ContinuityOrder::G1Tangent, tol), "{cont_g1:?}");
+
+    let (aligned_g2, rep_g2) = align_surface_edge_with_report(
+        &hood,
+        SurfaceBoundaryEdge::UMin,
+        &aligned_g1,
+        SurfaceBoundaryEdge::UMin,
+        ContinuityOrder::G2Curvature,
+        AlignSurfaceOptions::default(),
+    )
+    .expect("align G2");
+    assert!(rep_g2.gap_after < 0.01, "{rep_g2:?}");
+    assert!(rep_g2.angle_after_deg < 0.1, "{rep_g2:?}");
+    let cont_g2 = measure_surface_edge_continuity(
+        &hood,
+        SurfaceBoundaryEdge::UMin,
+        &aligned_g2,
+        SurfaceBoundaryEdge::UMin,
+        33,
+    )
+    .expect("cont G2");
+    assert!(
+        cont_g2.meets(ContinuityOrder::G2Curvature, tol),
+        "B3: expected G2 after align, got {cont_g2:?}"
+    );
+    assert!(
+        cont_g2.max_curvature_rel_err < cont_g1.max_curvature_rel_err,
+        "B3: expected G2 to reduce curvature error: g1={}, g2={}",
+        cont_g1.max_curvature_rel_err,
+        cont_g2.max_curvature_rel_err
+    );
+
+    // Bilinear (degree 1, 2 cross-CVs) slave must auto-elevate to satisfy G2.
+    let bilinear = NurbsSurfacePatch::new(
+        1,
+        1,
+        vec![0.0, 0.0, 1.0, 1.0],
+        vec![0.0, 0.0, 1.0, 1.0],
+        vec![
+            vec![[8.0, 0.0, 0.5], [8.0, 6.0, 0.5]],
+            vec![[16.0, 0.0, 1.0], [16.0, 6.0, 1.0]],
+        ],
+        None,
+    )
+    .expect("bilinear");
+    let master = curved_patch(0.0, 0.4, 0.0);
+    let elevated_g2 = align_surface_edge(
+        &master,
+        SurfaceBoundaryEdge::UMax,
+        &bilinear,
+        SurfaceBoundaryEdge::UMin,
+        ContinuityOrder::G2Curvature,
+    )
+    .expect("align bilinear to G2");
+    let cont_bi = measure_surface_edge_continuity(
+        &master,
+        SurfaceBoundaryEdge::UMax,
+        &elevated_g2,
+        SurfaceBoundaryEdge::UMin,
+        17,
+    )
+    .expect("cont bilinear G2");
+    assert!(
+        cont_bi.meets(ContinuityOrder::G2Curvature, tol),
+        "bilinear G2 failed: {cont_bi:?}"
+    );
+}

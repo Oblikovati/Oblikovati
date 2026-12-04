@@ -6,6 +6,7 @@ pub mod curve_edit;
 mod curve_math;
 pub mod surface_align;
 mod surface_align_helpers;
+mod surface_align_refine;
 pub mod surface_rebuild;
 
 #[cfg(test)]
