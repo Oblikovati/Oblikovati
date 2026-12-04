@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canonical feature-kind schema registry for `features.list` and `features.add` (#4213, #4218).
-use super::{KindSchema, keys::*};
+use super::{KindSchema, keys::*, surfacing_keys::*};
 use oblikovati_api::wire::featureargs;
 
 pub(super) const SCHEMAS: &[KindSchema] = &[
@@ -182,6 +182,54 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         kind: crate::surfacing::KIND_FLANGE,
         summary: "Create a first-class automotive draft/pull flange surface feature along a surface boundary edge.",
         accepted: SURFACING_FLANGE_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_FILLET,
+        summary: "Create a first-class Class-A surface fillet feature (Circular, G1Tangent, Chordal, or G2Curvature) with optional Automatic/Manual support trimming.",
+        accepted: SURFACING_FILLET_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_TRIM_SURFACE,
+        summary: "Create a first-class trimmed surface feature by UV loop, projected 3D NURBS curve, or intersecting plane.",
+        accepted: SURFACING_TRIM_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_UNTRIM_SURFACE,
+        summary: "Restore a trimmed NURBS surface body face back to its full untrimmed natural domain.",
+        accepted: SURFACING_UNTRIM_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_EXTEND_SURFACE,
+        summary: "Extend a NURBS surface boundary edge by distance or percentage using Linear, Extrapolate, or Merge mode.",
+        accepted: SURFACING_EXTEND_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_ALIGN_SURFACE,
+        summary: "Align a NURBS surface boundary edge to a master surface edge with G0, G1, G2, or G3 continuity.",
+        accepted: SURFACING_ALIGN_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_REBUILD_SURFACE,
+        summary: "Rebuild a NURBS surface to target U/V degrees and span counts.",
+        accepted: SURFACING_REBUILD_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_FAIR_SURFACE,
+        summary: "Fair (smooth) a NURBS surface control net with configurable smoothing factor and boundary locking.",
+        accepted: SURFACING_FAIR_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SUBD_SURFACE,
+        summary: "Create a first-class multi-patch NURBS surface body from a SubD control cage via Catmull-Clark subdivision.",
+        accepted: SURFACING_SUBD_KEYS,
         fields: &[],
     },
 ];

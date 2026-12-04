@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Automation & scripting entry points for first-class M49 `Surfacing` features
+//! (#4251, #4252, #4253, #4254, #4257, #4261).
+
+mod parse;
+mod wire;
+
+use oblikovati_api::{Error, wire::AddFeatureArgs};
+use oblikovati_model::{
+    feature::surfacing_feature::SurfacingFeatureDefinition, history::DocumentSnapshot,
+};
+use oblikovati_persistence::file_access::DocumentFiles;
+use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
+
+pub const KIND_SKIN: &str = "skin";
+pub const KIND_RAIL: &str = "rail";
+pub const KIND_SQUARE: &str = "square";
+pub const KIND_SURFACE_REVOLVE: &str = "surfaceRevolve";
+pub const KIND_SURFACE_PRIMITIVE: &str = "surfacePrimitive";
+pub const KIND_SET_PLANAR: &str = "setPlanar";
+pub const KIND_SURFACE_OFFSET: &str = "surfaceOffset";
+pub const KIND_FREEFORM_BLEND: &str = "freeformBlend";
+pub const KIND_FLANGE: &str = "flange";
+pub const KIND_SURFACE_FILLET: &str = "surfaceFillet";
+pub const KIND_TRIM_SURFACE: &str = "trimSurface";
+pub const KIND_UNTRIM_SURFACE: &str = "untrimSurface";
+pub const KIND_EXTEND_SURFACE: &str = "extendSurface";
+pub const KIND_ALIGN_SURFACE: &str = "alignSurface";
+pub const KIND_REBUILD_SURFACE: &str = "rebuildSurface";
+pub const KIND_FAIR_SURFACE: &str = "fairSurface";
+pub const KIND_SUBD_SURFACE: &str = "subdSurface";
+
+/// All first-class M49 surfacing `features.add` kinds routed to [`apply`].
+pub const ALL_SURFACING_KINDS: &[&str] = &[
+    KIND_SKIN,
+    KIND_RAIL,
+    KIND_SQUARE,
+    KIND_SURFACE_REVOLVE,
+    KIND_SURFACE_PRIMITIVE,
+    KIND_SET_PLANAR,
+    KIND_SURFACE_OFFSET,
+    KIND_FREEFORM_BLEND,
+    KIND_FLANGE,
+    KIND_SURFACE_FILLET,
+    KIND_TRIM_SURFACE,
+    KIND_UNTRIM_SURFACE,
+    KIND_EXTEND_SURFACE,
+    KIND_ALIGN_SURFACE,
+    KIND_REBUILD_SURFACE,
+    KIND_FAIR_SURFACE,
+    KIND_SUBD_SURFACE,
+];
+
+/// Return `true` when `kind` is a first-class M49 surfacing feature kind.
+pub fn is_surfacing_kind(kind: &str) -> bool {
+    ALL_SURFACING_KINDS.contains(&kind)
+}
+
+pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    request: AddFeatureArgs,
+) -> Result<Vec<u8>, Error> {
+    let kind = request.kind.as_str();
+    let raw = request.args.0.unwrap_or_default();
+    let (operation, requested_name) = parse::parse_operation(kind, raw)?;
+    let prefix = operation.default_feature_prefix();
+    let definition = SurfacingFeatureDefinition::new(operation).map_err(Error)?;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(files, replay, kind)?;
+    let snapshot = files
+        .workspace()
+        .session(document)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot();
+    let name = resolve_feature_name(snapshot, requested_name.as_deref(), prefix);
+    crate::part_feature_transaction::commit_blend_feature(
+        files,
+        owner,
+        document,
+        guid,
+        policy,
+        prefix,
+        |snapshot, ids| {
+            snapshot
+                .create_surfacing_feature(&name, definition, ids)
+                .map_err(|cause| Error(cause.to_string()))
+        },
+    )
+}
+
+fn resolve_feature_name(
+    snapshot: &DocumentSnapshot,
+    requested: Option<&str>,
+    prefix: &str,
+) -> String {
+    if let Some(raw) = requested.map(str::trim)
+        && !raw.is_empty()
+    {
+        return raw.to_string();
+    }
+    for idx in 1usize.. {
+        let candidate = format!("{prefix}{idx}");
+        let taken = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .any(|feature| feature.name() == candidate);
+        if !taken {
+            return candidate;
+        }
+    }
+    format!("{prefix}1")
+}

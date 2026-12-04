@@ -187,3 +187,165 @@ fn surfacing_features_and_promoted_construction_plane_round_trip_in_opd_with_und
     };
     assert_eq!(restored_skin.as_ref(), &skin_def);
 }
+
+#[test]
+fn step7b_remaining_surfacing_features_round_trip_in_opd() {
+    use oblikovati_model::{
+        feature::surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool},
+        surfacing::{
+            ContinuityOrder,
+            fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
+            primary_surfaces::{NurbsSurfacePatch, primitive_plane},
+            subd::SubdCage,
+            symmetry::SurfaceBoundaryEdge,
+            trim_extend::{ExtendMode, TrimKeepRegion, trim_surface_with_uv_loop},
+        },
+    };
+    use std::collections::BTreeMap;
+
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 4.0).expect("plane");
+    let sa = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 6.0, 6.0).expect("sa");
+    let sb = primitive_plane([0.0; 3], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0], 6.0, 6.0).expect("sb");
+    let trimmed = trim_surface_with_uv_loop(
+        &base,
+        &[[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("trimmed");
+    let cubic = |x0: f64| {
+        let mut grid = vec![vec![[0.0; 3]; 4]; 4];
+        for (iu, row) in grid.iter_mut().enumerate() {
+            for (iv, pt) in row.iter_mut().enumerate() {
+                *pt = [x0 + 3.0 * (iu as f64 / 3.0), 4.0 * (iv as f64 / 3.0), 0.0];
+            }
+        }
+        let k = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
+        NurbsSurfacePatch::new(3, 3, k.clone(), k, grid, None).expect("cubic")
+    };
+    let mut noisy = cubic(0.0);
+    noisy.cv_grid[1][1][2] = 0.5;
+    let cage = SubdCage::box_cage(4.0, 4.0, 4.0).expect("box cage");
+
+    let ops = vec![
+        (
+            "SurfaceFillet1",
+            SurfacingOperation::SurfaceFillet {
+                spec: Box::new(SurfaceFilletSpec {
+                    surface_a: sa,
+                    surface_b: sb,
+                    mode: SurfaceFilletMode::Circular,
+                    radius: 1.0,
+                    radius_law: None,
+                    form_factor: 1.0,
+                    continuity: ContinuityOrder::G1Tangent,
+                    trim_type: FilletTrimType::Automatic,
+                    flip_normal_a: false,
+                    flip_normal_b: true,
+                    u_samples: 9,
+                }),
+            },
+        ),
+        (
+            "TrimSurface1",
+            SurfacingOperation::TrimSurface {
+                base_surface: base.clone(),
+                tool: SurfaceTrimTool::UvLoop {
+                    uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
+                },
+                keep: TrimKeepRegion::KeepInside,
+            },
+        ),
+        (
+            "UntrimSurface1",
+            SurfacingOperation::UntrimSurface {
+                body: Box::new(trimmed),
+                face_index: 0,
+            },
+        ),
+        (
+            "ExtendSurface1",
+            SurfacingOperation::ExtendSurface {
+                base_surface: base.clone(),
+                edge: SurfaceBoundaryEdge::UMax,
+                distance: Some(2.0),
+                percent: None,
+                mode: ExtendMode::Linear,
+            },
+        ),
+        (
+            "AlignSurface1",
+            SurfacingOperation::AlignSurface {
+                master_surface: cubic(0.0),
+                master_edge: SurfaceBoundaryEdge::UMax,
+                slave_surface: cubic(3.2),
+                slave_edge: SurfaceBoundaryEdge::UMin,
+                continuity: ContinuityOrder::G2Curvature,
+            },
+        ),
+        (
+            "RebuildSurface1",
+            SurfacingOperation::RebuildSurface {
+                base_surface: base,
+                u_degree: 3,
+                v_degree: 3,
+                u_spans: 2,
+                v_spans: 2,
+            },
+        ),
+        (
+            "FairSurface1",
+            SurfacingOperation::FairSurface {
+                base_surface: noisy,
+                smoothing_factor: 0.5,
+                iterations: 5,
+                lock_boundary: true,
+            },
+        ),
+        (
+            "SubdSurface1",
+            SurfacingOperation::SubdSurface {
+                vertices: cage.vertices,
+                faces: cage.faces,
+                subdiv_levels: 2,
+                edge_creases: vec![SubdEdgeCrease {
+                    v0: 0,
+                    v1: 1,
+                    sharpness: 0.5,
+                }],
+                vertex_creases: BTreeMap::new(),
+            },
+        ),
+    ];
+
+    let mut history =
+        DocumentEditHistory::new(empty_snapshot(), RecipeIdAllocator::default()).unwrap();
+    let mut defs = Vec::new();
+    for (name, op) in ops {
+        let def = SurfacingFeatureDefinition::new(op).unwrap();
+        let tok = history.begin(&format!("Create {name}")).unwrap();
+        history
+            .edit(&tok, |snapshot, ids| {
+                snapshot.create_surfacing_feature(name, def.clone(), ids)
+            })
+            .unwrap();
+        history.commit(&tok, false).unwrap();
+        defs.push((name, def));
+    }
+
+    let program = &history.snapshot().work_geometry;
+    let captured = base_package().with_work_planes(program, 20).unwrap();
+    let encoded = captured.encode().unwrap();
+    let decoded = DocumentPackage::decode(&encoded).unwrap();
+    let restored = decoded.restore_work_planes().unwrap();
+    assert!(program.same_work_plane_recipe(&restored.program));
+    assert_eq!(restored.program.features().len(), defs.len());
+    for (idx, (expected_name, expected_def)) in defs.iter().enumerate() {
+        let feature = &restored.program.features()[idx];
+        assert_eq!(feature.name(), *expected_name);
+        let PartFeatureDefinition::Surfacing(restored_def) = feature.definition() else {
+            panic!("expected Surfacing feature for {expected_name}");
+        };
+        assert_eq!(restored_def.as_ref(), expected_def);
+    }
+}

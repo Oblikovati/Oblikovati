@@ -53,6 +53,24 @@ local r2 = oblikovati.features.add({
     },
 })
 assert(r2.status == "ok")
+local r3 = oblikovati.features.add({
+    kind = "subdSurface",
+    args = {
+        vertices = {{0,0,0}, {1,0,0}, {1,1,0}, {0,1,0}},
+        faces = {{0,1,2,3}},
+        subdivLevels = 2,
+    },
+})
+assert(r3.status == "ok")
+local r4 = oblikovati.features.add({
+    kind = "extendSurface",
+    args = {
+        edge = "uMax",
+        percent = 50,
+        mode = "linear",
+    },
+})
+assert(r4.status == "ok")
 "#;
     let host = RecordingFeatureHost::default();
     let mut output = Vec::new();
@@ -65,5 +83,8 @@ assert(r2.status == "ok")
         })
         .expect("start lua script");
     execution.wait(&host, &mut output).expect("run lua script");
-    assert_eq!(&*host.added_kinds.borrow(), &["surfacePrimitive", "skin"]);
+    assert_eq!(
+        &*host.added_kinds.borrow(),
+        &["surfacePrimitive", "skin", "subdSurface", "extendSurface"]
+    );
 }
