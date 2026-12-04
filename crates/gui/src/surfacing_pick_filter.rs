@@ -6,7 +6,10 @@ mod diagnostics;
 pub use diagnostics::{DiagnosticShaderParams, GuiDiagnosticShaderMode, GuiDiagnosticShaderPreset};
 #[path = "surfacing_tool_dialog.rs"]
 pub(crate) mod tool_dialog;
-pub use tool_dialog::GuiSurfacePrimitiveKind;
+pub use tool_dialog::{
+    GuiSurfacePrimitiveKind, SurfacingOptionField, SurfacingOptionWidget, tool_option_field_labels,
+    tool_option_fields, tool_option_schema, tool_requires_picks,
+};
 
 use crate::GuiCommandState;
 

@@ -233,6 +233,7 @@ impl SurfacingToolSession {
         let radius = self.positive("radius")?;
         let form_factor = self.positive("form_factor")?;
         let u_samples = self.usize_param("u_samples", 3, 64)?;
+        let (mode, continuity, flip_normal_a, flip_normal_b) = self.fillet_options()?;
         let span = (radius * 6.0).max(6.0);
         let sa = primitive_plane(origin, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], span, span)
             .map_err(|e| e.to_string())?;
@@ -242,14 +243,14 @@ impl SurfacingToolSession {
             spec: Box::new(SurfaceFilletSpec {
                 surface_a: sa,
                 surface_b: sb,
-                mode: SurfaceFilletMode::Circular,
+                mode,
                 radius,
                 radius_law: None,
                 form_factor,
-                continuity: ContinuityOrder::G1Tangent,
+                continuity,
                 trim_type: FilletTrimType::Automatic,
-                flip_normal_a: false,
-                flip_normal_b: true,
+                flip_normal_a,
+                flip_normal_b,
                 u_samples,
             }),
         })
@@ -286,7 +287,7 @@ impl SurfacingToolSession {
                     [u_min, v_max],
                 ],
             },
-            keep: TrimKeepRegion::KeepInside,
+            keep: self.trim_keep_region()?,
         })
     }
 
@@ -312,19 +313,16 @@ impl SurfacingToolSession {
         let width = self.positive("width")?;
         let height = self.positive("height")?;
         let distance = self.positive("distance")?;
-        let mode = match self.usize_param("mode", 0, 1)? {
-            0 => ExtendMode::Linear,
-            _ => ExtendMode::Extrapolate,
-        };
+        let (mode, edge, merge) = self.extend_options()?;
         let base_surface = primitive_plane(origin, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], width, height)
             .map_err(|e| e.to_string())?;
         Ok(SurfacingOperation::ExtendSurface {
             base_surface,
-            edge: SurfaceBoundaryEdge::UMax,
+            edge,
             distance: Some(distance),
             percent: None,
             mode,
-            merge: false,
+            merge,
         })
     }
 
@@ -335,11 +333,7 @@ impl SurfacingToolSession {
                 "surfacing tool AlignSurface: gap must be >= 0 (got {gap})"
             ));
         }
-        let continuity = match self.usize_param("continuity", 0, 2)? {
-            0 => ContinuityOrder::G0Position,
-            1 => ContinuityOrder::G1Tangent,
-            _ => ContinuityOrder::G2Curvature,
-        };
+        let continuity = self.align_continuity()?;
         Ok(SurfacingOperation::AlignSurface {
             master_surface: cubic_plane(origin, 0.0)?,
             master_edge: SurfaceBoundaryEdge::UMax,
@@ -376,6 +370,7 @@ impl SurfacingToolSession {
         }
         let iterations = self.usize_param("iterations", 1, 100)?;
         let lock_boundary = self.param("lock_boundary")? != 0.0;
+        let (smooth_u, smooth_v, edge_influence) = self.fair_options();
         let mut noisy = cubic_plane(origin, 0.0)?;
         noisy.cv_grid[1][1][2] += 0.6;
         Ok(SurfacingOperation::FairSurface {
@@ -383,9 +378,9 @@ impl SurfacingToolSession {
             smoothing_factor,
             iterations,
             lock_boundary,
-            smooth_u: true,
-            smooth_v: true,
-            edge_influence: 1.0,
+            smooth_u,
+            smooth_v,
+            edge_influence,
         })
     }
 

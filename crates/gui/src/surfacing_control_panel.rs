@@ -11,11 +11,23 @@ use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiCommandState, GuiDiagnosticShaderMode,
-    GuiShellAction,
+    GuiDiagnosticShaderPreset, GuiShellAction,
 };
 use imgui::{Condition, Ui};
 
 const TITLE: &str = "Surfacing Control Panel";
+/// Default top-Y anchor below the ribbon height so the Control Panel never overlaps the ribbon.
+pub const CONTROL_PANEL_DEFAULT_TOP_Y: f32 = 156.0;
+/// Default floating size large enough to display all 8 Diagnostic Shading presets without scrolling.
+pub const CONTROL_PANEL_DEFAULT_SIZE: [f32; 2] = [330.0, 560.0];
+const CONTROL_PANEL_RIGHT_MARGIN: f32 = 12.0;
+
+/// Compute the right-aligned `[x, y]` anchor below the ribbon for `SurfacingControlPanel`.
+pub fn control_panel_default_anchor(viewport_width: f32) -> [f32; 2] {
+    let min_x = CONTROL_PANEL_DEFAULT_SIZE[0] + CONTROL_PANEL_RIGHT_MARGIN;
+    let x = (viewport_width - CONTROL_PANEL_RIGHT_MARGIN).max(min_x);
+    [x, CONTROL_PANEL_DEFAULT_TOP_Y]
+}
 
 /// Minimum configurable isoparm interior span count per patch.
 pub const MIN_ISOPARM_DISPLAY_SPANS: u8 = 1;
@@ -67,7 +79,14 @@ impl SurfacingControlPanel {
             return;
         }
         let mut open = true;
-        crate::widget_abi::window_size(ui, [310., 440.], Condition::FirstUseEver);
+        let anchor = control_panel_default_anchor(ui.io().display_size[0]);
+        crate::widget_abi::window_position_with_pivot(
+            ui,
+            anchor,
+            [1.0, 0.0],
+            Condition::FirstUseEver,
+        );
+        crate::widget_abi::window_size(ui, CONTROL_PANEL_DEFAULT_SIZE, Condition::FirstUseEver);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
             draw_isoparm_section(ui, state, actions);
             ui.separator();
@@ -152,31 +171,50 @@ fn draw_diagnostic_shading_section(
 ) {
     ui.text("Diagnostic Shading");
     let active = state.advanced_surfacing.active_diagnostic_shader;
-    if ui.radio_button_bool("Shaded (Off)", active.is_none()) && active.is_some() {
-        actions.push(GuiShellAction::AdvancedSurfacing(
-            GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
-        ));
+    let modes: [Option<GuiDiagnosticShaderMode>; 8] = [
+        None,
+        Some(GuiDiagnosticShaderMode::Zebra),
+        Some(GuiDiagnosticShaderMode::GaussianCurvature),
+        Some(GuiDiagnosticShaderMode::MeanCurvature),
+        Some(GuiDiagnosticShaderMode::DraftAngle),
+        Some(GuiDiagnosticShaderMode::Isophote),
+        Some(GuiDiagnosticShaderMode::HighlightLines),
+        Some(GuiDiagnosticShaderMode::ClayAo),
+    ];
+    if let Some(_table) = crate::widget_abi::begin_table(ui, "##surfacing-diag-modes", 2) {
+        for mode_opt in modes {
+            ui.table_next_column();
+            let label = match mode_opt {
+                None => "Shaded (Off)",
+                Some(m) => m.label(),
+            };
+            if ui.radio_button_bool(label, active == mode_opt) && active != mode_opt {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::SetDiagnosticShader(mode_opt),
+                ));
+            }
+        }
     }
-    for mode in [
-        GuiDiagnosticShaderMode::Zebra,
-        GuiDiagnosticShaderMode::GaussianCurvature,
-        GuiDiagnosticShaderMode::MeanCurvature,
-        GuiDiagnosticShaderMode::DraftAngle,
-        GuiDiagnosticShaderMode::Isophote,
-        GuiDiagnosticShaderMode::ClayAo,
-    ] {
-        if ui.radio_button_bool(mode.label(), active == Some(mode)) && active != Some(mode) {
-            actions.push(GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(mode)),
-            ));
+    ui.text_disabled("Presets");
+    let current_params = state.advanced_surfacing.diagnostic_shader_params;
+    if let Some(_table) = crate::widget_abi::begin_table(ui, "##surfacing-diag-presets", 2) {
+        for preset in GuiDiagnosticShaderPreset::ALL {
+            ui.table_next_column();
+            let btn = format!("{}##diag-preset-{:?}", preset.label(), preset);
+            if ui.small_button(&btn) {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(preset.mode())),
+                ));
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(
+                        preset.apply(current_params),
+                    ),
+                ));
+            }
         }
     }
     if active.is_some() {
-        draw_diagnostic_params(
-            ui,
-            state.advanced_surfacing.diagnostic_shader_params,
-            actions,
-        );
+        draw_diagnostic_params(ui, current_params, actions);
     }
 }
 
@@ -227,5 +265,17 @@ mod tests {
         let mut registry = DockRegistry::default();
         panel.register_dockable(&mut registry).unwrap();
         assert!(!panel.open.is_open());
+    }
+
+    #[test]
+    fn surfacing_control_panel_anchors_right_aligned_below_ribbon() {
+        let anchor = control_panel_default_anchor(1280.0);
+        assert!(
+            anchor[1] >= 150.0,
+            "Control Panel top Y ({}) must sit below the ribbon",
+            anchor[1]
+        );
+        assert_eq!(anchor[0], 1280.0 - CONTROL_PANEL_RIGHT_MARGIN);
+        assert!(CONTROL_PANEL_DEFAULT_SIZE[1] >= 520.0);
     }
 }

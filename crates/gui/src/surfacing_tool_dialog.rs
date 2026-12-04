@@ -7,6 +7,13 @@ use crate::{
 };
 use imgui::Ui;
 
+#[path = "surfacing_option_schema.rs"]
+mod option_schema;
+pub use option_schema::{
+    SurfacingOptionField, SurfacingOptionWidget, tool_option_field_labels, tool_option_fields,
+    tool_option_schema, tool_requires_picks,
+};
+
 const DIALOG_WIDTH: f32 = 320.0;
 const WINDOW_ID_SUFFIX: &str = "###surfacing-tool-options";
 
@@ -162,9 +169,11 @@ pub(crate) fn panel(
         return;
     }
     let params = &state.advanced_surfacing.active_tool_params;
+    let pick_mode = state.advanced_surfacing.active_tool_pick_mode;
+    let visible_fields = tool_option_fields(kind, pick_mode);
     let show_inputs = should_show_inputs_section(state);
     let title = format!("{}{WINDOW_ID_SUFFIX}", window_title(kind));
-    let height = estimated_height(ui, state, params.len(), show_inputs);
+    let height = estimated_height(ui, state, visible_fields.len(), show_inputs);
     crate::widget_abi::fit_viewport_properties(ui, &title, area, [DIALOG_WIDTH, height]);
     let _border = crate::theme::property_window_border(ui);
     let mut open = true;
@@ -180,9 +189,9 @@ pub(crate) fn panel(
                 draw_inputs_section(ui, state, actions);
             }
             ui.separator();
-            draw_param_controls(ui, kind, params, actions);
+            draw_param_controls(ui, &visible_fields, params, actions);
             ui.separator();
-            draw_footer_buttons(ui, state, actions);
+            draw_footer_buttons(ui, state, kind, actions);
         });
     if !open {
         actions.push(GuiShellAction::AdvancedSurfacing(
@@ -262,81 +271,91 @@ fn draw_inputs_section(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiSh
 
 fn draw_param_controls(
     ui: &Ui,
-    kind: GuiSurfacingToolKind,
+    fields: &[SurfacingOptionField],
     params: &std::collections::BTreeMap<String, f64>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if params.is_empty() {
+    if fields.is_empty() {
         ui.text_disabled("No adjustable parameters.");
         return;
     }
-    for (key, &current) in params {
-        if kind == GuiSurfacingToolKind::SurfacePrimitive && key == "primitive_kind" {
-            draw_primitive_kind_combo(ui, current, actions);
-            continue;
-        }
-        let label = format!("{}##surfacing-param-{key}", humanize_param_key(key));
-        if key == "lock_boundary" {
-            let mut checked = current.round() != 0.0;
-            if ui.checkbox(&label, &mut checked) {
-                actions.push(GuiShellAction::AdvancedSurfacing(
-                    GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                        key: key.clone(),
-                        value: if checked { 1.0 } else { 0.0 },
-                    },
-                ));
+    for field in fields {
+        let current = params
+            .get(field.key)
+            .copied()
+            .unwrap_or(field.default_value);
+        let label = format!("{}##surfacing-param-{}", field.label, field.key);
+        match field.widget {
+            SurfacingOptionWidget::Dropdown(options) => {
+                if options.is_empty() {
+                    continue;
+                }
+                let mut selected =
+                    (current.round().max(0.0) as usize).min(options.len().saturating_sub(1));
+                if ui.combo_simple_string(&label, &mut selected, options) {
+                    actions.push(GuiShellAction::AdvancedSurfacing(
+                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                            key: field.key.into(),
+                            value: selected as f64,
+                        },
+                    ));
+                }
             }
-            continue;
-        }
-        if is_integer_param(key) {
-            let mut value = current.round() as i32;
-            if ui.input_scalar(&label, &mut value).step(1).build() {
-                actions.push(GuiShellAction::AdvancedSurfacing(
-                    GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                        key: key.clone(),
-                        value: f64::from(value),
-                    },
-                ));
+            SurfacingOptionWidget::Checkbox => {
+                let mut checked = current.round() != 0.0;
+                if ui.checkbox(&label, &mut checked) {
+                    actions.push(GuiShellAction::AdvancedSurfacing(
+                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                            key: field.key.into(),
+                            value: if checked { 1.0 } else { 0.0 },
+                        },
+                    ));
+                }
             }
-            continue;
-        }
-        let mut value = current;
-        if ui
-            .input_scalar(&label, &mut value)
-            .step(0.5)
-            .display_format("%.3f")
-            .build()
-            && value.is_finite()
-        {
-            actions.push(GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                    key: key.clone(),
-                    value,
-                },
-            ));
+            SurfacingOptionWidget::Integer { min, max } => {
+                let mut value = (current.round() as i32).clamp(min, max);
+                if ui.input_scalar(&label, &mut value).step(1).build() {
+                    actions.push(GuiShellAction::AdvancedSurfacing(
+                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                            key: field.key.into(),
+                            value: f64::from(value.clamp(min, max)),
+                        },
+                    ));
+                }
+            }
+            SurfacingOptionWidget::Float { step, min, max } => {
+                let mut value = current;
+                if ui
+                    .input_scalar(&label, &mut value)
+                    .step(step)
+                    .display_format("%.3f")
+                    .build()
+                    && value.is_finite()
+                {
+                    if let Some(lo) = min {
+                        value = value.max(lo);
+                    }
+                    if let Some(hi) = max {
+                        value = value.min(hi);
+                    }
+                    actions.push(GuiShellAction::AdvancedSurfacing(
+                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                            key: field.key.into(),
+                            value,
+                        },
+                    ));
+                }
+            }
         }
     }
 }
 
-fn draw_primitive_kind_combo(ui: &Ui, current: f64, actions: &mut Vec<GuiShellAction>) {
-    let mut selected =
-        (current.round().max(0.0) as usize).min(GuiSurfacePrimitiveKind::ALL.len() - 1);
-    let labels: [&str; 6] = GuiSurfacePrimitiveKind::ALL.map(GuiSurfacePrimitiveKind::label);
-    if ui.combo_simple_string(
-        "Primitive##surfacing-primitive-kind",
-        &mut selected,
-        &labels,
-    ) {
-        actions.push(GuiShellAction::AdvancedSurfacing(
-            GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                key: "primitive_kind".into(),
-                value: selected as f64,
-            },
-        ));
-    }
-}
-
-fn draw_footer_buttons(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+fn draw_footer_buttons(
+    ui: &Ui,
+    state: &GuiCommandState,
+    kind: GuiSurfacingToolKind,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let accept_action =
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::AcceptSurfacingTool);
     let cancel_action =
@@ -349,46 +368,22 @@ fn draw_footer_buttons(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiSh
     }
     drop(_accept_disabled);
     ui.same_line();
+    if ui.button("Reset##surfacing-reset-params") {
+        for field in tool_option_schema(kind) {
+            actions.push(GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                    key: field.key.into(),
+                    value: field.default_value,
+                },
+            ));
+        }
+    }
+    ui.same_line();
     let _cancel_disabled = ui.begin_disabled(!cancel_action.enabled(state));
     if ui.button("Cancel") {
         actions.push(cancel_action);
     }
     drop(_cancel_disabled);
-}
-
-fn is_integer_param(key: &str) -> bool {
-    matches!(
-        key,
-        "sections"
-            | "u_samples"
-            | "u_degree"
-            | "v_degree"
-            | "u_spans"
-            | "v_spans"
-            | "iterations"
-            | "subdiv_levels"
-            | "target_triangles"
-            | "degree"
-            | "continuity"
-            | "mode"
-            | "face_index"
-            | "kind"
-            | "primitive_kind"
-    )
-}
-
-fn humanize_param_key(key: &str) -> String {
-    key.split('_')
-        .filter(|segment| !segment.is_empty())
-        .map(|segment| {
-            let mut chars = segment.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 #[cfg(test)]

@@ -134,12 +134,10 @@ impl SurfacingToolSession {
                     .iter()
                     .map(|r| resolve_curve_ref(snapshot, r))
                     .collect::<Result<_, _>>()?;
-                let crown = self.param("crown").unwrap_or(0.0);
-                let options = (crown.abs() > 1e-9).then(|| SkinOptions {
-                    crown: SkinCrownMode::Proportional(crown),
-                    ..Default::default()
-                });
-                SurfacingOperation::Skin { sections, options }
+                SurfacingOperation::Skin {
+                    sections,
+                    options: self.skin_options(),
+                }
             }
             GuiSurfacingToolKind::Rail => {
                 let curves: Vec<_> = curve_refs
@@ -189,18 +187,19 @@ impl SurfacingToolSession {
                 }
                 let surface_a = resolve_surface_ref(snapshot, &body_refs[0])?;
                 let surface_b = resolve_surface_ref(snapshot, &body_refs[1])?;
+                let (mode, continuity, flip_normal_a, flip_normal_b) = self.fillet_options()?;
                 SurfacingOperation::SurfaceFillet {
                     spec: Box::new(SurfaceFilletSpec {
                         surface_a,
                         surface_b,
-                        mode: SurfaceFilletMode::Circular,
+                        mode,
                         radius: self.positive("radius")?,
                         radius_law: None,
                         form_factor: self.positive("form_factor")?,
-                        continuity: ContinuityOrder::G1Tangent,
+                        continuity,
                         trim_type: FilletTrimType::Automatic,
-                        flip_normal_a: false,
-                        flip_normal_b: true,
+                        flip_normal_a,
+                        flip_normal_b,
                         u_samples: self.usize_param("u_samples", 3, 64)?,
                     }),
                 }
@@ -211,18 +210,14 @@ impl SurfacingToolSession {
                     .ok_or_else(|| "ExtendSurface requires a picked target surface".to_string())?;
                 let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
                 let distance = self.positive("distance")?;
-                let mode = match self.usize_param("mode", 0, 2)? {
-                    0 => ExtendMode::Linear,
-                    1 => ExtendMode::Extrapolate,
-                    _ => ExtendMode::AlongEdge,
-                };
+                let (mode, edge, merge) = self.extend_options()?;
                 SurfacingOperation::ExtendSurface {
                     base_surface,
-                    edge: SurfaceBoundaryEdge::UMax,
+                    edge,
                     distance: Some(distance),
                     percent: None,
                     mode,
-                    merge: false,
+                    merge,
                 }
             }
             GuiSurfacingToolKind::RebuildSurface => {
@@ -243,14 +238,15 @@ impl SurfacingToolSession {
                     .first()
                     .ok_or_else(|| "FairSurface requires a picked target surface".to_string())?;
                 let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                let (smooth_u, smooth_v, edge_influence) = self.fair_options();
                 SurfacingOperation::FairSurface {
                     base_surface,
                     smoothing_factor: self.positive("smoothing_factor")?,
                     iterations: self.usize_param("iterations", 1, 100)?,
                     lock_boundary: self.param("lock_boundary")? != 0.0,
-                    smooth_u: true,
-                    smooth_v: true,
-                    edge_influence: 1.0,
+                    smooth_u,
+                    smooth_v,
+                    edge_influence,
                 }
             }
             GuiSurfacingToolKind::AlignSurface => {
@@ -259,11 +255,7 @@ impl SurfacingToolSession {
                 }
                 let master_surface = resolve_surface_ref(snapshot, &body_refs[0])?;
                 let slave_surface = resolve_surface_ref(snapshot, &body_refs[1])?;
-                let continuity = match self.usize_param("continuity", 0, 2)? {
-                    0 => ContinuityOrder::G0Position,
-                    1 => ContinuityOrder::G1Tangent,
-                    _ => ContinuityOrder::G2Curvature,
-                };
+                let continuity = self.align_continuity()?;
                 SurfacingOperation::AlignSurface {
                     master_surface,
                     master_edge: SurfaceBoundaryEdge::UMax,
@@ -305,7 +297,7 @@ impl SurfacingToolSession {
                 SurfacingOperation::TrimSurface {
                     base_surface,
                     tool,
-                    keep: TrimKeepRegion::KeepInside,
+                    keep: self.trim_keep_region()?,
                 }
             }
             _ => self.build_operation(origin)?,

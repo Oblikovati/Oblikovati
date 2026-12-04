@@ -233,3 +233,158 @@ fn inspect_analysis_shading_menu_opens_in_both_expanded_and_collapsed_layouts() 
         "Inspect > Analysis > Shading popup should open from inside the collapsed flyout"
     );
 }
+
+#[test]
+fn pick_mode_hides_demo_geometry_fields_for_all_input_requiring_tools() {
+    let forbidden = [
+        "Width", "Length", "Height", "Sections", "U Min", "U Max", "V Min", "V Max",
+    ];
+    for kind in GuiSurfacingToolKind::ALL {
+        let labels = tool_option_field_labels(kind, true);
+        if tool_requires_picks(kind) {
+            for label in &labels {
+                assert!(
+                    !forbidden.contains(label),
+                    "{kind:?} in pick_mode=true must hide demo-only field {label:?} (got {labels:?})"
+                );
+            }
+        }
+    }
+    // Primitives and SubdSurface (required_picks == 0) keep their dimension fields directly.
+    let prim_labels = tool_option_field_labels(GuiSurfacingToolKind::SurfacePrimitive, true);
+    assert!(prim_labels.contains(&"Primitive"));
+    assert!(prim_labels.contains(&"Width"));
+    assert!(prim_labels.contains(&"Height"));
+    assert!(prim_labels.contains(&"Radius"));
+    let subd_labels = tool_option_field_labels(GuiSurfacingToolKind::SubdSurface, true);
+    assert!(subd_labels.contains(&"Width"));
+    assert!(subd_labels.contains(&"Depth"));
+    assert!(subd_labels.contains(&"Height"));
+}
+
+#[test]
+fn demo_defaults_mode_reveals_demo_geometry_fields() {
+    let skin_demo = tool_option_field_labels(GuiSurfacingToolKind::Skin, false);
+    assert!(skin_demo.contains(&"Width"));
+    assert!(skin_demo.contains(&"Length"));
+    assert!(skin_demo.contains(&"Sections"));
+
+    let trim_demo = tool_option_field_labels(GuiSurfacingToolKind::TrimSurface, false);
+    assert!(trim_demo.contains(&"Trim Type"));
+    assert!(trim_demo.contains(&"U Min"));
+    assert!(trim_demo.contains(&"V Max"));
+
+    let rebuild_demo = tool_option_field_labels(GuiSurfacingToolKind::RebuildSurface, false);
+    assert!(rebuild_demo.contains(&"Width"));
+    assert!(rebuild_demo.contains(&"Height"));
+}
+
+#[test]
+fn alias_parity_dropdown_and_checkbox_metadata_for_core_surfacing_tools() {
+    let find_field = |kind: GuiSurfacingToolKind, label: &str| {
+        tool_option_fields(kind, true)
+            .into_iter()
+            .find(|f| f.label == label)
+            .unwrap_or_else(|| panic!("{kind:?} missing expected field {label:?}"))
+    };
+
+    // Skin
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::Skin, "Crown Mode").widget,
+        SurfacingOptionWidget::Dropdown(&["Proportional", "Fixed"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::Skin, "Explicit Control").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::Skin, "Rebuild").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::Skin, "Flow Control Start").widget,
+        SurfacingOptionWidget::Dropdown(&["Free", "Tangent", "Curvature"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::Skin, "Flow Control End").widget,
+        SurfacingOptionWidget::Dropdown(&["Free", "Tangent", "Curvature"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::Skin, "Topology").widget,
+        SurfacingOptionWidget::Dropdown(&["Single", "Multi"])
+    );
+    assert!((find_field(GuiSurfacingToolKind::Skin, "Min Span").default_value - 0.01).abs() < 1e-9);
+    let _ = find_field(GuiSurfacingToolKind::Skin, "Crown");
+
+    // Extend
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::ExtendSurface, "Extend Type").widget,
+        SurfacingOptionWidget::Dropdown(&["Linear", "Extrapolate", "Circular", "AlongEdge"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::ExtendSurface, "Edge").widget,
+        SurfacingOptionWidget::Dropdown(&["U Min", "U Max", "V Min", "V Max"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::ExtendSurface, "Merge").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    let _ = find_field(GuiSurfacingToolKind::ExtendSurface, "Distance");
+
+    // Rebuild
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::RebuildSurface, "Non-Rational").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    let _ = find_field(GuiSurfacingToolKind::RebuildSurface, "U Degree");
+    let _ = find_field(GuiSurfacingToolKind::RebuildSurface, "V Degree");
+    let _ = find_field(GuiSurfacingToolKind::RebuildSurface, "U Spans");
+    let _ = find_field(GuiSurfacingToolKind::RebuildSurface, "V Spans");
+    let _ = find_field(GuiSurfacingToolKind::RebuildSurface, "Max Deviation");
+
+    // Trim
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::TrimSurface, "Trim Type").widget,
+        SurfacingOptionWidget::Dropdown(&["Keep Inside", "Keep Outside", "Divide"])
+    );
+
+    // Align
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::AlignSurface, "Continuity").widget,
+        SurfacingOptionWidget::Dropdown(&["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Torsion"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::AlignSurface, "Modify").widget,
+        SurfacingOptionWidget::Dropdown(&["Project", "Edge"])
+    );
+    let _ = find_field(GuiSurfacingToolKind::AlignSurface, "Gap");
+    let _ = find_field(GuiSurfacingToolKind::AlignSurface, "Tangent");
+    let _ = find_field(GuiSurfacingToolKind::AlignSurface, "Curvature");
+
+    // Surface Fillet
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::SurfaceFillet, "Continuity").widget,
+        SurfacingOptionWidget::Dropdown(&["G0 Chamfer", "G1 Tangent", "G2 Curvature", "G3 Curvature"])
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::SurfaceFillet, "Flip Normal A").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::SurfaceFillet, "Flip Normal B").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    let _ = find_field(GuiSurfacingToolKind::SurfaceFillet, "Radius");
+
+    // Fair Surface
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::FairSurface, "Smooth U").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    assert_eq!(
+        find_field(GuiSurfacingToolKind::FairSurface, "Smooth V").widget,
+        SurfacingOptionWidget::Checkbox
+    );
+    let _ = find_field(GuiSurfacingToolKind::FairSurface, "Smoothing Factor");
+    let _ = find_field(GuiSurfacingToolKind::FairSurface, "Edge Influence");
+}
