@@ -245,7 +245,12 @@ fn upper_edge_has_sloping_result(world: &mut ApplicationWorld) {
 }
 
 #[then("no equation-linked conditional contrast is claimed")]
-fn no_equation_contrast_claimed(_world: &mut ApplicationWorld) {}
+fn no_equation_contrast_claimed(world: &mut ApplicationWorld) {
+    let status = world.state().sketch_rotate.expect("Rotate open");
+    assert_eq!(status.dim_policy, GuiSketchRotateDimPolicy::IfNoEquation);
+    assert_eq!(status.geom_policy, GuiSketchRotateGeomPolicy::Always);
+    assert_eq!(status.stage, GuiSketchRotateStage::Geometry);
+}
 
 #[given("the diagonal is selected in Rotate and the command is requesting a center")]
 fn diagonal_selected_requesting_center(world: &mut ApplicationWorld) {

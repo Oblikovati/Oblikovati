@@ -233,14 +233,23 @@ fn min_max_match_before_saving(world: &mut ApplicationWorld) {
     let rows = world.state().measure.expect("Measure").rows;
     let (exp_min, exp_max) = h::SCALE_MEM.with(|m| {
         let m = m.borrow();
-        (m.measured_min_dist.clone(), m.measured_max_dist.clone())
+        (
+            m.measured_min_dist
+                .clone()
+                .expect("expected baseline min distance recorded before saving"),
+            m.measured_max_dist
+                .clone()
+                .expect("expected baseline max distance recorded before saving"),
+        )
     });
-    if let Some(min_v) = exp_min {
-        assert!(rows.contains(&min_v), "min distance mismatch");
-    }
-    if let Some(max_v) = exp_max {
-        assert!(rows.contains(&max_v), "max distance mismatch");
-    }
+    assert!(
+        rows.contains(&exp_min),
+        "min distance mismatch: expected {exp_min:?} in {rows:?}"
+    );
+    assert!(
+        rows.contains(&exp_max),
+        "max distance mismatch: expected {exp_max:?} in {rows:?}"
+    );
 }
 
 #[given("the user opens Scale with optimization disabled and precise input off")]

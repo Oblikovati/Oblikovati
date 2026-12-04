@@ -248,19 +248,35 @@ fn undo_and_immediate_redo(world: &mut ApplicationWorld) {
         .iter()
         .map(|p| p.position)
         .collect();
-    let before = h::STRETCH_MEM.with(|m| m.borrow().points_before.clone());
-    assert_eq!(undone, before, "Undo should restore lower location");
+    h::STRETCH_MEM.with(|m| {
+        let mut mem = m.borrow_mut();
+        mem.points_after = after_points;
+        mem.undone_points = Some(undone);
+    });
     h::invoke_redo(world);
+}
+
+#[then("the lower and upper positions respectively return")]
+fn lower_and_upper_return(world: &mut ApplicationWorld) {
+    let (before, after, undone) = h::STRETCH_MEM.with(|m| {
+        let mem = m.borrow();
+        (
+            mem.points_before.clone(),
+            mem.points_after.clone(),
+            mem.undone_points
+                .clone()
+                .expect("expected Undo snapshot before Redo"),
+        )
+    });
+    assert_eq!(undone, before, "Undo should restore lower location");
     let redone: Vec<_> = h::current_sketch(world)
         .points()
         .iter()
         .map(|p| p.position)
         .collect();
-    assert_eq!(redone, after_points, "Redo should restore upper location");
+    assert_eq!(redone, after, "Redo should restore upper location");
+    assert_ne!(before, after, "upper position should differ from lower");
 }
-
-#[then("the lower and upper positions respectively return")]
-fn lower_and_upper_return(_world: &mut ApplicationWorld) {}
 
 #[given("Stretch is open with Precise Input and Optimize for Single Selection unchecked")]
 fn stretch_open_both_unchecked(world: &mut ApplicationWorld) {
