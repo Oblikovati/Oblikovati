@@ -29,6 +29,8 @@ mod advanced_surfacing_eval_ext2;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_menu_studio1;
 #[cfg(target_os = "linux")]
+mod advanced_surfacing_menu_studio2;
+#[cfg(target_os = "linux")]
 mod advanced_surfacing_nav_pick;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
