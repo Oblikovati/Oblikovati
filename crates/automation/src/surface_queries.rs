@@ -11,7 +11,7 @@ use oblikovati_model::{
     },
     history::DocumentSnapshot,
     surfacing::{
-        ClassAContinuityTolerances, ContinuityOrder, SurfaceBoundaryEdge,
+        ClassAContinuityTolerances, SurfaceBoundaryEdge,
         align_rebuild::measure_surface_edge_continuity,
         primary_surfaces::NurbsSurfacePatch,
     },
@@ -130,13 +130,21 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             )
             .map_err(Error)?;
             let tol = ClassAContinuityTolerances::default();
+            // Align `maxGap` with `alignReport.gapBefore`/`gapAfter` and `surface.worldToUv`
+            // (raw patch units; `measure_surface_edge_continuity` applies an internal cm->mm 10x).
+            let max_gap = report.max_position_gap_mm * 0.1;
+            let g0 = tol.passes_g0(max_gap);
+            let g1 = g0 && tol.passes_g1(report.max_tangent_angle_deg);
+            let g2 = g1
+                && report.max_curvature_rel_err.is_finite()
+                && report.max_curvature_rel_err <= tol.curvature_ratio;
             encode(&SurfaceContinuityResult {
-                max_gap: report.max_position_gap_mm,
+                max_gap,
                 max_angle_deg: report.max_tangent_angle_deg,
                 max_curvature_diff: report.max_curvature_rel_err,
-                g0: report.meets(ContinuityOrder::G0Position, tol),
-                g1: report.meets(ContinuityOrder::G1Tangent, tol),
-                g2: report.meets(ContinuityOrder::G2Curvature, tol),
+                g0,
+                g1,
+                g2,
                 samples: report.samples,
             })
         }

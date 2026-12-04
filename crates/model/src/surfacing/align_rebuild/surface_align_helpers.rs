@@ -92,13 +92,16 @@ pub(super) fn estimate_cross_scale(
     master_edge: SurfaceBoundaryEdge,
     slave: &NurbsSurfacePatch,
     slave_edge: SurfaceBoundaryEdge,
+    master_range: (f64, f64),
 ) -> Result<f64, String> {
     let end_m = edge_curve_end(master_edge);
     let end_s = edge_curve_end(slave_edge);
+    let (s_m0, s_m1) = master_range;
     let mut sum_m = 0.0;
     let mut sum_s = 0.0;
     for &s_norm in &[0.0, 0.25, 0.5, 0.75, 1.0] {
-        let iso_m = extract_cross_isoparm(master, master_edge, s_norm)?;
+        let s_m = (s_m0 + s_norm * (s_m1 - s_m0)).clamp(0.0, 1.0);
+        let iso_m = extract_cross_isoparm(master, master_edge, s_m)?;
         let iso_s = extract_cross_isoparm(slave, slave_edge, s_norm)?;
         sum_m += vec3::norm(iso_m.d1(end_param(&iso_m, end_m)));
         sum_s += vec3::norm(iso_s.d1(end_param(&iso_s, end_s)));

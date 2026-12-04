@@ -114,9 +114,11 @@ pub(crate) fn resolve_latest_surfacing_feature<'a>(
     };
     let mut current_def: &super::SurfacingFeatureDefinition = initial_def;
     let mut current_name = slice[start_idx].name();
+    let root_name = current_name;
     for later in &slice[(start_idx + 1)..] {
         if let WorkGeometryDefinition::Surfacing(def) = later.definition()
-            && def.in_place_target_feature_name() == Some(current_name)
+            && let Some(target) = def.in_place_target_feature_name()
+            && (target == current_name || target == root_name)
         {
             current_def = def;
             current_name = later.name();

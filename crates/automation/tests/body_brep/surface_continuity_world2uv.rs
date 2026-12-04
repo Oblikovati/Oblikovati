@@ -243,7 +243,7 @@ fn surface_continuity_measures_g0_g1_g2_before_and_after_align_surface() {
     .unwrap();
     assert_eq!(before["samples"].as_u64(), Some(17));
     assert!(!before["g0"].as_bool().unwrap());
-    assert!(before["maxGap"].as_f64().unwrap() > 1.0);
+    assert!(before["maxGap"].as_f64().unwrap() > 0.3);
 
     // Align Skin2's uMin edge to Skin1's uMax edge at G2 curvature continuity.
     let _: FeatureInfo = wire_call(
@@ -289,4 +289,198 @@ fn surface_continuity_measures_g0_g1_g2_before_and_after_align_surface() {
     assert!(after["maxGap"].as_f64().unwrap() < 1e-3);
     assert!(after["maxAngleDeg"].as_f64().unwrap() < 0.1);
     assert!(after["maxCurvatureDiff"].as_f64().unwrap() < 0.1);
+}
+
+#[test]
+fn b1_b2_b3_b4_mismatched_span_align_g1_g2_and_unit_parity() {
+    let (mut files, mut guids, mut replay, extrude) = setup_surfacing_part();
+    let host = FileHost::new(&mut files, &mut guids, "test")
+        .with_extrusion(&extrude)
+        .with_part_topology(&mut replay);
+
+    let make_sections = |xs: &[f64], y0: f64, y_dir: f64, z_scale: f64| -> Vec<NurbsCurve3D> {
+        xs.iter()
+            .map(|&x| {
+                let zb = 280.0 + (1150.0 - x) * 0.52;
+                NurbsCurve3D::from_cvs(
+                    3,
+                    vec![
+                        [x, y0, zb],
+                        [x, y0 + y_dir * 40.0, zb + 12.0 * z_scale],
+                        [x, y0 + y_dir * 90.0, zb + 18.0 * z_scale],
+                        [x, y0 + y_dir * 150.0, zb + 5.0 * z_scale],
+                    ],
+                    None,
+                )
+                .unwrap()
+            })
+            .collect()
+    };
+
+    let xs_hood = [1200.0, 1150.0, 1080.0, 1000.0, 920.0, 840.0, 780.0, 720.0];
+    let xs_fender = [1150.0, 1080.0, 1000.0, 920.0, 840.0, 780.0, 720.0];
+
+    let _: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "skin".into(),
+            args: JsonValue(Some(json!({
+                "sections": make_sections(&xs_hood, 436.0, -1.0, 1.0),
+                "name": "Skin1"
+            }))),
+        },
+    )
+    .unwrap();
+    let _: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "skin".into(),
+            args: JsonValue(Some(json!({
+                "sections": make_sections(&xs_fender, 442.5, 1.0, 2.2),
+                "name": "Skin2"
+            }))),
+        },
+    )
+    .unwrap();
+
+    let cont_before: serde_json::Value = wire_call(
+        &host,
+        METHOD_SURFACE_CONTINUITY,
+        &json!({
+            "bodyA": "Skin1", "edgeA": "uMin",
+            "bodyB": "Skin2", "edgeB": "uMin",
+            "samples": 17,
+        }),
+    )
+    .unwrap();
+    let gap_before_cont = cont_before["maxGap"].as_f64().unwrap();
+
+    let align_g1_resp: serde_json::Value = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "alignSurface".into(),
+            args: JsonValue(Some(json!({
+                "bodyRefs": ["Skin1", "Skin2"],
+                "masterEdge": "uMin",
+                "slaveEdge": "uMin",
+                "continuity": "g1Tangent",
+                "name": "Align1"
+            }))),
+        },
+    )
+    .unwrap();
+    let rep_g1 = align_g1_resp.get("alignReport").expect("alignReport G1");
+    let gap_before_rep = rep_g1["gapBefore"].as_f64().unwrap();
+    let gap_after_rep = rep_g1["gapAfter"].as_f64().unwrap();
+    let angle_after_rep = rep_g1["angleAfterDeg"].as_f64().unwrap();
+
+    // B1: surface.continuity maxGap and alignReport.gapBefore must agree (no 10x mismatch).
+    approx(gap_before_cont, gap_before_rep, 1e-4);
+    assert!(gap_after_rep < 0.05, "B2: gapAfter={gap_after_rep}");
+    assert!(angle_after_rep < 0.1, "B2: angleAfterDeg={angle_after_rep}");
+
+    let cont_g1: serde_json::Value = wire_call(
+        &host,
+        METHOD_SURFACE_CONTINUITY,
+        &json!({
+            "bodyA": "Skin1", "edgeA": "uMin",
+            "bodyB": "Skin2", "edgeB": "uMin",
+            "samples": 17,
+        }),
+    )
+    .unwrap();
+    approx(cont_g1["maxGap"].as_f64().unwrap(), gap_after_rep, 1e-4);
+    assert!(cont_g1["g0"].as_bool().unwrap(), "B2 G0: {cont_g1}");
+    assert!(cont_g1["g1"].as_bool().unwrap(), "B2 G1: {cont_g1}");
+    let curv_after_g1 = cont_g1["maxCurvatureDiff"].as_f64().unwrap();
+
+    // B3: chained alignSurface G2 targeting Skin2 must NOT be a no-op and must achieve G2.
+    let _: serde_json::Value = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "alignSurface".into(),
+            args: JsonValue(Some(json!({
+                "bodyRefs": ["Skin1", "Skin2"],
+                "masterEdge": "uMin",
+                "slaveEdge": "uMin",
+                "continuity": "g2Curvature",
+                "name": "Align2"
+            }))),
+        },
+    )
+    .unwrap();
+
+    let cont_g2: serde_json::Value = wire_call(
+        &host,
+        METHOD_SURFACE_CONTINUITY,
+        &json!({
+            "bodyA": "Skin1", "edgeA": "uMin",
+            "bodyB": "Skin2", "edgeB": "uMin",
+            "samples": 17,
+        }),
+    )
+    .unwrap();
+    assert!(cont_g2["g0"].as_bool().unwrap(), "B3 G0: {cont_g2}");
+    assert!(cont_g2["g1"].as_bool().unwrap(), "B3 G1: {cont_g2}");
+    assert!(cont_g2["g2"].as_bool().unwrap(), "B3 G2: {cont_g2}");
+    let curv_after_g2 = cont_g2["maxCurvatureDiff"].as_f64().unwrap();
+    assert!(
+        curv_after_g2 < curv_after_g1,
+        "B3: expected G2 curvature diff ({curv_after_g2}) < G1 ({curv_after_g1})"
+    );
+}
+
+#[test]
+fn b5_body_face_evaluate_supports_face_index_default_mode_and_point_output() {
+    let (mut files, mut guids, mut replay, extrude) = part_with_4x2x3_cm_block();
+    let host = FileHost::new(&mut files, &mut guids, "test")
+        .with_extrusion(&extrude)
+        .with_part_topology(&mut replay);
+
+    // 1. faceIndex + omitted mode + omitted inputs -> defaults to pointAtParam at midpoint.
+    let mid: serde_json::Value = wire_call(
+        &host,
+        METHOD_BODY_FACE_EVALUATE,
+        &json!({ "bodyIndex": 0, "faceIndex": 0 }),
+    )
+    .expect("body.faceEvaluate with faceIndex and default mode");
+    let mid_pt = mid["point"].as_array().expect("top-level point [x,y,z]");
+    assert_eq!(mid_pt.len(), 3);
+    assert!(mid_pt.iter().all(|v| v.as_f64().is_some_and(f64::is_finite)));
+    assert_eq!(mid["points"].as_array().map(Vec::len), Some(3));
+    assert_eq!(mid["paramRange"].as_array().map(Vec::len), Some(4));
+
+    // 2. Explicit mode = "pointAtParam" with u/v shorthand returns point + points.
+    let uv_eval: serde_json::Value = wire_call(
+        &host,
+        METHOD_BODY_FACE_EVALUATE,
+        &json!({
+            "bodyIndex": 0,
+            "faceIndex": 0,
+            "mode": "pointAtParam",
+            "u": 0.5,
+            "v": 0.5,
+        }),
+    )
+    .expect("body.faceEvaluate pointAtParam with u/v");
+    let pt = uv_eval["point"].as_array().expect("point array");
+    let pts = uv_eval["points"].as_array().expect("points array");
+    assert_eq!(pt.len(), 3);
+    assert_eq!(pts.len(), 3);
+    for i in 0..3 {
+        approx(pt[i].as_f64().unwrap(), pts[i].as_f64().unwrap(), 1e-12);
+    }
+
+    // 3. Out-of-range faceIndex returns an error.
+    let err = wire_call::<_, serde_json::Value>(
+        &host,
+        METHOD_BODY_FACE_EVALUATE,
+        &json!({ "bodyIndex": 0, "faceIndex": 99 }),
+    )
+    .expect_err("out-of-range faceIndex must error");
+    assert!(err.0.contains("faceIndex 99"), "unexpected error: {err:?}");
 }
