@@ -18,6 +18,7 @@ pub enum SurfacingCurveKind {
     FairCurve,
     PlanarizeCurve,
     OffsetCurve,
+    SectionCurve,
 }
 
 impl SurfacingCurveKind {
@@ -34,6 +35,7 @@ impl SurfacingCurveKind {
             Self::FairCurve => "FairCurve",
             Self::PlanarizeCurve => "PlanarizeCurve",
             Self::OffsetCurve => "OffsetCurve",
+            Self::SectionCurve => "SectionCurve",
         }
     }
 
@@ -50,6 +52,7 @@ impl SurfacingCurveKind {
             Self::FairCurve => "Fair Curve",
             Self::PlanarizeCurve => "Planarize Curve",
             Self::OffsetCurve => "Offset Curve",
+            Self::SectionCurve => "Section Curve",
         }
     }
 }

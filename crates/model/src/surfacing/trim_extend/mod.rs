@@ -15,6 +15,7 @@ pub mod trim_convert;
 mod tests;
 
 pub use cos::{CurveOnSurface2D, project_curve_onto_surface, surface_plane_intersection_cos};
+pub use cos_intersect::surface_plane_section_curve;
 pub use extend::{ExtendMode, extend_surface_edge};
 pub use orientation::{ShellOrientationResult, reverse_surface_orientation, unify_shell_normals};
 pub use trim::{

@@ -232,4 +232,28 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         accepted: SURFACING_SUBD_KEYS,
         fields: &[],
     },
+    KindSchema {
+        kind: crate::surfacing::KIND_CURVE_3D,
+        summary: "Create a first-class 3D NURBS curve feature (CV curve, point-interpolated edit-point curve, or planar surface section curve).",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_CV_CURVE,
+        summary: "Create a first-class 3D CV NURBS curve feature from control points and degree.",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_EDIT_POINT_CURVE,
+        summary: "Create a first-class 3D point-interpolated (Edit-Point) NURBS curve feature passing through hardpoints.",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SECTION_CURVE,
+        summary: "Create a first-class 3D planar section NURBS curve by intersecting a surface body with a plane.",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
 ];

@@ -219,3 +219,162 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
 
     round_trip_ops(ops);
 }
+
+#[test]
+fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners() {
+    use crate::surfacing::{
+        ContinuityOrder,
+        fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
+        primary_surfaces::skin_surface,
+    };
+
+    let build_corner = |y_sign: f64| {
+        let top = skin_surface(&[
+            NurbsCurve3D::line([0.0, 0.0, 4.0], [10.0, 0.0, 4.0]),
+            NurbsCurve3D::line([0.0, y_sign * 4.0, 4.0], [10.0, y_sign * 4.0, 4.0]),
+        ])
+        .expect("top skin");
+        let side = skin_surface(&[
+            NurbsCurve3D::line([0.0, y_sign * 4.0, 0.0], [10.0, y_sign * 4.0, 0.0]),
+            NurbsCurve3D::line([0.0, y_sign * 4.0, 4.0], [10.0, y_sign * 4.0, 4.0]),
+        ])
+        .expect("side skin");
+        (top, side)
+    };
+
+    for y_sign in [1.0_f64, -1.0_f64] {
+        let (top, side) = build_corner(y_sign);
+        let mut spec = SurfaceFilletSpec {
+            surface_a: top,
+            surface_b: side,
+            mode: SurfaceFilletMode::Circular,
+            radius: 0.75,
+            radius_law: None,
+            form_factor: 1.0,
+            continuity: ContinuityOrder::G1Tangent,
+            trim_type: FilletTrimType::None,
+            flip_normal_a: false,
+            flip_normal_b: false,
+            u_samples: 7,
+        };
+        spec.resolve_normal_orientation(None, None)
+            .unwrap_or_else(|e| panic!("auto normal resolution failed for y_sign={y_sign}: {e}"));
+        let op = SurfacingOperation::SurfaceFillet {
+            spec: Box::new(spec),
+        };
+        let patch = op.build_patch().expect("fillet patch");
+        assert!(patch.cv_grid.len() >= 2);
+    }
+
+    // Explicit flags must still be honored and not overridden.
+    let (top_neg, side_neg) = build_corner(-1.0);
+    let mut explicit_spec = SurfaceFilletSpec {
+        surface_a: top_neg,
+        surface_b: side_neg,
+        mode: SurfaceFilletMode::Circular,
+        radius: 0.75,
+        radius_law: None,
+        form_factor: 1.0,
+        continuity: ContinuityOrder::G1Tangent,
+        trim_type: FilletTrimType::None,
+        flip_normal_a: false,
+        flip_normal_b: false,
+        u_samples: 7,
+    };
+    // Find which orientation fails when forced explicitly.
+    let mut saw_explicit_failure = false;
+    for (fa, fb) in [(false, false), (true, true), (true, false), (false, true)] {
+        explicit_spec
+            .resolve_normal_orientation(Some(fa), Some(fb))
+            .expect("explicit flags accepted");
+        assert_eq!(explicit_spec.flip_normal_a, fa);
+        assert_eq!(explicit_spec.flip_normal_b, fb);
+        if explicit_spec.build().is_err() {
+            saw_explicit_failure = true;
+        }
+    }
+    assert!(
+        saw_explicit_failure,
+        "at least one explicit flip combination should be rejected as non-meeting"
+    );
+}
+
+#[test]
+fn car06_curve3d_cv_edit_point_section_and_skin_consumption() {
+    use crate::surfacing::{
+        primary_surfaces::skin_surface, trim_extend::surface_plane_section_curve,
+    };
+
+    // 1. CV curve
+    let cv_curve = NurbsCurve3D::from_cvs(
+        3,
+        vec![
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 1.5],
+            [4.0, 0.0, 1.5],
+            [6.0, 0.0, 0.0],
+        ],
+        None,
+    )
+    .expect("cv curve");
+    let cv_op = SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::CvCurve,
+        curve: cv_curve.clone(),
+    };
+    assert_eq!(cv_op.build_body_model().expect("cv body").edges.len(), 1);
+
+    // 2. Edit-Point interpolated curve passing through designer hardpoints
+    let hardpoints = [
+        [0.0, 3.0, 0.2],
+        [2.0, 3.0, 1.8],
+        [4.0, 3.0, 1.4],
+        [6.0, 3.0, 0.5],
+    ];
+    let ep_curve = NurbsCurve3D::interpolate_edit_points(3, &hardpoints).expect("edit point");
+    let (t0, t1) = ep_curve.domain();
+    for hp in &hardpoints {
+        let min_d = (0..=80)
+            .map(|i| {
+                let t = t0 + (t1 - t0) * (i as f64 / 80.0);
+                crate::vec3::dist(ep_curve.eval(t), *hp)
+            })
+            .fold(f64::INFINITY, f64::min);
+        assert!(min_d < 0.05, "hardpoint {hp:?} not interpolated: {min_d}");
+    }
+    let ep_op = SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::EditPointCurve,
+        curve: ep_curve.clone(),
+    };
+    assert_eq!(ep_op.build_body_model().expect("ep body").edges.len(), 1);
+
+    // 3. Section curve intersecting a skinned surface with plane Y = 1.5
+    let base_skin = skin_surface(&[cv_curve.clone(), ep_curve.clone()]).expect("base skin");
+    let sec_curve =
+        surface_plane_section_curve(&base_skin, [0.0, 1.5, 0.0], [0.0, 1.0, 0.0], 3, 21)
+            .expect("section curve");
+    let (s0, s1) = sec_curve.domain();
+    for i in 0..=10 {
+        let t = s0 + (s1 - s0) * (i as f64 / 10.0);
+        let p = sec_curve.eval(t);
+        assert!(
+            (p[1] - 1.5).abs() < 1e-3,
+            "section curve point {p:?} drifted off plane Y=1.5"
+        );
+    }
+    let sec_op = SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::SectionCurve,
+        curve: sec_curve.clone(),
+    };
+    assert_eq!(sec_op.default_feature_prefix(), "SectionCurve");
+    assert_eq!(sec_op.browser_kind_name(), "Section Curve");
+    assert_eq!(sec_op.build_body_model().expect("sec body").edges.len(), 1);
+
+    // 4. Consume CV + Section + EditPoint curves in a Skin feature
+    let skin_op = SurfacingOperation::Skin {
+        sections: vec![cv_curve, sec_curve, ep_curve],
+        options: None,
+    };
+    let skin_body = skin_op.build_body_model().expect("skin from curves");
+    assert_eq!(skin_body.faces.len(), 1);
+    round_trip_ops(vec![cv_op, ep_op, sec_op, skin_op]);
+}

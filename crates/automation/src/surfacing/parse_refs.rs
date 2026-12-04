@@ -3,6 +3,7 @@
 //! (S1–S3, S7, S14, S15, S21, S28).
 
 use super::wire::*;
+use super::wire_refs::{into_curve_refs, into_surface_refs};
 use super::*;
 use oblikovati_api::Error;
 use oblikovati_model::{
@@ -61,10 +62,11 @@ pub(super) fn parse_skin(
     snapshot: &DocumentSnapshot,
     args: WireSkinArgs,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
+    let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
     let sections = if !args.sections.is_empty() {
         args.sections
-    } else if !args.sketch_curve_refs.is_empty() {
-        resolve_curves(snapshot, &args.sketch_curve_refs)?
+    } else if !curve_refs.is_empty() {
+        resolve_curves(snapshot, &curve_refs)?
     } else {
         Vec::new()
     };
@@ -101,7 +103,7 @@ pub(super) fn parse_skin(
     } else {
         None
     };
-    let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
+    let refs = refs_bag(curve_refs, Vec::new(), Vec::new());
     Ok((
         SurfacingOperation::Skin { sections, options },
         refs,
@@ -113,17 +115,18 @@ pub(super) fn parse_rail(
     snapshot: &DocumentSnapshot,
     args: WireRailArgs,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
-    let resolved = resolve_curves(snapshot, &args.sketch_curve_refs)?;
+    let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
+    let resolved = resolve_curves(snapshot, &curve_refs)?;
     let profile = args
         .profile
         .or_else(|| resolved.first().cloned())
-        .ok_or_else(|| Error("rail: missing profile or sketchCurveRefs[0]".into()))?;
+        .ok_or_else(|| Error("rail: missing profile or curveRefs/sketchCurveRefs[0]".into()))?;
     let rail_1 = args
         .rail_1
         .or_else(|| resolved.get(1).cloned())
-        .ok_or_else(|| Error("rail: missing rail1 or sketchCurveRefs[1]".into()))?;
+        .ok_or_else(|| Error("rail: missing rail1 or curveRefs/sketchCurveRefs[1]".into()))?;
     let rail_2 = args.rail_2.or_else(|| resolved.get(2).cloned());
-    let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
+    let refs = refs_bag(curve_refs, Vec::new(), Vec::new());
     Ok((
         SurfacingOperation::Rail {
             profile,
@@ -142,24 +145,25 @@ pub(super) fn parse_square(
     snapshot: &DocumentSnapshot,
     args: WireSquareArgs,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
-    let resolved = resolve_curves(snapshot, &args.sketch_curve_refs)?;
+    let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
+    let resolved = resolve_curves(snapshot, &curve_refs)?;
     let c0 = args
         .c0
         .or_else(|| resolved.first().cloned())
-        .ok_or_else(|| Error("square: missing c0 or sketchCurveRefs[0]".into()))?;
+        .ok_or_else(|| Error("square: missing c0 or curveRefs/sketchCurveRefs[0]".into()))?;
     let c1 = args
         .c1
         .or_else(|| resolved.get(1).cloned())
-        .ok_or_else(|| Error("square: missing c1 or sketchCurveRefs[1]".into()))?;
+        .ok_or_else(|| Error("square: missing c1 or curveRefs/sketchCurveRefs[1]".into()))?;
     let d0 = args
         .d0
         .or_else(|| resolved.get(2).cloned())
-        .ok_or_else(|| Error("square: missing d0 or sketchCurveRefs[2]".into()))?;
+        .ok_or_else(|| Error("square: missing d0 or curveRefs/sketchCurveRefs[2]".into()))?;
     let d1 = args
         .d1
         .or_else(|| resolved.get(3).cloned())
-        .ok_or_else(|| Error("square: missing d1 or sketchCurveRefs[3]".into()))?;
-    let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
+        .ok_or_else(|| Error("square: missing d1 or curveRefs/sketchCurveRefs[3]".into()))?;
+    let refs = refs_bag(curve_refs, Vec::new(), Vec::new());
     Ok((
         SurfacingOperation::Square {
             c0,
@@ -177,12 +181,16 @@ pub(super) fn parse_square(
 pub(super) fn parse_fillet(
     snapshot: &DocumentSnapshot,
     args: WireSurfaceFilletArgs,
+    spec_explicit_flips: (Option<bool>, Option<bool>),
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
-    let spec = if let Some(spec) = args.spec {
-        spec
+    let body_refs = into_surface_refs(args.body_refs);
+    let face_refs = into_surface_refs(args.face_refs);
+    let (mut spec, explicit_a, explicit_b) = if let Some(spec) = args.spec {
+        let exp_a = args.flip_normal_a.or(spec_explicit_flips.0);
+        let exp_b = args.flip_normal_b.or(spec_explicit_flips.1);
+        (spec, exp_a, exp_b)
     } else {
-        let all_refs: Vec<&SurfacingGeometryRef> =
-            args.body_refs.iter().chain(&args.face_refs).collect();
+        let all_refs: Vec<&SurfacingGeometryRef> = body_refs.iter().chain(&face_refs).collect();
         if all_refs.len() < 2 {
             return Err(Error(
                 "surfaceFillet: provide spec or at least 2 bodyRefs/faceRefs".into(),
@@ -191,7 +199,7 @@ pub(super) fn parse_fillet(
         let surface_a = resolve_surface_ref(snapshot, all_refs[0]).map_err(Error)?;
         let surface_b = resolve_surface_ref(snapshot, all_refs[1]).map_err(Error)?;
         let mode = args.mode.unwrap_or(SurfaceFilletMode::Circular);
-        SurfaceFilletSpec {
+        let spec = SurfaceFilletSpec {
             surface_a,
             surface_b,
             mode,
@@ -200,12 +208,20 @@ pub(super) fn parse_fillet(
             form_factor: args.form_factor.unwrap_or(1.0),
             continuity: args.continuity.unwrap_or(ContinuityOrder::G1Tangent),
             trim_type: args.trim_type.unwrap_or(FilletTrimType::None),
-            flip_normal_a: args.flip_normal_a,
-            flip_normal_b: args.flip_normal_b,
+            flip_normal_a: args.flip_normal_a.unwrap_or(false),
+            flip_normal_b: args.flip_normal_b.unwrap_or(false),
             u_samples: args.u_samples.unwrap_or(9),
-        }
+        };
+        (spec, args.flip_normal_a, args.flip_normal_b)
     };
-    let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
+    if explicit_a.is_none() || explicit_b.is_none() {
+        spec.resolve_normal_orientation(explicit_a, explicit_b)
+            .map_err(Error)?;
+    } else {
+        spec.flip_normal_a = explicit_a.unwrap_or(spec.flip_normal_a);
+        spec.flip_normal_b = explicit_b.unwrap_or(spec.flip_normal_b);
+    }
+    let refs = refs_bag(Vec::new(), body_refs, face_refs);
     Ok((
         SurfacingOperation::SurfaceFillet {
             spec: Box::new(spec),
@@ -219,20 +235,22 @@ pub(super) fn parse_trim(
     snapshot: &DocumentSnapshot,
     args: WireTrimSurfaceArgs,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
+    let body_refs = into_surface_refs(args.body_refs);
+    let face_refs = into_surface_refs(args.face_refs);
+    let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
     let base_surface = resolve_first_surface(
         snapshot,
         args.base_surface,
-        &args.body_refs,
-        &args.face_refs,
+        &body_refs,
+        &face_refs,
         KIND_TRIM_SURFACE,
     )?;
     let tool = match args.tool {
         Some(t) => t,
         None => {
-            let r = args
-                .sketch_curve_refs
-                .first()
-                .ok_or_else(|| Error("trimSurface: missing tool or sketchCurveRefs".into()))?;
+            let r = curve_refs.first().ok_or_else(|| {
+                Error("trimSurface: missing tool or curveRefs/sketchCurveRefs".into())
+            })?;
             let curve = resolve_curve_ref(snapshot, r).map_err(Error)?;
             SurfaceTrimTool::Curve3D {
                 curve,
@@ -240,7 +258,7 @@ pub(super) fn parse_trim(
             }
         }
     };
-    let refs = refs_bag(args.sketch_curve_refs, args.body_refs, args.face_refs);
+    let refs = refs_bag(curve_refs, body_refs, face_refs);
     Ok((
         SurfacingOperation::TrimSurface {
             base_surface,
@@ -256,8 +274,9 @@ pub(super) fn parse_align(
     snapshot: &DocumentSnapshot,
     args: WireAlignSurfaceArgs,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
-    let all_refs: Vec<&SurfacingGeometryRef> =
-        args.body_refs.iter().chain(&args.face_refs).collect();
+    let body_refs = into_surface_refs(args.body_refs);
+    let face_refs = into_surface_refs(args.face_refs);
+    let all_refs: Vec<&SurfacingGeometryRef> = body_refs.iter().chain(&face_refs).collect();
     let master_surface = match args.master_surface {
         Some(s) => s,
         None => resolve_surface_ref(
@@ -278,7 +297,7 @@ pub(super) fn parse_align(
         )
         .map_err(Error)?,
     };
-    let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
+    let refs = refs_bag(Vec::new(), body_refs, face_refs);
     Ok((
         SurfacingOperation::AlignSurface {
             master_surface,
