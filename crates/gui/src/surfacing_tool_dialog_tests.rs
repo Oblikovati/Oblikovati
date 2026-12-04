@@ -127,6 +127,35 @@ fn floating_surfacing_tool_dialog_renders_prompt_params_and_accept_cancel() {
 }
 
 #[test]
+fn floating_surfacing_tool_dialog_shows_inputs_section_when_pick_mode_or_candidates_present() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = part_request([1280, 800]);
+    let surf = &mut request.commands.advanced_surfacing;
+    surf.active_surfacing_tool = Some(GuiSurfacingToolKind::Skin);
+    surf.active_tool_params.insert("crown".into(), 0.0);
+    surf.active_tool_pick_mode = true;
+    surf.active_tool_required_picks = 2;
+    surf.active_tool_required_label = "section curves".into();
+    surf.active_tool_can_accept = false;
+    surf.active_tool_picked_labels = vec!["Sketch: Sketch1".into()];
+    surf.available_pick_candidates = vec![
+        ("sketch:Sketch1".into(), "Sketch: Sketch1".into()),
+        ("sketch:Sketch2".into(), "Sketch: Sketch2".into()),
+    ];
+    assert!(should_show_inputs_section(&request.commands));
+    settle(&mut engine, &mut request);
+    let output = engine.frame(&request).unwrap();
+    assert!(!output.draws.batches.is_empty());
+
+    // Tools with required_picks == 0 (e.g. SurfacePrimitive) hide the Inputs section.
+    request
+        .commands
+        .advanced_surfacing
+        .active_tool_required_picks = 0;
+    assert!(!should_show_inputs_section(&request.commands));
+}
+
+#[test]
 fn curve_panel_flyout_has_no_inline_accept_or_cancel_controls() {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = part_request([1170, 800]);

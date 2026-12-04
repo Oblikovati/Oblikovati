@@ -258,10 +258,13 @@ fn interactive_surfacing_tools_commit_real_features_with_browser_body_and_undo_r
             );
         }
 
-        // 3. Accept tool -> commits PartFeatureDefinition::Surfacing, regenerates surface body, updates browser
+        // 3. Opt into demo defaults on this blank part and Accept -> commits PartFeatureDefinition::Surfacing
         let mesh_count = dispatch_shell_actions(
             &mut owner,
-            vec![GuiShellAction::AdvancedSurfacing(Act::AcceptSurfacingTool)],
+            vec![
+                GuiShellAction::AdvancedSurfacing(Act::SetSurfacingPickMode(false)),
+                GuiShellAction::AdvancedSurfacing(Act::AcceptSurfacingTool),
+            ],
         );
         assert_eq!(
             owner.active_surfacing_tool(),
@@ -365,7 +368,10 @@ fn surfacing_tool_rejects_accept_without_session_and_invalid_parameters() {
             .is_err()
     );
 
-    // Set negative radius -> Accept fails with clear error and commits nothing.
+    // Set negative radius (in demo-defaults mode) -> Accept fails with clear error and commits nothing.
+    let _ = owner
+        .advanced_surfacing_action_from_gui(Act::SetSurfacingPickMode(false))
+        .unwrap();
     assert!(
         owner
             .advanced_surfacing_action_from_gui(Act::SetSurfacingToolParam {
@@ -445,54 +451,40 @@ fn diagnostic_shader_params_presets_and_curve_deform_mesh_ribbon_tools_are_live(
     );
 
     // Section 2: All 21 Curve, Curve Edit, Deform, and Mesh ribbon buttons stage & commit live sessions.
+    use GuiSurfacingToolKind as K;
     let panel_tools = [
-        (Act::CreateCvCurve, GuiSurfacingToolKind::CvCurve),
-        (
-            Act::CreateEditPointCurve,
-            GuiSurfacingToolKind::EditPointCurve,
-        ),
-        (Act::CreateBlendCurve, GuiSurfacingToolKind::BlendCurve),
-        (
-            Act::CreateKeypointCurve,
-            GuiSurfacingToolKind::KeypointCurve,
-        ),
-        (Act::CreateCurveFillet, GuiSurfacingToolKind::CurveFillet),
-        (Act::ReverseCurve, GuiSurfacingToolKind::ReverseCurve),
-        (Act::RebuildCurve, GuiSurfacingToolKind::RebuildCurve),
-        (Act::FairCurve, GuiSurfacingToolKind::FairCurve),
-        (Act::PlanarizeCurve, GuiSurfacingToolKind::PlanarizeCurve),
-        (Act::ProjectCos, GuiSurfacingToolKind::ProjectCos),
-        (Act::OffsetCurve, GuiSurfacingToolKind::OffsetCurve),
-        (Act::DeformLatticeFfd, GuiSurfacingToolKind::LatticeFfd),
-        (Act::DeformBend, GuiSurfacingToolKind::BendDeform),
-        (Act::DeformTwist, GuiSurfacingToolKind::TwistDeform),
-        (Act::DeformTaper, GuiSurfacingToolKind::TaperDeform),
-        (Act::DeformStretch, GuiSurfacingToolKind::StretchDeform),
-        (Act::MeshSmooth, GuiSurfacingToolKind::MeshSmooth),
-        (Act::MeshReduce, GuiSurfacingToolKind::MeshReduce),
-        (Act::MeshHoleFill, GuiSurfacingToolKind::MeshHoleFill),
-        (Act::MeshOffset, GuiSurfacingToolKind::MeshOffset),
-        (
-            Act::FitNurbsFromMesh,
-            GuiSurfacingToolKind::FitNurbsFromMesh,
-        ),
+        (Act::CreateCvCurve, K::CvCurve),
+        (Act::CreateEditPointCurve, K::EditPointCurve),
+        (Act::CreateBlendCurve, K::BlendCurve),
+        (Act::CreateKeypointCurve, K::KeypointCurve),
+        (Act::CreateCurveFillet, K::CurveFillet),
+        (Act::ReverseCurve, K::ReverseCurve),
+        (Act::RebuildCurve, K::RebuildCurve),
+        (Act::FairCurve, K::FairCurve),
+        (Act::PlanarizeCurve, K::PlanarizeCurve),
+        (Act::ProjectCos, K::ProjectCos),
+        (Act::OffsetCurve, K::OffsetCurve),
+        (Act::DeformLatticeFfd, K::LatticeFfd),
+        (Act::DeformBend, K::BendDeform),
+        (Act::DeformTwist, K::TwistDeform),
+        (Act::DeformTaper, K::TaperDeform),
+        (Act::DeformStretch, K::StretchDeform),
+        (Act::MeshSmooth, K::MeshSmooth),
+        (Act::MeshReduce, K::MeshReduce),
+        (Act::MeshHoleFill, K::MeshHoleFill),
+        (Act::MeshOffset, K::MeshOffset),
+        (Act::FitNurbsFromMesh, K::FitNurbsFromMesh),
     ];
     for (action, expected_tool) in panel_tools {
-        let mut tool_owner = new_part_owner();
+        let mut o = new_part_owner();
+        assert!(o.advanced_surfacing_action_from_gui(action).unwrap());
+        assert_eq!(o.active_surfacing_tool(), Some(expected_tool));
+        let _ = o.advanced_surfacing_action_from_gui(Act::SetSurfacingPickMode(false));
         assert!(
-            tool_owner
-                .advanced_surfacing_action_from_gui(action)
-                .unwrap(),
-            "{expected_tool:?}: ribbon button must stage a live session"
+            o.advanced_surfacing_action_from_gui(Act::AcceptSurfacingTool)
+                .unwrap()
         );
-        assert_eq!(tool_owner.active_surfacing_tool(), Some(expected_tool));
-        assert!(
-            tool_owner
-                .advanced_surfacing_action_from_gui(Act::AcceptSurfacingTool)
-                .unwrap(),
-            "{expected_tool:?}: AcceptSurfacingTool must commit a live feature"
-        );
-        assert_eq!(tool_owner.active_surfacing_tool(), None);
-        assert_eq!(surfacing_feature_names(&tool_owner).len(), 1);
+        assert_eq!(o.active_surfacing_tool(), None);
+        assert_eq!(surfacing_feature_names(&o).len(), 1);
     }
 }

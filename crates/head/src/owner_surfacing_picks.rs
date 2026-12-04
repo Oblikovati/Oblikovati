@@ -37,15 +37,14 @@ impl SurfacingToolSession {
             | GuiSurfacingToolKind::ExtendSurface
             | GuiSurfacingToolKind::RebuildSurface
             | GuiSurfacingToolKind::FairSurface => (1, "target surface"),
-            GuiSurfacingToolKind::SurfacePrimitive | GuiSurfacingToolKind::SubdSurface => {
-                (0, "none")
-            }
-            GuiSurfacingToolKind::CvCurve
+            GuiSurfacingToolKind::SurfacePrimitive
+            | GuiSurfacingToolKind::SubdSurface
+            | GuiSurfacingToolKind::CvCurve
             | GuiSurfacingToolKind::EditPointCurve
             | GuiSurfacingToolKind::BlendCurve
             | GuiSurfacingToolKind::KeypointCurve
-            | GuiSurfacingToolKind::CurveFillet
-            | GuiSurfacingToolKind::ReverseCurve
+            | GuiSurfacingToolKind::CurveFillet => (0, "none"),
+            GuiSurfacingToolKind::ReverseCurve
             | GuiSurfacingToolKind::RebuildCurve
             | GuiSurfacingToolKind::FairCurve
             | GuiSurfacingToolKind::PlanarizeCurve
@@ -74,13 +73,11 @@ impl SurfacingToolSession {
     }
 
     /// Append a picked existing document geometry reference to this session.
-    #[allow(dead_code)]
     pub fn add_pick(&mut self, input: PickedSurfacingInput) {
         self.picked_inputs.push(input);
     }
 
     /// Clear all picked inputs on this session.
-    #[allow(dead_code)]
     pub fn clear_picks(&mut self) {
         self.picked_inputs.clear();
     }
@@ -92,14 +89,14 @@ impl SurfacingToolSession {
         snapshot: &DocumentSnapshot,
         origin: [f64; 3],
     ) -> Result<SurfacingFeatureDefinition, String> {
+        if !self.can_accept() {
+            let (required, label) = self.required_picks();
+            return Err(format!(
+                "surfacing tool {:?}: requires at least {required} picked {label} before Accept",
+                self.tool
+            ));
+        }
         if self.picked_inputs.is_empty() {
-            if !self.can_accept() {
-                let (required, label) = self.required_picks();
-                return Err(format!(
-                    "surfacing tool {:?}: requires at least {required} picked {label} before Accept",
-                    self.tool
-                ));
-            }
             return self.build_definition(origin);
         }
         let (operation, refs) = self.build_operation_from_picks(snapshot, origin)?;

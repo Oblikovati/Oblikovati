@@ -162,8 +162,9 @@ pub(crate) fn panel(
         return;
     }
     let params = &state.advanced_surfacing.active_tool_params;
+    let show_inputs = should_show_inputs_section(state);
     let title = format!("{}{WINDOW_ID_SUFFIX}", window_title(kind));
-    let height = estimated_height(ui, params.len());
+    let height = estimated_height(ui, state, params.len(), show_inputs);
     crate::widget_abi::fit_viewport_properties(ui, &title, area, [DIALOG_WIDTH, height]);
     let _border = crate::theme::property_window_border(ui);
     let mut open = true;
@@ -174,6 +175,10 @@ pub(crate) fn panel(
         .build(|| {
             crate::theme::floating_property_shadow(ui);
             ui.text_wrapped(command_prompt(kind));
+            if show_inputs {
+                ui.separator();
+                draw_inputs_section(ui, state, actions);
+            }
             ui.separator();
             draw_param_controls(ui, kind, params, actions);
             ui.separator();
@@ -186,10 +191,73 @@ pub(crate) fn panel(
     }
 }
 
-fn estimated_height(ui: &Ui, param_count: usize) -> f32 {
+fn should_show_inputs_section(state: &GuiCommandState) -> bool {
+    let surf = &state.advanced_surfacing;
+    surf.active_tool_required_picks > 0
+        && (surf.active_tool_pick_mode || !surf.available_pick_candidates.is_empty())
+}
+
+fn estimated_height(
+    ui: &Ui,
+    state: &GuiCommandState,
+    param_count: usize,
+    show_inputs: bool,
+) -> f32 {
     let row = ui.frame_height_with_spacing();
-    let base = 112.0 + (param_count.max(1) as f32) * row;
-    base.clamp(160.0, 460.0)
+    let input_rows = if show_inputs {
+        let surf = &state.advanced_surfacing;
+        3 + surf.active_tool_picked_labels.len() + surf.available_pick_candidates.len().max(1)
+    } else {
+        0
+    };
+    let base = 112.0 + ((param_count.max(1) + input_rows) as f32) * row;
+    base.clamp(160.0, 560.0)
+}
+
+fn draw_inputs_section(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let surf = &state.advanced_surfacing;
+    ui.text("Inputs");
+    ui.same_line();
+    let (toggle_label, next_mode) = if surf.active_tool_pick_mode {
+        ("Use Demo Defaults##surfacing-pick-mode", false)
+    } else {
+        ("Require Picks##surfacing-pick-mode", true)
+    };
+    if ui.small_button(toggle_label) {
+        actions.push(GuiShellAction::AdvancedSurfacing(
+            GuiAdvancedSurfacingAction::SetSurfacingPickMode(next_mode),
+        ));
+    }
+    ui.text(format!(
+        "Picked: {} / {} {}",
+        surf.active_tool_picked_labels.len(),
+        surf.active_tool_required_picks,
+        surf.active_tool_required_label
+    ));
+    if !surf.active_tool_picked_labels.is_empty() {
+        ui.same_line();
+        if ui.small_button("Clear##surfacing-clear-picks") {
+            actions.push(GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::ClearSurfacingPicks,
+            ));
+        }
+        for (idx, label) in surf.active_tool_picked_labels.iter().enumerate() {
+            ui.bullet_text(format!("{}. {label}", idx + 1));
+        }
+    }
+    if surf.available_pick_candidates.is_empty() {
+        ui.text_disabled("No existing sketches or surfaces in document.");
+    } else {
+        ui.text_disabled("Document geometry:");
+        for (key, display) in &surf.available_pick_candidates {
+            let btn = format!("+ {display}##surfacing-pick-{key}");
+            if ui.small_button(&btn) {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::AddSurfacingPickCandidate(key.clone()),
+                ));
+            }
+        }
+    }
 }
 
 fn draw_param_controls(
@@ -273,7 +341,9 @@ fn draw_footer_buttons(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiSh
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::AcceptSurfacingTool);
     let cancel_action =
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CancelSurfacingTool);
-    let _accept_disabled = ui.begin_disabled(!accept_action.enabled(state));
+    let accept_enabled =
+        accept_action.enabled(state) && state.advanced_surfacing.active_tool_can_accept;
+    let _accept_disabled = ui.begin_disabled(!accept_enabled);
     if ui.button("Accept (Go)") {
         actions.push(accept_action);
     }

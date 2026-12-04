@@ -144,11 +144,12 @@ fn surfacing_viewport_emits_green_isoparms_cvs_hulls_and_updates_control_panel()
     );
     assert_eq!(owner.surfacing_overlay_flags(), (false, false));
 
-    // Commit a live Skin surfacing feature.
+    // Commit a live Skin surfacing feature (using demo defaults on blank part).
     let tris_default = dispatch_and_capture(
         &mut owner,
         vec![
             GuiShellAction::AdvancedSurfacing(Act::CreateSkin),
+            GuiShellAction::AdvancedSurfacing(Act::SetSurfacingPickMode(false)),
             GuiShellAction::AdvancedSurfacing(Act::AcceptSurfacingTool),
         ],
     );

@@ -5,50 +5,21 @@
 mod tools;
 
 use oblikovati_gui::{
-    DEFAULT_ISOPARM_DISPLAY_SPANS, DiagnosticShaderParams, GuiAdvancedSurfacingAction,
-    GuiAdvancedSurfacingState, GuiConstructionPlaneMode, GuiSurfacingToolKind,
-    GuiSymmetryPlanePreset, clamp_isoparm_display_spans,
+    DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
+    GuiConstructionPlaneMode, GuiSurfacingToolKind, GuiSymmetryPlanePreset,
+    clamp_isoparm_display_spans,
 };
 use oblikovati_model::feature::AuthoredFeature;
 use oblikovati_model::surfacing::{
     ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState, SymmetryPlane,
-    studio::{DEFAULT_LAYER_NAME, StudioShellState},
+    studio::StudioShellState,
 };
+pub(super) use tools::DesktopSurfacingStudioState;
 use tools::{
-    SurfacingToolSession, gui_surface_pick_filter, gui_to_model_shader_mode,
-    model_to_gui_shader_mode, next_surfacing_feature_name, session_surface_pick_filter,
-    tool_kind_for_action,
+    SurfacingToolSession, apply_pick_action, gui_surface_pick_filter, gui_to_model_shader_mode,
+    model_to_gui_shader_mode, next_surfacing_feature_name, pick_ui_snapshot,
+    session_surface_pick_filter, tool_kind_for_action,
 };
-
-/// Live Studio & Advanced Surfacing state owned by `DesktopOwner`.
-#[derive(Clone, Debug)]
-pub(super) struct DesktopSurfacingStudioState {
-    pub studio_shell: StudioShellState,
-    pub symmetry: SymmetryLayerState,
-    pub symmetric_geometry_count: usize,
-    pub pivot: ObjectPivot,
-    pub active_session: Option<SurfacingToolSession>,
-    pub diagnostic_shader_params: DiagnosticShaderParams,
-    pub show_isoparms: bool,
-    pub isoparm_display_spans: u8,
-    pub control_panel_open: bool,
-}
-
-impl Default for DesktopSurfacingStudioState {
-    fn default() -> Self {
-        Self {
-            studio_shell: StudioShellState::default(),
-            symmetry: SymmetryLayerState::new(DEFAULT_LAYER_NAME, SymmetryPlane::world_xz()),
-            symmetric_geometry_count: 0,
-            pivot: ObjectPivot::default(),
-            active_session: None,
-            diagnostic_shader_params: DiagnosticShaderParams::default(),
-            show_isoparms: true,
-            isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
-            control_panel_open: false,
-        }
-    }
-}
 
 impl_desktop_owner! {
     /// Inspect the active surface/NURBS pick filter on this desktop owner (#4248).
@@ -102,6 +73,13 @@ impl_desktop_owner! {
 
     pub(super) fn gui_advanced_surfacing_state(&self) -> GuiAdvancedSurfacingState {
         let studio = &self.surfacing_studio;
+        let snapshot = self
+            .files
+            .workspace()
+            .active_document()
+            .and_then(|doc| self.files.workspace().session(doc).ok())
+            .map(|session| session.snapshot());
+        let picks = pick_ui_snapshot(studio.active_session.as_ref(), snapshot);
         GuiAdvancedSurfacingState {
             workspace_enabled: self.advanced_surfacing_enabled,
             pick_filter: gui_surface_pick_filter(&self.surface_pick_filter),
@@ -129,6 +107,12 @@ impl_desktop_owner! {
                 .as_ref()
                 .map(|s| s.params.clone())
                 .unwrap_or_default(),
+            active_tool_pick_mode: picks.pick_mode,
+            active_tool_picked_labels: picks.picked_labels,
+            active_tool_required_picks: picks.required_picks,
+            active_tool_required_label: picks.required_label,
+            active_tool_can_accept: picks.can_accept,
+            available_pick_candidates: picks.candidates,
         }
     }
 
@@ -180,6 +164,15 @@ impl_desktop_owner! {
             }
             PromoteConstructionPlane => self.promote_active_construction_plane(),
             SetSurfacingToolParam { key, value } => self.set_surfacing_tool_param(&key, value),
+            SetSurfacingPickMode(_) | AddSurfacingPickCandidate(_) | ClearSurfacingPicks => {
+                let snapshot = self
+                    .files
+                    .workspace()
+                    .active_document()
+                    .and_then(|doc| self.files.workspace().session(doc).ok())
+                    .map(|session| session.snapshot());
+                apply_pick_action(self.surfacing_studio.active_session.as_mut(), snapshot, &action)
+            }
             AcceptSurfacingTool => self.accept_surfacing_tool(),
             CancelSurfacingTool => {
                 if self.surfacing_studio.active_session.take().is_some() {
@@ -374,7 +367,11 @@ impl_desktop_owner! {
         {
             return Ok(false);
         }
-        self.surfacing_studio.active_session = Some(SurfacingToolSession::new(tool));
+        let mut session = SurfacingToolSession::new(tool);
+        if session.required_picks().0 > 0 {
+            session.pick_mode = true;
+        }
+        self.surfacing_studio.active_session = Some(session);
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);
         Ok(true)
     }
@@ -395,6 +392,13 @@ impl_desktop_owner! {
             .active_session
             .as_ref()
             .ok_or_else(|| "accept surfacing tool: no active surfacing tool session".to_string())?;
+        if !session.can_accept() {
+            let (required, label) = session.required_picks();
+            return Err(format!(
+                "surfacing tool {:?}: requires at least {required} picked {label} before Accept",
+                session.tool
+            ));
+        }
         let origin = self.surfacing_studio.pivot.origin;
         let document = self
             .files

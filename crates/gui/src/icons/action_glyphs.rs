@@ -334,7 +334,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         ) => IconGlyph::SplineInterpolation,
         GuiShellAction::AdvancedSurfacing(action) => match action {
             crate::GuiAdvancedSurfacingAction::SetPickFilter(_)
-            | crate::GuiAdvancedSurfacingAction::ClearSelection => IconGlyph::Select,
+            | crate::GuiAdvancedSurfacingAction::ClearSelection
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingPickMode(_)
+            | crate::GuiAdvancedSurfacingAction::AddSurfacingPickCandidate(_)
+            | crate::GuiAdvancedSurfacingAction::ClearSurfacingPicks => IconGlyph::Select,
             crate::GuiAdvancedSurfacingAction::CreateConstructionPlane(_)
             | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane
             | crate::GuiAdvancedSurfacingAction::PromoteConstructionPlane => IconGlyph::WorkPlane,

@@ -176,6 +176,15 @@ pub(super) fn parse_operation(
         }
         KIND_FAIR_SURFACE => {
             let args: WireFairSurfaceArgs = decode(KIND_FAIR_SURFACE, raw)?;
+            if !args.smoothing_factor.is_finite()
+                || args.smoothing_factor <= 0.0
+                || args.smoothing_factor > 1.0
+            {
+                return Err(Error(format!(
+                    "fairSurface: smoothingFactor ({}) must be finite and in (0, 1]",
+                    args.smoothing_factor
+                )));
+            }
             let base_surface = resolve_first_surface(
                 snapshot,
                 args.base_surface,
