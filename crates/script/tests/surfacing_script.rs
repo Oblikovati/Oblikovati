@@ -238,3 +238,77 @@ assert(queried.perf.facetCount == 48)
         .wait(&PerfFeatureHost, &mut output)
         .expect("run perf lua script");
 }
+
+#[derive(Default)]
+struct RecordingArgsHost {
+    calls: RefCell<Vec<serde_json::Value>>,
+}
+
+impl Caller for RecordingArgsHost {
+    fn call(&self, method: &str, arguments: &[u8]) -> Result<Vec<u8>, Error> {
+        if method == "features.add" {
+            let value: serde_json::Value =
+                serde_json::from_slice(arguments).map_err(|e| Error(e.to_string()))?;
+            self.calls.borrow_mut().push(value);
+            return Ok(br#"{"id":2,"name":"Skin1","kind":"skin"}"#.to_vec());
+        }
+        Err(Error(format!("unexpected method {method}")))
+    }
+}
+
+#[test]
+fn lua_script_dispatches_numeric_mirror_source_and_stitch_tolerance_variants() {
+    let engine = IsolatedLuaEngine::new(
+        Path::new(env!("CARGO_BIN_EXE_oblikovati-script-worker")),
+        Vec::new(),
+    );
+    let source = r#"
+local feat = oblikovati.features.add({
+    kind = "skin",
+    args = { sections = {} },
+})
+oblikovati.features.add({
+    kind = "mirror",
+    args = {
+        sourceFeatures = { feat.id },
+        origin = {0, 0, 0},
+        normal = {0, 1, 0},
+    },
+})
+oblikovati.features.add({
+    kind = "stitch",
+    args = {
+        surfaceRefs = {"Skin1", "Mirror1"},
+        tolerance = 1.5,
+        maintainAsSurface = true,
+    },
+})
+oblikovati.features.add({
+    kind = "stitch",
+    args = {
+        surfaceRefs = {"Skin1", "Mirror1"},
+        tolerance = "1.5 mm",
+        maintainAsSurface = true,
+    },
+})
+"#;
+    let host = RecordingArgsHost::default();
+    let mut output = Vec::new();
+    let mut execution = engine
+        .start(ScriptProgram {
+            source: source.into(),
+            limits: ScriptLimits::default(),
+            methods: vec!["features.add".into()],
+            parse_only: false,
+        })
+        .expect("start lua script");
+    execution.wait(&host, &mut output).expect("run lua script");
+    let calls = host.calls.borrow();
+    assert_eq!(calls.len(), 4);
+    assert_eq!(calls[1]["kind"], "mirror");
+    assert_eq!(calls[1]["args"]["sourceFeatures"], serde_json::json!([2]));
+    assert_eq!(calls[2]["kind"], "stitch");
+    assert_eq!(calls[2]["args"]["tolerance"], serde_json::json!(1.5));
+    assert_eq!(calls[3]["kind"], "stitch");
+    assert_eq!(calls[3]["args"]["tolerance"], serde_json::json!("1.5 mm"));
+}

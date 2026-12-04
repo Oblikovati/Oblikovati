@@ -37,7 +37,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             replay,
             "extrusion pattern",
         )?;
-    let value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
+    let mut value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
+    let source_features = extract_source_features(&mut value)?;
     let (name_prefix, definition) = match request.kind.as_str() {
         KIND_MIRROR => (
             "Mirror",
@@ -47,6 +48,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 document,
                 guid,
                 serde_json::from_value(value).map_err(api_error)?,
+                source_features,
             )?),
         ),
         KIND_PATTERN_CIRCULAR => {
@@ -60,6 +62,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 Pattern::Circular(prepare_circular(
                     snapshot,
                     serde_json::from_value(value).map_err(api_error)?,
+                    source_features,
                 )?),
             )
         }
@@ -74,6 +77,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 Pattern::Rectangular(prepare_rectangular(
                     snapshot,
                     serde_json::from_value(value).map_err(api_error)?,
+                    source_features,
                 )?),
             )
         }
@@ -119,12 +123,37 @@ enum Pattern {
     Rectangular(RectangularPatternDefinition),
 }
 
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum FeatureRef {
+    Name(String),
+    Id(u64),
+}
+
+fn extract_source_features(
+    value: &mut serde_json::Value,
+) -> Result<Option<Vec<FeatureRef>>, Error> {
+    let Some(obj) = value.as_object_mut() else {
+        return Ok(None);
+    };
+    let Some(raw) = obj.remove("sourceFeatures") else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    serde_json::from_value::<Vec<FeatureRef>>(raw)
+        .map(Some)
+        .map_err(api_error)
+}
+
 fn prepare_mirror<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     owner: &dyn crate::PartUpdateAccess<O, W, F>,
     files: &FileWorkspace<O, W, F>,
     document: u64,
     guid: oblikovati_model::identity::DocumentGuid,
     input: Mirror,
+    source_features: Option<Vec<FeatureRef>>,
 ) -> Result<MirrorDefinition, Error> {
     let origin = input
         .origin
@@ -146,7 +175,7 @@ fn prepare_mirror<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
                 .map_err(api_error)?
                 .snapshot();
             MirrorDefinition::new(MirrorRecipe::v1_features(
-                source_ids(snapshot, input.source_features)?,
+                source_ids(snapshot, source_features)?,
                 origin,
                 normal,
             ))
@@ -196,6 +225,7 @@ fn prepare_mirror<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
 fn prepare_rectangular(
     snapshot: &DocumentSnapshot,
     input: PatternRectangular,
+    source_features: Option<Vec<FeatureRef>>,
 ) -> Result<RectangularPatternDefinition, Error> {
     let options = &input.pattern_placement;
     validate_placement(options, &[&input.count_x_expr, &input.count_y_expr])?;
@@ -211,7 +241,7 @@ fn prepare_rectangular(
     let counts = [count(input.count_x, 2)?, count(input.count_y, 1)?];
     RectangularPatternDefinition::new(RectangularPatternRecipe {
         version: 1,
-        sources: source_ids(snapshot, input.source_features)?,
+        sources: source_ids(snapshot, source_features)?,
         counts,
         steps: [
             step(input.step_x, "stepX", counts[0])?,
@@ -228,6 +258,7 @@ fn prepare_rectangular(
 fn prepare_circular(
     snapshot: &DocumentSnapshot,
     input: PatternCircular,
+    source_features: Option<Vec<FeatureRef>>,
 ) -> Result<CircularPatternDefinition, Error> {
     let options = &input.pattern_placement;
     validate_placement(options, &[&input.count_expr])?;
@@ -242,7 +273,7 @@ fn prepare_circular(
         }
     };
     CircularPatternDefinition::new(CircularPatternRecipe::v1(
-        source_ids(snapshot, input.source_features)?,
+        source_ids(snapshot, source_features)?,
         count(input.count, 4)?,
         crate::move_body::angle(snapshot, &input.angle, "circular pattern angle")?,
         input
@@ -264,13 +295,12 @@ fn prepare_circular(
 
 fn source_ids(
     snapshot: &DocumentSnapshot,
-    names: Option<Vec<String>>,
+    refs: Option<Vec<FeatureRef>>,
 ) -> Result<Vec<FeatureId>, Error> {
-    names
-        .unwrap_or_default()
+    refs.unwrap_or_default()
         .iter()
-        .map(|name| {
-            snapshot
+        .map(|reference| match reference {
+            FeatureRef::Name(name) => snapshot
                 .work_geometry
                 .features()
                 .iter()
@@ -280,7 +310,18 @@ fn source_ids(
                     Error(format!(
                         "pattern source {name:?}: expected an existing feature name"
                     ))
-                })
+                }),
+            FeatureRef::Id(id) => snapshot
+                .work_geometry
+                .features()
+                .iter()
+                .find(|feature| feature.id() == FeatureId(*id))
+                .map(|feature| feature.id())
+                .ok_or_else(|| {
+                    Error(format!(
+                        "pattern source {id}: expected an existing feature id"
+                    ))
+                }),
         })
         .collect()
 }

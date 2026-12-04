@@ -281,7 +281,7 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
         flip_normal_b: false,
         u_samples: 7,
     };
-    // Find which orientation fails when forced explicitly.
+    // Find which orientation fails when forced explicitly and verify Gap 24 diagnostic.
     let mut saw_explicit_failure = false;
     for (fa, fb) in [(false, false), (true, true), (true, false), (false, true)] {
         explicit_spec
@@ -289,13 +289,43 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
             .expect("explicit flags accepted");
         assert_eq!(explicit_spec.flip_normal_a, fa);
         assert_eq!(explicit_spec.flip_normal_b, fb);
-        if explicit_spec.build().is_err() {
+        if let Err(err) = explicit_spec.build() {
             saw_explicit_failure = true;
+            assert!(
+                err.contains("No fillet: sets do not meet within radius"),
+                "unexpected error: {err}"
+            );
+            assert!(
+                err.contains("flipNormalA=")
+                    && err.contains("flipNormalB=")
+                    && err.contains("succeeds)"),
+                "expected actionable working flip hint in error, got: {err}"
+            );
         }
     }
     assert!(
         saw_explicit_failure,
         "at least one explicit flip combination should be rejected as non-meeting"
+    );
+
+    // Partial explicit flip that fails must also report the working combination.
+    let mut partial_failed = false;
+    for fa in [false, true] {
+        let mut s = explicit_spec.clone();
+        if let Err(err) = s.resolve_normal_orientation(Some(fa), None) {
+            partial_failed = true;
+            assert!(
+                err.contains("No fillet: sets do not meet within radius")
+                    && err.contains("flipNormalA=")
+                    && err.contains("flipNormalB=")
+                    && err.contains("succeeds)"),
+                "expected actionable working flip hint for partial explicit flip, got: {err}"
+            );
+        }
+    }
+    assert!(
+        partial_failed,
+        "at least one partial explicit flipNormalA should fail and report working flips"
     );
 }
 

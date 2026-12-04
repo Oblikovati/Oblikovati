@@ -296,7 +296,23 @@ pub(crate) fn build_fillet_patch_and_stations(
         mid_r
     };
 
-    let stations = trace_fillet_stations_symmetric(spec, sign_a, sign_b, initial_r, n_stations)?;
+    let stations = match trace_fillet_stations_symmetric(spec, sign_a, sign_b, initial_r, n_stations)
+    {
+        Ok(stations) => stations,
+        Err(err) if err.contains("No fillet: sets do not meet within radius") => {
+            if let Some((fa, fb)) = spec.probe_working_flip_combination(
+                &[(spec.flip_normal_a, spec.flip_normal_b)],
+                initial_r,
+                n_stations,
+            ) {
+                return Err(format!(
+                    "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
+                ));
+            }
+            return Err(err);
+        }
+        Err(err) => return Err(err),
+    };
 
     let mut sections = Vec::with_capacity(stations.len());
     for st in &stations {

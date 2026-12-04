@@ -35,6 +35,8 @@ mod body_queries;
 mod brep_advanced;
 #[path = "body_brep/brep_ops.rs"]
 mod brep_ops;
+#[path = "body_brep/car_c3_stitch_mirror_fillet.rs"]
+mod car_c3_stitch_mirror_fillet;
 #[path = "body_brep/car_w1_mirror_trim_range.rs"]
 mod car_w1_mirror_trim_range;
 #[path = "body_brep/nurbs_base_feature.rs"]
