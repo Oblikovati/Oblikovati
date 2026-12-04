@@ -12,7 +12,7 @@ use oblikovati_gui::{
 };
 use oblikovati_model::surfacing::{
     ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState,
-    studio::StudioShellState,
+    studio::{StudioShellState, StudioWorkspaceState},
 };
 pub(super) use tools::{DesktopSurfacingStudioState, SurfacingToolSession};
 use tools::{
@@ -56,6 +56,29 @@ impl_desktop_owner! {
     /// Inspect the active Studio shell state on this desktop owner (#4260).
     pub fn studio_shell(&self) -> &StudioShellState {
         &self.surfacing_studio.studio_shell
+    }
+
+    /// Mutably access the active Studio shell state on this desktop owner (#4260).
+    pub fn studio_shell_mut(&mut self) -> &mut StudioShellState {
+        &mut self.surfacing_studio.studio_shell
+    }
+
+    /// Inspect the live Studio workspace state (animation, display, prefs, utilities, vis, windows).
+    pub fn studio_workspace(&self) -> &StudioWorkspaceState {
+        &self.surfacing_studio.studio_workspace
+    }
+
+    /// Mutably access the live Studio workspace state on this desktop owner (#4260, #4261).
+    pub fn studio_workspace_mut(&mut self) -> &mut StudioWorkspaceState {
+        &mut self.surfacing_studio.studio_workspace
+    }
+
+    /// Mutably access both `StudioShellState` and `StudioWorkspaceState` simultaneously (#4260).
+    pub fn studio_state_mut(&mut self) -> (&mut StudioShellState, &mut StudioWorkspaceState) {
+        (
+            &mut self.surfacing_studio.studio_shell,
+            &mut self.surfacing_studio.studio_workspace,
+        )
     }
 
     /// Inspect the active interactive Class-A surfacing tool, if any (#4251).
