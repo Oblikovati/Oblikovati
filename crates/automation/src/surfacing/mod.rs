@@ -3,6 +3,7 @@
 //! (#4251, #4252, #4253, #4254, #4257, #4261).
 
 mod parse;
+mod parse_blend_flange;
 mod parse_curve3d;
 mod parse_refs;
 mod reports;

@@ -4,6 +4,7 @@
 
 pub mod curve_edit;
 mod curve_math;
+pub mod reports;
 pub mod surface_align;
 mod surface_align_helpers;
 pub mod surface_rebuild;
@@ -14,6 +15,10 @@ mod tests;
 pub use curve_edit::{
     CurveRebuildResult, detach_curve_at, elevate_curve_degree, fair_curve,
     fair_curve_with_tangent_lock, insert_curve_knot, offset_curve_planar, rebuild_curve,
+};
+pub use reports::{
+    FairSurfaceReport, RebuildSurfaceReport, compute_fair_surface_report, fair_surface_with_report,
+    rebuild_surface_with_report,
 };
 pub use surface_align::{
     AlignModifyMode, AlignSurfaceOptions, AlignSurfaceReport, SurfaceEdgeContinuityReport,

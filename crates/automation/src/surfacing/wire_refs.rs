@@ -4,7 +4,11 @@
 
 use oblikovati_model::{
     feature::surfacing_feature::SurfacingGeometryRef,
-    surfacing::{NurbsCurve3D, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{
+        ContinuityOrder, NurbsCurve3D,
+        fillets_blends::{FlangeDirection, FlangeSpec, FreeformBlendSpec, SurfaceEdgeSide},
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 use serde::Deserialize;
 
@@ -123,6 +127,110 @@ pub(super) struct WireCurve3dArgs {
     pub work_plane_ref: Option<WireWorkPlaneRef>,
     #[serde(default)]
     pub samples: Option<usize>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// Closed planar boundary input for `setPlanar`: accepts a full `NurbsCurve3D` object,
+/// an inline closed 3D point loop `[[x, y, z], ...]`, or a curve reference / feature-name string.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub(super) enum WirePlanarBoundary {
+    Curve(NurbsCurve3D),
+    Points(Vec<[f64; 3]>),
+    Ref(WireCurveRef),
+}
+
+/// Reference pull direction for `flange`: accepts a `FlangeDirection` (`"surfaceNormal"` or
+/// `{"pullDirection": [dx, dy, dz]}`) or a plain 3D vector `[dx, dy, dz]`.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub(super) enum WireFlangeDirection {
+    Typed(FlangeDirection),
+    Vector([f64; 3]),
+}
+
+impl WireFlangeDirection {
+    pub(super) fn into_flange_direction(self) -> FlangeDirection {
+        match self {
+            Self::Typed(d) => d,
+            Self::Vector(v) => FlangeDirection::PullDirection(v),
+        }
+    }
+}
+
+/// Wire arguments for `freeformBlend` supporting both full `spec` and top-level `bodyRefs`/`faceRefs`
+/// or inline `surfaceA`/`surfaceB` (Gap 26, #4252).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct WireFreeformBlendArgs {
+    #[serde(default)]
+    pub spec: Option<FreeformBlendSpec>,
+    #[serde(default)]
+    pub surface_a: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub surface_b: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<WireSurfaceRef>,
+    #[serde(default)]
+    pub face_refs: Vec<WireSurfaceRef>,
+    #[serde(default)]
+    pub edge_a: Option<SurfaceEdgeSide>,
+    #[serde(default)]
+    pub edge_b: Option<SurfaceEdgeSide>,
+    #[serde(default)]
+    pub continuity: Option<ContinuityOrder>,
+    #[serde(default)]
+    pub continuity_a: Option<ContinuityOrder>,
+    #[serde(default)]
+    pub continuity_b: Option<ContinuityOrder>,
+    #[serde(default)]
+    pub scale_a: Option<f64>,
+    #[serde(default)]
+    pub scale_b: Option<f64>,
+    #[serde(default)]
+    pub crown: Option<f64>,
+    #[serde(default)]
+    pub flip_edge_b: Option<bool>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// Wire arguments for `flange` supporting both full `spec` and top-level `bodyRefs`/`faceRefs`
+/// or inline `baseSurface` with intuitive Lua-friendly defaults (Gaps 26–27, #4252).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct WireFlangeArgs {
+    #[serde(default)]
+    pub spec: Option<FlangeSpec>,
+    #[serde(default)]
+    pub base_surface: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<WireSurfaceRef>,
+    #[serde(default)]
+    pub face_refs: Vec<WireSurfaceRef>,
+    #[serde(default)]
+    pub edge: Option<SurfaceEdgeSide>,
+    #[serde(default)]
+    pub direction: Option<WireFlangeDirection>,
+    #[serde(default)]
+    pub pull_direction: Option<[f64; 3]>,
+    #[serde(default)]
+    pub draft_angle_deg: Option<f64>,
+    #[serde(default)]
+    pub angle_deg: Option<f64>,
+    #[serde(default)]
+    pub draft_angle: Option<f64>,
+    #[serde(default)]
+    pub length: Option<f64>,
+    #[serde(default)]
+    pub height: Option<f64>,
+    #[serde(default)]
+    pub crown: Option<f64>,
+    #[serde(default)]
+    pub radius: Option<f64>,
+    #[serde(default)]
+    pub flip: Option<bool>,
     #[serde(default)]
     pub name: Option<String>,
 }

@@ -383,3 +383,93 @@ oblikovati.features.add({ kind = "stitch", args = { surfaceRefs = {"Skin1", "Mir
     assert_eq!(calls[3]["kind"], "stitch");
     assert_eq!(calls[3]["args"]["tolerance"], serde_json::json!("1.5 mm"));
 }
+
+#[derive(Default)]
+struct D3ReportHost {
+    calls: RefCell<Vec<serde_json::Value>>,
+}
+
+impl Caller for D3ReportHost {
+    fn call(&self, method: &str, arguments: &[u8]) -> Result<Vec<u8>, Error> {
+        if method != "features.add" {
+            return Err(Error(format!("unexpected method {method}")));
+        }
+        let value: serde_json::Value =
+            serde_json::from_slice(arguments).map_err(|e| Error(e.to_string()))?;
+        let kind = value
+            .get("kind")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        self.calls.borrow_mut().push(value.clone());
+        match kind {
+            "fairSurface" => Ok(br#"{
+                "id": 10, "name": "Faired1", "kind": "fairSurface",
+                "fairReport": {"maxCvDelta": 0.42, "maxDeviation": 0.18, "iterations": 6, "smoothingFactor": 0.5}
+            }"#
+            .to_vec()),
+            "rebuildSurface" => Ok(br#"{
+                "id": 11, "name": "Rebuilt1", "kind": "rebuildSurface",
+                "rebuildReport": {"maxDeviation": 0.002, "uSpans": 4, "vSpans": 3, "uDegree": 3, "vDegree": 3}
+            }"#
+            .to_vec()),
+            _ => Ok(br#"{"id": 1, "name": "Ok1", "kind": "ok"}"#.to_vec()),
+        }
+    }
+}
+
+#[test]
+fn lua_script_dispatches_d3_set_planar_blend_flange_and_reads_reports() {
+    let engine = IsolatedLuaEngine::new(
+        Path::new(env!("CARGO_BIN_EXE_oblikovati-script-worker")),
+        Vec::new(),
+    );
+    let source = r#"
+oblikovati.features.add({
+    kind = "setPlanar",
+    args = { curveRefs = {"ClosedCurve1"}, name = "PlanarRef" },
+})
+oblikovati.features.add({
+    kind = "setPlanar",
+    args = { boundary = {{0, 0, 0}, {10, 0, 0}, {10, 8, 0}, {0, 8, 0}}, name = "PlanarLoop" },
+})
+oblikovati.features.add({
+    kind = "freeformBlend",
+    args = { bodyRefs = {"SkinA", "SkinB"}, edgeA = "uMax", edgeB = "uMin", continuity = "g2Curvature" },
+})
+oblikovati.features.add({
+    kind = "flange",
+    args = { bodyRefs = {"SkinA"}, height = 2.0, angleDeg = 10.0 },
+})
+local faired = oblikovati.features.add({
+    kind = "fairSurface",
+    args = { bodyRefs = {"SkinA"}, smoothingFactor = 0.5, iterations = 6 },
+})
+assert(faired.fairReport ~= nil and faired.fairReport.maxCvDelta > 0 and faired.fairReport.iterations == 6)
+local rebuilt = oblikovati.features.add({
+    kind = "rebuildSurface",
+    args = { bodyRefs = {"SkinA"}, uDegree = 3, vDegree = 3, uSpans = 4, vSpans = 3 },
+})
+assert(rebuilt.rebuildReport ~= nil and rebuilt.rebuildReport.uSpans == 4 and rebuilt.rebuildReport.vSpans == 3)
+"#;
+    let host = D3ReportHost::default();
+    let mut output = Vec::new();
+    let mut execution = engine
+        .start(ScriptProgram {
+            source: source.into(),
+            limits: ScriptLimits::default(),
+            methods: vec!["features.add".into()],
+            parse_only: false,
+        })
+        .expect("start d3 lua script");
+    execution.wait(&host, &mut output).expect("run d3 lua script");
+    let calls = host.calls.borrow();
+    assert_eq!(calls.len(), 6);
+    assert_eq!(calls[0]["kind"], "setPlanar");
+    assert_eq!(calls[0]["args"]["curveRefs"], serde_json::json!(["ClosedCurve1"]));
+    assert_eq!(calls[1]["kind"], "setPlanar");
+    assert_eq!(calls[1]["args"]["boundary"].as_array().unwrap().len(), 4);
+    assert_eq!(calls[2]["kind"], "freeformBlend");
+    assert_eq!(calls[2]["args"]["bodyRefs"], serde_json::json!(["SkinA", "SkinB"]));
+    assert_eq!(calls[3]["kind"], "flange");
+    assert_eq!(calls[3]["args"]["bodyRefs"], serde_json::json!(["SkinA"]));
+}
