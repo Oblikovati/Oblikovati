@@ -356,3 +356,125 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
         assert_eq!(restored_def.as_ref(), expected_def);
     }
 }
+
+#[test]
+fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
+    use oblikovati_model::{
+        feature::surfacing_feature::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind},
+        surfacing::{mesh::TriangleMesh, primary_surfaces::primitive_plane},
+    };
+
+    let curve = NurbsCurve3D::from_cvs(
+        3,
+        vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 1.0],
+            [2.0, 0.0, 1.0],
+            [3.0, 0.0, 0.0],
+        ],
+        None,
+    )
+    .expect("curve");
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 4.0).expect("plane");
+    let mut vertices = Vec::new();
+    for iy in 0..4 {
+        for ix in 0..4 {
+            vertices.push([ix as f64, iy as f64, 0.1 * ((ix + iy) as f64).sin()]);
+        }
+    }
+    let mut triangles = Vec::new();
+    for iy in 0..3 {
+        for ix in 0..3 {
+            let a = iy * 4 + ix;
+            triangles.push([a, a + 1, a + 5]);
+            triangles.push([a, a + 5, a + 4]);
+        }
+    }
+    let mesh = TriangleMesh {
+        vertices,
+        triangles,
+    };
+
+    let ops = vec![
+        (
+            "CvCurve1",
+            SurfacingOperation::Curve3D {
+                kind: SurfacingCurveKind::CvCurve,
+                curve: curve.clone(),
+            },
+        ),
+        (
+            "BlendCurve1",
+            SurfacingOperation::Curve3D {
+                kind: SurfacingCurveKind::BlendCurve,
+                curve,
+            },
+        ),
+        (
+            "LatticeFfd1",
+            SurfacingOperation::DeformSurface {
+                kind: SurfacingDeformKind::LatticeFfd,
+                base_surface: base.clone(),
+                magnitude: 0.75,
+            },
+        ),
+        (
+            "BendDeform1",
+            SurfacingOperation::DeformSurface {
+                kind: SurfacingDeformKind::Bend,
+                base_surface: base,
+                magnitude: 20.0,
+            },
+        ),
+        (
+            "MeshSmooth1",
+            SurfacingOperation::MeshSurface {
+                kind: SurfacingMeshKind::MeshSmooth,
+                mesh: mesh.clone(),
+                iterations: 2,
+                factor: 0.5,
+            },
+        ),
+        (
+            "FitNurbsFromMesh1",
+            SurfacingOperation::MeshSurface {
+                kind: SurfacingMeshKind::FitNurbsFromMesh,
+                mesh,
+                iterations: 3,
+                factor: 3.0,
+            },
+        ),
+    ];
+
+    let mut history =
+        DocumentEditHistory::new(empty_snapshot(), RecipeIdAllocator::default()).unwrap();
+    let mut defs = Vec::new();
+    for (name, op) in ops {
+        let def = SurfacingFeatureDefinition::new(op).unwrap();
+        let tok = history.begin(&format!("Create {name}")).unwrap();
+        history
+            .edit(&tok, |snapshot, ids| {
+                snapshot.create_surfacing_feature(name, def.clone(), ids)
+            })
+            .unwrap();
+        history.commit(&tok, false).unwrap();
+        defs.push((name, def));
+    }
+
+    let program = &history.snapshot().work_geometry;
+    let captured = base_package().with_work_planes(program, 30).unwrap();
+    let encoded = captured.encode().unwrap();
+    let decoded = DocumentPackage::decode(&encoded).unwrap();
+    let restored = decoded.restore_work_planes().unwrap();
+    assert!(program.same_work_plane_recipe(&restored.program));
+    assert_eq!(restored.program.features().len(), defs.len());
+    for (idx, (expected_name, expected_def)) in defs.iter().enumerate() {
+        let feature = &restored.program.features()[idx];
+        assert_eq!(feature.name(), *expected_name);
+        let PartFeatureDefinition::Surfacing(restored_def) = feature.definition() else {
+            panic!("expected Surfacing feature for {expected_name}");
+        };
+        assert_eq!(restored_def.as_ref(), expected_def);
+    }
+}

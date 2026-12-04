@@ -226,6 +226,113 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
 }
 
 #[test]
+fn curve3d_evaluates_as_zero_face_wire_and_deform_mesh_evaluate_as_certified_surfaces() {
+    use oblikovati_model::{
+        feature::surfacing_feature::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind},
+        surfacing::{NurbsCurve3D, mesh::TriangleMesh},
+    };
+
+    let doc: DocumentGuid = "00000000-0000-4000-8000-000000007b03".parse().unwrap();
+    let mut history =
+        DocumentEditHistory::new(empty_snapshot(), RecipeIdAllocator::default()).unwrap();
+
+    let curve = NurbsCurve3D::from_cvs(
+        3,
+        vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 1.0],
+            [2.0, 0.0, 1.0],
+            [3.0, 0.0, 0.0],
+        ],
+        None,
+    )
+    .expect("curve");
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 4.0).expect("plane");
+    let mut vertices = Vec::new();
+    for iy in 0..4 {
+        for ix in 0..4 {
+            vertices.push([ix as f64, iy as f64, 0.1 * ((ix + iy) as f64).sin()]);
+        }
+    }
+    let mut triangles = Vec::new();
+    for iy in 0..3 {
+        for ix in 0..3 {
+            let a = iy * 4 + ix;
+            triangles.push([a, a + 1, a + 5]);
+            triangles.push([a, a + 5, a + 4]);
+        }
+    }
+    let mesh = TriangleMesh {
+        vertices,
+        triangles,
+    };
+
+    let curve_def = SurfacingFeatureDefinition::new(SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::CvCurve,
+        curve,
+    })
+    .unwrap();
+    let deform_def = SurfacingFeatureDefinition::new(SurfacingOperation::DeformSurface {
+        kind: SurfacingDeformKind::Bend,
+        base_surface: base,
+        magnitude: 20.0,
+    })
+    .unwrap();
+    let mesh_def = SurfacingFeatureDefinition::new(SurfacingOperation::MeshSurface {
+        kind: SurfacingMeshKind::MeshSmooth,
+        mesh,
+        iterations: 2,
+        factor: 0.5,
+    })
+    .unwrap();
+
+    let mut add_feat = |name: &str, def: SurfacingFeatureDefinition| {
+        let tok = history.begin(&format!("Create {name}")).unwrap();
+        let id = history
+            .edit(&tok, |snapshot, ids| {
+                snapshot.create_surfacing_feature(name, def, ids)
+            })
+            .unwrap();
+        history.commit(&tok, false).unwrap();
+        id
+    };
+    let curve_id = add_feat("CvCurve1", curve_def);
+    let deform_id = add_feat("BendDeform1", deform_def);
+    let mesh_id = add_feat("MeshSmooth1", mesh_def);
+
+    let mut eval = CertifiedNamedSolidEvaluator::new(&history, doc, certified_resolution());
+    let part = history
+        .snapshot()
+        .evaluate_part_features(&mut eval)
+        .expect("evaluate Curve3D + DeformSurface + MeshSurface");
+
+    let curve_body = part.body(curve_id).expect("CvCurve1 evaluated body");
+    let curve_faces = curve_body
+        .face_reference_keys(&history, doc)
+        .expect("CvCurve1 face_reference_keys");
+    assert!(
+        curve_faces.is_empty(),
+        "Curve3D must evaluate to a 0-face wire body, not a surface ribbon"
+    );
+    let curve_edges = curve_body
+        .edge_reference_keys(&history, doc)
+        .expect("CvCurve1 edge_reference_keys");
+    assert!(
+        !curve_edges.is_empty(),
+        "Curve3D must produce at least 1 3D NURBS edge"
+    );
+
+    let deform_body = part.body(deform_id).expect("BendDeform1 evaluated body");
+    assert!(deform_body.is_surface());
+    assert!(total_surface_area_cm2(deform_body, &history, doc) > 10.0);
+
+    let mesh_body = part.body(mesh_id).expect("MeshSmooth1 evaluated body");
+    assert!(mesh_body.is_surface());
+    assert!(total_surface_area_cm2(mesh_body, &history, doc) > 5.0);
+}
+
+#[test]
 fn s24_trim_divide_and_s1_s3_cube_and_caps_pass_certified_brep_evaluation() {
     let doc: DocumentGuid = "00000000-0000-4000-8000-000000007b02".parse().unwrap();
     let mut history =
