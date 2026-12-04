@@ -7,7 +7,7 @@ use super::{SubdEdgeCrease, SurfaceTrimTool, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::{offset_surface, set_planar};
 use crate::surfacing::align_rebuild::{
-    align_surface_edge, fair_surface_with_options, rebuild_surface,
+    align_surface_edge_with_options, fair_surface_with_options, rebuild_surface_with_options,
 };
 use crate::surfacing::fillets_blends::{
     FilletTrimType, build_flange, build_freeform_blend, build_surface_fillet,
@@ -40,8 +40,30 @@ impl SurfacingOperation {
                 profile,
                 rail_1,
                 rail_2,
-            } => rail_surface(profile, rail_1, rail_2.as_ref()),
-            Self::Square { c0, c1, d0, d1 } => square_coons_patch(c0, c1, d0, d1),
+                crown,
+                parallel,
+                ..
+            } => {
+                let mut patch = rail_surface(profile, rail_1, rail_2.as_ref())?;
+                if crown.abs() > 1e-9 || *parallel {
+                    apply_crown_and_mode(&mut patch, *crown, *parallel);
+                }
+                Ok(patch)
+            }
+            Self::Square {
+                c0,
+                c1,
+                d0,
+                d1,
+                crown,
+                ..
+            } => {
+                let mut patch = square_coons_patch(c0, c1, d0, d1)?;
+                if crown.abs() > 1e-9 {
+                    apply_crown_and_mode(&mut patch, *crown, false);
+                }
+                Ok(patch)
+            }
             Self::Revolve {
                 profile,
                 axis_origin,
@@ -189,12 +211,14 @@ impl SurfacingOperation {
                 slave_surface,
                 slave_edge,
                 continuity,
-            } => align_surface_edge(
+                options,
+            } => align_surface_edge_with_options(
                 master_surface,
                 *master_edge,
                 slave_surface,
                 *slave_edge,
                 *continuity,
+                options.unwrap_or_default(),
             )
             .map_err(PrimarySurfaceError::InvalidInput),
             Self::RebuildSurface {
@@ -203,9 +227,19 @@ impl SurfacingOperation {
                 v_degree,
                 u_spans,
                 v_spans,
-            } => rebuild_surface(base_surface, *u_degree, *v_degree, *u_spans, *v_spans)
-                .map(|res| res.patch)
-                .map_err(PrimarySurfaceError::InvalidInput),
+                non_rational,
+                max_deviation,
+            } => rebuild_surface_with_options(
+                base_surface,
+                *u_degree,
+                *v_degree,
+                *u_spans,
+                *v_spans,
+                *non_rational,
+                *max_deviation,
+            )
+            .map(|res| res.patch)
+            .map_err(PrimarySurfaceError::InvalidInput),
             Self::FairSurface {
                 base_surface,
                 smoothing_factor,
@@ -235,7 +269,19 @@ impl SurfacingOperation {
                 kind,
                 base_surface,
                 magnitude,
-            } => eval_deform_surface(*kind, base_surface, *magnitude),
+                axis,
+                range_min,
+                range_max,
+                lattice_counts,
+            } => eval_deform_surface(
+                *kind,
+                base_surface,
+                *magnitude,
+                *axis,
+                *range_min,
+                *range_max,
+                *lattice_counts,
+            ),
             Self::MeshSurface {
                 kind,
                 mesh,
@@ -411,4 +457,38 @@ fn build_subd_body_model(
     cage.validate().map_err(|e| e.to_string())?;
     let conv = subd_to_nurbs_patches(&cage, subdiv_levels).map_err(|e| e.to_string())?;
     Ok(conv.brep_body)
+}
+
+fn apply_crown_and_mode(patch: &mut NurbsSurfacePatch, crown: f64, parallel: bool) {
+    let nu = patch.poles_u();
+    let nv = patch.poles_v();
+    if nu < 2 || nv < 2 {
+        return;
+    }
+    let normal = patch.normal(0.5, 0.5).unwrap_or([0.0, 0.0, 1.0]);
+    for iu in 0..nu {
+        let su = if nu > 1 {
+            (std::f64::consts::PI * (iu as f64 / (nu - 1) as f64)).sin()
+        } else {
+            1.0
+        };
+        for iv in 0..nv {
+            let sv = if nv > 1 {
+                (std::f64::consts::PI * (iv as f64 / (nv - 1) as f64)).sin()
+            } else {
+                1.0
+            };
+            if crown.abs() > 1e-9 {
+                let offset = crown * su * sv;
+                patch.cv_grid[iu][iv] = vec3::add(patch.cv_grid[iu][iv], vec3::scale(normal, offset));
+            }
+            if parallel && iu > 0 && iu + 1 < nu {
+                let p0 = patch.cv_grid[0][iv];
+                let p1 = patch.cv_grid[nu - 1][iv];
+                let t = iu as f64 / (nu - 1) as f64;
+                let linear = vec3::lerp(p0, p1, t);
+                patch.cv_grid[iu][iv] = vec3::lerp(patch.cv_grid[iu][iv], linear, 0.5);
+            }
+        }
+    }
 }

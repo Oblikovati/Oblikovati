@@ -144,6 +144,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 slave_surface: cubic_plane(3.2),
                 slave_edge: SurfaceBoundaryEdge::UMin,
                 continuity: ContinuityOrder::G2Curvature,
+                options: None,
             },
             11.0,
             14.0,
@@ -156,6 +157,8 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 v_degree: 3,
                 u_spans: 2,
                 v_spans: 2,
+                non_rational: false,
+                max_deviation: None,
             },
             15.9,
             16.1,
@@ -277,6 +280,10 @@ fn curve3d_evaluates_as_zero_face_wire_and_deform_mesh_evaluate_as_certified_sur
         kind: SurfacingDeformKind::Bend,
         base_surface: base,
         magnitude: 20.0,
+        axis: 0,
+        range_min: 0.0,
+        range_max: 1.0,
+        lattice_counts: None,
     })
     .unwrap();
     let mesh_def = SurfacingFeatureDefinition::new(SurfacingOperation::MeshSurface {

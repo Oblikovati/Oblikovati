@@ -102,8 +102,13 @@ pub(super) fn deform_panel_entries() -> [(&'static str, GuiSurfacingToolKind, Gu
     ]
 }
 
-pub(super) fn mesh_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 5] {
+pub(super) fn mesh_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 6] {
     [
+        (
+            "NURBS to Mesh",
+            GuiSurfacingToolKind::NurbsToMesh,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::NurbsToMesh),
+        ),
         (
             "Mesh Smooth",
             GuiSurfacingToolKind::MeshSmooth,

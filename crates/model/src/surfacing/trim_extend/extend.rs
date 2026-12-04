@@ -5,7 +5,9 @@
 
 use super::{
     TrimExtendError,
-    extend_helpers::{extend_u_max_along_edge, reverse_u_preserving_domain, transpose_patch},
+    extend_helpers::{
+        extend_u_max_along_edge, extend_u_max_circular, reverse_u_preserving_domain, transpose_patch,
+    },
     solve_dense_system,
 };
 use crate::surfacing::primary_surfaces::{
@@ -31,6 +33,8 @@ pub enum ExtendMode {
     Merge,
     /// Extend along the interpolated direction of the two lateral boundary edges (S21).
     AlongEdge,
+    /// Append a curved circular-arc span continuing tangent/curvature from the boundary (5o).
+    Circular,
 }
 
 /// Extend a NURBS surface patch along `edge_side` (`UMin`, `UMax`, `VMin`, `VMax`) by `distance`
@@ -94,6 +98,18 @@ fn extend_u_max(
                 distance,
                 (d0, vec3::norm(d0)),
                 (d1, vec3::norm(d1)),
+                append_boundary_weights,
+                append_clamped_span,
+            )
+        }
+        ExtendMode::Circular => {
+            let derivs: Vec<([f64; 3], [f64; 3])> = (0..patch.poles_v())
+                .map(|iv| column_end_derivatives(patch, iv))
+                .collect();
+            extend_u_max_circular(
+                patch,
+                distance,
+                &derivs,
                 append_boundary_weights,
                 append_clamped_span,
             )

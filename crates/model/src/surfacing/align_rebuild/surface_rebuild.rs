@@ -31,6 +31,74 @@ pub fn rebuild_surface(
     target_u_spans: usize,
     target_v_spans: usize,
 ) -> Result<SurfaceRebuildResult, String> {
+    rebuild_surface_with_options(
+        patch,
+        target_u_deg,
+        target_v_deg,
+        target_u_spans,
+        target_v_spans,
+        true,
+        None,
+    )
+}
+
+/// Rebuild `patch` honoring `non_rational` (forces unit weights when true; preserves rational
+/// weight field when false on rational inputs) and `max_deviation` (adaptive span refinement up to
+/// 32 spans per direction when `Some(tol)` with `tol > 0`).
+pub fn rebuild_surface_with_options(
+    patch: &NurbsSurfacePatch,
+    target_u_deg: usize,
+    target_v_deg: usize,
+    target_u_spans: usize,
+    target_v_spans: usize,
+    non_rational: bool,
+    max_deviation: Option<f64>,
+) -> Result<SurfaceRebuildResult, String> {
+    if let Some(tol) = max_deviation
+        && (!tol.is_finite() || tol < 0.0)
+    {
+        return Err(format!("max_deviation ({tol}) must be finite and >= 0"));
+    }
+    let mut u_spans = target_u_spans;
+    let mut v_spans = target_v_spans;
+    let mut result = rebuild_surface_once(
+        patch,
+        target_u_deg,
+        target_v_deg,
+        u_spans,
+        v_spans,
+        non_rational,
+    )?;
+    if let Some(tol) = max_deviation
+        && tol > 0.0
+    {
+        for _ in 0..5 {
+            if result.max_deviation <= tol || (u_spans >= 32 && v_spans >= 32) {
+                break;
+            }
+            u_spans = (u_spans * 2).min(32);
+            v_spans = (v_spans * 2).min(32);
+            result = rebuild_surface_once(
+                patch,
+                target_u_deg,
+                target_v_deg,
+                u_spans,
+                v_spans,
+                non_rational,
+            )?;
+        }
+    }
+    Ok(result)
+}
+
+fn rebuild_surface_once(
+    patch: &NurbsSurfacePatch,
+    target_u_deg: usize,
+    target_v_deg: usize,
+    target_u_spans: usize,
+    target_v_spans: usize,
+    non_rational: bool,
+) -> Result<SurfaceRebuildResult, String> {
     if !(MIN_DEGREE..=MAX_DEGREE).contains(&target_u_deg) {
         return Err(format!(
             "target_u_deg {target_u_deg} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
@@ -85,8 +153,38 @@ pub fn rebuild_surface(
         }
     }
 
+    let weights = if !non_rational {
+        patch.weights.as_ref().map(|orig_w| {
+            let onu = orig_w.len();
+            let onv = orig_w[0].len();
+            (0..nu)
+                .map(|iu| {
+                    let fu = if nu > 1 {
+                        iu as f64 / (nu - 1) as f64
+                    } else {
+                        0.0
+                    };
+                    let siu = ((fu * (onu - 1) as f64).round() as usize).min(onu - 1);
+                    (0..nv)
+                        .map(|iv| {
+                            let fv = if nv > 1 {
+                                iv as f64 / (nv - 1) as f64
+                            } else {
+                                0.0
+                            };
+                            let siv = ((fv * (onv - 1) as f64).round() as usize).min(onv - 1);
+                            orig_w[siu][siv].max(1e-6)
+                        })
+                        .collect()
+                })
+                .collect()
+        })
+    } else {
+        None
+    };
+
     let rebuilt =
-        NurbsSurfacePatch::new(target_u_deg, target_v_deg, u_knots, v_knots, cv_grid, None)
+        NurbsSurfacePatch::new(target_u_deg, target_v_deg, u_knots, v_knots, cv_grid, weights)
             .map_err(|e| e.to_string())?;
 
     // Measure max Euclidean deviation on a dense check grid.

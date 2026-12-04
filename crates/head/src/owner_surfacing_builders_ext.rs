@@ -11,6 +11,7 @@ use oblikovati_model::{
     },
     surfacing::{
         BlendCurveSpec, BlendEndpointState, ContinuityOrder, CurveEnd, NurbsCurve3D,
+        align_rebuild::{fair_curve, rebuild_curve},
         curve_tools::{curve_fillet, planarize_curve, reverse_curve},
         keypoint_curves::{keypoint_arc_three_point, keypoint_circle, keypoint_line},
         mesh::TriangleMesh,
@@ -42,6 +43,7 @@ impl SurfacingToolSession {
             GuiSurfacingToolKind::TwistDeform => self.build_twist_deform(origin),
             GuiSurfacingToolKind::TaperDeform => self.build_taper_deform(origin),
             GuiSurfacingToolKind::StretchDeform => self.build_stretch_deform(origin),
+            GuiSurfacingToolKind::NurbsToMesh => self.build_nurbs_to_mesh(origin),
             GuiSurfacingToolKind::MeshSmooth => self.build_mesh_smooth(origin),
             GuiSurfacingToolKind::MeshReduce => self.build_mesh_reduce(origin),
             GuiSurfacingToolKind::MeshHoleFill => self.build_mesh_hole_fill(origin),
@@ -199,8 +201,9 @@ impl SurfacingToolSession {
 
     fn build_rebuild_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let base = sample_cubic_curve(origin, self.positive("length")?, self.param("height")?)?;
-        let samples: Vec<[f64; 3]> = (0..=4).map(|i| base.eval(i as f64 / 4.0)).collect();
-        let curve = NurbsCurve3D::interpolate_edit_points(3, &samples)?;
+        let degree = self.usize_param("degree", 1, 7)?;
+        let spans = self.usize_param("spans", 1, 64)?;
+        let curve = rebuild_curve(&base, degree, spans)?.curve;
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::RebuildCurve,
             curve,
@@ -208,20 +211,10 @@ impl SurfacingToolSession {
     }
 
     fn build_fair_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let len = self.positive("length")?;
-        let height = self.param("height")?;
-        let mut cvs = vec![
-            origin,
-            [origin[0] + len / 3.0, origin[1], origin[2] + height * 0.5],
-            [
-                origin[0] + 2.0 * len / 3.0,
-                origin[1],
-                origin[2] + height * 0.5,
-            ],
-            [origin[0] + len, origin[1], origin[2]],
-        ];
-        cvs[1][2] = 0.5 * (cvs[0][2] + cvs[2][2]);
-        let curve = NurbsCurve3D::from_cvs(3, cvs, None)?;
+        let base = sample_cubic_curve(origin, self.positive("length")?, self.param("height")?)?;
+        let smoothing_factor = self.positive("smoothing_factor")?.min(1.0);
+        let iterations = self.usize_param("iterations", 1, 100)?;
+        let curve = fair_curve(&base, smoothing_factor, iterations)?;
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::FairCurve,
             curve,
@@ -269,63 +262,60 @@ impl SurfacingToolSession {
         })
     }
 
-    fn build_lattice_ffd(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let width = self.positive("width")?;
-        let height = self.positive("height")?;
-        let magnitude = self.param("displacement")?;
-        let base_surface = cubic_patch(origin, width, height)?;
-        Ok(SurfacingOperation::DeformSurface {
-            kind: SurfacingDeformKind::LatticeFfd,
+    fn build_deform_op(
+        &self,
+        kind: SurfacingDeformKind,
+        base_surface: NurbsSurfacePatch,
+        magnitude: f64,
+    ) -> SurfacingOperation {
+        let (axis, range_min, range_max, lattice_counts) = self.deform_options();
+        SurfacingOperation::DeformSurface {
+            kind,
             base_surface,
             magnitude,
-        })
+            axis,
+            range_min,
+            range_max,
+            lattice_counts,
+        }
+    }
+
+    fn build_lattice_ffd(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
+        let base = cubic_patch(origin, self.positive("width")?, self.positive("height")?)?;
+        Ok(self.build_deform_op(SurfacingDeformKind::LatticeFfd, base, self.param("displacement")?))
     }
 
     fn build_bend_deform(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let width = self.positive("width")?;
-        let height = self.positive("height")?;
-        let magnitude = self.param("angle_deg")?;
-        let base_surface = cubic_patch(origin, width, height)?;
-        Ok(SurfacingOperation::DeformSurface {
-            kind: SurfacingDeformKind::Bend,
-            base_surface,
-            magnitude,
-        })
+        let base = cubic_patch(origin, self.positive("width")?, self.positive("height")?)?;
+        Ok(self.build_deform_op(SurfacingDeformKind::Bend, base, self.param("angle_deg")?))
     }
 
     fn build_twist_deform(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let width = self.positive("width")?;
-        let height = self.positive("height")?;
-        let magnitude = self.param("rate_deg")?;
-        let base_surface = cubic_patch(origin, width, height)?;
-        Ok(SurfacingOperation::DeformSurface {
-            kind: SurfacingDeformKind::Twist,
-            base_surface,
-            magnitude,
-        })
+        let base = cubic_patch(origin, self.positive("width")?, self.positive("height")?)?;
+        Ok(self.build_deform_op(SurfacingDeformKind::Twist, base, self.param("rate_deg")?))
     }
 
     fn build_taper_deform(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let width = self.positive("width")?;
-        let height = self.positive("height")?;
-        let magnitude = self.param("factor")?;
-        let base_surface = cubic_patch(origin, width, height)?;
-        Ok(SurfacingOperation::DeformSurface {
-            kind: SurfacingDeformKind::Taper,
-            base_surface,
-            magnitude,
-        })
+        let base = cubic_patch(origin, self.positive("width")?, self.positive("height")?)?;
+        Ok(self.build_deform_op(SurfacingDeformKind::Taper, base, self.param("factor")?))
     }
 
     fn build_stretch_deform(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
+        let base = cubic_patch(origin, self.positive("width")?, self.positive("height")?)?;
+        Ok(self.build_deform_op(SurfacingDeformKind::Stretch, base, self.positive("scale")?))
+    }
+
+    fn build_nurbs_to_mesh(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let width = self.positive("width")?;
-        let height = self.positive("height")?;
-        let magnitude = self.positive("scale")?;
-        let base_surface = cubic_patch(origin, width, height)?;
-        Ok(SurfacingOperation::DeformSurface {
-            kind: SurfacingDeformKind::Stretch,
-            base_surface,
-            magnitude,
+        let resolution = self.usize_param("resolution", 2, 64)?;
+        let max_edge = self.positive("max_edge_length")?;
+        let grid_n = resolution.max(((width / max_edge).ceil() as usize) + 1).clamp(3, 65);
+        let mesh = sample_grid_mesh(origin, width, grid_n, false);
+        Ok(SurfacingOperation::MeshSurface {
+            kind: SurfacingMeshKind::NurbsToMesh,
+            mesh,
+            iterations: resolution as u32,
+            factor: max_edge,
         })
     }
 
@@ -353,11 +343,13 @@ impl SurfacingToolSession {
 
     fn build_mesh_hole_fill(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let mesh = sample_grid_mesh(origin, self.positive("width")?, 4, true);
+        let fill_mode = self.usize_param("fill_mode", 0, 2).unwrap_or(0) as f64;
+        let max_edges = self.usize_param("max_boundary_edges", 3, 1000).unwrap_or(64) as u32;
         Ok(SurfacingOperation::MeshSurface {
             kind: SurfacingMeshKind::MeshHoleFill,
             mesh,
-            iterations: 0,
-            factor: 0.0,
+            iterations: max_edges,
+            factor: fill_mode,
         })
     }
 
@@ -428,6 +420,42 @@ fn cubic_patch(origin: [f64; 3], width: f64, height: f64) -> Result<NurbsSurface
     }
     let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
     NurbsSurfacePatch::new(3, 3, knots.clone(), knots, grid, None).map_err(|e| e.to_string())
+}
+
+pub(super) fn tessellate_patch_to_mesh(
+    patch: &NurbsSurfacePatch,
+    resolution: usize,
+    max_edge_length: f64,
+) -> TriangleMesh {
+    let (u0, u1) = patch.u_domain();
+    let (v0, v1) = patch.v_domain();
+    let p00 = patch.eval(u0, v0);
+    let p10 = patch.eval(u1, v0);
+    let p01 = patch.eval(u0, v1);
+    let u_len = ((p10[0] - p00[0]).powi(2) + (p10[1] - p00[1]).powi(2) + (p10[2] - p00[2]).powi(2)).sqrt();
+    let v_len = ((p01[0] - p00[0]).powi(2) + (p01[1] - p00[1]).powi(2) + (p01[2] - p00[2]).powi(2)).sqrt();
+    let nu = resolution.max(((u_len / max_edge_length).ceil() as usize) + 1).clamp(3, 65);
+    let nv = resolution.max(((v_len / max_edge_length).ceil() as usize) + 1).clamp(3, 65);
+    let mut vertices = Vec::with_capacity(nu * nv);
+    for iv in 0..nv {
+        let v = v0 + (v1 - v0) * (iv as f64 / (nv - 1) as f64);
+        for iu in 0..nu {
+            let u = u0 + (u1 - u0) * (iu as f64 / (nu - 1) as f64);
+            vertices.push(patch.eval(u, v));
+        }
+    }
+    let mut triangles = Vec::with_capacity((nu - 1) * (nv - 1) * 2);
+    for iv in 0..(nv - 1) {
+        for iu in 0..(nu - 1) {
+            let a = iv * nu + iu;
+            let b = a + 1;
+            let c = a + nu;
+            let d = c + 1;
+            triangles.push([a, b, d]);
+            triangles.push([a, d, c]);
+        }
+    }
+    TriangleMesh { vertices, triangles }
 }
 
 fn sample_grid_mesh(origin: [f64; 3], size: f64, grid_n: usize, with_hole: bool) -> TriangleMesh {

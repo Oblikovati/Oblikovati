@@ -50,6 +50,8 @@ pub struct SkinOptions {
     pub crown: SkinCrownMode,
     pub topology: SkinTopology,
     pub flow_control: SkinFlowControl,
+    #[serde(default)]
+    pub explicit_control: bool,
     pub rebuild_spans: Option<usize>,
     pub min_span_length: f64,
     pub structure: SurfaceStructureMode,
@@ -63,6 +65,7 @@ impl Default for SkinOptions {
             crown: SkinCrownMode::Off,
             topology: SkinTopology::Open,
             flow_control: SkinFlowControl::Default,
+            explicit_control: false,
             rebuild_spans: None,
             min_span_length: 0.01,
             structure: SurfaceStructureMode::default(),
@@ -264,8 +267,13 @@ fn prepare_sections(
         }
     }
 
-    // Span rebuilding + min_span_length enforcement.
-    if let Some(requested_spans) = options.rebuild_spans {
+    // Explicit degree/span control and span rebuilding + min_span_length enforcement.
+    let target_spans = if options.explicit_control {
+        Some(options.rebuild_spans.unwrap_or(2))
+    } else {
+        options.rebuild_spans
+    };
+    if let Some(requested_spans) = target_spans {
         let min_arc = out
             .iter()
             .map(|c| c.arc_length(32))
@@ -277,7 +285,11 @@ fn prepare_sections(
             requested_spans
         };
         for c in &mut out {
-            let deg = c.degree.clamp(1, 7);
+            let deg = if options.explicit_control {
+                c.degree.max(3).clamp(1, 7)
+            } else {
+                c.degree.clamp(1, 7)
+            };
             *c = rebuild_curve(c, deg, eff_spans)
                 .map_err(PrimarySurfaceError::InvalidInput)?
                 .curve;

@@ -2,15 +2,17 @@
 //! Picked document geometry inputs and associative builder path for `SurfacingToolSession`
 //! (Section 1 / S14; #4251–#4254, #4261).
 
-use super::SurfacingToolSession;
+use super::{SurfacingToolSession, builders_ext::tessellate_patch_to_mesh};
 use oblikovati_gui::GuiSurfacingToolKind;
 use oblikovati_model::{
     feature::surfacing_feature::{
-        SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
-        SurfacingOperation, resolve_curve_ref, resolve_surface_ref, resolve_work_plane_ref,
+        SurfaceTrimTool, SurfacingCurveKind, SurfacingDeformKind, SurfacingFeatureDefinition,
+        SurfacingGeometryRef, SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation,
+        resolve_curve_ref, resolve_surface_ref, resolve_work_plane_ref,
     },
     history::DocumentSnapshot,
     surfacing::{
+        align_rebuild::{fair_curve, rebuild_curve},
         fillets_blends::{FilletTrimType, SurfaceFilletSpec},
         symmetry::SurfaceBoundaryEdge,
     },
@@ -33,7 +35,8 @@ impl SurfacingToolSession {
             | GuiSurfacingToolKind::UntrimSurface
             | GuiSurfacingToolKind::ExtendSurface
             | GuiSurfacingToolKind::RebuildSurface
-            | GuiSurfacingToolKind::FairSurface => (1, "target surface"),
+            | GuiSurfacingToolKind::FairSurface
+            | GuiSurfacingToolKind::NurbsToMesh => (1, "target surface"),
             GuiSurfacingToolKind::CvCurve => (2, "control points"),
             GuiSurfacingToolKind::EditPointCurve => (2, "edit points"),
             GuiSurfacingToolKind::KeypointCurve => (2, "keypoints"),
@@ -148,6 +151,9 @@ impl SurfacingToolSession {
                     profile: curves[0].clone(),
                     rail_1: curves[1].clone(),
                     rail_2: curves.get(2).cloned(),
+                    crown: self.param("crown")?,
+                    continuity: Some(self.continuity_param("continuity")),
+                    parallel: self.params.get("generation_mode").copied().unwrap_or(0.0).round() as usize == 1,
                 }
             }
             GuiSurfacingToolKind::Square => {
@@ -163,6 +169,8 @@ impl SurfacingToolSession {
                     c1: curves[1].clone(),
                     d0: curves[2].clone(),
                     d1: curves[3].clone(),
+                    crown: self.param("crown")?,
+                    boundary_continuity: Some(self.continuity_param("boundary_continuity")),
                 }
             }
             GuiSurfacingToolKind::SurfaceRevolve => {
@@ -222,12 +230,15 @@ impl SurfacingToolSession {
                     .first()
                     .ok_or_else(|| "RebuildSurface requires a picked target surface".to_string())?;
                 let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                let (non_rational, max_deviation) = self.rebuild_options()?;
                 SurfacingOperation::RebuildSurface {
                     base_surface,
                     u_degree: self.usize_param("u_degree", 1, 7)?,
                     v_degree: self.usize_param("v_degree", 1, 7)?,
                     u_spans: self.usize_param("u_spans", 1, 32)?,
                     v_spans: self.usize_param("v_spans", 1, 32)?,
+                    non_rational,
+                    max_deviation,
                 }
             }
             GuiSurfacingToolKind::FairSurface => {
@@ -253,12 +264,14 @@ impl SurfacingToolSession {
                 let master_surface = resolve_surface_ref(snapshot, &body_refs[0])?;
                 let slave_surface = resolve_surface_ref(snapshot, &body_refs[1])?;
                 let continuity = self.align_continuity()?;
+                let options = Some(self.align_options()?);
                 SurfacingOperation::AlignSurface {
                     master_surface,
                     master_edge: SurfaceBoundaryEdge::UMax,
                     slave_surface,
                     slave_edge: SurfaceBoundaryEdge::UMin,
                     continuity,
+                    options,
                 }
             }
             GuiSurfacingToolKind::TrimSurface => {
@@ -295,6 +308,83 @@ impl SurfacingToolSession {
                     base_surface,
                     tool,
                     keep: self.trim_keep_region()?,
+                }
+            }
+            GuiSurfacingToolKind::RebuildCurve => {
+                if let Some(cr) = curve_refs.first() {
+                    let curve = resolve_curve_ref(snapshot, cr)?;
+                    let deg = self.usize_param("degree", 1, 7)?;
+                    let spans = self.usize_param("spans", 1, 64)?;
+                    SurfacingOperation::Curve3D {
+                        kind: SurfacingCurveKind::RebuildCurve,
+                        curve: rebuild_curve(&curve, deg, spans)?.curve,
+                    }
+                } else {
+                    self.build_operation(origin)?
+                }
+            }
+            GuiSurfacingToolKind::FairCurve => {
+                if let Some(cr) = curve_refs.first() {
+                    let curve = resolve_curve_ref(snapshot, cr)?;
+                    let factor = self.positive("smoothing_factor")?.min(1.0);
+                    let iters = self.usize_param("iterations", 1, 100)?;
+                    SurfacingOperation::Curve3D {
+                        kind: SurfacingCurveKind::FairCurve,
+                        curve: fair_curve(&curve, factor, iters)?,
+                    }
+                } else {
+                    self.build_operation(origin)?
+                }
+            }
+            GuiSurfacingToolKind::LatticeFfd
+            | GuiSurfacingToolKind::BendDeform
+            | GuiSurfacingToolKind::TwistDeform
+            | GuiSurfacingToolKind::TaperDeform
+            | GuiSurfacingToolKind::StretchDeform => {
+                if let Some(sr) = body_refs.first() {
+                    let base_surface = resolve_surface_ref(snapshot, sr)?;
+                    let (axis, range_min, range_max, lattice_counts) = self.deform_options();
+                    let (kind, magnitude) = match self.tool {
+                        GuiSurfacingToolKind::LatticeFfd => {
+                            (SurfacingDeformKind::LatticeFfd, self.param("displacement")?)
+                        }
+                        GuiSurfacingToolKind::BendDeform => {
+                            (SurfacingDeformKind::Bend, self.param("angle_deg")?)
+                        }
+                        GuiSurfacingToolKind::TwistDeform => {
+                            (SurfacingDeformKind::Twist, self.param("rate_deg")?)
+                        }
+                        GuiSurfacingToolKind::TaperDeform => {
+                            (SurfacingDeformKind::Taper, self.param("factor")?)
+                        }
+                        _ => (SurfacingDeformKind::Stretch, self.positive("scale")?),
+                    };
+                    SurfacingOperation::DeformSurface {
+                        kind,
+                        base_surface,
+                        magnitude,
+                        axis,
+                        range_min,
+                        range_max,
+                        lattice_counts,
+                    }
+                } else {
+                    self.build_operation(origin)?
+                }
+            }
+            GuiSurfacingToolKind::NurbsToMesh => {
+                let surf_ref = body_refs
+                    .first()
+                    .ok_or_else(|| "NurbsToMesh requires a picked target surface".to_string())?;
+                let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                let resolution = self.usize_param("resolution", 2, 64)?;
+                let max_edge = self.positive("max_edge_length")?;
+                let mesh = tessellate_patch_to_mesh(&base_surface, resolution, max_edge);
+                SurfacingOperation::MeshSurface {
+                    kind: SurfacingMeshKind::NurbsToMesh,
+                    mesh,
+                    iterations: resolution as u32,
+                    factor: max_edge,
                 }
             }
             _ => self.build_operation(origin)?,

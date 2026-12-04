@@ -5,6 +5,7 @@
 pub mod curve_edit;
 mod curve_math;
 pub mod surface_align;
+mod surface_align_helpers;
 pub mod surface_rebuild;
 
 #[cfg(test)]
@@ -15,9 +16,10 @@ pub use curve_edit::{
     fair_curve_with_tangent_lock, insert_curve_knot, offset_curve_planar, rebuild_curve,
 };
 pub use surface_align::{
-    SurfaceEdgeContinuityReport, align_surface_edge, measure_surface_edge_continuity,
+    AlignModifyMode, AlignSurfaceOptions, SurfaceEdgeContinuityReport, align_surface_edge,
+    align_surface_edge_with_options, measure_surface_edge_continuity,
 };
 pub use surface_rebuild::{
     SurfaceRebuildResult, detach_surface, fair_surface, fair_surface_with_options, rebuild_surface,
-    surface_bending_energy,
+    rebuild_surface_with_options, surface_bending_energy,
 };

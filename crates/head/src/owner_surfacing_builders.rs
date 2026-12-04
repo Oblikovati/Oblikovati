@@ -70,7 +70,7 @@ impl SurfacingToolSession {
         }
         Ok(SurfacingOperation::Skin {
             sections,
-            options: None,
+            options: self.skin_options(),
         })
     }
 
@@ -78,6 +78,8 @@ impl SurfacingToolSession {
         let width = self.positive("width")?;
         let height = self.positive("height")?;
         let crown = self.param("crown")?;
+        let continuity = Some(self.continuity_param("continuity"));
+        let parallel = self.params.get("generation_mode").copied().unwrap_or(0.0).round() as usize == 1;
         let profile = if crown.abs() > 1e-9 {
             NurbsCurve3D::from_cvs(
                 2,
@@ -96,6 +98,9 @@ impl SurfacingToolSession {
             profile,
             rail_1,
             rail_2: None,
+            crown,
+            continuity,
+            parallel,
         })
     }
 
@@ -103,6 +108,7 @@ impl SurfacingToolSession {
         let width = self.positive("width")?;
         let length = self.positive("length")?;
         let crown = self.param("crown")?;
+        let boundary_continuity = Some(self.continuity_param("boundary_continuity"));
         let p00 = origin;
         let p10 = [origin[0] + width, origin[1], origin[2]];
         let p01 = [origin[0], origin[1] + length, origin[2]];
@@ -123,7 +129,14 @@ impl SurfacingToolSession {
         let c1 = NurbsCurve3D::line(p01, p11);
         let d0 = NurbsCurve3D::line(p00, p01);
         let d1 = NurbsCurve3D::line(p10, p11);
-        Ok(SurfacingOperation::Square { c0, c1, d0, d1 })
+        Ok(SurfacingOperation::Square {
+            c0,
+            c1,
+            d0,
+            d1,
+            crown,
+            boundary_continuity,
+        })
     }
 
     fn build_revolve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
@@ -155,7 +168,7 @@ impl SurfacingToolSession {
                 u_axis: [1.0, 0.0, 0.0],
                 v_axis: [0.0, 1.0, 0.0],
                 width: self.positive("width")?,
-                height: self.positive("height")?,
+                height: self.positive("length").or_else(|_| self.positive("height"))?,
                 degree: None,
                 spans: None,
             }),
@@ -186,7 +199,9 @@ impl SurfacingToolSession {
                 Ok(SurfacingOperation::PrimitiveCone {
                     origin,
                     axis: [0.0, 0.0, 1.0],
-                    bottom_radius: self.positive("radius")?,
+                    bottom_radius: self
+                        .positive("bottom_radius")
+                        .or_else(|_| self.positive("radius"))?,
                     top_radius,
                     height: self.positive("height")?,
                     degree: None,
@@ -334,12 +349,14 @@ impl SurfacingToolSession {
             ));
         }
         let continuity = self.align_continuity()?;
+        let options = Some(self.align_options()?);
         Ok(SurfacingOperation::AlignSurface {
             master_surface: cubic_plane(origin, 0.0)?,
             master_edge: SurfaceBoundaryEdge::UMax,
             slave_surface: cubic_plane(origin, 3.0 + gap)?,
             slave_edge: SurfaceBoundaryEdge::UMin,
             continuity,
+            options,
         })
     }
 
@@ -350,6 +367,7 @@ impl SurfacingToolSession {
         let v_degree = self.usize_param("v_degree", 1, 7)?;
         let u_spans = self.usize_param("u_spans", 1, 32)?;
         let v_spans = self.usize_param("v_spans", 1, 32)?;
+        let (non_rational, max_deviation) = self.rebuild_options()?;
         let base_surface = primitive_plane(origin, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], width, height)
             .map_err(|e| e.to_string())?;
         Ok(SurfacingOperation::RebuildSurface {
@@ -358,6 +376,8 @@ impl SurfacingToolSession {
             v_degree,
             u_spans,
             v_spans,
+            non_rational,
+            max_deviation,
         })
     }
 

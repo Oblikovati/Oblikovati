@@ -109,6 +109,6 @@ fn studio_shell_state_defaults_and_actions_enablement() {
         .into_iter()
         .map(GuiSurfacingToolKind::label)
         .collect();
-    assert_eq!(tool_labels.len(), 34);
+    assert_eq!(tool_labels.len(), 35);
     assert!(defaults.active_tool_params.is_empty());
 }

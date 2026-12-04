@@ -45,8 +45,19 @@ const BOUNDARY_EDGES: &[&str] = &["U Min", "U Max", "V Min", "V Max"];
 const TRIM_TYPES: &[&str] = &["Keep Inside", "Keep Outside", "Divide"];
 const ALIGN_CONTINUITY: &[&str] = &["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Torsion"];
 const ALIGN_MODIFY: &[&str] = &["Project", "Edge"];
-const FILLET_CONTINUITY: &[&str] = &["G0 Chamfer", "G1 Tangent", "G2 Curvature", "G3 Curvature"];
+const FILLET_SECTION_MODES: &[&str] = &[
+    "G0 Chamfer",
+    "Circular",
+    "G1 Tangent",
+    "Chordal",
+    "G2 Curvature",
+    "G3 Curvature",
+];
+const FILLET_CONTINUITY: &[&str] = &["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Curvature"];
 const KEYPOINT_KINDS: &[&str] = &["Line", "Arc", "Circle"];
+const RAIL_GEN_MODES: &[&str] = &["Natural", "Parallel"];
+const DEFORM_AXES: &[&str] = &["X", "Y", "Z"];
+const MESH_HOLE_FILL_MODES: &[&str] = &["Flat", "Smooth", "Tangent"];
 
 const fn dropdown(
     key: &'static str,
@@ -112,16 +123,13 @@ const fn float(
     }
 }
 
-/// Returns `true` when the tool requires picked document geometry in pick mode (`required_picks > 0`).
+/// Returns `true` when the tool requires picked document geometry or placed points in pick mode.
 pub fn tool_requires_picks(kind: GuiSurfacingToolKind) -> bool {
     !matches!(
         kind,
         GuiSurfacingToolKind::SurfacePrimitive
             | GuiSurfacingToolKind::SubdSurface
-            | GuiSurfacingToolKind::CvCurve
-            | GuiSurfacingToolKind::EditPointCurve
             | GuiSurfacingToolKind::BlendCurve
-            | GuiSurfacingToolKind::KeypointCurve
             | GuiSurfacingToolKind::CurveFillet
     )
 }
@@ -140,12 +148,8 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             float("crown", "Crown", 0.0, 0.1, None, None, false),
             checkbox("explicit_control", "Explicit Control", 0.0),
             checkbox("rebuild", "Rebuild", 0.0),
-            dropdown(
-                "flow_control_start",
-                "Flow Control Start",
-                0.0,
-                SKIN_FLOW_MODES,
-            ),
+            integer("rebuild_spans", "Rebuild Spans", 4.0, 1, 32, false),
+            dropdown("flow_control_start", "Flow Control Start", 0.0, SKIN_FLOW_MODES),
             dropdown("flow_control_end", "Flow Control End", 0.0, SKIN_FLOW_MODES),
             dropdown("topology", "Topology", 0.0, SKIN_TOPOLOGY_MODES),
             float("min_span", "Min Span", 0.01, 0.01, Some(0.0001), None, false),
@@ -155,11 +159,14 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         ],
         K::Rail => fields![
             float("crown", "Crown", 0.0, 0.1, None, None, false),
+            dropdown("continuity", "Continuity", 1.0, ALIGN_CONTINUITY),
+            dropdown("generation_mode", "Generation Mode", 0.0, RAIL_GEN_MODES),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 2.0, 0.5, Some(0.001), None, true),
         ],
         K::Square => fields![
             float("crown", "Crown", 0.0, 0.1, None, None, false),
+            dropdown("boundary_continuity", "Boundary Continuity", 1.0, ALIGN_CONTINUITY),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
         ],
@@ -179,41 +186,20 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         K::SurfacePrimitive => fields![
             dropdown("primitive_kind", "Primitive", 0.0, PRIMITIVE_LABELS),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, false),
+            float("length", "Length", 4.0, 0.5, Some(0.001), None, false),
             float("depth", "Depth", 4.0, 0.5, Some(0.001), None, false),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, false),
             float("radius", "Radius", 2.0, 0.5, Some(0.001), None, false),
+            float("bottom_radius", "Bottom Radius", 2.0, 0.5, Some(0.001), None, false),
             float("top_radius", "Top Radius", 1.0, 0.5, Some(0.0), None, false),
-            float(
-                "major_radius",
-                "Major Radius",
-                4.0,
-                0.5,
-                Some(0.001),
-                None,
-                false,
-            ),
-            float(
-                "minor_radius",
-                "Minor Radius",
-                1.0,
-                0.25,
-                Some(0.001),
-                None,
-                false,
-            ),
+            float("major_radius", "Major Radius", 4.0, 0.5, Some(0.001), None, false),
+            float("minor_radius", "Minor Radius", 1.0, 0.25, Some(0.001), None, false),
         ],
         K::SurfaceFillet => fields![
+            dropdown("section_mode", "Section Mode", 1.0, FILLET_SECTION_MODES),
             dropdown("continuity", "Continuity", 1.0, FILLET_CONTINUITY),
             float("radius", "Radius", 1.0, 0.25, Some(0.001), None, false),
-            float(
-                "form_factor",
-                "Form Factor",
-                1.0,
-                0.1,
-                Some(0.01),
-                None,
-                false,
-            ),
+            float("form_factor", "Form Factor", 1.0, 0.1, Some(0.01), None, false),
             integer("u_samples", "U Samples", 9.0, 3, 64, false),
             checkbox("flip_normal_a", "Flip Normal A", 0.0),
             checkbox("flip_normal_b", "Flip Normal B", 1.0),
@@ -314,8 +300,8 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         ],
         K::CvCurve | K::EditPointCurve => fields![
             integer("degree", "Degree", 3.0, 1, 7, false),
-            float("length", "Length", 4.0, 0.5, Some(0.001), None, false),
-            float("height", "Height", 1.0, 0.25, Some(0.001), None, false),
+            float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
+            float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
         ],
         K::BlendCurve => fields![
             dropdown("continuity", "Continuity", 2.0, ALIGN_CONTINUITY),
@@ -325,13 +311,25 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         K::KeypointCurve => fields![
             dropdown("kind", "Kind", 0.0, KEYPOINT_KINDS),
             float("radius", "Radius", 2.0, 0.5, Some(0.001), None, false),
-            float("length", "Length", 4.0, 0.5, Some(0.001), None, false),
+            float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::CurveFillet => fields![
             float("radius", "Radius", 1.0, 0.25, Some(0.001), None, false),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, false),
         ],
-        K::ReverseCurve | K::RebuildCurve | K::FairCurve | K::PlanarizeCurve => fields![
+        K::ReverseCurve | K::PlanarizeCurve => fields![
+            float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
+            float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
+        ],
+        K::RebuildCurve => fields![
+            integer("degree", "Degree", 3.0, 1, 7, false),
+            integer("spans", "Spans", 4.0, 1, 64, false),
+            float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
+            float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
+        ],
+        K::FairCurve => fields![
+            float("smoothing_factor", "Smoothing Factor", 0.5, 0.05, Some(0.01), Some(1.0), false),
+            integer("iterations", "Iterations", 6.0, 1, 100, false),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
         ],
@@ -345,28 +343,51 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         ],
         K::LatticeFfd => fields![
             float("displacement", "Displacement", 0.8, 0.1, None, None, false),
+            dropdown("axis", "Axis", 0.0, DEFORM_AXES),
+            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
+            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
+            integer("lattice_u", "Lattice U", 3.0, 2, 8, false),
+            integer("lattice_v", "Lattice V", 3.0, 2, 8, false),
+            integer("lattice_w", "Lattice W", 2.0, 2, 8, false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::BendDeform => fields![
             float("angle_deg", "Angle Deg", 20.0, 5.0, None, None, false),
+            dropdown("axis", "Axis", 0.0, DEFORM_AXES),
+            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
+            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::TwistDeform => fields![
             float("rate_deg", "Rate Deg", 15.0, 5.0, None, None, false),
+            dropdown("axis", "Axis", 0.0, DEFORM_AXES),
+            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
+            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::TaperDeform => fields![
             float("factor", "Factor", 0.15, 0.05, None, None, false),
+            dropdown("axis", "Axis", 0.0, DEFORM_AXES),
+            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
+            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::StretchDeform => fields![
             float("scale", "Scale", 1.5, 0.1, Some(0.01), None, false),
+            dropdown("axis", "Axis", 0.0, DEFORM_AXES),
+            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
+            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
+        ],
+        K::NurbsToMesh => fields![
+            integer("resolution", "Resolution", 8.0, 2, 64, false),
+            float("max_edge_length", "Max Edge Length", 1.0, 0.25, Some(0.05), Some(100.0), false),
+            float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::MeshSmooth => fields![
             integer("iterations", "Iterations", 3.0, 1, 100, false),
@@ -376,7 +397,11 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             integer("target_triangles", "Target Triangles", 12.0, 4, 100_000, false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
         ],
-        K::MeshHoleFill => fields![float("width", "Width", 4.0, 0.5, Some(0.001), None, true)],
+        K::MeshHoleFill => fields![
+            dropdown("fill_mode", "Fill Mode", 0.0, MESH_HOLE_FILL_MODES),
+            integer("max_boundary_edges", "Max Boundary Edges", 64.0, 3, 1000, false),
+            float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
+        ],
         K::MeshOffset => fields![
             float("distance", "Distance", 0.5, 0.1, None, None, false),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
@@ -399,6 +424,50 @@ pub fn tool_option_fields(kind: GuiSurfacingToolKind, pick_mode: bool) -> Vec<Su
         .iter()
         .copied()
         .filter(|field| !(hide_demo && field.demo_only))
+        .collect()
+}
+
+/// Returns the visible option-window fields for `kind` given `pick_mode` and current `params`.
+/// For `SurfacePrimitive`, dynamically filters to ONLY the dimensions belonging to the selected
+/// primitive kind (`Plane`, `Cylinder`, `Sphere`, `Cone`, `Torus`, `Cube`).
+pub fn tool_option_fields_for_params(
+    kind: GuiSurfacingToolKind,
+    pick_mode: bool,
+    params: &std::collections::BTreeMap<String, f64>,
+) -> Vec<SurfacingOptionField> {
+    if kind == GuiSurfacingToolKind::SurfacePrimitive {
+        let prim = params
+            .get("primitive_kind")
+            .copied()
+            .unwrap_or(0.0)
+            .round()
+            .max(0.0) as usize;
+        let allowed: &[&str] = match prim {
+            0 => &["primitive_kind", "width", "length"],
+            1 => &["primitive_kind", "radius", "height"],
+            2 => &["primitive_kind", "radius"],
+            3 => &["primitive_kind", "bottom_radius", "top_radius", "height"],
+            4 => &["primitive_kind", "major_radius", "minor_radius"],
+            _ => &["primitive_kind", "width", "depth", "height"],
+        };
+        let schema = tool_option_schema(kind);
+        return allowed
+            .iter()
+            .filter_map(|key| schema.iter().find(|f| f.key == *key).copied())
+            .collect();
+    }
+    tool_option_fields(kind, pick_mode)
+}
+
+/// Returns the ordered visible field labels for `kind`, `pick_mode`, and current `params`.
+pub fn tool_option_field_labels_for_params(
+    kind: GuiSurfacingToolKind,
+    pick_mode: bool,
+    params: &std::collections::BTreeMap<String, f64>,
+) -> Vec<&'static str> {
+    tool_option_fields_for_params(kind, pick_mode, params)
+        .into_iter()
+        .map(|field| field.label)
         .collect()
 }
 

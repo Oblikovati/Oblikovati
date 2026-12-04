@@ -140,6 +140,13 @@ pub(super) fn assert_expected_operation(kind: GuiSurfacingToolKind, op: &Surfaci
                 ..
             }
         ),
+        K::NurbsToMesh => matches!(
+            op,
+            SurfacingOperation::MeshSurface {
+                kind: SurfacingMeshKind::NurbsToMesh,
+                ..
+            }
+        ),
         K::MeshSmooth => matches!(
             op,
             SurfacingOperation::MeshSurface {

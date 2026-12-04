@@ -338,7 +338,7 @@ fn when_move_boundary_curve_separate_corners(world: &mut PrimarySurfacingWorld) 
         cp[2] += 2.5; // Separate top boundary corners by 2.5 cm.
     }
     let err = square_coons_patch(&c0, &c1, &d0, &d1).expect_err("separated corners must fail");
-    let def_err = SurfacingFeatureDefinition::new(SurfacingOperation::Square { c0, c1, d0, d1 })
+    let def_err = SurfacingFeatureDefinition::new(SurfacingOperation::Square { c0, c1, d0, d1, crown: 0.0, boundary_continuity: None })
         .expect_err("SurfacingFeatureDefinition must reject separated square corners");
     assert!(
         def_err.contains("does not close"),
@@ -370,7 +370,7 @@ fn then_restoring_curve_rebuilds_square(world: &mut PrimarySurfacingWorld) {
         world.square_boundaries[3].clone(),
     );
     let restored_def =
-        SurfacingFeatureDefinition::new(SurfacingOperation::Square { c0, c1, d0, d1 }).unwrap();
+        SurfacingFeatureDefinition::new(SurfacingOperation::Square { c0, c1, d0, d1, crown: 0.0, boundary_continuity: None }).unwrap();
     world
         .files
         .commands(doc_id)
