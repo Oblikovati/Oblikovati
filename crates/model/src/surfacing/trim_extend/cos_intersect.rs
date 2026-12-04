@@ -108,7 +108,7 @@ fn marching_squares_segments(
             for e in 0..4 {
                 let (p0, f0) = corners[e];
                 let (p1, f1) = corners[(e + 1) % 4];
-                if (f0 <= 0.0 && f1 > 0.0) || (f0 >= 0.0 && f1 < 0.0) {
+                if (f0 <= 0.0) != (f1 <= 0.0) {
                     let denom = f1 - f0;
                     let t = if denom.abs() > 1e-15 {
                         -f0 / denom

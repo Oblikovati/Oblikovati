@@ -205,12 +205,35 @@ pub fn sample_surface_section_curves(
     patch: &NurbsSurfacePatch,
     config: &SectionSliceConfig,
 ) -> Result<Vec<SurfaceSectionSlice>, LocatorError> {
+    sample_surface_section_curves_with_samples(patch, config, SECTION_SAMPLES)
+}
+
+/// Slice `patch` by `config.count` parallel planes spaced by `config.spacing` along
+/// `config.plane_normal`, sampling each intersection curve at `sample_count` stations
+/// (for configurable curvature-comb quill counts, e.g. 50 quills).
+///
+/// Planes that do not intersect the patch are skipped.
+///
+/// Example:
+/// ```ignore
+/// let slices = sample_surface_section_curves_with_samples(&patch, &config, 50)?;
+/// ```
+pub fn sample_surface_section_curves_with_samples(
+    patch: &NurbsSurfacePatch,
+    config: &SectionSliceConfig,
+    sample_count: usize,
+) -> Result<Vec<SurfaceSectionSlice>, LocatorError> {
     validate_finite_point(config.plane_origin, "plane_origin")?;
     validate_finite_point(config.plane_normal, "plane_normal")?;
     if config.count == 0 {
         return Err(LocatorError::InvalidInput(
             "section slice count must be at least 1".into(),
         ));
+    }
+    if sample_count < 2 {
+        return Err(LocatorError::InvalidInput(format!(
+            "section curvature sample_count must be at least 2, got {sample_count}"
+        )));
     }
     if !config.spacing.is_finite() || (config.count > 1 && config.spacing <= 0.0) {
         return Err(LocatorError::InvalidInput(format!(
@@ -236,10 +259,10 @@ pub fn sample_surface_section_curves(
             }
         };
         let (t0, t1) = cos.domain();
-        let mut pts = Vec::with_capacity(SECTION_SAMPLES);
-        let mut uvs = Vec::with_capacity(SECTION_SAMPLES);
-        for k in 0..SECTION_SAMPLES {
-            let t = t0 + (k as f64 / (SECTION_SAMPLES - 1) as f64) * (t1 - t0);
+        let mut pts = Vec::with_capacity(sample_count);
+        let mut uvs = Vec::with_capacity(sample_count);
+        for k in 0..sample_count {
+            let t = t0 + (k as f64 / (sample_count - 1) as f64) * (t1 - t0);
             let uv = cos.eval(t);
             pts.push(patch.eval(uv[0], uv[1]));
             uvs.push(uv);

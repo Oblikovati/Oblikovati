@@ -201,6 +201,13 @@ impl LocatorRegistry {
         self.entries.iter().find(|e| e.id == id)
     }
 
+    /// Look up a mutable locator entry by `id` for associative updates.
+    ///
+    /// Example: `if let Some(entry) = reg.get_mut(&id) { ... }`
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut LocatorEntry> {
+        self.entries.iter_mut().find(|e| e.id == id)
+    }
+
     /// Return all registered locator entries in insertion order.
     ///
     /// Example: `let all = reg.entries();`

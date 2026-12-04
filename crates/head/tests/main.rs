@@ -22,6 +22,8 @@ mod advanced_surfacing_eval;
 mod advanced_surfacing_ops;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_primary;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_studio;
 mod arguments;
 #[cfg(target_os = "linux")]
 mod history_browser;

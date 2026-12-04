@@ -20,7 +20,7 @@ pub use measurements::{
     LocatorRegistry, LocatorValue, MinMaxDistanceMeasurement, SectionCurveSample,
     SectionSliceConfig, SurfaceSectionSlice, measure_curve_radius_at,
     measure_min_max_surface_distance, measure_point_to_point, measure_three_point_angle_deg,
-    sample_surface_section_curves,
+    sample_surface_section_curves, sample_surface_section_curves_with_samples,
 };
 
 use std::fmt;
