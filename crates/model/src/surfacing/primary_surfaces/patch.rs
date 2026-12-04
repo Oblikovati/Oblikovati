@@ -5,7 +5,10 @@
 
 use super::{
     PrimarySurfaceError,
-    basis::{basis_functions, basis_functions_and_deriv, find_span, validate_clamped_knots},
+    basis::{
+        MAX_STACK_DEGREE, basis_functions, basis_functions_and_deriv,
+        basis_functions_and_deriv_into, basis_functions_into, find_span, validate_clamped_knots,
+    },
     vec_cross, vec_norm,
 };
 use crate::feature::non_parametric_base::{
@@ -134,63 +137,96 @@ impl NurbsSurfacePatch {
         let vc = v.clamp(v_min, v_max);
         let uspan = find_span(nu, self.u_degree, uc, &self.u_knots);
         let vspan = find_span(nv, self.v_degree, vc, &self.v_knots);
+        if self.u_degree <= MAX_STACK_DEGREE && self.v_degree <= MAX_STACK_DEGREE {
+            let mut bu = [0.0; MAX_STACK_DEGREE + 1];
+            let mut bv = [0.0; MAX_STACK_DEGREE + 1];
+            basis_functions_into(uspan, uc, self.u_degree, &self.u_knots, &mut bu);
+            basis_functions_into(vspan, vc, self.v_degree, &self.v_knots, &mut bv);
+            return self.eval_from_basis(
+                uspan,
+                vspan,
+                &bu[..=self.u_degree],
+                &bv[..=self.v_degree],
+            );
+        }
         let bu = basis_functions(uspan, uc, self.u_degree, &self.u_knots);
         let bv = basis_functions(vspan, vc, self.v_degree, &self.v_knots);
+        self.eval_from_basis(uspan, vspan, &bu, &bv)
+    }
 
-        let mut num = [0.0; 3];
-        let mut den = 0.0;
-        for (a, &na) in bu.iter().enumerate() {
-            let iu = uspan - self.u_degree + a;
-            for (b, &mb) in bv.iter().enumerate() {
-                let iv = vspan - self.v_degree + b;
-                let w = self.weight_at(iu, iv);
-                let coeff = na * mb * w;
-                let p = self.cv_grid[iu][iv];
-                num[0] += coeff * p[0];
-                num[1] += coeff * p[1];
-                num[2] += coeff * p[2];
-                den += coeff;
-            }
+    /// Evaluate `(S(u, v), dS/du, dS/dv)` in a single allocation-free pass for standard degrees.
+    ///
+    /// Example: `let (pt, du, dv) = patch.eval_with_partials(0.5, 0.5);`
+    pub fn eval_with_partials(&self, u: f64, v: f64) -> ([f64; 3], [f64; 3], [f64; 3]) {
+        let nu = self.poles_u();
+        let nv = self.poles_v();
+        let (u_min, u_max) = self.u_domain();
+        let (v_min, v_max) = self.v_domain();
+        let uc = u.clamp(u_min, u_max);
+        let vc = v.clamp(v_min, v_max);
+        let uspan = find_span(nu, self.u_degree, uc, &self.u_knots);
+        let vspan = find_span(nv, self.v_degree, vc, &self.v_knots);
+        if self.u_degree <= MAX_STACK_DEGREE && self.v_degree <= MAX_STACK_DEGREE {
+            let mut bu = [0.0; MAX_STACK_DEGREE + 1];
+            let mut dbu = [0.0; MAX_STACK_DEGREE + 1];
+            let mut bv = [0.0; MAX_STACK_DEGREE + 1];
+            let mut dbv = [0.0; MAX_STACK_DEGREE + 1];
+            basis_functions_and_deriv_into(
+                uspan,
+                uc,
+                self.u_degree,
+                &self.u_knots,
+                &mut bu,
+                &mut dbu,
+            );
+            basis_functions_and_deriv_into(
+                vspan,
+                vc,
+                self.v_degree,
+                &self.v_knots,
+                &mut bv,
+                &mut dbv,
+            );
+            return self.eval_partials_from_basis(
+                uspan,
+                vspan,
+                &bu[..=self.u_degree],
+                &dbu[..=self.u_degree],
+                &bv[..=self.v_degree],
+                &dbv[..=self.v_degree],
+            );
         }
-        if den.abs() > 1e-15 {
-            [num[0] / den, num[1] / den, num[2] / den]
-        } else {
-            num
+        let (bu, dbu) = basis_functions_and_deriv(uspan, uc, self.u_degree, &self.u_knots);
+        let (bv, dbv) = basis_functions_and_deriv(vspan, vc, self.v_degree, &self.v_knots);
+        self.eval_partials_from_basis(uspan, vspan, &bu, &dbu, &bv, &dbv)
+    }
+
+    /// Evaluate both the 3D surface point `S(u, v)` and unit normal in a single pass.
+    /// Returns `None` at a degenerate point.
+    ///
+    /// Example: `let (pt, n) = patch.eval_point_and_normal(0.5, 0.5)?;`
+    pub fn eval_point_and_normal(&self, u: f64, v: f64) -> Option<([f64; 3], [f64; 3])> {
+        let (pt, du, dv) = self.eval_with_partials(u, v);
+        let cross = vec_cross(du, dv);
+        let len = vec_norm(cross);
+        if len < 1e-12 {
+            return None;
         }
+        Some((pt, [cross[0] / len, cross[1] / len, cross[2] / len]))
     }
 
     /// Evaluate the exact partial derivative `dS/du` at `(u, v)`.
     ///
     /// Example: `let t_u = patch.du(0.5, 0.5);`
     pub fn du(&self, u: f64, v: f64) -> [f64; 3] {
-        let nu = self.poles_u();
-        let nv = self.poles_v();
-        let (u_min, u_max) = self.u_domain();
-        let (v_min, v_max) = self.v_domain();
-        let uc = u.clamp(u_min, u_max);
-        let vc = v.clamp(v_min, v_max);
-        let uspan = find_span(nu, self.u_degree, uc, &self.u_knots);
-        let vspan = find_span(nv, self.v_degree, vc, &self.v_knots);
-        let (bu, dbu) = basis_functions_and_deriv(uspan, uc, self.u_degree, &self.u_knots);
-        let bv = basis_functions(vspan, vc, self.v_degree, &self.v_knots);
-        self.rational_first_deriv(uspan, vspan, &bu, &dbu, &bv, true)
+        self.eval_with_partials(u, v).1
     }
 
     /// Evaluate the exact partial derivative `dS/dv` at `(u, v)`.
     ///
     /// Example: `let t_v = patch.dv(0.5, 0.5);`
     pub fn dv(&self, u: f64, v: f64) -> [f64; 3] {
-        let nu = self.poles_u();
-        let nv = self.poles_v();
-        let (u_min, u_max) = self.u_domain();
-        let (v_min, v_max) = self.v_domain();
-        let uc = u.clamp(u_min, u_max);
-        let vc = v.clamp(v_min, v_max);
-        let uspan = find_span(nu, self.u_degree, uc, &self.u_knots);
-        let vspan = find_span(nv, self.v_degree, vc, &self.v_knots);
-        let bu = basis_functions(uspan, uc, self.u_degree, &self.u_knots);
-        let (bv, dbv) = basis_functions_and_deriv(vspan, vc, self.v_degree, &self.v_knots);
-        self.rational_first_deriv(uspan, vspan, &bu, &bv, &dbv, false)
+        self.eval_with_partials(u, v).2
     }
 
     /// Evaluate the unit surface normal `(du x dv) / |du x dv|` at `(u, v)`.
@@ -198,12 +234,7 @@ impl NurbsSurfacePatch {
     ///
     /// Example: `let n = patch.normal(0.5, 0.5);`
     pub fn normal(&self, u: f64, v: f64) -> Option<[f64; 3]> {
-        let cross = vec_cross(self.du(u, v), self.dv(u, v));
-        let len = vec_norm(cross);
-        if len < 1e-12 {
-            return None;
-        }
-        Some([cross[0] / len, cross[1] / len, cross[2] / len])
+        self.eval_point_and_normal(u, v).map(|(_, n)| n)
     }
 
     /// Convert to an ADR-0044 `BsplineSurfaceModel` (flat U-major poles and expanded knots).
@@ -362,50 +393,83 @@ impl NurbsSurfacePatch {
         self.weights.as_ref().map_or(1.0, |w| w[iu][iv])
     }
 
-    fn rational_first_deriv(
+    fn eval_from_basis(&self, uspan: usize, vspan: usize, bu: &[f64], bv: &[f64]) -> [f64; 3] {
+        let mut num = [0.0; 3];
+        let mut den = 0.0;
+        for (a, &na) in bu.iter().enumerate() {
+            let iu = uspan - self.u_degree + a;
+            let row = &self.cv_grid[iu];
+            for (b, &mb) in bv.iter().enumerate() {
+                let iv = vspan - self.v_degree + b;
+                let coeff = na * mb * self.weight_at(iu, iv);
+                let p = row[iv];
+                num[0] += coeff * p[0];
+                num[1] += coeff * p[1];
+                num[2] += coeff * p[2];
+                den += coeff;
+            }
+        }
+        if den.abs() > 1e-15 {
+            [num[0] / den, num[1] / den, num[2] / den]
+        } else {
+            num
+        }
+    }
+
+    fn eval_partials_from_basis(
         &self,
         uspan: usize,
         vspan: usize,
         bu: &[f64],
-        second: &[f64],
-        third: &[f64],
-        is_u: bool,
-    ) -> [f64; 3] {
-        let (dbu, bv, dbv) = if is_u {
-            (second, third, &[][..])
-        } else {
-            (&[][..], second, third)
-        };
+        dbu: &[f64],
+        bv: &[f64],
+        dbv: &[f64],
+    ) -> ([f64; 3], [f64; 3], [f64; 3]) {
         let mut a_sum = [0.0; 3];
-        let mut da_sum = [0.0; 3];
+        let mut au_sum = [0.0; 3];
+        let mut av_sum = [0.0; 3];
         let mut w_sum = 0.0;
-        let mut dw_sum = 0.0;
-        for (a, &na) in bu.iter().enumerate() {
+        let mut wu_sum = 0.0;
+        let mut wv_sum = 0.0;
+        for (a, (&na, &dna)) in bu.iter().zip(dbu.iter()).enumerate() {
             let iu = uspan - self.u_degree + a;
-            let dna = if is_u { dbu[a] } else { 0.0 };
-            for (b, &mb) in bv.iter().enumerate() {
+            let row = &self.cv_grid[iu];
+            for (b, (&mb, &dmb)) in bv.iter().zip(dbv.iter()).enumerate() {
                 let iv = vspan - self.v_degree + b;
-                let dmb = if is_u { 0.0 } else { dbv[b] };
                 let w = self.weight_at(iu, iv);
-                let p = self.cv_grid[iu][iv];
+                let p = row[iv];
                 let c = na * mb * w;
-                let dc = if is_u { dna * mb * w } else { na * dmb * w };
-                for k in 0..3 {
-                    a_sum[k] += c * p[k];
-                    da_sum[k] += dc * p[k];
-                }
+                let cu = dna * mb * w;
+                let cv = na * dmb * w;
+                a_sum[0] += c * p[0];
+                a_sum[1] += c * p[1];
+                a_sum[2] += c * p[2];
+                au_sum[0] += cu * p[0];
+                au_sum[1] += cu * p[1];
+                au_sum[2] += cu * p[2];
+                av_sum[0] += cv * p[0];
+                av_sum[1] += cv * p[1];
+                av_sum[2] += cv * p[2];
                 w_sum += c;
-                dw_sum += dc;
+                wu_sum += cu;
+                wv_sum += cv;
             }
         }
         if w_sum.abs() <= 1e-15 {
-            return da_sum;
+            return (a_sum, au_sum, av_sum);
         }
-        let inv_w2 = 1.0 / (w_sum * w_sum);
-        [
-            (da_sum[0] * w_sum - a_sum[0] * dw_sum) * inv_w2,
-            (da_sum[1] * w_sum - a_sum[1] * dw_sum) * inv_w2,
-            (da_sum[2] * w_sum - a_sum[2] * dw_sum) * inv_w2,
-        ]
+        let inv_w = 1.0 / w_sum;
+        let pt = [a_sum[0] * inv_w, a_sum[1] * inv_w, a_sum[2] * inv_w];
+        let du = [
+            (au_sum[0] - pt[0] * wu_sum) * inv_w,
+            (au_sum[1] - pt[1] * wu_sum) * inv_w,
+            (au_sum[2] - pt[2] * wu_sum) * inv_w,
+        ];
+        let dv = [
+            (av_sum[0] - pt[0] * wv_sum) * inv_w,
+            (av_sum[1] - pt[1] * wv_sum) * inv_w,
+            (av_sum[2] - pt[2] * wv_sum) * inv_w,
+        ];
+        (pt, du, dv)
     }
 }

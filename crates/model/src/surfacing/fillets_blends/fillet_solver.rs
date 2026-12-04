@@ -29,6 +29,17 @@ pub(crate) fn eval_signed_normal(
     surf.normal(u, v).map(|n| vec3::scale(n, sign))
 }
 
+fn eval_offset_point(
+    surf: &NurbsSurfacePatch,
+    u: f64,
+    v: f64,
+    sign: f64,
+    radius: f64,
+) -> Option<[f64; 3]> {
+    let (pt, n) = surf.eval_point_and_normal(u, v)?;
+    Some(vec3::add(pt, vec3::scale(n, sign * radius)))
+}
+
 fn seed_ball_guess(
     sa: &NurbsSurfacePatch,
     sb: &NurbsSurfacePatch,
@@ -37,29 +48,30 @@ fn seed_ball_guess(
     radius: f64,
 ) -> (f64, f64, f64, f64) {
     let grid = 7usize;
+    let mut b_samples = Vec::with_capacity(grid * grid);
+    for ib in 0..grid {
+        let ub = (ib as f64 + 0.5) / (grid as f64);
+        for jb in 0..grid {
+            let vb = (jb as f64 + 0.5) / (grid as f64);
+            if let Some(ob) = eval_offset_point(sb, ub, vb, sign_b, radius) {
+                b_samples.push((ub, vb, ob));
+            }
+        }
+    }
     let mut best = (0.5, 0.5, 0.5, 0.5);
     let mut best_d2 = f64::INFINITY;
     for ia in 0..grid {
         let ua = (ia as f64 + 0.5) / (grid as f64);
         for ja in 0..grid {
             let va = (ja as f64 + 0.5) / (grid as f64);
-            let Some(na) = eval_signed_normal(sa, ua, va, sign_a) else {
+            let Some(oa) = eval_offset_point(sa, ua, va, sign_a, radius) else {
                 continue;
             };
-            let oa = vec3::add(sa.eval(ua, va), vec3::scale(na, radius));
-            for ib in 0..grid {
-                let ub = (ib as f64 + 0.5) / (grid as f64);
-                for jb in 0..grid {
-                    let vb = (jb as f64 + 0.5) / (grid as f64);
-                    let Some(nb) = eval_signed_normal(sb, ub, vb, sign_b) else {
-                        continue;
-                    };
-                    let ob = vec3::add(sb.eval(ub, vb), vec3::scale(nb, radius));
-                    let d2 = vec3::norm_sq(vec3::sub(oa, ob));
-                    if d2 < best_d2 {
-                        best_d2 = d2;
-                        best = (ua, va, ub, vb);
-                    }
+            for &(ub, vb, ob) in &b_samples {
+                let d2 = vec3::norm_sq(vec3::sub(oa, ob));
+                if d2 < best_d2 {
+                    best_d2 = d2;
+                    best = (ua, va, ub, vb);
                 }
             }
         }
@@ -268,37 +280,52 @@ fn solve_ball_station(
     radius: f64,
     mut x: [f64; 3],
 ) -> Result<([f64; 3], FilletStation), String> {
+    let eval_oa = |x0: f64| -> Option<[f64; 3]> {
+        let (ua, va) = if sweep_u_a { (t, x0) } else { (x0, t) };
+        eval_offset_point(sa, ua, va, sign_a, radius)
+    };
+    let eval_ob = |ub: f64, vb: f64| -> Option<[f64; 3]> {
+        eval_offset_point(sb, ub, vb, sign_b, radius)
+    };
     let eval_f = |v: [f64; 3]| -> Option<[f64; 3]> {
-        let (ua, va) = if sweep_u_a { (t, v[0]) } else { (v[0], t) };
-        let na = eval_signed_normal(sa, ua, va, sign_a)?;
-        let nb = eval_signed_normal(sb, v[1], v[2], sign_b)?;
-        let oa = vec3::add(sa.eval(ua, va), vec3::scale(na, radius));
-        let ob = vec3::add(sb.eval(v[1], v[2]), vec3::scale(nb, radius));
-        Some(vec3::sub(oa, ob))
+        Some(vec3::sub(eval_oa(v[0])?, eval_ob(v[1], v[2])?))
     };
 
     let h = 1e-6;
     for _ in 0..24 {
-        let f0 =
-            eval_f(x).ok_or_else(|| "degenerate surface normal in fillet solver".to_string())?;
+        let oa0 = eval_oa(x[0])
+            .ok_or_else(|| "degenerate surface normal in fillet solver".to_string())?;
+        let ob0 = eval_ob(x[1], x[2])
+            .ok_or_else(|| "degenerate surface normal in fillet solver".to_string())?;
+        let f0 = vec3::sub(oa0, ob0);
         let norm0 = vec3::norm(f0);
         if norm0 < 1e-10 {
             break;
         }
         let mut jac = [[0.0; 3]; 3];
         for col in 0..3 {
-            let mut xp = x;
-            let mut xm = x;
-            xp[col] = (x[col] + h).clamp(0.0, 1.0);
-            xm[col] = (x[col] - h).clamp(0.0, 1.0);
-            let step = xp[col] - xm[col];
+            let p_hi = (x[col] + h).clamp(0.0, 1.0);
+            let p_lo = (x[col] - h).clamp(0.0, 1.0);
+            let step = p_hi - p_lo;
             if step.abs() < 1e-12 {
                 return Err("fillet contact hit parameter boundary".into());
             }
-            let fp = eval_f(xp).ok_or_else(|| "degenerate normal in Jacobian".to_string())?;
-            let fm = eval_f(xm).ok_or_else(|| "degenerate normal in Jacobian".to_string())?;
+            let diff = match col {
+                0 => vec3::sub(
+                    eval_oa(p_hi).ok_or("degenerate normal in Jacobian")?,
+                    eval_oa(p_lo).ok_or("degenerate normal in Jacobian")?,
+                ),
+                1 => vec3::sub(
+                    eval_ob(p_lo, x[2]).ok_or("degenerate normal in Jacobian")?,
+                    eval_ob(p_hi, x[2]).ok_or("degenerate normal in Jacobian")?,
+                ),
+                _ => vec3::sub(
+                    eval_ob(x[1], p_lo).ok_or("degenerate normal in Jacobian")?,
+                    eval_ob(x[1], p_hi).ok_or("degenerate normal in Jacobian")?,
+                ),
+            };
             for row in 0..3 {
-                jac[row][col] = (fp[row] - fm[row]) / step;
+                jac[row][col] = diff[row] / step;
             }
         }
         let dx = solve_3x3(jac, [-f0[0], -f0[1], -f0[2]]).ok_or_else(|| {
@@ -337,10 +364,10 @@ fn solve_ball_station(
 
     let (ua, va) = if sweep_u_a { (t, x[0]) } else { (x[0], t) };
     let (ub, vb) = (x[1], x[2]);
-    let pa = sa.eval(ua, va);
-    let pb = sb.eval(ub, vb);
-    let na = eval_signed_normal(sa, ua, va, sign_a).ok_or("degenerate normal_a")?;
-    let nb = eval_signed_normal(sb, ub, vb, sign_b).ok_or("degenerate normal_b")?;
+    let (pa, raw_na) = sa.eval_point_and_normal(ua, va).ok_or("degenerate normal_a")?;
+    let (pb, raw_nb) = sb.eval_point_and_normal(ub, vb).ok_or("degenerate normal_b")?;
+    let na = vec3::scale(raw_na, sign_a);
+    let nb = vec3::scale(raw_nb, sign_b);
     let center = vec3::scale(
         vec3::add(
             vec3::add(pa, vec3::scale(na, radius)),

@@ -316,6 +316,15 @@ pub(crate) fn extract_facets(shape: &Shape, include_uv: bool) -> Result<FacetSet
         let trsf = location.transformation();
         let base_vertex = (coords.len() / 3) as i64;
         let node_count = tri.nb_nodes();
+        let tri_count = tri.nb_triangles();
+        let node_usize = usize::try_from(node_count).unwrap_or(0);
+        let tri_usize = usize::try_from(tri_count).unwrap_or(0);
+        coords.reserve(node_usize * 3);
+        normals.reserve(node_usize * 3);
+        indices.reserve(tri_usize * 3);
+        if include_uv {
+            uvs.reserve(node_usize * 2);
+        }
         let reversed = face_shape.orientation() == Orientation::Reversed;
         let has_normals = tri.has_normals();
         let has_uv = include_uv && tri.has_uv_nodes();
@@ -343,7 +352,6 @@ pub(crate) fn extract_facets(shape: &Shape, include_uv: bool) -> Result<FacetSet
             }
         }
 
-        let tri_count = tri.nb_triangles();
         let mut face_index_count = 0_i64;
         for t in 1..=tri_count {
             let (a, b, c) = tri.triangle(t).map_err(|cause| cause.to_string())?.get();

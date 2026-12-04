@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tight bounding-box computation for trimmed surface bodies (CAR-03, #4253).
 
-use super::extract_facets;
+use super::collect_unique_shapes;
 use crate::checked_shape;
-use martensite_tkbrep::topods::Shape;
-use martensite_tkmath::bnd::{BoundingBox3, OrientedBoundingBox};
+use martensite_tkbrep::{
+    brep::BRepTool,
+    topods::{self, Shape},
+};
+use martensite_tkg3d::top_abs::ShapeEnum;
+use martensite_tkmath::{
+    bnd::{BoundingBox3, OrientedBoundingBox},
+    poly::mesh_purpose,
+};
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
 use martensite_tktopalgo::{
     brep_bnd_lib::BRepBndLib, brep_builder_api::BRepBuilderAPIMakeShape,
@@ -64,6 +71,9 @@ pub(super) fn obb_to_result(obb: &OrientedBoundingBox) -> BodyRangeBoxResult {
 }
 
 fn tessellated_facet_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String> {
+    if let Some(bounds) = existing_triangulation_aabb(shape)? {
+        return Ok(Some(bounds));
+    }
     let mut copier =
         checked_shape::copy_shape(shape, "body.rangeBox").map_err(|c| c.to_string())?;
     let copied = copier.shape().map_err(|c| c.to_string())?.clone();
@@ -72,11 +82,12 @@ fn tessellated_facet_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String> {
     if !mesher.is_done() {
         return Ok(None);
     }
-    let facets = extract_facets(&copied, false)?;
-    let Some(coords) = facets.vertex_coordinates else {
-        return Ok(None);
-    };
-    if coords.len() < 3 {
+    existing_triangulation_aabb(&copied)
+}
+
+fn existing_triangulation_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String> {
+    let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
+    if faces.is_empty() {
         return Ok(None);
     }
     let mut xmin = f64::INFINITY;
@@ -85,16 +96,29 @@ fn tessellated_facet_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String> {
     let mut xmax = f64::NEG_INFINITY;
     let mut ymax = f64::NEG_INFINITY;
     let mut zmax = f64::NEG_INFINITY;
-    for &[x, y, z] in coords.as_chunks::<3>().0 {
-        if !x.is_finite() || !y.is_finite() || !z.is_finite() {
-            continue;
+    for face_shape in &faces {
+        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+        let (tri, location) = BRepTool::triangulation(&face, mesh_purpose::NONE)
+            .map_err(|cause| cause.to_string())?;
+        if tri.is_null() {
+            return Ok(None);
         }
-        xmin = xmin.min(x);
-        ymin = ymin.min(y);
-        zmin = zmin.min(z);
-        xmax = xmax.max(x);
-        ymax = ymax.max(y);
-        zmax = zmax.max(z);
+        let trsf = location.transformation();
+        let node_count = tri.nb_nodes();
+        for i in 1..=node_count {
+            let mut pt = tri.node(i).map_err(|cause| cause.to_string())?;
+            pt.transform(trsf);
+            let (x, y, z) = (pt.x(), pt.y(), pt.z());
+            if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+                continue;
+            }
+            xmin = xmin.min(x);
+            ymin = ymin.min(y);
+            zmin = zmin.min(z);
+            xmax = xmax.max(x);
+            ymax = ymax.max(y);
+            zmax = zmax.max(z);
+        }
     }
     if !xmin.is_finite() || !xmax.is_finite() {
         return Ok(None);

@@ -49,6 +49,8 @@ mod surface_silhouette;
 mod surfacing_car05_car06;
 #[path = "body_brep/surfacing_features.rs"]
 mod surfacing_features;
+#[path = "body_brep/surfacing_perf.rs"]
+mod surfacing_perf;
 #[path = "body_brep/surfacing_s1_s28.rs"]
 mod surfacing_s1_s28;
 #[path = "body_brep/surfacing_step7b.rs"]

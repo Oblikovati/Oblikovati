@@ -5,6 +5,7 @@
 use super::PrimarySurfaceError;
 
 const KNOT_TOL: f64 = 1e-10;
+pub(crate) const MAX_STACK_DEGREE: usize = 7;
 
 /// Find the knot span index `i` such that `knots[i] <= t < knots[i + 1]`
 /// (clamping `t == knots[n]` to `n - 1`).
@@ -29,12 +30,35 @@ pub(crate) fn find_span(n: usize, degree: usize, t: f64, knots: &[f64]) -> usize
     mid
 }
 
-/// Evaluate the `degree + 1` non-vanishing B-spline basis functions `N_{span-p..=span, p}(t)`
-/// using Cox-de Boor (Piegl & Tiller Algorithm A2.2).
-pub(crate) fn basis_functions(span: usize, t: f64, degree: usize, knots: &[f64]) -> Vec<f64> {
-    let mut n = vec![0.0; degree + 1];
-    let mut left = vec![0.0; degree + 1];
-    let mut right = vec![0.0; degree + 1];
+/// Evaluate the `degree + 1` non-vanishing B-spline basis functions into `out[..=degree]`
+/// with zero heap allocations for `degree <= MAX_STACK_DEGREE` (Piegl & Tiller Algorithm A2.2).
+pub(crate) fn basis_functions_into(
+    span: usize,
+    t: f64,
+    degree: usize,
+    knots: &[f64],
+    out: &mut [f64],
+) {
+    if degree <= MAX_STACK_DEGREE {
+        let mut left = [0.0; MAX_STACK_DEGREE + 1];
+        let mut right = [0.0; MAX_STACK_DEGREE + 1];
+        basis_functions_core(span, t, degree, knots, out, &mut left, &mut right);
+    } else {
+        let mut left = vec![0.0; degree + 1];
+        let mut right = vec![0.0; degree + 1];
+        basis_functions_core(span, t, degree, knots, out, &mut left, &mut right);
+    }
+}
+
+fn basis_functions_core(
+    span: usize,
+    t: f64,
+    degree: usize,
+    knots: &[f64],
+    n: &mut [f64],
+    left: &mut [f64],
+    right: &mut [f64],
+) {
     n[0] = 1.0;
     for j in 1..=degree {
         left[j] = t - knots[span + 1 - j];
@@ -52,7 +76,76 @@ pub(crate) fn basis_functions(span: usize, t: f64, degree: usize, knots: &[f64])
         }
         n[j] = saved;
     }
+}
+
+/// Evaluate the `degree + 1` non-vanishing B-spline basis functions `N_{span-p..=span, p}(t)`
+/// using Cox-de Boor (Piegl & Tiller Algorithm A2.2).
+pub(crate) fn basis_functions(span: usize, t: f64, degree: usize, knots: &[f64]) -> Vec<f64> {
+    let mut n = vec![0.0; degree + 1];
+    basis_functions_into(span, t, degree, knots, &mut n);
     n
+}
+
+/// Evaluate non-vanishing B-spline basis functions and their first derivatives into
+/// `vals[..=degree]` and `derivs[..=degree]` with zero heap allocations for `degree <= MAX_STACK_DEGREE`.
+pub(crate) fn basis_functions_and_deriv_into(
+    span: usize,
+    t: f64,
+    degree: usize,
+    knots: &[f64],
+    vals: &mut [f64],
+    derivs: &mut [f64],
+) {
+    let p = degree;
+    if p <= MAX_STACK_DEGREE {
+        let mut ndu = [[0.0; MAX_STACK_DEGREE + 1]; MAX_STACK_DEGREE + 1];
+        let mut left = [0.0; MAX_STACK_DEGREE + 1];
+        let mut right = [0.0; MAX_STACK_DEGREE + 1];
+        ndu[0][0] = 1.0;
+        for j in 1..=p {
+            left[j] = t - knots[span + 1 - j];
+            right[j] = knots[span + j] - t;
+            let mut saved = 0.0;
+            for r in 0..j {
+                ndu[j][r] = right[r + 1] + left[j - r];
+                let temp = if ndu[j][r].abs() > 1e-15 {
+                    ndu[r][j - 1] / ndu[j][r]
+                } else {
+                    0.0
+                };
+                ndu[r][j] = saved + right[r + 1] * temp;
+                saved = left[j - r] * temp;
+            }
+            ndu[j][j] = saved;
+        }
+        for j in 0..=p {
+            vals[j] = ndu[j][p];
+        }
+        if p == 0 {
+            derivs[0] = 0.0;
+            return;
+        }
+        for r in 0..=p {
+            let mut d = 0.0;
+            if r >= 1 {
+                let denom = ndu[p][r - 1];
+                if denom.abs() > 1e-15 {
+                    d += ndu[r - 1][p - 1] / denom;
+                }
+            }
+            if r < p {
+                let denom = ndu[p][r];
+                if denom.abs() > 1e-15 {
+                    d -= ndu[r][p - 1] / denom;
+                }
+            }
+            derivs[r] = (p as f64) * d;
+        }
+        return;
+    }
+    let (v, d) = basis_functions_and_deriv_heap(span, t, p, knots);
+    vals[..=p].copy_from_slice(&v);
+    derivs[..=p].copy_from_slice(&d);
 }
 
 /// Evaluate non-vanishing B-spline basis functions and their first derivatives `(N, dN/dt)`
@@ -63,7 +156,18 @@ pub(crate) fn basis_functions_and_deriv(
     degree: usize,
     knots: &[f64],
 ) -> (Vec<f64>, Vec<f64>) {
-    let p = degree;
+    let mut vals = vec![0.0; degree + 1];
+    let mut derivs = vec![0.0; degree + 1];
+    basis_functions_and_deriv_into(span, t, degree, knots, &mut vals, &mut derivs);
+    (vals, derivs)
+}
+
+fn basis_functions_and_deriv_heap(
+    span: usize,
+    t: f64,
+    p: usize,
+    knots: &[f64],
+) -> (Vec<f64>, Vec<f64>) {
     let mut ndu = vec![vec![0.0; p + 1]; p + 1];
     let mut left = vec![0.0; p + 1];
     let mut right = vec![0.0; p + 1];
