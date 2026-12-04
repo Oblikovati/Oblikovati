@@ -4,7 +4,8 @@
 
 use super::{
     ExtendMode, TrimKeepRegion, extend_surface_edge, project_curve_onto_surface,
-    reverse_surface_orientation, surface_plane_intersection_cos, trim_surface_with_uv_loop,
+    reverse_surface_orientation, surface_plane_intersection_cos, trim_convert_uv_region,
+    trim_surface_by_3d_curve, trim_surface_by_plane, trim_surface_with_uv_loop,
     unify_shell_normals, untrim_surface,
 };
 use crate::surfacing::curves::NurbsCurve3D;
@@ -212,4 +213,118 @@ fn reverse_and_unify_shell_normals_align_multi_patch_shell() {
             "unified patch[{idx}] normal should point +Z, got {n:?}"
         );
     }
+}
+
+#[test]
+fn trim_by_3d_curve_open_and_closed_builds_valid_loops() {
+    let plane =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0).expect("plane");
+
+    // Open 3D line elevated at z = 3.0 spanning x = 4.0 across y in [0, 4].
+    let open_curve = NurbsCurve3D::line([4.0, 0.0, 3.0], [4.0, 4.0, 3.0]);
+    let kept = trim_surface_by_3d_curve(
+        &plane,
+        &open_curve,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("open KeepInside");
+    assert_eq!(kept.faces.len(), 1);
+    assert_eq!(kept.faces[0].loops.len(), 1);
+
+    let divided = trim_surface_by_3d_curve(
+        &plane,
+        &open_curve,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::Divide,
+    )
+    .expect("open Divide");
+    assert_eq!(divided.faces.len(), 2);
+
+    // Closed 3D circle elevated at z = 2.0 above the center (5, 2) with radius 1.0.
+    let circle = crate::surfacing::keypoint_circle([5.0, 2.0, 2.0], [0.0, 0.0, 1.0], 1.0)
+        .expect("3D circle");
+    let hole = trim_surface_by_3d_curve(
+        &plane,
+        &circle,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::KeepOutside,
+    )
+    .expect("closed KeepOutside");
+    assert_eq!(hole.faces.len(), 1);
+    assert_eq!(hole.faces[0].loops.len(), 2);
+}
+
+#[test]
+fn trim_by_plane_open_and_closed_contours_produce_trimmed_bodies() {
+    let plane =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0).expect("plane");
+    let split_open = trim_surface_by_plane(
+        &plane,
+        [4.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        TrimKeepRegion::Divide,
+    )
+    .expect("plane split open");
+    assert_eq!(split_open.faces.len(), 2);
+
+    let crown = curved_crown_patch(0.0);
+    let dome_cap = trim_surface_by_plane(
+        &crown,
+        [0.0, 0.0, 0.5],
+        [0.0, 0.0, 1.0],
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("plane trim crown cap");
+    assert_eq!(dome_cap.faces.len(), 1);
+    assert_eq!(dome_cap.faces[0].loops.len(), 1);
+}
+
+#[test]
+fn trim_convert_uv_region_matches_original_patch_to_machine_precision() {
+    let crown = curved_crown_patch(0.0);
+    let (u0, u1, v0, v1) = (0.2, 0.85, 0.15, 0.75);
+    let sub = trim_convert_uv_region(&crown, u0, u1, v0, v1).expect("trim convert crown");
+    assert_eq!(sub.u_domain(), (0.0, 1.0));
+    assert_eq!(sub.v_domain(), (0.0, 1.0));
+
+    let mut max_err = 0.0f64;
+    for iu in 0..=10 {
+        let s = iu as f64 / 10.0;
+        let u = u0 + s * (u1 - u0);
+        for iv in 0..=10 {
+            let t = iv as f64 / 10.0;
+            let v = v0 + t * (v1 - v0);
+            let err = vec3::norm(vec3::sub(sub.eval(s, t), crown.eval(u, v)));
+            max_err = max_err.max(err);
+        }
+    }
+    assert!(
+        max_err < 1e-12,
+        "trim_convert polynomial max error {max_err:.3e} >= 1e-12"
+    );
+
+    // Also verify a rational NURBS surface (primitive cylinder).
+    let cyl =
+        crate::surfacing::primary_surfaces::primitive_cylinder([0.0; 3], [0.0, 0.0, 1.0], 3.0, 8.0)
+            .expect("cylinder");
+    let sub_cyl = trim_convert_uv_region(&cyl, 0.1, 0.6, 0.25, 0.9).expect("trim convert cyl");
+    let mut max_rat_err = 0.0f64;
+    for iu in 0..=10 {
+        let s = iu as f64 / 10.0;
+        let u = 0.1 + s * 0.5;
+        for iv in 0..=10 {
+            let t = iv as f64 / 10.0;
+            let v = 0.25 + t * 0.65;
+            let err = vec3::norm(vec3::sub(sub_cyl.eval(s, t), cyl.eval(u, v)));
+            max_rat_err = max_rat_err.max(err);
+        }
+    }
+    assert!(
+        max_rat_err < 1e-12,
+        "trim_convert rational max error {max_rat_err:.3e} >= 1e-12"
+    );
+
+    assert!(trim_convert_uv_region(&crown, 0.8, 0.2, 0.0, 1.0).is_err());
+    assert!(trim_convert_uv_region(&crown, -0.1, 0.5, 0.0, 1.0).is_err());
 }

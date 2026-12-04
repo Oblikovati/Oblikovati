@@ -11,11 +11,13 @@ use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
+use oblikovati_model::surfacing::keypoint_circle;
 use oblikovati_model::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane};
 use oblikovati_model::surfacing::symmetry::SurfaceBoundaryEdge;
 use oblikovati_model::surfacing::trim_extend::{
     ExtendMode, TrimKeepRegion, extend_surface_edge, project_curve_onto_surface,
-    reverse_surface_orientation, surface_plane_intersection_cos, trim_surface_with_uv_loop,
+    reverse_surface_orientation, surface_plane_intersection_cos, trim_convert_uv_region,
+    trim_surface_by_3d_curve, trim_surface_by_plane, trim_surface_with_uv_loop,
     unify_shell_normals, untrim_surface,
 };
 
@@ -286,4 +288,161 @@ fn multi_face_unified_normal_shell_stitches_and_passes_brep_check() {
             "stitched shell face[{idx}] normal should point +Z consistently, got {n:?}"
         );
     }
+}
+
+#[test]
+fn trim_by_3d_curve_and_plane_certify_with_exact_areas() {
+    let mut reg = TransientBrepRegistry::new();
+    let plane = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0)
+        .expect("plane patch");
+
+    // 1. Open 3D curve projected along -Z splits 10x4 plane at x = 4.0 into 16.0 and 24.0 cm^2.
+    let split_line = NurbsCurve3D::line([4.0, 0.0, 3.0], [4.0, 4.0, 3.0]);
+    let inside = trim_surface_by_3d_curve(
+        &plane,
+        &split_line,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("3d open KeepInside");
+    let (_, inside_area) = build_and_certify_body(&mut reg, &inside, "trim3d_open_inside");
+    assert!(
+        (inside_area - 16.0).abs() < 1e-2,
+        "3D open KeepInside area {inside_area} != 16.0"
+    );
+
+    let outside = trim_surface_by_3d_curve(
+        &plane,
+        &split_line,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::KeepOutside,
+    )
+    .expect("3d open KeepOutside");
+    let (_, outside_area) = build_and_certify_body(&mut reg, &outside, "trim3d_open_outside");
+    assert!(
+        (outside_area - 24.0).abs() < 1e-2,
+        "3D open KeepOutside area {outside_area} != 24.0"
+    );
+
+    let divided = trim_surface_by_3d_curve(
+        &plane,
+        &split_line,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::Divide,
+    )
+    .expect("3d open Divide");
+    let (_, divided_area) = build_and_certify_body(&mut reg, &divided, "trim3d_open_divide");
+    assert!(
+        (divided_area - 40.0).abs() < 1e-2,
+        "3D open Divide area {divided_area} != 40.0"
+    );
+
+    // 2. Closed 3D circle (r = 1.0 cm) projected onto plane: disk area ≈ pi, punched ≈ 40 - pi.
+    let circle = keypoint_circle([5.0, 2.0, 2.0], [0.0, 0.0, 1.0], 1.0).expect("circle");
+    let disk = trim_surface_by_3d_curve(
+        &plane,
+        &circle,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("3d circle KeepInside");
+    let (_, disk_area) = build_and_certify_body(&mut reg, &disk, "trim3d_circle_disk");
+    assert!(
+        (disk_area - std::f64::consts::PI).abs() < 0.05,
+        "3D circle disk area {disk_area} != pi"
+    );
+
+    let punched = trim_surface_by_3d_curve(
+        &plane,
+        &circle,
+        Some([0.0, 0.0, -1.0]),
+        TrimKeepRegion::KeepOutside,
+    )
+    .expect("3d circle KeepOutside");
+    let (_, punched_area) = build_and_certify_body(&mut reg, &punched, "trim3d_circle_hole");
+    assert!(
+        (punched_area - (40.0 - std::f64::consts::PI)).abs() < 0.05,
+        "3D circle punched area {punched_area} != 40 - pi"
+    );
+
+    // 3. Plane intersection trim: vertical plane x = 4.0 with +X normal -> +X side = 24.0 cm^2.
+    let plane_pos = trim_surface_by_plane(
+        &plane,
+        [4.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("plane trim +X");
+    let (_, pos_area) = build_and_certify_body(&mut reg, &plane_pos, "trim_plane_pos");
+    assert!(
+        (pos_area - 24.0).abs() < 1e-2,
+        "plane trim +X area {pos_area} != 24.0"
+    );
+
+    let plane_neg = trim_surface_by_plane(
+        &plane,
+        [4.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        TrimKeepRegion::KeepOutside,
+    )
+    .expect("plane trim -X");
+    let (_, neg_area) = build_and_certify_body(&mut reg, &plane_neg, "trim_plane_neg");
+    assert!(
+        (neg_area - 16.0).abs() < 1e-2,
+        "plane trim -X area {neg_area} != 16.0"
+    );
+
+    // 4. Plane trim on curved dome (closed contour at z = 0.5).
+    let crown = curved_crown_patch(0.0);
+    let (_, crown_full) =
+        build_and_certify_body(&mut reg, &crown.to_brep_body_model(), "crown_full_plane");
+    let crown_cap = trim_surface_by_plane(
+        &crown,
+        [0.0, 0.0, 0.5],
+        [0.0, 0.0, 1.0],
+        TrimKeepRegion::KeepInside,
+    )
+    .expect("plane trim crown cap");
+    let (_, cap_area) = build_and_certify_body(&mut reg, &crown_cap, "trim_plane_crown_cap");
+    assert!(
+        cap_area > 1.0 && cap_area < crown_full,
+        "crown cap area {cap_area} should be strictly between 1.0 and {crown_full}"
+    );
+}
+
+#[test]
+fn trim_convert_uv_region_certifies_and_matches_trimmed_surface_area() {
+    let mut reg = TransientBrepRegistry::new();
+
+    let plane = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0)
+        .expect("plane patch");
+    let sub_plane = trim_convert_uv_region(&plane, 0.2, 0.8, 0.2, 0.8).expect("convert plane");
+    let sub_body = sub_plane.to_brep_body_model();
+    assert!(
+        sub_body.faces[0].loops.is_empty(),
+        "trim_convert output must be an untrimmed 4-sided patch"
+    );
+    let (_, sub_plane_area) = build_and_certify_body(&mut reg, &sub_body, "trim_convert_plane");
+    assert!(
+        (sub_plane_area - 14.4).abs() < 1e-3,
+        "trim_convert plane area {sub_plane_area} != 14.4"
+    );
+
+    let crown = curved_crown_patch(0.0);
+    let uv_rect = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]];
+    let trimmed_crown =
+        trim_surface_with_uv_loop(&crown, &uv_rect, TrimKeepRegion::KeepInside).expect("trimmed");
+    let (_, trimmed_area) = build_and_certify_body(&mut reg, &trimmed_crown, "crown_trimmed_ref");
+
+    let converted_crown =
+        trim_convert_uv_region(&crown, 0.2, 0.8, 0.2, 0.8).expect("convert crown");
+    let (_, converted_area) = build_and_certify_body(
+        &mut reg,
+        &converted_crown.to_brep_body_model(),
+        "trim_convert_crown",
+    );
+    assert!(
+        (converted_area - trimmed_area).abs() < 1e-2,
+        "trim_convert crown area {converted_area} != trimmed reference {trimmed_area}"
+    );
 }
