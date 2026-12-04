@@ -15,13 +15,17 @@ use oblikovati_api::types::{
 )]
 fn given_inches_and_d_landscape(world: &mut ApplicationWorld) {
     let id = world.active_id();
-    let _ = world.app().owner.set_document_units_from_gui(
-        id,
-        &oblikovati_api::wire::SetDocumentUnitsArgs {
-            length_unit: Some(Box::new("in".into())),
-            ..Default::default()
-        },
-    );
+    world
+        .app()
+        .owner
+        .set_document_units_from_gui(
+            id,
+            &oblikovati_api::wire::SetDocumentUnitsArgs {
+                length_unit: Some(Box::new("in".into())),
+                ..Default::default()
+            },
+        )
+        .expect("set drawing length units to inches");
     world.pump(Vec::new());
     choose_edit_sheet(world, 0);
     select_size_option(world, "D");

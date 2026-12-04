@@ -182,7 +182,10 @@ fn verify_preview_repeated_jagged(world: &mut ApplicationWorld) {
 
 #[then("the Symbols control is disabled")]
 fn verify_symbols_control_disabled(world: &mut ApplicationWorld) {
-    world.expect_text("Symbols");
+    assert!(
+        !world.run_is_enabled("Symbols"),
+        "expected Symbols control to be disabled for Rectangular break style"
+    );
     world.expect_text("Repeated jagged");
 }
 

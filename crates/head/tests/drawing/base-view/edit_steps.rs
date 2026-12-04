@@ -272,6 +272,10 @@ fn secondary_click_base_view(world: &mut ApplicationWorld) {
 #[then("its browser entry is selected")]
 fn verify_browser_entry_selected(world: &mut ApplicationWorld) {
     world.expect_text("VIEW:1");
+    assert!(
+        world.row_highlighted("VIEW:1"),
+        "expected VIEW:1 browser entry to be highlighted/selected"
+    );
 }
 
 #[then("a marking menu offers projected, section, detail, auxiliary and edit view commands")]

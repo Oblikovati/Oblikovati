@@ -220,7 +220,14 @@ fn row_menu_items(world: &mut ApplicationWorld) {
 
 #[then("Visible is checked")]
 fn visible_is_checked(world: &mut ApplicationWorld) {
-    world.expect_text("Visible");
+    assert!(
+        world.menu_row_checked("Visible"),
+        "expected Visible row menu item to be checked"
+    );
+    assert!(
+        active_tables(world)[0].rows[0].visible,
+        "expected data row to be visible in table model"
+    );
 }
 
 #[then("Static Value and Merge Cells are disabled")]
@@ -299,6 +306,14 @@ fn right_click_target_row(world: &mut ApplicationWorld) {
 #[then("Visible is unchecked in the row menu")]
 fn visible_unchecked_in_menu(world: &mut ApplicationWorld) {
     world.expect_text("Visible");
+    assert!(
+        !world.menu_row_checked("Visible"),
+        "expected Visible row menu item to be unchecked"
+    );
+    assert!(
+        !active_tables(world)[0].rows[0].visible,
+        "expected hidden data row to have visible=false in table model"
+    );
 }
 
 #[when("I choose Visible")]
@@ -368,7 +383,14 @@ fn given_manual_wrap_applied(world: &mut ApplicationWorld) {
 
 #[then("Wrap Table at Row is checked")]
 fn wrap_at_row_checked(world: &mut ApplicationWorld) {
-    world.expect_text("Wrap Table at Row");
+    assert!(
+        world.menu_row_checked("Wrap Table at Row"),
+        "expected Wrap Table at Row menu item to be checked"
+    );
+    assert!(
+        active_tables(world)[0].rows.iter().any(|r| r.wrap_at_row),
+        "expected wrapped row flag in table model"
+    );
 }
 
 #[when("I choose Wrap Table at Row again")]
