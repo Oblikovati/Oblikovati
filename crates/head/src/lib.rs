@@ -30,8 +30,6 @@ mod test_context;
 mod test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
-mod zebra_bands;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use native_services::NativeAddInDesktop;
 #[cfg(any(target_os = "linux", target_os = "windows"))]

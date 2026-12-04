@@ -39,6 +39,7 @@ pub(crate) struct RenderView {
     pub renderer: Handle<Graphic3dRenderView>,
     structures: Vec<Handle<Graphic3dStructure>>,
     pub(super) mesh_debug: crate::scene::MeshDebug,
+    pub(super) diagnostic_shader: Option<crate::ViewportDiagnosticShader>,
     datums: datum_plane::DatumOverlay,
     status: status_text::StatusTextOverlay,
     preview: sketch_preview::SketchPreviewOverlay,
@@ -71,6 +72,7 @@ impl RenderView {
             ),
             structures: Vec::new(),
             mesh_debug: Default::default(),
+            diagnostic_shader: None,
             datums: Default::default(),
             status: Default::default(),
             preview: Default::default(),
@@ -103,8 +105,14 @@ impl RenderView {
     }
     pub fn submit(&mut self, scene: &ViewportScene) -> Result<(), String> {
         scene.validate()?;
-        let structures =
-            crate::scene::build_scene(&self.viewer, &scene.triangles, self.mesh_debug)?;
+        let camera = self.camera_state();
+        let structures = crate::scene::build_scene(
+            &self.viewer,
+            &scene.triangles,
+            self.mesh_debug,
+            self.diagnostic_shader.as_ref(),
+            camera,
+        )?;
         background::apply_scene_background(&self.view, self.background, scene.background)?;
         self.replace_structures(structures);
         Ok(())
@@ -115,10 +123,36 @@ impl RenderView {
         debug: crate::scene::MeshDebug,
     ) -> Result<(), String> {
         if let Some(scene) = scene {
-            let structures = crate::scene::build_scene(&self.viewer, &scene.triangles, debug)?;
+            let camera = self.camera_state();
+            let structures = crate::scene::build_scene(
+                &self.viewer,
+                &scene.triangles,
+                debug,
+                self.diagnostic_shader.as_ref(),
+                camera,
+            )?;
             self.replace_structures(structures);
         }
         self.mesh_debug = debug;
+        Ok(())
+    }
+    pub(super) fn set_diagnostic_shader(
+        &mut self,
+        scene: Option<&ViewportScene>,
+        shader: Option<crate::ViewportDiagnosticShader>,
+    ) -> Result<(), String> {
+        if let Some(scene) = scene {
+            let camera = self.camera_state();
+            let structures = crate::scene::build_scene(
+                &self.viewer,
+                &scene.triangles,
+                self.mesh_debug,
+                shader.as_ref(),
+                camera,
+            )?;
+            self.replace_structures(structures);
+        }
+        self.diagnostic_shader = shader;
         Ok(())
     }
     fn replace_structures(&mut self, structures: Vec<Handle<Graphic3dStructure>>) {

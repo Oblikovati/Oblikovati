@@ -462,6 +462,9 @@ macro_rules! forward_owner_view_work {
         fn take_scene(&mut self) -> Result<Option<$crate::HeadSceneUpdate>, String> {
             self.$owner.take_scene()
         }
+        fn diagnostic_shader(&self) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
+            self.$owner.diagnostic_shader()
+        }
     };
 }
 pub(crate) use forward_owner_view_work;

@@ -16,6 +16,14 @@ impl DepthTarget for Viewport {
 }
 
 impl super::NativeHeadWindow {
+    pub(super) fn apply_diagnostic_shader(
+        &mut self,
+        shader: Option<oblikovati_viewport::ViewportDiagnosticShader>,
+    ) -> Result<bool, String> {
+        self.view
+            .set_diagnostic_shader(self.current_scene.as_ref(), shader)
+    }
+
     pub(super) fn submit_model_scene(
         &mut self,
         update: crate::HeadSceneUpdate,

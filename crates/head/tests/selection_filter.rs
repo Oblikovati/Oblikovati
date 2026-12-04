@@ -235,4 +235,41 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
             .active_construction_plane,
         None
     );
+
+    assert_eq!(owner.diagnostic_shader(), None);
+    for (name, expected) in [
+        (
+            "Zebra",
+            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::Zebra,
+        ),
+        (
+            "GaussianCurvature",
+            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::GaussianCurvature,
+        ),
+        (
+            "DraftAngle",
+            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::DraftAngle,
+        ),
+        (
+            "ClayAo",
+            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::ClayAo,
+        ),
+    ] {
+        assert!(
+            owner
+                .advanced_surfacing_action_from_gui(
+                    GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(name.to_string()))
+                )
+                .unwrap()
+        );
+        assert_eq!(owner.diagnostic_shader().map(|s| s.mode), Some(expected));
+    }
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetDiagnosticShader(
+                None
+            ))
+            .unwrap()
+    );
+    assert_eq!(owner.diagnostic_shader(), None);
 }
