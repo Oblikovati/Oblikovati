@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire argument structs for first-class M49 `Surfacing` automation & Lua `features.add` calls.
 
-use super::wire_refs::{WireCurveRef, WireSurfaceRef};
+use super::wire_refs::{WireCurveRef, WirePlanarBoundary, WireSurfaceRef};
 use oblikovati_model::{
     feature::{
         non_parametric_base::BrepBodyModel,
@@ -9,9 +9,7 @@ use oblikovati_model::{
     },
     surfacing::{
         ContinuityOrder, NurbsCurve3D,
-        fillets_blends::{
-            FilletTrimType, FlangeSpec, FreeformBlendSpec, SurfaceFilletMode, SurfaceFilletSpec,
-        },
+        fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
         primary_surfaces::{NurbsSurfacePatch, SkinTopology},
         symmetry::SurfaceBoundaryEdge,
         trim_extend::{ExtendMode, TrimKeepRegion},
@@ -215,7 +213,7 @@ pub(super) struct WireSurfacePrimitiveArgs {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSetPlanarArgs {
     #[serde(default)]
-    pub boundary: Option<NurbsCurve3D>,
+    pub boundary: Option<WirePlanarBoundary>,
     #[serde(default)]
     pub sketch_curve_refs: Vec<WireCurveRef>,
     #[serde(default)]
@@ -236,22 +234,6 @@ pub(super) struct WireSurfaceOffsetArgs {
     #[serde(default)]
     pub face_refs: Vec<WireSurfaceRef>,
     pub distance: f64,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct WireFreeformBlendArgs {
-    pub spec: FreeformBlendSpec,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct WireFlangeArgs {
-    pub spec: FlangeSpec,
     #[serde(default)]
     pub name: Option<String>,
 }

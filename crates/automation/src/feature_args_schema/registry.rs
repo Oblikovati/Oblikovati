@@ -162,9 +162,9 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
     },
     KindSchema {
         kind: crate::surfacing::KIND_SET_PLANAR,
-        summary: "Create a first-class trimmed planar surface feature from a closed planar 3D NURBS boundary curve.",
+        summary: "Create a first-class trimmed planar surface feature from curveRefs/sketchCurveRefs, a boundary NurbsCurve3D, feature name, or closed 3D point loop [[x, y, z], ...].",
         accepted: SURFACING_SET_PLANAR_KEYS,
-        fields: &[],
+        fields: SURFACING_SET_PLANAR_FIELDS,
     },
     KindSchema {
         kind: crate::surfacing::KIND_SURFACE_OFFSET,
@@ -174,15 +174,15 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
     },
     KindSchema {
         kind: crate::surfacing::KIND_FREEFORM_BLEND,
-        summary: "Create a first-class Class-A freeform blend surface feature between two surface edges.",
+        summary: "Create a first-class Class-A freeform blend surface feature between two surface edges via bodyRefs/faceRefs, inline surfaceA/surfaceB, or spec.",
         accepted: SURFACING_BLEND_KEYS,
-        fields: &[],
+        fields: SURFACING_BLEND_FIELDS,
     },
     KindSchema {
         kind: crate::surfacing::KIND_FLANGE,
-        summary: "Create a first-class automotive draft/pull flange surface feature along a surface boundary edge.",
+        summary: "Create a first-class automotive draft/pull flange surface feature along a surface boundary edge via bodyRefs/faceRefs, inline baseSurface, or spec.",
         accepted: SURFACING_FLANGE_KEYS,
-        fields: &[],
+        fields: SURFACING_FLANGE_FIELDS,
     },
     KindSchema {
         kind: crate::surfacing::KIND_SURFACE_FILLET,
@@ -192,9 +192,9 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
     },
     KindSchema {
         kind: crate::surfacing::KIND_TRIM_SURFACE,
-        summary: "Create a first-class trimmed surface feature by UV loop, projected 3D NURBS curve, or intersecting plane.",
+        summary: "Create a first-class trimmed surface feature by UV loop, projected 3D NURBS curve, or intersecting plane (keepInside retains dot(p-origin,normal)<=0 / UV interior; keepOutside retains dot(p-origin,normal)>=0 / UV exterior).",
         accepted: SURFACING_TRIM_KEYS,
-        fields: &[],
+        fields: SURFACING_TRIM_FIELDS,
     },
     KindSchema {
         kind: crate::surfacing::KIND_UNTRIM_SURFACE,

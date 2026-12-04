@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Optional surfacing feedback reports (`alignReport`, `trimReport`) attached to
-//! `features.add` responses for `alignSurface` and `trimSurface` (Gaps 20 & 25, #4253, #4254).
+//! Optional surfacing feedback reports (`alignReport`, `trimReport`, `fairReport`,
+//! `rebuildReport`) attached to `features.add` responses (Gaps 20, 25, 28; #4253, #4254).
 
 use oblikovati_api::Error;
 use oblikovati_model::{
@@ -8,7 +8,9 @@ use oblikovati_model::{
         FeatureId, surfacing_feature::SurfacingOperation, work_geometry::WorkGeometryDefinition,
     },
     surfacing::{
-        align_rebuild::align_surface_edge_with_report,
+        align_rebuild::{
+            align_surface_edge_with_report, fair_surface_with_report, rebuild_surface_with_report,
+        },
         trim_extend::compute_trim_report,
     },
 };
@@ -78,6 +80,52 @@ pub(super) fn attach_surfacing_report<
                     obj.insert("trimReport".into(), report_json);
                     return serde_json::to_vec(&value).map_err(|cause| Error(cause.to_string()));
                 }
+            }
+        }
+        SurfacingOperation::FairSurface {
+            base_surface,
+            smoothing_factor,
+            iterations,
+            lock_boundary,
+            smooth_u,
+            smooth_v,
+            edge_influence,
+        } => {
+            if let Ok((_, report)) = fair_surface_with_report(
+                base_surface,
+                *smoothing_factor,
+                *iterations,
+                *lock_boundary,
+                *smooth_u,
+                *smooth_v,
+                *edge_influence,
+            ) && let Ok(report_json) = serde_json::to_value(report)
+            {
+                obj.insert("fairReport".into(), report_json);
+                return serde_json::to_vec(&value).map_err(|cause| Error(cause.to_string()));
+            }
+        }
+        SurfacingOperation::RebuildSurface {
+            base_surface,
+            u_degree,
+            v_degree,
+            u_spans,
+            v_spans,
+            non_rational,
+            max_deviation,
+        } => {
+            if let Ok((_, report)) = rebuild_surface_with_report(
+                base_surface,
+                *u_degree,
+                *v_degree,
+                *u_spans,
+                *v_spans,
+                *non_rational,
+                *max_deviation,
+            ) && let Ok(report_json) = serde_json::to_value(report)
+            {
+                obj.insert("rebuildReport".into(), report_json);
+                return serde_json::to_vec(&value).map_err(|cause| Error(cause.to_string()));
             }
         }
         _ => {}

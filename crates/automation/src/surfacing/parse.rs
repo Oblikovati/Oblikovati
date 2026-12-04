@@ -2,6 +2,7 @@
 //! JSON argument parsing into `SurfacingOperation` variants (with optional document geometry
 //! reference resolution for Section 1 / S14) for automation & Lua scripting.
 
+use super::parse_blend_flange::{parse_flange, parse_freeform_blend, parse_set_planar};
 use super::parse_curve3d::parse_curve3d;
 use super::parse_refs::*;
 use super::wire::*;
@@ -58,28 +59,7 @@ pub(super) fn parse_operation(
                 args.name,
             ))
         }
-        KIND_SET_PLANAR => {
-            let args: WireSetPlanarArgs = decode(KIND_SET_PLANAR, raw)?;
-            let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
-            let boundary = match args.boundary {
-                Some(b) => b,
-                None => {
-                    let r = curve_refs.first().ok_or_else(|| {
-                        Error("setPlanar: missing boundary or curveRefs/sketchCurveRefs".into())
-                    })?;
-                    resolve_curve_ref(snapshot, r).map_err(Error)?
-                }
-            };
-            let refs = refs_bag(curve_refs, Vec::new(), Vec::new());
-            Ok((
-                SurfacingOperation::SetPlanar {
-                    boundary,
-                    planarity_tol: args.planarity_tol,
-                },
-                refs,
-                args.name,
-            ))
-        }
+        KIND_SET_PLANAR => parse_set_planar(snapshot, decode(KIND_SET_PLANAR, raw)?),
         KIND_SURFACE_OFFSET => {
             let args: WireSurfaceOffsetArgs = decode(KIND_SURFACE_OFFSET, raw)?;
             let body_refs = into_surface_refs(args.body_refs);
@@ -101,26 +81,8 @@ pub(super) fn parse_operation(
                 args.name,
             ))
         }
-        KIND_FREEFORM_BLEND => {
-            let args: WireFreeformBlendArgs = decode(KIND_FREEFORM_BLEND, raw)?;
-            Ok((
-                SurfacingOperation::FreeformBlend {
-                    spec: Box::new(args.spec),
-                },
-                SurfacingInputRefs::default(),
-                args.name,
-            ))
-        }
-        KIND_FLANGE => {
-            let args: WireFlangeArgs = decode(KIND_FLANGE, raw)?;
-            Ok((
-                SurfacingOperation::Flange {
-                    spec: Box::new(args.spec),
-                },
-                SurfacingInputRefs::default(),
-                args.name,
-            ))
-        }
+        KIND_FREEFORM_BLEND => parse_freeform_blend(snapshot, decode(KIND_FREEFORM_BLEND, raw)?),
+        KIND_FLANGE => parse_flange(snapshot, decode(KIND_FLANGE, raw)?),
         KIND_SURFACE_FILLET => {
             let spec_explicit_flips = raw
                 .get("spec")
