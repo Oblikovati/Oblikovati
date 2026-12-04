@@ -17,6 +17,8 @@ mod addin_startup;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing;
 #[cfg(target_os = "linux")]
+mod advanced_surfacing_eval;
+#[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_primary;
