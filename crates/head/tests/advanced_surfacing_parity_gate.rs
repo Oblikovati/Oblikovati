@@ -290,28 +290,44 @@ fn all_34_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smok
             );
         }
 
-        // 4. Supply real picks from the document and accept.
-        let picks = picks_for_tool(kind);
-        assert!(
-            picks.len() >= opened.active_tool_required_picks,
-            "{kind:?}: test harness must supply at least {} picks",
-            opened.active_tool_required_picks
-        );
-        for key in picks {
+        // 4. Supply real picks (or viewport clicks for point-placement curves) and accept.
+        if matches!(
+            kind,
+            GuiSurfacingToolKind::CvCurve
+                | GuiSurfacingToolKind::EditPointCurve
+                | GuiSurfacingToolKind::KeypointCurve
+        ) {
+            let ray_at = |x: f64, y: f64| [[x, y, 10.0], [x, y, -10.0]];
+            for (x, y) in [(0.0, 0.0), (2.0, 1.5), (5.0, 0.0)] {
+                assert!(
+                    owner
+                        .click_model_with_modifiers(doc_id, ray_at(x, y), None, false)
+                        .unwrap_or_else(|e| panic!("{kind:?}: viewport click failed: {e}")),
+                    "{kind:?}: viewport click should place a curve point"
+                );
+            }
+        } else {
+            let picks = picks_for_tool(kind);
             assert!(
-                owner
-                    .advanced_surfacing_action_from_gui(Act::AddSurfacingPickCandidate(
-                        (*key).into()
-                    ))
-                    .unwrap_or_else(|e| panic!("{kind:?}: pick {key} failed: {e}")),
-                "{kind:?}: pick {key} should mutate session"
+                picks.len() >= opened.active_tool_required_picks,
+                "{kind:?}: test harness must supply at least {} picks",
+                opened.active_tool_required_picks
             );
+            for key in picks {
+                assert!(
+                    owner
+                        .advanced_surfacing_action_from_gui(Act::AddSurfacingPickCandidate(
+                            (*key).into()
+                        ))
+                        .unwrap_or_else(|e| panic!("{kind:?}: pick {key} failed: {e}")),
+                    "{kind:?}: pick {key} should mutate session"
+                );
+            }
         }
         let ready = owner.gui_command_state().unwrap().advanced_surfacing;
         assert!(
             ready.active_tool_can_accept,
-            "{kind:?}: can_accept must be true after supplying {} pick(s)",
-            picks.len()
+            "{kind:?}: can_accept must be true after supplying required picks"
         );
         assert!(
             owner
@@ -358,6 +374,16 @@ fn all_34_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smok
             assert!(
                 !body.edges.is_empty(),
                 "{kind:?}: Curve3D body must contain >= 1 edge"
+            );
+            assert!(
+                scene_update.scene.triangles.len() > baseline_triangles,
+                "{kind:?}: Curve3D viewport scene must render curve polyline triangles (baseline={baseline_triangles}, after={})",
+                scene_update.scene.triangles.len()
+            );
+            let browser = owner.gui_command_state().unwrap().browser.unwrap();
+            assert!(
+                !browser.curve_bodies.is_empty(),
+                "{kind:?}: Curve3D must be filed under Curves browser folder"
             );
         } else {
             assert!(
