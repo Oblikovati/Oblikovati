@@ -6,7 +6,11 @@ use oblikovati_api::{Error, wire::AddFeatureArgs};
 use oblikovati_model::{
     feature::surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
     history::DocumentSnapshot,
-    surfacing::NurbsCurve3D,
+    surfacing::{
+        NurbsCurve3D,
+        fillets_blends::{FlangeSpec, FreeformBlendSpec},
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -17,6 +21,14 @@ pub const KIND_RAIL: &str = "rail";
 pub const KIND_SQUARE: &str = "square";
 pub const KIND_SURFACE_REVOLVE: &str = "surfaceRevolve";
 pub const KIND_SURFACE_PRIMITIVE: &str = "surfacePrimitive";
+pub const KIND_SET_PLANAR: &str = "setPlanar";
+pub const KIND_SURFACE_OFFSET: &str = "surfaceOffset";
+pub const KIND_FREEFORM_BLEND: &str = "freeformBlend";
+pub const KIND_FLANGE: &str = "flange";
+
+fn default_planarity_tol() -> f64 {
+    1e-4
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -87,6 +99,41 @@ struct WireSurfacePrimitiveArgs {
     major_radius: Option<f64>,
     #[serde(default)]
     minor_radius: Option<f64>,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WireSetPlanarArgs {
+    boundary: NurbsCurve3D,
+    #[serde(default = "default_planarity_tol")]
+    planarity_tol: f64,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WireSurfaceOffsetArgs {
+    base_surface: NurbsSurfacePatch,
+    distance: f64,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WireFreeformBlendArgs {
+    spec: FreeformBlendSpec,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WireFlangeArgs {
+    spec: FlangeSpec,
     #[serde(default)]
     name: Option<String>,
 }
@@ -182,6 +229,48 @@ fn parse_operation(
                 .map_err(|cause| Error(format!("{KIND_SURFACE_PRIMITIVE} arguments: {cause}")))?;
             let op = parse_primitive(&args)?;
             Ok((op, args.name))
+        }
+        KIND_SET_PLANAR => {
+            let args: WireSetPlanarArgs = serde_json::from_value(raw)
+                .map_err(|cause| Error(format!("{KIND_SET_PLANAR} arguments: {cause}")))?;
+            Ok((
+                SurfacingOperation::SetPlanar {
+                    boundary: args.boundary,
+                    planarity_tol: args.planarity_tol,
+                },
+                args.name,
+            ))
+        }
+        KIND_SURFACE_OFFSET => {
+            let args: WireSurfaceOffsetArgs = serde_json::from_value(raw)
+                .map_err(|cause| Error(format!("{KIND_SURFACE_OFFSET} arguments: {cause}")))?;
+            Ok((
+                SurfacingOperation::SurfaceOffset {
+                    base_surface: args.base_surface,
+                    distance: args.distance,
+                },
+                args.name,
+            ))
+        }
+        KIND_FREEFORM_BLEND => {
+            let args: WireFreeformBlendArgs = serde_json::from_value(raw)
+                .map_err(|cause| Error(format!("{KIND_FREEFORM_BLEND} arguments: {cause}")))?;
+            Ok((
+                SurfacingOperation::FreeformBlend {
+                    spec: Box::new(args.spec),
+                },
+                args.name,
+            ))
+        }
+        KIND_FLANGE => {
+            let args: WireFlangeArgs = serde_json::from_value(raw)
+                .map_err(|cause| Error(format!("{KIND_FLANGE} arguments: {cause}")))?;
+            Ok((
+                SurfacingOperation::Flange {
+                    spec: Box::new(args.spec),
+                },
+                args.name,
+            ))
         }
         other => Err(Error(format!(
             "unsupported surfacing feature kind {other:?}"

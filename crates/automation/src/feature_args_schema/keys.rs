@@ -490,3 +490,7 @@ pub(super) const SURFACING_PRIMITIVE_KEYS: &[&str] = &[
     "minorRadius",
     "name",
 ];
+pub(super) const SURFACING_SET_PLANAR_KEYS: &[&str] = &["boundary", "planarityTol", "name"];
+pub(super) const SURFACING_OFFSET_KEYS: &[&str] = &["baseSurface", "distance", "name"];
+pub(super) const SURFACING_BLEND_KEYS: &[&str] = &["spec", "name"];
+pub(super) const SURFACING_FLANGE_KEYS: &[&str] = &["spec", "name"];

@@ -2,6 +2,7 @@
 //! Advanced surfacing foundations, CV manipulation, pivot transforms, symmetry modeling,
 //! and 3D NURBS, keypoint, and Class-A blend curves (Milestone M49, #4248, #4249, #4250).
 
+pub mod advanced_ops;
 pub mod align_rebuild;
 pub mod blend_curve;
 pub mod construction;

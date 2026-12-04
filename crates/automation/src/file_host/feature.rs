@@ -24,6 +24,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             crate::surfacing::KIND_SQUARE,
             crate::surfacing::KIND_SURFACE_REVOLVE,
             crate::surfacing::KIND_SURFACE_PRIMITIVE,
+            crate::surfacing::KIND_SET_PLANAR,
+            crate::surfacing::KIND_SURFACE_OFFSET,
+            crate::surfacing::KIND_FREEFORM_BLEND,
+            crate::surfacing::KIND_FLANGE,
             featureargs::KIND_UNWRAP,
             featureargs::KIND_REVOLVE,
             featureargs::KIND_SWEEP,
@@ -79,9 +83,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             | crate::surfacing::KIND_RAIL
             | crate::surfacing::KIND_SQUARE
             | crate::surfacing::KIND_SURFACE_REVOLVE
-            | crate::surfacing::KIND_SURFACE_PRIMITIVE => {
-                crate::surfacing::apply(self.files, replay, args)
-            }
+            | crate::surfacing::KIND_SURFACE_PRIMITIVE
+            | crate::surfacing::KIND_SET_PLANAR
+            | crate::surfacing::KIND_SURFACE_OFFSET
+            | crate::surfacing::KIND_FREEFORM_BLEND
+            | crate::surfacing::KIND_FLANGE => crate::surfacing::apply(self.files, replay, args),
             featureargs::KIND_UNWRAP => crate::unwrap::apply(self.files, replay, args),
             featureargs::KIND_REVOLVE => crate::revolve::apply(self.files, replay, args),
             featureargs::KIND_SWEEP => crate::sweep::apply(self.files, replay, args),

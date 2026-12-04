@@ -2,14 +2,22 @@
 //! First-class Part `SurfacingFeature` definition, strict `.opd` recipe, and evaluation inputs
 //! (Milestone M49 Step 2, #4251, #4261).
 
-use crate::feature::FeatureReadFootprint;
+use crate::feature::{FeatureReadFootprint, non_parametric_base::BrepBodyModel};
 use crate::surfacing::NurbsCurve3D;
+use crate::surfacing::advanced_ops::{offset_surface, set_planar};
+use crate::surfacing::fillets_blends::{
+    FlangeSpec, FreeformBlendSpec, build_flange, build_freeform_blend,
+};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, primitive_cone, primitive_cylinder, primitive_plane,
     primitive_sphere, primitive_torus, rail_surface, revolve_nurbs_surface, skin_surface,
     square_coons_patch,
 };
 use serde::{Deserialize, Serialize};
+
+fn default_planarity_tol() -> f64 {
+    1e-4
+}
 
 /// Primary Class-A surfacing operation stored in a first-class `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -72,6 +80,21 @@ pub enum SurfacingOperation {
         major_radius: f64,
         minor_radius: f64,
     },
+    SetPlanar {
+        boundary: NurbsCurve3D,
+        #[serde(default = "default_planarity_tol")]
+        planarity_tol: f64,
+    },
+    SurfaceOffset {
+        base_surface: NurbsSurfacePatch,
+        distance: f64,
+    },
+    FreeformBlend {
+        spec: Box<FreeformBlendSpec>,
+    },
+    Flange {
+        spec: Box<FlangeSpec>,
+    },
 }
 
 impl SurfacingOperation {
@@ -87,6 +110,10 @@ impl SurfacingOperation {
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
             | Self::PrimitiveTorus { .. } => "SurfacePrimitive",
+            Self::SetPlanar { .. } => "SetPlanar",
+            Self::SurfaceOffset { .. } => "SurfaceOffset",
+            Self::FreeformBlend { .. } => "FreeformBlend",
+            Self::Flange { .. } => "Flange",
         }
     }
 
@@ -102,10 +129,14 @@ impl SurfacingOperation {
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
             | Self::PrimitiveTorus { .. } => "Surface Primitive",
+            Self::SetPlanar { .. } => "Set Planar",
+            Self::SurfaceOffset { .. } => "Surface Offset",
+            Self::FreeformBlend { .. } => "Freeform Blend",
+            Self::Flange { .. } => "Flange",
         }
     }
 
-    /// Evaluate this operation into its exact NURBS surface patch.
+    /// Evaluate this operation into its exact NURBS surface patch (for untrimmed patch ops).
     pub fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
         match self {
             Self::Skin { sections } => skin_surface(sections),
@@ -148,6 +179,32 @@ impl SurfacingOperation {
                 major_radius,
                 minor_radius,
             } => primitive_torus(*center, *axis, *major_radius, *minor_radius),
+            Self::SetPlanar { .. } => Err(PrimarySurfaceError::InvalidInput(
+                "SetPlanar produces a trimmed B-Rep body; use build_body_model()".into(),
+            )),
+            Self::SurfaceOffset {
+                base_surface,
+                distance,
+            } => offset_surface(base_surface, *distance).map_err(PrimarySurfaceError::InvalidInput),
+            Self::FreeformBlend { spec } => {
+                build_freeform_blend(spec).map_err(PrimarySurfaceError::InvalidInput)
+            }
+            Self::Flange { spec } => build_flange(spec).map_err(PrimarySurfaceError::InvalidInput),
+        }
+    }
+
+    /// Evaluate this operation into an ADR-0044 `BrepBodyModel` (supporting both untrimmed
+    /// NURBS patches and trimmed planar surfaces such as `SetPlanar`).
+    pub fn build_body_model(&self) -> Result<BrepBodyModel, String> {
+        match self {
+            Self::SetPlanar {
+                boundary,
+                planarity_tol,
+            } => set_planar(boundary, *planarity_tol),
+            other => other
+                .build_patch()
+                .map(|patch| patch.to_brep_body_model())
+                .map_err(|cause| cause.to_string()),
         }
     }
 }
@@ -194,7 +251,7 @@ impl SurfacingFeatureDefinition {
         }
         recipe
             .operation
-            .build_patch()
+            .build_body_model()
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
         Ok(Self {
             recipe: recipe.clone(),
@@ -285,6 +342,64 @@ mod tests {
                 axis: [0.0, 0.0, 1.0],
                 major_radius: 5.0,
                 minor_radius: 1.0,
+            },
+            SurfacingOperation::SetPlanar {
+                boundary: crate::surfacing::keypoint_circle([0.0; 3], [0.0, 0.0, 1.0], 2.0)
+                    .expect("circle"),
+                planarity_tol: 1e-4,
+            },
+            SurfacingOperation::SurfaceOffset {
+                base_surface: primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 3.0)
+                    .expect("plane"),
+                distance: 1.25,
+            },
+            SurfacingOperation::FreeformBlend {
+                spec: Box::new(FreeformBlendSpec {
+                    surface_a: primitive_plane(
+                        [-4.0, 0.0, 0.0],
+                        [1.0, 0.0, 0.0],
+                        [0.0, 1.0, 0.0],
+                        2.0,
+                        4.0,
+                    )
+                    .expect("sa"),
+                    edge_a: crate::surfacing::fillets_blends::SurfaceEdgeSide::UMax,
+                    surface_b: primitive_plane(
+                        [2.0, 0.0, 0.0],
+                        [1.0, 0.0, 0.0],
+                        [0.0, 1.0, 0.0],
+                        2.0,
+                        4.0,
+                    )
+                    .expect("sb"),
+                    edge_b: crate::surfacing::fillets_blends::SurfaceEdgeSide::UMin,
+                    continuity_a: crate::surfacing::ContinuityOrder::G1Tangent,
+                    continuity_b: crate::surfacing::ContinuityOrder::G1Tangent,
+                    scale_a: 1.0,
+                    scale_b: 1.0,
+                    crown: 0.0,
+                    flip_edge_b: false,
+                }),
+            },
+            SurfacingOperation::Flange {
+                spec: Box::new(FlangeSpec {
+                    base_surface: primitive_plane(
+                        [0.0; 3],
+                        [1.0, 0.0, 0.0],
+                        [0.0, 1.0, 0.0],
+                        4.0,
+                        3.0,
+                    )
+                    .expect("base"),
+                    edge: crate::surfacing::fillets_blends::SurfaceEdgeSide::VMax,
+                    direction: crate::surfacing::fillets_blends::FlangeDirection::PullDirection([
+                        0.0, 0.0, 1.0,
+                    ]),
+                    draft_angle_deg: 5.0,
+                    length: 2.0,
+                    crown: 0.0,
+                    flip: false,
+                }),
             },
         ];
 

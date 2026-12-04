@@ -50,11 +50,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSurfacingFeature,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let failure = |kind, msg| prism_failure_kind(feature, kind, msg);
-        let patch = input
+        let body_model = input
             .operation
-            .build_patch()
-            .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause.to_string()))?;
-        let body_model = patch.to_brep_body_model();
+            .build_body_model()
+            .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause))?;
         let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let shape = wrap_faces_as_shell(raw_shape)

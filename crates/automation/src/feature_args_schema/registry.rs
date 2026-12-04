@@ -160,4 +160,28 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         accepted: SURFACING_PRIMITIVE_KEYS,
         fields: &[],
     },
+    KindSchema {
+        kind: crate::surfacing::KIND_SET_PLANAR,
+        summary: "Create a first-class trimmed planar surface feature from a closed planar 3D NURBS boundary curve.",
+        accepted: SURFACING_SET_PLANAR_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_OFFSET,
+        summary: "Create a first-class constant normal offset NURBS surface feature.",
+        accepted: SURFACING_OFFSET_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_FREEFORM_BLEND,
+        summary: "Create a first-class Class-A freeform blend surface feature between two surface edges.",
+        accepted: SURFACING_BLEND_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_FLANGE,
+        summary: "Create a first-class automotive draft/pull flange surface feature along a surface boundary edge.",
+        accepted: SURFACING_FLANGE_KEYS,
+        fields: &[],
+    },
 ];
