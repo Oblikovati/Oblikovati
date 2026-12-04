@@ -47,6 +47,7 @@ mod sketch_prism;
 mod sketch_projection;
 mod surfacing_curves;
 mod surfacing_cv_transforms_symmetry;
+mod surfacing_fillets_blends;
 mod surfacing_trim_extend;
 mod sweep_helical_spring;
 mod symmetric_taper_extrude;
