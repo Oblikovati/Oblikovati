@@ -344,6 +344,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::CreateSquare
             | crate::GuiAdvancedSurfacingAction::CreateSurfaceRevolve
             | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitive
+            | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(_)
             | crate::GuiAdvancedSurfacingAction::CreateSurfaceFillet
             | crate::GuiAdvancedSurfacingAction::CreateTrimSurface
             | crate::GuiAdvancedSurfacingAction::CreateUntrimSurface

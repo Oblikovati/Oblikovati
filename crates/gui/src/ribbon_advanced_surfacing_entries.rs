@@ -2,8 +2,8 @@
 //! Panel command tables for the `Advanced Surfaces` Part ribbon tab (#4248, #4250, #4258, #4259).
 
 use crate::{
-    GuiAdvancedSurfacingAction, GuiConstructionPlaneMode, GuiShellAction, GuiSurfacingToolKind,
-    GuiSymmetryPlanePreset,
+    GuiAdvancedSurfacingAction, GuiConstructionPlaneMode, GuiShellAction, GuiSurfacePrimitiveKind,
+    GuiSurfacingToolKind, GuiSymmetryPlanePreset,
 };
 
 pub(super) fn curve_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 5] {
@@ -132,7 +132,8 @@ pub(super) fn mesh_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiS
     ]
 }
 
-pub(super) fn surface_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 5] {
+pub(super) fn surface_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 10]
+{
     [
         (
             "Skin",
@@ -155,9 +156,58 @@ pub(super) fn surface_panel_entries() -> [(&'static str, GuiSurfacingToolKind, G
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfaceRevolve),
         ),
         (
-            "Primitives",
+            "Plane",
             GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfacePrimitive),
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+                    GuiSurfacePrimitiveKind::Plane,
+                ),
+            ),
+        ),
+        (
+            "Cylinder",
+            GuiSurfacingToolKind::SurfacePrimitive,
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+                    GuiSurfacePrimitiveKind::Cylinder,
+                ),
+            ),
+        ),
+        (
+            "Sphere",
+            GuiSurfacingToolKind::SurfacePrimitive,
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+                    GuiSurfacePrimitiveKind::Sphere,
+                ),
+            ),
+        ),
+        (
+            "Cone",
+            GuiSurfacingToolKind::SurfacePrimitive,
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+                    GuiSurfacePrimitiveKind::Cone,
+                ),
+            ),
+        ),
+        (
+            "Torus",
+            GuiSurfacingToolKind::SurfacePrimitive,
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+                    GuiSurfacePrimitiveKind::Torus,
+                ),
+            ),
+        ),
+        (
+            "Cube",
+            GuiSurfacingToolKind::SurfacePrimitive,
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+                    GuiSurfacePrimitiveKind::Cube,
+                ),
+            ),
         ),
     ]
 }
@@ -214,19 +264,6 @@ pub(super) fn subdivision_panel_entries()
         GuiSurfacingToolKind::SubdSurface,
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSubdSurface),
     )]
-}
-
-pub(super) fn active_tool_session_entries() -> [(&'static str, GuiShellAction); 2] {
-    [
-        (
-            "Accept",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::AcceptSurfacingTool),
-        ),
-        (
-            "Cancel",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CancelSurfacingTool),
-        ),
-    ]
 }
 
 pub(super) fn shell_panel_entries() -> [(&'static str, GuiShellAction); 1] {

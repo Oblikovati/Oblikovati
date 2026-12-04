@@ -52,6 +52,8 @@ pub(super) fn draw_visibility_panel(
     draw_sketch_visibility(ui, state, icons, size6, actions);
 }
 
+const DIAGNOSTIC_SHADER_POPUP: &str = "##inspect-diagnostic-shader-popup";
+
 /// Draw the unified Inspect > Analysis Diagnostic Shading selector, presets, and parameters (G2/G3).
 pub(super) fn draw_inspect_analysis_panel(
     ui: &Ui,
@@ -66,6 +68,7 @@ pub(super) fn draw_inspect_analysis_panel(
     icons.cursor(ui, origin, pos0);
     let active_mode = state.advanced_surfacing.active_diagnostic_shader;
     let shader_label = active_mode.map_or("Shading", crate::GuiDiagnosticShaderMode::label);
+    let button_label = format!("{shader_label}##inspect-diagnostic-shading");
     let glyph = if active_mode == Some(crate::GuiDiagnosticShaderMode::Zebra) {
         IconGlyph::Zebra
     } else {
@@ -78,13 +81,18 @@ pub(super) fn draw_inspect_analysis_panel(
         )
     });
     let disabled = ui.begin_disabled(disabled_flag);
-    if icons.button(ui, shader_label, glyph, size0) {
-        ui.open_popup("inspect_diagnostic_shader_popup");
+    let clicked = icons.button(ui, &button_label, glyph, size0);
+    #[cfg(test)]
+    test_probe::record_button_rect(ui.item_rect_min(), ui.item_rect_max());
+    if clicked {
+        ui.open_popup(DIAGNOSTIC_SHADER_POPUP);
+        crate::widget_abi::next_window_position(ui, [ui.item_rect_min()[0], ui.item_rect_max()[1]]);
+        owners.workspace.pending_layout = true;
     }
     drop(disabled);
     drop(lit);
 
-    draw_diagnostic_shader_popup(ui, state, owners, actions);
+    owners.workspace.pending_layout |= draw_diagnostic_shader_popup(ui, state, owners, actions);
 }
 
 fn draw_diagnostic_shader_popup(
@@ -92,10 +100,14 @@ fn draw_diagnostic_shader_popup(
     state: &GuiCommandState,
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
     actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(_popup) = ui.begin_popup("inspect_diagnostic_shader_popup") else {
-        return;
+) -> bool {
+    let Some(_popup) = ui.begin_popup(DIAGNOSTIC_SHADER_POPUP) else {
+        #[cfg(test)]
+        test_probe::record_popup_open(false);
+        return false;
     };
+    #[cfg(test)]
+    test_probe::record_popup_open(true);
     let active_mode = state.advanced_surfacing.active_diagnostic_shader;
     if ui
         .menu_item_config("Off (Clear Shader)")
@@ -139,6 +151,7 @@ fn draw_diagnostic_shader_popup(
     if ui.menu_item("Zebra Analysis...") {
         owners.workspace.view_visibility.open_zebra_dialog();
     }
+    true
 }
 
 fn draw_diagnostic_shader_params_controls(
@@ -368,4 +381,29 @@ pub(super) fn appearance_controls(
         palette.controls(ui, actions);
     }
     state.theme.is_some() && crate::theme_editor::launcher(ui, editor, icons)
+}
+
+#[cfg(test)]
+pub(crate) mod test_probe {
+    use std::cell::Cell;
+    thread_local! {
+        static BUTTON_CENTER: Cell<Option<[f32; 2]>> = const { Cell::new(None) };
+        static POPUP_OPEN: Cell<bool> = const { Cell::new(false) };
+    }
+    pub(super) fn record_button_rect(min: [f32; 2], max: [f32; 2]) {
+        BUTTON_CENTER.set(Some([(min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5]));
+    }
+    pub(super) fn record_popup_open(open: bool) {
+        POPUP_OPEN.set(open);
+    }
+    pub(crate) fn reset() {
+        BUTTON_CENTER.set(None);
+        POPUP_OPEN.set(false);
+    }
+    pub(crate) fn button_center() -> Option<[f32; 2]> {
+        BUTTON_CENTER.get()
+    }
+    pub(crate) fn popup_open() -> bool {
+        POPUP_OPEN.get()
+    }
 }

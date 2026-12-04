@@ -215,11 +215,12 @@ impl SurfacingToolSession {
             }
             _ => {
                 let w = self.positive("width")?;
+                let d = self.positive("depth").unwrap_or(w);
                 let h = self.positive("height")?;
                 Ok(SurfacingOperation::PrimitiveCube {
                     origin,
                     size_x: w,
-                    size_y: w,
+                    size_y: d,
                     size_z: h,
                     degree: None,
                     spans: None,

@@ -4,6 +4,9 @@
 #[path = "surfacing_diagnostics.rs"]
 mod diagnostics;
 pub use diagnostics::{DiagnosticShaderParams, GuiDiagnosticShaderMode, GuiDiagnosticShaderPreset};
+#[path = "surfacing_tool_dialog.rs"]
+pub(crate) mod tool_dialog;
+pub use tool_dialog::GuiSurfacePrimitiveKind;
 
 use crate::GuiCommandState;
 
@@ -336,6 +339,7 @@ pub enum GuiAdvancedSurfacingAction {
     CreateSquare,
     CreateSurfaceRevolve,
     CreateSurfacePrimitive,
+    CreateSurfacePrimitiveKind(GuiSurfacePrimitiveKind),
     CreateSurfaceFillet,
     CreateTrimSurface,
     CreateUntrimSurface,

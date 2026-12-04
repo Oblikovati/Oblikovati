@@ -36,12 +36,23 @@ pub(super) fn draw_panel_popup(
     if panel != RibbonPanel::PartWorkFeatures || measured >= width {
         layout.record_width(tab, panel, measured);
     }
-    if context.actions.len() != before
+    if has_closing_action(context.actions, before)
         || local_action
         || (!had_additional && layout.additional.has_open())
     {
         ui.close_current_popup();
     }
+}
+
+pub(super) fn has_closing_action(actions: &[GuiShellAction], before: usize) -> bool {
+    actions[before..].iter().any(|action| {
+        !matches!(
+            action,
+            GuiShellAction::AdvancedSurfacing(
+                crate::GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(_)
+            )
+        )
+    })
 }
 fn popup_geometry(
     ui: &Ui,
