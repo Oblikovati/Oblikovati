@@ -248,7 +248,7 @@ fn collect_cut_edges_for_sketch<O: TransactionObserver, W: WorkspaceObserver, F:
     Ok(curves)
 }
 
-fn encode_hex(bytes: &[u8]) -> String {
+pub(super) fn encode_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -277,7 +277,7 @@ enum ProjectedTarget {
     Segment([f64; 2], [f64; 2]),
 }
 
-fn project_3d_point(plane: SketchPlane, pt: [f64; 3]) -> [f64; 2] {
+pub(super) fn project_3d_point(plane: SketchPlane, pt: [f64; 3]) -> [f64; 2] {
     let r = plane.recipe();
     let d = [
         pt[0] - r.origin[0],

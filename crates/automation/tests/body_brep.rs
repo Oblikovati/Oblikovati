@@ -41,6 +41,8 @@ mod nurbs_base_feature;
 mod surface_probes_p1_p4;
 #[path = "body_brep/surface_probes_p5_p12.rs"]
 mod surface_probes_p5_p12;
+#[path = "body_brep/surface_silhouette.rs"]
+mod surface_silhouette;
 #[path = "body_brep/surfacing_features.rs"]
 mod surfacing_features;
 
