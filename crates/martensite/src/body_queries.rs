@@ -30,6 +30,7 @@ use oblikovati_api::wire::{
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 
 mod evaluate;
+mod range_box;
 mod spatial;
 mod strokes;
 pub(crate) use strokes::sample_edge_polyline;
@@ -45,7 +46,20 @@ impl NamedSolid {
     ) -> Result<BodyRangeBoxResult, String> {
         let shape = self.native_shape(history, document)?;
         if oriented {
-            return oriented_range_box(shape);
+            return if self.is_surface() {
+                range_box::surface_trimmed_obb(shape)
+            } else {
+                oriented_range_box(shape)
+            };
+        }
+        if self.is_surface() {
+            let [x_min, y_min, z_min, x_max, y_max, z_max] =
+                range_box::surface_trimmed_aabb(shape)?;
+            return Ok(BodyRangeBoxResult {
+                min: Some(vec![x_min, y_min, z_min]),
+                max: Some(vec![x_max, y_max, z_max]),
+                ..Default::default()
+            });
         }
         let mut bounds = BoundingBox3::default();
         if precise {
@@ -216,11 +230,17 @@ impl NamedSolid {
             } else {
                 0.0
             };
-            let mut bounds = BoundingBox3::default();
-            let range_box = if BRepBndLib::add(shell_shape, &mut bounds, false).is_ok() {
-                bounds.get().ok().map(|b| b.to_vec())
+            let range_box = if self.is_surface() {
+                range_box::surface_trimmed_aabb(shell_shape)
+                    .ok()
+                    .map(|b| b.to_vec())
             } else {
-                None
+                let mut bounds = BoundingBox3::default();
+                if BRepBndLib::add(shell_shape, &mut bounds, false).is_ok() {
+                    bounds.get().ok().map(|b| b.to_vec())
+                } else {
+                    None
+                }
             };
             out.push(FaceShellInfo {
                 index: index as i64,
@@ -273,26 +293,7 @@ fn oriented_range_box(shape: &Shape) -> Result<BodyRangeBoxResult, String> {
     let mut obb = OrientedBoundingBox::default();
     BRepBndLib::add_obb(shape, &mut obb, false, false, true)
         .map_err(|cause| format!("body rangeBox (oriented): {cause}"))?;
-    let c = obb.center();
-    let x = obb.x_direction();
-    let y = obb.y_direction();
-    let z = obb.z_direction();
-    let h = obb.half_sizes();
-    let corner = vec![
-        c.x() - h.x * x.x() - h.y * y.x() - h.z * z.x(),
-        c.y() - h.x * x.y() - h.y * y.y() - h.z * z.y(),
-        c.z() - h.x * x.z() - h.y * y.z() - h.z * z.z(),
-    ];
-    let dir1 = vec![2.0 * h.x * x.x(), 2.0 * h.x * x.y(), 2.0 * h.x * x.z()];
-    let dir2 = vec![2.0 * h.y * y.x(), 2.0 * h.y * y.y(), 2.0 * h.y * y.z()];
-    let dir3 = vec![2.0 * h.z * z.x(), 2.0 * h.z * z.y(), 2.0 * h.z * z.z()];
-    Ok(BodyRangeBoxResult {
-        corner: Some(corner),
-        direction_one: Some(dir1),
-        direction_two: Some(dir2),
-        direction_three: Some(dir3),
-        ..Default::default()
-    })
+    Ok(range_box::obb_to_result(&obb))
 }
 
 pub(crate) fn extract_facets(shape: &Shape, include_uv: bool) -> Result<FacetSetResult, String> {

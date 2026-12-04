@@ -9,7 +9,7 @@ use oblikovati_api::Error;
 use oblikovati_model::{
     feature::surfacing_feature::{
         SurfaceTrimTool, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
-        resolve_curve_ref, resolve_surface_ref,
+        resolve_curve_ref, resolve_surface_body_ref, resolve_surface_ref,
     },
     history::DocumentSnapshot,
     surfacing::{
@@ -238,13 +238,16 @@ pub(super) fn parse_trim(
     let body_refs = into_surface_refs(args.body_refs);
     let face_refs = into_surface_refs(args.face_refs);
     let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
-    let base_surface = resolve_first_surface(
-        snapshot,
-        args.base_surface,
-        &body_refs,
-        &face_refs,
-        KIND_TRIM_SURFACE,
-    )?;
+    let (base_surface, base_body) = if let Some(surf) = args.base_surface {
+        (surf, None)
+    } else if let Some(r) = body_refs.first().or_else(|| face_refs.first()) {
+        let (surf, body) = resolve_surface_body_ref(snapshot, r).map_err(Error)?;
+        (surf, body.map(Box::new))
+    } else {
+        return Err(Error(format!(
+            "{KIND_TRIM_SURFACE}: missing baseSurface (or bodyRefs/faceRefs)"
+        )));
+    };
     let tool = match args.tool {
         Some(t) => t,
         None => {
@@ -262,6 +265,7 @@ pub(super) fn parse_trim(
     Ok((
         SurfacingOperation::TrimSurface {
             base_surface,
+            base_body,
             tool,
             keep: args.keep,
         },

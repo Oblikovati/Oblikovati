@@ -176,6 +176,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         if all_prisms {
             return self.evaluate_mirror_prisms(snapshot, backend, feature, definition, plane);
         }
+        let all_surfacing = recipe.sources.iter().all(|id| {
+            snapshot
+                .work_geometry
+                .get(*id)
+                .is_ok_and(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))
+        });
+        if all_surfacing {
+            return self.evaluate_mirror_surfacing(backend, feature, definition, plane);
+        }
         self.evaluate_mirror_mixed_features(snapshot, backend, feature, definition, plane)
     }
 

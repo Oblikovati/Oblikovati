@@ -241,6 +241,7 @@ impl SurfacingToolSession {
         );
         Ok(SurfacingOperation::TrimSurface {
             base_surface,
+            base_body: None,
             tool: SurfaceTrimTool::Curve3D {
                 curve,
                 direction: Some([0.0, 0.0, -1.0]),

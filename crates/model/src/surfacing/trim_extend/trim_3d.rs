@@ -90,8 +90,9 @@ pub fn trim_surface_by_cos_strict(
 /// [`surface_plane_intersection_cos`] and trim away the discarded side.
 ///
 /// - When the intersection contour is **open** (crossing from boundary to boundary), `KeepInside`
-///   retains the positive-normal side (`dot(P - origin, normal) > 0`), `KeepOutside` retains the
-///   negative-normal side, and `Divide` returns `[positive_face, negative_face]`.
+///   retains the negative-normal (inside) side (`dot(P - origin, normal) <= 0`), `KeepOutside`
+///   retains the positive-normal (outside) side (`dot(P - origin, normal) >= 0`), and `Divide`
+///   returns `[inside_face, outside_face]`.
 /// - When the intersection contour is **closed** (e.g. a horizontal slice through a dome),
 ///   `KeepInside` retains the enclosed region, `KeepOutside` punches it as a hole, and `Divide`
 ///   returns both.
@@ -143,7 +144,9 @@ fn trim_surface_by_cos(
     if let Some((origin, normal)) = plane_side {
         let side_a = average_plane_signed_dist(patch, &loop_a, origin, normal);
         let side_b = average_plane_signed_dist(patch, &loop_b, origin, normal);
-        if side_a < side_b {
+        // CAR-04: KeepInside (`loop_a`) retains the negative-normal (inside) half-space
+        // `dot(P - origin, normal) <= 0`; KeepOutside (`loop_b`) retains the positive-normal side.
+        if side_a > side_b {
             std::mem::swap(&mut loop_a, &mut loop_b);
         }
     }
