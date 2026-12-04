@@ -27,7 +27,7 @@ use oblikovati_model::{
         diagnostics::DiagnosticShaderMode,
         fillets_blends::SurfaceFilletMode,
         primary_surfaces::{SkinCrownMode, SkinOptions},
-        studio::{DEFAULT_LAYER_NAME, StudioShellState},
+        studio::{DEFAULT_LAYER_NAME, StudioShellState, StudioWorkspaceState},
         symmetry::SurfaceBoundaryEdge,
         trim_extend::{ExtendMode, TrimKeepRegion},
     },
@@ -38,6 +38,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug)]
 pub(in crate::owner) struct DesktopSurfacingStudioState {
     pub studio_shell: StudioShellState,
+    pub studio_workspace: StudioWorkspaceState,
     pub symmetry: SymmetryLayerState,
     pub symmetric_geometry_count: usize,
     pub pivot: ObjectPivot,
@@ -57,6 +58,7 @@ impl Default for DesktopSurfacingStudioState {
     fn default() -> Self {
         Self {
             studio_shell: StudioShellState::default(),
+            studio_workspace: StudioWorkspaceState::default(),
             symmetry: SymmetryLayerState::new(DEFAULT_LAYER_NAME, SymmetryPlane::world_xz()),
             symmetric_geometry_count: 0,
             pivot: ObjectPivot::default(),

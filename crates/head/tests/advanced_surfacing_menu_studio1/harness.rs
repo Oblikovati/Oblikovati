@@ -3,10 +3,8 @@
 //! Studio Menu (Part 1) BDD scenarios (#4260, #4261).
 
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
-use oblikovati_api::types::ProjectionTypeEnum;
 use oblikovati_automation::dispatch::DispatchWakeup;
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
-use oblikovati_model::named_view::NamedViewCamera;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use oblikovati_session::files::FileWorkspace;
@@ -163,40 +161,4 @@ pub(super) fn tessellate_patch_to_scene(
         background: [0.15, 0.16, 0.18],
         triangles,
     }
-}
-
-/// Build a validated orthographic or perspective `NamedViewCamera` for standard Studio views.
-pub(super) fn studio_view_camera(kind: &str) -> NamedViewCamera {
-    let cam = match kind {
-        "Top" => NamedViewCamera {
-            eye: [0.0, 0.0, 20.0],
-            target: [0.0, 0.0, 0.0],
-            up: [0.0, 1.0, 0.0],
-            fov: 35.0,
-            projection: ProjectionTypeEnum(86274),
-        },
-        "Front" => NamedViewCamera {
-            eye: [0.0, -20.0, 0.0],
-            target: [0.0, 0.0, 0.0],
-            up: [0.0, 0.0, 1.0],
-            fov: 35.0,
-            projection: ProjectionTypeEnum(86274),
-        },
-        "Right" | "Side" => NamedViewCamera {
-            eye: [20.0, 0.0, 0.0],
-            target: [0.0, 0.0, 0.0],
-            up: [0.0, 0.0, 1.0],
-            fov: 35.0,
-            projection: ProjectionTypeEnum(86274),
-        },
-        _ => NamedViewCamera {
-            eye: [14.0, -14.0, 10.0],
-            target: [0.0, 0.0, 0.0],
-            up: [0.0, 0.0, 1.0],
-            fov: 45.0,
-            projection: ProjectionTypeEnum(86273),
-        },
-    };
-    cam.validate().expect("valid studio view camera");
-    cam
 }

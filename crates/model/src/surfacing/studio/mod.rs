@@ -2,24 +2,44 @@
 //! Studio shell state, Alias-style display layers, camera bookmarks, turntable
 //! animation, material presets, and environment lighting rigs (Milestone M49 P4, #4260).
 
+pub mod animation;
 pub mod camera;
+pub mod display;
 pub mod layers;
+pub mod preferences;
+pub mod scene_lighting;
 pub mod scene_pick;
+pub mod utilities;
 pub mod viewport_nav;
 pub mod visualization;
+pub mod workspace;
+pub mod workspace_windows;
 
 #[cfg(test)]
 mod tests;
 
+pub use animation::{ALL_TRANSFORM_CHANNELS, StudioAnimationState};
 pub use camera::{
     BookmarkManager, CameraBookmark, TurntableAnimationSpec, interpolate_named_views,
+};
+pub use display::{
+    StudioDisplayState, StudioObjectKind, StudioSceneObject, StudioViewportWindow,
 };
 pub use layers::{
     DEFAULT_LAYER_ID, DEFAULT_LAYER_NAME, DisplayLayer, DisplayLayerManager, LayerPickState,
 };
+pub use preferences::{StudioPreferenceSet, StudioPreferencesState};
+pub use scene_lighting::{
+    StudioLightKind, StudioSceneLight, StudioSceneShader, StudioShadingModel,
+    StudioVisualizationState,
+};
 pub use scene_pick::{
     SurfacingObjectKind, SurfacingPickEngine, SurfacingSceneObject, grow_cv_selection,
     pick_curve_chain, shrink_cv_selection,
+};
+pub use utilities::{
+    StudioAddonEntry, StudioGpuAdapterInfo, StudioLogSeverity, StudioPluginEntry,
+    StudioUtilitiesState,
 };
 pub use viewport_nav::{
     GridPreset, MIN_DOLLY_DISTANCE_MM, MIN_NEAR_CLIP_MM, StudioCameraController,
@@ -27,6 +47,11 @@ pub use viewport_nav::{
 };
 pub use visualization::{
     EnvironmentLightRig, MaterialProperties, StudioMaterialPreset, StudioShellState,
+};
+pub use workspace::StudioWorkspaceState;
+pub use workspace_windows::{
+    StudioCanvasEntry, StudioFloatingWindow, StudioReferencedFile, StudioSbdNode, StudioShelfItem,
+    StudioVariant, StudioWindowsState,
 };
 
 use std::fmt;
