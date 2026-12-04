@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Generation-checked adoption; retained kernel results are not undo recipe contents.
 mod candidate;
+mod checkpoint_rebound;
 mod checkpoints;
-pub(crate) use checkpoints::install_prepared_replay;
+pub(crate) use checkpoints::{install_prepared_checkpoints_only, install_prepared_replay};
 mod error;
 mod owner;
 mod request;

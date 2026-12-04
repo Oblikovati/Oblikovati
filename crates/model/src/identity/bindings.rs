@@ -162,6 +162,30 @@ impl<Entity> ExactReferenceBindings<Entity> {
             entries,
         })
     }
+    /// Capture the shared validated entry table in O(1) while the source generation is current.
+    pub fn capture_shared(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<Arc<BTreeMap<Vec<u8>, Entity>>, String> {
+        self.require_owner(history, document)?;
+        let entries = Arc::clone(&self.entries);
+        self.require_owner(history, document)?;
+        Ok(entries)
+    }
+    /// Restore a previously validated shared entry table into a live scope in O(1).
+    pub fn restore_shared(
+        document: DocumentGuid,
+        scope: EvaluationScope,
+        entries: Arc<BTreeMap<Vec<u8>, Entity>>,
+    ) -> Result<Self, String> {
+        require_live_scope(&scope)?;
+        Ok(Self {
+            document,
+            scope,
+            entries,
+        })
+    }
     /// Rebind exact references to a newer generation of the same owning history without copying entries (#4210).
     pub fn rebind_scope(
         &self,

@@ -15,6 +15,18 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
         &self,
         candidate: &DocumentSnapshot,
         backend: &mut B,
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<Self, String> {
+        self.replay_with_checkpoints_rebound(candidate, backend, |body| Ok(body.clone()), cancelled)
+    }
+    /// Replay a changed tail after rebinding only the starting boundary's bodies.
+    pub fn replay_with_checkpoints_rebound<
+        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
+    >(
+        &self,
+        candidate: &DocumentSnapshot,
+        backend: &mut B,
+        mut rebind: impl FnMut(&Body) -> Result<Body, String>,
         mut cancelled: impl FnMut() -> bool,
     ) -> Result<Self, String> {
         let change = self
@@ -51,7 +63,7 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
         .map_err(|error| error.to_string())?;
         let source = Arc::new(candidate.clone());
         let mut states = self.states[..=change.start].to_vec();
-        let mut result = prefix.clone();
+        let mut result = prefix.try_map_bodies(|_, body| rebind(body))?;
         let mut candidate = Cow::Borrowed(candidate);
         result
             .replay_observed(
@@ -60,7 +72,7 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
                 &mut controller,
                 None,
                 &mut cancelled,
-                &mut |state, health| states.push(copy_state(state, health, &source)),
+                &mut |state, health| states.push(Arc::new(copy_state(state, health, &source))),
             )
             .map_err(|error| error.to_string())?;
         result.refresh_sketch_references(&candidate, backend);
@@ -71,11 +83,8 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
                 result.health.len()
             ));
         }
-        for state in &mut states {
-            state.source = Some(Arc::clone(&source));
-        }
         result.source = Some(source);
-        *states.last_mut().expect("prefix boundary exists") = result;
+        *states.last_mut().expect("prefix boundary exists") = Arc::new(result);
         Ok(Self { states })
     }
 }

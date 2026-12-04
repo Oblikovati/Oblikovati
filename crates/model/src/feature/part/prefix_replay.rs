@@ -141,7 +141,7 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             },
         )
     }
-    fn replay_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn replay_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &'a self,
         candidate: &DocumentSnapshot,
         backend: &mut B,
