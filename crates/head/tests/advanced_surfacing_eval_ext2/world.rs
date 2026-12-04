@@ -312,17 +312,7 @@ impl Default for EvalExt2World {
 }
 
 pub(super) fn resolve_bdd_root() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let path = PathBuf::from(root);
-        assert!(
-            path.is_dir(),
-            "OBK_BDD_ROOT does not exist: {}",
-            path.display()
-        );
-        return Some(path);
-    }
-    let fallback = PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios");
-    fallback.is_dir().then_some(fallback)
+    crate::advanced_surfacing_bdd_root::resolve_bdd_root()
 }
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]

@@ -247,6 +247,16 @@ impl GuiSurfacingToolKind {
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }
+
+    /// Floating option-window title exposed by the surfacing tool dialog.
+    pub fn option_window_title(self) -> &'static str {
+        tool_dialog::window_title(self)
+    }
+
+    /// Interactive command prompt exposed by the surfacing tool dialog and status bar.
+    pub fn command_prompt(self) -> &'static str {
+        tool_dialog::command_prompt(self)
+    }
 }
 
 #[path = "surfacing_control_panel.rs"]

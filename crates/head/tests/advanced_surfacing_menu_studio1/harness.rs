@@ -49,27 +49,8 @@ pub(super) fn new_part_owner() -> (MenuStudioOwner, MemoryDocumentFiles) {
     (owner, files)
 }
 
-pub(super) fn bdd_root() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let p = PathBuf::from(root);
-        assert!(p.is_dir(), "OBK_BDD_ROOT does not exist: {}", p.display());
-        return Some(p);
-    }
-    let fallback = PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios");
-    fallback.is_dir().then_some(fallback)
-}
-
 pub(super) fn resolve_feature_path(rel_feature: &str) -> Option<PathBuf> {
-    let root = bdd_root()?;
-    let path = root.join(rel_feature);
-    if std::env::var_os("OBK_BDD_ROOT").is_some() {
-        assert!(
-            path.is_file(),
-            "OBK_BDD_ROOT is set, but {} does not exist",
-            path.display()
-        );
-    }
-    path.is_file().then_some(path)
+    crate::advanced_surfacing_bdd_root::resolve_bdd_feature(rel_feature)
 }
 
 /// Construct a smooth bicubic NURBS patch over `[0..10] x [0..10]` cm with crown offset.

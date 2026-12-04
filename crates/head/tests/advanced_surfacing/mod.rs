@@ -148,22 +148,9 @@ fn given_document_unit_mm(world: &mut AdvancedSurfacingWorld) {
 }
 
 fn resolve_integration_feature() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let candidate = PathBuf::from(root).join("features/advanced-surfacing/integration.feature");
-        assert!(
-            candidate.is_file(),
-            "OBK_BDD_ROOT is set, but {} does not exist",
-            candidate.display()
-        );
-        return Some(candidate);
-    }
-    let fallback = PathBuf::from(
-        "/mnt/vininas-projects/MCAD-Scenarios/features/advanced-surfacing/integration.feature",
-    );
-    if fallback.is_file() {
-        return Some(fallback);
-    }
-    None
+    crate::advanced_surfacing_bdd_root::resolve_bdd_feature(
+        "features/advanced-surfacing/integration.feature",
+    )
 }
 
 #[test]
