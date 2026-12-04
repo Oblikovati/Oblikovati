@@ -55,16 +55,22 @@ fn when_double_click_tool_icon(world: &mut NavPickWorld, tool_name: String) {
     world.active_tool = Some(tool_name.clone());
     world.prompt_line = prompt.to_string();
     if tool_name == "New Camera" {
+        let cam_state = world.owner.studio_camera().camera;
         let cam = CameraBookmark::with_projection(
             "Camera#2",
-            world.camera.eye,
-            world.camera.target,
-            world.camera.up,
-            world.camera.fov.to_degrees(),
-            world.camera.projection,
+            cam_state.eye,
+            cam_state.target,
+            cam_state.up,
+            cam_state.fov.to_degrees(),
+            cam_state.projection,
         )
         .expect("valid camera bookmark");
-        world.bookmarks.save(cam.clone()).expect("save camera");
+        world
+            .owner
+            .studio_shell_mut()
+            .bookmarks
+            .save(cam.clone())
+            .expect("save camera");
         world.created_cameras.push(cam);
     }
 }
@@ -138,8 +144,9 @@ fn then_prompt_says(world: &mut NavPickWorld, expected_phrase: String) {
         }
         "nothing to frame and the camera is unchanged" => {
             assert!(prompt_lower.contains("nothing to frame"));
-            assert_eq!(world.camera.eye, world.view.original_eye);
-            assert_eq!(world.camera.target, world.view.original_target);
+            let cam = world.owner.studio_camera().camera;
+            assert_eq!(cam.eye, world.original_camera.eye);
+            assert_eq!(cam.target, world.original_camera.target);
         }
         "orthographic only" => {
             assert!(prompt_lower.contains("orthographic"));

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Object Editor, Patch Precision, and Query Edit BDD steps
+//! wired through `DesktopOwner` and `oblikovati_model::surfacing::eval_tools`
 //! (M49 Wave 11-B; #4255, #4259, #4261).
 
-use super::world::{EvalExt2World, SkinHistoryRecord, SurfaceGeoReport};
+use super::world::EvalExt2World;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_head::HeadWork;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
+use oblikovati_model::surfacing::eval_tools::{SkinHistoryRecord, inspect_surface_geometry};
 use oblikovati_model::surfacing::keypoint_curves::keypoint_line;
 use oblikovati_model::surfacing::primary_surfaces::{
     NurbsSurfacePatch, SkinOptions, skin_surface_with_options,
@@ -91,7 +95,6 @@ fn when_drag_curve_handle(world: &mut EvalExt2World) {
 #[when(regex = r#"^I drag an interior handle (\d+(?:\.\d+)?) mm$"#)]
 fn when_drag_interior_handle(world: &mut EvalExt2World, dz: f64) {
     let patch = world.patches.first_mut().expect("patch to edit");
-    // Only interior CV [2][2] moves; boundary rows 0, 1, 3, 4 stay locked for Position & Tangent
     patch.cv_grid[2][2][2] += dz;
 }
 
@@ -135,36 +138,54 @@ fn given_surface_one_isoparm(world: &mut EvalExt2World) {
     let patch = build_editable_bicubic_patch();
     world.patch_before_edit = Some(patch.clone());
     world.patches = vec![patch];
-    world.isoparms_per_span = 1;
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(1))
+        .expect("set 1 isoparm per span");
 }
 
 #[given(regex = r#"^a surface with patch precision (\d+)$"#)]
-fn given_surface_patch_precision(world: &mut EvalExt2World, n: usize) {
+fn given_surface_patch_precision(world: &mut EvalExt2World, n: u8) {
     let patch = build_editable_bicubic_patch();
     world.patch_before_edit = Some(patch.clone());
     world.patches = vec![patch];
-    world.isoparms_per_span = n;
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(n))
+        .expect("set initial patch precision");
 }
 
 #[when(regex = r#"^I increase its patch precision to (\d+)$"#)]
-fn when_increase_patch_precision(world: &mut EvalExt2World, n: usize) {
-    world.isoparms_per_span = n;
+fn when_increase_patch_precision(world: &mut EvalExt2World, n: u8) {
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(n))
+        .expect("increase patch precision via DesktopOwner");
 }
 
 #[when(regex = r#"^I enter REL (\d+)$"#)]
-fn when_enter_rel_precision(world: &mut EvalExt2World, delta: usize) {
-    world.isoparms_per_span += delta;
+fn when_enter_rel_precision(world: &mut EvalExt2World, delta: u8) {
+    let (_, current) = world.owner.surfacing_isoparm_settings();
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(
+            current.saturating_add(delta),
+        ))
+        .expect("increment patch precision via DesktopOwner");
 }
 
 #[then("four isoparms are drawn per span and the surface geometry is unchanged")]
 fn then_four_isoparms_unchanged(world: &mut EvalExt2World) {
-    assert_eq!(world.isoparms_per_span, 4);
+    let (show_isoparms, spans) = world.owner.surfacing_isoparm_settings();
+    assert!(show_isoparms);
+    assert_eq!(spans, 4);
     assert_eq!(world.patches[0], *world.patch_before_edit.as_ref().unwrap());
 }
 
 #[then(regex = r#"^the surface shows (\d+) isoparms per span$"#)]
-fn then_surface_shows_n_isoparms(world: &mut EvalExt2World, expected: usize) {
-    assert_eq!(world.isoparms_per_span, expected);
+fn then_surface_shows_n_isoparms(world: &mut EvalExt2World, expected: u8) {
+    let (_, spans) = world.owner.surfacing_isoparm_settings();
+    assert_eq!(spans, expected);
 }
 
 // --- Query Edit ---
@@ -196,15 +217,7 @@ fn when_query_edit(world: &mut EvalExt2World) {
 
 #[when("I query it with the alternate pick")]
 fn when_query_alternate_pick(world: &mut EvalExt2World) {
-    let p = &world.patches[0];
-    world.geo_report = Some(SurfaceGeoReport {
-        u_degree: p.u_degree,
-        v_degree: p.v_degree,
-        u_spans: p.poles_u().saturating_sub(p.u_degree),
-        v_spans: p.poles_v().saturating_sub(p.v_degree),
-        poles_u: p.poles_u(),
-        poles_v: p.poles_v(),
-    });
+    world.geo_report = Some(inspect_surface_geometry(&world.patches[0]));
 }
 
 #[when("I left-click it with Query Edit")]

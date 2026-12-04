@@ -4,6 +4,8 @@
 
 pub mod camera;
 pub mod layers;
+pub mod scene_pick;
+pub mod viewport_nav;
 pub mod visualization;
 
 #[cfg(test)]
@@ -14,6 +16,14 @@ pub use camera::{
 };
 pub use layers::{
     DEFAULT_LAYER_ID, DEFAULT_LAYER_NAME, DisplayLayer, DisplayLayerManager, LayerPickState,
+};
+pub use scene_pick::{
+    SurfacingObjectKind, SurfacingPickEngine, SurfacingSceneObject, grow_cv_selection,
+    pick_curve_chain, shrink_cv_selection,
+};
+pub use viewport_nav::{
+    GridPreset, MIN_DOLLY_DISTANCE_MM, MIN_NEAR_CLIP_MM, StudioCameraController,
+    ViewportDisplaySettings, rotate_around_axis,
 };
 pub use visualization::{
     EnvironmentLightRig, MaterialProperties, StudioMaterialPreset, StudioShellState,

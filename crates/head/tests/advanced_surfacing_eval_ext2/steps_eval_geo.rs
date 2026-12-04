@@ -1,80 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation geometry BDD steps: Horizon Lines, Mass Properties, Min/Max Curvature,
-//! and Pedestrian Protection (M49 Wave 11-B; #4255, #4256, #4261).
+//! and Pedestrian Protection wired through `oblikovati_model::surfacing::eval_tools`
+//! (M49 Wave 11-B; #4255, #4256, #4261).
 
-use super::world::{CurvatureExtremumMarker, EvalExt2World, MassPropertiesReport};
+use super::world::EvalExt2World;
 use cucumber::{given, then, when};
-use oblikovati_model::surfacing::diagnostics::sample_surface_curvature_grid;
+use oblikovati_model::surfacing::eval_tools::{
+    compute_mesh_mass_properties, evaluate_min_max_curvature, evaluate_wad_impact_curve,
+    extract_horizon_cos,
+};
 use oblikovati_model::surfacing::mesh::TriangleMesh;
 use oblikovati_model::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_sphere};
-use oblikovati_model::surfacing::trim_extend::CurveOnSurface2D;
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm3(a: [f64; 3]) -> f64 {
-    dot3(a, a).sqrt()
-}
-
-/// Extract zero-crossing silhouette (`N · view_dir = 0`) curve-on-surface polylines.
-fn extract_horizon_cos(patch: &NurbsSurfacePatch, view_dir: [f64; 3]) -> Vec<CurveOnSurface2D> {
-    let vlen = norm3(view_dir).max(1e-12);
-    let v = [view_dir[0] / vlen, view_dir[1] / vlen, view_dir[2] / vlen];
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
-    let nu = 24usize;
-    let nv = 24usize;
-    let mut uv_pts = Vec::new();
-    for iu in 0..=nu {
-        let u = u0 + (iu as f64 / nu as f64) * (u1 - u0);
-        for iv in 0..nv {
-            let va = v0 + (iv as f64 / nv as f64) * (v1 - v0);
-            let vb = v0 + ((iv + 1) as f64 / nv as f64) * (v1 - v0);
-            let Some(na) = patch.normal(u, va) else {
-                continue;
-            };
-            let Some(nb) = patch.normal(u, vb) else {
-                continue;
-            };
-            let fa = dot3(na, v);
-            let fb = dot3(nb, v);
-            if (fa <= 0.0 && fb >= 0.0) || (fa >= 0.0 && fb <= 0.0) {
-                let denom = fb - fa;
-                let t = if denom.abs() > 1e-12 {
-                    (-fa / denom).clamp(0.0, 1.0)
-                } else {
-                    0.5
-                };
-                uv_pts.push([u, va + t * (vb - va)]);
-            }
-        }
-    }
-    if uv_pts.len() < 2 {
-        return Vec::new();
-    }
-    let n = uv_pts.len();
-    let mut knots = vec![0.0, 0.0];
-    for i in 1..(n - 1) {
-        knots.push(i as f64 / (n - 1) as f64);
-    }
-    knots.push(1.0);
-    knots.push(1.0);
-    vec![CurveOnSurface2D {
-        degree: 1,
-        control_points: uv_pts,
-        knots,
-        max_3d_residual: 0.0,
-    }]
-}
 
 /// Build an axis-aligned box `TriangleMesh` of dimensions `lx x ly x lz` (optionally open).
 pub(super) fn build_box_mesh(lx: f64, ly: f64, lz: f64, omit_top_face: bool) -> TriangleMesh {
@@ -105,56 +41,6 @@ pub(super) fn build_box_mesh(lx: f64, ly: f64, lz: f64, omit_top_face: bool) -> 
         triangles.push([4, 6, 7]); // top (+Z)
     }
     TriangleMesh::new(vertices, triangles).expect("valid box triangle mesh")
-}
-
-fn is_mesh_closed(mesh: &TriangleMesh) -> bool {
-    use std::collections::HashMap;
-    let mut edge_counts: HashMap<(usize, usize), usize> = HashMap::new();
-    for &[a, b, c] in &mesh.triangles {
-        for (u, v) in [(a, b), (b, c), (c, a)] {
-            let key = if u < v { (u, v) } else { (v, u) };
-            *edge_counts.entry(key).or_insert(0) += 1;
-        }
-    }
-    !edge_counts.is_empty() && edge_counts.values().all(|&count| count == 2)
-}
-
-fn compute_mass_properties(mesh: &TriangleMesh) -> MassPropertiesReport {
-    let area = mesh.surface_area();
-    if !is_mesh_closed(mesh) {
-        return MassPropertiesReport {
-            surface_area_mm2: area,
-            volume_mm3: None,
-            volume_label: "open".to_string(),
-            centroid: [0.0; 3],
-        };
-    }
-    let mut vol6 = 0.0_f64;
-    let mut cx = 0.0_f64;
-    let mut cy = 0.0_f64;
-    let mut cz = 0.0_f64;
-    for &[ia, ib, ic] in &mesh.triangles {
-        let a = mesh.vertices[ia];
-        let b = mesh.vertices[ib];
-        let c = mesh.vertices[ic];
-        let v6 = dot3(a, cross3(b, c));
-        vol6 += v6;
-        cx += v6 * (a[0] + b[0] + c[0]);
-        cy += v6 * (a[1] + b[1] + c[1]);
-        cz += v6 * (a[2] + b[2] + c[2]);
-    }
-    let volume = (vol6 / 6.0).abs();
-    let centroid = if vol6.abs() > 1e-12 {
-        [cx / (4.0 * vol6), cy / (4.0 * vol6), cz / (4.0 * vol6)]
-    } else {
-        [0.0; 3]
-    };
-    MassPropertiesReport {
-        surface_area_mm2: area,
-        volume_mm3: Some(volume),
-        volume_label: format!("{volume:.2}"),
-        centroid,
-    }
 }
 
 // --- Horizon Lines ---
@@ -233,7 +119,7 @@ fn given_open_box(world: &mut EvalExt2World) {
 #[when(regex = r#"^I (?:evaluate|compute) mass properties$"#)]
 fn when_compute_mass_properties(world: &mut EvalExt2World) {
     let mesh = world.mesh.as_ref().expect("mesh for mass properties");
-    world.mass_report = Some(compute_mass_properties(mesh));
+    world.mass_report = Some(compute_mesh_mass_properties(mesh));
 }
 
 #[then(
@@ -299,44 +185,7 @@ fn given_sphere_r10(world: &mut EvalExt2World) {
 #[when(regex = r#"^I (?:evaluate min/max curvature|run Min/Max Curvature)$"#)]
 fn when_eval_min_max_curvature(world: &mut EvalExt2World) {
     let patch = world.patches.first().expect("patch for curvature");
-    let grid = sample_surface_curvature_grid(patch, 15, 15);
-    let mut min_k = f64::INFINITY;
-    let mut max_k = f64::NEG_INFINITY;
-    let mut min_pt = [0.0; 3];
-    let mut max_pt = [0.0; 3];
-    for row in grid.iter().skip(1).take(13) {
-        for cell in row.iter().skip(1).take(13).flatten() {
-            let k = cell.mean.abs();
-            if k < min_k {
-                min_k = k;
-                min_pt = cell.point;
-            }
-            if k > max_k {
-                max_k = k;
-                max_pt = cell.point;
-            }
-        }
-    }
-    if (max_k - min_k).abs() < 1e-3 {
-        world.curvature_markers = vec![CurvatureExtremumMarker {
-            label: "constant".to_string(),
-            position: max_pt,
-            kappa: max_k,
-        }];
-    } else {
-        world.curvature_markers = vec![
-            CurvatureExtremumMarker {
-                label: "min".to_string(),
-                position: min_pt,
-                kappa: min_k,
-            },
-            CurvatureExtremumMarker {
-                label: "max".to_string(),
-                position: max_pt,
-                kappa: max_k,
-            },
-        ];
-    }
+    world.curvature_markers = evaluate_min_max_curvature(patch, 15, 15);
 }
 
 #[then(
@@ -375,7 +224,6 @@ fn then_constant_curvature_locator(world: &mut EvalExt2World) {
 // --- Pedestrian Protection ---
 
 fn build_hood_surface() -> NurbsSurfacePatch {
-    // Hood extending from x=0 (bumper, z=700) to x=1500 (cowl, z=1050), y in [-600, 600]
     let grid = vec![
         vec![[0.0, -600.0, 700.0], [0.0, 600.0, 700.0]],
         vec![[750.0, -600.0, 920.0], [750.0, 600.0, 920.0]],
@@ -392,38 +240,6 @@ fn build_hood_surface() -> NurbsSurfacePatch {
     .expect("valid hood NURBS patch")
 }
 
-fn eval_wad_curve(patch: &NurbsSurfacePatch, ground_z: f64, target_wad: f64) -> Vec<[f64; 3]> {
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
-    let mut curve = Vec::new();
-    for iv in 0..=10 {
-        let v = v0 + (iv as f64 / 10.0) * (v1 - v0);
-        let p_front = patch.eval(u0, v);
-        let mut wad = (p_front[2] - ground_z).max(0.0);
-        let mut prev = p_front;
-        let mut hit = p_front;
-        for iu in 1..=50 {
-            let u = u0 + (iu as f64 / 50.0) * (u1 - u0);
-            let p = patch.eval(u, v);
-            let step = norm3([p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]]);
-            if wad + step >= target_wad {
-                let frac = ((target_wad - wad) / step.max(1e-9)).clamp(0.0, 1.0);
-                hit = [
-                    prev[0] + frac * (p[0] - prev[0]),
-                    prev[1] + frac * (p[1] - prev[1]),
-                    prev[2] + frac * (p[2] - prev[2]),
-                ];
-                break;
-            }
-            wad += step;
-            prev = p;
-            hit = p;
-        }
-        curve.push(hit);
-    }
-    curve
-}
-
 #[given(regex = r#"^a hood surface (?:with a ground reference|set with ground at 0)$"#)]
 fn given_hood_surface(world: &mut EvalExt2World) {
     world.patches = vec![build_hood_surface()];
@@ -435,9 +251,9 @@ fn given_hood_surface(world: &mut EvalExt2World) {
 fn when_eval_standard_wad(world: &mut EvalExt2World) {
     let patch = &world.patches[0];
     world.wad_impact_curves = vec![
-        eval_wad_curve(patch, world.ground_z, 1000.0),
-        eval_wad_curve(patch, world.ground_z, 1500.0),
-        eval_wad_curve(patch, world.ground_z, 2100.0),
+        evaluate_wad_impact_curve(patch, world.ground_z, 1000.0),
+        evaluate_wad_impact_curve(patch, world.ground_z, 1500.0),
+        evaluate_wad_impact_curve(patch, world.ground_z, 2100.0),
     ];
 }
 
@@ -445,8 +261,8 @@ fn when_eval_standard_wad(world: &mut EvalExt2World) {
 fn when_eval_two_pedestrian_heights(world: &mut EvalExt2World, h1: f64, h2: f64) {
     let patch = &world.patches[0];
     world.wad_impact_curves = vec![
-        eval_wad_curve(patch, world.ground_z, h1),
-        eval_wad_curve(patch, world.ground_z, h2),
+        evaluate_wad_impact_curve(patch, world.ground_z, h1),
+        evaluate_wad_impact_curve(patch, world.ground_z, h2),
     ];
 }
 
