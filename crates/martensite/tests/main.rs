@@ -46,6 +46,7 @@ mod sketch_driven_pattern_replay;
 mod sketch_prism;
 mod sketch_projection;
 mod surfacing_align_rebuild;
+mod surfacing_curve_tools;
 mod surfacing_curves;
 mod surfacing_cv_transforms_symmetry;
 mod surfacing_fillets_blends;

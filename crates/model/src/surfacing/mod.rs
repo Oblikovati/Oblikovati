@@ -5,6 +5,7 @@
 pub mod align_rebuild;
 pub mod blend_curve;
 pub mod construction;
+pub mod curve_tools;
 pub mod curves;
 mod curves_math;
 pub mod cv_edit;
