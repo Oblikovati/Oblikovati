@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire argument structs for first-class M49 `Surfacing` automation & Lua `features.add` calls.
 
+use super::wire_refs::{WireCurveRef, WireSurfaceRef};
 use oblikovati_model::{
     feature::{
         non_parametric_base::BrepBodyModel,
-        surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool, SurfacingGeometryRef},
+        surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool},
     },
     surfacing::{
         ContinuityOrder, NurbsCurve3D,
@@ -93,7 +94,9 @@ pub(super) struct WireSkinArgs {
     #[serde(default)]
     pub sections: Vec<NurbsCurve3D>,
     #[serde(default)]
-    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    pub sketch_curve_refs: Vec<WireCurveRef>,
+    #[serde(default)]
+    pub curve_refs: Vec<WireCurveRef>,
     #[serde(default)]
     pub crown: Option<f64>,
     #[serde(default)]
@@ -118,7 +121,9 @@ pub(super) struct WireRailArgs {
     #[serde(default)]
     pub rail_2: Option<NurbsCurve3D>,
     #[serde(default)]
-    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    pub sketch_curve_refs: Vec<WireCurveRef>,
+    #[serde(default)]
+    pub curve_refs: Vec<WireCurveRef>,
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -135,7 +140,9 @@ pub(super) struct WireSquareArgs {
     #[serde(default)]
     pub d1: Option<NurbsCurve3D>,
     #[serde(default)]
-    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    pub sketch_curve_refs: Vec<WireCurveRef>,
+    #[serde(default)]
+    pub curve_refs: Vec<WireCurveRef>,
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -146,7 +153,9 @@ pub(super) struct WireSurfaceRevolveArgs {
     #[serde(default)]
     pub profile: Option<NurbsCurve3D>,
     #[serde(default)]
-    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    pub sketch_curve_refs: Vec<WireCurveRef>,
+    #[serde(default)]
+    pub curve_refs: Vec<WireCurveRef>,
     pub axis_origin: [f64; 3],
     pub axis_dir: [f64; 3],
     pub angle_rad: f64,
@@ -208,7 +217,9 @@ pub(super) struct WireSetPlanarArgs {
     #[serde(default)]
     pub boundary: Option<NurbsCurve3D>,
     #[serde(default)]
-    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    pub sketch_curve_refs: Vec<WireCurveRef>,
+    #[serde(default)]
+    pub curve_refs: Vec<WireCurveRef>,
     #[serde(default = "default_planarity_tol")]
     pub planarity_tol: f64,
     #[serde(default)]
@@ -221,9 +232,9 @@ pub(super) struct WireSurfaceOffsetArgs {
     #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     pub distance: f64,
     #[serde(default)]
     pub name: Option<String>,
@@ -251,9 +262,9 @@ pub(super) struct WireSurfaceFilletArgs {
     #[serde(default)]
     pub spec: Option<SurfaceFilletSpec>,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
     pub mode: Option<SurfaceFilletMode>,
     #[serde(default)]
@@ -265,9 +276,9 @@ pub(super) struct WireSurfaceFilletArgs {
     #[serde(default)]
     pub trim_type: Option<FilletTrimType>,
     #[serde(default)]
-    pub flip_normal_a: bool,
+    pub flip_normal_a: Option<bool>,
     #[serde(default)]
-    pub flip_normal_b: bool,
+    pub flip_normal_b: Option<bool>,
     #[serde(default)]
     pub u_samples: Option<usize>,
     #[serde(default)]
@@ -280,11 +291,13 @@ pub(super) struct WireTrimSurfaceArgs {
     #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    pub sketch_curve_refs: Vec<WireCurveRef>,
+    #[serde(default)]
+    pub curve_refs: Vec<WireCurveRef>,
     #[serde(default)]
     pub tool: Option<SurfaceTrimTool>,
     pub keep: TrimKeepRegion,
@@ -308,9 +321,9 @@ pub(super) struct WireExtendSurfaceArgs {
     #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     #[serde(default = "default_extend_edge")]
     pub edge: SurfaceBoundaryEdge,
     #[serde(default)]
@@ -335,9 +348,9 @@ pub(super) struct WireAlignSurfaceArgs {
     pub slave_surface: Option<NurbsSurfacePatch>,
     pub slave_edge: SurfaceBoundaryEdge,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     pub continuity: ContinuityOrder,
     #[serde(default)]
     pub gap: Option<f64>,
@@ -351,9 +364,9 @@ pub(super) struct WireRebuildSurfaceArgs {
     #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     pub u_degree: usize,
     pub v_degree: usize,
     pub u_spans: usize,
@@ -368,9 +381,9 @@ pub(super) struct WireFairSurfaceArgs {
     #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
     #[serde(default)]
-    pub body_refs: Vec<SurfacingGeometryRef>,
+    pub body_refs: Vec<WireSurfaceRef>,
     #[serde(default)]
-    pub face_refs: Vec<SurfacingGeometryRef>,
+    pub face_refs: Vec<WireSurfaceRef>,
     #[serde(default = "default_smoothing_factor")]
     pub smoothing_factor: f64,
     #[serde(default = "default_fair_iterations")]

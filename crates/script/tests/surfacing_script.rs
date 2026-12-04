@@ -71,6 +71,44 @@ local r4 = oblikovati.features.add({
     },
 })
 assert(r4.status == "ok")
+local r5 = oblikovati.features.add({
+    kind = "curve3d",
+    args = {
+        mode = "cv",
+        degree = 3,
+        controlPoints = {{0,0,0}, {2,0,1}, {4,0,1}, {6,0,0}},
+        name = "LuaCV",
+    },
+})
+assert(r5.status == "ok")
+local r6 = oblikovati.features.add({
+    kind = "editPointCurve",
+    args = {
+        degree = 3,
+        points = {{0,4,0}, {2,4,1.5}, {4,4,1.2}, {6,4,0}},
+        name = "LuaEP",
+    },
+})
+assert(r6.status == "ok")
+local r7 = oblikovati.features.add({
+    kind = "sectionCurve",
+    args = {
+        bodyRefs = {"GuideSkin"},
+        planeOrigin = {0, 2, 0},
+        planeNormal = {0, 1, 0},
+        name = "LuaSec",
+    },
+})
+assert(r7.status == "ok")
+local r8 = oblikovati.features.add({
+    kind = "surfaceFillet",
+    args = {
+        bodyRefs = {"Roof", "Side"},
+        radius = 0.75,
+        name = "LuaFillet",
+    },
+})
+assert(r8.status == "ok")
 "#;
     let host = RecordingFeatureHost::default();
     let mut output = Vec::new();
@@ -85,6 +123,15 @@ assert(r4.status == "ok")
     execution.wait(&host, &mut output).expect("run lua script");
     assert_eq!(
         &*host.added_kinds.borrow(),
-        &["surfacePrimitive", "skin", "subdSurface", "extendSurface"]
+        &[
+            "surfacePrimitive",
+            "skin",
+            "subdSurface",
+            "extendSurface",
+            "curve3d",
+            "editPointCurve",
+            "sectionCurve",
+            "surfaceFillet",
+        ]
     );
 }

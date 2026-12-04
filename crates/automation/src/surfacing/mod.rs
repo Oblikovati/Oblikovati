@@ -3,8 +3,10 @@
 //! (#4251, #4252, #4253, #4254, #4257, #4261).
 
 mod parse;
+mod parse_curve3d;
 mod parse_refs;
 mod wire;
+mod wire_refs;
 
 use oblikovati_api::{Error, wire::AddFeatureArgs};
 use oblikovati_model::{
@@ -30,6 +32,10 @@ pub const KIND_ALIGN_SURFACE: &str = "alignSurface";
 pub const KIND_REBUILD_SURFACE: &str = "rebuildSurface";
 pub const KIND_FAIR_SURFACE: &str = "fairSurface";
 pub const KIND_SUBD_SURFACE: &str = "subdSurface";
+pub const KIND_CURVE_3D: &str = "curve3d";
+pub const KIND_CV_CURVE: &str = "cvCurve";
+pub const KIND_EDIT_POINT_CURVE: &str = "editPointCurve";
+pub const KIND_SECTION_CURVE: &str = "sectionCurve";
 
 /// All first-class M49 surfacing `features.add` kinds routed to [`apply`].
 pub const ALL_SURFACING_KINDS: &[&str] = &[
@@ -50,6 +56,10 @@ pub const ALL_SURFACING_KINDS: &[&str] = &[
     KIND_REBUILD_SURFACE,
     KIND_FAIR_SURFACE,
     KIND_SUBD_SURFACE,
+    KIND_CURVE_3D,
+    KIND_CV_CURVE,
+    KIND_EDIT_POINT_CURVE,
+    KIND_SECTION_CURVE,
 ];
 
 /// Return `true` when `kind` is a first-class M49 surfacing feature kind.

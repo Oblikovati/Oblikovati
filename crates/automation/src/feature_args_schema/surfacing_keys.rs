@@ -5,6 +5,7 @@
 pub(super) const SURFACING_SKIN_KEYS: &[&str] = &[
     "sections",
     "sketchCurveRefs",
+    "curveRefs",
     "crown",
     "crownMode",
     "topology",
@@ -12,13 +13,27 @@ pub(super) const SURFACING_SKIN_KEYS: &[&str] = &[
     "minSpanLength",
     "name",
 ];
-pub(super) const SURFACING_RAIL_KEYS: &[&str] =
-    &["profile", "rail1", "rail2", "sketchCurveRefs", "name"];
-pub(super) const SURFACING_SQUARE_KEYS: &[&str] =
-    &["c0", "c1", "d0", "d1", "sketchCurveRefs", "name"];
+pub(super) const SURFACING_RAIL_KEYS: &[&str] = &[
+    "profile",
+    "rail1",
+    "rail2",
+    "sketchCurveRefs",
+    "curveRefs",
+    "name",
+];
+pub(super) const SURFACING_SQUARE_KEYS: &[&str] = &[
+    "c0",
+    "c1",
+    "d0",
+    "d1",
+    "sketchCurveRefs",
+    "curveRefs",
+    "name",
+];
 pub(super) const SURFACING_REVOLVE_KEYS: &[&str] = &[
     "profile",
     "sketchCurveRefs",
+    "curveRefs",
     "axisOrigin",
     "axisDir",
     "angleRad",
@@ -48,8 +63,13 @@ pub(super) const SURFACING_PRIMITIVE_KEYS: &[&str] = &[
     "caps",
     "name",
 ];
-pub(super) const SURFACING_SET_PLANAR_KEYS: &[&str] =
-    &["boundary", "sketchCurveRefs", "planarityTol", "name"];
+pub(super) const SURFACING_SET_PLANAR_KEYS: &[&str] = &[
+    "boundary",
+    "sketchCurveRefs",
+    "curveRefs",
+    "planarityTol",
+    "name",
+];
 pub(super) const SURFACING_OFFSET_KEYS: &[&str] =
     &["baseSurface", "bodyRefs", "faceRefs", "distance", "name"];
 pub(super) const SURFACING_BLEND_KEYS: &[&str] = &["spec", "name"];
@@ -73,6 +93,7 @@ pub(super) const SURFACING_TRIM_KEYS: &[&str] = &[
     "bodyRefs",
     "faceRefs",
     "sketchCurveRefs",
+    "curveRefs",
     "tool",
     "keep",
     "name",
@@ -127,5 +148,24 @@ pub(super) const SURFACING_SUBD_KEYS: &[&str] = &[
     "subdivLevels",
     "edgeCreases",
     "vertexCreases",
+    "name",
+];
+pub(super) const SURFACING_CURVE3D_KEYS: &[&str] = &[
+    "mode",
+    "curve",
+    "controlPoints",
+    "cvs",
+    "points",
+    "editPoints",
+    "degree",
+    "weights",
+    "knots",
+    "baseSurface",
+    "bodyRefs",
+    "faceRefs",
+    "planeOrigin",
+    "planeNormal",
+    "workPlaneRef",
+    "samples",
     "name",
 ];

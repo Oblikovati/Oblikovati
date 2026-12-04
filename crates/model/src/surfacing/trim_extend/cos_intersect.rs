@@ -4,6 +4,7 @@
 
 use super::TrimExtendError;
 use super::cos::{CurveOnSurface2D, RESIDUAL_LIMIT, fit_uv_bspline, hypot2};
+use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::vec3;
 
@@ -71,6 +72,40 @@ pub fn surface_plane_intersection_cos(
         )));
     }
     Ok(cos)
+}
+
+/// Intersect `patch` with the plane `(plane_origin, plane_normal)` and lift the resulting
+/// curve-on-surface into a 3D interpolated `NurbsCurve3D` of `degree` (clamped to valid bounds).
+pub fn surface_plane_section_curve(
+    patch: &NurbsSurfacePatch,
+    plane_origin: [f64; 3],
+    plane_normal: [f64; 3],
+    degree: usize,
+    samples: usize,
+) -> Result<NurbsCurve3D, TrimExtendError> {
+    let cos = surface_plane_intersection_cos(patch, plane_origin, plane_normal)?;
+    let (t0, t1) = cos.domain();
+    let count = samples.max(4);
+    let mut pts: Vec<[f64; 3]> = Vec::with_capacity(count);
+    for i in 0..count {
+        let t = t0 + (i as f64 / (count - 1) as f64) * (t1 - t0);
+        let [u, v] = cos.eval(t);
+        let p = patch.eval(u, v);
+        if pts
+            .last()
+            .is_none_or(|prev| vec3::dist(p, *prev) > 1e-8)
+        {
+            pts.push(p);
+        }
+    }
+    if pts.len() < 2 {
+        return Err(TrimExtendError::NoIntersection(
+            "plane section curve collapsed to a single 3D point".into(),
+        ));
+    }
+    let eff_degree = degree.clamp(1, (pts.len() - 1).min(7));
+    NurbsCurve3D::interpolate_edit_points(eff_degree, &pts)
+        .map_err(TrimExtendError::GeometryError)
 }
 
 fn signed_plane_dist(p: [f64; 3], origin: [f64; 3], normal_unit: [f64; 3]) -> f64 {

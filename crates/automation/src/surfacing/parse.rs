@@ -2,8 +2,10 @@
 //! JSON argument parsing into `SurfacingOperation` variants (with optional document geometry
 //! reference resolution for Section 1 / S14) for automation & Lua scripting.
 
+use super::parse_curve3d::parse_curve3d;
 use super::parse_refs::*;
 use super::wire::*;
+use super::wire_refs::{into_curve_refs, into_surface_refs};
 use super::*;
 use oblikovati_api::Error;
 use oblikovati_model::{
@@ -26,16 +28,17 @@ pub(super) fn parse_operation(
         KIND_SQUARE => parse_square(snapshot, decode(KIND_SQUARE, raw)?),
         KIND_SURFACE_REVOLVE => {
             let args: WireSurfaceRevolveArgs = decode(KIND_SURFACE_REVOLVE, raw)?;
+            let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
             let profile = match args.profile {
                 Some(p) => p,
                 None => {
-                    let r = args.sketch_curve_refs.first().ok_or_else(|| {
-                        Error("surfaceRevolve: missing profile or sketchCurveRefs".into())
+                    let r = curve_refs.first().ok_or_else(|| {
+                        Error("surfaceRevolve: missing profile or curveRefs/sketchCurveRefs".into())
                     })?;
                     resolve_curve_ref(snapshot, r).map_err(Error)?
                 }
             };
-            let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
+            let refs = refs_bag(curve_refs, Vec::new(), Vec::new());
             Ok((
                 SurfacingOperation::Revolve {
                     profile,
@@ -57,16 +60,17 @@ pub(super) fn parse_operation(
         }
         KIND_SET_PLANAR => {
             let args: WireSetPlanarArgs = decode(KIND_SET_PLANAR, raw)?;
+            let curve_refs = into_curve_refs(args.sketch_curve_refs, args.curve_refs);
             let boundary = match args.boundary {
                 Some(b) => b,
                 None => {
-                    let r = args.sketch_curve_refs.first().ok_or_else(|| {
-                        Error("setPlanar: missing boundary or sketchCurveRefs".into())
+                    let r = curve_refs.first().ok_or_else(|| {
+                        Error("setPlanar: missing boundary or curveRefs/sketchCurveRefs".into())
                     })?;
                     resolve_curve_ref(snapshot, r).map_err(Error)?
                 }
             };
-            let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
+            let refs = refs_bag(curve_refs, Vec::new(), Vec::new());
             Ok((
                 SurfacingOperation::SetPlanar {
                     boundary,
@@ -78,14 +82,16 @@ pub(super) fn parse_operation(
         }
         KIND_SURFACE_OFFSET => {
             let args: WireSurfaceOffsetArgs = decode(KIND_SURFACE_OFFSET, raw)?;
+            let body_refs = into_surface_refs(args.body_refs);
+            let face_refs = into_surface_refs(args.face_refs);
             let base_surface = resolve_first_surface(
                 snapshot,
                 args.base_surface,
-                &args.body_refs,
-                &args.face_refs,
+                &body_refs,
+                &face_refs,
                 KIND_SURFACE_OFFSET,
             )?;
-            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
+            let refs = refs_bag(Vec::new(), body_refs, face_refs);
             Ok((
                 SurfacingOperation::SurfaceOffset {
                     base_surface,
@@ -115,7 +121,23 @@ pub(super) fn parse_operation(
                 args.name,
             ))
         }
-        KIND_SURFACE_FILLET => parse_fillet(snapshot, decode(KIND_SURFACE_FILLET, raw)?),
+        KIND_SURFACE_FILLET => {
+            let spec_explicit_flips = raw
+                .get("spec")
+                .and_then(|s| s.as_object())
+                .map(|obj| {
+                    (
+                        obj.get("flipNormalA").and_then(|v| v.as_bool()),
+                        obj.get("flipNormalB").and_then(|v| v.as_bool()),
+                    )
+                })
+                .unwrap_or((None, None));
+            parse_fillet(
+                snapshot,
+                decode(KIND_SURFACE_FILLET, raw)?,
+                spec_explicit_flips,
+            )
+        }
         KIND_TRIM_SURFACE => parse_trim(snapshot, decode(KIND_TRIM_SURFACE, raw)?),
         KIND_UNTRIM_SURFACE => {
             let args: WireUntrimSurfaceArgs = decode(KIND_UNTRIM_SURFACE, raw)?;
@@ -130,14 +152,16 @@ pub(super) fn parse_operation(
         }
         KIND_EXTEND_SURFACE => {
             let args: WireExtendSurfaceArgs = decode(KIND_EXTEND_SURFACE, raw)?;
+            let body_refs = into_surface_refs(args.body_refs);
+            let face_refs = into_surface_refs(args.face_refs);
             let base_surface = resolve_first_surface(
                 snapshot,
                 args.base_surface,
-                &args.body_refs,
-                &args.face_refs,
+                &body_refs,
+                &face_refs,
                 KIND_EXTEND_SURFACE,
             )?;
-            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
+            let refs = refs_bag(Vec::new(), body_refs, face_refs);
             Ok((
                 SurfacingOperation::ExtendSurface {
                     base_surface,
@@ -154,14 +178,16 @@ pub(super) fn parse_operation(
         KIND_ALIGN_SURFACE => parse_align(snapshot, decode(KIND_ALIGN_SURFACE, raw)?),
         KIND_REBUILD_SURFACE => {
             let args: WireRebuildSurfaceArgs = decode(KIND_REBUILD_SURFACE, raw)?;
+            let body_refs = into_surface_refs(args.body_refs);
+            let face_refs = into_surface_refs(args.face_refs);
             let base_surface = resolve_first_surface(
                 snapshot,
                 args.base_surface,
-                &args.body_refs,
-                &args.face_refs,
+                &body_refs,
+                &face_refs,
                 KIND_REBUILD_SURFACE,
             )?;
-            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
+            let refs = refs_bag(Vec::new(), body_refs, face_refs);
             Ok((
                 SurfacingOperation::RebuildSurface {
                     base_surface,
@@ -187,14 +213,16 @@ pub(super) fn parse_operation(
                     args.smoothing_factor
                 )));
             }
+            let body_refs = into_surface_refs(args.body_refs);
+            let face_refs = into_surface_refs(args.face_refs);
             let base_surface = resolve_first_surface(
                 snapshot,
                 args.base_surface,
-                &args.body_refs,
-                &args.face_refs,
+                &body_refs,
+                &face_refs,
                 KIND_FAIR_SURFACE,
             )?;
-            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
+            let refs = refs_bag(Vec::new(), body_refs, face_refs);
             Ok((
                 SurfacingOperation::FairSurface {
                     base_surface,
@@ -222,6 +250,16 @@ pub(super) fn parse_operation(
                 SurfacingInputRefs::default(),
                 args.name,
             ))
+        }
+        KIND_CURVE_3D => parse_curve3d(snapshot, None, decode(KIND_CURVE_3D, raw)?),
+        KIND_CV_CURVE => parse_curve3d(snapshot, Some("cv"), decode(KIND_CV_CURVE, raw)?),
+        KIND_EDIT_POINT_CURVE => parse_curve3d(
+            snapshot,
+            Some("editPoint"),
+            decode(KIND_EDIT_POINT_CURVE, raw)?,
+        ),
+        KIND_SECTION_CURVE => {
+            parse_curve3d(snapshot, Some("section"), decode(KIND_SECTION_CURVE, raw)?)
         }
         other => Err(Error(format!(
             "unsupported surfacing feature kind {other:?}"
