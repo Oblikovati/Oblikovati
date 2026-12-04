@@ -5,6 +5,7 @@
 pub mod advanced_ops;
 pub mod align_rebuild;
 pub mod blend_curve;
+pub mod canvas;
 pub mod construction;
 pub mod curve_tools;
 pub mod curves;
@@ -15,6 +16,7 @@ mod cv_edit_tests;
 mod cv_frame;
 pub mod deform;
 pub mod diagnostics;
+pub mod eval_tools;
 pub mod fillets_blends;
 pub mod keypoint_curves;
 pub mod locators;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live Advanced Surfacing & Studio shell state and command wiring on `DesktopOwner` (M49, #4248/#4255/#4260/#4261).
 
+#[path = "owner_surfacing_nav_eval.rs"]
+mod nav_eval;
 #[path = "owner_surfacing_studio_ops.rs"]
 mod ops;
 #[path = "owner_surfacing_tools.rs"]
@@ -159,6 +161,7 @@ impl_desktop_owner! {
             }
             ClearSelection => {
                 self.surface_pick_filter = oblikovati_session::selection::SurfacePickFilter::All;
+                self.surfacing_studio.nav_eval.scene_pick.clear_picks();
                 Ok(true)
             }
             CreateConstructionPlane(mode) => self.create_construction_plane(mode),
