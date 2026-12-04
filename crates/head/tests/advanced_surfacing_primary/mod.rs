@@ -13,7 +13,7 @@ mod steps_square;
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{
     PrimaryDesktopOwner, SilentFactory, SilentObserver, TestExtrudeAccess, TestFiles, TestGuids,
-    TestHost, bdd_root, create_doc, default_policy, ensure_owner_part, extract_fixture_geometry,
+    TestHost, create_doc, default_policy, ensure_owner_part, extract_fixture_geometry,
     new_desktop_owner, wire_call,
 };
 use oblikovati_api::wire::*;
@@ -30,7 +30,6 @@ use oblikovati_model::surfacing::primary_surfaces::{
 use oblikovati_model::surfacing::{NurbsCurve3D, SymmetryPlane};
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
-use std::path::PathBuf;
 
 #[derive(cucumber::World)]
 struct PrimarySurfacingWorld {
@@ -197,7 +196,8 @@ fn given_no_geometry_selected(world: &mut PrimarySurfacingWorld) {
 
 #[given(expr = "a disposable copy of the native fixture {string} is open")]
 fn given_disposable_fixture_open(world: &mut PrimarySurfacingWorld, rel_path: String) {
-    let root = bdd_root().expect("OBK_BDD_ROOT or default MCAD-Scenarios checkout must exist");
+    let root = crate::advanced_surfacing_bdd_root::resolve_bdd_root()
+        .expect("OBK_BDD_ROOT or default MCAD-Scenarios checkout must exist");
     let source = root.join(&rel_path);
     assert!(
         source.is_file(),
@@ -239,16 +239,11 @@ fn given_disposable_fixture_open(world: &mut PrimarySurfacingWorld, rel_path: St
 }
 
 fn run_primary_feature(rel_feature: &str, min_steps: usize) {
-    let Some(root) = bdd_root() else {
+    let Some(feature_path) = crate::advanced_surfacing_bdd_root::resolve_bdd_feature(rel_feature)
+    else {
         eprintln!("skipping {rel_feature}: set OBK_BDD_ROOT to MCAD-Scenarios checkout");
         return;
     };
-    let feature_path: PathBuf = root.join(rel_feature);
-    assert!(
-        feature_path.is_file(),
-        "feature file missing: {}",
-        feature_path.display()
-    );
     let name = rel_feature.to_string();
     std::thread::Builder::new()
         .name(format!("bdd-{name}"))

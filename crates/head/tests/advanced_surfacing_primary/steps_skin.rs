@@ -51,6 +51,32 @@ fn ensure_fixture_sections(world: &mut PrimarySurfacingWorld) {
     }
 }
 
+fn last_owner_skin_op(world: &PrimarySurfacingWorld) -> SurfacingOperation {
+    owner_surfacing_ops(&world.owner)
+        .into_iter()
+        .rev()
+        .find_map(|(_, op)| matches!(op, SurfacingOperation::Skin { .. }).then_some(op))
+        .expect("DesktopOwner PartDocument must contain a committed Skin feature")
+}
+
+fn last_part_skin_op(world: &PrimarySurfacingWorld) -> SurfacingOperation {
+    let doc_id = world.doc_id();
+    let snap = world.files.workspace().session(doc_id).unwrap().snapshot();
+    snap.work_geometry
+        .features()
+        .iter()
+        .rev()
+        .find_map(|f| match f.definition() {
+            PartFeatureDefinition::Surfacing(def)
+                if matches!(def.operation(), SurfacingOperation::Skin { .. }) =>
+            {
+                Some(def.operation().clone())
+            }
+            _ => None,
+        })
+        .expect("PartDocument must contain a committed Skin feature")
+}
+
 #[given("Skin is active")]
 fn given_skin_active(world: &mut PrimarySurfacingWorld) {
     owner_start_tool(
@@ -84,13 +110,22 @@ fn when_select_curve_a_then_b(world: &mut PrimarySurfacingWorld) {
 
 #[then("a ruled surface is created between A and B")]
 fn then_ruled_surface_created(world: &mut PrimarySurfacingWorld) {
-    let ops = owner_surfacing_ops(&world.owner);
-    assert!(
-        ops.iter()
-            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
-        "DesktopOwner PartDocument must contain a committed Skin feature"
+    let owner_op = last_owner_skin_op(world);
+    let owner_patch = owner_op.build_patch().expect("owner Skin build_patch");
+    assert_eq!(
+        owner_patch.v_degree, 1,
+        "DesktopOwner 2-section skin must be ruled (v_degree == 1)"
     );
-    let patch = world.skin_patch.as_ref().expect("skin patch created");
+    assert!(
+        !owner_op
+            .build_body_model()
+            .expect("owner Skin body")
+            .faces
+            .is_empty()
+    );
+
+    let part_op = last_part_skin_op(world);
+    let patch = part_op.build_patch().expect("PartDocument Skin build_patch");
     assert_eq!(
         patch.v_degree, 1,
         "2-section skin must be ruled (v_degree == 1)"
@@ -158,13 +193,16 @@ fn when_select_a_add_b_c(world: &mut PrimarySurfacingWorld) {
 
 #[then("one surface passes through A, B and C in selection order")]
 fn then_one_surface_passes_through_abc(world: &mut PrimarySurfacingWorld) {
+    let owner_op = last_owner_skin_op(world);
     assert!(
-        owner_surfacing_ops(&world.owner)
-            .iter()
-            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
-        "DesktopOwner PartDocument must contain committed Skin feature"
+        !owner_op
+            .build_body_model()
+            .expect("owner Skin body")
+            .faces
+            .is_empty()
     );
-    let patch = world.skin_patch.as_ref().expect("3-section skin patch");
+    let part_op = last_part_skin_op(world);
+    let patch = part_op.build_patch().expect("PartDocument 3-section skin patch");
     let (a, b, c) = (
         &world.skin_sections[0],
         &world.skin_sections[1],
@@ -227,6 +265,21 @@ fn given_three_section_skin_editing(world: &mut PrimarySurfacingWorld) {
 #[when("I set Topology to Closed")]
 fn when_set_topology_closed(world: &mut PrimarySurfacingWorld) {
     world.skin_options.topology = SkinTopology::Closed;
+    let closed_def = SurfacingFeatureDefinition::new(SurfacingOperation::Skin {
+        sections: world.skin_sections.clone(),
+        options: Some(world.skin_options),
+    })
+    .expect("closed skin feature def");
+    let doc_id = world.doc_id();
+    world
+        .files
+        .commands(doc_id)
+        .unwrap()
+        .run("Create Closed Skin", |snap, ids| {
+            snap.create_surfacing_feature("ClosedSkin", closed_def.clone(), ids)
+                .map_err(|e| e.to_string())
+        })
+        .expect("commit closed Skin to PartDocument");
     world.skin_patch = Some(
         skin_surface_with_options(&world.skin_sections, &world.skin_options)
             .expect("closed skin surface"),
@@ -241,13 +294,23 @@ fn when_set_topology_closed(world: &mut PrimarySurfacingWorld) {
 
 #[then("the surface connects section C back to section A as a periodic surface")]
 fn then_surface_connects_c_back_to_a(world: &mut PrimarySurfacingWorld) {
+    let owner_op = last_owner_skin_op(world);
     assert!(
-        owner_surfacing_ops(&world.owner)
-            .iter()
-            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
-        "DesktopOwner must record closed Skin feature"
+        !owner_op
+            .build_body_model()
+            .expect("owner closed Skin body")
+            .faces
+            .is_empty()
     );
-    let patch = world.skin_patch.as_ref().expect("closed skin patch");
+    let part_op = last_part_skin_op(world);
+    match &part_op {
+        SurfacingOperation::Skin {
+            options: Some(opts),
+            ..
+        } => assert_eq!(opts.topology, SkinTopology::Closed),
+        other => panic!("expected closed Skin in PartDocument, got {other:?}"),
+    }
+    let patch = part_op.build_patch().expect("PartDocument closed skin patch");
     let a = &world.skin_sections[0];
     for &u in &[0.0, 0.25, 0.5, 0.75, 1.0] {
         let p_start = patch.eval(u, 0.0);
@@ -362,16 +425,13 @@ fn when_skin_them(world: &mut PrimarySurfacingWorld) {
 
 #[then("the surface V degree is 2")]
 fn then_surface_v_degree_is_2(world: &mut PrimarySurfacingWorld) {
-    assert!(
-        owner_surfacing_ops(&world.owner)
-            .iter()
-            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
-        "DesktopOwner must have committed Skin feature"
-    );
-    let patch = world.skin_patch.as_ref().expect("skin patch");
+    let owner_op = last_owner_skin_op(world);
+    let patch = owner_op
+        .build_patch()
+        .expect("DesktopOwner committed Skin build_patch");
     assert_eq!(
         patch.v_degree, 2,
-        "3-section skin must have V degree 2, got {}",
+        "3-section skin committed in DesktopOwner must have V degree 2, got {}",
         patch.v_degree
     );
 }

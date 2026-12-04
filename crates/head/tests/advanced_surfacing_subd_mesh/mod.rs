@@ -13,7 +13,7 @@ mod steps_subd_extrude;
 use cucumber::{World as _, WriterExt as _, given, then, writer, writer::Stats as _};
 use harness::{
     SilentFactory, SilentObserver, SubdMeshDesktopOwner, TestExtrudeAccess, TestFiles, TestGuids,
-    TestHost, bdd_root, create_doc, default_policy, ensure_owner_part, new_desktop_owner,
+    TestHost, create_doc, default_policy, ensure_owner_part, new_desktop_owner,
     owner_surfacing_state,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
@@ -31,7 +31,6 @@ use oblikovati_model::surfacing::subd::{
 };
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
-use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ActiveOptionModal {
@@ -293,16 +292,11 @@ fn then_mesh_palette_entry_matches(world: &mut SubdMeshWorld, step: &cucumber::g
 }
 
 fn run_subd_mesh_feature(rel_feature: &str, min_steps: usize) {
-    let Some(root) = bdd_root() else {
+    let Some(feature_path) = crate::advanced_surfacing_bdd_root::resolve_bdd_feature(rel_feature)
+    else {
         eprintln!("skipping {rel_feature}: set OBK_BDD_ROOT to MCAD-Scenarios checkout");
         return;
     };
-    let feature_path: PathBuf = root.join(rel_feature);
-    assert!(
-        feature_path.is_file(),
-        "feature file missing: {}",
-        feature_path.display()
-    );
     let name = rel_feature.to_string();
     std::thread::Builder::new()
         .name(format!("bdd-{name}"))

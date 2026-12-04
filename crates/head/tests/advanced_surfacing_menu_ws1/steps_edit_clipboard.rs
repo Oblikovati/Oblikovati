@@ -2,8 +2,8 @@
 //! Edit Menu BDD steps (part 1: copy, selection set, cut, duplicate mirror, duplicate object).
 
 use super::harness::{
-    make_curve_at, make_patch_at, make_xz_facing_pos_y_patch, mirror_patch_xz, patch_normal_at,
-    translate_patch,
+    load_half_hood_patch, make_curve_at, make_patch_at, make_xz_facing_pos_y_patch,
+    mirror_patch_xz, patch_normal_at, translate_patch,
 };
 use super::world::{ClipboardItem, MenuWs1World, SceneCurve, SceneSurface, UndoEntry};
 use cucumber::{given, then, when};
@@ -148,10 +148,10 @@ fn then_surface_back_and_clipboard_holds_it(world: &mut MenuWs1World) {
 
 #[given("a half-hood surface on the positive Y side")]
 fn given_half_hood_pos_y(world: &mut MenuWs1World) {
-    world.surfaces.insert(
-        "half_hood".into(),
-        SceneSurface::new(make_patch_at([0.0, 2.0, 0.0])),
-    );
+    let patch = load_half_hood_patch(&mut world.owner, &world.files);
+    world
+        .surfaces
+        .insert("half_hood".into(), SceneSurface::new(patch));
     world.selection = vec!["half_hood".into()];
 }
 

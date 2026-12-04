@@ -3,6 +3,7 @@
 //! and Mesh types for M49 Wave 11-E Workspace Menu (Part 1) BDD scenarios.
 
 use super::harness::{Ws1Owner, new_part_owner};
+use crate::files::MemoryDocumentFiles;
 use oblikovati_model::named_view::NamedViewCamera;
 use oblikovati_model::surfacing::construction::ConstructionAidRegistry;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
@@ -162,6 +163,7 @@ pub(super) struct ExportOptionsState {
 #[derive(cucumber::World)]
 pub(super) struct MenuWs1World {
     pub owner: Ws1Owner,
+    pub files: MemoryDocumentFiles,
     pub shell: StudioShellState,
     pub layers: DisplayLayerManager,
     pub locators: LocatorRegistry,
@@ -242,9 +244,10 @@ impl std::fmt::Debug for MenuWs1World {
 
 impl Default for MenuWs1World {
     fn default() -> Self {
-        let (owner, _files) = new_part_owner();
+        let (owner, files) = new_part_owner();
         Self {
             owner,
+            files,
             shell: StudioShellState::default(),
             layers: DisplayLayerManager::new(),
             locators: LocatorRegistry::new(),

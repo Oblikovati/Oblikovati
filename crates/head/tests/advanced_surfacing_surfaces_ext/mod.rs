@@ -18,11 +18,10 @@ mod steps_surface_edit;
 mod world;
 
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
-use harness::{bdd_root, create_doc, ensure_owner_part, extract_fixture_geometry, wire_call};
+use harness::{create_doc, ensure_owner_part, extract_fixture_geometry, wire_call};
 use oblikovati_api::wire::*;
 use oblikovati_gui::GuiAdvancedSurfacingAction;
 use oblikovati_head::HeadWork;
-use std::path::PathBuf;
 use world::SurfacesExtWorld;
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
@@ -57,7 +56,8 @@ fn given_no_geometry_selected(world: &mut SurfacesExtWorld) {
 
 #[given(regex = r#"^a disposable copy of the native fixture "([^"]+)" is open(.*)$"#)]
 fn given_disposable_fixture_open(world: &mut SurfacesExtWorld, rel_path: String, _suffix: String) {
-    let root = bdd_root().expect("OBK_BDD_ROOT or default MCAD-Scenarios checkout must exist");
+    let root = crate::advanced_surfacing_bdd_root::resolve_bdd_root()
+        .expect("OBK_BDD_ROOT or default MCAD-Scenarios checkout must exist");
     let source = root.join(&rel_path);
     assert!(
         source.is_file(),
@@ -101,16 +101,11 @@ fn given_disposable_fixture_open(world: &mut SurfacesExtWorld, rel_path: String,
 }
 
 fn run_surfaces_ext_feature(rel_feature: &str, min_steps: usize) {
-    let Some(root) = bdd_root() else {
+    let Some(feature_path) = crate::advanced_surfacing_bdd_root::resolve_bdd_feature(rel_feature)
+    else {
         eprintln!("skipping {rel_feature}: set OBK_BDD_ROOT to MCAD-Scenarios checkout");
         return;
     };
-    let feature_path: PathBuf = root.join(rel_feature);
-    assert!(
-        feature_path.is_file(),
-        "feature file missing: {}",
-        feature_path.display()
-    );
     let name = rel_feature.to_string();
     std::thread::Builder::new()
         .name(format!("bdd-{name}"))

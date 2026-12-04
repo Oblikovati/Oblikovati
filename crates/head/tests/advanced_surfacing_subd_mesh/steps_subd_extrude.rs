@@ -7,6 +7,7 @@ use super::harness::{
 use super::{ActiveOptionModal, SubdMeshWorld};
 use cucumber::{given, then, when};
 use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::subd::{
     SubdCage, SubdExtrudeOptionWindowState, catmull_clark_subdivide, subd_extrude_face,
@@ -33,6 +34,52 @@ fn face_unit_normal(cage: &SubdCage, face_idx: usize) -> [f64; 3] {
 
 fn scale3(v: [f64; 3], s: f64) -> [f64; 3] {
     [v[0] * s, v[1] * s, v[2] * s]
+}
+
+fn assert_owner_and_part_subd(world: &SubdMeshWorld) -> SubdCage {
+    let owner_op = owner_surfacing_ops(&world.owner)
+        .into_iter()
+        .rev()
+        .find_map(|(_, op)| matches!(op, SurfacingOperation::SubdSurface { .. }).then_some(op))
+        .expect("DesktopOwner must contain committed SubdSurface feature");
+    let owner_body = owner_op
+        .build_body_model()
+        .expect("DesktopOwner SubdSurface body model");
+    assert!(
+        !owner_body.faces.is_empty(),
+        "DesktopOwner SubdSurface body must contain >= 1 face"
+    );
+
+    let doc_id = world.doc_id.expect("active part doc_id");
+    let snap = world.files.workspace().session(doc_id).unwrap().snapshot();
+    let part_op = snap
+        .work_geometry
+        .features()
+        .iter()
+        .rev()
+        .find_map(|f| match f.definition() {
+            PartFeatureDefinition::Surfacing(def)
+                if matches!(def.operation(), SurfacingOperation::SubdSurface { .. }) =>
+            {
+                Some(def.operation().clone())
+            }
+            _ => None,
+        })
+        .expect("PartDocument must contain committed SubdSurface feature");
+    assert!(
+        !part_op
+            .build_body_model()
+            .expect("PartDocument SubdSurface body model")
+            .faces
+            .is_empty(),
+        "PartDocument SubdSurface body must contain >= 1 face"
+    );
+    match part_op {
+        SurfacingOperation::SubdSurface {
+            vertices, faces, ..
+        } => SubdCage::new(vertices, faces).expect("committed SubdCage"),
+        _ => unreachable!(),
+    }
 }
 
 #[given("a subdivision plane with one face selected")]
@@ -87,14 +134,8 @@ fn when_extrude_face_by_10_mm(world: &mut SubdMeshWorld) {
 
 #[then("a new box-like protrusion 10 mm high is created on that face")]
 fn then_box_protrusion_10_mm_created(world: &mut SubdMeshWorld) {
-    assert!(
-        owner_surfacing_ops(&world.owner)
-            .iter()
-            .any(|(_, op)| matches!(op, SurfacingOperation::SubdSurface { .. })),
-        "DesktopOwner must contain committed SubdSurface feature"
-    );
     let orig = world.subd_cage.as_ref().expect("original cage");
-    let extruded = world.subd_extruded.as_ref().expect("extruded cage");
+    let extruded = assert_owner_and_part_subd(world);
     let face_idx = world.subd_selected_face.expect("selected face");
 
     // Extruding a quad adds exactly 4 manifold side quads and 4 new cap vertices.
@@ -166,19 +207,24 @@ fn when_extrude_and_type_10(world: &mut SubdMeshWorld) {
     let face_idx = world.subd_selected_face.expect("picked face");
     let offset = scale3(world.subd_extrude_normal, 10.0);
     let extruded = subd_extrude_face(cage, face_idx, offset).expect("typed-distance extrude");
+    let host = world.host();
+    add_feature(
+        &host,
+        "subdSurface",
+        json!({
+            "vertices": extruded.vertices,
+            "faces": extruded.faces,
+            "subdivLevels": 2,
+        }),
+    );
+    assert_healthy(&host);
     world.subd_extruded = Some(extruded);
 }
 
 #[then("the face moves 10 mm along its normal with new side faces")]
 fn then_face_moves_10_mm_along_normal(world: &mut SubdMeshWorld) {
-    assert!(
-        owner_surfacing_ops(&world.owner)
-            .iter()
-            .any(|(_, op)| matches!(op, SurfacingOperation::SubdSurface { .. })),
-        "DesktopOwner must contain committed SubdSurface feature"
-    );
     let orig = world.subd_cage.as_ref().expect("original cage");
-    let extruded = world.subd_extruded.as_ref().expect("extruded cage");
+    let extruded = assert_owner_and_part_subd(world);
     let face_idx = world.subd_selected_face.expect("picked face");
     let n = world.subd_extrude_normal;
 

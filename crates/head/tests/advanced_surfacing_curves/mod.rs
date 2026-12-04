@@ -27,7 +27,6 @@ use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use oblikovati_model::surfacing::{ContinuityOrder, NurbsCurve3D, SymmetryPlane};
 use oblikovati_persistence::load::{NativePackageReader, read_parameter_package};
 use oblikovati_session::files::FileWorkspace;
-use std::path::PathBuf;
 
 #[derive(Clone)]
 pub(super) struct TestWake;
@@ -304,20 +303,6 @@ impl CurvesCvSymmetryWorld {
     }
 }
 
-pub(super) fn resolve_bdd_root() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let path = PathBuf::from(root);
-        assert!(
-            path.is_dir(),
-            "OBK_BDD_ROOT is set, but {} is not a directory",
-            path.display()
-        );
-        return Some(path);
-    }
-    let fallback = PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios");
-    fallback.is_dir().then_some(fallback)
-}
-
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
 fn given_part_in_class_a_workspace(world: &mut CurvesCvSymmetryWorld) {
     world.owner.create_part_document().expect("create part");
@@ -356,7 +341,8 @@ fn given_no_geometry_selected(world: &mut CurvesCvSymmetryWorld) {
 
 #[given(expr = "a disposable copy of the native fixture {string} is open")]
 fn given_disposable_fixture_open(world: &mut CurvesCvSymmetryWorld, rel_path: String) {
-    let root = resolve_bdd_root().expect("OBK_BDD_ROOT or MCAD-Scenarios checkout");
+    let root = crate::advanced_surfacing_bdd_root::resolve_bdd_root()
+        .expect("OBK_BDD_ROOT or MCAD-Scenarios checkout");
     let src = root.join(&rel_path);
     assert!(src.is_file(), "fixture not found: {}", src.display());
     let tmp = std::env::temp_dir().join(format!(
@@ -399,16 +385,11 @@ fn given_disposable_fixture_open(world: &mut CurvesCvSymmetryWorld, rel_path: St
 }
 
 fn run_curves_feature(rel_feature: &str, min_steps: usize) {
-    let Some(root) = resolve_bdd_root() else {
+    let Some(feature_path) = crate::advanced_surfacing_bdd_root::resolve_bdd_feature(rel_feature)
+    else {
         eprintln!("skipping {rel_feature}: set OBK_BDD_ROOT to MCAD-Scenarios checkout");
         return;
     };
-    let feature_path = root.join(rel_feature);
-    assert!(
-        feature_path.is_file(),
-        "feature file missing: {}",
-        feature_path.display()
-    );
     let name = rel_feature.to_string();
     std::thread::Builder::new()
         .name(format!("bdd-{name}"))

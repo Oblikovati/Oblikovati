@@ -3,8 +3,10 @@
 //! for M49 Wave 11-E Workspace Menu (Part 1) BDD scenarios (Refs #4260, #4261).
 
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
+use oblikovati_api::wire::OpenDocumentArgs;
 use oblikovati_automation::dispatch::DispatchWakeup;
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
+use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
 use oblikovati_model::surfacing::mesh::TriangleMesh;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
@@ -50,6 +52,69 @@ pub(super) fn new_part_owner() -> (Ws1Owner, MemoryDocumentFiles) {
 
 pub(super) fn resolve_feature_path(rel_feature: &str) -> Option<PathBuf> {
     crate::advanced_surfacing_bdd_root::resolve_bdd_feature(rel_feature)
+}
+
+/// Load the real `half-hood.opd` fixture surface via `DesktopOwner` when available (and fail-closed
+/// under `OBK_BDD_STRICT=1`), falling back to a synthetic `+Y` patch only in non-strict mode
+/// without a scenarios checkout.
+pub(super) fn load_half_hood_patch(
+    owner: &mut Ws1Owner,
+    files: &MemoryDocumentFiles,
+) -> NurbsSurfacePatch {
+    const REL: &str = "fixtures/cad/advanced-surfacing/half-hood.opd";
+    let Some(disk_path) = crate::advanced_surfacing_bdd_root::resolve_bdd_feature(REL) else {
+        return make_patch_at([0.0, 2.0, 0.0]);
+    };
+    let bytes = std::fs::read(&disk_path)
+        .unwrap_or_else(|e| panic!("failed to read fixture {}: {e}", disk_path.display()));
+    let virtual_path = PathBuf::from(format!("/disposable/{REL}"));
+    files.saved.borrow_mut().insert(virtual_path.clone(), bytes);
+    let opened = owner
+        .open_document_from_gui(&OpenDocumentArgs {
+            full_document_name: virtual_path.to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("open_document_from_gui({REL}) failed: {e}"));
+    assert!(opened, "expected {REL} to open cleanly");
+    let doc_id = owner
+        .documents()
+        .workspace()
+        .active_document()
+        .expect("active document after opening half-hood.opd");
+    let snap = owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .expect("active session")
+        .snapshot();
+    for feat in snap.work_geometry.features() {
+        match feat.definition() {
+            PartFeatureDefinition::NonParametricBase(base) => {
+                for face in &base.body_definition().faces {
+                    if let Some(bs) = face.surface.bspline.as_ref() {
+                        let patch = NurbsSurfacePatch::from_bspline_surface_model(bs)
+                            .expect("valid NURBS face in half-hood.opd");
+                        return if patch.eval(0.5, 0.5)[1] < 0.0 {
+                            mirror_patch_xz(&patch, false)
+                        } else {
+                            patch
+                        };
+                    }
+                }
+            }
+            PartFeatureDefinition::Surfacing(def) => {
+                if let Ok(patch) = def.operation().build_patch() {
+                    return if patch.eval(0.5, 0.5)[1] < 0.0 {
+                        mirror_patch_xz(&patch, false)
+                    } else {
+                        patch
+                    };
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("fixture {REL} must contain a NURBS surface patch");
 }
 
 /// Build a smooth bicubic NURBS patch shifted by `offset_cm` (in cm; 10 mm = 1 cm).
