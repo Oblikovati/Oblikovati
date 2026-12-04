@@ -6,6 +6,7 @@ mod steps_given_extra;
 mod steps_then;
 mod steps_then_drive;
 mod steps_then_extra;
+mod steps_then_viewport;
 mod steps_when;
 mod steps_when_dialog;
 mod steps_when_extra;

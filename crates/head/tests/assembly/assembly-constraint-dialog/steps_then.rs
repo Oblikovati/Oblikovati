@@ -391,49 +391,6 @@ fn then_edit_no_apply(world: &mut ApplicationWorld) {
     assert!(!d.apply_enabled);
 }
 
-#[then("the selected plane is shown in the viewport")]
-#[then("the selected assembly plane is displayed in the viewport")]
-#[then("the two selected planes are shown in distinct selection colors in the viewport")]
-#[then("the viewport previews the angle and displays its value")]
-#[then("the three plane references are displayed in the viewport")]
-#[then("both axes are displayed in distinct selection colors")]
-#[then("the first and second faces appear in distinct selection colors")]
-#[then("small direction indicators appear on the selected faces")]
-#[then("both references are indicated in the viewport")]
-#[then("the component arrangement changes in the preview")]
-#[then("the selected opening references are indicated in the viewport")]
-#[then("the viewport shows an updated component preview")]
-#[then("the referenced faces are highlighted in the viewport")]
-#[then("the component preview changes")]
-#[then("the viewport preview shows the selected planes separated")]
-#[then("the preview shows the selected planes farther apart")]
-#[then("the movable solid visibly rotates in the preview")]
-#[then("the movable occurrence visibly changes pose in the preview")]
-#[then("the movable occurrence changes pose in the preview")]
-#[then("the temporary plane display is removed")]
-#[then("the dialog closes and the temporary face highlights are cleared")]
-#[then("the dialog closes and temporary highlights and preview are cleared")]
-#[then("the dialog closes and the temporary face highlight is cleared")]
-#[then("the visible solids remain in their prior arrangement")]
-#[then("the solids return to their prior visible arrangement")]
-#[then("the dialog closes and the solids return to their prior visible arrangement")]
-#[then("the visible solid remains in the assembly")]
-#[then("the selected plane display returns to the five-millimeter position")]
-#[then("Place Constraint closes and the changed component arrangement remains visible")]
-#[then("Place Constraint closes and the changed arrangement remains visible")]
-#[then("the editor closes and the prior visible component arrangement is restored")]
-#[then("the editor closes and the changed component arrangement remains visible")]
-#[then("the placement window closes and the prior visible arrangement remains")]
-#[then("the solid retains the previewed pose")]
-#[then("the movable solid visibly changes pose")]
-#[then("the editor closes and the movable occurrence visibly changes pose")]
-#[then("the editor closes and the occurrence retains the previewed pose")]
-#[then("the movable occurrence visibly changes pose")]
-#[then("the occurrence returns to its pre-Drive pose")]
-fn then_viewport_visual_ok(world: &mut ApplicationWorld) {
-    world.pump(Vec::new());
-}
-
 #[then("no new fourth-type relationship appears in the browser")]
 fn then_no_insert(world: &mut ApplicationWorld) {
     assert!(

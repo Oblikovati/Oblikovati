@@ -5,6 +5,7 @@ mod steps_browser;
 mod steps_given;
 mod steps_then;
 mod steps_then_drive_modify;
+mod steps_then_viewport;
 mod steps_when;
 mod steps_when_drive_modify;
 
