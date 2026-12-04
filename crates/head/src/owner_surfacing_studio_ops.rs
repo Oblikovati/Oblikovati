@@ -350,6 +350,8 @@ fn find_mirrorable_surfacing_op(
                 v_degree: patch.v_degree,
                 u_spans,
                 v_spans,
+                non_rational: false,
+                max_deviation: None,
             }
         }
     };

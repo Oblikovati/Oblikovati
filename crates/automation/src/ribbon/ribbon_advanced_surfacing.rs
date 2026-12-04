@@ -202,6 +202,7 @@ fn mesh_panel() -> RibbonPanelInfo {
     panel(
         "Mesh",
         vec![
+            compact("Surfacing.NurbsToMesh", "NURBS to Mesh", "nurbs-to-mesh"),
             compact("Surfacing.MeshSmooth", "Mesh Smooth", "mesh-smooth"),
             compact("Surfacing.MeshReduce", "Mesh Reduce", "mesh-reduce"),
             compact("Surfacing.MeshHoleFill", "Hole Fill", "mesh-hole-fill"),
