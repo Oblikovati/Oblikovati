@@ -75,6 +75,7 @@ mod sketch_driven_pattern;
 mod slot;
 mod split;
 mod stitch;
+mod surface_queries;
 mod surface_trim;
 pub mod surfacing;
 mod sweep;

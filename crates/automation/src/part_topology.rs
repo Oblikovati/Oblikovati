@@ -128,9 +128,16 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             if encoded != b"{}" {
                 let _: EmptyObject = crate::decode(method, encoded)?;
             }
-            crate::encode(&BodyListResult {
-                bodies: Some(owner.list_bodies(files, document).map_err(Error)?),
-            })
+            let bodies = owner.list_bodies(files, document).map_err(Error)?;
+            let mut face_keys_by_body = body_face_keys_map(files, owner, document);
+            let enriched: Vec<BodyListEntry> = bodies
+                .into_iter()
+                .map(|info| {
+                    let face_keys = face_keys_by_body.remove(&info.key).unwrap_or_default();
+                    BodyListEntry { info, face_keys }
+                })
+                .collect();
+            crate::encode(&EnrichedBodyListResult { bodies: enriched })
         }
         METHOD_BODY_PHYSICAL_PROPS => {
             let request = physical::request(files, encoded)?;
@@ -165,4 +172,67 @@ pub(super) fn no_arguments(method: &str, encoded: &[u8]) -> Result<(), Error> {
         let _: EmptyObject = crate::decode(method, encoded)?;
     }
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BodyListEntry {
+    #[serde(flatten)]
+    info: BodyInfo,
+    face_keys: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EnrichedBodyListResult {
+    bodies: Vec<BodyListEntry>,
+}
+
+fn body_face_keys_map<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    owner: &mut dyn PartTopologyAccess<O, W, F>,
+    document: u64,
+) -> std::collections::HashMap<String, Vec<String>> {
+    let mut map = std::collections::HashMap::new();
+    let workspace = files.workspace();
+    let Ok(session) = workspace.session(document) else {
+        return map;
+    };
+    let Ok(identity) = workspace.identity(document) else {
+        return map;
+    };
+    let guid = identity.internal_name;
+    let Ok(evaluation) = owner.current_part(files, document) else {
+        return map;
+    };
+    let history = session.history();
+    for body in evaluation.ordered_bodies() {
+        let Ok(body_key_bytes) = body.body_reference_key(history, guid) else {
+            continue;
+        };
+        let body_key = hex_encode(body_key_bytes);
+        let face_keys = body
+            .face_reference_keys(history, guid)
+            .map(|keys| {
+                keys.into_iter()
+                    .filter(|key| {
+                        oblikovati_model::identity::ReferenceEnvelope::decode(key)
+                            .is_ok_and(|env| env.kind == 1)
+                    })
+                    .map(|key| hex_encode(&key))
+                    .collect()
+            })
+            .unwrap_or_default();
+        map.insert(body_key, face_keys);
+    }
+    map
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
 }

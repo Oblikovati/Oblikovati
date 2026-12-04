@@ -129,5 +129,8 @@ pub use super::sketch_driven_pattern::{
     prepare_sketch_driven_pattern_definition, replace_sketch_driven_pattern,
 };
 pub use super::sketch3d::{SKETCH3D_COMMAND_METHODS, SKETCH3D_QUERY_METHODS};
+pub use super::surface_queries::{
+    METHOD_SURFACE_CONTINUITY, METHOD_SURFACE_WORLD_TO_UV, SURFACE_QUERY_METHODS,
+};
 pub use super::themes::{THEME_QUERY_METHODS, ThemeQueryHost};
 pub use super::wire_json::{decode_wire_arguments, encode_wire_reply};
