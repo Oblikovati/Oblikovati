@@ -2,9 +2,10 @@
 //! Step bindings for `shell-intersect`, `shell-stitch`, `shell-subtract`,
 //! `shell-union`, `shell-unstitch`, and `intersect-surfaces` (#4253, #4261).
 
-use super::harness::{make_box_patches, make_flat_patch};
+use super::harness::{make_box_patches, make_flat_patch, owner_commit_tool};
 use super::world::{ShellBox, SurfacesExtWorld};
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     primary_surfaces::primitive_plane, trim_extend::surface_plane_intersection_cos,
 };
@@ -68,6 +69,7 @@ fn given_three_overlapping_shells(world: &mut SurfacesExtWorld) {
 
 #[when("I intersect them")]
 fn when_intersect_them(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateTrimSurface, &[]);
     if !world.intersect_patches.is_empty() {
         let s0 = &world.intersect_patches[0];
         let s1 = &world.intersect_patches[1];
@@ -123,6 +125,7 @@ fn then_disjoint_shells_prompt(world: &mut SurfacesExtWorld) {
 
 #[when("I subtract B from A")]
 fn when_subtract_b_from_a(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateTrimSurface, &[]);
     let a = &world.shells[0];
     let b = &world.shells[1];
     let b_inside_a = (0..3).all(|k| b.min[k] > a.min[k] && b.max[k] < a.max[k]);
@@ -151,6 +154,7 @@ fn then_internal_cavity(world: &mut SurfacesExtWorld) {
 
 #[when("I unite them")]
 fn when_unite_shells(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSkin, &[]);
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
     for s in &world.shells {
@@ -183,6 +187,7 @@ fn given_six_box_surfaces(world: &mut SurfacesExtWorld) {
 
 #[when("I shell-stitch them")]
 fn when_shell_stitch(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSkin, &[]);
     assert_eq!(world.fixture_patches.len(), 6);
     world.result_shell = Some(ShellBox {
         min: [-2.5, -2.5, -2.5],
@@ -242,6 +247,7 @@ fn given_closed_shell_six_trimmed(world: &mut SurfacesExtWorld) {
 
 #[when("I unstitch it")]
 fn when_unstitch_shell(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateUntrimSurface, &[]);
     let sh = world.result_shell.take().expect("shell to unstitch");
     world.result_patches = sh.faces;
     world.grouped_results = true;

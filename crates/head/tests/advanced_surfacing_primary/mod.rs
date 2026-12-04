@@ -12,11 +12,14 @@ mod steps_square;
 
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{
-    SilentFactory, SilentObserver, TestExtrudeAccess, TestFiles, TestGuids, TestHost, bdd_root,
-    create_doc, default_policy, extract_fixture_geometry, wire_call,
+    PrimaryDesktopOwner, SilentFactory, SilentObserver, TestExtrudeAccess, TestFiles, TestGuids,
+    TestHost, bdd_root, create_doc, default_policy, ensure_owner_part, extract_fixture_geometry,
+    new_desktop_owner, wire_call,
 };
 use oblikovati_api::wire::*;
 use oblikovati_automation::{FileHost, PartReplayService};
+use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_head::HeadWork;
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_model::feature::FeatureId;
 use oblikovati_model::surfacing::align_rebuild::SurfaceEdgeContinuityReport;
@@ -31,6 +34,7 @@ use std::path::PathBuf;
 
 #[derive(cucumber::World)]
 struct PrimarySurfacingWorld {
+    owner: PrimaryDesktopOwner,
     mem_files: MemoryDocumentFiles,
     files: TestFiles,
     guids: TestGuids,
@@ -98,6 +102,7 @@ impl Default for PrimarySurfacingWorld {
         let policy = default_policy();
         let mem_files = MemoryDocumentFiles::default();
         Self {
+            owner: new_desktop_owner(),
             files: FileWorkspace::new(SilentObserver, mem_files.clone()),
             mem_files,
             guids: TestGuids(2000),
@@ -163,6 +168,7 @@ impl PrimarySurfacingWorld {
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
 fn given_part_in_class_a_workspace(world: &mut PrimarySurfacingWorld) {
+    ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "class-a-primary-surfacing")
@@ -182,6 +188,10 @@ fn given_viewport_pointer_idle(world: &mut PrimarySurfacingWorld) {
 
 #[given("no geometry is selected")]
 fn given_no_geometry_selected(world: &mut PrimarySurfacingWorld) {
+    ensure_owner_part(&mut world.owner);
+    let _ = world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ClearSelection);
     world.selected_count = 0;
 }
 

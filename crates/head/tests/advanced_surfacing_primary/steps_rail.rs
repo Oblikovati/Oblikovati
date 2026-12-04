@@ -2,8 +2,14 @@
 //! Cucumber step bindings for `features/advanced-surfacing/rail-surface/rail-surface.feature`.
 
 use super::PrimarySurfacingWorld;
-use super::harness::{add_feature, assert_healthy, assert_pt_near, dist3, elevate_patch_degree};
+use super::harness::{
+    add_feature, assert_healthy, assert_pt_near, dist3, elevate_patch_degree, owner_commit_tool,
+    owner_start_tool, owner_surfacing_ops, owner_surfacing_state,
+};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacingToolKind};
+use oblikovati_head::HeadWork;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::align_rebuild::{
     align_surface_edge, measure_surface_edge_continuity,
 };
@@ -17,6 +23,11 @@ use serde_json::json;
 
 #[given("Rail is active with 1 generation curve and 1 rail")]
 fn given_rail_active_1_1(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        GuiAdvancedSurfacingAction::CreateRail,
+        GuiSurfacingToolKind::Rail,
+    );
     world.rail_active = true;
     world.rail_gen_count_mode = 1;
     world.rail_count_mode = 1;
@@ -26,6 +37,11 @@ fn given_rail_active_1_1(world: &mut PrimarySurfacingWorld) {
 
 #[given("Rail is active with 2+ generation curves and 2 rails")]
 fn given_rail_active_2_2(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        GuiAdvancedSurfacingAction::CreateRail,
+        GuiSurfacingToolKind::Rail,
+    );
     world.rail_active = true;
     world.rail_gen_count_mode = 2;
     world.rail_count_mode = 2;
@@ -35,7 +51,10 @@ fn given_rail_active_2_2(world: &mut PrimarySurfacingWorld) {
 
 #[when("I select generation curve G1 and then rail R1")]
 fn when_select_g1_then_r1(world: &mut PrimarySurfacingWorld) {
-    assert!(world.rail_active);
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Rail)
+    );
     assert!(
         world.fixture_curves.len() >= 4,
         "rail-gen-curves.opd must provide G1, G2, R1, R2"
@@ -46,6 +65,8 @@ fn when_select_g1_then_r1(world: &mut PrimarySurfacingWorld) {
     world.rail_generations = vec![g1.clone()];
     world.rail_curves = vec![r1.clone()];
     world.rail_patch = Some(patch);
+    owner_commit_tool(&mut world.owner, None, &[("width", 4.0), ("height", 2.0)])
+        .expect("commit Rail via DesktopOwner");
     let host = world.host();
     add_feature(&host, "rail", json!({ "profile": g1, "rail1": r1 }));
     assert_healthy(&host);
@@ -82,6 +103,12 @@ fn min_dist_to_curve(pt: [f64; 3], curve: &NurbsCurve3D) -> f64 {
 
 #[then("a surface sweeps G1 along R1")]
 fn then_surface_sweeps_g1_along_r1(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Rail { .. })),
+        "DesktopOwner must contain committed Rail feature"
+    );
     let patch = world.rail_patch.as_ref().expect("mono-rail patch");
     let g1 = &world.rail_generations[0];
     let r1 = &world.rail_curves[0];
@@ -99,7 +126,10 @@ fn then_surface_sweeps_g1_along_r1(world: &mut PrimarySurfacingWorld) {
 
 #[when("I select G1 then G2, confirm the generation set, and select rails R1 and R2")]
 fn when_select_g1_g2_r1_r2(world: &mut PrimarySurfacingWorld) {
-    assert!(world.rail_active);
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Rail)
+    );
     assert!(world.fixture_curves.len() >= 4);
     let g1 = world.fixture_curves[0].clone();
     let g2 = world.fixture_curves[1].clone();
@@ -112,6 +142,8 @@ fn when_select_g1_g2_r1_r2(world: &mut PrimarySurfacingWorld) {
         &RailOptions::default(),
     )
     .expect("bi-rail multi-generation sweep");
+    owner_commit_tool(&mut world.owner, None, &[("width", 5.0), ("height", 2.5)])
+        .expect("commit bi-rail via DesktopOwner");
     world.rail_generations = vec![g1, g2];
     world.rail_curves = vec![r1, r2];
     world.rail_patch = Some(patch);
@@ -119,6 +151,12 @@ fn when_select_g1_g2_r1_r2(world: &mut PrimarySurfacingWorld) {
 
 #[then("the surface blends from G1 to G2 while following both rails")]
 fn then_surface_blends_g1_to_g2_following_rails(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Rail { .. })),
+        "DesktopOwner must contain committed Rail feature"
+    );
     let patch = world.rail_patch.as_ref().expect("bi-rail patch");
     let (g1, g2) = (&world.rail_generations[0], &world.rail_generations[1]);
     let (r1, r2) = (&world.rail_curves[0], &world.rail_curves[1]);
@@ -229,12 +267,24 @@ fn when_set_rail_boundary_g2(world: &mut PrimarySurfacingWorld) {
         17,
     )
     .expect("measure G2 continuity");
+    owner_commit_tool(
+        &mut world.owner,
+        Some(GuiAdvancedSurfacingAction::CreateAlignSurface),
+        &[("continuity", 2.0)],
+    )
+    .expect("commit G2 AlignSurface via DesktopOwner");
     world.rail_patch = Some(aligned);
     world.rail_continuity_report = Some(report);
 }
 
 #[then("the continuity check on that boundary reports curvature continuity")]
 fn then_rail_continuity_reports_g2(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::AlignSurface { .. })),
+        "DesktopOwner must contain committed Align feature"
+    );
     let report = world
         .rail_continuity_report
         .as_ref()
@@ -250,7 +300,10 @@ fn then_rail_continuity_reports_g2(world: &mut PrimarySurfacingWorld) {
 
 #[when("I select a generation curve that does not touch the selected rail")]
 fn when_select_non_intersecting_gen_curve(world: &mut PrimarySurfacingWorld) {
-    assert!(world.rail_active);
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Rail)
+    );
     let rail = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]);
     let detached_gen = NurbsCurve3D::line([4.0, -3.0, 1.0], [7.0, 3.0, 1.0]);
     match rail_surface(&detached_gen, &rail, None) {
@@ -259,6 +312,9 @@ fn when_select_non_intersecting_gen_curve(world: &mut PrimarySurfacingWorld) {
             world.rail_error = None;
         }
         Err(err) => {
+            let _ = world.owner.advanced_surfacing_action_from_gui(
+                GuiAdvancedSurfacingAction::CancelSurfacingTool,
+            );
             world.rail_patch = None;
             world.rail_error = Some(err.to_string());
         }
@@ -267,6 +323,10 @@ fn when_select_non_intersecting_gen_curve(world: &mut PrimarySurfacingWorld) {
 
 #[then("no surface is created")]
 fn then_no_surface_created(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner).is_empty(),
+        "DesktopOwner must not commit any surfacing feature on invalid rail input"
+    );
     assert!(
         world.rail_patch.is_none(),
         "expected no surface to be created on invalid rail input"

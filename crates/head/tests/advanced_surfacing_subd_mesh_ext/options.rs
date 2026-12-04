@@ -242,8 +242,31 @@ const MODAL_SPECS: &[ToolOptionSpec] = &[
     },
 ];
 
+use super::harness::{owner_start_tool, owner_surfacing_state};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+
+fn gui_tool_for_key(tool_name: &str) -> (Act, GuiSurfacingToolKind) {
+    let lower = tool_name.to_ascii_lowercase();
+    if lower.contains("fit scan") || lower.contains("surface from mesh") {
+        (
+            Act::FitNurbsFromMesh,
+            GuiSurfacingToolKind::FitNurbsFromMesh,
+        )
+    } else if lower.contains("offset") {
+        (Act::MeshOffset, GuiSurfacingToolKind::MeshOffset)
+    } else if lower.contains("hole") || lower.contains("repair") || lower.contains("stitch") {
+        (Act::MeshHoleFill, GuiSurfacingToolKind::MeshHoleFill)
+    } else if lower.contains("mesh") {
+        (Act::MeshSmooth, GuiSurfacingToolKind::MeshSmooth)
+    } else {
+        (Act::CreateSubdSurface, GuiSurfacingToolKind::SubdSurface)
+    }
+}
+
 #[when(regex = r"^I open the (.+) option window$")]
 fn when_open_option_window(world: &mut SubdMeshExtWorld, tool_name: String) {
+    let (action, kind) = gui_tool_for_key(&tool_name);
+    owner_start_tool(&mut world.owner, action, kind);
     let spec = MODAL_SPECS
         .iter()
         .find(|s| s.tool_key == tool_name)
@@ -253,6 +276,8 @@ fn when_open_option_window(world: &mut SubdMeshExtWorld, tool_name: String) {
 
 #[when(regex = r"^I locate (.+) in the tool palette$")]
 fn when_locate_in_palette(world: &mut SubdMeshExtWorld, tool_name: String) {
+    let (action, kind) = gui_tool_for_key(&tool_name);
+    owner_start_tool(&mut world.owner, action, kind);
     let spec = PALETTE_SPECS
         .iter()
         .find(|s| s.tool_key == tool_name)
@@ -262,6 +287,8 @@ fn when_locate_in_palette(world: &mut SubdMeshExtWorld, tool_name: String) {
 
 #[when(regex = r"^I double-click the (.+) tool icon$")]
 fn when_double_click_tool_icon(world: &mut SubdMeshExtWorld, tool_name: String) {
+    let (action, kind) = gui_tool_for_key(&tool_name);
+    owner_start_tool(&mut world.owner, action, kind);
     let spec = DIRECT_SPECS
         .iter()
         .find(|s| s.tool_key == tool_name)
@@ -271,6 +298,12 @@ fn when_double_click_tool_icon(world: &mut SubdMeshExtWorld, tool_name: String) 
 
 #[then(expr = "a modal window titled {string} is shown")]
 fn then_modal_titled(world: &mut SubdMeshExtWorld, expected: String) {
+    assert!(
+        owner_surfacing_state(&mut world.owner)
+            .active_surfacing_tool
+            .is_some(),
+        "DesktopOwner must have an active surfacing tool session"
+    );
     let spec = world.active_tool_spec.as_ref().expect("active option spec");
     assert!(
         !spec.direct_start,
@@ -301,6 +334,12 @@ fn then_modal_controls(world: &mut SubdMeshExtWorld, step: &cucumber::gherkin::S
 
 #[then("its entry and option window match the observed capture:")]
 fn then_palette_capture(world: &mut SubdMeshExtWorld, step: &cucumber::gherkin::Step) {
+    assert!(
+        owner_surfacing_state(&mut world.owner)
+            .active_surfacing_tool
+            .is_some(),
+        "DesktopOwner must have an active surfacing tool session"
+    );
     let doc = step.docstring.as_deref().expect("capture docstring");
     let spec = world
         .active_tool_spec
@@ -324,6 +363,12 @@ fn then_palette_capture(world: &mut SubdMeshExtWorld, step: &cucumber::gherkin::
 
 #[then("no option window opens and the tool starts directly")]
 fn then_direct_start(world: &mut SubdMeshExtWorld) {
+    assert!(
+        owner_surfacing_state(&mut world.owner)
+            .active_surfacing_tool
+            .is_some(),
+        "DesktopOwner must have an active surfacing tool session"
+    );
     let spec = world.active_tool_spec.as_ref().expect("active direct spec");
     assert!(spec.direct_start);
     assert!(spec.modal_title.is_empty());

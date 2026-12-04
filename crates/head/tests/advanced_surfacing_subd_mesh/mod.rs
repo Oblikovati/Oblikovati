@@ -12,10 +12,13 @@ mod steps_subd_extrude;
 
 use cucumber::{World as _, WriterExt as _, given, then, writer, writer::Stats as _};
 use harness::{
-    SilentFactory, SilentObserver, TestExtrudeAccess, TestFiles, TestGuids, TestHost, bdd_root,
-    create_doc, default_policy,
+    SilentFactory, SilentObserver, SubdMeshDesktopOwner, TestExtrudeAccess, TestFiles, TestGuids,
+    TestHost, bdd_root, create_doc, default_policy, ensure_owner_part, new_desktop_owner,
+    owner_surfacing_state,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
+use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacingToolKind};
+use oblikovati_head::HeadWork;
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_model::surfacing::mesh::{
     HoleFillReport, MeshHoleFillOptionWindowState, MeshHoleFillQuality, MeshReduceMode,
@@ -45,6 +48,7 @@ enum LocatedMeshTool {
 
 #[derive(cucumber::World)]
 struct SubdMeshWorld {
+    owner: SubdMeshDesktopOwner,
     files: TestFiles,
     guids: TestGuids,
     replay: PartReplayService,
@@ -101,6 +105,7 @@ impl Default for SubdMeshWorld {
         let policy = default_policy();
         let mem_files = MemoryDocumentFiles::default();
         Self {
+            owner: new_desktop_owner(),
             files: FileWorkspace::new(SilentObserver, mem_files),
             guids: TestGuids(3000),
             replay: PartReplayService::with_policy(policy).unwrap(),
@@ -151,6 +156,7 @@ impl SubdMeshWorld {
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
 fn given_part_in_class_a_workspace(world: &mut SubdMeshWorld) {
+    ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "class-a-subd-mesh")
@@ -170,11 +176,19 @@ fn given_viewport_pointer_idle(world: &mut SubdMeshWorld) {
 
 #[given("no geometry is selected")]
 fn given_no_geometry_selected(world: &mut SubdMeshWorld) {
+    ensure_owner_part(&mut world.owner);
+    let _ = world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ClearSelection);
     world.selected_count = 0;
 }
 
 #[then(expr = "a modal window titled {string} is shown")]
 fn then_modal_window_titled(world: &mut SubdMeshWorld, expected_title: String) {
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::SubdSurface)
+    );
     match world.active_modal.expect("an option modal must be open") {
         ActiveOptionModal::SubdExtrude => {
             let opts = world.subd_extrude_options.as_ref().expect("extrude opts");

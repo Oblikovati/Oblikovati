@@ -14,10 +14,13 @@ mod steps_subd_ops_c;
 
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{
-    SilentFactory, SilentObserver, TestExtrudeAccess, TestFiles, TestGuids, TestHost, bdd_root,
-    create_doc, default_policy,
+    SilentFactory, SilentObserver, SubdMeshExtDesktopOwner, TestExtrudeAccess, TestFiles,
+    TestGuids, TestHost, bdd_root, create_doc, default_policy, ensure_owner_part,
+    new_desktop_owner,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
+use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_head::HeadWork;
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_model::surfacing::{
     curves::NurbsCurve3D,
@@ -32,6 +35,7 @@ use std::path::PathBuf;
 
 #[derive(cucumber::World)]
 struct SubdMeshExtWorld {
+    pub owner: SubdMeshExtDesktopOwner,
     files: TestFiles,
     guids: TestGuids,
     replay: PartReplayService,
@@ -106,6 +110,7 @@ impl Default for SubdMeshExtWorld {
     fn default() -> Self {
         let policy = default_policy();
         Self {
+            owner: new_desktop_owner(),
             files: FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default()),
             guids: TestGuids(4000),
             replay: PartReplayService::with_policy(policy).unwrap(),
@@ -178,6 +183,7 @@ impl SubdMeshExtWorld {
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
 fn given_part_in_class_a_workspace(world: &mut SubdMeshExtWorld) {
+    ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "class-a-subd-mesh-ext")
@@ -197,6 +203,10 @@ fn given_viewport_pointer_idle(world: &mut SubdMeshExtWorld) {
 
 #[given("no geometry is selected")]
 fn given_no_geometry_selected(world: &mut SubdMeshExtWorld) {
+    ensure_owner_part(&mut world.owner);
+    let _ = world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ClearSelection);
     world.selected_count = 0;
 }
 

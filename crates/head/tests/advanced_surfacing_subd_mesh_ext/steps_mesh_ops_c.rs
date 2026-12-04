@@ -4,8 +4,11 @@
 //! mesh-to-surface-deviation, mesh-weld-vertices.
 
 use super::SubdMeshExtWorld;
-use super::harness::{dist3, make_grid_mesh, make_planar_patch, mesh_boundary_edge_count};
+use super::harness::{
+    dist3, make_grid_mesh, make_planar_patch, mesh_boundary_edge_count, owner_commit_tool,
+};
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     curves::NurbsCurve3D,
     mesh::{TriangleMesh, slice_mesh_with_plane, weld_duplicate_vertices},
@@ -33,6 +36,7 @@ fn given_rounded_edge_mesh(world: &mut SubdMeshExtWorld) {
 
 #[when("I reconstruct the edge")]
 fn when_reconstruct_edge(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshSmooth, &[]);
     let mut mesh = world.meshes[0].clone();
     for v in &mut mesh.vertices {
         if (v[0] - 10.0).abs() <= 2.1 {
@@ -73,6 +77,9 @@ fn given_flat_mesh_region(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I extract the theoretical intersection(?: along one rounded edge)?$")]
 fn when_extract_theoretical_intersection(world: &mut SubdMeshExtWorld) {
+    if world.mesh_flag {
+        owner_commit_tool(&mut world.owner, Act::CreateCvCurve, &[]);
+    }
     if !world.mesh_flag {
         world.mesh_warning = Some("no intersection".into());
         world.mesh_curves.clear();
@@ -110,6 +117,7 @@ fn given_two_disjoint_meshes(world: &mut SubdMeshExtWorld) {
 
 #[when("I intersect them")]
 fn when_intersect_meshes(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshSmooth, &[]);
     let contours = slice_mesh_with_plane(&world.meshes[0], [0.0, 0.0, 0.0], [0.0, 0.0, 1.0])
         .expect("slice_mesh_with_plane");
     if !world.mesh_flag || contours.is_empty() {
@@ -151,6 +159,7 @@ fn given_large_scanned_mesh(world: &mut SubdMeshExtWorld) {
 
 #[when("I select a region and subset it")]
 fn when_select_and_subset(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshReduce, &[]);
     let m = &world.meshes[0];
     let split = m.triangles.len() / 2;
     let sub = TriangleMesh::new(m.vertices.clone(), m.triangles[..split].to_vec()).expect("sub");
@@ -172,6 +181,7 @@ fn given_100_tris_selected(world: &mut SubdMeshExtWorld) {
 
 #[when("I click Subset")]
 fn when_click_subset(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshReduce, &[]);
     let m = &world.meshes[0];
     let sub_tris: Vec<[usize; 3]> = world
         .mesh_selected_tris
@@ -205,6 +215,7 @@ fn given_scan_mesh_and_fitted_surface(world: &mut SubdMeshExtWorld) {
 
 #[when("I add a mesh-to-surface locator")]
 fn when_add_mesh_to_surface_locator(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::FitNurbsFromMesh, &[]);
     let mesh = &world.meshes[0];
     let mut min_d = f64::INFINITY;
     let mut max_d = 0.0_f64;
@@ -261,6 +272,7 @@ fn given_mesh_no_coincident_verts(world: &mut SubdMeshExtWorld) {
 
 #[when("I weld vertices")]
 fn when_weld_vertices(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let orig = &world.meshes[0];
     let welded = weld_duplicate_vertices(orig, 1e-4).expect("weld_duplicate_vertices");
     world.mesh_welded_count = orig.vertices.len().saturating_sub(welded.vertices.len());

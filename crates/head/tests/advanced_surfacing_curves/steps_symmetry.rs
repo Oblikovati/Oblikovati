@@ -104,6 +104,10 @@ fn when_enable_symmetry_and_move_cv_5mm(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("the mirrored CV on the other side moves by the mirrored 5 mm")]
 fn then_mirrored_cv_moves_mirrored_5mm(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world.surfacing_state().symmetry_active,
+        "DesktopOwner GUI state must report symmetry_active"
+    );
     let before = world.sym_body_before.as_ref().expect("before");
     let after = world.sym_body_after.as_ref().expect("after");
     let (eu, ev) = world.sym_edited_cv.expect("edited CV");
@@ -130,6 +134,13 @@ fn then_mirrored_cv_moves_mirrored_5mm(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I locate Symmetric Modeling in the tool palette")]
 fn when_locate_symmetric_modeling_palette(world: &mut CurvesCvSymmetryWorld) {
+    world.ensure_owner_part();
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+            GuiSymmetryPlanePreset::Xz,
+        ))
+        .expect("configure XZ symmetry plane");
     world.active_modal = Some(ActiveCurveModal::SymmetricModeling(
         SymmetricModelingOptionsWindow::open_default(),
     ));
@@ -170,6 +181,10 @@ fn when_drag_centerline_cv_away_from_plane(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("it moves only within the plane")]
 fn then_centerline_cv_moves_only_within_plane(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world.surfacing_state().symmetry_active,
+        "DesktopOwner GUI state must report symmetry_active"
+    );
     let before = world.sym_body_before.as_ref().expect("before");
     let after = world.sym_body_after.as_ref().expect("after");
     let (u, v) = world.sym_centerline_cv.expect("centerline CV");

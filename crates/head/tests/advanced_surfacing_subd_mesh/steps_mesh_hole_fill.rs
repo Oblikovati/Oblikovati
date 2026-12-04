@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step bindings for `features/advanced-surfacing/mesh-hole-fill/mesh-hole-fill.feature`.
 
+use super::harness::{owner_commit_tool, owner_start_tool, owner_surfacing_ops};
 use super::{LocatedMeshTool, SubdMeshWorld};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::mesh::{
     MeshHoleFillOptionWindowState, TriangleMesh, fill_planar_boundary_holes,
     fill_planar_boundary_holes_with_max_size, mesh_extract_boundaries,
@@ -51,6 +54,12 @@ fn given_mesh_with_small_hole(world: &mut SubdMeshWorld) {
 
 #[when("I fill the hole")]
 fn when_fill_the_hole(world: &mut SubdMeshWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::MeshHoleFill),
+        &[("width", 10.0)],
+    )
+    .expect("commit MeshHoleFill via DesktopOwner");
     let mesh = world.hole_mesh.as_ref().expect("holed mesh");
     let report = fill_planar_boundary_holes(mesh).expect("fill_planar_boundary_holes");
     world.hole_fill_report = Some(report);
@@ -58,6 +67,12 @@ fn when_fill_the_hole(world: &mut SubdMeshWorld) {
 
 #[then("the hole is closed by new triangles")]
 fn then_hole_closed_by_new_triangles(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::MeshSurface { .. })),
+        "DesktopOwner must contain committed MeshHoleFill feature"
+    );
     let orig = world.hole_mesh.as_ref().expect("original holed mesh");
     let report = world.hole_fill_report.as_ref().expect("hole fill report");
 
@@ -77,6 +92,11 @@ fn then_hole_closed_by_new_triangles(world: &mut SubdMeshWorld) {
 
 #[when("I locate Mesh Hole Fill in the tool palette")]
 fn when_locate_mesh_hole_fill(world: &mut SubdMeshWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::MeshHoleFill,
+        GuiSurfacingToolKind::MeshHoleFill,
+    );
     world.hole_fill_options = Some(MeshHoleFillOptionWindowState::default());
     world.located_mesh_tool = Some(LocatedMeshTool::HoleFill);
 }
@@ -129,6 +149,12 @@ fn given_holes_100_and_200_with_max_150(world: &mut SubdMeshWorld) {
 
 #[when("I click Fill All")]
 fn when_click_fill_all(world: &mut SubdMeshWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::MeshHoleFill),
+        &[("width", 10.0)],
+    )
+    .expect("commit MeshHoleFill Fill All via DesktopOwner");
     let mesh = world.hole_mesh.as_ref().expect("holed mesh");
     let max_size = world
         .hole_fill_options
@@ -142,6 +168,12 @@ fn when_click_fill_all(world: &mut SubdMeshWorld) {
 
 #[then("only the 100-edge hole is filled")]
 fn then_only_100_edge_hole_filled(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::MeshSurface { .. })),
+        "DesktopOwner must contain committed MeshHoleFill feature"
+    );
     let report = world.hole_fill_report.as_ref().expect("hole fill report");
     assert_eq!(report.holes_filled, 1, "expected exactly 1 hole filled");
     assert_eq!(

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step bindings for `features/advanced-surfacing/subdiv-extrude/subdiv-extrude.feature`.
 
-use super::harness::{add_feature, assert_healthy, dist3};
+use super::harness::{
+    add_feature, assert_healthy, dist3, owner_commit_tool, owner_start_tool, owner_surfacing_ops,
+};
 use super::{ActiveOptionModal, SubdMeshWorld};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::subd::{
     SubdCage, SubdExtrudeOptionWindowState, catmull_clark_subdivide, subd_extrude_face,
     subd_to_nurbs_patches,
@@ -60,6 +64,12 @@ fn when_extrude_face_by_10_mm(world: &mut SubdMeshWorld) {
     let nurbs = subd_to_nurbs_patches(&extruded, 2).expect("subd_to_nurbs_patches");
     assert!(!nurbs.patches.is_empty());
 
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::CreateSubdSurface),
+        &[("height", 10.0), ("subdiv_levels", 2.0)],
+    )
+    .expect("commit SubdSurface extrude via DesktopOwner");
     // Register a first-class SubdSurface feature in the active part document.
     let host = world.host();
     add_feature(
@@ -77,6 +87,12 @@ fn when_extrude_face_by_10_mm(world: &mut SubdMeshWorld) {
 
 #[then("a new box-like protrusion 10 mm high is created on that face")]
 fn then_box_protrusion_10_mm_created(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::SubdSurface { .. })),
+        "DesktopOwner must contain committed SubdSurface feature"
+    );
     let orig = world.subd_cage.as_ref().expect("original cage");
     let extruded = world.subd_extruded.as_ref().expect("extruded cage");
     let face_idx = world.subd_selected_face.expect("selected face");
@@ -115,6 +131,11 @@ fn then_box_protrusion_10_mm_created(world: &mut SubdMeshWorld) {
 
 #[when("I open the Subdiv Extrude option window")]
 fn when_open_subdiv_extrude_options(world: &mut SubdMeshWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::CreateSubdSurface,
+        GuiSurfacingToolKind::SubdSurface,
+    );
     world.subd_extrude_options = Some(SubdExtrudeOptionWindowState::default());
     world.active_modal = Some(ActiveOptionModal::SubdExtrude);
 }
@@ -135,6 +156,12 @@ fn given_a_picked_face(world: &mut SubdMeshWorld) {
 
 #[when("I extrude and type 10")]
 fn when_extrude_and_type_10(world: &mut SubdMeshWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::CreateSubdSurface),
+        &[("height", 10.0), ("subdiv_levels", 2.0)],
+    )
+    .expect("commit SubdSurface extrude 10 via DesktopOwner");
     let cage = world.subd_cage.as_ref().expect("SubD cage");
     let face_idx = world.subd_selected_face.expect("picked face");
     let offset = scale3(world.subd_extrude_normal, 10.0);
@@ -144,6 +171,12 @@ fn when_extrude_and_type_10(world: &mut SubdMeshWorld) {
 
 #[then("the face moves 10 mm along its normal with new side faces")]
 fn then_face_moves_10_mm_along_normal(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::SubdSurface { .. })),
+        "DesktopOwner must contain committed SubdSurface feature"
+    );
     let orig = world.subd_cage.as_ref().expect("original cage");
     let extruded = world.subd_extruded.as_ref().expect("extruded cage");
     let face_idx = world.subd_selected_face.expect("picked face");

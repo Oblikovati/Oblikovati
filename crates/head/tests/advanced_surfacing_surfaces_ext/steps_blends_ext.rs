@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Step bindings for `freeform-blend`, `multi-edge-blend`, and `profile-blend` (#4252, #4261).
 
-use super::harness::{make_flat_patch, make_line_curve};
+use super::harness::{make_flat_patch, make_line_curve, owner_commit_tool};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     fillets_blends::{
         FreeformBlendSpec, SurfaceEdgeSide, build_freeform_blend, extract_edge_curve,
@@ -39,6 +40,7 @@ fn when_select_s1_s2_edges(world: &mut SurfacesExtWorld) {
 
 #[when("I set both side continuities to G2 Curvature")]
 fn when_set_both_g2(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let (s1, s2) = (&world.fixture_patches[0], &world.fixture_patches[1]);
     let spec = FreeformBlendSpec {
         surface_a: s1.clone(),
@@ -90,6 +92,11 @@ fn given_g2_freeform_preview(world: &mut SurfacesExtWorld) {
 
 #[when("I reduce Form Factor from 1.0 to 0.3")]
 fn when_reduce_form_factor(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateSurfaceFillet,
+        &[("form_factor", 0.3)],
+    );
     world.freeform_form_factor = 0.3;
     when_set_both_g2(world);
 }
@@ -206,6 +213,7 @@ fn given_multi_edge_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the five edges around the hole and confirm")]
 fn when_select_five_edges(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     world.result_patches = (0..5)
         .map(|i| make_flat_patch([i as f64, 0.0, 0.0], 1.0, 1.0))
         .collect();
@@ -269,6 +277,7 @@ fn given_profile_blend_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the S1 edge and S2 edge, accept the boundaries, and select profile curve P")]
 fn when_select_profile_blend_inputs(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let (s1, s2) = make_two_gap_surfaces();
     let e1 = extract_edge_curve(&s1, SurfaceEdgeSide::UMax).expect("e1");
     let e2 = extract_edge_curve(&s2, SurfaceEdgeSide::UMin).expect("e2");

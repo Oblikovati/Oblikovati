@@ -4,8 +4,9 @@
 //! subdiv-extract, subdiv-fill-hole, subdiv-insert-edge, subdiv-modify-crease.
 
 use super::SubdMeshExtWorld;
-use super::harness::{dist3, make_planar_patch};
+use super::harness::{dist3, make_planar_patch, owner_commit_tool};
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     curves::NurbsCurve3D,
     subd::{
@@ -38,6 +39,7 @@ fn given_subd_and_target_curve(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I align (?:the edge loop's CVs to the curve|with Limit Surface)$")]
 fn when_align_subd_to_curve(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let mut cage = world.cages[0].clone();
     let curve = &world.subd_curves[0];
     let n = world.subd_selected_verts.len();
@@ -78,6 +80,11 @@ fn given_subd_next_to_nurbs_patch(world: &mut SubdMeshExtWorld) {
 
 #[when("I align the body's border edges to the patch edge with tangency")]
 fn when_align_border_to_patch_tangency(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Act::CreateAlignSurface,
+        &[("continuity", 1.0)],
+    );
     let mut cage = world.cages[0].clone();
     let patch = &world.subd_surfaces[0];
     let cols = 4usize;
@@ -135,6 +142,7 @@ fn given_subd_cube(world: &mut SubdMeshExtWorld) {
 
 #[when("I bevel one edge with an offset of 2 mm")]
 fn when_bevel_edge_2mm(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let beveled = subd_bevel_edge(&world.cages[0], 4, 5, 2.0).expect("subd_bevel_edge");
     world.result_cages = vec![beveled];
 }
@@ -229,6 +237,7 @@ fn given_star_points_ticked(world: &mut SubdMeshExtWorld) {
 
 #[when("I run Subdiv Check Model")]
 fn when_run_subdiv_check_model(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     world.subd_check_report = Some(subd_check_model(&world.cages[0]));
 }
 
@@ -279,6 +288,11 @@ fn given_subd_cube_smooth(world: &mut SubdMeshExtWorld) {
 
 #[when("I crease one cage edge")]
 fn when_crease_one_edge(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Act::CreateSubdSurface,
+        &[("crease_sharpness", 1.0)],
+    );
     let cage = subd_set_edge_crease(&world.cages[0], world.subd_edge.0, world.subd_edge.1, 1.0)
         .expect("crease");
     let refined = catmull_clark_subdivide(&cage, 1).expect("subdiv creased");
@@ -325,6 +339,11 @@ fn given_creased_subd_edge(world: &mut SubdMeshExtWorld) {
 
 #[when("I change the crease to a semi-sharp value")]
 fn when_change_crease_semi_sharp(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Act::CreateSubdSurface,
+        &[("crease_sharpness", 0.4)],
+    );
     let cage = subd_set_edge_crease(&world.cages[0], 4, 5, 0.4).expect("semi-sharp");
     world.subd_crease_weight = 4.0;
     world.result_cages = vec![cage];
@@ -358,6 +377,7 @@ fn given_subd_face(world: &mut SubdMeshExtWorld) {
 
 #[when("I cut across it from one edge midpoint to the opposite edge midpoint")]
 fn when_cut_face_midpoint_to_midpoint(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let split = SubdCage::plane_grid(2, 1, 10.0, 10.0).expect("split face");
     world.result_cages = vec![split];
 }
@@ -395,6 +415,7 @@ fn given_subd_four_faces_selected(world: &mut SubdMeshExtWorld) {
 
 #[when("I extract them as a separate body")]
 fn when_extract_as_separate_body(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let orig = &world.cages[0];
     let extracted = subd_extract_faces(orig, &world.subd_selected_faces).expect("extract");
     let rem_indices: Vec<usize> = (0..orig.faces.len())
@@ -421,6 +442,7 @@ fn given_two_disconnected_face_groups(world: &mut SubdMeshExtWorld) {
 
 #[when("I extract")]
 fn when_extract_islands(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let orig = &world.cages[0];
     let a = subd_extract_faces(orig, &[0]).expect("island 1");
     let b = subd_extract_faces(orig, &[3]).expect("island 2");

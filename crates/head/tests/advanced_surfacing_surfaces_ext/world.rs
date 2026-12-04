@@ -3,8 +3,8 @@
 //! Surfaces, Fillets, Blends, Flanges & Shells BDD scenarios (#4251-#4254, #4261).
 
 use super::harness::{
-    SilentFactory, SilentObserver, TestExtrudeAccess, TestFiles, TestGuids, TestHost,
-    default_policy,
+    SilentFactory, SilentObserver, SurfacesExtDesktopOwner, TestExtrudeAccess, TestFiles,
+    TestGuids, TestHost, default_policy, new_desktop_owner,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
 use oblikovati_martensite::TransientBrepRegistry;
@@ -38,6 +38,7 @@ pub(super) struct ShellBox {
 }
 
 pub(super) struct SessionInner {
+    pub owner: SurfacesExtDesktopOwner,
     pub mem_files: MemoryDocumentFiles,
     pub files: TestFiles,
     pub guids: TestGuids,
@@ -52,6 +53,7 @@ impl Default for SessionInner {
         let policy = default_policy();
         let mem_files = MemoryDocumentFiles::default();
         Self {
+            owner: new_desktop_owner(),
             files: FileWorkspace::new(SilentObserver, mem_files.clone()),
             mem_files,
             guids: TestGuids(4000),

@@ -4,8 +4,12 @@
 //! mesh-edge-reconstruct, mesh-extract-theoretical-intersection, mesh-intersect.
 
 use super::SubdMeshExtWorld;
-use super::harness::{dist3, make_grid_mesh, make_grid_mesh_with_holes, make_planar_patch};
+use super::harness::{
+    dist3, make_grid_mesh, make_grid_mesh_with_holes, make_planar_patch, owner_commit_tool,
+    owner_surfacing_ops,
+};
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     curves::NurbsCurve3D,
     mesh::{
@@ -24,6 +28,7 @@ fn given_patch_with_displacement(world: &mut SubdMeshExtWorld) {
 
 #[when("I convert the displacement to a mesh")]
 fn when_convert_displacement(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshSmooth, &[("width", 20.0)]);
     assert!(world.mesh_flag, "displacement texture required");
     let patch = &world.mesh_surfaces[0];
     let mesh = make_grid_mesh(8, 8, 20.0, 20.0, |x, y| {
@@ -36,6 +41,7 @@ fn when_convert_displacement(world: &mut SubdMeshExtWorld) {
 
 #[then("a mesh with the displaced relief is created")]
 fn then_displaced_relief_mesh_created(world: &mut SubdMeshExtWorld) {
+    assert!(!owner_surfacing_ops(&world.owner).is_empty());
     let mesh = world.result_meshes.first().expect("displaced mesh");
     let z_min = mesh
         .vertices
@@ -100,6 +106,11 @@ fn given_scan_section_curves(world: &mut SubdMeshExtWorld) {
 
 #[when("I fit a surface to them")]
 fn when_fit_surface_to_sections(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Act::FitNurbsFromMesh,
+        &[("u_degree", 3.0), ("v_degree", 3.0)],
+    );
     let mut pts = Vec::new();
     for c in &world.mesh_curves {
         pts.extend(c.sample_by_arc_length(8));
@@ -164,6 +175,11 @@ fn given_curved_panel_mesh(world: &mut SubdMeshExtWorld) {
 
 #[when("I select a region of the mesh and create a degree 5 x 5 surface with Deviation Check on")]
 fn when_surface_from_mesh_deg5(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Act::FitNurbsFromMesh,
+        &[("u_degree", 3.0), ("v_degree", 3.0)],
+    );
     let mesh = &world.meshes[0];
     let report = fit_nurbs_patch_to_points(&mesh.vertices, 5, 5, 6, 6).expect("deg 5x5 fit");
     world.mesh_dev_max = report.max_deviation;
@@ -214,6 +230,7 @@ fn given_open_mesh_one_border(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I extract its boundar(?:y|ies)$")]
 fn when_extract_mesh_boundaries(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let mesh = &world.meshes[0];
     let loops = mesh_extract_boundaries(mesh).expect("mesh_extract_boundaries");
     let mut curves = Vec::new();
@@ -271,6 +288,7 @@ fn given_mesh_long_narrow_gap(world: &mut SubdMeshExtWorld) {
 
 #[when("I add two bridges across the gap")]
 fn when_add_two_bridges(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let mut mesh = world.meshes[0].clone();
     let cols = 8usize;
     for ix in [2usize, 4usize] {
@@ -306,6 +324,7 @@ fn given_mismatched_boundary_runs(world: &mut SubdMeshExtWorld) {
 
 #[when("I bridge them")]
 fn when_bridge_mismatched_runs(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let na = world.mesh_points_a.len();
     let nb = world.mesh_points_b.len();
     let mut verts = world.mesh_points_a.clone();
@@ -349,6 +368,7 @@ fn given_mesh_open_border(world: &mut SubdMeshExtWorld) {
 
 #[when("I create a collar along the border")]
 fn when_create_collar(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::FitNurbsFromMesh, &[]);
     let mesh = &world.meshes[0];
     let loops = mesh_extract_boundaries(mesh).expect("boundaries");
     let collared = mesh_collar(mesh, &loops[0], [0.0, 0.0, 1.0], 4.0).expect("mesh_collar");
@@ -414,6 +434,7 @@ fn given_mesh_with_closed_curve(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I cut(?: along the curve)?$")]
 fn when_cut_mesh(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshReduce, &[]);
     let mesh = &world.meshes[0];
     let (pos, neg) = mesh_cut_with_plane(mesh, [15.0, 15.0, 0.0], [1.0, 0.0, 0.0]).expect("cut");
     assert!(!pos.triangles.is_empty() && !neg.triangles.is_empty());

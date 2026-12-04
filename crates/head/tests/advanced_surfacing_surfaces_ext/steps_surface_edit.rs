@@ -2,9 +2,10 @@
 //! Step bindings for `trim-convert`, `insert-isoparm`, `planarize-hull`,
 //! and `reverse-surface-uv` (#4253, #4254, #4261).
 
-use super::harness::{dist3, make_bicubic_patch, make_flat_patch};
+use super::harness::{dist3, make_bicubic_patch, make_flat_patch, owner_commit_tool};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     advanced_ops::planarize_hull,
     align_rebuild::rebuild_surface,
@@ -25,6 +26,7 @@ fn given_patch_four_sided_trim(world: &mut SurfacesExtWorld) {
 
 #[when("I trim-convert the region")]
 fn when_trim_convert_region(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateTrimSurface, &[]);
     let src = world.source_patch.as_ref().expect("source patch");
     let converted =
         trim_convert_uv_region(src, 0.2, 0.8, 0.2, 0.8).expect("trim_convert_uv_region");
@@ -84,6 +86,11 @@ fn given_insert_span_active(world: &mut SurfacesExtWorld) {
 
 #[when("I pick a U isoparm on P1, snap to the midpoint between two spans and confirm")]
 fn when_insert_u_isoparm_midpoint(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateRebuildSurface,
+        &[("u_spans", 3.0)],
+    );
     let p1 = world
         .fixture_patches
         .first()
@@ -121,6 +128,11 @@ fn then_hull_row_previewed(world: &mut SurfacesExtWorld) {
 
 #[when(regex = r"^I insert an isoparm at u ([0-9.]+)$")]
 fn when_insert_isoparm_at_u(world: &mut SurfacesExtWorld, _u: f64) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateRebuildSurface,
+        &[("u_spans", 2.0)],
+    );
     let src = make_bicubic_patch([0.0, 0.0, 0.0], 10.0, 10.0, 0.4);
     let rebuilt = rebuild_surface(&src, src.u_degree, src.v_degree, 2, 1).expect("insert isoparm");
     let mut max_dev = 0.0_f64;
@@ -157,6 +169,7 @@ fn given_wavy_second_cv_row(world: &mut SurfacesExtWorld) {
 
 #[when("I planarize that row")]
 fn when_planarize_row(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateFairSurface, &[]);
     let src = world.source_patch.as_ref().expect("wavy patch");
     world.result_patch = Some(planarize_hull(src, true).expect("planarize_hull"));
 }
@@ -228,6 +241,7 @@ fn given_patch_known_uv(world: &mut SurfacesExtWorld) {
 
 #[when("I swap U and V")]
 fn when_swap_uv(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRebuildSurface, &[]);
     let src = world.source_patch.as_ref().expect("src");
     let nu = src.poles_u();
     let nv = src.poles_v();
@@ -264,6 +278,7 @@ fn given_trimmed_surface_circular_hole(world: &mut SurfacesExtWorld) {
 
 #[when("I reverse its U direction")]
 fn when_reverse_u_direction(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRebuildSurface, &[]);
     let src = world.source_patch.as_ref().expect("src");
     let mut grid = src.cv_grid.clone();
     grid.reverse();

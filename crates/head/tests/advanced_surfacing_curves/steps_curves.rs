@@ -4,7 +4,12 @@
 
 use super::{ActiveCurveModal, CurvesCvSymmetryWorld};
 use cucumber::{given, then, when};
-use oblikovati_gui::{NewCvCurveOptionsWindow, NewEditPointCurveOptionsWindow};
+use oblikovati_gui::{
+    GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind, NewCvCurveOptionsWindow,
+    NewEditPointCurveOptionsWindow,
+};
+use oblikovati_head::HeadWork;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::NurbsCurve3D;
 use oblikovati_model::vec3;
 
@@ -59,7 +64,14 @@ fn min_distance_to_curve(curve: &NurbsCurve3D, target: [f64; 3]) -> f64 {
 
 #[given("an empty part is open and New CV Curve is active with degree 3")]
 fn given_empty_part_new_cv_curve_deg3(world: &mut CurvesCvSymmetryWorld) {
-    let _ = world.active_doc_id();
+    world.start_tool(Act::CreateCvCurve, GuiSurfacingToolKind::CvCurve);
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(Act::SetSurfacingToolParam {
+            key: "degree".into(),
+            value: 3.0,
+        })
+        .expect("set CvCurve degree 3");
     world.cv_curve_active = true;
     world.cv_curve_target_degree = 3;
     world.cv_curve_progressive = false;
@@ -69,7 +81,10 @@ fn given_empty_part_new_cv_curve_deg3(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I type the CV positions 0 0 0, 30 0 10, 70 0 10 and 100 0 0")]
 fn when_type_four_cv_positions(world: &mut CurvesCvSymmetryWorld) {
-    assert!(world.cv_curve_active);
+    assert_eq!(
+        world.surfacing_state().active_surfacing_tool,
+        Some(GuiSurfacingToolKind::CvCurve)
+    );
     // Input coordinates in mm -> database units in cm.
     let cvs = vec![
         [0.0, 0.0, 0.0],
@@ -79,12 +94,29 @@ fn when_type_four_cv_positions(world: &mut CurvesCvSymmetryWorld) {
     ];
     let curve = NurbsCurve3D::from_cvs(world.cv_curve_target_degree, cvs.clone(), None)
         .expect("construct degree-3 CV curve");
+    world
+        .commit_tool(
+            None,
+            &[
+                ("length", 10.0),
+                ("height", 1.0),
+                ("degree", world.cv_curve_target_degree as f64),
+            ],
+        )
+        .expect("commit CvCurve via DesktopOwner");
     world.cv_curve_placed_cvs = cvs;
     world.cv_curves.push(curve);
 }
 
 #[then("a degree 3 curve with one span and four CVs is created")]
 fn then_degree3_one_span_four_cvs_created(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Curve3D { .. })),
+        "DesktopOwner PartDocument must contain committed Curve3D feature"
+    );
     let curve = world.cv_curves.last().expect("created CV curve");
     assert_eq!(curve.degree, 3);
     assert_eq!(curve.control_points.len(), 4);
@@ -95,6 +127,13 @@ fn then_degree3_one_span_four_cvs_created(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("the control panel reports degree 3 and 1 span")]
 fn then_control_panel_reports_deg3_1_span(world: &mut CurvesCvSymmetryWorld) {
+    if !world.surfacing_state().control_panel_open {
+        world
+            .owner
+            .advanced_surfacing_action_from_gui(Act::ToggleSurfacingControlPanel)
+            .expect("open control panel");
+    }
+    assert!(world.surfacing_state().control_panel_open);
     let curve = world.cv_curves.last().expect("created CV curve");
     assert_eq!(curve.degree, 3);
     assert_eq!(curve_span_count(curve), 1);
@@ -102,6 +141,12 @@ fn then_control_panel_reports_deg3_1_span(world: &mut CurvesCvSymmetryWorld) {
 
 #[given("a curve with four CVs has just been entered")]
 fn given_curve_with_four_cvs_entered(world: &mut CurvesCvSymmetryWorld) {
+    world
+        .commit_tool(
+            Some(Act::CreateCvCurve),
+            &[("length", 10.0), ("height", 1.0), ("degree", 3.0)],
+        )
+        .expect("commit first CvCurve via DesktopOwner");
     world.cv_curve_active = true;
     world.cv_curve_target_degree = 3;
     let cvs = vec![
@@ -117,7 +162,8 @@ fn given_curve_with_four_cvs_entered(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I re-activate New CV Curve and type a new first CV")]
 fn when_reactivate_new_cv_curve_type_first(world: &mut CurvesCvSymmetryWorld) {
-    // Re-activating New CV Curve commits the previous curve and starts a fresh CV buffer.
+    // Re-activating New CV Curve starts a fresh interactive session on DesktopOwner.
+    world.start_tool(Act::CreateCvCurve, GuiSurfacingToolKind::CvCurve);
     world.cv_curve_active = true;
     world.cv_curve_placed_cvs.clear();
     world.cv_curve_placed_cvs.push([0.0, 5.0, 0.0]);
@@ -125,6 +171,11 @@ fn when_reactivate_new_cv_curve_type_first(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("a new curve is started instead of extending the previous curve")]
 fn then_new_curve_started_not_extending(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world.surfacing_state().active_surfacing_tool,
+        Some(GuiSurfacingToolKind::CvCurve)
+    );
+    assert_eq!(world.surfacing_ops().len(), 1);
     assert_eq!(world.cv_curves.len(), 1);
     assert_eq!(world.cv_curves[0].control_points.len(), 4);
     assert_eq!(world.cv_curve_placed_cvs.len(), 1);
@@ -133,6 +184,7 @@ fn then_new_curve_started_not_extending(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I open the New CV Curve option window")]
 fn when_open_new_cv_curve_option_window(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(Act::CreateCvCurve, GuiSurfacingToolKind::CvCurve);
     world.active_modal = Some(ActiveCurveModal::NewCvCurve(
         NewCvCurveOptionsWindow::open_default(),
     ));
@@ -166,6 +218,7 @@ fn then_new_cv_curve_window_settings(world: &mut CurvesCvSymmetryWorld) {
 
 #[given("target degree 3 with Progressive Degree on")]
 fn given_target_deg3_progressive_on(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(Act::CreateCvCurve, GuiSurfacingToolKind::CvCurve);
     world.cv_curve_active = true;
     world.cv_curve_target_degree = 3;
     world.cv_curve_progressive = true;
@@ -183,6 +236,13 @@ fn when_place_two_cvs(world: &mut CurvesCvSymmetryWorld) {
     } else {
         world.cv_curve_target_degree
     };
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(Act::SetSurfacingToolParam {
+            key: "degree".into(),
+            value: effective_degree as f64,
+        })
+        .expect("update progressive degree on DesktopOwner");
     let curve = NurbsCurve3D::from_cvs(effective_degree, world.cv_curve_placed_cvs.clone(), None)
         .expect("progressive degree in-progress curve");
     world.cv_curve_in_progress = Some(curve);
@@ -190,6 +250,14 @@ fn when_place_two_cvs(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("the curve in progress is degree 1")]
 fn then_curve_in_progress_degree_1(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world
+            .surfacing_state()
+            .active_tool_params
+            .get("degree")
+            .copied(),
+        Some(1.0)
+    );
     let curve = world
         .cv_curve_in_progress
         .as_ref()
@@ -202,7 +270,10 @@ fn then_curve_in_progress_degree_1(world: &mut CurvesCvSymmetryWorld) {
 
 #[given("an empty part is open and New Edit Point Curve is active")]
 fn given_empty_part_new_edit_point_curve(world: &mut CurvesCvSymmetryWorld) {
-    let _ = world.active_doc_id();
+    world.start_tool(
+        Act::CreateEditPointCurve,
+        GuiSurfacingToolKind::EditPointCurve,
+    );
     world.edit_point_active = true;
     world.edit_points.clear();
     world.edit_point_curve = None;
@@ -210,7 +281,10 @@ fn given_empty_part_new_edit_point_curve(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I place five edit points")]
 fn when_place_five_edit_points(world: &mut CurvesCvSymmetryWorld) {
-    assert!(world.edit_point_active);
+    assert_eq!(
+        world.surfacing_state().active_surfacing_tool,
+        Some(GuiSurfacingToolKind::EditPointCurve)
+    );
     let pts = vec![
         [0.0, 0.0, 0.0],
         [2.5, 1.2, 0.3],
@@ -220,12 +294,22 @@ fn when_place_five_edit_points(world: &mut CurvesCvSymmetryWorld) {
     ];
     let curve = NurbsCurve3D::interpolate_edit_points(3, &pts)
         .expect("interpolate 5 edit points as degree-3 NURBS");
+    world
+        .commit_tool(None, &[("length", 10.0), ("degree", 3.0)])
+        .expect("commit EditPointCurve via DesktopOwner");
     world.edit_points = pts;
     world.edit_point_curve = Some(curve);
 }
 
 #[then("a curve that passes through all five points is created")]
 fn then_curve_passes_through_all_five_points(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Curve3D { .. })),
+        "DesktopOwner PartDocument must contain committed EditPointCurve"
+    );
     let curve = world
         .edit_point_curve
         .as_ref()
@@ -243,6 +327,10 @@ fn then_curve_passes_through_all_five_points(world: &mut CurvesCvSymmetryWorld) 
 
 #[when("I open the New Edit Point Curve option window")]
 fn when_open_new_edit_point_option_window(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(
+        Act::CreateEditPointCurve,
+        GuiSurfacingToolKind::EditPointCurve,
+    );
     world.active_modal = Some(ActiveCurveModal::NewEditPointCurve(
         NewEditPointCurveOptionsWindow::open_default(),
     ));
@@ -259,12 +347,20 @@ fn then_new_edit_point_modal_titled(world: &mut CurvesCvSymmetryWorld) {
 
 #[given("I place an edit point")]
 fn given_place_an_edit_point(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(
+        Act::CreateEditPointCurve,
+        GuiSurfacingToolKind::EditPointCurve,
+    );
     world.edit_point_active = true;
     world.edit_points = vec![[1.0, 2.0, 0.0]];
 }
 
 #[when("I place another at the same location")]
 fn when_place_duplicate_edit_point(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world.surfacing_state().active_surfacing_tool,
+        Some(GuiSurfacingToolKind::EditPointCurve)
+    );
     let candidate = [1.0, 2.0, 0.0];
     // Verify the underlying model also rejects coinciding consecutive edit points.
     assert!(NurbsCurve3D::interpolate_edit_points(1, &[world.edit_points[0], candidate]).is_err());
@@ -279,5 +375,6 @@ fn when_place_duplicate_edit_point(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("no point is added")]
 fn then_no_edit_point_added(world: &mut CurvesCvSymmetryWorld) {
+    assert!(world.surfacing_ops().is_empty());
     assert_eq!(world.edit_points.len(), 1);
 }

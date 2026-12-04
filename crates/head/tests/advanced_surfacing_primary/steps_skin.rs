@@ -2,9 +2,13 @@
 //! Cucumber step bindings for `features/advanced-surfacing/skin-surface/skin-surface.feature`.
 
 use super::PrimarySurfacingWorld;
-use super::harness::{add_feature, assert_healthy, assert_pt_near, dist3};
+use super::harness::{
+    add_feature, assert_healthy, assert_pt_near, dist3, owner_commit_tool, owner_start_tool,
+    owner_surfacing_ops, owner_surfacing_state,
+};
 use cucumber::{given, then, when};
 use oblikovati_automation::PartUpdateAccess;
+use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacingToolKind};
 use oblikovati_model::feature::{
     part::PartFeatureDefinition,
     surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
@@ -49,19 +53,30 @@ fn ensure_fixture_sections(world: &mut PrimarySurfacingWorld) {
 
 #[given("Skin is active")]
 fn given_skin_active(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        GuiAdvancedSurfacingAction::CreateSkin,
+        GuiSurfacingToolKind::Skin,
+    );
     world.skin_active = true;
     world.skin_options = SkinOptions::default();
 }
 
 #[when("I select section curve A and then section curve B")]
 fn when_select_curve_a_then_b(world: &mut PrimarySurfacingWorld) {
-    assert!(world.skin_active, "Skin tool must be active");
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Skin),
+        "Skin tool must be active on DesktopOwner"
+    );
     ensure_fixture_sections(world);
     let a = world.fixture_curves[0].clone();
     let b = world.fixture_curves[1].clone();
     world.skin_sections = vec![a.clone(), b.clone()];
     let patch = skin_surface(&world.skin_sections).expect("2-section skin surface");
     world.skin_patch = Some(patch);
+    owner_commit_tool(&mut world.owner, None, &[("sections", 2.0)])
+        .expect("commit 2-section Skin via DesktopOwner");
     let host = world.host();
     add_feature(&host, "skin", json!({ "sections": [a, b] }));
     assert_healthy(&host);
@@ -69,6 +84,12 @@ fn when_select_curve_a_then_b(world: &mut PrimarySurfacingWorld) {
 
 #[then("a ruled surface is created between A and B")]
 fn then_ruled_surface_created(world: &mut PrimarySurfacingWorld) {
+    let ops = owner_surfacing_ops(&world.owner);
+    assert!(
+        ops.iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
+        "DesktopOwner PartDocument must contain a committed Skin feature"
+    );
     let patch = world.skin_patch.as_ref().expect("skin patch created");
     assert_eq!(
         patch.v_degree, 1,
@@ -118,12 +139,18 @@ fn then_third_plain_selection_starts_new_skin(world: &mut PrimarySurfacingWorld)
 
 #[when("I select curve A, then add curves B and C with the additive selection modifier")]
 fn when_select_a_add_b_c(world: &mut PrimarySurfacingWorld) {
-    assert!(world.skin_active, "Skin tool must be active");
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Skin),
+        "Skin tool must be active on DesktopOwner"
+    );
     ensure_fixture_sections(world);
     let secs = world.fixture_curves[0..3].to_vec();
     let patch = skin_surface(&secs).expect("3-section skin surface");
     world.skin_sections = secs.clone();
     world.skin_patch = Some(patch);
+    owner_commit_tool(&mut world.owner, None, &[("sections", 3.0)])
+        .expect("commit 3-section Skin via DesktopOwner");
     let host = world.host();
     add_feature(&host, "skin", json!({ "sections": secs }));
     assert_healthy(&host);
@@ -131,6 +158,12 @@ fn when_select_a_add_b_c(world: &mut PrimarySurfacingWorld) {
 
 #[then("one surface passes through A, B and C in selection order")]
 fn then_one_surface_passes_through_abc(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
+        "DesktopOwner PartDocument must contain committed Skin feature"
+    );
     let patch = world.skin_patch.as_ref().expect("3-section skin patch");
     let (a, b, c) = (
         &world.skin_sections[0],
@@ -198,10 +231,22 @@ fn when_set_topology_closed(world: &mut PrimarySurfacingWorld) {
         skin_surface_with_options(&world.skin_sections, &world.skin_options)
             .expect("closed skin surface"),
     );
+    owner_commit_tool(
+        &mut world.owner,
+        Some(GuiAdvancedSurfacingAction::CreateSkin),
+        &[("sections", 3.0)],
+    )
+    .expect("commit closed Skin via DesktopOwner");
 }
 
 #[then("the surface connects section C back to section A as a periodic surface")]
 fn then_surface_connects_c_back_to_a(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
+        "DesktopOwner must record closed Skin feature"
+    );
     let patch = world.skin_patch.as_ref().expect("closed skin patch");
     let a = &world.skin_sections[0];
     for &u in &[0.0, 0.25, 0.5, 0.75, 1.0] {
@@ -265,6 +310,12 @@ fn when_edit_history_add_c(world: &mut PrimarySurfacingWorld) {
         .replay
         .ensure_part(&mut world.files, doc_id)
         .expect("replay edited skin");
+    owner_commit_tool(
+        &mut world.owner,
+        Some(GuiAdvancedSurfacingAction::CreateSkin),
+        &[("sections", 3.0)],
+    )
+    .expect("commit edited 3-section Skin via DesktopOwner");
     world.skin_patch = Some(skin_surface(&updated_secs).expect("rebuilt 3-section skin"));
 }
 
@@ -300,11 +351,23 @@ fn given_three_section_curves(world: &mut PrimarySurfacingWorld) {
 
 #[when("I skin them")]
 fn when_skin_them(world: &mut PrimarySurfacingWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(GuiAdvancedSurfacingAction::CreateSkin),
+        &[("sections", world.skin_sections.len() as f64)],
+    )
+    .expect("commit Skin via DesktopOwner");
     world.skin_patch = Some(skin_surface(&world.skin_sections).expect("skin three sections"));
 }
 
 #[then("the surface V degree is 2")]
 fn then_surface_v_degree_is_2(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Skin { .. })),
+        "DesktopOwner must have committed Skin feature"
+    );
     let patch = world.skin_patch.as_ref().expect("skin patch");
     assert_eq!(
         patch.v_degree, 2,

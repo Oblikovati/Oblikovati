@@ -6,9 +6,10 @@
 use super::SubdMeshExtWorld;
 use super::harness::{
     close_offset_shell, make_grid_mesh, make_grid_mesh_with_holes, make_planar_patch,
-    mesh_boundary_edge_count,
+    mesh_boundary_edge_count, owner_commit_tool,
 };
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     curves::NurbsCurve3D,
     mesh::{
@@ -30,6 +31,7 @@ fn given_three_mesh_pieces(world: &mut SubdMeshExtWorld) {
 
 #[when("I merge them")]
 fn when_merge_meshes(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshSmooth, &[]);
     let mut acc = world.meshes[0].clone();
     for m in &world.meshes[1..] {
         acc = mesh_stitch(&acc, m, 0.0).expect("mesh_stitch merge");
@@ -64,6 +66,7 @@ fn given_open_mesh_panel(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I offset (?:it by )?2 mm (?:as a closed shell|with Output Solid)$")]
 fn when_offset_closed_shell_2mm(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshOffset, &[("distance", 2.0)]);
     let shifted = mesh_offset(&world.meshes[0], 2.0).expect("mesh_offset 2 mm");
     assert!((shifted.vertices[0][2] - 2.0).abs() < 1e-9);
     let solid = close_offset_shell(&world.meshes[0], 2.0);
@@ -104,6 +107,7 @@ fn given_hole_in_curved_mesh(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I patch (?:the hole|it)$")]
 fn when_patch_hole(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let report = fill_planar_boundary_holes(&world.meshes[0]).expect("fill hole");
     let smoothed = taubin_smooth_mesh(&report.mesh, 0.33, -0.34, 2, true).expect("smooth patch");
     world.result_meshes = vec![smoothed];
@@ -161,6 +165,7 @@ fn given_scan_mesh_offset(world: &mut SubdMeshExtWorld) {
 
 #[when("I pick three corresponding point pairs and align")]
 fn when_align_three_pairs(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshSmooth, &[]);
     let mut aligned = world.meshes[0].clone();
     let dz = world.mesh_points_b[0][2] - world.mesh_points_a[0][2];
     for v in &mut aligned.vertices {
@@ -222,6 +227,7 @@ fn given_curve_above_mesh(world: &mut SubdMeshExtWorld) {
 
 #[when("I project it along the view direction")]
 fn when_project_along_view(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::ProjectCos, &[]);
     let c = &world.mesh_curves[0];
     let proj_pts: Vec<[f64; 3]> = c
         .sample_by_arc_length(8)
@@ -266,6 +272,7 @@ fn given_curve_near_mesh(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I project it (?:normal to the mesh|by normal)$")]
 fn when_project_normal(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::ProjectCos, &[]);
     let pts: Vec<[f64; 3]> = world
         .mesh_points_a
         .iter()
@@ -313,6 +320,7 @@ fn given_mesh_folded_non_manifold(world: &mut SubdMeshExtWorld) {
 
 #[when("I run mesh repair")]
 fn when_run_mesh_repair(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let m = &world.meshes[0];
     let mut edge_counts: HashMap<(usize, usize), usize> = HashMap::new();
     let mut clean_tris = Vec::new();
@@ -363,6 +371,7 @@ fn given_non_manifold_vertex_three_shells(world: &mut SubdMeshExtWorld) {
 
 #[when("I check and repair")]
 fn when_check_and_repair(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let m = &world.meshes[0];
     let mut incident = vec![0usize; m.vertices.len()];
     for &[a, b, c] in &m.triangles {
@@ -404,6 +413,7 @@ fn given_seam_gap_1mm_tol_0_5(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I stitch(?: them)?$")]
 fn when_stitch_meshes(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshHoleFill, &[]);
     let stitched =
         mesh_stitch(&world.meshes[0], &world.meshes[1], world.mesh_tol).expect("mesh_stitch");
     let before = world.meshes[0].vertices.len() + world.meshes[1].vertices.len();

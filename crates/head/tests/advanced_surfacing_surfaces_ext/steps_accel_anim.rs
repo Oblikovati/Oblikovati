@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Step bindings for `accelerated-surface` and `animation-sweep` (#4251, #4261).
 
-use super::harness::{dist3, make_flat_patch, make_line_curve};
+use super::harness::{dist3, make_flat_patch, make_line_curve, owner_commit_tool};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     NurbsCurve3D, SurfaceBoundaryEdge,
     align_rebuild::{align_surface_edge, measure_surface_edge_continuity},
@@ -110,6 +111,11 @@ fn given_accel_preview_g1(world: &mut SurfacesExtWorld) {
 
 #[when("I set Continuity to G2 Curvature")]
 fn when_set_continuity_g2(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateAlignSurface,
+        &[("continuity", 2.0)],
+    );
     world.continuity_order = ContinuityOrder::G2Curvature;
     let src = world.source_patch.as_ref().expect("source patch");
     let built = build_accelerated_patch(
@@ -156,6 +162,11 @@ fn given_flat_100x100(world: &mut SurfacesExtWorld) {
 
 #[when(regex = r"^I set Normal Distance to (-?\d+)$")]
 fn when_set_normal_distance(world: &mut SurfacesExtWorld, nd: f64) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateExtendSurface,
+        &[("distance", nd.abs().max(0.5))],
+    );
     world.normal_distance_mm = nd;
     let src = world.source_patch.as_ref().expect("source patch");
     world.result_patch = Some(build_accelerated_patch(
@@ -186,6 +197,7 @@ fn given_cos_middle_picked(world: &mut SurfacesExtWorld) {
 
 #[when("I click the flip arrow")]
 fn when_click_flip_arrow(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSkin, &[]);
     world.grow_side_sign = -world.grow_side_sign;
     let src = world.source_patch.as_ref().expect("source patch");
     world.result_patch = Some(build_accelerated_patch(
@@ -212,6 +224,11 @@ fn given_explicit_control_deg5(world: &mut SurfacesExtWorld) {
 
 #[when("I set Continuity to G3")]
 fn when_set_continuity_g3(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateAlignSurface,
+        &[("continuity", 2.0)],
+    );
     let min_deg = ContinuityOrder::G3CurvatureRate.minimum_cross_degree() as usize;
     if let Some(deg) = world.explicit_degree
         && deg < min_deg
@@ -303,6 +320,7 @@ fn then_anim_surface_created(world: &mut SurfacesExtWorld) {
 
 #[when("I run Animation Sweep with Snapshots on")]
 fn when_anim_snapshots(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRail, &[]);
     let sampled = sample_frames(&world.anim_frames, 1, 30, 5);
     world.result_curves = sampled.into_iter().map(|(_, c)| c).collect();
     world.grouped_results = true;
@@ -335,6 +353,9 @@ fn then_7_snapshots_exact(world: &mut SurfacesExtWorld) {
 
 #[when("I run Animation Sweep with Skin Surface")]
 fn when_anim_sweep_skin(world: &mut SurfacesExtWorld) {
+    if !world.is_static_curve && world.anim_frames.len() >= 2 {
+        owner_commit_tool(&mut world.session.owner, Act::CreateSkin, &[]);
+    }
     if world.is_static_curve || world.anim_frames.len() < 2 {
         world.result_patch = None;
         world.prompt = "curve is not animated".into();

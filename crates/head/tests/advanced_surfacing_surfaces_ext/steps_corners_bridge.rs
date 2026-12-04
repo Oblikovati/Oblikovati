@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Step bindings for `ball-corner`, `bridge-fillet`, `corner-blend`, and `round` (#4252, #4261).
 
-use super::harness::{dist3, make_box_patches, make_flat_patch};
+use super::harness::{dist3, make_box_patches, make_flat_patch, owner_commit_tool};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     NurbsCurve3D,
     advanced_ops::{ball_corner, bridge_fillet},
@@ -35,6 +36,7 @@ fn given_ball_corner_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the three fillets and the primary surface")]
 fn when_select_three_fillets_primary(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let (fa, fb, fc) = make_orthogonal_corner_fillets();
     let corner = ball_corner(&fa, &fb, &fc, [0.0, 0.0, 0.0], 2.0).expect("ball_corner patch");
     world.fillet_patches = vec![fa, fb, fc];
@@ -101,6 +103,7 @@ fn given_bridge_fillet_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select side A, side B and then the bridge surface")]
 fn when_select_bridge_three_sets(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let (sa, sb) = if world.fixture_patches.len() >= 2 {
         (
             world.fixture_patches[0].clone(),
@@ -213,6 +216,7 @@ fn given_corner_blend_g2_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the three fillets and the base surface")]
 fn when_select_three_fillets_base(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     // Exact closed right triangle: P0=(0,0,0), P1=(4,0,0), P2=(0,4,0)
     let diag = 4.0 * std::f64::consts::SQRT_2;
     let inv = std::f64::consts::FRAC_1_SQRT_2;
@@ -348,6 +352,7 @@ fn given_unequal_radii_selected(world: &mut SurfacesExtWorld) {
 
 #[when("I build with an unequal-radius corner type")]
 fn when_build_unequal_corner(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let (fa, fb, fc) = make_orthogonal_corner_fillets();
     world.corner_patch =
         Some(ball_corner(&fa, &fb, &fc, [0.0, 0.0, 0.0], 0.5).expect("unequal corner"));

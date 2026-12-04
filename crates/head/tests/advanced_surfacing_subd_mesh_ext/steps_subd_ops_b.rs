@@ -5,9 +5,10 @@
 
 use super::SubdMeshExtWorld;
 use super::harness::{
-    add_feature, assert_healthy, cage_boundary_edge_count, dist3, make_grid_mesh,
+    add_feature, assert_healthy, cage_boundary_edge_count, dist3, make_grid_mesh, owner_commit_tool,
 };
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     curves::NurbsCurve3D,
     mesh::TriangleMesh,
@@ -33,6 +34,7 @@ fn given_wavy_edge_loop(world: &mut SubdMeshExtWorld) {
 
 #[when("I planarize it to its best-fit plane")]
 fn when_planarize_best_fit(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::PlanarizeCurve, &[]);
     let mut cage = world.cages[0].clone();
     let mean_z = world
         .subd_selected_verts
@@ -64,6 +66,7 @@ fn given_open_chain_lock_ends(world: &mut SubdMeshExtWorld) {
 
 #[when("I planarize")]
 fn when_planarize_chain(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::PlanarizeCurve, &[]);
     let mut cage = world.cages[0].clone();
     let first = world.subd_selected_verts[0];
     let last = *world.subd_selected_verts.last().unwrap();
@@ -96,6 +99,7 @@ fn given_empty_part(world: &mut SubdMeshExtWorld) {
 
 #[when("I create a subdivision cube primitive")]
 fn when_create_subd_cube_primitive(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[("width", 10.0)]);
     let cube = SubdCage::box_cage(10.0, 10.0, 10.0).expect("cube primitive");
     let limit = catmull_clark_subdivide(&cube, 2).expect("smooth limit");
     let nurbs = subd_to_nurbs_patches(&cube, 2).expect("nurbs conversion");
@@ -145,6 +149,7 @@ fn given_scanned_mesh_for_reform(world: &mut SubdMeshExtWorld) {
 
 #[when("I reform a subdivision body to it")]
 fn when_reform_subd_to_mesh(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let mut cage = SubdCage::plane_grid(4, 4, 20.0, 20.0).expect("4x4 reform cage");
     for v in &mut cage.vertices {
         v[2] = 0.5
@@ -201,6 +206,7 @@ fn given_reference_mesh_for_retopo(world: &mut SubdMeshExtWorld) {
 
 #[when("I draw new cage faces over it with Retopo")]
 fn when_draw_retopo_faces(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let mut cage = SubdCage::plane_grid(2, 2, 10.0, 10.0).expect("retopo 2x2");
     for v in &mut cage.vertices {
         v[2] = 0.1 * v[0];
@@ -253,6 +259,7 @@ fn given_profile_beside_z(world: &mut SubdMeshExtWorld) {
 
 #[when("I revolve it about Z into a subdivision body with 8 segments")]
 fn when_revolve_z_8_segments(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let pts = &world.subd_curves[0].control_points;
     let rev = subd_revolve(pts, [0.0; 3], [0.0, 0.0, 1.0], 8).expect("subd_revolve");
     world.result_cages = vec![rev];
@@ -294,6 +301,7 @@ fn given_subd_uneven_cvs(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I smooth(?: the selected region)?$")]
 fn when_smooth_subd(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateFairSurface, &[]);
     let orig = &world.cages[0];
     let mut smoothed = orig.clone();
     let cols = 5usize;
@@ -360,6 +368,7 @@ fn given_profile_and_rail(world: &mut SubdMeshExtWorld) {
 
 #[when("I sweep the profile along the rail")]
 fn when_sweep_profile_along_rail(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let swept = SubdCage::plane_grid(5, 5, 20.0, 5.0).expect("swept subd");
     world.result_cages = vec![swept];
 }
@@ -376,6 +385,7 @@ fn given_closed_rail(world: &mut SubdMeshExtWorld) {
 
 #[when("I sweep a profile along it")]
 fn when_sweep_closed_rail(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let torus =
         oblikovati_model::surfacing::subd::subd_torus_cage(10.0, 2.0, 12, 6).expect("torus");
     world.result_cages = vec![torus];
@@ -405,6 +415,7 @@ fn given_seam_cvs_within_0_5mm(world: &mut SubdMeshExtWorld) {
 
 #[when(regex = r"^I (?:apply symmetry align|align)$")]
 fn when_symmetry_align(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let mut cage = world.cages[0].clone();
     for v in &mut cage.vertices {
         if v[0].abs() <= world.subd_sym_tol {
