@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use martensite_tkbrep::{brep::BRepTool, topods::Shape};
-use martensite_tkg3d::top_abs::Orientation;
-use martensite_tkmath::poly::{Triangulation, mesh_purpose};
+use martensite_tkbrep::{brep::BRepTool, topexp, topods::Shape, toptools::IndexedMapOfShape};
+use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
+use martensite_tkmath::{
+    bnd::BoundingBox3,
+    poly::{Triangulation, mesh_purpose},
+};
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
-use martensite_tktopalgo::brep_lib::BRepLibToolTriangulatedShape;
+use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_lib::BRepLibToolTriangulatedShape};
+/// Relative chord-error floor as a fraction of bounding-box diagonal for large-scale display models.
+/// Preserves `DISPLAY_MESH.chord_error` (0.002) for small parts (diagonal <= 4 units) while preventing
+/// multi-million-triangle blowups on multi-metre surfacing models.
+pub(crate) const DISPLAY_RELATIVE_CHORD_RATIO: f64 = 5e-4;
+/// Above this bounding-box diagonal, relax angular deflection from 0.1 rad to 0.35 rad so
+/// multi-span NURBS tensor-product grids (e.g. Rail/Skin panels) stay smooth and bounded.
+const DISPLAY_LARGE_MODEL_DIAGONAL: f64 = 50.0;
+const DISPLAY_LARGE_MODEL_ANGULAR_ERROR: f64 = 0.35;
 /// Absolute display approximation limits in working units and radians; these are not modeling tolerances.
 #[derive(Clone, Copy, Debug)]
 pub struct PrismMeshOptions {
@@ -30,13 +41,13 @@ impl PrismFaceMesh {
         boundary_segments(&self.triangles)
     }
 }
-fn boundary_segments(triangles: &[[[f64; 3]; 3]]) -> Vec<[[f64; 3]; 2]> {
+pub(crate) fn boundary_segments(triangles: &[[[f64; 3]; 3]]) -> Vec<[[f64; 3]; 2]> {
     let key = |point: [f64; 3]| point.map(f64::to_bits);
-    let mut uses = std::collections::BTreeMap::new();
+    let mut uses = std::collections::HashMap::with_capacity(triangles.len().saturating_mul(3) / 2);
     for [a, b, c] in triangles {
         for (from, to) in [(a, b), (b, c), (c, a)] {
             let (low, high) = (key(*from).min(key(*to)), key(*from).max(key(*to)));
-            uses.entry((low, high)).or_insert(([*from, *to], 0)).1 += 1;
+            uses.entry((low, high)).or_insert(([*from, *to], 0u32)).1 += 1;
         }
     }
     uses.into_values()
@@ -93,12 +104,73 @@ pub(crate) fn derive_shape_presentation(
     }
     Ok(PrismPresentation { faces })
 }
+fn shape_diagonal(shape: &Shape) -> Option<f64> {
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add(shape, &mut bounds, false).ok()?;
+    let sq = bounds.square_extent();
+    if !sq.is_finite() || sq <= 0.0 {
+        return None;
+    }
+    let diag = sq.sqrt();
+    (diag.is_finite() && diag > 0.0).then_some(diag)
+}
+pub(crate) fn effective_chord_error(shape: &Shape, chord_error: f64) -> f64 {
+    shape_diagonal(shape).map_or(chord_error, |diag| {
+        chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO)
+    })
+}
+fn effective_mesh_options(shape: &Shape, options: PrismMeshOptions) -> PrismMeshOptions {
+    let Some(diag) = shape_diagonal(shape) else {
+        return options;
+    };
+    let chord_error = options.chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO);
+    let angular_error = if diag > DISPLAY_LARGE_MODEL_DIAGONAL {
+        options.angular_error.max(DISPLAY_LARGE_MODEL_ANGULAR_ERROR)
+    } else {
+        options.angular_error
+    };
+    PrismMeshOptions {
+        chord_error,
+        angular_error,
+    }
+}
+fn has_compatible_triangulation(shape: &Shape, max_deflection: f64) -> bool {
+    let Ok(mut explorer) = topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape) else {
+        return false;
+    };
+    let mut any_face = false;
+    let limit = max_deflection * 1.05;
+    while explorer.more() {
+        any_face = true;
+        let Ok(face) = martensite_tkbrep::topods::face(explorer.current()) else {
+            return false;
+        };
+        let Ok((mesh_handle, _)) = BRepTool::triangulation(&face, mesh_purpose::NONE) else {
+            return false;
+        };
+        let Some(mesh) = mesh_handle.get() else {
+            return false;
+        };
+        if mesh.nb_triangles() <= 0 {
+            return false;
+        }
+        let defl = mesh.deflection();
+        if !defl.is_finite() || defl < 0.0 || defl > limit {
+            return false;
+        }
+        if explorer.next().is_err() {
+            return false;
+        }
+    }
+    any_face
+}
 fn mesh_shape(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
+    let effective = effective_mesh_options(shape, options);
     let mesher = BRepMeshIncrementalMesh::with_shape(
         shape,
-        options.chord_error,
+        effective.chord_error,
         false,
-        options.angular_error,
+        effective.angular_error,
         false,
     )
     .map_err(|error| {
@@ -187,17 +259,22 @@ pub(crate) fn body_face_display_triangles(
     source: &Shape,
     options: PrismMeshOptions,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
-    use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
-    use martensite_tkg3d::top_abs::ShapeEnum;
     validate_options(options)?;
-    let mut copier = crate::checked_shape::copy_shape(source, "display body")
-        .map_err(|cause| cause.to_string())?;
-    let shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-    mesh_shape(&shape, options)?;
+    let chord = effective_chord_error(source, options.chord_error);
+    let owned_copy;
+    let shape = if has_compatible_triangulation(source, chord) {
+        source
+    } else {
+        let mut copier = crate::checked_shape::copy_shape(source, "display body")
+            .map_err(|cause| cause.to_string())?;
+        owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
+        mesh_shape(&owned_copy, options)?;
+        &owned_copy
+    };
     let mut faces = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(&shape, ShapeEnum::Face, &mut faces)
+    topexp::map_shapes_of_type(shape, ShapeEnum::Face, &mut faces)
         .map_err(|cause| cause.to_string())?;
-    let mut triangles = Vec::new();
+    let mut triangles = Vec::with_capacity(faces.extent());
     for index in 1..=faces.extent() {
         let face = faces.find_key(index).map_err(|cause| cause.to_string())?;
         triangles.push(face_display_triangles(face, "display body face")?);
@@ -229,22 +306,30 @@ pub(super) fn named_face_display_triangles(
     complete: bool,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
     validate_options(options)?;
-    let mut copier = crate::checked_shape::copy_shape(body, "named face display")
-        .map_err(|cause| cause.to_string())?;
-    let mut copied = Vec::new();
-    for face in faces {
-        let mapped = copier.modified(face).map_err(|cause| cause.to_string())?;
-        if mapped.len() != 1 {
-            return Err(format!(
-                "named face copies {}: expected one face",
-                mapped.len()
-            ));
-        }
-        copied.push(mapped.first().expect("one verified face").clone());
-    }
-    let shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-    mesh_shape(&shape, options)?;
-    let body_faces = snapshot::BodyFaceIndex::new(&shape)?;
+    let chord = effective_chord_error(body, options.chord_error);
+    let owned_copy;
+    let (shape, target_faces): (&Shape, Vec<Shape>) =
+        if has_compatible_triangulation(body, chord) {
+            (body, faces.to_vec())
+        } else {
+            let mut copier = crate::checked_shape::copy_shape(body, "named face display")
+                .map_err(|cause| cause.to_string())?;
+            let mut copied = Vec::with_capacity(faces.len());
+            for face in faces {
+                let mapped = copier.modified(face).map_err(|cause| cause.to_string())?;
+                if mapped.len() != 1 {
+                    return Err(format!(
+                        "named face copies {}: expected one face",
+                        mapped.len()
+                    ));
+                }
+                copied.push(mapped.first().expect("one verified face").clone());
+            }
+            owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
+            mesh_shape(&owned_copy, options)?;
+            (&owned_copy, copied)
+        };
+    let body_faces = snapshot::BodyFaceIndex::new(shape)?;
     if complete && faces.len() != body_faces.count() {
         return Err(format!(
             "named display faces {}, body faces {}: expected one name per face",
@@ -253,8 +338,8 @@ pub(super) fn named_face_display_triangles(
         ));
     }
     let mut indices = std::collections::BTreeSet::new();
-    let mut result = Vec::new();
-    for face in copied {
+    let mut result = Vec::with_capacity(target_faces.len());
+    for face in target_faces {
         let face = body_faces.resolve(&face)?;
         let index = body_faces.index(&face);
         if !indices.insert(index) {
@@ -378,5 +463,35 @@ mod boundary_tests {
         let is_diagonal =
             |[from, to]: &[[f64; 3]; 2]| (*from, *to) == (a, c) || (*from, *to) == (c, a);
         assert!(!outline.iter().any(is_diagonal), "{outline:?}");
+    }
+
+    #[test]
+    fn display_options_preserve_small_parts_and_scale_large_models() {
+        use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
+        use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+        let opts = PrismMeshOptions {
+            chord_error: 0.002,
+            angular_error: 0.1,
+        };
+        let small = BRepPrimAPIMakeBox::from_sizes(1.0, 1.0, 1.0)
+            .unwrap()
+            .shape()
+            .unwrap()
+            .clone();
+        let small_eff = effective_mesh_options(&small, opts);
+        assert_eq!(small_eff.chord_error, 0.002);
+        assert_eq!(small_eff.angular_error, 0.1);
+        assert!(!has_compatible_triangulation(&small, small_eff.chord_error));
+        mesh_shape(&small, opts).unwrap();
+        assert!(has_compatible_triangulation(&small, small_eff.chord_error));
+
+        let large = BRepPrimAPIMakeBox::from_sizes(4400.0, 1900.0, 1200.0)
+            .unwrap()
+            .shape()
+            .unwrap()
+            .clone();
+        let large_eff = effective_mesh_options(&large, opts);
+        assert!(large_eff.chord_error > 2.0, "{large_eff:?}");
+        assert_eq!(large_eff.angular_error, DISPLAY_LARGE_MODEL_ANGULAR_ERROR);
     }
 }
