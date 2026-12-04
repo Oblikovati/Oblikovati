@@ -104,3 +104,71 @@ fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_
     let eval_labels: Vec<&str> = evaluate.iter().map(|(label, _)| *label).collect();
     assert_eq!(eval_labels, ["CVs", "Hulls"]);
 }
+
+#[test]
+fn curve_curve_edit_deform_and_mesh_panels_wire_live_commands() {
+    let state = GuiCommandState {
+        document: Some(1),
+        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+        ..Default::default()
+    };
+
+    let curve = curve_panel_entries();
+    let curve_labels: Vec<&str> = curve.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        curve_labels,
+        [
+            "CV Curve",
+            "Edit-Point Curve",
+            "Blend Curve",
+            "Keypoint Line/Arc/Circle",
+            "Curve Fillet",
+        ]
+    );
+    for (_, _, action) in &curve {
+        assert!(action.enabled(&state));
+    }
+
+    let curve_edit = curve_edit_panel_entries();
+    let curve_edit_labels: Vec<&str> = curve_edit.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        curve_edit_labels,
+        [
+            "Reverse",
+            "Rebuild",
+            "Fair",
+            "Planarize",
+            "Project COS",
+            "Offset Curve",
+        ]
+    );
+    for (_, _, action) in &curve_edit {
+        assert!(action.enabled(&state));
+    }
+
+    let deform = deform_panel_entries();
+    let deform_labels: Vec<&str> = deform.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        deform_labels,
+        ["Lattice FFD", "Bend", "Twist", "Taper", "Stretch"]
+    );
+    for (_, _, action) in &deform {
+        assert!(action.enabled(&state));
+    }
+
+    let mesh = mesh_panel_entries();
+    let mesh_labels: Vec<&str> = mesh.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        mesh_labels,
+        [
+            "Mesh Smooth",
+            "Mesh Reduce",
+            "Hole Fill",
+            "Mesh Offset",
+            "Fit NURBS from Mesh",
+        ]
+    );
+    for (_, _, action) in &mesh {
+        assert!(action.enabled(&state));
+    }
+}

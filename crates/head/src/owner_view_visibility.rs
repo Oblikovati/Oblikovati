@@ -296,7 +296,23 @@ impl_desktop_owner! {
         } else {
             None
         };
-        mode.map(oblikovati_viewport::ViewportDiagnosticShader::from_mode)
+        let params = self.surfacing_studio.diagnostic_shader_params.sanitized();
+        mode.map(|mode| {
+            let mut shader = oblikovati_viewport::ViewportDiagnosticShader::from_mode(mode);
+            shader.zebra.repeats = params.zebra_repeats;
+            shader.zebra.direction = if params.zebra_horizontal {
+                oblikovati_model::surfacing::diagnostics::ZebraDirection::Horizontal
+            } else {
+                oblikovati_model::surfacing::diagnostics::ZebraDirection::Vertical
+            };
+            shader.zebra.thickness = params.zebra_thickness;
+            shader.isophote.count = params.isophote_count;
+            shader.draft.positive_threshold_deg = params.draft_pos_deg;
+            shader.draft.negative_threshold_deg = params.draft_neg_deg;
+            shader.curvature.color_scale = params.curvature_scale;
+            shader.curvature.use_bands = params.use_bands;
+            shader
+        })
     }
 
     /// Take the current scene with extrusion preview; diagnostic shading is applied in the viewport renderer.

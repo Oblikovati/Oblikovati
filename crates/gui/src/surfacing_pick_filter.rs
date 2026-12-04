@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Advanced Surfacing GUI pick-filter presets, workspace state, and shell actions (M49, #4248).
 
+#[path = "surfacing_diagnostics.rs"]
+mod diagnostics;
+pub use diagnostics::{DiagnosticShaderParams, GuiDiagnosticShaderMode, GuiDiagnosticShaderPreset};
+
 use crate::GuiCommandState;
 
 /// Surface & NURBS pick-filter preset exposed on the Advanced Surfaces > Select panel (#4248).
@@ -52,56 +56,6 @@ impl GuiSurfacePickFilter {
             Self::Hull => "Surfacing.PickHull",
             Self::TrimEdge => "Surfacing.PickTrimEdge",
             Self::Construction => "Surfacing.PickConstruction",
-        }
-    }
-}
-
-/// Typed diagnostic shading mode on Inspect > Analysis mapping 1:1 to `DiagnosticShaderMode` (#4255).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum GuiDiagnosticShaderMode {
-    Zebra,
-    HighlightLines,
-    LightTunnel,
-    Isophote,
-    GaussianCurvature,
-    MeanCurvature,
-    MinCurvature,
-    MaxCurvature,
-    DraftAngle,
-    Orientation,
-    ClayAo,
-}
-
-impl GuiDiagnosticShaderMode {
-    /// All diagnostic shading modes in Inspect > Analysis display order.
-    pub const ALL: [Self; 11] = [
-        Self::Zebra,
-        Self::HighlightLines,
-        Self::LightTunnel,
-        Self::Isophote,
-        Self::GaussianCurvature,
-        Self::MeanCurvature,
-        Self::MinCurvature,
-        Self::MaxCurvature,
-        Self::DraftAngle,
-        Self::Orientation,
-        Self::ClayAo,
-    ];
-
-    /// Visible menu/ribbon label for this diagnostic shader mode.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Zebra => "Zebra",
-            Self::HighlightLines => "Highlight Lines",
-            Self::LightTunnel => "Light Tunnel",
-            Self::Isophote => "Isophote",
-            Self::GaussianCurvature => "Gaussian Curvature",
-            Self::MeanCurvature => "Mean Curvature",
-            Self::MinCurvature => "Min Curvature",
-            Self::MaxCurvature => "Max Curvature",
-            Self::DraftAngle => "Draft Angle",
-            Self::Orientation => "Orientation",
-            Self::ClayAo => "Clay AO",
         }
     }
 }
@@ -165,27 +119,56 @@ impl GuiSymmetryPlanePreset {
     }
 }
 
-/// Interactive Class-A surfacing tool on the active Part document (#4251, #4252, #4253, #4254, #4257).
+/// Interactive Class-A surfacing tool on the active Part document (#4250-#4254, #4257-#4259).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum GuiSurfacingToolKind {
+    // Surface
     Skin,
     Rail,
     Square,
     SurfaceRevolve,
     SurfacePrimitive,
+    // Blend & Fillet
     SurfaceFillet,
+    // Surface Edit
     TrimSurface,
     UntrimSurface,
     ExtendSurface,
     AlignSurface,
     RebuildSurface,
     FairSurface,
+    // Subdivision
     SubdSurface,
+    // Curve
+    CvCurve,
+    EditPointCurve,
+    BlendCurve,
+    KeypointCurve,
+    CurveFillet,
+    // Curve Edit
+    ReverseCurve,
+    RebuildCurve,
+    FairCurve,
+    PlanarizeCurve,
+    ProjectCos,
+    OffsetCurve,
+    // Deform
+    LatticeFfd,
+    BendDeform,
+    TwistDeform,
+    TaperDeform,
+    StretchDeform,
+    // Mesh
+    MeshSmooth,
+    MeshReduce,
+    MeshHoleFill,
+    MeshOffset,
+    FitNurbsFromMesh,
 }
 
 impl GuiSurfacingToolKind {
     /// All interactive Class-A surfacing tools exposed on the Advanced Surfaces ribbon.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 34] = [
         Self::Skin,
         Self::Rail,
         Self::Square,
@@ -199,6 +182,27 @@ impl GuiSurfacingToolKind {
         Self::RebuildSurface,
         Self::FairSurface,
         Self::SubdSurface,
+        Self::CvCurve,
+        Self::EditPointCurve,
+        Self::BlendCurve,
+        Self::KeypointCurve,
+        Self::CurveFillet,
+        Self::ReverseCurve,
+        Self::RebuildCurve,
+        Self::FairCurve,
+        Self::PlanarizeCurve,
+        Self::ProjectCos,
+        Self::OffsetCurve,
+        Self::LatticeFfd,
+        Self::BendDeform,
+        Self::TwistDeform,
+        Self::TaperDeform,
+        Self::StretchDeform,
+        Self::MeshSmooth,
+        Self::MeshReduce,
+        Self::MeshHoleFill,
+        Self::MeshOffset,
+        Self::FitNurbsFromMesh,
     ];
 
     /// Visible label for the interactive surfacing command.
@@ -217,14 +221,35 @@ impl GuiSurfacingToolKind {
             Self::RebuildSurface => "Rebuild",
             Self::FairSurface => "Fair",
             Self::SubdSurface => "SubD",
+            Self::CvCurve => "CV Curve",
+            Self::EditPointCurve => "Edit-Point Curve",
+            Self::BlendCurve => "Blend Curve",
+            Self::KeypointCurve => "Keypoint Line/Arc/Circle",
+            Self::CurveFillet => "Curve Fillet",
+            Self::ReverseCurve => "Reverse",
+            Self::RebuildCurve => "Rebuild Curve",
+            Self::FairCurve => "Fair Curve",
+            Self::PlanarizeCurve => "Planarize",
+            Self::ProjectCos => "Project COS",
+            Self::OffsetCurve => "Offset Curve",
+            Self::LatticeFfd => "Lattice FFD",
+            Self::BendDeform => "Bend",
+            Self::TwistDeform => "Twist",
+            Self::TaperDeform => "Taper",
+            Self::StretchDeform => "Stretch",
+            Self::MeshSmooth => "Mesh Smooth",
+            Self::MeshReduce => "Mesh Reduce",
+            Self::MeshHoleFill => "Hole Fill",
+            Self::MeshOffset => "Mesh Offset",
+            Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }
 }
 
 /// Snapshot of Advanced Surfacing workspace, P0 foundation, and Studio shell state on `GuiCommandState`.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GuiAdvancedSurfacingState {
-    /// Exposes the `Advanced Surfaces` ribbon tab on Part documents when enabled.
+    /// Exposes the `Advanced Surfaces` ribbon tab on Part documents (enabled by default; G1, #4248).
     pub workspace_enabled: bool,
     /// Active surface/NURBS pick filter mode.
     pub pick_filter: GuiSurfacePickFilter,
@@ -232,6 +257,8 @@ pub struct GuiAdvancedSurfacingState {
     pub active_construction_plane: Option<String>,
     /// Active typed diagnostic shader mode, if any (#4255, #4260).
     pub active_diagnostic_shader: Option<GuiDiagnosticShaderMode>,
+    /// Calibrated diagnostic shading parameters wired into `ViewportDiagnosticShader` (#4255, #4261).
+    pub diagnostic_shader_params: DiagnosticShaderParams,
     /// Whether layer symmetry visualization/modeling is active (#4249, #4260).
     pub symmetry_active: bool,
     /// Whether live symmetry ghost display is temporarily suspended (#4249).
@@ -252,6 +279,28 @@ pub struct GuiAdvancedSurfacingState {
     pub active_surfacing_tool: Option<GuiSurfacingToolKind>,
     /// Editable scalar parameters of the active surfacing tool session.
     pub active_tool_params: std::collections::BTreeMap<String, f64>,
+}
+
+impl Default for GuiAdvancedSurfacingState {
+    fn default() -> Self {
+        Self {
+            workspace_enabled: true,
+            pick_filter: GuiSurfacePickFilter::default(),
+            active_construction_plane: None,
+            active_diagnostic_shader: None,
+            diagnostic_shader_params: DiagnosticShaderParams::default(),
+            symmetry_active: false,
+            symmetry_display_suspended: false,
+            symmetry_plane_name: None,
+            symmetric_geometry_count: 0,
+            show_cvs: false,
+            show_hulls: false,
+            layer_count: 0,
+            active_pivot_origin: [0.0; 3],
+            active_surfacing_tool: None,
+            active_tool_params: std::collections::BTreeMap::new(),
+        }
+    }
 }
 
 /// Shell actions dispatched by the Advanced Surfaces and Inspect > Analysis ribbon controls.
@@ -276,6 +325,27 @@ pub enum GuiAdvancedSurfacingAction {
     CreateRebuildSurface,
     CreateFairSurface,
     CreateSubdSurface,
+    CreateCvCurve,
+    CreateEditPointCurve,
+    CreateBlendCurve,
+    CreateKeypointCurve,
+    CreateCurveFillet,
+    ReverseCurve,
+    RebuildCurve,
+    FairCurve,
+    PlanarizeCurve,
+    ProjectCos,
+    OffsetCurve,
+    DeformLatticeFfd,
+    DeformBend,
+    DeformTwist,
+    DeformTaper,
+    DeformStretch,
+    MeshSmooth,
+    MeshReduce,
+    MeshHoleFill,
+    MeshOffset,
+    FitNurbsFromMesh,
     SetSurfacingToolParam { key: String, value: f64 },
     AcceptSurfacingTool,
     CancelSurfacingTool,
@@ -287,6 +357,8 @@ pub enum GuiAdvancedSurfacingAction {
     ToggleCvDisplay,
     ToggleHullDisplay,
     SetDiagnosticShader(Option<GuiDiagnosticShaderMode>),
+    SetDiagnosticShaderParams(DiagnosticShaderParams),
+    ApplyDiagnosticShaderPreset(GuiDiagnosticShaderPreset),
 }
 
 impl GuiAdvancedSurfacingAction {
@@ -354,10 +426,14 @@ mod tests {
     #[test]
     fn studio_shell_state_defaults_and_actions_enablement() {
         let defaults = GuiAdvancedSurfacingState::default();
-        assert!(!defaults.workspace_enabled);
+        assert!(defaults.workspace_enabled);
         assert_eq!(defaults.pick_filter, GuiSurfacePickFilter::All);
         assert!(defaults.active_construction_plane.is_none());
         assert!(defaults.active_diagnostic_shader.is_none());
+        assert_eq!(
+            defaults.diagnostic_shader_params,
+            DiagnosticShaderParams::default()
+        );
         assert!(!defaults.symmetry_active);
         assert!(!defaults.symmetry_display_suspended);
         assert!(defaults.symmetry_plane_name.is_none());
@@ -383,18 +459,15 @@ mod tests {
             GuiAdvancedSurfacingAction::ToggleHullDisplay,
             GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(GuiDiagnosticShaderMode::Zebra)),
             GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
-            GuiAdvancedSurfacingAction::CreateSurfaceFillet,
-            GuiAdvancedSurfacingAction::CreateTrimSurface,
-            GuiAdvancedSurfacingAction::CreateUntrimSurface,
-            GuiAdvancedSurfacingAction::CreateExtendSurface,
-            GuiAdvancedSurfacingAction::CreateAlignSurface,
-            GuiAdvancedSurfacingAction::CreateRebuildSurface,
-            GuiAdvancedSurfacingAction::CreateFairSurface,
-            GuiAdvancedSurfacingAction::CreateSubdSurface,
-            GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                key: "radius".into(),
-                value: 1.5,
-            },
+            GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(DiagnosticShaderParams::default()),
+            GuiAdvancedSurfacingAction::ApplyDiagnosticShaderPreset(
+                GuiDiagnosticShaderPreset::FineZebra,
+            ),
+            GuiAdvancedSurfacingAction::CreateCvCurve,
+            GuiAdvancedSurfacingAction::ReverseCurve,
+            GuiAdvancedSurfacingAction::DeformLatticeFfd,
+            GuiAdvancedSurfacingAction::MeshSmooth,
+            GuiAdvancedSurfacingAction::FitNurbsFromMesh,
             GuiAdvancedSurfacingAction::AcceptSurfacingTool,
             GuiAdvancedSurfacingAction::CancelSurfacingTool,
         ] {
@@ -404,7 +477,7 @@ mod tests {
             .into_iter()
             .map(GuiSurfacingToolKind::label)
             .collect();
-        assert_eq!(tool_labels.len(), 13);
+        assert_eq!(tool_labels.len(), 34);
         assert!(defaults.active_tool_params.is_empty());
     }
 }

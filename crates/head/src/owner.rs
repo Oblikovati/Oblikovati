@@ -280,7 +280,7 @@ impl<
             shortcut_keys: Default::default(),
             ambient_selection: Default::default(),
             surface_pick_filter: Default::default(),
-            advanced_surfacing_enabled: false,
+            advanced_surfacing_enabled: true,
             diagnostic_shader: None,
             construction_aids: Default::default(),
             surfacing_studio: Default::default(),

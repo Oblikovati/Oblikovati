@@ -172,8 +172,10 @@ fn cog_triad_hidden(world: &mut ApplicationWorld) {
 )]
 fn create_zebra_analysis_via_inspect(world: &mut ApplicationWorld) {
     click_button(world, "Inspect");
-    world.expect_text("Zebra");
-    click_button(world, "Zebra");
+    world.expect_text("Shading");
+    click_button(world, "Shading");
+    world.expect_text("Zebra Analysis...");
+    click_button(world, "Zebra Analysis...");
     assert!(
         diagnostics::window_geometry(ZEBRA_MODAL).is_some(),
         "expected {ZEBRA_MODAL:?} dialog to open"

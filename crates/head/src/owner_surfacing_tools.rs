@@ -4,8 +4,12 @@
 
 #[path = "owner_surfacing_builders.rs"]
 mod builders;
+#[path = "owner_surfacing_builders_ext.rs"]
+mod builders_ext;
 
-use oblikovati_gui::{GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind};
+use oblikovati_gui::{
+    GuiAdvancedSurfacingAction, GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind,
+};
 use oblikovati_model::{
     feature::surfacing_feature::SurfacingFeatureDefinition, history::DocumentSnapshot,
     surfacing::diagnostics::DiagnosticShaderMode,
@@ -102,6 +106,85 @@ impl SurfacingToolSession {
                 params.insert("subdiv_levels".into(), 2.0);
                 params.insert("crease_sharpness".into(), 0.0);
             }
+            GuiSurfacingToolKind::CvCurve | GuiSurfacingToolKind::EditPointCurve => {
+                params.insert("length".into(), 4.0);
+                params.insert("height".into(), 1.0);
+                params.insert("degree".into(), 3.0);
+            }
+            GuiSurfacingToolKind::BlendCurve => {
+                params.insert("gap".into(), 2.0);
+                params.insert("continuity".into(), 2.0);
+                params.insert("scale".into(), 1.0);
+            }
+            GuiSurfacingToolKind::KeypointCurve => {
+                params.insert("kind".into(), 0.0);
+                params.insert("radius".into(), 2.0);
+                params.insert("length".into(), 4.0);
+            }
+            GuiSurfacingToolKind::CurveFillet => {
+                params.insert("radius".into(), 1.0);
+                params.insert("length".into(), 4.0);
+            }
+            GuiSurfacingToolKind::ReverseCurve
+            | GuiSurfacingToolKind::RebuildCurve
+            | GuiSurfacingToolKind::FairCurve
+            | GuiSurfacingToolKind::PlanarizeCurve => {
+                params.insert("length".into(), 4.0);
+                params.insert("height".into(), 1.0);
+            }
+            GuiSurfacingToolKind::ProjectCos => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+            }
+            GuiSurfacingToolKind::OffsetCurve => {
+                params.insert("length".into(), 4.0);
+                params.insert("distance".into(), 1.0);
+            }
+            GuiSurfacingToolKind::LatticeFfd => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("displacement".into(), 0.8);
+            }
+            GuiSurfacingToolKind::BendDeform => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("angle_deg".into(), 20.0);
+            }
+            GuiSurfacingToolKind::TwistDeform => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("rate_deg".into(), 15.0);
+            }
+            GuiSurfacingToolKind::TaperDeform => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("factor".into(), 0.15);
+            }
+            GuiSurfacingToolKind::StretchDeform => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("scale".into(), 1.5);
+            }
+            GuiSurfacingToolKind::MeshSmooth => {
+                params.insert("width".into(), 4.0);
+                params.insert("iterations".into(), 3.0);
+            }
+            GuiSurfacingToolKind::MeshReduce => {
+                params.insert("width".into(), 4.0);
+                params.insert("target_triangles".into(), 12.0);
+            }
+            GuiSurfacingToolKind::MeshHoleFill => {
+                params.insert("width".into(), 4.0);
+            }
+            GuiSurfacingToolKind::MeshOffset => {
+                params.insert("width".into(), 4.0);
+                params.insert("distance".into(), 0.5);
+            }
+            GuiSurfacingToolKind::FitNurbsFromMesh => {
+                params.insert("width".into(), 4.0);
+                params.insert("u_degree".into(), 3.0);
+                params.insert("v_degree".into(), 3.0);
+            }
         }
         Self { tool, params }
     }
@@ -164,6 +247,51 @@ impl SurfacingToolSession {
         }
         Ok(rounded as usize)
     }
+}
+
+/// Map any tool-staging `GuiAdvancedSurfacingAction` to its `GuiSurfacingToolKind`.
+pub(super) fn tool_kind_for_action(
+    action: &GuiAdvancedSurfacingAction,
+) -> Option<GuiSurfacingToolKind> {
+    use GuiAdvancedSurfacingAction as A;
+    use GuiSurfacingToolKind as K;
+    Some(match action {
+        A::CreateSkin => K::Skin,
+        A::CreateRail => K::Rail,
+        A::CreateSquare => K::Square,
+        A::CreateSurfaceRevolve => K::SurfaceRevolve,
+        A::CreateSurfacePrimitive => K::SurfacePrimitive,
+        A::CreateSurfaceFillet => K::SurfaceFillet,
+        A::CreateTrimSurface => K::TrimSurface,
+        A::CreateUntrimSurface => K::UntrimSurface,
+        A::CreateExtendSurface => K::ExtendSurface,
+        A::CreateAlignSurface => K::AlignSurface,
+        A::CreateRebuildSurface => K::RebuildSurface,
+        A::CreateFairSurface => K::FairSurface,
+        A::CreateSubdSurface => K::SubdSurface,
+        A::CreateCvCurve => K::CvCurve,
+        A::CreateEditPointCurve => K::EditPointCurve,
+        A::CreateBlendCurve => K::BlendCurve,
+        A::CreateKeypointCurve => K::KeypointCurve,
+        A::CreateCurveFillet => K::CurveFillet,
+        A::ReverseCurve => K::ReverseCurve,
+        A::RebuildCurve => K::RebuildCurve,
+        A::FairCurve => K::FairCurve,
+        A::PlanarizeCurve => K::PlanarizeCurve,
+        A::ProjectCos => K::ProjectCos,
+        A::OffsetCurve => K::OffsetCurve,
+        A::DeformLatticeFfd => K::LatticeFfd,
+        A::DeformBend => K::BendDeform,
+        A::DeformTwist => K::TwistDeform,
+        A::DeformTaper => K::TaperDeform,
+        A::DeformStretch => K::StretchDeform,
+        A::MeshSmooth => K::MeshSmooth,
+        A::MeshReduce => K::MeshReduce,
+        A::MeshHoleFill => K::MeshHoleFill,
+        A::MeshOffset => K::MeshOffset,
+        A::FitNurbsFromMesh => K::FitNurbsFromMesh,
+        _ => return None,
+    })
 }
 
 /// Allocate the next unique browser name (`Skin1`, `SurfaceFillet1`, `SubdSurface1`, etc.).

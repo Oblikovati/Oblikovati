@@ -214,7 +214,7 @@ impl DocumentRibbon {
                 .iter()
                 .position(|tab| *tab == RibbonTab::Freeform)
                 .map(|idx| idx + 1)
-                .unwrap_or(1);
+                .unwrap_or(tabs.len());
             tabs.insert(insert_at, RibbonTab::AdvancedSurfaces);
         }
         let identity = (
