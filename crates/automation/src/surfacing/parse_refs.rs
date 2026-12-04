@@ -276,6 +276,7 @@ pub(super) fn parse_align(
             slave_surface,
             slave_edge: args.slave_edge,
             continuity: args.continuity,
+            gap: args.gap,
         },
         refs,
         args.name,

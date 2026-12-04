@@ -328,9 +328,9 @@ impl SurfacingToolSession {
 
     fn build_align_surface(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let gap = self.param("gap")?;
-        if gap < 0.0 {
+        if !gap.is_finite() || !(0.0..=100.0).contains(&gap) {
             return Err(format!(
-                "surfacing tool AlignSurface: gap must be >= 0 (got {gap})"
+                "surfacing tool AlignSurface: gap must be finite and between 0.0 and 100.0 (got {gap})"
             ));
         }
         let continuity = self.align_continuity()?;
@@ -340,6 +340,7 @@ impl SurfacingToolSession {
             slave_surface: cubic_plane(origin, 3.0 + gap)?,
             slave_edge: SurfaceBoundaryEdge::UMin,
             continuity,
+            gap: Some(gap),
         })
     }
 
@@ -348,8 +349,8 @@ impl SurfacingToolSession {
         let height = self.positive("height")?;
         let u_degree = self.usize_param("u_degree", 1, 7)?;
         let v_degree = self.usize_param("v_degree", 1, 7)?;
-        let u_spans = self.usize_param("u_spans", 1, 32)?;
-        let v_spans = self.usize_param("v_spans", 1, 32)?;
+        let u_spans = self.usize_param("u_spans", 1, 64)?;
+        let v_spans = self.usize_param("v_spans", 1, 64)?;
         let base_surface = primitive_plane(origin, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], width, height)
             .map_err(|e| e.to_string())?;
         Ok(SurfacingOperation::RebuildSurface {

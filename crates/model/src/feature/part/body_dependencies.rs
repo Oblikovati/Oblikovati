@@ -13,20 +13,23 @@ pub(super) fn with_replacement_reads(
         .map(|feature| {
             (
                 feature.id(),
+                feature.name().to_owned(),
                 feature.definition().clone(),
                 feature.reads().clone(),
             )
         })
         .collect();
     let mut owners = BTreeMap::new();
-    for (id, definition, reads) in entries {
+    let mut names = BTreeMap::new();
+    for (id, name, definition, reads) in entries {
         let extended = replacement_footprint(&reads, &owners);
         if extended != reads {
             sequence
                 .replace(id, definition.clone(), extended)
                 .map_err(PartFeatureProgramError::Sequence)?;
         }
-        track_replacement(&mut owners, id, &definition);
+        track_replacement(&mut owners, &names, id, &definition);
+        names.insert(name, id);
     }
     Ok(sequence)
 }
@@ -48,6 +51,7 @@ fn replacement_footprint(
 
 fn track_replacement(
     owners: &mut BTreeMap<FeatureId, FeatureId>,
+    names: &BTreeMap<String, FeatureId>,
     id: FeatureId,
     definition: &PartFeatureDefinition,
 ) {
@@ -136,10 +140,19 @@ fn track_replacement(
         PartFeatureDefinition::RuledSurface(_)
         | PartFeatureDefinition::FitMeshFace(_)
         | PartFeatureDefinition::Freeform(_)
-        | PartFeatureDefinition::NonParametricBase(_)
-        | PartFeatureDefinition::Surfacing(_) => {
+        | PartFeatureDefinition::NonParametricBase(_) => {
             owners.insert(id, id);
             return;
+        }
+        PartFeatureDefinition::Surfacing(def) => {
+            if let Some(target_name) = def.in_place_target_feature_name()
+                && let Some(&target_id) = names.get(target_name)
+            {
+                target_id
+            } else {
+                owners.insert(id, id);
+                return;
+            }
         }
         PartFeatureDefinition::RepairBodies(repair) => repair.body_source(),
         PartFeatureDefinition::Shell(shell) => shell.body_source(),

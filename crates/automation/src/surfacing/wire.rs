@@ -340,6 +340,8 @@ pub(super) struct WireAlignSurfaceArgs {
     pub face_refs: Vec<SurfacingGeometryRef>,
     pub continuity: ContinuityOrder,
     #[serde(default)]
+    pub gap: Option<f64>,
+    #[serde(default)]
     pub name: Option<String>,
 }
 

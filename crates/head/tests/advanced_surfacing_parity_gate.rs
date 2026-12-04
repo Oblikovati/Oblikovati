@@ -386,15 +386,32 @@ fn all_34_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smok
                 "{kind:?}: Curve3D must be filed under Curves browser folder"
             );
         } else {
+            let browser = owner.gui_command_state().unwrap().browser.unwrap();
             assert!(
                 !body.faces.is_empty(),
                 "{kind:?}: surface/deform/mesh body must contain >= 1 face"
             );
-            assert!(
-                scene_update.scene.triangles.len() > baseline_triangles,
-                "{kind:?}: viewport scene must contain additional triangles for committed feature (baseline={baseline_triangles}, after={})",
-                scene_update.scene.triangles.len()
-            );
+            let edited_surface_in_place = created_op.is_in_place_edit()
+                && picks_for_tool(kind)
+                    .iter()
+                    .any(|p| p.starts_with("surface:"));
+            if edited_surface_in_place {
+                assert_eq!(
+                    browser.surface_bodies.len(),
+                    2,
+                    "{kind:?}: in-place surface edit must keep seeded surface body count at 2"
+                );
+                assert!(
+                    !scene_update.scene.triangles.is_empty(),
+                    "{kind:?}: viewport scene must remain non-empty after in-place surface edit"
+                );
+            } else {
+                assert!(
+                    scene_update.scene.triangles.len() > baseline_triangles,
+                    "{kind:?}: viewport scene must contain additional triangles for committed feature (baseline={baseline_triangles}, after={})",
+                    scene_update.scene.triangles.len()
+                );
+            }
         }
     }
 }

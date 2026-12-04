@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 
 const MIN_DEGREE: usize = 1;
 const MAX_DEGREE: usize = 7;
+const MIN_SPANS: usize = 1;
+const MAX_SPANS: usize = 64;
+const MIN_FAIR_ITERATIONS: usize = 1;
+const MAX_FAIR_ITERATIONS: usize = 100;
 
 /// Output of [`rebuild_surface`] containing the rebuilt patch and maximum geometric deviation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,9 +45,11 @@ pub fn rebuild_surface(
             "target_v_deg {target_v_deg} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
         ));
     }
-    if target_u_spans == 0 || target_v_spans == 0 {
+    if !(MIN_SPANS..=MAX_SPANS).contains(&target_u_spans)
+        || !(MIN_SPANS..=MAX_SPANS).contains(&target_v_spans)
+    {
         return Err(format!(
-            "target spans ({target_u_spans}, {target_v_spans}) must both be >= 1"
+            "span count ({target_u_spans}, {target_v_spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
         ));
     }
 
@@ -263,9 +269,14 @@ pub fn fair_surface_with_options(
     smooth_v: bool,
     edge_influence: f64,
 ) -> Result<NurbsSurfacePatch, String> {
-    if !smoothing_factor.is_finite() || !(0.0..=1.0).contains(&smoothing_factor) {
+    if !smoothing_factor.is_finite() || smoothing_factor <= 0.0 || smoothing_factor > 1.0 {
         return Err(format!(
-            "smoothing_factor ({smoothing_factor}) must be finite and in [0.0, 1.0]"
+            "smoothing_factor ({smoothing_factor}) must be finite and in (0.0, 1.0]"
+        ));
+    }
+    if !(MIN_FAIR_ITERATIONS..=MAX_FAIR_ITERATIONS).contains(&iterations) {
+        return Err(format!(
+            "iterations ({iterations}) must be between {MIN_FAIR_ITERATIONS} and {MAX_FAIR_ITERATIONS}"
         ));
     }
     if !edge_influence.is_finite() || !(0.0..=1.0).contains(&edge_influence) {
@@ -273,7 +284,7 @@ pub fn fair_surface_with_options(
             "edge_influence ({edge_influence}) must be finite and in [0.0, 1.0]"
         ));
     }
-    if smoothing_factor == 0.0 || iterations == 0 || (!smooth_u && !smooth_v) {
+    if !smooth_u && !smooth_v {
         return Ok(patch.clone());
     }
 

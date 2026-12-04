@@ -468,7 +468,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 self.evaluate_non_parametric_base(backend, id, def)
             }
             PartFeatureDefinition::Surfacing(def) => {
-                self.evaluate_surfacing_feature(backend, id, def)
+                self.evaluate_surfacing_feature(snapshot, backend, id, def)
             }
             PartFeatureDefinition::Simplify(def) => self.evaluate_simplify(backend, id, def),
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),

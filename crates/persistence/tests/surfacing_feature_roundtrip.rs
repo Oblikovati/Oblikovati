@@ -285,6 +285,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                 slave_surface: cubic(3.2),
                 slave_edge: SurfaceBoundaryEdge::UMin,
                 continuity: ContinuityOrder::G2Curvature,
+                gap: None,
             },
         ),
         (

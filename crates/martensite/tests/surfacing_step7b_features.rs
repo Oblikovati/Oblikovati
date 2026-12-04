@@ -144,6 +144,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 slave_surface: cubic_plane(3.2),
                 slave_edge: SurfaceBoundaryEdge::UMin,
                 continuity: ContinuityOrder::G2Curvature,
+                gap: None,
             },
             11.0,
             14.0,
