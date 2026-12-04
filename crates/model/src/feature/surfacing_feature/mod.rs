@@ -3,9 +3,13 @@
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
 mod eval;
+mod eval_ext;
 pub mod inputs;
+pub mod kinds;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ext;
 #[cfg(test)]
 mod tests_s1_s28;
 
@@ -13,9 +17,11 @@ pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
 };
+pub use kinds::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
 
 use crate::feature::{FeatureReadFootprint, non_parametric_base::BrepBodyModel};
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
+use crate::surfacing::mesh::TriangleMesh;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, SkinOptions};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
@@ -271,6 +277,23 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         vertex_creases: BTreeMap<usize, f64>,
     },
+    Curve3D {
+        kind: SurfacingCurveKind,
+        curve: NurbsCurve3D,
+    },
+    DeformSurface {
+        kind: SurfacingDeformKind,
+        base_surface: NurbsSurfacePatch,
+        magnitude: f64,
+    },
+    MeshSurface {
+        kind: SurfacingMeshKind,
+        mesh: TriangleMesh,
+        #[serde(default)]
+        iterations: u32,
+        #[serde(default)]
+        factor: f64,
+    },
 }
 
 impl SurfacingOperation {
@@ -299,6 +322,9 @@ impl SurfacingOperation {
             Self::RebuildSurface { .. } => "RebuildSurface",
             Self::FairSurface { .. } => "FairSurface",
             Self::SubdSurface { .. } => "SubdSurface",
+            Self::Curve3D { kind, .. } => kind.default_feature_prefix(),
+            Self::DeformSurface { kind, .. } => kind.default_feature_prefix(),
+            Self::MeshSurface { kind, .. } => kind.default_feature_prefix(),
         }
     }
 
@@ -327,6 +353,9 @@ impl SurfacingOperation {
             Self::RebuildSurface { .. } => "Rebuild Surface",
             Self::FairSurface { .. } => "Fair Surface",
             Self::SubdSurface { .. } => "SubD Surface",
+            Self::Curve3D { kind, .. } => kind.browser_kind_name(),
+            Self::DeformSurface { kind, .. } => kind.browser_kind_name(),
+            Self::MeshSurface { kind, .. } => kind.browser_kind_name(),
         }
     }
 }

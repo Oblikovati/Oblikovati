@@ -2,6 +2,7 @@
 //! Geometric evaluation of first-class `SurfacingOperation` variants into `NurbsSurfacePatch`
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
+use super::eval_ext::{eval_curve_3d_body, eval_deform_surface, eval_mesh_surface};
 use super::{SubdEdgeCrease, SurfaceTrimTool, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::{offset_surface, set_planar};
@@ -227,6 +228,20 @@ impl SurfacingOperation {
                 "SubdSurface produces a multi-patch NURBS B-Rep body; use build_body_model()"
                     .into(),
             )),
+            Self::Curve3D { .. } => Err(PrimarySurfaceError::InvalidInput(
+                "Curve3D produces a 0-face 3D wire B-Rep body; use build_body_model()".into(),
+            )),
+            Self::DeformSurface {
+                kind,
+                base_surface,
+                magnitude,
+            } => eval_deform_surface(*kind, base_surface, *magnitude),
+            Self::MeshSurface {
+                kind,
+                mesh,
+                iterations,
+                factor,
+            } => eval_mesh_surface(*kind, mesh, *iterations, *factor),
         }
     }
 
@@ -319,6 +334,7 @@ impl SurfacingOperation {
                 edge_creases,
                 vertex_creases,
             ),
+            Self::Curve3D { curve, .. } => eval_curve_3d_body(curve),
             other => other
                 .build_patch()
                 .map(|patch| patch.to_brep_body_model())

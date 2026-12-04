@@ -53,8 +53,18 @@ fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
     Ok(shell_shape)
 }
 
+fn ensure_wire_edges(shape: Shape) -> Result<Shape, String> {
+    let edge_exp = Explorer::new(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
+        .map_err(|e| format!("surfacing wire edge explorer: {e}"))?;
+    if !edge_exp.more() {
+        return Err("surfacing curve feature produced no edges".into());
+    }
+    Ok(shape)
+}
+
 impl CertifiedNamedSolidEvaluator<'_> {
-    /// Evaluate a first-class `Surfacing` feature into a certified Martensite `NamedSolid` surface body.
+    /// Evaluate a first-class `Surfacing` feature into a certified Martensite `NamedSolid`
+    /// surface or 3D wire body.
     pub(super) fn evaluate_named_surfacing_feature(
         &mut self,
         feature: FeatureId,
@@ -67,15 +77,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause))?;
         let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let shape = wrap_faces_as_shell(raw_shape)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let (shape, output_type) = if has_faces {
+            let shell = wrap_faces_as_shell(raw_shape)
+                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+            (shell, NonParametricBaseOutputType::Surface)
+        } else {
+            let wire = ensure_wire_edges(raw_shape)
+                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+            (wire, NonParametricBaseOutputType::Composite)
+        };
         certify_shape(&shape, "surfacingFeature")
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_non_parametric_base(
             self.history,
             self.document,
             feature,
-            NonParametricBaseOutputType::Surface,
+            output_type,
             has_faces,
             shape,
             None,
