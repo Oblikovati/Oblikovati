@@ -51,16 +51,16 @@ impl SurfacingToolSession {
             | GuiSurfacingToolKind::PlanarizeCurve
             | GuiSurfacingToolKind::ProjectCos
             | GuiSurfacingToolKind::OffsetCurve => (1, "curve"),
-            GuiSurfacingToolKind::DeformLattice
-            | GuiSurfacingToolKind::DeformBend
-            | GuiSurfacingToolKind::DeformTwist
-            | GuiSurfacingToolKind::DeformTaper
-            | GuiSurfacingToolKind::DeformStretch => (1, "target surface or curve"),
+            GuiSurfacingToolKind::LatticeFfd
+            | GuiSurfacingToolKind::BendDeform
+            | GuiSurfacingToolKind::TwistDeform
+            | GuiSurfacingToolKind::TaperDeform
+            | GuiSurfacingToolKind::StretchDeform => (1, "target surface or curve"),
             GuiSurfacingToolKind::MeshSmooth
             | GuiSurfacingToolKind::MeshReduce
             | GuiSurfacingToolKind::MeshHoleFill
             | GuiSurfacingToolKind::MeshOffset
-            | GuiSurfacingToolKind::MeshFitNurbs => (1, "target mesh"),
+            | GuiSurfacingToolKind::FitNurbsFromMesh => (1, "target mesh"),
         }
     }
 

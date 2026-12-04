@@ -330,6 +330,7 @@ fn ribbon_from_curve(curve: &NurbsCurve3D, dy: f64) -> Result<SurfacingOperation
     }
     Ok(SurfacingOperation::Skin {
         sections: vec![curve.clone(), shifted],
+        options: None,
     })
 }
 
