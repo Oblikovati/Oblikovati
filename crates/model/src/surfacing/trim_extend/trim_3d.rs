@@ -38,6 +38,54 @@ pub fn trim_surface_by_3d_curve(
     trim_surface_by_cos(patch, &cos, keep, None)
 }
 
+/// Validate that a `CurveOnSurface2D` encloses a trimmable region on `patch` — either it is a
+/// closed UV loop or both of its endpoints reach the surface UV domain boundary (`trim-surface-class-a-20`).
+pub fn validate_cos_encloses_region(
+    patch: &NurbsSurfacePatch,
+    cos: &CurveOnSurface2D,
+) -> Result<(), TrimExtendError> {
+    let (u_min, u_max) = patch.u_domain();
+    let (v_min, v_max) = patch.v_domain();
+    let diag = (u_max - u_min).hypot(v_max - v_min).max(1e-9);
+    let samples = (cos.control_points.len() * 2).clamp(32, 96);
+    let uv_pts = sample_cos_uv(cos, patch, samples);
+    if uv_pts.len() < 2 {
+        return Err(TrimExtendError::InvalidInput(
+            "Boundary does not enclose a region".into(),
+        ));
+    }
+    let closure_tol = (1e-3 * diag).max(1e-4);
+    let first = uv_pts[0];
+    let last = *uv_pts.last().expect("non-empty");
+    if uv_pts.len() >= 4 && hypot2(first, last) <= closure_tol {
+        return Ok(());
+    }
+    let edge_tol = (1e-3 * diag).max(1e-4);
+    let on_boundary = |p: [f64; 2]| {
+        (p[0] - u_min).abs() <= edge_tol
+            || (u_max - p[0]).abs() <= edge_tol
+            || (p[1] - v_min).abs() <= edge_tol
+            || (v_max - p[1]).abs() <= edge_tol
+    };
+    if on_boundary(first) && on_boundary(last) {
+        return Ok(());
+    }
+    Err(TrimExtendError::InvalidInput(
+        "Boundary does not enclose a region".into(),
+    ))
+}
+
+/// Trim `patch` using an existing `CurveOnSurface2D`, refusing open curves that do not reach
+/// the surface boundary at both ends (`trim-surface-class-a-20`).
+pub fn trim_surface_by_cos_strict(
+    patch: &NurbsSurfacePatch,
+    cos: &CurveOnSurface2D,
+    keep: TrimKeepRegion,
+) -> Result<BrepBodyModel, TrimExtendError> {
+    validate_cos_encloses_region(patch, cos)?;
+    trim_surface_by_cos(patch, cos, keep, None)
+}
+
 /// Intersect `patch` with the plane `(plane_origin, plane_normal)` via
 /// [`surface_plane_intersection_cos`] and trim away the discarded side.
 ///

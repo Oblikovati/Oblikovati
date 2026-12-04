@@ -11,8 +11,7 @@ use super::super::{
 };
 use super::edge_eval::clamped_bezier_knots;
 use super::fillet_solver::{
-    FilletStation, closest_surface_uv, select_spine_direction, surface_normal_curvature,
-    trace_fillet_stations,
+    FilletStation, closest_surface_uv, surface_normal_curvature, trace_fillet_stations_symmetric,
 };
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
 use crate::vec3;
@@ -293,12 +292,7 @@ pub(crate) fn build_fillet_patch_and_stations(
         mid_r
     };
 
-    let (sweep_u_a, seed_x) =
-        select_spine_direction(&spec.surface_a, &spec.surface_b, sign_a, sign_b, initial_r)?;
-
-    let stations = trace_fillet_stations(
-        spec, sweep_u_a, seed_x, sign_a, sign_b, initial_r, n_stations,
-    )?;
+    let stations = trace_fillet_stations_symmetric(spec, sign_a, sign_b, initial_r, n_stations)?;
 
     let mut sections = Vec::with_capacity(stations.len());
     for st in &stations {
