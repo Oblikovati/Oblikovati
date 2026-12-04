@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 mod geom;
 mod keys;
 mod registry;
+mod surfacing_keys;
 
 pub(super) struct FieldSpec {
     pub(super) name: &'static str,

@@ -468,29 +468,3 @@ pub(super) const STITCH_FIELDS: &[FieldSpec] = &[
     field("showEdgeConditions", "boolean"),
     field("showNearTangent", "boolean"),
 ];
-
-pub(super) const SURFACING_SKIN_KEYS: &[&str] = &["sections", "name"];
-pub(super) const SURFACING_RAIL_KEYS: &[&str] = &["profile", "rail1", "rail2", "name"];
-pub(super) const SURFACING_SQUARE_KEYS: &[&str] = &["c0", "c1", "d0", "d1", "name"];
-pub(super) const SURFACING_REVOLVE_KEYS: &[&str] =
-    &["profile", "axisOrigin", "axisDir", "angleRad", "name"];
-pub(super) const SURFACING_PRIMITIVE_KEYS: &[&str] = &[
-    "primitive",
-    "origin",
-    "center",
-    "uAxis",
-    "vAxis",
-    "axis",
-    "width",
-    "height",
-    "radius",
-    "bottomRadius",
-    "topRadius",
-    "majorRadius",
-    "minorRadius",
-    "name",
-];
-pub(super) const SURFACING_SET_PLANAR_KEYS: &[&str] = &["boundary", "planarityTol", "name"];
-pub(super) const SURFACING_OFFSET_KEYS: &[&str] = &["baseSurface", "distance", "name"];
-pub(super) const SURFACING_BLEND_KEYS: &[&str] = &["spec", "name"];
-pub(super) const SURFACING_FLANGE_KEYS: &[&str] = &["spec", "name"];

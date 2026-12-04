@@ -43,6 +43,8 @@ mod surface_probes_p1_p4;
 mod surface_probes_p5_p12;
 #[path = "body_brep/surfacing_features.rs"]
 mod surfacing_features;
+#[path = "body_brep/surfacing_step7b.rs"]
+mod surfacing_step7b;
 
 #[derive(Default)]
 pub(crate) struct SilentObserver;
