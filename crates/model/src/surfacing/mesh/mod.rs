@@ -2,6 +2,7 @@
 //! Hybrid triangle mesh processing, OBJ/XYZ I/O, scan repair, smoothing, decimation,
 //! planar slicing, and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
 
+pub mod cloud_to_mesh;
 mod decimate_large;
 pub mod fit_nurbs;
 pub mod io;
@@ -14,6 +15,11 @@ mod repair_helpers;
 mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
+
+pub use cloud_to_mesh::{
+    CloudToMeshOptions, EstimatedCloudTolerances, estimate_cloud_tolerances,
+    estimate_cloud_tolerances_from_spacing, triangulate_point_cloud,
+};
 
 pub use fit_nurbs::{MeshFitReport, fit_nurbs_patch_to_points};
 pub use io::{PointCloud3D, TriangleMesh};
