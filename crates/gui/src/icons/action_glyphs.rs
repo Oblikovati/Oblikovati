@@ -339,6 +339,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::AddSurfacingPickCandidate(_)
             | crate::GuiAdvancedSurfacingAction::ClearSurfacingPicks => IconGlyph::Select,
             crate::GuiAdvancedSurfacingAction::CreateConstructionPlane(_)
+            | crate::GuiAdvancedSurfacingAction::CreateConstructionPoint
+            | crate::GuiAdvancedSurfacingAction::CreateConstructionVector
             | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane
             | crate::GuiAdvancedSurfacingAction::PromoteConstructionPlane => IconGlyph::WorkPlane,
             crate::GuiAdvancedSurfacingAction::SetWorkspaceEnabled(_)
@@ -359,14 +361,18 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::SetSurfacingToolParam { .. }
             | crate::GuiAdvancedSurfacingAction::AcceptSurfacingTool
             | crate::GuiAdvancedSurfacingAction::CancelSurfacingTool
-            | crate::GuiAdvancedSurfacingAction::CenterPivot => IconGlyph::RuledSurface,
+            | crate::GuiAdvancedSurfacingAction::CenterPivot
+            | crate::GuiAdvancedSurfacingAction::SetPivot(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleLocalAxes => IconGlyph::RuledSurface,
             crate::GuiAdvancedSurfacingAction::ToggleSymmetry
+            | crate::GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(_)
             | crate::GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay
             | crate::GuiAdvancedSurfacingAction::SetSymmetryPlane(_)
             | crate::GuiAdvancedSurfacingAction::CreateSymmetricGeometry => IconGlyph::Mirror,
             crate::GuiAdvancedSurfacingAction::ToggleIsoparmDisplay
             | crate::GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(_)
             | crate::GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(_)
             | crate::GuiAdvancedSurfacingAction::ToggleCvDisplay
             | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay
             | crate::GuiAdvancedSurfacingAction::CreateCvCurve

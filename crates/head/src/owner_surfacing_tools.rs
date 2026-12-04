@@ -45,6 +45,10 @@ pub(in crate::owner) struct DesktopSurfacingStudioState {
     pub show_isoparms: bool,
     pub isoparm_display_spans: u8,
     pub control_panel_open: bool,
+    pub symmetry_options_open: bool,
+    pub show_pivot_marker: bool,
+    pub local_axes_active: bool,
+    pub active_cplane_feature_id: Option<oblikovati_model::feature::FeatureId>,
 }
 
 impl Default for DesktopSurfacingStudioState {
@@ -59,6 +63,10 @@ impl Default for DesktopSurfacingStudioState {
             show_isoparms: true,
             isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
             control_panel_open: false,
+            symmetry_options_open: false,
+            show_pivot_marker: false,
+            local_axes_active: false,
+            active_cplane_feature_id: None,
         }
     }
 }

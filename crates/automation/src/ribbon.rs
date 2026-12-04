@@ -271,6 +271,11 @@ fn part_tabs() -> Vec<RibbonTabInfo> {
 
 /// Return the contextual tab shown only while a 2D sketch is edited.
 /// Example: `contextual_sketch_tab()` appends the Go Sketch tab to a Part ribbon.
+/// Return the Part-document `Advanced Surfaces` ribbon tab for parity tests and add-ins (#4248).
+pub fn advanced_surfaces_tab() -> RibbonTabInfo {
+    ribbon_advanced_surfacing::tab()
+}
+
 pub fn contextual_sketch_tab() -> RibbonTabInfo {
     tab(
         "Sketch",

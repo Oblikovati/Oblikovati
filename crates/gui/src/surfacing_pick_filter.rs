@@ -264,6 +264,7 @@ impl GuiSurfacingToolKind {
 
 #[path = "surfacing_control_panel.rs"]
 pub(crate) mod control_panel;
+pub use crate::ribbon_advanced_surfacing::advanced_surfacing_ribbon_panels;
 pub use control_panel::{
     DEFAULT_ISOPARM_DISPLAY_SPANS, GuiActiveSurfaceInfo, MAX_ISOPARM_DISPLAY_SPANS,
     MIN_ISOPARM_DISPLAY_SPANS, clamp_isoparm_display_spans,
@@ -288,6 +289,12 @@ pub struct GuiAdvancedSurfacingState {
     pub symmetry_display_suspended: bool,
     /// Label of the active symmetry plane (e.g. `"XZ plane"`).
     pub symmetry_plane_name: Option<String>,
+    /// Whether the Symmetric Modeling Options window is open (#4249).
+    pub symmetry_options_open: bool,
+    /// Whether the transform pivot viewport marker is visible (#4249).
+    pub show_pivot_marker: bool,
+    /// Whether local transform axes are active (#4249).
+    pub local_axes_active: bool,
     /// Number of realized symmetric geometry creations in the current session.
     pub symmetric_geometry_count: usize,
     /// Whether green U/V isoparm wireframes are displayed on surfacing bodies (#4260).
@@ -335,6 +342,9 @@ impl Default for GuiAdvancedSurfacingState {
             symmetry_active: false,
             symmetry_display_suspended: false,
             symmetry_plane_name: None,
+            symmetry_options_open: false,
+            show_pivot_marker: false,
+            local_axes_active: false,
             symmetric_geometry_count: 0,
             show_isoparms: true,
             isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
@@ -363,6 +373,8 @@ pub enum GuiAdvancedSurfacingAction {
     SetPickFilter(GuiSurfacePickFilter),
     ClearSelection,
     CreateConstructionPlane(GuiConstructionPlaneMode),
+    CreateConstructionPoint,
+    CreateConstructionVector,
     ToggleConstructionPlane,
     PromoteConstructionPlane,
     CreateSkin,
@@ -407,13 +419,17 @@ pub enum GuiAdvancedSurfacingAction {
     AcceptSurfacingTool,
     CancelSurfacingTool,
     CenterPivot,
+    SetPivot([f64; 3]),
+    ToggleLocalAxes,
     ToggleSymmetry,
+    SetSymmetryOptionsOpen(bool),
     ToggleSuspendSymmetryDisplay,
     SetSymmetryPlane(GuiSymmetryPlanePreset),
     CreateSymmetricGeometry,
     ToggleIsoparmDisplay,
     SetIsoparmDisplaySpans(u8),
     ToggleSurfacingControlPanel,
+    SetSurfacingControlPanelOpen(bool),
     ToggleCvDisplay,
     ToggleHullDisplay,
     SetDiagnosticShader(Option<GuiDiagnosticShaderMode>),
@@ -425,7 +441,12 @@ impl GuiAdvancedSurfacingAction {
     /// Determine whether an Advanced Surfacing action is enabled for the active document.
     pub fn enabled(&self, state: &GuiCommandState) -> bool {
         use oblikovati_api::types::DOCUMENT_PART;
-        if matches!(self, Self::SetWorkspaceEnabled(_)) {
+        if matches!(
+            self,
+            Self::SetWorkspaceEnabled(_)
+                | Self::SetSurfacingControlPanelOpen(false)
+                | Self::SetSymmetryOptionsOpen(false)
+        ) {
             return state.document.is_some() && state.document_type == Some(DOCUMENT_PART);
         }
         state.document.is_some()

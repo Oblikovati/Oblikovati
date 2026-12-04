@@ -8,12 +8,13 @@
 //! - Diagnostic Shading quick mode selector & parameters
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
-use crate::dockable_window::DockableWindow;
+use crate::dockable_window::{DockableWindow, Window};
 use crate::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiCommandState, GuiDiagnosticShaderMode,
-    GuiDiagnosticShaderPreset, GuiShellAction,
+    GuiDiagnosticShaderPreset, GuiShellAction, GuiSymmetryPlanePreset,
+    SymmetricModelingOptionsWindow,
 };
-use imgui::{Condition, Ui};
+use imgui::{Condition, Ui, WindowFlags};
 
 const TITLE: &str = "Surfacing Control Panel";
 /// Default top-Y anchor below the ribbon height so the Control Panel never overlaps the ribbon.
@@ -65,13 +66,33 @@ impl SurfacingControlPanel {
         registry.register::<Self>(TITLE, &self.open)
     }
 
+    /// Synchronize dockable visibility before `reconcile_native_tabs` so external close actions
+    /// (e.g. `Evaluate > Control Panel`) cleanly dismiss any docked tab without a one-frame lag.
+    pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
+        let should_open = state.advanced_surfacing.control_panel_open;
+        if self.open.is_open() != should_open {
+            self.open.set_open(should_open);
+        }
+    }
+
     pub(crate) fn draw(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
+        top_y: f32,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let should_open = state.advanced_surfacing.control_panel_open;
+        draw_symmetric_modeling_dialog(ui, state, top_y, actions);
+        let dismissed_this_frame = actions.iter().any(|action| {
+            matches!(
+                action,
+                GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel
+                        | GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(false)
+                )
+            )
+        });
+        let should_open = state.advanced_surfacing.control_panel_open && !dismissed_this_frame;
         if self.open.is_open() != should_open {
             self.open.set_open(should_open);
         }
@@ -79,29 +100,126 @@ impl SurfacingControlPanel {
             return;
         }
         let mut open = true;
-        let anchor = control_panel_default_anchor(ui.io().display_size[0]);
+        let display = ui.io().display_size;
+        let mut anchor = control_panel_default_anchor(display[0]);
+        anchor[1] = anchor[1].max(top_y + 8.0);
+        let max_height = (display[1] - anchor[1] - 28.0).max(240.0);
+        let size = [
+            CONTROL_PANEL_DEFAULT_SIZE[0],
+            CONTROL_PANEL_DEFAULT_SIZE[1].min(max_height),
+        ];
         crate::widget_abi::window_position_with_pivot(
             ui,
             anchor,
             [1.0, 0.0],
             Condition::FirstUseEver,
         );
-        crate::widget_abi::window_size(ui, CONTROL_PANEL_DEFAULT_SIZE, Condition::FirstUseEver);
-        Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            draw_isoparm_section(ui, state, actions);
-            ui.separator();
-            draw_controls_display_section(ui, state, actions);
-            ui.separator();
-            draw_surface_info_section(ui, state);
-            ui.separator();
-            draw_diagnostic_shading_section(ui, state, actions);
-        });
+        crate::widget_abi::window_size(ui, size, Condition::FirstUseEver);
+        let mut close_clicked = false;
+        Self::dockable_window(ui, TITLE, &mut open)
+            .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
+            .build(|| {
+                draw_isoparm_section(ui, state, actions);
+                ui.separator();
+                draw_controls_display_section(ui, state, actions);
+                ui.separator();
+                draw_surface_info_section(ui, state);
+                ui.separator();
+                draw_diagnostic_shading_section(ui, state, actions);
+                ui.separator();
+                if ui.small_button("Close##surfacing-control-panel-close") {
+                    close_clicked = true;
+                }
+            });
+        if close_clicked {
+            open = false;
+        }
         self.open.set_open(open);
         if !open {
             actions.push(GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel,
+                GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(false),
             ));
         }
+    }
+}
+
+fn draw_symmetric_modeling_dialog(
+    ui: &Ui,
+    state: &GuiCommandState,
+    top_y: f32,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let dismissed = actions.iter().any(|a| {
+        matches!(
+            a,
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(false)
+            )
+        )
+    });
+    if !state.advanced_surfacing.symmetry_options_open || dismissed {
+        return;
+    }
+    let mut open = true;
+    let anchor_y = top_y.max(CONTROL_PANEL_DEFAULT_TOP_Y) + 8.0;
+    crate::widget_abi::window_position(ui, [24.0, anchor_y], Condition::FirstUseEver);
+    crate::widget_abi::window_size(ui, [310.0, 230.0], Condition::FirstUseEver);
+    let mut close_clicked = false;
+    SurfacingControlPanel::window(ui, SymmetricModelingOptionsWindow::TITLE, &mut open)
+        .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
+        .build(|| {
+            ui.text_wrapped(SymmetricModelingOptionsWindow::PROMPT);
+            ui.separator();
+            let plane_name = state
+                .advanced_surfacing
+                .symmetry_plane_name
+                .as_deref()
+                .unwrap_or("World XZ");
+            ui.text(format!(
+                "Symmetry: {}  |  Plane: {plane_name}",
+                if state.advanced_surfacing.symmetry_active {
+                    "Active"
+                } else {
+                    "Off"
+                }
+            ));
+            let mut show_plane = !state.advanced_surfacing.symmetry_display_suspended;
+            if ui.checkbox("Show Symmetry Plane", &mut show_plane) {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay,
+                ));
+            }
+            for (label, preset) in [
+                ("XZ", GuiSymmetryPlanePreset::Xz),
+                ("YZ", GuiSymmetryPlanePreset::Yz),
+                ("XY", GuiSymmetryPlanePreset::Xy),
+                ("C-Plane", GuiSymmetryPlanePreset::ActiveConstructionPlane),
+            ] {
+                if ui.small_button(format!("{label}##sym-plane-{label}")) {
+                    actions.push(GuiShellAction::AdvancedSurfacing(
+                        GuiAdvancedSurfacingAction::SetSymmetryPlane(preset),
+                    ));
+                }
+                ui.same_line();
+            }
+            ui.new_line();
+            if ui.small_button("Create Symmetric##sym-create") {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::CreateSymmetricGeometry,
+                ));
+            }
+            ui.same_line();
+            if ui.small_button("Close##sym-close") {
+                close_clicked = true;
+            }
+        });
+    if close_clicked {
+        open = false;
+    }
+    if !open {
+        actions.push(GuiShellAction::AdvancedSurfacing(
+            GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(false),
+        ));
     }
 }
 
@@ -277,5 +395,79 @@ mod tests {
         );
         assert_eq!(anchor[0], 1280.0 - CONTROL_PANEL_RIGHT_MARGIN);
         assert!(CONTROL_PANEL_DEFAULT_SIZE[1] >= 520.0);
+    }
+
+    #[test]
+    fn surfacing_control_panel_sync_before_docking_tracks_state() {
+        let mut panel = SurfacingControlPanel::default();
+        let mut state = GuiCommandState::default();
+        assert!(!panel.open.is_open());
+        state.advanced_surfacing.control_panel_open = true;
+        panel.sync_before_docking(&state);
+        assert!(panel.open.is_open());
+        state.advanced_surfacing.control_panel_open = false;
+        panel.sync_before_docking(&state);
+        assert!(!panel.open.is_open());
+    }
+
+    #[test]
+    fn surfacing_control_panel_respects_same_frame_ribbon_toggle_without_double_toggle() {
+        let mut engine = crate::GuiFrameEngine::new().expect("gui engine");
+        let mut request = crate::GuiFrameRequest {
+            extent: [1280, 800],
+            events: Vec::new(),
+            commands: GuiCommandState {
+                document: Some(1),
+                document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+                authoring: crate::GuiAuthoringContext::Part,
+                ..Default::default()
+            },
+            status: None,
+            delta_seconds: 1.0 / 60.0,
+            framebuffer_scale: [1.0, 1.0],
+        };
+        request.commands.advanced_surfacing.control_panel_open = true;
+        let out_open = engine.frame(&request).expect("open frame");
+        assert!(!out_open.draws.batches.is_empty());
+
+        // Closing via state (ribbon toggle or X -> SetSurfacingControlPanelOpen(false)) cleanly closes dockable.
+        request.commands.advanced_surfacing.control_panel_open = false;
+        let out_closed = engine.frame(&request).expect("closed frame");
+        assert!(!out_closed.draws.batches.is_empty());
+        assert!(
+            !out_closed.actions.iter().any(|a| matches!(
+                a,
+                GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel
+                )
+            )),
+            "closing Control Panel must not emit a spurious re-toggle"
+        );
+    }
+
+    #[test]
+    fn surfacing_control_panel_and_symmetry_options_render_cleanly() {
+        let mut engine = crate::GuiFrameEngine::new().expect("gui engine");
+        let mut request = crate::GuiFrameRequest {
+            extent: [1280, 800],
+            events: Vec::new(),
+            commands: GuiCommandState {
+                document: Some(1),
+                document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+                authoring: crate::GuiAuthoringContext::Part,
+                ..Default::default()
+            },
+            status: None,
+            delta_seconds: 1.0 / 60.0,
+            framebuffer_scale: [1.0, 1.0],
+        };
+        request.commands.advanced_surfacing.control_panel_open = true;
+        request.commands.advanced_surfacing.symmetry_active = true;
+        request.commands.advanced_surfacing.symmetry_options_open = true;
+        request.commands.advanced_surfacing.symmetry_plane_name = Some("World XZ".into());
+
+        let out = engine.frame(&request).expect("frame");
+        assert!(!out.draws.batches.is_empty());
+        assert!(out.actions.is_empty());
     }
 }

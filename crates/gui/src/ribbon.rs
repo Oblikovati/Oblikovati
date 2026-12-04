@@ -42,11 +42,12 @@ impl DocumentRibbon {
         &mut self,
         ui: &imgui::Ui,
         request: &crate::GuiFrameRequest,
+        top_y: f32,
         actions: &mut Vec<crate::GuiShellAction>,
     ) {
         self.team_web.draw(ui, actions);
         self.surfacing_control_panel
-            .draw(ui, &request.commands, actions);
+            .draw(ui, &request.commands, top_y, actions);
     }
 
     pub(crate) fn apply_context_actions(&mut self, tab: RibbonTab) {

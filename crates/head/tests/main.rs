@@ -16,8 +16,8 @@ mod resources;
 mod addin_startup;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing;
-#[cfg(target_os = "linux")]
 mod advanced_surfacing_bdd_root;
+mod advanced_surfacing_cross_platform;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_curves;
 #[cfg(target_os = "linux")]
