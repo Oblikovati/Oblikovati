@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "selection_filter_surfacing.rs"]
 mod surfacing_dialogs;
+#[path = "selection_filter_surfacing_viewport.rs"]
+mod surfacing_viewport;
 
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use oblikovati_automation::dispatch::DispatchWakeup;

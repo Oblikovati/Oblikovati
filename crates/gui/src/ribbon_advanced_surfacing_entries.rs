@@ -290,10 +290,14 @@ pub(super) fn symmetry_panel_entries() -> [(&'static str, GuiShellAction); 5] {
     ]
 }
 
-pub(super) fn evaluate_panel_entries() -> [(&'static str, GuiShellAction); 2] {
+pub(super) fn evaluate_panel_entries() -> [(&'static str, GuiShellAction); 4] {
     // Diagnostic shading (Zebra, Curvature, Draft, Isophotes, Clay AO) lives on Inspect > Analysis
-    // per RIBBON-DESIGN.md; Advanced Surfaces > Evaluate keeps CV/Hull display & evaluation tools.
+    // per RIBBON-DESIGN.md; Advanced Surfaces > Evaluate keeps Isoparm, CV/Hull & Control Panel toggles.
     [
+        (
+            "Isoparms",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleIsoparmDisplay),
+        ),
         (
             "CVs",
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay),
@@ -301,6 +305,12 @@ pub(super) fn evaluate_panel_entries() -> [(&'static str, GuiShellAction); 2] {
         (
             "Hulls",
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay),
+        ),
+        (
+            "Control Panel",
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel,
+            ),
         ),
     ]
 }

@@ -315,11 +315,15 @@ impl_desktop_owner! {
         })
     }
 
-    /// Take the current scene with extrusion preview; diagnostic shading is applied in the viewport renderer.
+    /// Take the current scene with extrusion preview and surfacing isoparm/CV/hull overlays.
     pub(crate) fn take_scene_with_view_visibility(
         &mut self,
     ) -> Result<Option<crate::HeadSceneUpdate>, String> {
-        self.take_scene_with_extrusion_preview()
+        let Some(mut update) = self.take_scene_with_extrusion_preview()? else {
+            return Ok(None);
+        };
+        self.append_surfacing_viewport_overlays(&mut update.scene);
+        Ok(Some(update))
     }
 
     fn count_document_imates(&self, document: u64) -> usize {

@@ -246,6 +246,13 @@ impl GuiSurfacingToolKind {
     }
 }
 
+#[path = "surfacing_control_panel.rs"]
+pub(crate) mod control_panel;
+pub use control_panel::{
+    DEFAULT_ISOPARM_DISPLAY_SPANS, GuiActiveSurfaceInfo, MAX_ISOPARM_DISPLAY_SPANS,
+    MIN_ISOPARM_DISPLAY_SPANS, clamp_isoparm_display_spans,
+};
+
 /// Snapshot of Advanced Surfacing workspace, P0 foundation, and Studio shell state on `GuiCommandState`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiAdvancedSurfacingState {
@@ -267,10 +274,18 @@ pub struct GuiAdvancedSurfacingState {
     pub symmetry_plane_name: Option<String>,
     /// Number of realized symmetric geometry creations in the current session.
     pub symmetric_geometry_count: usize,
+    /// Whether green U/V isoparm wireframes are displayed on surfacing bodies (#4260).
+    pub show_isoparms: bool,
+    /// Number of interior U/V isoparm spans per surface patch (1..=16, default 4; #4260).
+    pub isoparm_display_spans: u8,
     /// Whether NURBS control vertices (CVs) are displayed (#4260).
     pub show_cvs: bool,
     /// Whether NURBS control hulls are displayed (#4260).
     pub show_hulls: bool,
+    /// Whether the dockable Surfacing Control Panel is open (#4255, #4260).
+    pub control_panel_open: bool,
+    /// Degree/span summary of the active surfacing feature for the Control Panel.
+    pub active_surface_info: Option<GuiActiveSurfaceInfo>,
     /// Number of Studio display layers registered on the active document (#4260).
     pub layer_count: usize,
     /// Active transform pivot origin in database units (`cm`).
@@ -293,8 +308,12 @@ impl Default for GuiAdvancedSurfacingState {
             symmetry_display_suspended: false,
             symmetry_plane_name: None,
             symmetric_geometry_count: 0,
+            show_isoparms: true,
+            isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
             show_cvs: false,
             show_hulls: false,
+            control_panel_open: false,
+            active_surface_info: None,
             layer_count: 0,
             active_pivot_origin: [0.0; 3],
             active_surfacing_tool: None,
@@ -354,6 +373,9 @@ pub enum GuiAdvancedSurfacingAction {
     ToggleSuspendSymmetryDisplay,
     SetSymmetryPlane(GuiSymmetryPlanePreset),
     CreateSymmetricGeometry,
+    ToggleIsoparmDisplay,
+    SetIsoparmDisplaySpans(u8),
+    ToggleSurfacingControlPanel,
     ToggleCvDisplay,
     ToggleHullDisplay,
     SetDiagnosticShader(Option<GuiDiagnosticShaderMode>),
@@ -376,108 +398,5 @@ impl GuiAdvancedSurfacingAction {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART};
-
-    #[test]
-    fn surface_pick_filter_presets_have_unique_labels_and_command_ids() {
-        let mut labels = std::collections::BTreeSet::new();
-        let mut ids = std::collections::BTreeSet::new();
-        for preset in GuiSurfacePickFilter::ALL {
-            assert!(labels.insert(preset.label()));
-            assert!(ids.insert(preset.command_id()));
-        }
-        assert_eq!(labels.len(), 7);
-    }
-
-    #[test]
-    fn diagnostic_shader_and_cplane_modes_have_unique_labels() {
-        let shader_labels: std::collections::BTreeSet<&str> = GuiDiagnosticShaderMode::ALL
-            .into_iter()
-            .map(GuiDiagnosticShaderMode::label)
-            .collect();
-        assert_eq!(shader_labels.len(), 11);
-
-        let plane_labels: std::collections::BTreeSet<&str> = GuiConstructionPlaneMode::ALL
-            .into_iter()
-            .map(GuiConstructionPlaneMode::label)
-            .collect();
-        assert_eq!(plane_labels.len(), 5);
-    }
-
-    #[test]
-    fn surfacing_actions_are_enabled_only_on_idle_part_documents() {
-        let mut state = GuiCommandState::default();
-        let action = GuiAdvancedSurfacingAction::SetPickFilter(GuiSurfacePickFilter::Cv);
-        assert!(!action.enabled(&state));
-
-        state.document = Some(1);
-        state.document_type = Some(DOCUMENT_ASSEMBLY);
-        assert!(!action.enabled(&state));
-
-        state.document_type = Some(DOCUMENT_PART);
-        assert!(action.enabled(&state));
-
-        state.authoring = crate::GuiAuthoringContext::Sketch;
-        assert!(!action.enabled(&state));
-    }
-
-    #[test]
-    fn studio_shell_state_defaults_and_actions_enablement() {
-        let defaults = GuiAdvancedSurfacingState::default();
-        assert!(defaults.workspace_enabled);
-        assert_eq!(defaults.pick_filter, GuiSurfacePickFilter::All);
-        assert!(defaults.active_construction_plane.is_none());
-        assert!(defaults.active_diagnostic_shader.is_none());
-        assert_eq!(
-            defaults.diagnostic_shader_params,
-            DiagnosticShaderParams::default()
-        );
-        assert!(!defaults.symmetry_active);
-        assert!(!defaults.symmetry_display_suspended);
-        assert!(defaults.symmetry_plane_name.is_none());
-        assert_eq!(defaults.symmetric_geometry_count, 0);
-        assert!(!defaults.show_cvs);
-        assert!(!defaults.show_hulls);
-        assert_eq!(defaults.layer_count, 0);
-        assert_eq!(defaults.active_pivot_origin, [0.0; 3]);
-        assert!(defaults.active_surfacing_tool.is_none());
-
-        let state = GuiCommandState {
-            document: Some(1),
-            document_type: Some(DOCUMENT_PART),
-            ..Default::default()
-        };
-        for action in [
-            GuiAdvancedSurfacingAction::ToggleSymmetry,
-            GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay,
-            GuiAdvancedSurfacingAction::SetSymmetryPlane(GuiSymmetryPlanePreset::Xz),
-            GuiAdvancedSurfacingAction::CreateSymmetricGeometry,
-            GuiAdvancedSurfacingAction::CreateConstructionPlane(GuiConstructionPlaneMode::View),
-            GuiAdvancedSurfacingAction::ToggleCvDisplay,
-            GuiAdvancedSurfacingAction::ToggleHullDisplay,
-            GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(GuiDiagnosticShaderMode::Zebra)),
-            GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
-            GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(DiagnosticShaderParams::default()),
-            GuiAdvancedSurfacingAction::ApplyDiagnosticShaderPreset(
-                GuiDiagnosticShaderPreset::FineZebra,
-            ),
-            GuiAdvancedSurfacingAction::CreateCvCurve,
-            GuiAdvancedSurfacingAction::ReverseCurve,
-            GuiAdvancedSurfacingAction::DeformLatticeFfd,
-            GuiAdvancedSurfacingAction::MeshSmooth,
-            GuiAdvancedSurfacingAction::FitNurbsFromMesh,
-            GuiAdvancedSurfacingAction::AcceptSurfacingTool,
-            GuiAdvancedSurfacingAction::CancelSurfacingTool,
-        ] {
-            assert!(action.enabled(&state));
-        }
-        let tool_labels: std::collections::BTreeSet<&str> = GuiSurfacingToolKind::ALL
-            .into_iter()
-            .map(GuiSurfacingToolKind::label)
-            .collect();
-        assert_eq!(tool_labels.len(), 34);
-        assert!(defaults.active_tool_params.is_empty());
-    }
-}
+#[path = "surfacing_pick_filter_tests.rs"]
+mod tests;

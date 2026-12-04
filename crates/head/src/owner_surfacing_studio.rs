@@ -5,8 +5,9 @@
 mod tools;
 
 use oblikovati_gui::{
-    DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
-    GuiConstructionPlaneMode, GuiSurfacingToolKind, GuiSymmetryPlanePreset,
+    DEFAULT_ISOPARM_DISPLAY_SPANS, DiagnosticShaderParams, GuiAdvancedSurfacingAction,
+    GuiAdvancedSurfacingState, GuiConstructionPlaneMode, GuiSurfacingToolKind,
+    GuiSymmetryPlanePreset, clamp_isoparm_display_spans,
 };
 use oblikovati_model::feature::AuthoredFeature;
 use oblikovati_model::surfacing::{
@@ -28,6 +29,9 @@ pub(super) struct DesktopSurfacingStudioState {
     pub pivot: ObjectPivot,
     pub active_session: Option<SurfacingToolSession>,
     pub diagnostic_shader_params: DiagnosticShaderParams,
+    pub show_isoparms: bool,
+    pub isoparm_display_spans: u8,
+    pub control_panel_open: bool,
 }
 
 impl Default for DesktopSurfacingStudioState {
@@ -39,6 +43,9 @@ impl Default for DesktopSurfacingStudioState {
             pivot: ObjectPivot::default(),
             active_session: None,
             diagnostic_shader_params: DiagnosticShaderParams::default(),
+            show_isoparms: true,
+            isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
+            control_panel_open: false,
         }
     }
 }
@@ -54,6 +61,14 @@ impl_desktop_owner! {
         (
             self.surfacing_studio.studio_shell.show_cvs,
             self.surfacing_studio.studio_shell.show_hulls,
+        )
+    }
+
+    /// Inspect live isoparm display settings `(show_isoparms, isoparm_display_spans)` (#4260).
+    pub fn surfacing_isoparm_settings(&self) -> (bool, u8) {
+        (
+            self.surfacing_studio.show_isoparms,
+            self.surfacing_studio.isoparm_display_spans,
         )
     }
 
@@ -100,8 +115,12 @@ impl_desktop_owner! {
             symmetry_display_suspended: studio.symmetry.display_suspended,
             symmetry_plane_name: studio.symmetry.plane.name.clone(),
             symmetric_geometry_count: studio.symmetric_geometry_count,
+            show_isoparms: studio.show_isoparms,
+            isoparm_display_spans: studio.isoparm_display_spans,
             show_cvs: studio.studio_shell.show_cvs,
             show_hulls: studio.studio_shell.show_hulls,
+            control_panel_open: studio.control_panel_open,
+            active_surface_info: self.active_surfacing_surface_info(),
             layer_count: studio.studio_shell.layers.len(),
             active_pivot_origin: studio.pivot.origin,
             active_surfacing_tool: studio.active_session.as_ref().map(|s| s.tool),
@@ -181,14 +200,35 @@ impl_desktop_owner! {
             }
             SetSymmetryPlane(preset) => self.set_symmetry_plane(preset),
             CreateSymmetricGeometry => self.create_symmetric_geometry(),
+            ToggleIsoparmDisplay => {
+                self.surfacing_studio.show_isoparms = !self.surfacing_studio.show_isoparms;
+                self.part_scenes.invalidate_presentation();
+                Ok(true)
+            }
+            SetIsoparmDisplaySpans(spans) => {
+                let next = clamp_isoparm_display_spans(spans);
+                if self.surfacing_studio.isoparm_display_spans == next {
+                    return Ok(false);
+                }
+                self.surfacing_studio.isoparm_display_spans = next;
+                self.part_scenes.invalidate_presentation();
+                Ok(true)
+            }
+            ToggleSurfacingControlPanel => {
+                self.surfacing_studio.control_panel_open =
+                    !self.surfacing_studio.control_panel_open;
+                Ok(true)
+            }
             ToggleCvDisplay => {
                 self.surfacing_studio.studio_shell.show_cvs =
                     !self.surfacing_studio.studio_shell.show_cvs;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             ToggleHullDisplay => {
                 self.surfacing_studio.studio_shell.show_hulls =
                     !self.surfacing_studio.studio_shell.show_hulls;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             SetDiagnosticShader(mode) => {
@@ -378,48 +418,6 @@ impl_desktop_owner! {
         self.surfacing_studio.active_session = None;
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);
         Ok(true)
-    }
-
-    fn center_surfacing_pivot(&mut self) -> Result<bool, String> {
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| "center pivot: no active document".to_string())?;
-        let center = self
-            .compute_active_part_bounds_center(document)
-            .unwrap_or([0.0; 3]);
-        self.surfacing_studio.pivot = ObjectPivot::at(center);
-        Ok(true)
-    }
-
-    fn compute_active_part_bounds_center(&mut self, document: u64) -> Option<[f64; 3]> {
-        let workspace = self.files.workspace();
-        let session = workspace.session(document).ok()?;
-        let guid = workspace.identity(document).ok()?.internal_name;
-        let evaluation = self.part_scenes.current(session).ok()?;
-        let mut lo = [f64::INFINITY; 3];
-        let mut hi = [f64::NEG_INFINITY; 3];
-        let mut any = false;
-        for (_, body) in evaluation.ordered_body_outputs() {
-            let Ok(vertices) = body.vertex_positions(session.history(), guid) else {
-                continue;
-            };
-            for point in vertices {
-                any = true;
-                for axis in 0..3 {
-                    lo[axis] = lo[axis].min(point[axis]);
-                    hi[axis] = hi[axis].max(point[axis]);
-                }
-            }
-        }
-        any.then(|| {
-            [
-                0.5 * (lo[0] + hi[0]),
-                0.5 * (lo[1] + hi[1]),
-                0.5 * (lo[2] + hi[2]),
-            ]
-        })
     }
 
     fn set_symmetry_plane(&mut self, preset: GuiSymmetryPlanePreset) -> Result<bool, String> {
