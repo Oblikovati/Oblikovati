@@ -60,10 +60,16 @@ impl NativeHeadWindow {
 fn previous_view_pressed(event: &ViewportEvent) -> bool {
     matches!(
         event,
-        ViewportEvent::Input(oblikovati_viewport::ViewportInput::Key {
-            key: oblikovati_viewport::ViewportKey::Previous,
-            pressed: true
-        })
+        ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Key {
+                key: oblikovati_viewport::ViewportKey::Previous,
+                pressed: true,
+            } | oblikovati_viewport::ViewportInput::PhysicalKey {
+                command: Some(oblikovati_viewport::ViewportKey::Previous),
+                pressed: true,
+                ..
+            }
+        )
     )
 }
 

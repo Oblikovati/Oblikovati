@@ -37,17 +37,39 @@ fn when_right_click_sketch_beneath_loft(world: &mut ApplicationWorld) {
 
 #[then("the sketch geometry is highlighted in the viewport")]
 fn then_loft_sketch_highlighted(world: &mut ApplicationWorld) {
-    assert!(world.state().document.is_some());
+    let expected = MEM
+        .with(|m| m.borrow().last_target_sketch)
+        .expect("expected target shared 3D sketch");
+    let browser = world
+        .state()
+        .browser
+        .expect("expected model browser for shared sketch highlight");
+    assert!(
+        browser.selected_sketches.contains(&expected),
+        "expected shared 3D sketch {expected:?} to be selected in browser, saw {:?}",
+        browser.selected_sketches
+    );
+    assert!(
+        !world.app().window.scene_triangles.is_empty(),
+        "expected highlighted sketch geometry in viewport scene"
+    );
 }
 
 #[then("the menu offers Edit 3D Sketch and Unshare")]
 fn then_menu_edit_and_unshare(world: &mut ApplicationWorld) {
     assert_menu_has(world, "Edit 3D Sketch");
+    assert_menu_has(world, "Unshare");
 }
 
 #[then("the sketch's multiple separated section outlines are visible")]
 fn then_section_outlines_visible(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+    let sp = active_spatial(world);
+    assert!(sp.visible(), "expected active 3D sketch visible");
+    let curve_count = sp.lines().len() + sp.arcs().len() + sp.splines().len();
+    assert!(
+        curve_count >= 5,
+        "expected multiple separated section outlines in 3D Sketch1, saw {curve_count}"
+    );
 }
 
 #[then("the part returns to the modeling environment with the lofted model visible")]
@@ -99,5 +121,15 @@ fn then_two_long_curves_visible(world: &mut ApplicationWorld) {
 
 #[then("the developed solid is not displayed in the observed sketch-edit view")]
 fn then_developed_solid_hidden_in_edit(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+    let st = world.state();
+    assert!(
+        st.active_spatial_sketch.is_some(),
+        "expected active 3D sketch edit view"
+    );
+    assert!(
+        st.sketch_isolated || world.app().window.scene_triangles.is_empty(),
+        "expected developed solid to be hidden/isolated in 3D sketch-edit view (sketch_isolated={}, scene_triangles={})",
+        st.sketch_isolated,
+        world.app().window.scene_triangles.len()
+    );
 }

@@ -196,14 +196,25 @@ fn then_selected_edge_or_face_blue(world: &mut ApplicationWorld) {
 
 #[then("the edge selection clears")]
 fn then_solid_neutral_cleared(world: &mut ApplicationWorld) {
-    world.app().owner.clear_part_overlap_for_test();
-    world.pump(Vec::new());
-    assert!(!world.app().owner.part_overlap_state_for_test().selected_edge_flag);
+    assert!(
+        !world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .selected_edge_flag,
+        "expected solid edge selection to be cleared by the preceding action"
+    );
 }
 
 #[then("a face candidate remains selected")]
 fn then_face_cand_remains_selected(world: &mut ApplicationWorld) {
-    assert!(world.state().document.is_some());
+    let st = world.state();
+    assert!(
+        st.model_face_chosen
+            || st.selected_model_face.is_some()
+            || !st.selected_face_appearances.is_empty(),
+        "expected a solid face candidate to remain selected"
+    );
 }
 
 #[then("Extrusion1 is selected in the model browser")]
@@ -304,9 +315,21 @@ fn then_curve_appears_blue(world: &mut ApplicationWorld) {
 
 #[then("the curve returns to purple and is no longer picked")]
 fn then_curve_no_longer_picked(world: &mut ApplicationWorld) {
-    world.app().owner.clear_part_overlap_for_test();
-    world.pump(Vec::new());
-    assert!(world.app().owner.part_overlap_state_for_test().selected_curve.is_none());
+    assert!(
+        world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .selected_curve
+            .is_none(),
+        "expected picked curve to be cleared by the preceding action"
+    );
+    if let Some(st) = world.state().spatial_line {
+        assert!(
+            st.selected_line.is_none(),
+            "expected spatial selected_line to be cleared"
+        );
+    }
 }
 
 // Crowded corner (Sc 52)

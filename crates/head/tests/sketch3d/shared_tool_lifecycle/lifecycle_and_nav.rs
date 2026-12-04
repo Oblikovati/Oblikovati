@@ -374,17 +374,19 @@ fn then_toolbar_beside_curve(world: &mut ApplicationWorld) {
 
 #[then("the curve returns to purple and is no longer selected")]
 fn then_displayed_curve_cleared(world: &mut ApplicationWorld) {
-    world.app().owner.clear_part_overlap_for_test();
-    world.pump(Vec::new());
     assert!(
         world
             .app()
             .owner
             .part_overlap_state_for_test()
             .selected_curve
-            .is_none()
+            .is_none(),
+        "expected part_overlap selected_curve to be cleared by the preceding action"
     );
     if let Some(st) = world.state().spatial_line {
-        assert!(st.selected_line.is_none());
+        assert!(
+            st.selected_line.is_none(),
+            "expected spatial selected_line to be cleared"
+        );
     }
 }

@@ -401,7 +401,10 @@ impl GuiShellAction {
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)
             | Self::StartSketchOnWorkPlane(_)
-            | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
+            | Self::StartSketchAt { .. } => {
+                state.authoring == GuiAuthoringContext::Part
+                    && state.active_spatial_sketch.is_none()
+            }
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
             Self::AdvancedSurfacing(action) => action.enabled(state),

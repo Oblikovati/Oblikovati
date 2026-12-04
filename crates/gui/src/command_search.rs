@@ -51,6 +51,10 @@ impl CommandSearch {
         let Some(_popup) = ui.begin_popup(COMMAND_SEARCH_POPUP) else {
             return;
         };
+        if ui.is_key_pressed_no_repeat(Key::Escape) {
+            ui.close_current_popup();
+            return;
+        }
         ui.text("Search Commands");
         if std::mem::take(&mut self.focus_input) {
             ui.set_keyboard_focus_here();
@@ -61,10 +65,6 @@ impl CommandSearch {
             .hint("Type a command name...")
             .enter_returns_true(true)
             .build();
-        if ui.is_key_pressed_no_repeat(Key::Escape) {
-            ui.close_current_popup();
-            return;
-        }
         ui.separator();
         let needle = self.query.trim().to_ascii_lowercase();
         let mut first_action = None;

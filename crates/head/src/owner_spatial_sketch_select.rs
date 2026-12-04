@@ -215,6 +215,7 @@ impl_desktop_owner! {
         else {
             return Ok(Some(false));
         };
+        self.create_features.spatial_sketch.part_overlap.clear();
         let st = &mut self.create_features.spatial_sketch.line;
         st.last_pick_ray = Some(ray);
         st.clear_all_selections();
