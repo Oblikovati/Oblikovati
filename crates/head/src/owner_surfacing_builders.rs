@@ -32,6 +32,7 @@ impl SurfacingToolSession {
             GuiSurfacingToolKind::RebuildSurface => self.build_rebuild_surface(origin),
             GuiSurfacingToolKind::FairSurface => self.build_fair_surface(origin),
             GuiSurfacingToolKind::SubdSurface => self.build_subd_surface(),
+            other => self.build_ext_operation(other, origin),
         }
     }
 

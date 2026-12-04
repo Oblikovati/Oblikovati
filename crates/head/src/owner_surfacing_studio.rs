@@ -5,8 +5,8 @@
 mod tools;
 
 use oblikovati_gui::{
-    GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState, GuiConstructionPlaneMode,
-    GuiSurfacingToolKind, GuiSymmetryPlanePreset,
+    DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
+    GuiConstructionPlaneMode, GuiSurfacingToolKind, GuiSymmetryPlanePreset,
 };
 use oblikovati_model::feature::AuthoredFeature;
 use oblikovati_model::surfacing::{
@@ -16,6 +16,7 @@ use oblikovati_model::surfacing::{
 use tools::{
     SurfacingToolSession, gui_surface_pick_filter, gui_to_model_shader_mode,
     model_to_gui_shader_mode, next_surfacing_feature_name, session_surface_pick_filter,
+    tool_kind_for_action,
 };
 
 /// Live Studio & Advanced Surfacing state owned by `DesktopOwner`.
@@ -26,6 +27,7 @@ pub(super) struct DesktopSurfacingStudioState {
     pub symmetric_geometry_count: usize,
     pub pivot: ObjectPivot,
     pub active_session: Option<SurfacingToolSession>,
+    pub diagnostic_shader_params: DiagnosticShaderParams,
 }
 
 impl Default for DesktopSurfacingStudioState {
@@ -36,6 +38,7 @@ impl Default for DesktopSurfacingStudioState {
             symmetric_geometry_count: 0,
             pivot: ObjectPivot::default(),
             active_session: None,
+            diagnostic_shader_params: DiagnosticShaderParams::default(),
         }
     }
 }
@@ -77,6 +80,11 @@ impl_desktop_owner! {
             .map(|session| session.tool)
     }
 
+    /// Inspect the active calibrated diagnostic shading parameters (#4255, #4261).
+    pub fn diagnostic_shader_params(&self) -> DiagnosticShaderParams {
+        self.surfacing_studio.diagnostic_shader_params
+    }
+
     pub(super) fn gui_advanced_surfacing_state(&self) -> GuiAdvancedSurfacingState {
         let studio = &self.surfacing_studio;
         GuiAdvancedSurfacingState {
@@ -87,6 +95,7 @@ impl_desktop_owner! {
                 .active_plane()
                 .map(|plane| plane.name.clone()),
             active_diagnostic_shader: self.diagnostic_shader.map(model_to_gui_shader_mode),
+            diagnostic_shader_params: studio.diagnostic_shader_params,
             symmetry_active: studio.symmetry.enabled,
             symmetry_display_suspended: studio.symmetry.display_suspended,
             symmetry_plane_name: studio.symmetry.plane.name.clone(),
@@ -115,6 +124,9 @@ impl_desktop_owner! {
                 "advanced surfacing action {action:?}: expected an idle part document"
             ));
         }
+        if let Some(tool) = tool_kind_for_action(&action) {
+            return self.stage_surfacing_tool(tool);
+        }
         match action {
             SetWorkspaceEnabled(enabled) => {
                 if self.advanced_surfacing_enabled == enabled {
@@ -141,21 +153,6 @@ impl_desktop_owner! {
                 Ok(true)
             }
             PromoteConstructionPlane => self.promote_active_construction_plane(),
-            CreateSkin => self.stage_surfacing_tool(GuiSurfacingToolKind::Skin),
-            CreateRail => self.stage_surfacing_tool(GuiSurfacingToolKind::Rail),
-            CreateSquare => self.stage_surfacing_tool(GuiSurfacingToolKind::Square),
-            CreateSurfaceRevolve => self.stage_surfacing_tool(GuiSurfacingToolKind::SurfaceRevolve),
-            CreateSurfacePrimitive => {
-                self.stage_surfacing_tool(GuiSurfacingToolKind::SurfacePrimitive)
-            }
-            CreateSurfaceFillet => self.stage_surfacing_tool(GuiSurfacingToolKind::SurfaceFillet),
-            CreateTrimSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::TrimSurface),
-            CreateUntrimSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::UntrimSurface),
-            CreateExtendSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::ExtendSurface),
-            CreateAlignSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::AlignSurface),
-            CreateRebuildSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::RebuildSurface),
-            CreateFairSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::FairSurface),
-            CreateSubdSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::SubdSurface),
             SetSurfacingToolParam { key, value } => self.set_surfacing_tool_param(&key, value),
             AcceptSurfacingTool => self.accept_surfacing_tool(),
             CancelSurfacingTool => {
@@ -203,6 +200,28 @@ impl_desktop_owner! {
                 self.surfacing_studio.studio_shell.diagnostic_shader = next;
                 Ok(true)
             }
+            SetDiagnosticShaderParams(params) => {
+                let next = params.sanitized();
+                if self.surfacing_studio.diagnostic_shader_params == next {
+                    return Ok(false);
+                }
+                self.surfacing_studio.diagnostic_shader_params = next;
+                Ok(true)
+            }
+            ApplyDiagnosticShaderPreset(preset) => {
+                let next_mode = Some(gui_to_model_shader_mode(preset.mode()));
+                let next_params = preset.apply(self.surfacing_studio.diagnostic_shader_params);
+                if self.diagnostic_shader == next_mode
+                    && self.surfacing_studio.diagnostic_shader_params == next_params
+                {
+                    return Ok(false);
+                }
+                self.diagnostic_shader = next_mode;
+                self.surfacing_studio.studio_shell.diagnostic_shader = next_mode;
+                self.surfacing_studio.diagnostic_shader_params = next_params;
+                Ok(true)
+            }
+            _ => Ok(false),
         }
     }
 

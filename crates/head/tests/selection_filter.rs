@@ -184,6 +184,28 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
     );
 
     owner.create_part_document().unwrap();
+    // G1: Advanced Surfaces workspace is enabled by default on Part documents, and toggleable.
+    assert!(
+        owner
+            .gui_command_state()
+            .unwrap()
+            .advanced_surfacing
+            .workspace_enabled
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(
+                false
+            ))
+            .unwrap()
+    );
+    assert!(
+        !owner
+            .gui_command_state()
+            .unwrap()
+            .advanced_surfacing
+            .workspace_enabled
+    );
     assert!(
         owner
             .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(

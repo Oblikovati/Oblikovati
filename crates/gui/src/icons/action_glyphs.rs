@@ -361,10 +361,31 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::SetSymmetryPlane(_)
             | crate::GuiAdvancedSurfacingAction::CreateSymmetricGeometry => IconGlyph::Mirror,
             crate::GuiAdvancedSurfacingAction::ToggleCvDisplay
-            | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay => {
-                IconGlyph::SplineInterpolation
-            }
-            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_) => IconGlyph::Zebra,
+            | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay
+            | crate::GuiAdvancedSurfacingAction::CreateCvCurve
+            | crate::GuiAdvancedSurfacingAction::CreateEditPointCurve
+            | crate::GuiAdvancedSurfacingAction::CreateBlendCurve
+            | crate::GuiAdvancedSurfacingAction::CreateKeypointCurve
+            | crate::GuiAdvancedSurfacingAction::CreateCurveFillet
+            | crate::GuiAdvancedSurfacingAction::ReverseCurve
+            | crate::GuiAdvancedSurfacingAction::RebuildCurve
+            | crate::GuiAdvancedSurfacingAction::FairCurve
+            | crate::GuiAdvancedSurfacingAction::PlanarizeCurve
+            | crate::GuiAdvancedSurfacingAction::ProjectCos
+            | crate::GuiAdvancedSurfacingAction::OffsetCurve => IconGlyph::SplineInterpolation,
+            crate::GuiAdvancedSurfacingAction::DeformLatticeFfd
+            | crate::GuiAdvancedSurfacingAction::DeformBend
+            | crate::GuiAdvancedSurfacingAction::DeformTwist
+            | crate::GuiAdvancedSurfacingAction::DeformTaper
+            | crate::GuiAdvancedSurfacingAction::DeformStretch
+            | crate::GuiAdvancedSurfacingAction::MeshSmooth
+            | crate::GuiAdvancedSurfacingAction::MeshReduce
+            | crate::GuiAdvancedSurfacingAction::MeshHoleFill
+            | crate::GuiAdvancedSurfacingAction::MeshOffset
+            | crate::GuiAdvancedSurfacingAction::FitNurbsFromMesh => IconGlyph::RuledSurface,
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_)
+            | crate::GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(_)
+            | crate::GuiAdvancedSurfacingAction::ApplyDiagnosticShaderPreset(_) => IconGlyph::Zebra,
         },
         _ => return None,
     })

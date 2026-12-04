@@ -163,14 +163,10 @@ impl SurfacingEvalWorld {
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
 fn given_class_a_workspace(world: &mut SurfacingEvalWorld) {
-    assert!(
-        world
-            .owner
-            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(
-                true
-            ))
-            .expect("enable class-A surfacing workspace")
-    );
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
+        .expect("enable class-A surfacing workspace");
     let state = world.owner.gui_command_state().expect("gui command state");
     assert!(
         state.advanced_surfacing.workspace_enabled,
