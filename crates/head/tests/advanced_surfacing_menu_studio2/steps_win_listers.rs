@@ -2,23 +2,26 @@
 //! Step definitions for Canvas Lister, Categories Lister, Control Panel,
 //! Construction Plane Editor, and Cross Section Editor.
 
-use super::world::{CanvasEntry, MenuStudio2World, default_bicubic_patch};
+use super::world::{MenuStudio2World, default_bicubic_patch};
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_head::HeadWork;
 use oblikovati_model::surfacing::ConstructionPlaneAid;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
 use oblikovati_model::surfacing::locators::{SectionSliceConfig, sample_surface_section_curves};
+use oblikovati_model::surfacing::studio::StudioCanvasEntry;
 
 // --- Canvas Lister ---
 
 #[given("two canvases")]
 fn given_two_canvases(world: &mut MenuStudio2World) {
-    world.canvases = vec![
-        CanvasEntry {
+    world.owner.studio_workspace_mut().windows.canvases = vec![
+        StudioCanvasEntry {
             name: "SideProfile".into(),
             visible: true,
             source_modified_after_import: false,
         },
-        CanvasEntry {
+        StudioCanvasEntry {
             name: "TopPlan".into(),
             visible: true,
             source_modified_after_import: false,
@@ -28,7 +31,7 @@ fn given_two_canvases(world: &mut MenuStudio2World) {
 
 #[given("a linked canvas whose source file was modified after import")]
 fn given_linked_canvas_modified(world: &mut MenuStudio2World) {
-    world.canvases = vec![CanvasEntry {
+    world.owner.studio_workspace_mut().windows.canvases = vec![StudioCanvasEntry {
         name: "LinkedSketch".into(),
         visible: true,
         source_modified_after_import: true,
@@ -37,32 +40,25 @@ fn given_linked_canvas_modified(world: &mut MenuStudio2World) {
 
 #[when(regex = r"^I open the [Cc]anvas [Ll]ister$")]
 fn when_open_canvas_lister(world: &mut MenuStudio2World) {
-    world.canvas_lister_rows = world
-        .canvases
-        .iter()
-        .map(|c| {
-            let status = if c.source_modified_after_import {
-                Some("File out-of-date".to_string())
-            } else {
-                None
-            };
-            (c.name.clone(), c.visible, status)
-        })
-        .collect();
+    let _ = world
+        .owner
+        .studio_workspace_mut()
+        .windows
+        .open_canvas_lister();
 }
 
 #[then("both canvases are listed with visibility controls")]
 fn then_both_canvases_listed(world: &mut MenuStudio2World) {
-    assert_eq!(world.canvas_lister_rows.len(), 2);
-    assert!(world.canvas_lister_rows.iter().all(|(_, vis, _)| *vis));
+    let rows = &world.owner.studio_workspace().windows.canvas_lister_rows;
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|(_, vis, _)| *vis));
 }
 
 #[then(r#"the canvas row shows "File out-of-date""#)]
 fn then_canvas_out_of_date(world: &mut MenuStudio2World) {
+    let rows = &world.owner.studio_workspace().windows.canvas_lister_rows;
     assert!(
-        world
-            .canvas_lister_rows
-            .iter()
+        rows.iter()
             .any(|(_, _, status)| status.as_deref() == Some("File out-of-date"))
     );
 }
@@ -71,10 +67,9 @@ fn then_canvas_out_of_date(world: &mut MenuStudio2World) {
 
 #[given("four layers")]
 fn given_four_layers(world: &mut MenuStudio2World) {
+    let layers = &mut world.owner.studio_shell_mut().layers;
     for idx in 1..=4 {
-        world
-            .studio
-            .layers
+        layers
             .create_layer(format!("Layer_{idx}"), [0.5, 0.5, 0.5, 1.0])
             .expect("create layer");
     }
@@ -82,8 +77,8 @@ fn given_four_layers(world: &mut MenuStudio2World) {
 
 #[when("I create a category holding two of them and hide it")]
 fn when_create_category_and_hide(world: &mut MenuStudio2World) {
-    let ids: Vec<u32> = world
-        .studio
+    let (shell, ws) = world.owner.studio_state_mut();
+    let ids: Vec<u32> = shell
         .layers
         .layers()
         .filter(|l| l.name.starts_with("Layer_"))
@@ -91,12 +86,11 @@ fn when_create_category_and_hide(world: &mut MenuStudio2World) {
         .map(|l| l.id)
         .collect();
     assert_eq!(ids.len(), 2);
-    world
+    ws.windows
         .layer_categories
         .insert("BodyPanels".into(), ids.clone());
     for id in ids {
-        world
-            .studio
+        shell
             .layers
             .set_visibility(id, false)
             .expect("hide layer in category");
@@ -106,77 +100,101 @@ fn when_create_category_and_hide(world: &mut MenuStudio2World) {
 #[then("both layers are hidden")]
 fn then_both_layers_hidden(world: &mut MenuStudio2World) {
     let ids = world
+        .owner
+        .studio_workspace()
+        .windows
         .layer_categories
         .get("BodyPanels")
         .expect("category BodyPanels");
+    let layers = &world.owner.studio_shell().layers;
     for &id in ids {
-        assert!(!world.studio.layers.layer(id).expect("layer").visible);
+        assert!(!layers.layer(id).expect("layer").visible);
     }
 }
 
 #[given(regex = r#"^category "([^"]+)" contains two layers$"#)]
 fn given_category_with_two_layers(world: &mut MenuStudio2World, cat_name: String) {
-    let id1 = world
-        .studio
+    let (shell, ws) = world.owner.studio_state_mut();
+    let id1 = shell
         .layers
         .create_layer("Trim_A", [0.4, 0.4, 0.4, 1.0])
         .expect("create Trim_A");
-    let id2 = world
-        .studio
+    let id2 = shell
         .layers
         .create_layer("Trim_B", [0.6, 0.6, 0.6, 1.0])
         .expect("create Trim_B");
-    world.layer_categories.insert(cat_name, vec![id1, id2]);
+    ws.windows.layer_categories.insert(cat_name, vec![id1, id2]);
 }
 
 #[when("I delete the category")]
 fn when_delete_category(world: &mut MenuStudio2World) {
-    world.layer_categories.clear();
+    world
+        .owner
+        .studio_workspace_mut()
+        .windows
+        .layer_categories
+        .clear();
 }
 
 #[then("both layers still exist")]
 fn then_both_layers_still_exist(world: &mut MenuStudio2World) {
-    assert!(world.studio.layers.layer_by_name("Trim_A").is_some());
-    assert!(world.studio.layers.layer_by_name("Trim_B").is_some());
+    let layers = &world.owner.studio_shell().layers;
+    assert!(layers.layer_by_name("Trim_A").is_some());
+    assert!(layers.layer_by_name("Trim_B").is_some());
 }
 
 // --- Control Panel ---
 
 #[given("the control panel is hidden")]
 fn given_control_panel_hidden(world: &mut MenuStudio2World) {
-    world.control_panel_visible = false;
-    world.control_panel_docked = false;
+    let _ = world
+        .owner
+        .advanced_surfacing_action_from_gui(
+            GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(false),
+        )
+        .expect("hide control panel");
+    world.owner.studio_workspace_mut().windows.control_panel_docked = false;
 }
 
 #[when("I show it")]
 fn when_show_control_panel(world: &mut MenuStudio2World) {
-    world.control_panel_visible = true;
-    world.control_panel_docked = true;
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(
+            GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(true),
+        )
+        .expect("show control panel");
+    world.owner.studio_workspace_mut().windows.control_panel_docked = true;
 }
 
 #[then("the control panel is docked beside the windows")]
 fn then_control_panel_docked(world: &mut MenuStudio2World) {
-    assert!(world.control_panel_visible && world.control_panel_docked);
+    let state = world.owner.gui_command_state().expect("gui command state");
+    assert!(state.advanced_surfacing.control_panel_open);
+    assert!(world.owner.studio_workspace().windows.control_panel_docked);
 }
 
 #[given(regex = r"^Global Tessellation is on with Tolerance ([0-9.]+)$")]
 fn given_global_tessellation_on(world: &mut MenuStudio2World, tol: f64) {
-    world.global_tessellation_on = true;
-    world.global_tessellation_tol = tol;
+    let win = &mut world.owner.studio_workspace_mut().windows;
+    win.global_tessellation_on = true;
+    win.global_tessellation_tol = tol;
 }
 
 #[when(regex = r"^a surface has its own tolerance of ([0-9.]+)$")]
 fn when_surface_own_tolerance(world: &mut MenuStudio2World, surf_tol: f64) {
-    world.effective_surface_tol = if world.global_tessellation_on {
-        world.global_tessellation_tol
-    } else {
-        surf_tol
-    };
+    let _ = world
+        .owner
+        .studio_workspace_mut()
+        .windows
+        .resolve_surface_tessellation_tol(surf_tol);
 }
 
 #[then(regex = r"^the surface is tessellated at ([0-9.]+)$")]
 fn then_surface_tessellated_at(world: &mut MenuStudio2World, expected: f64) {
-    assert!((world.effective_surface_tol - expected).abs() < 1e-9);
+    assert!(
+        (world.owner.studio_workspace().windows.effective_surface_tol - expected).abs() < 1e-9
+    );
 }
 
 // --- Construction Plane Editor ---
@@ -191,32 +209,39 @@ fn given_two_cplanes(world: &mut MenuStudio2World) {
         [0.0, 1.0, 5.0],
     )
     .expect("valid CPlane_2");
-    world.cplanes = vec![p1, p2];
-    world.active_cplane_name = "CPlane_1".into();
+    let win = &mut world.owner.studio_workspace_mut().windows;
+    win.cplanes = vec![p1, p2];
+    win.active_cplane_name = "CPlane_1".into();
 }
 
 #[when("I activate the second plane in the editor")]
 fn when_activate_second_cplane(world: &mut MenuStudio2World) {
-    world.active_cplane_name = world.cplanes[1].name.clone();
+    let win = &mut world.owner.studio_workspace_mut().windows;
+    win.active_cplane_name = win.cplanes[1].name.clone();
 }
 
 #[then("it becomes the active modeling plane")]
 fn then_second_cplane_active(world: &mut MenuStudio2World) {
-    assert_eq!(world.active_cplane_name, "CPlane_2");
+    assert_eq!(
+        world.owner.studio_workspace().windows.active_cplane_name,
+        "CPlane_2"
+    );
 }
 
 #[when("I try to delete the default XY plane")]
 fn when_try_delete_default_xy(world: &mut MenuStudio2World) {
-    if world.cplanes.iter().any(|p| p.name == "XY") {
-        world.prompt_message =
-            Some("Default planes (XY, XZ, YZ) are protected and cannot be deleted.".into());
-    }
+    let _ = world
+        .owner
+        .studio_workspace_mut()
+        .windows
+        .try_delete_cplane("XY");
 }
 
 #[then("it is not deleted and a message explains default planes are protected")]
 fn then_default_xy_protected(world: &mut MenuStudio2World) {
-    assert!(world.cplanes.iter().any(|p| p.name == "XY"));
-    let msg = world.prompt_message.as_deref().expect("protection message");
+    let win = &world.owner.studio_workspace().windows;
+    assert!(win.cplanes.iter().any(|p| p.name == "XY"));
+    let msg = win.prompt_message.as_deref().expect("protection message");
     assert!(msg.contains("protected"));
 }
 
@@ -224,7 +249,11 @@ fn then_default_xy_protected(world: &mut MenuStudio2World) {
 
 #[given("a shaded body")]
 fn given_shaded_body(world: &mut MenuStudio2World) {
-    world.hardware_shade_on = true;
+    world
+        .owner
+        .studio_workspace_mut()
+        .visualization
+        .hardware_shade_on = true;
     world
         .surfaces
         .insert("body_surf".into(), default_bicubic_patch(1.2));
@@ -239,14 +268,15 @@ fn when_create_cross_sections_x(world: &mut MenuStudio2World) {
         spacing: 5.0,
         count: 3,
     };
-    world.section_slices =
+    world.owner.studio_workspace_mut().windows.section_slices =
         sample_surface_section_curves(patch, &cfg).expect("sample surface cross sections");
 }
 
 #[then("section lines are drawn on the body")]
 fn then_section_lines_drawn(world: &mut MenuStudio2World) {
-    assert!(!world.section_slices.is_empty());
-    assert!(world.section_slices.iter().any(|s| s.samples.len() >= 2));
+    let slices = &world.owner.studio_workspace().windows.section_slices;
+    assert!(!slices.is_empty());
+    assert!(slices.iter().any(|s| s.samples.len() >= 2));
 }
 
 #[given("visual cross sections exist on a surface")]
@@ -257,8 +287,9 @@ fn given_visual_cross_sections(world: &mut MenuStudio2World) {
 
 #[when("I promote them")]
 fn when_promote_cross_sections(world: &mut MenuStudio2World) {
-    world.promoted_section_curves.clear();
-    for slice in &world.section_slices {
+    let win = &mut world.owner.studio_workspace_mut().windows;
+    win.promoted_section_curves.clear();
+    for slice in &win.section_slices {
         if slice.samples.len() >= 4 {
             let pts: Vec<[f64; 3]> = slice.samples.iter().map(|s| s.point).collect();
             let step = (pts.len() / 4).max(1);
@@ -266,7 +297,7 @@ fn when_promote_cross_sections(world: &mut MenuStudio2World) {
             if sampled.len() >= 4 {
                 let curve = NurbsCurve3D::interpolate_edit_points(3, &sampled)
                     .expect("promote section polyline to NURBS curve");
-                world.promoted_section_curves.push(curve);
+                win.promoted_section_curves.push(curve);
             }
         }
     }
@@ -274,11 +305,12 @@ fn when_promote_cross_sections(world: &mut MenuStudio2World) {
 
 #[then("one NURBS curve per section is created within tolerance")]
 fn then_one_nurbs_curve_per_section(world: &mut MenuStudio2World) {
-    let non_empty_slices = world
+    let win = &world.owner.studio_workspace().windows;
+    let non_empty_slices = win
         .section_slices
         .iter()
         .filter(|s| s.samples.len() >= 4)
         .count();
     assert!(non_empty_slices > 0);
-    assert_eq!(world.promoted_section_curves.len(), non_empty_slices);
+    assert_eq!(win.promoted_section_curves.len(), non_empty_slices);
 }
