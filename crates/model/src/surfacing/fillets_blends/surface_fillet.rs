@@ -24,6 +24,8 @@ const CM_TO_MM: f64 = 10.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SurfaceFilletMode {
+    /// Linear ruled G0 chamfer cross-section between the two contact lines.
+    G0Chamfer,
     /// Exact rational quadratic circular arc of rolling-ball radius (`G1`).
     Circular,
     /// Non-rational cubic Bézier G1 cross-section with tangent length controlled by `form_factor`.
@@ -32,6 +34,8 @@ pub enum SurfaceFilletMode {
     Chordal,
     /// Non-rational degree-5 Bézier cross-section matching G2 curvature on both support surfaces.
     G2Curvature,
+    /// Non-rational degree-7 Bézier cross-section matching G3 curvature rate on both supports.
+    G3Curvature,
 }
 
 /// Support-surface trimming behavior for a Class-A surface fillet.
@@ -375,7 +379,15 @@ fn build_fillet_section(
     let tan_a = vec3::normalize(vec3::sub(q1, st.pa), GEOM_EPS).ok_or("degenerate fillet tan_a")?;
     let tan_b = vec3::normalize(vec3::sub(st.pb, q1), GEOM_EPS).ok_or("degenerate fillet tan_b")?;
 
-    if spec.mode == SurfaceFilletMode::G1Tangent && spec.continuity != ContinuityOrder::G2Curvature
+    if spec.mode == SurfaceFilletMode::G0Chamfer {
+        return Ok(NurbsCurve3D::line(st.pa, st.pb));
+    }
+
+    if spec.mode == SurfaceFilletMode::G1Tangent
+        && !matches!(
+            spec.continuity,
+            ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
+        )
     {
         return build_blend_curve(&BlendCurveSpec {
             start: BlendEndpointState {
@@ -397,9 +409,13 @@ fn build_fillet_section(
         });
     }
 
-    if spec.mode != SurfaceFilletMode::G2Curvature
-        && spec.continuity != ContinuityOrder::G2Curvature
-    {
+    if !matches!(
+        spec.mode,
+        SurfaceFilletMode::G2Curvature | SurfaceFilletMode::G3Curvature
+    ) && !matches!(
+        spec.continuity,
+        ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
+    ) {
         return NurbsCurve3D::from_explicit(
             2,
             vec![st.pa, q1, st.pb],
@@ -410,22 +426,29 @@ fn build_fillet_section(
 
     let ka = surface_normal_curvature(&spec.surface_a, st.ua, st.va, tan_a, sign_a);
     let kb = surface_normal_curvature(&spec.surface_b, st.ub, st.vb, tan_b, sign_b);
+    let is_g3 = spec.mode == SurfaceFilletMode::G3Curvature
+        || spec.continuity == ContinuityOrder::G3CurvatureRate;
+    let order = if is_g3 {
+        ContinuityOrder::G3CurvatureRate
+    } else {
+        ContinuityOrder::G2Curvature
+    };
 
     let blend = build_blend_curve(&BlendCurveSpec {
         start: BlendEndpointState {
             point: st.pa,
             tangent: tan_a,
             curvature: ka,
-            d3: None,
+            d3: is_g3.then_some([0.0; 3]),
         },
         end: BlendEndpointState {
             point: st.pb,
             tangent: tan_b,
             curvature: kb,
-            d3: None,
+            d3: is_g3.then_some([0.0; 3]),
         },
-        continuity_a: ContinuityOrder::G2Curvature,
-        continuity_b: ContinuityOrder::G2Curvature,
+        continuity_a: order,
+        continuity_b: order,
         scale_a: spec.form_factor,
         scale_b: spec.form_factor,
     })?;

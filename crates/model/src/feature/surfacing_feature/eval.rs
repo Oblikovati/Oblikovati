@@ -5,20 +5,23 @@
 use super::{SubdEdgeCrease, SurfaceTrimTool, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::{offset_surface, set_planar};
-use crate::surfacing::align_rebuild::{align_surface_edge, fair_surface, rebuild_surface};
+use crate::surfacing::align_rebuild::{
+    align_surface_edge, fair_surface_with_options, rebuild_surface,
+};
 use crate::surfacing::fillets_blends::{
     FilletTrimType, build_flange, build_freeform_blend, build_surface_fillet,
     build_surface_fillet_with_trim,
 };
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, primitive_cone, primitive_cylinder, primitive_plane,
-    primitive_sphere, primitive_torus, rail_surface, revolve_nurbs_surface, skin_surface,
-    square_coons_patch,
+    NurbsSurfacePatch, PrimarySurfaceError, primitive_cone_with_options,
+    primitive_cube_with_options, primitive_cylinder_with_options, primitive_plane_with_options,
+    primitive_sphere_with_options, primitive_torus_with_options, rail_surface,
+    revolve_nurbs_surface, skin_surface, skin_surface_with_options, square_coons_patch,
 };
 use crate::surfacing::subd::{SubdCage, canonical_edge, subd_to_nurbs_patches};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{
-    extend_surface_edge, trim_surface_by_3d_curve, trim_surface_by_plane,
+    ExtendMode, extend_surface_edge, trim_surface_by_3d_curve, trim_surface_by_plane,
     trim_surface_with_uv_loop, untrim_surface,
 };
 use crate::vec3;
@@ -28,7 +31,10 @@ impl SurfacingOperation {
     /// Evaluate this operation into its exact NURBS surface patch (for untrimmed single-patch ops).
     pub fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
         match self {
-            Self::Skin { sections } => skin_surface(sections),
+            Self::Skin { sections, options } => match options {
+                Some(opts) => skin_surface_with_options(sections, opts),
+                None => skin_surface(sections),
+            },
             Self::Rail {
                 profile,
                 rail_1,
@@ -47,27 +53,95 @@ impl SurfacingOperation {
                 v_axis,
                 width,
                 height,
-            } => primitive_plane(*origin, *u_axis, *v_axis, *width, *height),
+                degree,
+                spans,
+            } => primitive_plane_with_options(
+                *origin, *u_axis, *v_axis, *width, *height, *degree, *spans,
+            ),
             Self::PrimitiveCylinder {
                 origin,
                 axis,
                 radius,
                 height,
-            } => primitive_cylinder(*origin, *axis, *radius, *height),
-            Self::PrimitiveSphere { center, radius } => primitive_sphere(*center, *radius),
+                degree,
+                spans,
+                sweep,
+                caps,
+            } => {
+                if caps.unwrap_or(0) > 0 {
+                    return Err(PrimarySurfaceError::InvalidInput(
+                        "PrimitiveCylinder with caps produces a multi-face B-Rep body; use build_body_model()".into(),
+                    ));
+                }
+                let body = primitive_cylinder_with_options(
+                    *origin, *axis, *radius, *height, *degree, *spans, *sweep, None,
+                )?;
+                let bs =
+                    body.faces[0].surface.bspline.as_ref().ok_or_else(|| {
+                        PrimarySurfaceError::InvalidInput("missing bspline".into())
+                    })?;
+                NurbsSurfacePatch::from_bspline_surface_model(bs)
+            }
+            Self::PrimitiveSphere {
+                center,
+                radius,
+                degree,
+                spans,
+                sweep,
+            } => primitive_sphere_with_options(*center, *radius, *degree, *spans, *sweep),
             Self::PrimitiveCone {
                 origin,
                 axis,
                 bottom_radius,
                 top_radius,
                 height,
-            } => primitive_cone(*origin, *axis, *bottom_radius, *top_radius, *height),
+                degree,
+                spans,
+                sweep,
+                caps,
+            } => {
+                if caps.unwrap_or(0) > 0 {
+                    return Err(PrimarySurfaceError::InvalidInput(
+                        "PrimitiveCone with caps produces a multi-face B-Rep body; use build_body_model()".into(),
+                    ));
+                }
+                let body = primitive_cone_with_options(
+                    *origin,
+                    *axis,
+                    *bottom_radius,
+                    *top_radius,
+                    *height,
+                    *degree,
+                    *spans,
+                    *sweep,
+                    None,
+                )?;
+                let bs =
+                    body.faces[0].surface.bspline.as_ref().ok_or_else(|| {
+                        PrimarySurfaceError::InvalidInput("missing bspline".into())
+                    })?;
+                NurbsSurfacePatch::from_bspline_surface_model(bs)
+            }
             Self::PrimitiveTorus {
                 center,
                 axis,
                 major_radius,
                 minor_radius,
-            } => primitive_torus(*center, *axis, *major_radius, *minor_radius),
+                degree,
+                spans,
+                sweep,
+            } => primitive_torus_with_options(
+                *center,
+                *axis,
+                *major_radius,
+                *minor_radius,
+                *degree,
+                *spans,
+                *sweep,
+            ),
+            Self::PrimitiveCube { .. } => Err(PrimarySurfaceError::InvalidInput(
+                "PrimitiveCube produces a 6-face B-Rep body; use build_body_model()".into(),
+            )),
             Self::SetPlanar { .. } => Err(PrimarySurfaceError::InvalidInput(
                 "SetPlanar produces a trimmed B-Rep body; use build_body_model()".into(),
             )),
@@ -99,11 +173,13 @@ impl SurfacingOperation {
                 distance,
                 percent,
                 mode,
+                merge,
             } => {
                 let resolved_dist =
                     resolve_extend_distance(base_surface, *edge, *distance, *percent)
                         .map_err(PrimarySurfaceError::InvalidInput)?;
-                extend_surface_edge(base_surface, *edge, resolved_dist, *mode)
+                let effective_mode = if *merge { ExtendMode::Merge } else { *mode };
+                extend_surface_edge(base_surface, *edge, resolved_dist, effective_mode)
                     .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
             }
             Self::AlignSurface {
@@ -134,8 +210,19 @@ impl SurfacingOperation {
                 smoothing_factor,
                 iterations,
                 lock_boundary,
-            } => fair_surface(base_surface, *smoothing_factor, *iterations, *lock_boundary)
-                .map_err(PrimarySurfaceError::InvalidInput),
+                smooth_u,
+                smooth_v,
+                edge_influence,
+            } => fair_surface_with_options(
+                base_surface,
+                *smoothing_factor,
+                *iterations,
+                *lock_boundary,
+                *smooth_u,
+                *smooth_v,
+                *edge_influence,
+            )
+            .map_err(PrimarySurfaceError::InvalidInput),
             Self::SubdSurface { .. } => Err(PrimarySurfaceError::InvalidInput(
                 "SubdSurface produces a multi-patch NURBS B-Rep body; use build_body_model()"
                     .into(),
@@ -147,6 +234,50 @@ impl SurfacingOperation {
     /// trimmed surfaces, stitched fillets, and multi-patch SubD-to-NURBS surface bodies).
     pub fn build_body_model(&self) -> Result<BrepBodyModel, String> {
         match self {
+            Self::PrimitiveCylinder {
+                origin,
+                axis,
+                radius,
+                height,
+                degree,
+                spans,
+                sweep,
+                caps,
+            } => primitive_cylinder_with_options(
+                *origin, *axis, *radius, *height, *degree, *spans, *sweep, *caps,
+            )
+            .map_err(|e| e.to_string()),
+            Self::PrimitiveCone {
+                origin,
+                axis,
+                bottom_radius,
+                top_radius,
+                height,
+                degree,
+                spans,
+                sweep,
+                caps,
+            } => primitive_cone_with_options(
+                *origin,
+                *axis,
+                *bottom_radius,
+                *top_radius,
+                *height,
+                *degree,
+                *spans,
+                *sweep,
+                *caps,
+            )
+            .map_err(|e| e.to_string()),
+            Self::PrimitiveCube {
+                origin,
+                size_x,
+                size_y,
+                size_z,
+                degree,
+                spans,
+            } => primitive_cube_with_options(*origin, *size_x, *size_y, *size_z, *degree, *spans)
+                .map_err(|e| e.to_string()),
             Self::SetPlanar {
                 boundary,
                 planarity_tol,

@@ -82,6 +82,9 @@ fn when_apply_three_smoothing_steps(world: &mut SurfacingEvalWorld) {
         smoothing_factor: 0.5,
         iterations: 3,
         lock_boundary: world.smooth_fixed_edges,
+        smooth_u: true,
+        smooth_v: true,
+        edge_influence: 1.0,
     })
     .expect("valid FairSurface feature definition");
     assert_eq!(def.operation().default_feature_prefix(), "FairSurface");

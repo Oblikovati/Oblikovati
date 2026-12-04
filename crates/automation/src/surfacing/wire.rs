@@ -4,12 +4,14 @@
 use oblikovati_model::{
     feature::{
         non_parametric_base::BrepBodyModel,
-        surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool},
+        surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool, SurfacingGeometryRef},
     },
     surfacing::{
         ContinuityOrder, NurbsCurve3D,
-        fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec},
-        primary_surfaces::NurbsSurfacePatch,
+        fillets_blends::{
+            FilletTrimType, FlangeSpec, FreeformBlendSpec, SurfaceFilletMode, SurfaceFilletSpec,
+        },
+        primary_surfaces::{NurbsSurfacePatch, SkinTopology},
         symmetry::SurfaceBoundaryEdge,
         trim_extend::{ExtendMode, TrimKeepRegion},
     },
@@ -25,18 +27,71 @@ fn default_fair_iterations() -> usize {
     10
 }
 
-fn default_lock_boundary() -> bool {
+fn default_true() -> bool {
     true
+}
+
+fn default_edge_influence() -> f64 {
+    1.0
 }
 
 fn default_subd_levels() -> usize {
     2
 }
 
+/// Accepts either boolean (`true`/`false`) or integer cap count (`0`, `1`, `2`) in JSON/Lua.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub(super) enum WirePrimitiveCaps {
+    Bool(bool),
+    Count(u8),
+}
+
+impl WirePrimitiveCaps {
+    pub(super) fn into_count(self, default_for_true: u8) -> u8 {
+        match self {
+            Self::Bool(true) => default_for_true,
+            Self::Bool(false) => 0,
+            Self::Count(n) => n,
+        }
+    }
+}
+
+/// Accepts either boolean (`true` -> 4 spans, `false` -> off) or explicit span count in JSON/Lua.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub(super) enum WireRebuildToggle {
+    Bool(bool),
+    Spans(usize),
+}
+
+impl WireRebuildToggle {
+    pub(super) fn into_spans(self) -> Option<usize> {
+        match self {
+            Self::Bool(true) => Some(4),
+            Self::Bool(false) => None,
+            Self::Spans(n) => Some(n),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSkinArgs {
+    #[serde(default)]
     pub sections: Vec<NurbsCurve3D>,
+    #[serde(default)]
+    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub crown: Option<f64>,
+    #[serde(default)]
+    pub crown_mode: Option<String>,
+    #[serde(default)]
+    pub topology: Option<SkinTopology>,
+    #[serde(default)]
+    pub rebuild: Option<WireRebuildToggle>,
+    #[serde(default)]
+    pub min_span_length: Option<f64>,
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -44,10 +99,14 @@ pub(super) struct WireSkinArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireRailArgs {
-    pub profile: NurbsCurve3D,
-    pub rail_1: NurbsCurve3D,
+    #[serde(default)]
+    pub profile: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub rail_1: Option<NurbsCurve3D>,
     #[serde(default)]
     pub rail_2: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -55,10 +114,16 @@ pub(super) struct WireRailArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSquareArgs {
-    pub c0: NurbsCurve3D,
-    pub c1: NurbsCurve3D,
-    pub d0: NurbsCurve3D,
-    pub d1: NurbsCurve3D,
+    #[serde(default)]
+    pub c0: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub c1: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub d0: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub d1: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -66,7 +131,10 @@ pub(super) struct WireSquareArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSurfaceRevolveArgs {
-    pub profile: NurbsCurve3D,
+    #[serde(default)]
+    pub profile: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
     pub axis_origin: [f64; 3],
     pub axis_dir: [f64; 3],
     pub angle_rad: f64,
@@ -91,7 +159,15 @@ pub(super) struct WireSurfacePrimitiveArgs {
     #[serde(default)]
     pub width: Option<f64>,
     #[serde(default)]
+    pub depth: Option<f64>,
+    #[serde(default)]
     pub height: Option<f64>,
+    #[serde(default)]
+    pub size_x: Option<f64>,
+    #[serde(default)]
+    pub size_y: Option<f64>,
+    #[serde(default)]
+    pub size_z: Option<f64>,
     #[serde(default)]
     pub radius: Option<f64>,
     #[serde(default)]
@@ -103,13 +179,24 @@ pub(super) struct WireSurfacePrimitiveArgs {
     #[serde(default)]
     pub minor_radius: Option<f64>,
     #[serde(default)]
+    pub degree: Option<usize>,
+    #[serde(default)]
+    pub spans: Option<usize>,
+    #[serde(default)]
+    pub sweep: Option<f64>,
+    #[serde(default)]
+    pub caps: Option<WirePrimitiveCaps>,
+    #[serde(default)]
     pub name: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSetPlanarArgs {
-    pub boundary: NurbsCurve3D,
+    #[serde(default)]
+    pub boundary: Option<NurbsCurve3D>,
+    #[serde(default)]
+    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
     #[serde(default = "default_planarity_tol")]
     pub planarity_tol: f64,
     #[serde(default)]
@@ -119,7 +206,12 @@ pub(super) struct WireSetPlanarArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSurfaceOffsetArgs {
-    pub base_surface: NurbsSurfacePatch,
+    #[serde(default)]
+    pub base_surface: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
     pub distance: f64,
     #[serde(default)]
     pub name: Option<String>,
@@ -144,7 +236,28 @@ pub(super) struct WireFlangeArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSurfaceFilletArgs {
-    pub spec: SurfaceFilletSpec,
+    #[serde(default)]
+    pub spec: Option<SurfaceFilletSpec>,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub mode: Option<SurfaceFilletMode>,
+    #[serde(default)]
+    pub radius: Option<f64>,
+    #[serde(default)]
+    pub form_factor: Option<f64>,
+    #[serde(default)]
+    pub continuity: Option<ContinuityOrder>,
+    #[serde(default)]
+    pub trim_type: Option<FilletTrimType>,
+    #[serde(default)]
+    pub flip_normal_a: bool,
+    #[serde(default)]
+    pub flip_normal_b: bool,
+    #[serde(default)]
+    pub u_samples: Option<usize>,
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -152,8 +265,16 @@ pub(super) struct WireSurfaceFilletArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireTrimSurfaceArgs {
-    pub base_surface: NurbsSurfacePatch,
-    pub tool: SurfaceTrimTool,
+    #[serde(default)]
+    pub base_surface: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub sketch_curve_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub tool: Option<SurfaceTrimTool>,
     pub keep: TrimKeepRegion,
     #[serde(default)]
     pub name: Option<String>,
@@ -172,7 +293,12 @@ pub(super) struct WireUntrimSurfaceArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireExtendSurfaceArgs {
-    pub base_surface: NurbsSurfacePatch,
+    #[serde(default)]
+    pub base_surface: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
     pub edge: SurfaceBoundaryEdge,
     #[serde(default)]
     pub distance: Option<f64>,
@@ -180,16 +306,24 @@ pub(super) struct WireExtendSurfaceArgs {
     pub percent: Option<f64>,
     pub mode: ExtendMode,
     #[serde(default)]
+    pub merge: bool,
+    #[serde(default)]
     pub name: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireAlignSurfaceArgs {
-    pub master_surface: NurbsSurfacePatch,
+    #[serde(default)]
+    pub master_surface: Option<NurbsSurfacePatch>,
     pub master_edge: SurfaceBoundaryEdge,
-    pub slave_surface: NurbsSurfacePatch,
+    #[serde(default)]
+    pub slave_surface: Option<NurbsSurfacePatch>,
     pub slave_edge: SurfaceBoundaryEdge,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
     pub continuity: ContinuityOrder,
     #[serde(default)]
     pub name: Option<String>,
@@ -198,7 +332,12 @@ pub(super) struct WireAlignSurfaceArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireRebuildSurfaceArgs {
-    pub base_surface: NurbsSurfacePatch,
+    #[serde(default)]
+    pub base_surface: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
     pub u_degree: usize,
     pub v_degree: usize,
     pub u_spans: usize,
@@ -210,12 +349,23 @@ pub(super) struct WireRebuildSurfaceArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireFairSurfaceArgs {
-    pub base_surface: NurbsSurfacePatch,
+    #[serde(default)]
+    pub base_surface: Option<NurbsSurfacePatch>,
+    #[serde(default)]
+    pub body_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default)]
+    pub face_refs: Vec<SurfacingGeometryRef>,
     pub smoothing_factor: f64,
     #[serde(default = "default_fair_iterations")]
     pub iterations: usize,
-    #[serde(default = "default_lock_boundary")]
+    #[serde(default = "default_true")]
     pub lock_boundary: bool,
+    #[serde(default = "default_true")]
+    pub smooth_u: bool,
+    #[serde(default = "default_true")]
+    pub smooth_v: bool,
+    #[serde(default = "default_edge_influence")]
+    pub edge_influence: f64,
     #[serde(default)]
     pub name: Option<String>,
 }

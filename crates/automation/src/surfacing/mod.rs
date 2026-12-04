@@ -3,6 +3,7 @@
 //! (#4251, #4252, #4253, #4254, #4257, #4261).
 
 mod parse;
+mod parse_refs;
 mod wire;
 
 use oblikovati_api::{Error, wire::AddFeatureArgs};
@@ -63,9 +64,6 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
 ) -> Result<Vec<u8>, Error> {
     let kind = request.kind.as_str();
     let raw = request.args.0.unwrap_or_default();
-    let (operation, requested_name) = parse::parse_operation(kind, raw)?;
-    let prefix = operation.default_feature_prefix();
-    let definition = SurfacingFeatureDefinition::new(operation).map_err(Error)?;
     let (document, owner, policy, guid) =
         crate::part_feature_transaction::prepare_certified_part_base(files, replay, kind)?;
     let snapshot = files
@@ -73,6 +71,10 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .session(document)
         .map_err(|cause| Error(cause.to_string()))?
         .snapshot();
+    let (operation, input_refs, requested_name) = parse::parse_operation(snapshot, kind, raw)?;
+    let prefix = operation.default_feature_prefix();
+    let definition =
+        SurfacingFeatureDefinition::new_with_refs(operation, input_refs).map_err(Error)?;
     let name = resolve_feature_name(snapshot, requested_name.as_deref(), prefix);
     crate::part_feature_transaction::commit_blend_feature(
         files,

@@ -23,6 +23,17 @@ fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
     if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {
         return Ok(shape);
     }
+    // Preserve multi-shell compounds (e.g. TrimKeepRegion::Divide) so distinct
+    // disconnected shells are not collapsed into a single invalid shell (#4253, S24).
+    if matches!(shape.shape_type(), Ok(ShapeEnum::Compound)) {
+        let shell_exp = Explorer::new(&shape, ShapeEnum::Shell, ShapeEnum::Shape)
+            .map_err(|e| format!("surfacing compound shell explorer: {e}"))?;
+        let face_exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
+            .map_err(|e| format!("surfacing compound face explorer: {e}"))?;
+        if shell_exp.more() && face_exp.more() {
+            return Ok(shape);
+        }
+    }
     let builder = BRepBuilder::default();
     let mut shell = Shell::default();
     builder.make_shell(&mut shell);

@@ -330,22 +330,23 @@ impl_desktop_owner! {
             .as_ref()
             .ok_or_else(|| "accept surfacing tool: no active surfacing tool session".to_string())?;
         let origin = self.surfacing_studio.pivot.origin;
-        let definition = session.build_definition(origin)?;
-        let prefix = definition.operation().default_feature_prefix();
-        let label = format!("Create {}", definition.operation().browser_kind_name());
         let document = self
             .files
             .workspace()
             .active_document()
             .ok_or_else(|| "accept surfacing tool: no active document".to_string())?;
-        let name = {
+        let (definition, name, label) = {
             let snapshot = self
                 .files
                 .workspace()
                 .session(document)
                 .map_err(|cause| cause.to_string())?
                 .snapshot();
-            next_surfacing_feature_name(snapshot, prefix)
+            let definition = session.build_definition_from_snapshot(snapshot, origin)?;
+            let prefix = definition.operation().default_feature_prefix();
+            let label = format!("Create {}", definition.operation().browser_kind_name());
+            let name = next_surfacing_feature_name(snapshot, prefix);
+            (definition, name, label)
         };
         self.files
             .commands(document)

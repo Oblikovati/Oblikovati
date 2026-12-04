@@ -49,6 +49,7 @@ fn when_select_p1_free_edge_drag_10mm(world: &mut SurfacingEvalWorld) {
         distance: Some(dist_cm),
         percent: None,
         mode: world.extend_mode,
+        merge: false,
     })
     .expect("valid ExtendSurface feature definition");
     assert_eq!(
@@ -130,6 +131,7 @@ fn when_extend_p1_free_edge_10mm(world: &mut SurfacingEvalWorld) {
         distance: Some(dist_cm),
         percent: None,
         mode: world.extend_mode,
+        merge: false,
     })
     .expect("valid Linear ExtendSurface feature");
     let body = def
@@ -194,6 +196,7 @@ fn then_percentage_is_disabled(world: &mut SurfacingEvalWorld) {
         distance: Some(1.0),
         percent: Some(10.0),
         mode: ExtendMode::Linear,
+        merge: false,
     });
     assert!(
         err.is_err(),

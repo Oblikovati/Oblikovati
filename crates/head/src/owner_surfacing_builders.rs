@@ -67,7 +67,10 @@ impl SurfacingToolSession {
             };
             sections.push(curve);
         }
-        Ok(SurfacingOperation::Skin { sections })
+        Ok(SurfacingOperation::Skin {
+            sections,
+            options: None,
+        })
     }
 
     fn build_rail(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
@@ -144,7 +147,7 @@ impl SurfacingToolSession {
     }
 
     fn build_primitive(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let kind = self.usize_param("primitive_kind", 0, 4)?;
+        let kind = self.usize_param("primitive_kind", 0, 5)?;
         match kind {
             0 => Ok(SurfacingOperation::PrimitivePlane {
                 origin,
@@ -152,16 +155,25 @@ impl SurfacingToolSession {
                 v_axis: [0.0, 1.0, 0.0],
                 width: self.positive("width")?,
                 height: self.positive("height")?,
+                degree: None,
+                spans: None,
             }),
             1 => Ok(SurfacingOperation::PrimitiveCylinder {
                 origin,
                 axis: [0.0, 0.0, 1.0],
                 radius: self.positive("radius")?,
                 height: self.positive("height")?,
+                degree: None,
+                spans: None,
+                sweep: None,
+                caps: None,
             }),
             2 => Ok(SurfacingOperation::PrimitiveSphere {
                 center: origin,
                 radius: self.positive("radius")?,
+                degree: None,
+                spans: None,
+                sweep: None,
             }),
             3 => {
                 let top_radius = self.param("top_radius")?;
@@ -176,9 +188,13 @@ impl SurfacingToolSession {
                     bottom_radius: self.positive("radius")?,
                     top_radius,
                     height: self.positive("height")?,
+                    degree: None,
+                    spans: None,
+                    sweep: None,
+                    caps: None,
                 })
             }
-            _ => {
+            4 => {
                 let major_radius = self.positive("major_radius")?;
                 let minor_radius = self.positive("minor_radius")?;
                 if minor_radius >= major_radius {
@@ -191,6 +207,21 @@ impl SurfacingToolSession {
                     axis: [0.0, 0.0, 1.0],
                     major_radius,
                     minor_radius,
+                    degree: None,
+                    spans: None,
+                    sweep: None,
+                })
+            }
+            _ => {
+                let w = self.positive("width")?;
+                let h = self.positive("height")?;
+                Ok(SurfacingOperation::PrimitiveCube {
+                    origin,
+                    size_x: w,
+                    size_y: w,
+                    size_z: h,
+                    degree: None,
+                    spans: None,
                 })
             }
         }
@@ -291,6 +322,7 @@ impl SurfacingToolSession {
             distance: Some(distance),
             percent: None,
             mode,
+            merge: false,
         })
     }
 
@@ -349,6 +381,9 @@ impl SurfacingToolSession {
             smoothing_factor,
             iterations,
             lock_boundary,
+            smooth_u: true,
+            smooth_v: true,
+            edge_influence: 1.0,
         })
     }
 

@@ -18,5 +18,6 @@ pub use surface_align::{
     SurfaceEdgeContinuityReport, align_surface_edge, measure_surface_edge_continuity,
 };
 pub use surface_rebuild::{
-    SurfaceRebuildResult, detach_surface, fair_surface, rebuild_surface, surface_bending_energy,
+    SurfaceRebuildResult, detach_surface, fair_surface, fair_surface_with_options, rebuild_surface,
+    surface_bending_energy,
 };

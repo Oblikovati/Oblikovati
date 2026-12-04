@@ -241,12 +241,39 @@ pub fn fair_surface(
     iterations: usize,
     lock_boundary: bool,
 ) -> Result<NurbsSurfacePatch, String> {
+    fair_surface_with_options(
+        patch,
+        smoothing_factor,
+        iterations,
+        lock_boundary,
+        true,
+        true,
+        1.0,
+    )
+}
+
+/// Fair (smooth) `patch` with per-direction `smooth_u` / `smooth_v` toggles and
+/// `edge_influence` in `[0.0, 1.0]` (S28, #4254).
+pub fn fair_surface_with_options(
+    patch: &NurbsSurfacePatch,
+    smoothing_factor: f64,
+    iterations: usize,
+    lock_boundary: bool,
+    smooth_u: bool,
+    smooth_v: bool,
+    edge_influence: f64,
+) -> Result<NurbsSurfacePatch, String> {
     if !smoothing_factor.is_finite() || !(0.0..=1.0).contains(&smoothing_factor) {
         return Err(format!(
             "smoothing_factor ({smoothing_factor}) must be finite and in [0.0, 1.0]"
         ));
     }
-    if smoothing_factor == 0.0 || iterations == 0 {
+    if !edge_influence.is_finite() || !(0.0..=1.0).contains(&edge_influence) {
+        return Err(format!(
+            "edge_influence ({edge_influence}) must be finite and in [0.0, 1.0]"
+        ));
+    }
+    if smoothing_factor == 0.0 || iterations == 0 || (!smooth_u && !smooth_v) {
         return Ok(patch.clone());
     }
 
@@ -266,16 +293,46 @@ pub fn fair_surface(
                 if (on_u_bdy || on_v_bdy) && lock_boundary {
                     continue;
                 }
-                let avg = if on_u_bdy {
-                    vec3::scale(vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]), 0.5)
+                let (avg, eff_factor) = if on_u_bdy {
+                    if !smooth_v {
+                        continue;
+                    }
+                    (
+                        vec3::scale(vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]), 0.5),
+                        smoothing_factor * edge_influence,
+                    )
                 } else if on_v_bdy {
-                    vec3::scale(vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]), 0.5)
+                    if !smooth_u {
+                        continue;
+                    }
+                    (
+                        vec3::scale(vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]), 0.5),
+                        smoothing_factor * edge_influence,
+                    )
                 } else {
-                    let su = vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]);
-                    let sv = vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]);
-                    vec3::scale(vec3::add(su, sv), 0.25)
+                    let avg = match (smooth_u, smooth_v) {
+                        (true, true) => {
+                            let su = vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]);
+                            let sv = vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]);
+                            vec3::scale(vec3::add(su, sv), 0.25)
+                        }
+                        (true, false) => {
+                            vec3::scale(vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]), 0.5)
+                        }
+                        (false, true) => {
+                            vec3::scale(vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]), 0.5)
+                        }
+                        (false, false) => continue,
+                    };
+                    let adj_bdy = iu == 1 || iu + 2 == nu || iv == 1 || iv + 2 == nv;
+                    let factor = if adj_bdy {
+                        smoothing_factor * edge_influence
+                    } else {
+                        smoothing_factor
+                    };
+                    (avg, factor)
                 };
-                cur[iu][iv] = vec3::lerp(prev[iu][iv], avg, smoothing_factor);
+                cur[iu][iv] = vec3::lerp(prev[iu][iv], avg, eff_factor);
             }
         }
     }

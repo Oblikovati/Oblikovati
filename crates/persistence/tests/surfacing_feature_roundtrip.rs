@@ -55,6 +55,7 @@ fn surfacing_features_and_promoted_construction_plane_round_trip_in_opd_with_und
             NurbsCurve3D::line([0.0, 0.0, 0.0], [4.0, 0.0, 0.0]),
             NurbsCurve3D::line([0.0, 3.0, 0.0], [4.0, 3.0, 0.0]),
         ],
+        options: None,
     })
     .unwrap();
     let plane_def = SurfacingFeatureDefinition::new(SurfacingOperation::PrimitivePlane {
@@ -63,6 +64,8 @@ fn surfacing_features_and_promoted_construction_plane_round_trip_in_opd_with_und
         v_axis: [0.0, 1.0, 0.0],
         width: 5.0,
         height: 2.0,
+        degree: None,
+        spans: None,
     })
     .unwrap();
 
@@ -271,6 +274,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                 distance: Some(2.0),
                 percent: None,
                 mode: ExtendMode::Linear,
+                merge: false,
             },
         ),
         (
@@ -300,6 +304,9 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                 smoothing_factor: 0.5,
                 iterations: 5,
                 lock_boundary: true,
+                smooth_u: true,
+                smooth_v: true,
+                edge_influence: 1.0,
             },
         ),
         (
