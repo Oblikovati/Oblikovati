@@ -3,10 +3,9 @@
 //! surfacing script pipelines (Milestone M49 P4, #4259).
 
 use super::{DeformError, LatticeFfdBox, SpaceDeformer, apply_space_deformer_to_surface};
+use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::fillets_blends::{FreeformBlendSpec, SurfaceEdgeSide, build_freeform_blend};
-use crate::surfacing::primary_surfaces::{
-    NurbsCurve3d, NurbsSurfacePatch, primitive_plane, skin_surface,
-};
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane, skin_surface};
 use crate::surfacing::tool_contract::ContinuityOrder;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -146,7 +145,7 @@ pub enum SurfacingScriptStep {
     /// Generate a multi-section lofted NURBS skin surface.
     Skin {
         output: String,
-        sections: Vec<NurbsCurve3d>,
+        sections: Vec<NurbsCurve3D>,
     },
     /// Generate a Class-A freeform blend patch connecting edges of two named surfaces.
     Blend {

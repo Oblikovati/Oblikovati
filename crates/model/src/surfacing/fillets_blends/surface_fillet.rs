@@ -4,7 +4,8 @@
 
 use super::super::{
     blend_curve::{BlendCurveSpec, BlendEndpointState, build_blend_curve},
-    primary_surfaces::{NurbsCurve3d, NurbsSurfacePatch, skin_surface},
+    curves::NurbsCurve3D,
+    primary_surfaces::{NurbsSurfacePatch, skin_surface},
     tool_contract::{ClassAContinuityTolerances, ContinuityOrder},
 };
 use super::edge_eval::clamped_bezier_knots;
@@ -186,7 +187,7 @@ fn build_fillet_section(
     st: &FilletStation,
     sign_a: f64,
     sign_b: f64,
-) -> Result<NurbsCurve3d, String> {
+) -> Result<NurbsCurve3D, String> {
     let ra_hat =
         vec3::normalize(vec3::sub(st.pa, st.center), GEOM_EPS).ok_or("degenerate radius A")?;
     let rb_hat =
@@ -205,13 +206,12 @@ fn build_fillet_section(
     if spec.mode != SurfaceFilletMode::G2Curvature
         && spec.continuity != ContinuityOrder::G2Curvature
     {
-        return NurbsCurve3d::new(
+        return NurbsCurve3D::from_explicit(
             2,
-            clamped_bezier_knots(2),
             vec![st.pa, q1, st.pb],
             Some(vec![1.0, cos_half, 1.0]),
-        )
-        .map_err(|e| e.to_string());
+            clamped_bezier_knots(2),
+        );
     }
 
     let tan_a = vec3::normalize(vec3::sub(q1, st.pa), GEOM_EPS).ok_or("degenerate fillet tan_a")?;
@@ -238,13 +238,7 @@ fn build_fillet_section(
         scale_b: spec.form_factor,
     })?;
 
-    NurbsCurve3d::new(
-        blend.degree,
-        blend.knots,
-        blend.control_points,
-        blend.weights,
-    )
-    .map_err(|e| e.to_string())
+    Ok(blend)
 }
 
 fn transpose_patch(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, String> {

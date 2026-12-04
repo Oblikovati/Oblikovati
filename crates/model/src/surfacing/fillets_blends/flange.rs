@@ -5,7 +5,7 @@
 use super::super::{
     curves::NurbsCurve3D,
     primary_surfaces::{
-        NurbsCurve3d, NurbsSurfacePatch,
+        NurbsSurfacePatch,
         basis::{collocation_matrix, greville_abscissae, solve_linear_system},
         orthogonal_unit, skin_surface,
     },
@@ -337,7 +337,7 @@ fn rational_circle_arc_section(
     radius: f64,
     start_angle: f64,
     sweep_angle: f64,
-) -> Result<NurbsCurve3d, String> {
+) -> Result<NurbsCurve3D, String> {
     let segs = ((sweep_angle / FRAC_PI_2).ceil() as usize).clamp(1, 4);
     let dtheta = sweep_angle / (segs as f64);
     let w_mid = (0.5 * dtheta).cos();
@@ -375,7 +375,7 @@ fn rational_circle_arc_section(
         }
     }
 
-    NurbsCurve3d::new(2, knots, poles, Some(weights)).map_err(|e| e.to_string())
+    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
 }
 
 #[cfg(test)]

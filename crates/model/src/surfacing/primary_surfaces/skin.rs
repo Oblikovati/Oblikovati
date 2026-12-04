@@ -2,10 +2,11 @@
 //! Skin (multi-section lofted) NURBS surface generation (Piegl & Tiller Section 10.3, #4251).
 
 use super::{
-    NurbsCurve3d, NurbsSurfacePatch, PrimarySurfaceError,
+    NurbsSurfacePatch, PrimarySurfaceError,
     basis::{averaged_clamped_knots, collocation_matrix, solve_linear_system},
     make_curves_compatible, vec_dist,
 };
+use crate::surfacing::curves::NurbsCurve3D;
 
 /// Construct a lofted NURBS skin surface interpolating `N >= 2` section curves.
 ///
@@ -20,7 +21,7 @@ use super::{
 /// ```ignore
 /// let patch = skin_surface(&[section0, section1, section2])?;
 /// ```
-pub fn skin_surface(sections: &[NurbsCurve3d]) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+pub fn skin_surface(sections: &[NurbsCurve3D]) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let k = sections.len();
     if k < 2 {
         return Err(PrimarySurfaceError::InvalidInput(format!(
@@ -82,7 +83,7 @@ pub fn skin_surface(sections: &[NurbsCurve3d]) -> Result<NurbsSurfacePatch, Prim
 }
 
 fn build_ruled_two_section(
-    compat: &[NurbsCurve3d],
+    compat: &[NurbsCurve3D],
     u_degree: usize,
     u_knots: Vec<f64>,
     v_knots: Vec<f64>,
@@ -109,7 +110,7 @@ fn build_ruled_two_section(
     NurbsSurfacePatch::new(u_degree, 1, u_knots, v_knots, cv_grid, weights_grid)
 }
 
-fn average_chord_v_params(compat: &[NurbsCurve3d]) -> Vec<f64> {
+fn average_chord_v_params(compat: &[NurbsCurve3D]) -> Vec<f64> {
     let k = compat.len();
     let poles_u = compat[0].control_points.len();
     let mut chords = vec![0.0; k - 1];

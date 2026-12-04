@@ -11,9 +11,12 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp};
 use oblikovati_martensite::TransientBrepRegistry;
-use oblikovati_model::surfacing::primary_surfaces::{
-    NurbsCurve3d, NurbsSurfacePatch, primitive_cylinder, primitive_plane, primitive_sphere,
-    rail_surface, revolve_nurbs_surface, skin_surface, square_coons_patch,
+use oblikovati_model::surfacing::{
+    NurbsCurve3D,
+    primary_surfaces::{
+        NurbsSurfacePatch, primitive_cylinder, primitive_plane, primitive_sphere, rail_surface,
+        revolve_nurbs_surface, skin_surface, square_coons_patch,
+    },
 };
 use std::f64::consts::{FRAC_PI_2, PI};
 
@@ -126,11 +129,11 @@ fn m49_skin_square_rail_and_revolve_pass_brep_check_and_boundary_agreement() {
     let mut reg = TransientBrepRegistry::new();
 
     // 1. Multi-section Skin (3 curved sections).
-    let s0 = NurbsCurve3d::from_bezier(vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.5], [10.0, 0.0, 0.0]])
+    let s0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.5], [10.0, 0.0, 0.0]])
         .expect("s0");
-    let s1 = NurbsCurve3d::from_bezier(vec![[0.0, 5.0, 0.2], [5.0, 5.0, 1.6], [10.0, 5.0, 0.2]])
+    let s1 = NurbsCurve3D::from_bezier(vec![[0.0, 5.0, 0.2], [5.0, 5.0, 1.6], [10.0, 5.0, 0.2]])
         .expect("s1");
-    let s2 = NurbsCurve3d::from_bezier(vec![[0.0, 10.0, 0.0], [5.0, 10.0, 0.7], [10.0, 10.0, 0.0]])
+    let s2 = NurbsCurve3D::from_bezier(vec![[0.0, 10.0, 0.0], [5.0, 10.0, 0.7], [10.0, 10.0, 0.0]])
         .expect("s2");
     let skin = skin_surface(&[s0, s1, s2]).expect("skin");
     let (skin_shape, skin_face) = build_and_certify_patch(&mut reg, &skin, "skin_surface");
@@ -138,23 +141,23 @@ fn m49_skin_square_rail_and_revolve_pass_brep_check_and_boundary_agreement() {
     assert!(surface_area(&skin_shape, "skin_surface") > 100.0);
 
     // 2. Square Coons patch from 4 closed boundaries.
-    let c0 = NurbsCurve3d::from_bezier(vec![
+    let c0 = NurbsCurve3D::from_bezier(vec![
         [0.0, 0.0, 0.0],
         [3.333, 0.0, 0.5],
         [6.667, 0.0, 0.5],
         [10.0, 0.0, 0.0],
     ])
     .expect("c0");
-    let c1 = NurbsCurve3d::from_bezier(vec![
+    let c1 = NurbsCurve3D::from_bezier(vec![
         [0.0, 10.0, 0.0],
         [3.333, 10.0, 0.4],
         [6.667, 10.0, 0.4],
         [10.0, 10.0, 0.0],
     ])
     .expect("c1");
-    let d0 = NurbsCurve3d::from_bezier(vec![[0.0, 0.0, 0.0], [0.0, 5.0, 0.9], [0.0, 10.0, 0.0]])
+    let d0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [0.0, 5.0, 0.9], [0.0, 10.0, 0.0]])
         .expect("d0");
-    let d1 = NurbsCurve3d::from_bezier(vec![[10.0, 0.0, 0.0], [10.0, 5.0, 0.6], [10.0, 10.0, 0.0]])
+    let d1 = NurbsCurve3D::from_bezier(vec![[10.0, 0.0, 0.0], [10.0, 5.0, 0.6], [10.0, 10.0, 0.0]])
         .expect("d1");
     let coons = square_coons_patch(&c0, &c1, &d0, &d1).expect("coons");
     let (coons_shape, coons_face) = build_and_certify_patch(&mut reg, &coons, "square_coons_patch");
@@ -162,11 +165,11 @@ fn m49_skin_square_rail_and_revolve_pass_brep_check_and_boundary_agreement() {
     assert!(surface_area(&coons_shape, "square_coons_patch") > 100.0);
 
     // 3. Monorail & Birail swept surfaces.
-    let prof = NurbsCurve3d::from_bezier(vec![[0.0, 0.0, 0.0], [2.5, 0.0, 1.0], [5.0, 0.0, 0.0]])
+    let prof = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [2.5, 0.0, 1.0], [5.0, 0.0, 0.0]])
         .expect("prof");
-    let r1 = NurbsCurve3d::from_bezier(vec![[0.0, 0.0, 0.0], [0.0, 5.0, 0.8], [0.0, 10.0, 0.0]])
+    let r1 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [0.0, 5.0, 0.8], [0.0, 10.0, 0.0]])
         .expect("r1");
-    let r2 = NurbsCurve3d::from_bezier(vec![[5.0, 0.0, 0.0], [6.5, 5.0, 0.8], [8.0, 10.0, 0.0]])
+    let r2 = NurbsCurve3D::from_bezier(vec![[5.0, 0.0, 0.0], [6.5, 5.0, 0.8], [8.0, 10.0, 0.0]])
         .expect("r2");
 
     let mono = rail_surface(&prof, &r1, None).expect("monorail");
@@ -178,7 +181,7 @@ fn m49_skin_square_rail_and_revolve_pass_brep_check_and_boundary_agreement() {
     assert_boundary_agreement(&bi_face, &bi, "birail");
 
     // 4. Quarter-turn Revolve (90 degrees): area of quarter cylinder r=4, h=6 is (pi/2)*4*6.
-    let line = NurbsCurve3d::line([4.0, 0.0, 0.0], [4.0, 0.0, 6.0]);
+    let line = NurbsCurve3D::line([4.0, 0.0, 0.0], [4.0, 0.0, 6.0]);
     let rev = revolve_nurbs_surface(&line, [0.0; 3], [0.0, 0.0, 1.0], FRAC_PI_2).expect("revolve");
     let (rev_shape, rev_face) = build_and_certify_patch(&mut reg, &rev, "revolve_90deg");
     assert_boundary_agreement(&rev_face, &rev, "revolve_90deg");
@@ -188,4 +191,130 @@ fn m49_skin_square_rail_and_revolve_pass_brep_check_and_boundary_agreement() {
         (rev_area - expected_rev_area).abs() / expected_rev_area < 1e-4,
         "quarter-cylinder revolve area {rev_area} != {expected_rev_area}"
     );
+}
+
+#[test]
+fn m49_unified_curve_to_surface_brep_roundtrip_and_align_chain() {
+    use oblikovati_model::surfacing::{
+        BlendCurveSpec, BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder,
+        SurfaceBoundaryEdge,
+        align_rebuild::{align_surface_edge, measure_surface_edge_continuity},
+        build_blend_curve, keypoint_arc_three_point, keypoint_line,
+    };
+
+    let mut reg = TransientBrepRegistry::new();
+
+    // 1. Keypoint 3-point arcs -> skin_surface -> BrepBodyModel -> Martensite certification.
+    let arc0 =
+        keypoint_arc_three_point([0.0, 0.0, 0.0], [5.0, 0.0, 1.2], [10.0, 0.0, 0.0]).expect("arc0");
+    let arc1 = keypoint_arc_three_point([0.0, 10.0, 0.0], [5.0, 10.0, 1.6], [10.0, 10.0, 0.0])
+        .expect("arc1");
+    let skinned = skin_surface(&[arc0.clone(), arc1]).expect("skin from keypoint arcs");
+    let (_, skin_face) = build_and_certify_patch(&mut reg, &skinned, "chained_skin");
+    assert_boundary_agreement(&skin_face, &skinned, "chained_skin");
+
+    // 2. Blend curve + keypoint arc -> rail_surface -> BrepBodyModel -> Martensite certification.
+    let rail_blend = build_blend_curve(&BlendCurveSpec {
+        start: BlendEndpointState {
+            point: [0.0, 0.0, 0.0],
+            tangent: [0.0, 1.0, 0.2],
+            curvature: [0.0; 3],
+            d3: None,
+        },
+        end: BlendEndpointState {
+            point: [0.0, 10.0, 0.0],
+            tangent: [0.0, 1.0, -0.2],
+            curvature: [0.0; 3],
+            d3: None,
+        },
+        continuity_a: ContinuityOrder::G1Tangent,
+        continuity_b: ContinuityOrder::G1Tangent,
+        scale_a: 1.0,
+        scale_b: 1.0,
+    })
+    .expect("rail blend");
+    let swept = rail_surface(&arc0, &rail_blend, None).expect("rail from arc+blend");
+    let (_, swept_face) = build_and_certify_patch(&mut reg, &swept, "chained_rail");
+    assert_boundary_agreement(&swept_face, &swept, "chained_rail");
+
+    // 3. Blend curves + keypoint lines -> square_coons_patch -> BrepBodyModel
+    //    -> NurbsSurfacePatch::from_brep_body_first_surface -> align_surface_edge -> Martensite.
+    let u_blend = |y: f64| {
+        build_blend_curve(&BlendCurveSpec {
+            start: BlendEndpointState {
+                point: [0.0, y, 0.0],
+                tangent: [1.0, 0.0, 0.2],
+                curvature: [0.0; 3],
+                d3: None,
+            },
+            end: BlendEndpointState {
+                point: [10.0, y, 0.0],
+                tangent: [1.0, 0.0, -0.2],
+                curvature: [0.0; 3],
+                d3: None,
+            },
+            continuity_a: ContinuityOrder::G1Tangent,
+            continuity_b: ContinuityOrder::G1Tangent,
+            scale_a: 1.0,
+            scale_b: 1.0,
+        })
+        .expect("u blend")
+    };
+    let master_body = square_coons_patch(
+        &u_blend(0.0),
+        &u_blend(10.0),
+        &keypoint_line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]).expect("d0"),
+        &keypoint_line([10.0, 0.0, 0.0], [10.0, 10.0, 0.0]).expect("d1"),
+    )
+    .expect("master coons")
+    .to_brep_body_model();
+    let master = NurbsSurfacePatch::from_brep_body_first_surface(&master_body).expect("reload");
+
+    let slave_body = square_coons_patch(
+        &NurbsCurve3D::from_bezier(vec![
+            [10.3, 0.0, 0.2],
+            [13.5, 0.0, 0.3],
+            [16.8, 0.0, 0.1],
+            [20.0, 0.0, 0.0],
+        ])
+        .expect("s_c0"),
+        &NurbsCurve3D::from_bezier(vec![
+            [10.3, 10.0, 0.2],
+            [13.5, 10.0, 0.3],
+            [16.8, 10.0, 0.1],
+            [20.0, 10.0, 0.0],
+        ])
+        .expect("s_c1"),
+        &keypoint_line([10.3, 0.0, 0.2], [10.3, 10.0, 0.2]).expect("s_d0"),
+        &keypoint_line([20.0, 0.0, 0.0], [20.0, 10.0, 0.0]).expect("s_d1"),
+    )
+    .expect("slave coons")
+    .to_brep_body_model();
+    let slave = NurbsSurfacePatch::from_brep_body_first_surface(&slave_body).expect("reload slave");
+
+    let aligned = align_surface_edge(
+        &master,
+        SurfaceBoundaryEdge::UMax,
+        &slave,
+        SurfaceBoundaryEdge::UMin,
+        ContinuityOrder::G1Tangent,
+    )
+    .expect("align G1");
+    let report = measure_surface_edge_continuity(
+        &master,
+        SurfaceBoundaryEdge::UMax,
+        &aligned,
+        SurfaceBoundaryEdge::UMin,
+        17,
+    )
+    .expect("measure continuity");
+    assert!(
+        report.meets(
+            ContinuityOrder::G1Tangent,
+            ClassAContinuityTolerances::default()
+        ),
+        "expected G1 continuity after chained align, got {report:?}"
+    );
+    let (_, aligned_face) = build_and_certify_patch(&mut reg, &aligned, "chained_aligned");
+    assert_boundary_agreement(&aligned_face, &aligned, "chained_aligned");
 }

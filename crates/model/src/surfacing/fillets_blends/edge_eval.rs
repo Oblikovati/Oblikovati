@@ -6,7 +6,7 @@ use super::super::{
     blend_curve::{CurveEnd, measure_curve_junction_continuity},
     curves::NurbsCurve3D,
     primary_surfaces::{
-        NurbsCurve3d, NurbsSurfacePatch,
+        NurbsSurfacePatch,
         basis::{basis_functions, find_span},
     },
     tool_contract::{ClassAContinuityTolerances, ContinuityOrder},
@@ -120,21 +120,15 @@ pub fn extract_edge_curve(
     patch: &NurbsSurfacePatch,
     side: SurfaceEdgeSide,
 ) -> Result<NurbsCurve3D, String> {
-    let primary = extract_edge_curve_primary(patch, side, false)?;
-    NurbsCurve3D::from_explicit(
-        primary.degree,
-        primary.control_points,
-        primary.weights,
-        primary.knots,
-    )
+    extract_edge_curve_primary(patch, side, false)
 }
 
-/// Extract the boundary curve along `side` as a `NurbsCurve3d` normalized to `[0.0, 1.0]`.
+/// Extract the boundary curve along `side` as a `NurbsCurve3D` normalized to `[0.0, 1.0]`.
 pub(crate) fn extract_edge_curve_primary(
     patch: &NurbsSurfacePatch,
     side: SurfaceEdgeSide,
     flip: bool,
-) -> Result<NurbsCurve3d, String> {
+) -> Result<NurbsCurve3D, String> {
     let nu = patch.poles_u();
     let nv = patch.poles_v();
     let (degree, knots, control_points, weights) = match side {
@@ -169,9 +163,8 @@ pub(crate) fn extract_edge_curve_primary(
                 .map(|w| (0..nu).map(|iu| w[iu][nv - 1]).collect()),
         ),
     };
-    let curve = NurbsCurve3d::new(degree, knots, control_points, weights)
-        .map_err(|e| e.to_string())?
-        .normalized_domain();
+    let curve =
+        NurbsCurve3D::from_explicit(degree, control_points, weights, knots)?.normalized_domain();
     Ok(if flip {
         reverse_curve_primary(&curve)
     } else {
@@ -357,7 +350,7 @@ pub(crate) fn clamped_bezier_knots(degree: usize) -> Vec<f64> {
     knots
 }
 
-pub(crate) fn reverse_curve_primary(curve: &NurbsCurve3d) -> NurbsCurve3d {
+pub(crate) fn reverse_curve_primary(curve: &NurbsCurve3D) -> NurbsCurve3D {
     let (t0, t1) = curve.domain();
     let knots: Vec<f64> = curve.knots.iter().rev().map(|&k| t0 + t1 - k).collect();
     let control_points: Vec<[f64; 3]> = curve.control_points.iter().rev().copied().collect();
@@ -365,10 +358,11 @@ pub(crate) fn reverse_curve_primary(curve: &NurbsCurve3d) -> NurbsCurve3d {
         .weights
         .as_ref()
         .map(|ws| ws.iter().rev().copied().collect());
-    NurbsCurve3d {
+    NurbsCurve3D {
         degree: curve.degree,
-        knots,
         control_points,
         weights,
+        knots,
+        periodic: curve.periodic,
     }
 }

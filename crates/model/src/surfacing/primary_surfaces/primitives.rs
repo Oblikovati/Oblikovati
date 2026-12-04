@@ -3,9 +3,10 @@
 //! `primitive_sphere`) matching `NURBS-API.md` conventions (#4251).
 
 use super::{
-    NurbsCurve3d, NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit,
-    revolve::revolve_nurbs_surface, vec_add, vec_cross, vec_norm, vec_normalize, vec_scale,
+    NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit, revolve::revolve_nurbs_surface,
+    vec_add, vec_cross, vec_norm, vec_normalize, vec_scale,
 };
+use crate::surfacing::curves::NurbsCurve3D;
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
 
 /// Construct an exact bilinear (`degree 1 x 1`) NURBS planar surface patch starting at `origin`
@@ -90,7 +91,7 @@ pub fn primitive_cylinder(
     let radial_hat = orthogonal_unit(axis_hat);
     let p_start = vec_add(origin, vec_scale(radial_hat, radius));
     let p_end = vec_add(p_start, vec_scale(axis_hat, height));
-    let generatrix = NurbsCurve3d::line(p_start, p_end);
+    let generatrix = NurbsCurve3D::line(p_start, p_end);
     revolve_nurbs_surface(&generatrix, origin, axis_hat, TAU)
 }
 
@@ -120,9 +121,8 @@ pub fn primitive_sphere(
     let [cx, cy, cz] = center;
     let r = radius;
     // Exact rational quadratic semicircle meridian from south pole (0,0,-r) to north pole (0,0,+r).
-    let meridian = NurbsCurve3d::new(
+    let meridian = NurbsCurve3D::from_explicit(
         2,
-        vec![0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0],
         vec![
             [cx, cy, cz - r],
             [cx + r, cy, cz - r],
@@ -131,6 +131,8 @@ pub fn primitive_sphere(
             [cx, cy, cz + r],
         ],
         Some(vec![1.0, FRAC_1_SQRT_2, 1.0, FRAC_1_SQRT_2, 1.0]),
-    )?;
+        vec![0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0],
+    )
+    .map_err(PrimarySurfaceError::InvalidInput)?;
     revolve_nurbs_surface(&meridian, center, [0.0, 0.0, 1.0], TAU)
 }

@@ -2,9 +2,10 @@
 //! Exact rational NURBS surface of revolution (Piegl & Tiller Section 8.5, Algorithm A8.1, #4251).
 
 use super::{
-    NurbsCurve3d, NurbsSurfacePatch, PrimarySurfaceError, vec_add, vec_cross, vec_dot, vec_norm,
-    vec_normalize, vec_scale, vec_sub,
+    NurbsSurfacePatch, PrimarySurfaceError, vec_add, vec_cross, vec_dot, vec_norm, vec_normalize,
+    vec_scale, vec_sub,
 };
+use crate::surfacing::curves::NurbsCurve3D;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// Construct an exact rational NURBS surface of revolution by sweeping `profile` around the axis
@@ -18,7 +19,7 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 /// let cyl = revolve_nurbs_surface(&line, [0.0; 3], [0.0, 0.0, 1.0], std::f64::consts::TAU)?;
 /// ```
 pub fn revolve_nurbs_surface(
-    profile: &NurbsCurve3d,
+    profile: &NurbsCurve3D,
     axis_origin: [f64; 3],
     axis_dir: [f64; 3],
     angle_rad: f64,

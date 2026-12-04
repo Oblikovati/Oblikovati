@@ -3,9 +3,10 @@
 //! NURBS surface generation (#4251).
 
 use super::{
-    NurbsCurve3d, NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit, skin::skin_surface,
-    vec_add, vec_cross, vec_dot, vec_norm, vec_normalize, vec_scale, vec_sub,
+    NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit, skin::skin_surface, vec_add,
+    vec_cross, vec_dot, vec_norm, vec_normalize, vec_scale, vec_sub,
 };
+use crate::surfacing::curves::NurbsCurve3D;
 
 /// Sweep a generation `profile` curve along 1 rail (`rail2 == None`, parallel-transport frame)
 /// or 2 rails (`rail2 == Some(r2)`, proportional chord scaling between rails), returning a
@@ -17,9 +18,9 @@ use super::{
 /// let bi = rail_surface(&profile, &rail1, Some(&rail2))?;
 /// ```
 pub fn rail_surface(
-    profile: &NurbsCurve3d,
-    rail1: &NurbsCurve3d,
-    rail2: Option<&NurbsCurve3d>,
+    profile: &NurbsCurve3D,
+    rail1: &NurbsCurve3D,
+    rail2: Option<&NurbsCurve3D>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let prof = profile.normalized_domain();
     let r1 = rail1.normalized_domain();
@@ -30,8 +31,8 @@ pub fn rail_surface(
 }
 
 fn monorail_sweep(
-    profile: &NurbsCurve3d,
-    rail: &NurbsCurve3d,
+    profile: &NurbsCurve3D,
+    rail: &NurbsCurve3D,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let station_count = (rail.control_points.len() * 2 + 1).max(9);
     let params: Vec<f64> = (0..station_count)
@@ -64,20 +65,21 @@ fn monorail_sweep(
                 )
             })
             .collect();
-        sections.push(NurbsCurve3d {
+        sections.push(NurbsCurve3D {
             degree: profile.degree,
-            knots: profile.knots.clone(),
             control_points: cps,
             weights: profile.weights.clone(),
+            knots: profile.knots.clone(),
+            periodic: profile.periodic,
         });
     }
     skin_surface(&sections)
 }
 
 fn birail_sweep(
-    profile: &NurbsCurve3d,
-    rail1: &NurbsCurve3d,
-    rail2: &NurbsCurve3d,
+    profile: &NurbsCurve3D,
+    rail1: &NurbsCurve3D,
+    rail2: &NurbsCurve3D,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let max_poles = rail1.control_points.len().max(rail2.control_points.len());
     let station_count = (max_poles * 2 + 1).max(9);
@@ -95,7 +97,7 @@ fn birail_sweep(
         ));
     }
     let x0 = vec_scale(chord0, 1.0 / len0);
-    let tangent_avg = vec_add(rail1.derivative(0.0), rail2.derivative(0.0));
+    let tangent_avg = vec_add(rail1.d1(0.0), rail2.d1(0.0));
     let z0 = vec_normalize(vec_cross(x0, tangent_avg)).unwrap_or_else(|| orthogonal_unit(x0));
     let y0 = vec_cross(z0, x0);
 
@@ -145,11 +147,12 @@ fn birail_sweep(
                 )
             })
             .collect();
-        sections.push(NurbsCurve3d {
+        sections.push(NurbsCurve3D {
             degree: profile.degree,
-            knots: profile.knots.clone(),
             control_points: cps,
             weights: profile.weights.clone(),
+            knots: profile.knots.clone(),
+            periodic: profile.periodic,
         });
     }
     skin_surface(&sections)
@@ -158,13 +161,13 @@ fn birail_sweep(
 type FrameStation = ([f64; 3], [f64; 3], [f64; 3], [f64; 3]);
 
 fn parallel_transport_frames(
-    rail: &NurbsCurve3d,
+    rail: &NurbsCurve3D,
     params: &[f64],
-    profile: &NurbsCurve3d,
+    profile: &NurbsCurve3D,
 ) -> Result<Vec<FrameStation>, PrimarySurfaceError> {
     let mut frames = Vec::with_capacity(params.len());
     let o0 = rail.eval(params[0]);
-    let t0 = vec_normalize(rail.derivative(params[0])).ok_or_else(|| {
+    let t0 = vec_normalize(rail.d1(params[0])).ok_or_else(|| {
         PrimarySurfaceError::DegenerateGeometry("zero rail tangent at v=0".into())
     })?;
     let prof_chord = vec_sub(profile.eval(1.0), profile.eval(0.0));
@@ -176,7 +179,7 @@ fn parallel_transport_frames(
 
     for &v in &params[1..] {
         let ok = rail.eval(v);
-        let tk = vec_normalize(rail.derivative(v)).unwrap_or(t_prev);
+        let tk = vec_normalize(rail.d1(v)).unwrap_or(t_prev);
         let rot_axis = vec_cross(t_prev, tk);
         let sin_a = vec_norm(rot_axis);
         if sin_a > 1e-10 {

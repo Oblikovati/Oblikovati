@@ -9,9 +9,7 @@ use super::{
 };
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::fillets_blends::SurfaceEdgeSide;
-use crate::surfacing::primary_surfaces::{
-    NurbsCurve3d, NurbsSurfacePatch, primitive_plane, skin_surface,
-};
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane, skin_surface};
 use crate::surfacing::tool_contract::ContinuityOrder;
 use crate::vec3;
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, FRAC_PI_4};
@@ -277,8 +275,8 @@ fn surfacing_script_pipeline_json_round_trip_and_deterministic_eval() {
     });
 
     // Step 4: Skin surface from two straight section curves.
-    let sec0 = NurbsCurve3d::line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
-    let sec1 = NurbsCurve3d::line([0.0, 5.0, 1.0], [10.0, 5.0, 1.0]);
+    let sec0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
+    let sec1 = NurbsCurve3D::line([0.0, 5.0, 1.0], [10.0, 5.0, 1.0]);
     pipeline.push_step(SurfacingScriptStep::Skin {
         output: "roof_skin".into(),
         sections: vec![sec0.clone(), sec1.clone()],

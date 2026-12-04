@@ -3,10 +3,11 @@
 //! corner closure validation and exact boundary interpolation (#4251).
 
 use super::{
-    NurbsCurve3d, NurbsSurfacePatch, PrimarySurfaceError,
+    NurbsSurfacePatch, PrimarySurfaceError,
     basis::{collocation_matrix, greville_abscissae, solve_linear_system},
     make_curves_compatible, vec_dist,
 };
+use crate::surfacing::curves::NurbsCurve3D;
 
 /// Maximum allowed 3D gap between adjacent boundary curve endpoints at any of the 4 corners.
 pub const COONS_CORNER_TOLERANCE: f64 = 1e-6;
@@ -25,10 +26,10 @@ pub const COONS_CORNER_TOLERANCE: f64 = 1e-6;
 /// let patch = square_coons_patch(&c0, &c1, &d0, &d1)?;
 /// ```
 pub fn square_coons_patch(
-    c0: &NurbsCurve3d,
-    c1: &NurbsCurve3d,
-    d0: &NurbsCurve3d,
-    d1: &NurbsCurve3d,
+    c0: &NurbsCurve3D,
+    c1: &NurbsCurve3D,
+    d0: &NurbsCurve3D,
+    d1: &NurbsCurve3D,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let u_curves = make_curves_compatible(&[c0.clone(), c1.clone()])?;
     let v_curves = make_curves_compatible(&[d0.clone(), d1.clone()])?;
@@ -123,10 +124,10 @@ pub fn square_coons_patch(
 }
 
 fn validate_corners(
-    c0: &NurbsCurve3d,
-    c1: &NurbsCurve3d,
-    d0: &NurbsCurve3d,
-    d1: &NurbsCurve3d,
+    c0: &NurbsCurve3D,
+    c1: &NurbsCurve3D,
+    d0: &NurbsCurve3D,
+    d1: &NurbsCurve3D,
 ) -> Result<(), PrimarySurfaceError> {
     let checks = [
         ("(u=0, v=0)", c0.eval(0.0), d0.eval(0.0)),

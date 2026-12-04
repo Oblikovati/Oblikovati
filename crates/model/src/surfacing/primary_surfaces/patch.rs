@@ -265,6 +265,99 @@ impl NurbsSurfacePatch {
         }
     }
 
+    /// Reconstruct a validated `NurbsSurfacePatch` from an ADR-0044 `BsplineSurfaceModel`
+    /// (flat U-major poles and optional weights).
+    ///
+    /// Example: `let patch = NurbsSurfacePatch::from_bspline_surface_model(&bspline)?;`
+    pub fn from_bspline_surface_model(
+        model: &BsplineSurfaceModel,
+    ) -> Result<Self, PrimarySurfaceError> {
+        let u_degree = usize::try_from(model.degree_u).map_err(|_| {
+            PrimarySurfaceError::InvalidInput(format!(
+                "bspline surface degree_u ({}) must be non-negative",
+                model.degree_u
+            ))
+        })?;
+        let v_degree = usize::try_from(model.degree_v).map_err(|_| {
+            PrimarySurfaceError::InvalidInput(format!(
+                "bspline surface degree_v ({}) must be non-negative",
+                model.degree_v
+            ))
+        })?;
+        let poles_u = usize::try_from(model.poles_u).map_err(|_| {
+            PrimarySurfaceError::InvalidInput(format!(
+                "bspline surface poles_u ({}) must be non-negative",
+                model.poles_u
+            ))
+        })?;
+        let poles_v = usize::try_from(model.poles_v).map_err(|_| {
+            PrimarySurfaceError::InvalidInput(format!(
+                "bspline surface poles_v ({}) must be non-negative",
+                model.poles_v
+            ))
+        })?;
+        let expected_poles = poles_u.checked_mul(poles_v).ok_or_else(|| {
+            PrimarySurfaceError::InvalidInput("bspline surface pole count overflow".into())
+        })?;
+        if model.poles.len() != expected_poles {
+            return Err(PrimarySurfaceError::InvalidInput(format!(
+                "bspline surface poles length {} does not match poles_u * poles_v ({poles_u} * {poles_v} = {expected_poles})",
+                model.poles.len()
+            )));
+        }
+        let mut cv_grid = Vec::with_capacity(poles_u);
+        for iu in 0..poles_u {
+            let start = iu * poles_v;
+            let row = model.poles[start..start + poles_v]
+                .iter()
+                .map(|p| [p.x, p.y, p.z])
+                .collect();
+            cv_grid.push(row);
+        }
+        let weights = match &model.weights {
+            Some(flat_w) => {
+                if flat_w.len() != expected_poles {
+                    return Err(PrimarySurfaceError::InvalidInput(format!(
+                        "bspline surface weights length {} does not match poles_u * poles_v ({expected_poles})",
+                        flat_w.len()
+                    )));
+                }
+                let mut w_grid = Vec::with_capacity(poles_u);
+                for iu in 0..poles_u {
+                    let start = iu * poles_v;
+                    w_grid.push(flat_w[start..start + poles_v].to_vec());
+                }
+                Some(w_grid)
+            }
+            None => None,
+        };
+        Self::new(
+            u_degree,
+            v_degree,
+            model.knots_u.clone(),
+            model.knots_v.clone(),
+            cv_grid,
+            weights,
+        )
+    }
+
+    /// Extract the first B-spline surface face from an ADR-0044 `BrepBodyModel` as a
+    /// `NurbsSurfacePatch`, enabling round-trip surfacing tool chaining.
+    ///
+    /// Example: `let patch = NurbsSurfacePatch::from_brep_body_first_surface(&body)?;`
+    pub fn from_brep_body_first_surface(body: &BrepBodyModel) -> Result<Self, PrimarySurfaceError> {
+        let bs = body
+            .faces
+            .iter()
+            .find_map(|face| face.surface.bspline.as_ref())
+            .ok_or_else(|| {
+                PrimarySurfaceError::InvalidInput(
+                    "BrepBodyModel contains no B-spline surface face".into(),
+                )
+            })?;
+        Self::from_bspline_surface_model(bs)
+    }
+
     fn weight_at(&self, iu: usize, iv: usize) -> f64 {
         self.weights.as_ref().map_or(1.0, |w| w[iu][iv])
     }

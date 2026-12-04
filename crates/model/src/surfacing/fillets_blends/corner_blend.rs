@@ -3,8 +3,9 @@
 //! builders with corner closure and G1 boundary alignment verification (Milestone M49 P1, #4252).
 
 use super::super::{
+    curves::NurbsCurve3D,
     primary_surfaces::{
-        NurbsCurve3d, NurbsSurfacePatch,
+        NurbsSurfacePatch,
         basis::{collocation_matrix, elevate_degree_4d, greville_abscissae, solve_linear_system},
         make_curves_compatible,
     },
@@ -187,14 +188,14 @@ pub fn build_corner_blend_4(spec: &CornerBlend4Spec) -> Result<NurbsSurfacePatch
     let xi = greville_abscissae(nu, u_deg, &u_knots);
     let eta = greville_abscissae(nv, v_deg, &v_knots);
 
-    let d0_len0 = vec3::norm(d0.derivative(0.0)).max(GEOM_EPS);
-    let d1_len0 = vec3::norm(d1.derivative(0.0)).max(GEOM_EPS);
-    let d0_len1 = vec3::norm(d0.derivative(1.0)).max(GEOM_EPS);
-    let d1_len1 = vec3::norm(d1.derivative(1.0)).max(GEOM_EPS);
-    let c0_len0 = vec3::norm(c0.derivative(0.0)).max(GEOM_EPS);
-    let c1_len0 = vec3::norm(c1.derivative(0.0)).max(GEOM_EPS);
-    let c0_len1 = vec3::norm(c0.derivative(1.0)).max(GEOM_EPS);
-    let c1_len1 = vec3::norm(c1.derivative(1.0)).max(GEOM_EPS);
+    let d0_len0 = vec3::norm(d0.d1(0.0)).max(GEOM_EPS);
+    let d1_len0 = vec3::norm(d1.d1(0.0)).max(GEOM_EPS);
+    let d0_len1 = vec3::norm(d0.d1(1.0)).max(GEOM_EPS);
+    let d1_len1 = vec3::norm(d1.d1(1.0)).max(GEOM_EPS);
+    let c0_len0 = vec3::norm(c0.d1(0.0)).max(GEOM_EPS);
+    let c1_len0 = vec3::norm(c1.d1(0.0)).max(GEOM_EPS);
+    let c0_len1 = vec3::norm(c0.d1(1.0)).max(GEOM_EPS);
+    let c1_len1 = vec3::norm(c1.d1(1.0)).max(GEOM_EPS);
 
     let g0 = |u: f64| cross_tan(&spec.v_min_edge, u, d0_len0, d1_len0, 1.0);
     let g1 = |u: f64| cross_tan(&spec.v_max_edge, u, d0_len1, d1_len1, -1.0);
@@ -416,16 +417,16 @@ fn check_corner(label: &str, a: [f64; 3], b: [f64; 3], tol: f64) -> Result<(), S
     Ok(())
 }
 
-fn elevate_min_cubic(c: &NurbsCurve3d) -> NurbsCurve3d {
+fn elevate_min_cubic(c: &NurbsCurve3D) -> NurbsCurve3D {
     if c.degree >= 3 {
         return c.clone();
     }
     let pw = c.to_homogeneous();
     let (deg, knots, epw) = elevate_degree_4d(c.degree, &c.knots, &pw, 3 - c.degree);
-    NurbsCurve3d::from_homogeneous(deg, knots, &epw, c.weights.is_some())
+    NurbsCurve3D::from_homogeneous(deg, knots, &epw, c.weights.is_some())
 }
 
-fn fit_cubic_bezier(c: &NurbsCurve3d) -> Result<[[f64; 3]; 4], String> {
+fn fit_cubic_bezier(c: &NurbsCurve3D) -> Result<[[f64; 3]; 4], String> {
     if c.weights.is_none() && c.degree <= 3 && c.control_points.len() == c.degree + 1 {
         let elev = elevate_min_cubic(c);
         return Ok([
