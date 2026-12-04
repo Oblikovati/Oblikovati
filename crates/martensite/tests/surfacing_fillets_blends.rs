@@ -11,60 +11,59 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp};
 use oblikovati_martensite::TransientBrepRegistry;
+use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use oblikovati_model::surfacing::{
     ClassAContinuityTolerances, ContinuityOrder, NurbsCurve3D,
     fillets_blends::{
-        CornerBlend3Spec, CornerBlend4Spec, CornerBoundary, FlangeDirection, FlangeSpec,
-        FreeformBlendSpec, SurfaceEdgeSide, SurfaceFilletMode, SurfaceFilletSpec, TubeFlangeSpec,
+        CornerBlend3Spec, CornerBlend4Spec, CornerBlendStyle, CornerBoundary, CornerFadeOut,
+        CornerOptionBoundary, CornerOptionSpec, FilletRadiusLaw, FilletTrimType, FlangeDirection,
+        FlangeSpec, FreeformBlendSpec, ShellEdgeFilletSpec, SurfaceEdgeSide, SurfaceFilletMode,
+        SurfaceFilletSpec, TubeFlangeSpec, build_corner_blend_styled, build_shell_edge_fillet,
         measure_surface_junction_continuity, verify_corner_blend_3, verify_corner_blend_4,
-        verify_fillet_contact, verify_flange_metrics,
+        verify_corner_blend_styled, verify_fillet_contact, verify_flange_metrics,
     },
     primary_surfaces::{NurbsSurfacePatch, primitive_plane},
 };
 use std::f64::consts::{FRAC_PI_2, PI};
+
+fn certify_body_brep(
+    reg: &mut TransientBrepRegistry,
+    body: &BrepBodyModel,
+    expected_faces: i64,
+    expected_shells: i64,
+    label: &str,
+) -> (Shape, f64) {
+    let res = reg
+        .create_from_model_definition(body)
+        .unwrap_or_else(|e| panic!("{label}: create_from_model_definition failed: {e}"));
+    assert!(res.issues.is_none(), "{label}: issues: {:?}", res.issues);
+    assert!(res.handle > 0, "{label}: expected positive handle");
+    assert_eq!(res.stats.faces, expected_faces, "{label}: face count");
+    assert_eq!(res.stats.shells, expected_shells, "{label}: shell count");
+    reg.certify_handle(res.handle)
+        .unwrap_or_else(|e| panic!("{label}: certify_handle failed: {e}"));
+    let shape = reg.shape_for_handle(res.handle).expect("shape").clone();
+    let valid = BRepCheckAnalyzer::new(&shape, true, false, false)
+        .expect("BRepCheckAnalyzer")
+        .is_valid()
+        .expect("is_valid");
+    assert!(valid, "{label}: BRepCheckAnalyzer reported invalid shape");
+    let mut props = GProps::new();
+    BRepGProp::surface_properties(&shape, &mut props, false, false).expect("surface_properties");
+    let area = props.mass().abs();
+    assert!(area > 1e-3, "{label}: expected positive area, got {area}");
+    (shape, area)
+}
 
 fn certify_patch_brep(
     reg: &mut TransientBrepRegistry,
     patch: &NurbsSurfacePatch,
     label: &str,
 ) -> (Shape, Face, f64) {
-    let body = patch.to_brep_body_model();
-    let res = reg
-        .create_from_model_definition(&body)
-        .unwrap_or_else(|e| panic!("{label}: create_from_model_definition failed: {e}"));
-    assert!(
-        res.issues.is_none(),
-        "{label}: unexpected validation issues: {:?}",
-        res.issues
-    );
-    assert!(res.handle > 0, "{label}: expected positive handle");
-    assert_eq!(res.stats.faces, 1, "{label}: expected 1 face");
-
-    reg.certify_handle(res.handle)
-        .unwrap_or_else(|e| panic!("{label}: certify_handle failed: {e}"));
-
-    let shape = reg
-        .shape_for_handle(res.handle)
-        .unwrap_or_else(|e| panic!("{label}: shape_for_handle failed: {e}"))
-        .clone();
-    let valid = BRepCheckAnalyzer::new(&shape, true, false, false)
-        .unwrap_or_else(|e| panic!("{label}: BRepCheckAnalyzer init failed: {e}"))
-        .is_valid()
-        .unwrap_or_else(|e| panic!("{label}: BRepCheckAnalyzer is_valid failed: {e}"));
-    assert!(valid, "{label}: BRepCheckAnalyzer reported invalid shape");
-
-    let mut props = GProps::new();
-    BRepGProp::surface_properties(&shape, &mut props, false, false)
-        .unwrap_or_else(|e| panic!("{label}: surface_properties failed: {e}"));
-    let area = props.mass().abs();
-    assert!(area > 1e-3, "{label}: expected positive area, got {area}");
-
-    let mut exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
-        .unwrap_or_else(|e| panic!("{label}: Explorer::new failed: {e}"));
-    let first = Iterator::next(&mut exp)
-        .unwrap_or_else(|| panic!("{label}: expected at least 1 face in shape"));
+    let (shape, area) = certify_body_brep(reg, &patch.to_brep_body_model(), 1, 1, label);
+    let mut exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape).expect("Explorer");
+    let first = Iterator::next(&mut exp).expect("expected at least 1 face");
     let face = topods::face(&first).expect("cast face").to_face();
-
     assert_boundary_agreement(&face, patch, label);
     (shape, face, area)
 }
@@ -165,24 +164,18 @@ fn m49_freeform_blend_g1_and_g2_certify_in_martensite() {
 #[test]
 fn m49_surface_fillets_circular_chordal_and_g2_certify_in_martensite() {
     let mut reg = TransientBrepRegistry::new();
-    let plane_a =
-        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 6.0).expect("plane_a");
-    let plane_b =
-        primitive_plane([0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], 6.0, 10.0).expect("plane_b");
+    let (plane_a, plane_b) = l_planes();
     let tol = ClassAContinuityTolerances::default();
 
     // 1. Exact rational circular fillet (quarter cylinder of radius 1.5, length 10 -> area = (pi/2)*1.5*10).
-    let circ = SurfaceFilletSpec {
-        surface_a: plane_a.clone(),
-        surface_b: plane_b.clone(),
-        mode: SurfaceFilletMode::Circular,
-        radius: 1.5,
-        form_factor: 1.0,
-        continuity: ContinuityOrder::G1Tangent,
-        flip_normal_a: false,
-        flip_normal_b: false,
-        u_samples: 5,
-    }
+    let circ = mk_fillet_spec(
+        &plane_a,
+        &plane_b,
+        SurfaceFilletMode::Circular,
+        1.5,
+        None,
+        FilletTrimType::None,
+    )
     .build()
     .expect("circular fillet");
     let rep_c = verify_fillet_contact(&circ, &plane_a, &plane_b, 10).expect("circ contact");
@@ -195,17 +188,14 @@ fn m49_surface_fillets_circular_chordal_and_g2_certify_in_martensite() {
     );
 
     // 2. G2 degree-5 curvature-continuous fillet.
-    let g2 = SurfaceFilletSpec {
-        surface_a: plane_a.clone(),
-        surface_b: plane_b.clone(),
-        mode: SurfaceFilletMode::G2Curvature,
-        radius: 1.5,
-        form_factor: 1.0,
-        continuity: ContinuityOrder::G2Curvature,
-        flip_normal_a: false,
-        flip_normal_b: false,
-        u_samples: 5,
-    }
+    let g2 = mk_fillet_spec(
+        &plane_a,
+        &plane_b,
+        SurfaceFilletMode::G2Curvature,
+        1.5,
+        None,
+        FilletTrimType::None,
+    )
     .build()
     .expect("g2 fillet");
     let rep_g2 = verify_fillet_contact(&g2, &plane_a, &plane_b, 10).expect("g2 contact");
@@ -275,78 +265,234 @@ fn m49_automotive_flange_tube_flange_and_corner_blends_certify_in_martensite() {
     let right =
         primitive_plane([4.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 3.0, 4.0).expect("r");
     let c4_spec = CornerBlend4Spec {
-        v_min_edge: CornerBoundary {
-            surface: bottom,
-            side: SurfaceEdgeSide::VMax,
-            flip: false,
-            tangent_scale: 1.0,
-        },
-        v_max_edge: CornerBoundary {
-            surface: top,
-            side: SurfaceEdgeSide::VMin,
-            flip: false,
-            tangent_scale: 1.0,
-        },
-        u_min_edge: CornerBoundary {
-            surface: left,
-            side: SurfaceEdgeSide::UMax,
-            flip: false,
-            tangent_scale: 1.0,
-        },
-        u_max_edge: CornerBoundary {
-            surface: right,
-            side: SurfaceEdgeSide::UMin,
-            flip: false,
-            tangent_scale: 1.0,
-        },
+        v_min_edge: mk_bound(bottom, SurfaceEdgeSide::VMax),
+        v_max_edge: mk_bound(top, SurfaceEdgeSide::VMin),
+        u_min_edge: mk_bound(left, SurfaceEdgeSide::UMax),
+        u_max_edge: mk_bound(right, SurfaceEdgeSide::UMin),
         corner_tolerance: 1e-3,
     };
     let c4 = c4_spec.build().expect("4-sided corner");
     assert!(
         verify_corner_blend_4(&c4, &c4_spec, 8)
-            .expect("c4 rep")
+            .unwrap()
             .satisfies_g1(tol)
     );
     let (_, _, c4_area) = certify_patch_brep(&mut reg, &c4, "corner_blend_4");
     assert!((c4_area - 16.0).abs() < 1e-2, "c4 area {c4_area} != 16.0");
 
     // 4. 3-sided Corner Blend (triangle base=4, height=3.5 -> area = 7.0 cm^2).
-    let ea =
-        primitive_plane([0.0, -2.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 2.0).expect("ea");
-    let len_side = (2.0_f64.powi(2) + 3.5_f64.powi(2)).sqrt();
-    let dir_b = [-2.0 / len_side, 3.5 / len_side, 0.0];
-    let out_b = [dir_b[1], -dir_b[0], 0.0];
-    let eb = primitive_plane([4.0, 0.0, 0.0], out_b, dir_b, 2.0, len_side).expect("eb");
-    let dir_c = [2.0 / len_side, 3.5 / len_side, 0.0];
-    let out_c = [-dir_c[1], dir_c[0], 0.0];
-    let ec = primitive_plane([0.0, 0.0, 0.0], out_c, dir_c, 2.0, len_side).expect("ec");
+    let (ea, eb, ec) = tri_corner_planes();
     let c3_spec = CornerBlend3Spec {
-        edge_a: CornerBoundary {
-            surface: ea,
-            side: SurfaceEdgeSide::VMax,
-            flip: false,
-            tangent_scale: 1.0,
-        },
-        edge_b: CornerBoundary {
-            surface: eb,
-            side: SurfaceEdgeSide::UMin,
-            flip: false,
-            tangent_scale: 1.0,
-        },
-        edge_c: CornerBoundary {
-            surface: ec,
-            side: SurfaceEdgeSide::UMin,
-            flip: false,
-            tangent_scale: 1.0,
-        },
+        edge_a: mk_bound(ea, SurfaceEdgeSide::VMax),
+        edge_b: mk_bound(eb, SurfaceEdgeSide::UMin),
+        edge_c: mk_bound(ec, SurfaceEdgeSide::UMin),
         corner_tolerance: 1e-3,
     };
     let c3 = c3_spec.build().expect("3-sided corner");
     assert!(
         verify_corner_blend_3(&c3, &c3_spec, 8)
-            .expect("c3 rep")
+            .unwrap()
             .satisfies_g1(tol)
     );
     let (_, _, c3_area) = certify_patch_brep(&mut reg, &c3, "corner_blend_3");
     assert!((c3_area - 7.0).abs() < 1e-2, "c3 area {c3_area} != 7.0");
+}
+
+fn mk_bound(surface: NurbsSurfacePatch, side: SurfaceEdgeSide) -> CornerBoundary {
+    CornerBoundary {
+        surface,
+        side,
+        flip: false,
+        tangent_scale: 1.0,
+    }
+}
+
+fn tri_corner_planes() -> (NurbsSurfacePatch, NurbsSurfacePatch, NurbsSurfacePatch) {
+    let ea =
+        primitive_plane([0.0, -2.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 2.0).expect("ea");
+    let len_s = (2.0_f64.powi(2) + 3.5_f64.powi(2)).sqrt();
+    let dir_b = [-2.0 / len_s, 3.5 / len_s, 0.0];
+    let eb = primitive_plane(
+        [4.0, 0.0, 0.0],
+        [dir_b[1], -dir_b[0], 0.0],
+        dir_b,
+        2.0,
+        len_s,
+    )
+    .expect("eb");
+    let dir_c = [2.0 / len_s, 3.5 / len_s, 0.0];
+    let ec = primitive_plane(
+        [0.0, 0.0, 0.0],
+        [-dir_c[1], dir_c[0], 0.0],
+        dir_c,
+        2.0,
+        len_s,
+    )
+    .expect("ec");
+    (ea, eb, ec)
+}
+
+fn l_planes() -> (NurbsSurfacePatch, NurbsSurfacePatch) {
+    (
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 6.0).expect("a"),
+        primitive_plane([0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], 6.0, 10.0).expect("b"),
+    )
+}
+
+fn mk_fillet_spec(
+    plane_a: &NurbsSurfacePatch,
+    plane_b: &NurbsSurfacePatch,
+    mode: SurfaceFilletMode,
+    radius: f64,
+    radius_law: Option<FilletRadiusLaw>,
+    trim_type: FilletTrimType,
+) -> SurfaceFilletSpec {
+    SurfaceFilletSpec {
+        surface_a: plane_a.clone(),
+        surface_b: plane_b.clone(),
+        mode,
+        radius,
+        radius_law,
+        form_factor: 1.0,
+        continuity: if mode == SurfaceFilletMode::G2Curvature {
+            ContinuityOrder::G2Curvature
+        } else {
+            ContinuityOrder::G1Tangent
+        },
+        trim_type,
+        flip_normal_a: false,
+        flip_normal_b: false,
+        u_samples: 9,
+    }
+}
+
+#[test]
+fn m49_step5a_auto_trimmed_l_shell_and_shell_edge_fillet_certify() {
+    let mut reg = TransientBrepRegistry::new();
+    let (plane_a, plane_b) = l_planes();
+    let res = mk_fillet_spec(
+        &plane_a,
+        &plane_b,
+        SurfaceFilletMode::Circular,
+        1.5,
+        None,
+        FilletTrimType::Automatic,
+    )
+    .build_with_trim()
+    .expect("auto-trimmed L-shell fillet");
+    let (_, area_a) = certify_body_brep(
+        &mut reg,
+        res.trimmed_surface_a.as_ref().unwrap(),
+        1,
+        1,
+        "ta",
+    );
+    let (_, area_b) = certify_body_brep(
+        &mut reg,
+        res.trimmed_surface_b.as_ref().unwrap(),
+        1,
+        1,
+        "tb",
+    );
+    assert!((area_a - 45.0).abs() < 1e-2 && (area_b - 45.0).abs() < 1e-2);
+    let (_, shell_area) =
+        certify_body_brep(&mut reg, &res.stitched_shell, 3, 1, "l_shell_stitched");
+    assert!(shell_area < 120.0 && (shell_area - (90.0 + FRAC_PI_2 * 1.5 * 10.0)).abs() < 5e-2);
+
+    let wall_r =
+        primitive_plane([0.0, 6.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], 6.0, 10.0).expect("r");
+    let u_res = build_shell_edge_fillet(
+        &[plane_a, plane_b, wall_r],
+        0,
+        &ShellEdgeFilletSpec {
+            mode: SurfaceFilletMode::Circular,
+            radius: 1.0,
+            radius_law: None,
+            form_factor: 1.0,
+            continuity: ContinuityOrder::G1Tangent,
+            trim_type: FilletTrimType::Automatic,
+            flip_normal_a: false,
+            flip_normal_b: false,
+            u_samples: 5,
+        },
+    )
+    .expect("u-channel shell edge fillet");
+    assert!(certify_body_brep(&mut reg, &u_res.updated_shell, 4, 1, "u_channel_fillet").1 < 180.0);
+}
+
+#[test]
+fn m49_step5a_variable_radius_g1_tangent_and_corner_styles_certify() {
+    let mut reg = TransientBrepRegistry::new();
+    let tol = ClassAContinuityTolerances::default();
+    let (plane_a, plane_b) = l_planes();
+    let law = FilletRadiusLaw::Linear {
+        start: 0.5,
+        end: 1.5,
+    };
+    let var_res = mk_fillet_spec(
+        &plane_a,
+        &plane_b,
+        SurfaceFilletMode::G1Tangent,
+        1.0,
+        Some(law),
+        FilletTrimType::Automatic,
+    )
+    .build_with_trim()
+    .expect("variable G1Tangent fillet");
+    assert_eq!(var_res.fillet_patch.v_degree, 3);
+    assert!(
+        verify_fillet_contact(&var_res.fillet_patch, &plane_a, &plane_b, 10)
+            .unwrap()
+            .satisfies_g1(tol)
+    );
+    let (_, var_area) =
+        certify_body_brep(&mut reg, &var_res.stitched_shell, 3, 1, "var_g1_stitched");
+    assert!(
+        var_area < 120.0 && var_area > 100.0,
+        "unexpected area {var_area}"
+    );
+
+    let (ea, eb, ec) = tri_corner_planes();
+    let opt = |s, side, set_back| CornerOptionBoundary {
+        boundary: mk_bound(s, side),
+        set_back,
+    };
+    let bounds = vec![
+        opt(ea, SurfaceEdgeSide::VMax, 0.4),
+        opt(eb, SurfaceEdgeSide::UMin, 1.0),
+        opt(ec, SurfaceEdgeSide::UMin, 0.7),
+    ];
+    let cases = [
+        (
+            CornerBlendStyle::MitredSharp,
+            CornerFadeOut::Tangent,
+            "mitred_sharp",
+        ),
+        (
+            CornerBlendStyle::MitredBlended,
+            CornerFadeOut::Average,
+            "mitred_blended",
+        ),
+        (
+            CornerBlendStyle::Unequal,
+            CornerFadeOut::Tangent,
+            "unequal_setback",
+        ),
+    ];
+    for (style, fade_out, label) in cases {
+        let spec = CornerOptionSpec {
+            style,
+            fade_out,
+            boundaries: bounds.clone(),
+            corner_tolerance: 1e-3,
+        };
+        let patch = build_corner_blend_styled(&spec).expect(label);
+        let rep = verify_corner_blend_styled(&patch, &spec, 8).expect("verify");
+        assert!(tol.passes_g0(rep.max_boundary_gap_mm), "{label}: {rep:?}");
+        if style != CornerBlendStyle::MitredSharp {
+            assert!(rep.satisfies_g1(tol), "{label}: {rep:?}");
+        }
+        let (_, _, area) = certify_patch_brep(&mut reg, &patch, label);
+        assert!((area - 7.0).abs() < 0.2, "{label}: area {area}");
+    }
 }
