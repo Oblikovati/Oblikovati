@@ -3,6 +3,10 @@
 
 use crate::GuiConstructionPlaneMode;
 
+#[path = "surfacing_curve_options.rs"]
+mod curve_options;
+pub use curve_options::*;
+
 /// Shared footer buttons for Class-A surfacing option windows.
 pub const SURFACING_OPTION_BUTTONS: [&str; 3] = ["Reset", "Cancel", "Go"];
 
