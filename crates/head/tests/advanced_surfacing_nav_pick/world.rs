@@ -2,12 +2,13 @@
 //! Shared Cucumber World backed by real Oblikovati types for M49 Wave 10-A
 //! Navigation, Picking & Construction BDD scenarios (#4248, #4260, #4261).
 
-use super::options_data::ToolOptionModal;
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use cucumber::given;
 use oblikovati_api::types::{ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION};
 use oblikovati_automation::dispatch::DispatchWakeup;
-use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacePickFilter};
+use oblikovati_gui::{
+    GuiAdvancedSurfacingAction, GuiSurfacePickFilter, SurfacingOptionWindowSpec,
+};
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
 use oblikovati_model::named_view::NamedViewCamera;
 use oblikovati_model::surfacing::{
@@ -210,7 +211,7 @@ pub(super) struct NavPickWorld {
     pub subd_has_5_valence: bool,
     pub active_filter: GuiSurfacePickFilter,
     pub session_filter: SurfacePickFilter,
-    pub active_modal: Option<ToolOptionModal>,
+    pub active_modal: Option<&'static SurfacingOptionWindowSpec>,
     pub active_tool: Option<String>,
     pub prompt_line: String,
     pub control_panel_report: String,

@@ -77,17 +77,7 @@ fn then_locator_reports_degrees(world: &mut EvalExt1World, expected_deg: f64) {
 
 #[when("I open the Angular Deviation option window")]
 fn when_open_angular_dev_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Angular Deviation Control",
-        true,
-        &[
-            "Check Spacing By: Arc Length / # Per Span (default # Per Span)",
-            "Number Per Span: 20 (with slider)",
-            "Show Comb on; Chain Select off",
-            "Buttons: Reset, Unpick (greyed), Next",
-            "Prompt: Select two connected edge sets for angular deviation measurement.",
-        ],
-    );
+    world.open_gui_option_window("Angular Deviation");
 }
 
 #[then(regex = r"^the samples are flagged red against the ([0-9.]+) degree threshold$")]
@@ -188,14 +178,7 @@ fn then_locator_displays_distance_and_foot(world: &mut EvalExt1World, expected_m
 
 #[when("I open the Closest Point option window")]
 fn when_open_closest_point_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Closest Point Deviation Options",
-        true,
-        &[
-            "Length: True (default) or Projected",
-            "Buttons: Reset, Cancel, Go",
-        ],
-    );
+    world.open_gui_option_window("Closest Point Deviation");
 }
 
 #[given("the centre of a circle as source")]

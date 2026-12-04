@@ -15,7 +15,7 @@ mod steps_symmetry_fillet;
 use crate::files::MemoryDocumentFiles;
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{TransformOwner, new_part_owner, open_disposable_fixture, resolve_feature_path};
-use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_gui::{GuiAdvancedSurfacingAction, SurfacingOptionWindowSpec};
 use oblikovati_head::HeadWork;
 use oblikovati_model::feature::non_parametric_base::{BrepBodyModel, BsplineCurveModel};
 use oblikovati_model::surfacing::ContinuityOrder;
@@ -25,7 +25,7 @@ use oblikovati_model::surfacing::locators::LocatorRegistry;
 use oblikovati_model::surfacing::pivot::ObjectPivot;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use oblikovati_model::surfacing::symmetry::SymmetryPlane;
-use options::{DirectStartToolState, ToolOptionPanelSpec};
+use options::DirectStartToolState;
 use steps_arrays::ArrayInstance;
 
 #[derive(cucumber::World)]
@@ -37,7 +37,7 @@ struct TransformSymDeformWorld {
     pub bodies: Vec<BrepBodyModel>,
 
     // Option windows & direct-start tools
-    pub active_panel: Option<ToolOptionPanelSpec>,
+    pub active_panel: Option<&'static SurfacingOptionWindowSpec>,
     pub direct_tool: Option<DirectStartToolState>,
     pub open_floating_toolboxes: Vec<String>,
 

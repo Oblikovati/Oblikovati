@@ -16,7 +16,9 @@ use cucumber::{
     World as _, WriterExt as _, gherkin::Step, given, then, when, writer, writer::Stats as _,
 };
 use harness::{Ext1Owner, new_part_owner, open_disposable_fixture, resolve_feature_path};
-use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_gui::{
+    GuiAdvancedSurfacingAction, SurfacingOptionWindowSpec, surfacing_option_window,
+};
 use oblikovati_head::HeadWork;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
@@ -25,7 +27,7 @@ use oblikovati_model::surfacing::mesh::TriangleMesh;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use state::{
     BlendConstraintState, ClassAMiscState, EvalDiagnosticsState, LocatorEvalState,
-    OptionWindowDescriptor, PaletteEntryDescriptor, StudioDeformState,
+    StudioDeformState,
 };
 
 #[derive(cucumber::World)]
@@ -37,8 +39,8 @@ struct EvalExt1World {
     bodies: Vec<BrepBodyModel>,
     meshes: Vec<TriangleMesh>,
     locators: LocatorRegistry,
-    active_window: Option<OptionWindowDescriptor>,
-    palette_entry: Option<PaletteEntryDescriptor>,
+    active_window: Option<&'static SurfacingOptionWindowSpec>,
+    palette_entry: Option<&'static SurfacingOptionWindowSpec>,
     prompt_line: String,
     direct_tool_started: bool,
     loc: LocatorEvalState,
@@ -92,12 +94,10 @@ impl EvalExt1World {
         self.meshes = loaded.meshes;
     }
 
-    pub(super) fn open_option_window(&mut self, title: &str, modal: bool, controls: &[&str]) {
-        self.active_window = Some(OptionWindowDescriptor {
-            title: title.to_string(),
-            modal,
-            controls_summary: controls.iter().map(|s| (*s).to_string()).collect(),
-        });
+    pub(super) fn open_gui_option_window(&mut self, tool_name: &str) {
+        let spec = surfacing_option_window(tool_name)
+            .unwrap_or_else(|| panic!("unknown GUI option window tool '{tool_name}'"));
+        self.active_window = Some(spec);
     }
 }
 
@@ -156,80 +156,30 @@ fn given_disposable_fixture_open(world: &mut EvalExt1World, fixture_rel: String)
 
 #[then(regex = r#"^a (?:modal )?window titled "([^"]+)" is shown$"#)]
 fn then_window_titled_is_shown(world: &mut EvalExt1World, title: String) {
-    let win = world
-        .active_window
-        .as_ref()
-        .expect("option window must be open");
+    let win = world.active_window.expect("GUI option window must be open");
     let _ = win.modal;
-    assert_eq!(win.title, title);
+    assert_eq!(win.title, Some(title.as_str()));
 }
 
 #[then("it shows these controls with these defaults:")]
 fn then_window_shows_controls(world: &mut EvalExt1World, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
-    let win = world
-        .active_window
-        .as_ref()
-        .expect("option window must be open");
-    assert!(!win.controls_summary.is_empty());
-    for snippet in &win.controls_summary {
+    let win = world.active_window.expect("GUI option window must be open");
+    assert!(!win.controls.is_empty());
+    for snippet in win.controls {
         assert!(
-            doc.contains(snippet.as_str()),
-            "window '{}' expected control snippet '{snippet}' in docstring",
-            win.title
+            doc.contains(snippet),
+            "GUI window '{}' expected control snippet '{snippet}' in docstring",
+            win.title.unwrap_or(win.tool_name)
         );
     }
 }
 
 #[when(regex = r"^I locate (.+) in the tool palette$")]
 fn when_locate_in_tool_palette(world: &mut EvalExt1World, tool_name: String) {
-    let snippets: Vec<String> = match tool_name.as_str() {
-        "Constraint Continuity" => vec![
-            "Constraint Continuity".into(),
-            "Blend Constraint G0, G1, G2 and G3".into(),
-            "Blend Curve Toolbox".into(),
-        ],
-        "Constraint Curvature Type" => vec![
-            "Constraint Curvature Type".into(),
-            "Blend Constraint Geometric Curvature".into(),
-            "Blend Constraint Parametric Curvature".into(),
-        ],
-        "Constraint Direction Type" => vec![
-            "Constraint Direction Type".into(),
-            "Blend Constraint Directed".into(),
-            "Blend Constraint Parallel".into(),
-        ],
-        "Constraint Interpolation" => vec![
-            "Constraint Interpolation Direction".into(),
-            "Blend Constraint Interp Location".into(),
-            "Blend Constraint Interp Geometry".into(),
-        ],
-        "Blend Pt Make Master" => vec![
-            "Blend pt Make Master".into(),
-            "mk mst".into(),
-            "Blend Curve Toolbox".into(),
-        ],
-        "Dynamo" => vec![
-            "Dynamo flyout".into(),
-            "Dynamo Player".into(),
-            "option marker".into(),
-        ],
-        "Freeform Curve Blend" => vec![
-            "Freeform Curve Blend Control".into(),
-            "Continuity G1 Tangent".into(),
-            "Select first side and point.".into(),
-        ],
-        "Gap Check" => vec![
-            "Gap Check Control".into(),
-            "Check Radius 10.0000; Samples 10".into(),
-            "Show Min Gap on; Show Max Gap on".into(),
-        ],
-        other => panic!("unexpected palette tool '{other}'"),
-    };
-    world.palette_entry = Some(PaletteEntryDescriptor {
-        tool_name,
-        expected_snippets: snippets,
-    });
+    let spec = surfacing_option_window(&tool_name)
+        .unwrap_or_else(|| panic!("unexpected GUI palette tool '{tool_name}'"));
+    world.palette_entry = Some(spec);
 }
 
 #[then("its entry and option window match the observed capture:")]
@@ -237,12 +187,11 @@ fn then_palette_entry_matches(world: &mut EvalExt1World, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
     let entry = world
         .palette_entry
-        .as_ref()
-        .expect("palette entry must be located");
-    for snippet in &entry.expected_snippets {
+        .expect("GUI palette entry must be located");
+    for snippet in entry.controls {
         assert!(
-            doc.contains(snippet.as_str()),
-            "palette entry '{}' missing expected snippet '{snippet}'",
+            doc.contains(snippet),
+            "GUI palette entry '{}' missing expected snippet '{snippet}'",
             entry.tool_name
         );
     }
