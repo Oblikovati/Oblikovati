@@ -21,4 +21,18 @@ impl DocumentSnapshot {
             ids,
         )
     }
+
+    /// Replace an existing first-class `Surfacing` feature definition in part history.
+    pub fn edit_surfacing_feature(
+        &mut self,
+        id: FeatureId,
+        definition: SurfacingFeatureDefinition,
+    ) -> Result<(), HistoryError> {
+        let reads = definition.reads();
+        self.replace_part_feature(
+            id,
+            PartFeatureDefinition::Surfacing(Box::new(definition)),
+            reads,
+        )
+    }
 }

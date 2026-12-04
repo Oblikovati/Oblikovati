@@ -39,6 +39,7 @@ pub fn revolve_nurbs_surface(
     })?;
     let angle = angle_rad.min(TAU);
     let prof = profile.normalized_domain();
+    validate_profile_does_not_cross_axis(&prof, axis_origin, axis)?;
     let nv = prof.control_points.len();
 
     let narcs: usize = if angle <= FRAC_PI_2 + 1e-9 {
@@ -114,4 +115,39 @@ pub fn revolve_nurbs_surface(
     }
 
     NurbsSurfacePatch::new(2, prof.degree, u_knots, prof.knots, cv_grid, Some(weights))
+}
+
+/// Reject profile curves that cross the revolution axis (opposite radial half-planes),
+/// while allowing poles that lie directly on the axis (e.g. sphere/cone endpoints).
+fn validate_profile_does_not_cross_axis(
+    prof: &NurbsCurve3D,
+    axis_origin: [f64; 3],
+    axis: [f64; 3],
+) -> Result<(), PrimarySurfaceError> {
+    let mut ref_radial: Option<[f64; 3]> = None;
+    for i in 0..=16 {
+        let t = (i as f64) / 16.0;
+        let p = prof.eval(t);
+        let rel = vec_sub(p, axis_origin);
+        let radial = vec_sub(rel, vec_scale(axis, vec_dot(rel, axis)));
+        let r = vec_norm(radial);
+        if r < 1e-9 {
+            continue;
+        }
+        let r_hat = vec_scale(radial, 1.0 / r);
+        match ref_radial {
+            None => ref_radial = Some(r_hat),
+            Some(ref0) => {
+                // Opposite radial direction in the same meridian plane indicates an axis crossing.
+                let cos_a = vec_dot(ref0, r_hat);
+                let sin_a = vec_norm(vec_cross(ref0, r_hat));
+                if cos_a < -0.5 && sin_a < 1e-3 {
+                    return Err(PrimarySurfaceError::DegenerateGeometry(
+                        "profile curve crosses the revolve axis".into(),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
 }

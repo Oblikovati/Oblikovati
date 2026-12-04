@@ -96,10 +96,84 @@ pub fn rail_surface_multi(
 
     let compat_gens = make_curves_compatible(generations)?;
     let r1 = rail_1.normalized_domain();
+    validate_generations_on_rail(&compat_gens, &r1)?;
     match rail_2 {
         None => monorail_sweep_multi(&compat_gens, &r1, options),
         Some(r2) => birail_sweep_multi(&compat_gens, &r1, &r2.normalized_domain(), options),
     }
+}
+
+/// Closest parameter `v in [0, 1]` and Euclidean distance from `pt` to `rail`.
+fn closest_param_on_rail(rail: &NurbsCurve3D, pt: [f64; 3]) -> (f64, f64) {
+    let samples = 64usize;
+    let mut best_v = 0.0;
+    let mut best_d = f64::INFINITY;
+    for i in 0..=samples {
+        let v = (i as f64) / (samples as f64);
+        let d = vec_norm(vec_sub(rail.eval(v), pt));
+        if d < best_d {
+            best_d = d;
+            best_v = v;
+        }
+    }
+    // Golden-section local refinement around `best_v`.
+    let step = 1.0 / (samples as f64);
+    let mut lo = (best_v - step).max(0.0);
+    let mut hi = (best_v + step).min(1.0);
+    for _ in 0..16 {
+        let m1 = lo + (hi - lo) / 3.0;
+        let m2 = hi - (hi - lo) / 3.0;
+        let d1 = vec_norm(vec_sub(rail.eval(m1), pt));
+        let d2 = vec_norm(vec_sub(rail.eval(m2), pt));
+        if d1 < d2 {
+            hi = m2;
+            if d1 < best_d {
+                best_d = d1;
+                best_v = m1;
+            }
+        } else {
+            lo = m1;
+            if d2 < best_d {
+                best_d = d2;
+                best_v = m2;
+            }
+        }
+    }
+    (best_v, best_d)
+}
+
+/// Validate that every generation curve touches `rail_1` and that multiple generation curves
+/// are ordered monotonically along `rail_1`.
+fn validate_generations_on_rail(
+    generations: &[NurbsCurve3D],
+    rail: &NurbsCurve3D,
+) -> Result<(), PrimarySurfaceError> {
+    const CONTACT_TOL: f64 = 1e-2;
+    let mut rail_params = Vec::with_capacity(generations.len());
+    for (idx, gen_curve) in generations.iter().enumerate() {
+        let (v0, d0) = closest_param_on_rail(rail, gen_curve.eval(0.0));
+        let (v1, d1) = closest_param_on_rail(rail, gen_curve.eval(1.0));
+        let (v_touch, min_d) = if d0 <= d1 { (v0, d0) } else { (v1, d1) };
+        if min_d > CONTACT_TOL {
+            return Err(PrimarySurfaceError::InvalidInput(format!(
+                "generation curve G{} and rail must intersect (minimum gap {min_d:.4} > {CONTACT_TOL})",
+                idx + 1
+            )));
+        }
+        rail_params.push(v_touch);
+    }
+    for i in 1..rail_params.len() {
+        if rail_params[i] + 1e-4 < rail_params[i - 1] {
+            return Err(PrimarySurfaceError::InvalidInput(format!(
+                "generation curves are out of order along rail: G{} (v={:.3}) precedes G{} (v={:.3})",
+                i + 1,
+                rail_params[i],
+                i,
+                rail_params[i - 1]
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn station_params_for_rails(

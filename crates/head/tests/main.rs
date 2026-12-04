@@ -18,6 +18,8 @@ mod addin_startup;
 mod advanced_surfacing;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_primary;
 mod arguments;
 #[cfg(target_os = "linux")]
 mod history_browser;
