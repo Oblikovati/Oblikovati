@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Interactive Class-A surfacing tool session state, parameter validation, and
+//! Studio enum conversions for `DesktopOwner` (M49 Step 8A; #4251-#4254, #4257, #4261).
+
+#[path = "owner_surfacing_builders.rs"]
+mod builders;
+
+use oblikovati_gui::{GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind};
+use oblikovati_model::{
+    feature::surfacing_feature::SurfacingFeatureDefinition, history::DocumentSnapshot,
+    surfacing::diagnostics::DiagnosticShaderMode,
+};
+use std::collections::BTreeMap;
+
+/// Active interactive Class-A surfacing tool session with editable parameters.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SurfacingToolSession {
+    pub tool: GuiSurfacingToolKind,
+    pub params: BTreeMap<String, f64>,
+}
+
+impl SurfacingToolSession {
+    /// Start a new interactive session populated with sensible Class-A defaults.
+    pub fn new(tool: GuiSurfacingToolKind) -> Self {
+        let mut params = BTreeMap::new();
+        match tool {
+            GuiSurfacingToolKind::Skin => {
+                params.insert("width".into(), 4.0);
+                params.insert("length".into(), 4.0);
+                params.insert("crown".into(), 0.0);
+                params.insert("sections".into(), 2.0);
+            }
+            GuiSurfacingToolKind::Rail => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 2.0);
+                params.insert("crown".into(), 0.0);
+            }
+            GuiSurfacingToolKind::Square => {
+                params.insert("width".into(), 4.0);
+                params.insert("length".into(), 4.0);
+                params.insert("crown".into(), 0.0);
+            }
+            GuiSurfacingToolKind::SurfaceRevolve => {
+                params.insert("radius".into(), 2.0);
+                params.insert("height".into(), 3.0);
+                params.insert("angle_deg".into(), 180.0);
+            }
+            GuiSurfacingToolKind::SurfacePrimitive => {
+                params.insert("primitive_kind".into(), 0.0);
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("radius".into(), 2.0);
+                params.insert("top_radius".into(), 1.0);
+                params.insert("major_radius".into(), 4.0);
+                params.insert("minor_radius".into(), 1.0);
+            }
+            GuiSurfacingToolKind::SurfaceFillet => {
+                params.insert("radius".into(), 1.0);
+                params.insert("form_factor".into(), 1.0);
+                params.insert("u_samples".into(), 9.0);
+            }
+            GuiSurfacingToolKind::TrimSurface => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("u_min".into(), 0.2);
+                params.insert("u_max".into(), 0.8);
+                params.insert("v_min".into(), 0.2);
+                params.insert("v_max".into(), 0.8);
+            }
+            GuiSurfacingToolKind::UntrimSurface => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("face_index".into(), 0.0);
+            }
+            GuiSurfacingToolKind::ExtendSurface => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("distance".into(), 2.0);
+                params.insert("mode".into(), 0.0);
+            }
+            GuiSurfacingToolKind::AlignSurface => {
+                params.insert("gap".into(), 0.2);
+                params.insert("continuity".into(), 2.0);
+            }
+            GuiSurfacingToolKind::RebuildSurface => {
+                params.insert("width".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("u_degree".into(), 3.0);
+                params.insert("v_degree".into(), 3.0);
+                params.insert("u_spans".into(), 2.0);
+                params.insert("v_spans".into(), 2.0);
+            }
+            GuiSurfacingToolKind::FairSurface => {
+                params.insert("smoothing_factor".into(), 0.5);
+                params.insert("iterations".into(), 6.0);
+                params.insert("lock_boundary".into(), 1.0);
+            }
+            GuiSurfacingToolKind::SubdSurface => {
+                params.insert("width".into(), 4.0);
+                params.insert("depth".into(), 4.0);
+                params.insert("height".into(), 4.0);
+                params.insert("subdiv_levels".into(), 2.0);
+                params.insert("crease_sharpness".into(), 0.0);
+            }
+        }
+        Self { tool, params }
+    }
+
+    /// Update a parameter on this active tool session.
+    pub fn set_param(&mut self, key: &str, value: f64) -> Result<(), String> {
+        if !value.is_finite() {
+            return Err(format!(
+                "set surfacing tool param '{key}': value must be finite"
+            ));
+        }
+        if !self.params.contains_key(key) {
+            return Err(format!(
+                "set surfacing tool param: unknown parameter '{key}' for {:?}",
+                self.tool
+            ));
+        }
+        self.params.insert(key.to_string(), value);
+        Ok(())
+    }
+
+    /// Build and validate the `SurfacingFeatureDefinition` for this session.
+    pub fn build_definition(&self, origin: [f64; 3]) -> Result<SurfacingFeatureDefinition, String> {
+        let operation = self.build_operation(origin)?;
+        SurfacingFeatureDefinition::new(operation)
+    }
+
+    pub(super) fn param(&self, key: &str) -> Result<f64, String> {
+        self.params
+            .get(key)
+            .copied()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| {
+                format!(
+                    "surfacing tool {:?}: missing finite param '{key}'",
+                    self.tool
+                )
+            })
+    }
+
+    pub(super) fn positive(&self, key: &str) -> Result<f64, String> {
+        let v = self.param(key)?;
+        if v <= 0.0 {
+            return Err(format!(
+                "surfacing tool {:?}: parameter '{key}' must be > 0 (got {v})",
+                self.tool
+            ));
+        }
+        Ok(v)
+    }
+
+    pub(super) fn usize_param(&self, key: &str, min: usize, max: usize) -> Result<usize, String> {
+        let raw = self.param(key)?;
+        let rounded = raw.round();
+        if (raw - rounded).abs() > 1e-6 || rounded < min as f64 || rounded > max as f64 {
+            return Err(format!(
+                "surfacing tool {:?}: parameter '{key}' must be an integer in {min}..={max} (got {raw})",
+                self.tool
+            ));
+        }
+        Ok(rounded as usize)
+    }
+}
+
+/// Allocate the next unique browser name (`Skin1`, `SurfaceFillet1`, `SubdSurface1`, etc.).
+pub(super) fn next_surfacing_feature_name(snapshot: &DocumentSnapshot, prefix: &str) -> String {
+    for idx in 1usize.. {
+        let candidate = format!("{prefix}{idx}");
+        let taken = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .any(|feature| feature.name() == candidate);
+        if !taken {
+            return candidate;
+        }
+    }
+    format!("{prefix}1")
+}
+
+pub(super) fn gui_to_model_shader_mode(mode: GuiDiagnosticShaderMode) -> DiagnosticShaderMode {
+    match mode {
+        GuiDiagnosticShaderMode::Zebra => DiagnosticShaderMode::Zebra,
+        GuiDiagnosticShaderMode::HighlightLines => DiagnosticShaderMode::HighlightLines,
+        GuiDiagnosticShaderMode::LightTunnel => DiagnosticShaderMode::LightTunnel,
+        GuiDiagnosticShaderMode::Isophote => DiagnosticShaderMode::Isophote,
+        GuiDiagnosticShaderMode::GaussianCurvature => DiagnosticShaderMode::GaussianCurvature,
+        GuiDiagnosticShaderMode::MeanCurvature => DiagnosticShaderMode::MeanCurvature,
+        GuiDiagnosticShaderMode::MinCurvature => DiagnosticShaderMode::MinCurvature,
+        GuiDiagnosticShaderMode::MaxCurvature => DiagnosticShaderMode::MaxCurvature,
+        GuiDiagnosticShaderMode::DraftAngle => DiagnosticShaderMode::DraftAngle,
+        GuiDiagnosticShaderMode::Orientation => DiagnosticShaderMode::Orientation,
+        GuiDiagnosticShaderMode::ClayAo => DiagnosticShaderMode::ClayAo,
+    }
+}
+
+pub(super) fn model_to_gui_shader_mode(mode: DiagnosticShaderMode) -> GuiDiagnosticShaderMode {
+    match mode {
+        DiagnosticShaderMode::Zebra => GuiDiagnosticShaderMode::Zebra,
+        DiagnosticShaderMode::HighlightLines => GuiDiagnosticShaderMode::HighlightLines,
+        DiagnosticShaderMode::LightTunnel => GuiDiagnosticShaderMode::LightTunnel,
+        DiagnosticShaderMode::Isophote => GuiDiagnosticShaderMode::Isophote,
+        DiagnosticShaderMode::GaussianCurvature => GuiDiagnosticShaderMode::GaussianCurvature,
+        DiagnosticShaderMode::MeanCurvature => GuiDiagnosticShaderMode::MeanCurvature,
+        DiagnosticShaderMode::MinCurvature => GuiDiagnosticShaderMode::MinCurvature,
+        DiagnosticShaderMode::MaxCurvature => GuiDiagnosticShaderMode::MaxCurvature,
+        DiagnosticShaderMode::DraftAngle => GuiDiagnosticShaderMode::DraftAngle,
+        DiagnosticShaderMode::Orientation => GuiDiagnosticShaderMode::Orientation,
+        DiagnosticShaderMode::ClayAo => GuiDiagnosticShaderMode::ClayAo,
+    }
+}
+
+pub(super) fn session_surface_pick_filter(
+    mode: GuiSurfacePickFilter,
+) -> oblikovati_session::selection::SurfacePickFilter {
+    use GuiSurfacePickFilter as Gui;
+    use oblikovati_session::selection::SurfacePickFilter as Session;
+    match mode {
+        Gui::All => Session::All,
+        Gui::Curve => Session::Curve,
+        Gui::Surface => Session::Surface,
+        Gui::Cv => Session::Cv,
+        Gui::Hull => Session::Hull,
+        Gui::TrimEdge => Session::TrimEdge,
+        Gui::Construction => Session::Construction,
+    }
+}
+
+pub(super) fn gui_surface_pick_filter(
+    filter: &oblikovati_session::selection::SurfacePickFilter,
+) -> GuiSurfacePickFilter {
+    use GuiSurfacePickFilter as Gui;
+    use oblikovati_session::selection::SurfacePickFilter as Session;
+    match filter {
+        Session::All | Session::Custom(_) => Gui::All,
+        Session::Curve => Gui::Curve,
+        Session::Surface => Gui::Surface,
+        Session::Cv => Gui::Cv,
+        Session::Hull => Gui::Hull,
+        Session::TrimEdge => Gui::TrimEdge,
+        Session::Construction => Gui::Construction,
+    }
+}

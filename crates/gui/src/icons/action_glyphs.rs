@@ -344,6 +344,16 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::CreateSquare
             | crate::GuiAdvancedSurfacingAction::CreateSurfaceRevolve
             | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitive
+            | crate::GuiAdvancedSurfacingAction::CreateSurfaceFillet
+            | crate::GuiAdvancedSurfacingAction::CreateTrimSurface
+            | crate::GuiAdvancedSurfacingAction::CreateUntrimSurface
+            | crate::GuiAdvancedSurfacingAction::CreateExtendSurface
+            | crate::GuiAdvancedSurfacingAction::CreateAlignSurface
+            | crate::GuiAdvancedSurfacingAction::CreateRebuildSurface
+            | crate::GuiAdvancedSurfacingAction::CreateFairSurface
+            | crate::GuiAdvancedSurfacingAction::CreateSubdSurface
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingToolParam { .. }
+            | crate::GuiAdvancedSurfacingAction::AcceptSurfacingTool
             | crate::GuiAdvancedSurfacingAction::CancelSurfacingTool
             | crate::GuiAdvancedSurfacingAction::CenterPivot => IconGlyph::RuledSurface,
             crate::GuiAdvancedSurfacingAction::ToggleSymmetry

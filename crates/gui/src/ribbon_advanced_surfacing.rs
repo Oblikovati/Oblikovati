@@ -5,7 +5,7 @@ use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::ribbon_panels::RibbonPanel;
 use crate::{
     GuiAdvancedSurfacingAction, GuiCommandState, GuiConstructionPlaneMode, GuiShellAction,
-    GuiSurfacePickFilter, GuiSymmetryPlanePreset,
+    GuiSurfacePickFilter, GuiSurfacingToolKind, GuiSymmetryPlanePreset,
 };
 use imgui::Ui;
 
@@ -119,39 +119,134 @@ pub(crate) fn draw_panel_content(
 ) {
     match panel {
         SurfacingRibbonPanel::Select => draw_select_panel(ui, origin, state, icons, actions),
-        SurfacingRibbonPanel::Surface => draw_surface_panel(ui, origin, state, icons, actions),
+        SurfacingRibbonPanel::Surface => {
+            draw_tool_panel(ui, origin, &surface_panel_entries(), state, icons, actions)
+        }
+        SurfacingRibbonPanel::BlendFillet => draw_tool_panel(
+            ui,
+            origin,
+            &blend_fillet_panel_entries(),
+            state,
+            icons,
+            actions,
+        ),
+        SurfacingRibbonPanel::SurfaceEdit => draw_tool_panel(
+            ui,
+            origin,
+            &surface_edit_panel_entries(),
+            state,
+            icons,
+            actions,
+        ),
         SurfacingRibbonPanel::Shell => draw_shell_panel(ui, origin, state, icons, actions),
         SurfacingRibbonPanel::Construction => {
             draw_construction_panel(ui, origin, state, icons, actions)
         }
         SurfacingRibbonPanel::Transform => draw_transform_panel(ui, origin, state, icons, actions),
         SurfacingRibbonPanel::Symmetry => draw_symmetry_panel(ui, origin, state, icons, actions),
+        SurfacingRibbonPanel::Subdivision => draw_tool_panel(
+            ui,
+            origin,
+            &subdivision_panel_entries(),
+            state,
+            icons,
+            actions,
+        ),
         SurfacingRibbonPanel::Evaluate => draw_evaluate_panel(ui, origin, state, icons, actions),
         other => draw_placeholder_panel(ui, origin, icons, other.label()),
     }
 }
 
-fn surface_panel_entries() -> [(&'static str, GuiShellAction); 5] {
+fn surface_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 5] {
     [
         (
             "Skin",
+            GuiSurfacingToolKind::Skin,
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSkin),
         ),
         (
             "Rail",
+            GuiSurfacingToolKind::Rail,
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateRail),
         ),
         (
             "Square",
+            GuiSurfacingToolKind::Square,
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSquare),
         ),
         (
             "Revolve",
+            GuiSurfacingToolKind::SurfaceRevolve,
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfaceRevolve),
         ),
         (
             "Primitives",
+            GuiSurfacingToolKind::SurfacePrimitive,
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfacePrimitive),
+        ),
+    ]
+}
+
+fn blend_fillet_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 1] {
+    [(
+        "Round / Fillet",
+        GuiSurfacingToolKind::SurfaceFillet,
+        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfaceFillet),
+    )]
+}
+
+fn surface_edit_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 6] {
+    [
+        (
+            "Trim",
+            GuiSurfacingToolKind::TrimSurface,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateTrimSurface),
+        ),
+        (
+            "Untrim",
+            GuiSurfacingToolKind::UntrimSurface,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateUntrimSurface),
+        ),
+        (
+            "Extend",
+            GuiSurfacingToolKind::ExtendSurface,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateExtendSurface),
+        ),
+        (
+            "Align",
+            GuiSurfacingToolKind::AlignSurface,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateAlignSurface),
+        ),
+        (
+            "Rebuild",
+            GuiSurfacingToolKind::RebuildSurface,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateRebuildSurface),
+        ),
+        (
+            "Fair",
+            GuiSurfacingToolKind::FairSurface,
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateFairSurface),
+        ),
+    ]
+}
+
+fn subdivision_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 1] {
+    [(
+        "SubD",
+        GuiSurfacingToolKind::SubdSurface,
+        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSubdSurface),
+    )]
+}
+
+fn active_tool_session_entries() -> [(&'static str, GuiShellAction); 2] {
+    [
+        (
+            "Accept",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::AcceptSurfacingTool),
+        ),
+        (
+            "Cancel",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CancelSurfacingTool),
         ),
     ]
 }
@@ -232,17 +327,36 @@ fn evaluate_panel_entries() -> [(&'static str, GuiShellAction); 2] {
     ]
 }
 
-fn draw_surface_panel(
+fn draw_tool_panel(
     ui: &Ui,
     origin: [f32; 2],
+    entries: &[(&'static str, GuiSurfacingToolKind, GuiShellAction)],
     state: &GuiCommandState,
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    for (index, (label, action)) in surface_panel_entries().into_iter().enumerate() {
+    let active_tool = state.advanced_surfacing.active_surfacing_tool;
+    let mut panel_has_active_tool = false;
+    for (index, (label, kind, action)) in entries.iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        icons.command_button(ui, label, action, state, size, actions);
+        let active = active_tool == Some(*kind);
+        panel_has_active_tool |= active;
+        let lit = active.then(|| {
+            ui.push_style_color(
+                imgui::StyleColor::Button,
+                ui.style_color(imgui::StyleColor::ButtonActive),
+            )
+        });
+        icons.command_button(ui, label, action.clone(), state, size, actions);
+        drop(lit);
+    }
+    if panel_has_active_tool {
+        for (offset, (label, action)) in active_tool_session_entries().into_iter().enumerate() {
+            let (position, size) = icons.appearance.cell(entries.len() + offset);
+            icons.cursor(ui, origin, position);
+            icons.command_button(ui, label, action, state, size, actions);
+        }
     }
 }
 
@@ -372,80 +486,5 @@ fn draw_placeholder_panel(ui: &Ui, origin: [f32; 2], icons: &GuiRibbonIcons, lab
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn surfacing_ribbon_panels_have_unique_key_tips_and_spec_order() {
-        let labels: Vec<&str> = SurfacingRibbonPanel::ALL
-            .iter()
-            .map(|panel| panel.label())
-            .collect();
-        assert_eq!(
-            labels,
-            [
-                "Select",
-                "Curve",
-                "Curve Edit",
-                "Surface",
-                "Blend & Fillet",
-                "Surface Edit",
-                "Shell",
-                "Transform",
-                "Deform",
-                "Symmetry",
-                "Subdivision",
-                "Mesh",
-                "Construction",
-                "Evaluate",
-            ]
-        );
-        let tips: std::collections::BTreeSet<&str> = SurfacingRibbonPanel::ALL
-            .iter()
-            .map(|panel| panel.key_tip())
-            .collect();
-        assert_eq!(tips.len(), 14);
-    }
-
-    #[test]
-    fn surface_shell_symmetry_construction_and_evaluate_panels_wire_live_commands() {
-        let state = GuiCommandState {
-            document: Some(1),
-            document_type: Some(oblikovati_api::types::DOCUMENT_PART),
-            ..Default::default()
-        };
-        let surface = surface_panel_entries();
-        let labels: Vec<&str> = surface.iter().map(|(label, _)| *label).collect();
-        assert_eq!(labels, ["Skin", "Rail", "Square", "Revolve", "Primitives"]);
-        for (_, action) in &surface {
-            assert!(action.enabled(&state));
-        }
-
-        let shell = shell_panel_entries();
-        assert_eq!(shell.len(), 1);
-        assert_eq!(shell[0].0, "Stitch");
-
-        let construction = construction_panel_entries();
-        assert_eq!(construction.len(), 7);
-        for (_, action) in &construction {
-            assert!(action.enabled(&state));
-        }
-
-        let symmetry = symmetry_panel_entries();
-        let sym_labels: Vec<&str> = symmetry.iter().map(|(label, _)| *label).collect();
-        assert_eq!(
-            sym_labels,
-            [
-                "Symmetric Modeling",
-                "Symmetry Plane",
-                "Align to C-Plane",
-                "Suspend",
-                "Create Symmetric",
-            ]
-        );
-
-        let evaluate = evaluate_panel_entries();
-        let eval_labels: Vec<&str> = evaluate.iter().map(|(label, _)| *label).collect();
-        assert_eq!(eval_labels, ["CVs", "Hulls"]);
-    }
-}
+#[path = "ribbon_advanced_surfacing_tests.rs"]
+mod tests;

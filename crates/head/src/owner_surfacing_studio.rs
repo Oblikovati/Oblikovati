@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live Advanced Surfacing & Studio shell state and command wiring on `DesktopOwner` (M49, #4248/#4255/#4260/#4261).
 
+#[path = "owner_surfacing_tools.rs"]
+mod tools;
+
 use oblikovati_gui::{
     GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState, GuiConstructionPlaneMode,
-    GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind, GuiSymmetryPlanePreset,
+    GuiSurfacingToolKind, GuiSymmetryPlanePreset,
 };
 use oblikovati_model::feature::AuthoredFeature;
 use oblikovati_model::surfacing::{
     ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState, SymmetryPlane,
-    diagnostics::DiagnosticShaderMode,
     studio::{DEFAULT_LAYER_NAME, StudioShellState},
+};
+use tools::{
+    SurfacingToolSession, gui_surface_pick_filter, gui_to_model_shader_mode,
+    model_to_gui_shader_mode, next_surfacing_feature_name, session_surface_pick_filter,
 };
 
 /// Live Studio & Advanced Surfacing state owned by `DesktopOwner`.
@@ -19,7 +25,7 @@ pub(super) struct DesktopSurfacingStudioState {
     pub symmetry: SymmetryLayerState,
     pub symmetric_geometry_count: usize,
     pub pivot: ObjectPivot,
-    pub active_tool: Option<GuiSurfacingToolKind>,
+    pub active_session: Option<SurfacingToolSession>,
 }
 
 impl Default for DesktopSurfacingStudioState {
@@ -29,7 +35,7 @@ impl Default for DesktopSurfacingStudioState {
             symmetry: SymmetryLayerState::new(DEFAULT_LAYER_NAME, SymmetryPlane::world_xz()),
             symmetric_geometry_count: 0,
             pivot: ObjectPivot::default(),
-            active_tool: None,
+            active_session: None,
         }
     }
 }
@@ -63,9 +69,12 @@ impl_desktop_owner! {
         &self.surfacing_studio.studio_shell
     }
 
-    /// Inspect the active staged Class-A surfacing tool, if any (#4251).
+    /// Inspect the active interactive Class-A surfacing tool, if any (#4251).
     pub fn active_surfacing_tool(&self) -> Option<GuiSurfacingToolKind> {
-        self.surfacing_studio.active_tool
+        self.surfacing_studio
+            .active_session
+            .as_ref()
+            .map(|session| session.tool)
     }
 
     pub(super) fn gui_advanced_surfacing_state(&self) -> GuiAdvancedSurfacingState {
@@ -86,7 +95,12 @@ impl_desktop_owner! {
             show_hulls: studio.studio_shell.show_hulls,
             layer_count: studio.studio_shell.layers.len(),
             active_pivot_origin: studio.pivot.origin,
-            active_surfacing_tool: studio.active_tool,
+            active_surfacing_tool: studio.active_session.as_ref().map(|s| s.tool),
+            active_tool_params: studio
+                .active_session
+                .as_ref()
+                .map(|s| s.params.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -134,8 +148,18 @@ impl_desktop_owner! {
             CreateSurfacePrimitive => {
                 self.stage_surfacing_tool(GuiSurfacingToolKind::SurfacePrimitive)
             }
+            CreateSurfaceFillet => self.stage_surfacing_tool(GuiSurfacingToolKind::SurfaceFillet),
+            CreateTrimSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::TrimSurface),
+            CreateUntrimSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::UntrimSurface),
+            CreateExtendSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::ExtendSurface),
+            CreateAlignSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::AlignSurface),
+            CreateRebuildSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::RebuildSurface),
+            CreateFairSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::FairSurface),
+            CreateSubdSurface => self.stage_surfacing_tool(GuiSurfacingToolKind::SubdSurface),
+            SetSurfacingToolParam { key, value } => self.set_surfacing_tool_param(&key, value),
+            AcceptSurfacingTool => self.accept_surfacing_tool(),
             CancelSurfacingTool => {
-                if self.surfacing_studio.active_tool.take().is_some() {
+                if self.surfacing_studio.active_session.take().is_some() {
                     Ok(true)
                 } else {
                     Ok(false)
@@ -276,10 +300,63 @@ impl_desktop_owner! {
     }
 
     fn stage_surfacing_tool(&mut self, tool: GuiSurfacingToolKind) -> Result<bool, String> {
-        if self.surfacing_studio.active_tool == Some(tool) {
+        if self
+            .surfacing_studio
+            .active_session
+            .as_ref()
+            .is_some_and(|session| session.tool == tool)
+        {
             return Ok(false);
         }
-        self.surfacing_studio.active_tool = Some(tool);
+        self.surfacing_studio.active_session = Some(SurfacingToolSession::new(tool));
+        self.command_notice = Some(crate::DesktopCommandNotice::Ready);
+        Ok(true)
+    }
+
+    fn set_surfacing_tool_param(&mut self, key: &str, value: f64) -> Result<bool, String> {
+        let session = self
+            .surfacing_studio
+            .active_session
+            .as_mut()
+            .ok_or_else(|| "set surfacing tool param: no active surfacing tool session".to_string())?;
+        session.set_param(key, value)?;
+        Ok(true)
+    }
+
+    fn accept_surfacing_tool(&mut self) -> Result<bool, String> {
+        let session = self
+            .surfacing_studio
+            .active_session
+            .as_ref()
+            .ok_or_else(|| "accept surfacing tool: no active surfacing tool session".to_string())?;
+        let origin = self.surfacing_studio.pivot.origin;
+        let definition = session.build_definition(origin)?;
+        let prefix = definition.operation().default_feature_prefix();
+        let label = format!("Create {}", definition.operation().browser_kind_name());
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "accept surfacing tool: no active document".to_string())?;
+        let name = {
+            let snapshot = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|cause| cause.to_string())?
+                .snapshot();
+            next_surfacing_feature_name(snapshot, prefix)
+        };
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run(&label, |snapshot, ids| {
+                snapshot
+                    .create_surfacing_feature(&name, definition, ids)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.surfacing_studio.active_session = None;
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);
         Ok(true)
     }
@@ -363,69 +440,5 @@ impl_desktop_owner! {
         self.surfacing_studio.symmetric_geometry_count += 1;
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);
         Ok(true)
-    }
-}
-
-pub(super) fn gui_to_model_shader_mode(mode: GuiDiagnosticShaderMode) -> DiagnosticShaderMode {
-    match mode {
-        GuiDiagnosticShaderMode::Zebra => DiagnosticShaderMode::Zebra,
-        GuiDiagnosticShaderMode::HighlightLines => DiagnosticShaderMode::HighlightLines,
-        GuiDiagnosticShaderMode::LightTunnel => DiagnosticShaderMode::LightTunnel,
-        GuiDiagnosticShaderMode::Isophote => DiagnosticShaderMode::Isophote,
-        GuiDiagnosticShaderMode::GaussianCurvature => DiagnosticShaderMode::GaussianCurvature,
-        GuiDiagnosticShaderMode::MeanCurvature => DiagnosticShaderMode::MeanCurvature,
-        GuiDiagnosticShaderMode::MinCurvature => DiagnosticShaderMode::MinCurvature,
-        GuiDiagnosticShaderMode::MaxCurvature => DiagnosticShaderMode::MaxCurvature,
-        GuiDiagnosticShaderMode::DraftAngle => DiagnosticShaderMode::DraftAngle,
-        GuiDiagnosticShaderMode::Orientation => DiagnosticShaderMode::Orientation,
-        GuiDiagnosticShaderMode::ClayAo => DiagnosticShaderMode::ClayAo,
-    }
-}
-
-pub(super) fn model_to_gui_shader_mode(mode: DiagnosticShaderMode) -> GuiDiagnosticShaderMode {
-    match mode {
-        DiagnosticShaderMode::Zebra => GuiDiagnosticShaderMode::Zebra,
-        DiagnosticShaderMode::HighlightLines => GuiDiagnosticShaderMode::HighlightLines,
-        DiagnosticShaderMode::LightTunnel => GuiDiagnosticShaderMode::LightTunnel,
-        DiagnosticShaderMode::Isophote => GuiDiagnosticShaderMode::Isophote,
-        DiagnosticShaderMode::GaussianCurvature => GuiDiagnosticShaderMode::GaussianCurvature,
-        DiagnosticShaderMode::MeanCurvature => GuiDiagnosticShaderMode::MeanCurvature,
-        DiagnosticShaderMode::MinCurvature => GuiDiagnosticShaderMode::MinCurvature,
-        DiagnosticShaderMode::MaxCurvature => GuiDiagnosticShaderMode::MaxCurvature,
-        DiagnosticShaderMode::DraftAngle => GuiDiagnosticShaderMode::DraftAngle,
-        DiagnosticShaderMode::Orientation => GuiDiagnosticShaderMode::Orientation,
-        DiagnosticShaderMode::ClayAo => GuiDiagnosticShaderMode::ClayAo,
-    }
-}
-
-fn session_surface_pick_filter(
-    mode: GuiSurfacePickFilter,
-) -> oblikovati_session::selection::SurfacePickFilter {
-    use GuiSurfacePickFilter as Gui;
-    use oblikovati_session::selection::SurfacePickFilter as Session;
-    match mode {
-        Gui::All => Session::All,
-        Gui::Curve => Session::Curve,
-        Gui::Surface => Session::Surface,
-        Gui::Cv => Session::Cv,
-        Gui::Hull => Session::Hull,
-        Gui::TrimEdge => Session::TrimEdge,
-        Gui::Construction => Session::Construction,
-    }
-}
-
-fn gui_surface_pick_filter(
-    filter: &oblikovati_session::selection::SurfacePickFilter,
-) -> GuiSurfacePickFilter {
-    use GuiSurfacePickFilter as Gui;
-    use oblikovati_session::selection::SurfacePickFilter as Session;
-    match filter {
-        Session::All | Session::Custom(_) => Gui::All,
-        Session::Curve => Gui::Curve,
-        Session::Surface => Gui::Surface,
-        Session::Cv => Gui::Cv,
-        Session::Hull => Gui::Hull,
-        Session::TrimEdge => Gui::TrimEdge,
-        Session::Construction => Gui::Construction,
     }
 }
