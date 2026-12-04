@@ -110,6 +110,8 @@ mod sketch_picking;
 mod sketch_relation_context;
 #[path = "owner_sketch_relation_delete.rs"]
 mod sketch_relation_delete;
+#[path = "owner_surfacing_studio.rs"]
+mod surfacing_studio;
 #[path = "owner_windows.rs"]
 mod windows;
 #[path = "owner_work.rs"]
@@ -136,6 +138,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     advanced_surfacing_enabled: bool,
     diagnostic_shader: Option<oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode>,
     construction_aids: oblikovati_model::surfacing::ConstructionAidRegistry,
+    surfacing_studio: surfacing_studio::DesktopSurfacingStudioState,
     selection_store: Option<Box<dyn crate::SelectionPreferenceAccess>>,
     selection_mode: oblikovati_gui::GuiSelectionMode,
     sketch_alias: String,
@@ -280,6 +283,7 @@ impl<
             advanced_surfacing_enabled: false,
             diagnostic_shader: None,
             construction_aids: Default::default(),
+            surfacing_studio: Default::default(),
             selection_store: None,
             selection_mode: Default::default(),
             sketch_alias: String::new(),
