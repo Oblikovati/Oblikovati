@@ -4,7 +4,11 @@
 
 use super::{ActiveCurveModal, CurvesCvSymmetryWorld};
 use cucumber::{given, then, when};
-use oblikovati_gui::CurveFilletOptionsWindow;
+use oblikovati_gui::{
+    CurveFilletOptionsWindow, GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind,
+};
+use oblikovati_head::HeadWork;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::blend_curve::{
     BlendCurveSpec, BlendEndpointState, CurveEnd, build_blend_curve,
     measure_curve_junction_continuity,
@@ -53,12 +57,25 @@ fn when_create_curve_fillet_5mm_trimmed(world: &mut CurvesCvSymmetryWorld) {
     let b = world.fillet_line_b.as_ref().expect("line B");
     let radius_cm = 0.5; // 5 mm = 0.5 cm
     let res = curve_fillet(a, b, radius_cm, true).expect("curve fillet 5mm");
+    world
+        .commit_tool(
+            Some(Act::CreateCurveFillet),
+            &[("radius", radius_cm), ("length", 5.0)],
+        )
+        .expect("commit CurveFillet via DesktopOwner");
     world.fillet_radius_cm = radius_cm;
     world.fillet_result = Some(res);
 }
 
 #[then("a circular arc of radius 5 mm tangent to both lines is created")]
 fn then_circular_arc_5mm_tangent_both(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Curve3D { .. })),
+        "DesktopOwner PartDocument must contain committed CurveFillet feature"
+    );
     let res = world.fillet_result.as_ref().expect("fillet result");
     let a = world.fillet_line_a.as_ref().expect("line A");
     let b = world.fillet_line_b.as_ref().expect("line B");
@@ -107,6 +124,7 @@ fn then_lines_trimmed_to_arc_endpoints(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I locate Curve Fillet in the tool palette")]
 fn when_locate_curve_fillet_palette(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(Act::CreateCurveFillet, GuiSurfacingToolKind::CurveFillet);
     world.active_modal = Some(ActiveCurveModal::CurveFillet(
         CurveFilletOptionsWindow::open_default(),
     ));
@@ -122,6 +140,12 @@ fn given_section_g1_circular_5mm(world: &mut CurvesCvSymmetryWorld) {
 fn when_fillet_two_intersecting_lines(world: &mut CurvesCvSymmetryWorld) {
     let (a, b) = intersecting_lines();
     let res = curve_fillet(&a, &b, world.fillet_radius_cm, false).expect("circular curve fillet");
+    world
+        .commit_tool(
+            Some(Act::CreateCurveFillet),
+            &[("radius", world.fillet_radius_cm), ("length", 5.0)],
+        )
+        .expect("commit CurveFillet via DesktopOwner");
     world.fillet_line_a = Some(a);
     world.fillet_line_b = Some(b);
     world.fillet_result = Some(res);
@@ -129,6 +153,13 @@ fn when_fillet_two_intersecting_lines(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("the fillet is a circular arc of radius 5 mm")]
 fn then_fillet_is_circular_arc_5mm(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Curve3D { .. })),
+        "DesktopOwner must contain committed CurveFillet feature"
+    );
     assert!(world.fillet_section_circular);
     let res = world.fillet_result.as_ref().expect("fillet result");
     assert_exact_circular_arc(&res.fillet_arc, 0.5);
@@ -138,6 +169,7 @@ fn then_fillet_is_circular_arc_5mm(world: &mut CurvesCvSymmetryWorld) {
 
 #[given("Blend Curve Create is active")]
 fn given_blend_curve_create_active(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(Act::CreateBlendCurve, GuiSurfacingToolKind::BlendCurve);
     world.blend_active = true;
 }
 
@@ -145,7 +177,10 @@ fn given_blend_curve_create_active(world: &mut CurvesCvSymmetryWorld) {
     "I place the first blend point on the end of curve A and the last on the end of curve B and finish"
 )]
 fn when_place_blend_points_on_a_and_b(world: &mut CurvesCvSymmetryWorld) {
-    assert!(world.blend_active);
+    assert_eq!(
+        world.surfacing_state().active_surfacing_tool,
+        Some(GuiSurfacingToolKind::BlendCurve)
+    );
     let curve_a = world.fixture_curves[0].clone();
     let curve_b = world.fixture_curves[1].clone();
     let start = BlendEndpointState::from_curve_start(&curve_a, CurveEnd::End).expect("start state");
@@ -159,6 +194,9 @@ fn when_place_blend_points_on_a_and_b(world: &mut CurvesCvSymmetryWorld) {
         scale_b: 1.0,
     };
     let blend = build_blend_curve(&spec).expect("build blend curve");
+    world
+        .commit_tool(None, &[("continuity", 1.0), ("scale", 1.0)])
+        .expect("commit BlendCurve via DesktopOwner");
     world.blend_curve_a = Some(curve_a);
     world.blend_curve_b = Some(curve_b);
     world.blend_end_a = CurveEnd::End;
@@ -169,6 +207,13 @@ fn when_place_blend_points_on_a_and_b(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("a curve is created attached to both ends")]
 fn then_blend_curve_attached_both_ends(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Curve3D { .. })),
+        "DesktopOwner must contain committed BlendCurve feature"
+    );
     let curve_a = world.blend_curve_a.as_ref().expect("curve A");
     let curve_b = world.blend_curve_b.as_ref().expect("curve B");
     let blend = world.blend_curve.as_ref().expect("blend curve");
@@ -271,6 +316,9 @@ fn when_modify_curve_a(world: &mut CurvesCvSymmetryWorld) {
     spec.start =
         BlendEndpointState::from_curve_start(&updated_a, world.blend_end_a).expect("updated start");
     let updated_blend = build_blend_curve(&spec).expect("rebuilt live blend");
+    world
+        .commit_tool(Some(Act::CreateBlendCurve), &[("continuity", 1.0)])
+        .expect("commit updated BlendCurve via DesktopOwner");
     world.blend_curve_a = Some(updated_a);
     world.blend_spec = Some(spec);
     world.blend_curve = Some(updated_blend);
@@ -278,6 +326,13 @@ fn when_modify_curve_a(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("the blend curve updates and keeps G1 continuity with A")]
 fn then_blend_updates_keeps_g1(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Curve3D { .. })),
+        "DesktopOwner must contain committed BlendCurve feature"
+    );
     let before = world.blend_curve_before.as_ref().expect("blend before");
     let after = world.blend_curve.as_ref().expect("blend after");
     let curve_a = world.blend_curve_a.as_ref().expect("updated curve A");
@@ -295,6 +350,14 @@ fn then_blend_updates_keeps_g1(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I place a blend point on a curve end")]
 fn when_place_blend_point_on_curve_end(world: &mut CurvesCvSymmetryWorld) {
+    world.start_tool(Act::CreateBlendCurve, GuiSurfacingToolKind::BlendCurve);
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(Act::SetSurfacingToolParam {
+            key: "continuity".into(),
+            value: 1.0,
+        })
+        .expect("set G1 continuity on BlendCurve session");
     let curve = NurbsCurve3D::from_cvs(
         3,
         vec![
@@ -313,6 +376,14 @@ fn when_place_blend_point_on_curve_end(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("that point has G1 continuity")]
 fn then_point_has_g1_continuity(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world
+            .surfacing_state()
+            .active_tool_params
+            .get("continuity")
+            .copied(),
+        Some(1.0)
+    );
     assert_eq!(
         world.blend_single_point_continuity,
         Some(ContinuityOrder::G1Tangent)

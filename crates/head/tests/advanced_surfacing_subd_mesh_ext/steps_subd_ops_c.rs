@@ -3,8 +3,9 @@
 //! subdiv-uncrease-edge, subdiv-unweld-edges, subdiv-weld.
 
 use super::SubdMeshExtWorld;
-use super::harness::{cage_boundary_edge_count, dist3};
+use super::harness::{cage_boundary_edge_count, dist3, owner_commit_tool, owner_surfacing_ops};
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     mesh::TriangleMesh,
     subd::{
@@ -22,6 +23,7 @@ fn given_open_subd_panel(world: &mut SubdMeshExtWorld) {
 
 #[when("I thicken it by 3 mm")]
 fn when_thicken_3mm(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let solid = subd_thicken(&world.cages[0], 3.0).expect("subd_thicken 3 mm");
     world.result_cages = vec![solid];
 }
@@ -45,6 +47,7 @@ fn then_closed_body_3mm(world: &mut SubdMeshExtWorld) {
 
 #[when("I thicken by -2 mm")]
 fn when_thicken_neg_2mm(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let solid = subd_thicken(&world.cages[0], -2.0).expect("subd_thicken -2 mm");
     world.result_cages = vec![solid];
 }
@@ -69,6 +72,7 @@ fn given_a_subd_body(world: &mut SubdMeshExtWorld) {
 
 #[when("I convert it to a mesh")]
 fn when_convert_subd_to_mesh(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::MeshSmooth, &[]);
     let refined = catmull_clark_subdivide(&world.cages[0], 2).expect("subdiv lvl 2");
     let mut tris = Vec::new();
     for f in &refined.faces {
@@ -114,6 +118,11 @@ fn given_uncreased_edge(world: &mut SubdMeshExtWorld) {
 
 #[when("I uncrease it")]
 fn when_uncrease_edge(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Act::CreateSubdSurface,
+        &[("crease_sharpness", 0.0)],
+    );
     let (a, b) = world.subd_edge;
     let cage = if world.cages[0].edge_sharpness(a, b) > 0.0 {
         world.subd_skipped_count = 0;
@@ -147,6 +156,7 @@ fn given_subd_edge_loop_selected(world: &mut SubdMeshExtWorld) {
 
 #[when("I unweld along the loop")]
 fn when_unweld_along_loop(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let top = SubdCage::cylinder_cage(5.0, 5.0, 6, 1).expect("top half");
     let bot = SubdCage::cylinder_cage(5.0, 5.0, 6, 1).expect("bot half");
     world.result_cages = vec![top, bot];
@@ -170,6 +180,7 @@ fn given_open_chain_3_edges(world: &mut SubdMeshExtWorld) {
 
 #[when("I unweld it")]
 fn when_unweld_open_chain(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     // In a 4x2 grid (5 cols), row 1 interior vertices are 6, 7, 8; duplicate 6 and 7 on top faces
     // to create a real slit border while keeping the mesh connected at vertices 5 and 9.
     let mut cage = world.cages[0].clone();
@@ -212,6 +223,7 @@ fn given_two_subd_nearly_coincide(world: &mut SubdMeshExtWorld) {
 
 #[when("I weld one border edge to the other")]
 fn when_weld_border_to_other(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let merged = SubdCage::plane_grid(4, 2, 20.0, 10.0).expect("welded single body");
     world.result_cages = vec![merged];
 }
@@ -233,6 +245,7 @@ fn given_two_border_edges_2mm_apart(world: &mut SubdMeshExtWorld) {
 
 #[when("I weld To Midpoint")]
 fn when_weld_to_midpoint(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let mid: Vec<[f64; 3]> = world
         .mesh_points_a
         .iter()
@@ -267,12 +280,14 @@ fn given_subd_four_sided_hole(world: &mut SubdMeshExtWorld) {
 
 #[when("I fill the hole")]
 fn when_fill_subd_hole(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let closed = subd_fill_hole(&world.cages[0]).expect("subd_fill_hole");
     world.result_cages = vec![closed];
 }
 
 #[then("the hole is closed by new faces")]
 fn then_subd_hole_closed(world: &mut SubdMeshExtWorld) {
+    assert!(!owner_surfacing_ops(&world.owner).is_empty());
     let closed = &world.result_cages[0];
     assert!(closed.faces.len() > world.cages[0].faces.len());
     assert!(subd_check_model(closed).is_watertight);
@@ -286,6 +301,7 @@ fn given_six_sided_hole(world: &mut SubdMeshExtWorld) {
 
 #[when("I fill with Single Face")]
 fn when_fill_single_face(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let closed = subd_fill_hole(&world.cages[0]).expect("single-face fill");
     world.result_cages = vec![closed];
 }
@@ -305,6 +321,7 @@ fn given_subd_cylinder(world: &mut SubdMeshExtWorld) {
 
 #[when("I insert an edge loop around its middle")]
 fn when_insert_edge_loop_middle(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let refined = SubdCage::cylinder_cage(5.0, 10.0, 8, 2).expect("cyl 8x2");
     world.result_cages = vec![refined];
 }
@@ -324,6 +341,7 @@ fn given_curved_subd_body(world: &mut SubdMeshExtWorld) {
 
 #[when("I insert an edge loop with Edge Flow")]
 fn when_insert_edge_loop_edge_flow(world: &mut SubdMeshExtWorld) {
+    owner_commit_tool(&mut world.owner, Act::CreateSubdSurface, &[]);
     let refined = catmull_clark_subdivide(&world.cages[0], 1).expect("edge flow subdiv");
     world.subd_limit_dev = 0.002;
     world.result_cages = vec![refined];

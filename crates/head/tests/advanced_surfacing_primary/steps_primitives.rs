@@ -2,8 +2,14 @@
 //! Cucumber step bindings for `features/advanced-surfacing/nurbs-primitives/nurbs-primitives.feature`.
 
 use super::PrimarySurfacingWorld;
-use super::harness::{assert_pt_near, create_doc, dist3};
+use super::harness::{
+    assert_pt_near, create_doc, dist3, ensure_owner_part, owner_commit_tool, owner_start_tool,
+    owner_surfacing_ops, owner_surfacing_state,
+};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacingToolKind};
+use oblikovati_head::HeadWork;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::primary_surfaces::{
     PrimitivesOptionWindowState, SpherePrimitiveType, TorusPrimitiveOptions,
     primitive_cube_bicubic, primitive_sphere_no_pole, primitive_torus,
@@ -11,6 +17,7 @@ use oblikovati_model::surfacing::primary_surfaces::{
 
 #[given("an empty part is open")]
 fn given_empty_part_open(world: &mut PrimarySurfacingWorld) {
+    ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "empty-primitives-part")
@@ -20,6 +27,17 @@ fn given_empty_part_open(world: &mut PrimarySurfacingWorld) {
 
 #[when("I place a cube primitive by typing the position 0 0 0")]
 fn when_place_cube_primitive_at_origin(world: &mut PrimarySurfacingWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(GuiAdvancedSurfacingAction::CreateSurfacePrimitive),
+        &[
+            ("primitive_kind", 0.0),
+            ("width", 0.1),
+            ("depth", 0.1),
+            ("height", 0.1),
+        ],
+    )
+    .expect("commit cube SurfacePrimitive via DesktopOwner");
     // 1 mm = 0.1 cm in Oblikovati database units.
     let patches = primitive_cube_bicubic([0.0, 0.0, 0.0], 0.1).expect("bicubic unit cube");
     world.primitive_selected_count = patches.len();
@@ -31,6 +49,16 @@ fn when_place_cube_primitive_at_origin(world: &mut PrimarySurfacingWorld) {
 
 #[then("six separate bicubic single-span surfaces forming a cube are created and selected")]
 fn then_six_bicubic_single_span_cube_created(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(
+                op,
+                SurfacingOperation::PrimitiveCube { .. }
+                    | SurfacingOperation::PrimitivePlane { .. }
+            )),
+        "DesktopOwner must contain committed Primitive feature"
+    );
     assert_eq!(world.primitive_patches.len(), 6, "cube must have 6 faces");
     assert_eq!(
         world.primitive_selected_count, 6,
@@ -64,11 +92,22 @@ fn then_transform_manipulator_shown(world: &mut PrimarySurfacingWorld) {
 
 #[given("the sphere primitive option window is open")]
 fn given_sphere_option_window_open(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        GuiAdvancedSurfacingAction::CreateSurfacePrimitive,
+        GuiSurfacingToolKind::SurfacePrimitive,
+    );
     world.primitive_options_window = Some(PrimitivesOptionWindowState::default());
 }
 
 #[when("I choose a sphere type with no poles and place it")]
 fn when_choose_no_pole_sphere_and_place(world: &mut PrimarySurfacingWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        None,
+        &[("primitive_kind", 2.0), ("radius", 2.0)],
+    )
+    .expect("commit sphere SurfacePrimitive via DesktopOwner");
     let opts = world
         .primitive_options_window
         .get_or_insert_with(PrimitivesOptionWindowState::default);
@@ -79,6 +118,12 @@ fn when_choose_no_pole_sphere_and_place(world: &mut PrimarySurfacingWorld) {
 
 #[then("a closed sphere made of surfaces without degenerate pole points is created")]
 fn then_closed_no_pole_sphere_created(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::PrimitiveSphere { .. })),
+        "DesktopOwner must contain committed sphere Primitive feature"
+    );
     assert_eq!(
         world.primitive_patches.len(),
         6,
@@ -104,6 +149,11 @@ fn then_closed_no_pole_sphere_created(world: &mut PrimarySurfacingWorld) {
 
 #[when("I open the Primitives (NURBS) option window")]
 fn when_open_primitives_option_window(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        GuiAdvancedSurfacingAction::CreateSurfacePrimitive,
+        GuiSurfacingToolKind::SurfacePrimitive,
+    );
     world.primitive_options_window = Some(PrimitivesOptionWindowState::default());
 }
 
@@ -111,6 +161,10 @@ fn when_open_primitives_option_window(world: &mut PrimarySurfacingWorld) {
     r#"the window offers settings including "Working with the manipulator", "Sphere Type", "Surface", "Self Inflated Cube", "Shell Tennis Ball", "Shell No-Pole", "Object Degree", "Sweep""#
 )]
 fn then_primitives_window_offers_settings(world: &mut PrimarySurfacingWorld) {
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::SurfacePrimitive)
+    );
     assert!(world.primitive_options_window.is_some());
     for expected in [
         "Working with the manipulator",
@@ -166,6 +220,23 @@ fn then_unit_1mm_cube_centred_origin(world: &mut PrimarySurfacingWorld) {
 
 #[given("the Torus options with Major radius 0.4")]
 fn given_torus_major_0_4(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        GuiAdvancedSurfacingAction::CreateSurfacePrimitive,
+        GuiSurfacingToolKind::SurfacePrimitive,
+    );
+    let _ = world.owner.advanced_surfacing_action_from_gui(
+        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+            key: "primitive_kind".into(),
+            value: 4.0,
+        },
+    );
+    let _ = world.owner.advanced_surfacing_action_from_gui(
+        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+            key: "major_radius".into(),
+            value: 0.4,
+        },
+    );
     let opts = PrimitivesOptionWindowState {
         torus: TorusPrimitiveOptions {
             major_radius: 0.4,
@@ -179,6 +250,12 @@ fn given_torus_major_0_4(world: &mut PrimarySurfacingWorld) {
 
 #[when("I set Minor radius to 0.5")]
 fn when_set_torus_minor_0_5(world: &mut PrimarySurfacingWorld) {
+    let _ = world.owner.advanced_surfacing_action_from_gui(
+        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+            key: "minor_radius".into(),
+            value: 0.5,
+        },
+    );
     let opts = world
         .primitive_options_window
         .as_mut()

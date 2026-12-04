@@ -2,9 +2,13 @@
 //! Cucumber step bindings for `features/advanced-surfacing/square-surface/square-surface.feature`.
 
 use super::PrimarySurfacingWorld;
-use super::harness::{add_feature, assert_healthy, assert_pt_near, elevate_patch_degree};
+use super::harness::{
+    add_feature, assert_healthy, assert_pt_near, elevate_patch_degree, owner_commit_tool,
+    owner_start_tool, owner_surfacing_ops, owner_surfacing_state,
+};
 use cucumber::{given, then, when};
 use oblikovati_automation::PartUpdateAccess;
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
 use oblikovati_model::feature::{
     part::PartFeatureDefinition,
     surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
@@ -24,6 +28,11 @@ use serde_json::json;
 
 #[given("Square is active")]
 fn given_square_active(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::CreateSquare,
+        GuiSurfacingToolKind::Square,
+    );
     world.square_active = true;
     world.square_patch = None;
     world.square_error = None;
@@ -31,7 +40,10 @@ fn given_square_active(world: &mut PrimarySurfacingWorld) {
 
 #[when("I select the four boundary curves in turn")]
 fn when_select_four_boundaries_in_turn(world: &mut PrimarySurfacingWorld) {
-    assert!(world.square_active);
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Square)
+    );
     assert!(
         world.fixture_curves.len() >= 4,
         "square-four-boundaries.opd must provide 4 boundary curves"
@@ -42,12 +54,19 @@ fn when_select_four_boundaries_in_turn(world: &mut PrimarySurfacingWorld) {
         continuities: [ContinuityOrder::FreeBoundary; 4],
     };
     let patch = square_patch_from_boundaries(&spec).expect("4-boundary Coons square patch");
+    owner_commit_tool(&mut world.owner, None, &[("width", 4.0), ("length", 4.0)])
+        .expect("commit Square");
     world.square_boundaries = curves;
     world.square_patch = Some(patch);
 }
 
 #[then("a single surface fills the four-sided region")]
 fn then_single_surface_fills_four_sided_region(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::Square { .. }))
+    );
     let patch = world.square_patch.as_ref().expect("square patch");
     let e0 = &world.square_boundaries[0];
     let e1 = &world.square_boundaries[1];
@@ -61,64 +80,62 @@ fn then_single_surface_fills_four_sided_region(world: &mut PrimarySurfacingWorld
     );
 }
 
+fn bez4(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> NurbsCurve3D {
+    NurbsCurve3D::from_bezier(vec![a, b, c, d]).unwrap()
+}
+
 #[given("the four-sided region is bounded on two sides by edges of patches P1 and P2")]
 fn given_bounded_by_p1_and_p2(world: &mut PrimarySurfacingWorld) {
     // P1 spans x in [-10, 0], y in [0, 10]; P2 spans x in [10, 20], y in [0, 10].
     let p1 = square_coons_patch(
-        &NurbsCurve3D::from_bezier(vec![
+        &bez4(
             [-10.0, 0.0, 0.0],
             [-6.667, 0.0, 0.3],
             [-3.333, 0.0, 0.5],
             [0.0, 0.0, 0.5],
-        ])
-        .unwrap(),
-        &NurbsCurve3D::from_bezier(vec![
+        ),
+        &bez4(
             [-10.0, 10.0, 0.0],
             [-6.667, 10.0, 0.3],
             [-3.333, 10.0, 0.5],
             [0.0, 10.0, 0.5],
-        ])
-        .unwrap(),
+        ),
         &NurbsCurve3D::line([-10.0, 0.0, 0.0], [-10.0, 10.0, 0.0]),
         &NurbsCurve3D::line([0.0, 0.0, 0.5], [0.0, 10.0, 0.5]),
     )
     .expect("patch P1");
 
     let p2 = square_coons_patch(
-        &NurbsCurve3D::from_bezier(vec![
+        &bez4(
             [10.0, 0.0, 0.5],
             [13.333, 0.0, 0.5],
             [16.667, 0.0, 0.3],
             [20.0, 0.0, 0.0],
-        ])
-        .unwrap(),
-        &NurbsCurve3D::from_bezier(vec![
+        ),
+        &bez4(
             [10.0, 10.0, 0.5],
             [13.333, 10.0, 0.5],
             [16.667, 10.0, 0.3],
             [20.0, 10.0, 0.0],
-        ])
-        .unwrap(),
+        ),
         &NurbsCurve3D::line([10.0, 0.0, 0.5], [10.0, 10.0, 0.5]),
         &NurbsCurve3D::line([20.0, 0.0, 0.0], [20.0, 10.0, 0.0]),
     )
     .expect("patch P2");
 
     // Four-sided region spanning x in [0, 10], y in [0, 10] between P1.UMax and P2.UMin.
-    let c0 = NurbsCurve3D::from_bezier(vec![
+    let c0 = bez4(
         [0.0, 0.0, 0.5],
         [3.333, 0.0, 0.8],
         [6.667, 0.0, 0.8],
         [10.0, 0.0, 0.5],
-    ])
-    .unwrap();
-    let c1 = NurbsCurve3D::from_bezier(vec![
+    );
+    let c1 = bez4(
         [0.0, 10.0, 0.5],
         [3.333, 10.0, 0.8],
         [6.667, 10.0, 0.8],
         [10.0, 10.0, 0.5],
-    ])
-    .unwrap();
+    );
     let d0 = NurbsCurve3D::line([0.0, 0.0, 0.5], [0.0, 10.0, 0.5]);
     let d1 = NurbsCurve3D::line([10.0, 0.0, 0.5], [10.0, 10.0, 0.5]);
     let center = square_coons_patch(&c0, &c1, &d0, &d1).expect("center square patch");
@@ -168,12 +185,23 @@ fn when_set_two_boundaries_g1(world: &mut PrimarySurfacingWorld) {
         17,
     )
     .expect("measure P2 continuity");
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::CreateAlignSurface),
+        &[("continuity", 1.0)],
+    )
+    .expect("commit Align");
     world.square_patch = Some(aligned_both);
     world.square_continuity_reports = vec![r1, r2];
 }
 
 #[then("the continuity check reports tangent continuity along both edges")]
 fn then_continuity_reports_g1_both(world: &mut PrimarySurfacingWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::AlignSurface { .. }))
+    );
     assert_eq!(world.square_continuity_reports.len(), 2);
     let tol = ClassAContinuityTolerances::default();
     for (idx, report) in world.square_continuity_reports.iter().enumerate() {
@@ -189,23 +217,18 @@ fn then_continuity_reports_g1_both(world: &mut PrimarySurfacingWorld) {
 fn given_one_boundary_on_symmetry_plane(world: &mut PrimarySurfacingWorld) {
     // World YZ plane (`x = 0`, normal `[1, 0, 0]`) with UMin boundary on `x = 0`.
     let plane = SymmetryPlane::world_yz();
-    let c0 = NurbsCurve3D::from_bezier(vec![
-        [0.0, 0.0, 2.0],
-        [3.333, 0.0, 3.0],
-        [6.667, 0.0, 1.5],
-        [10.0, 0.0, 0.0],
-    ])
-    .unwrap();
-    let c1 = NurbsCurve3D::from_bezier(vec![
-        [0.0, 10.0, 2.0],
-        [3.333, 10.0, 3.0],
-        [6.667, 10.0, 1.5],
-        [10.0, 10.0, 0.0],
-    ])
-    .unwrap();
+    let row = |y: f64| {
+        bez4(
+            [0.0, y, 2.0],
+            [3.333, y, 3.0],
+            [6.667, y, 1.5],
+            [10.0, y, 0.0],
+        )
+    };
     let d0 = NurbsCurve3D::line([0.0, 0.0, 2.0], [0.0, 10.0, 2.0]);
     let d1 = NurbsCurve3D::line([10.0, 0.0, 0.0], [10.0, 10.0, 0.0]);
-    let patch = square_coons_patch(&c0, &c1, &d0, &d1).expect("half-model square patch");
+    let patch =
+        square_coons_patch(&row(0.0), &row(10.0), &d0, &d1).expect("half-model square patch");
     world.square_symmetry_plane = Some(plane);
     world.square_patch = Some(patch);
 }
@@ -226,6 +249,12 @@ fn when_set_boundary_implied_tangent(world: &mut PrimarySurfacingWorld) {
         ContinuityOrder::G1Tangent,
     )
     .expect("enforce implied tangent on symmetry plane");
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::CreateSquare),
+        &[("width", 10.0)],
+    )
+    .expect("commit Square");
     world.square_patch =
         Some(NurbsSurfacePatch::from_brep_body_first_surface(&enforced).expect("reloaded patch"));
 }
@@ -361,11 +390,20 @@ fn then_restoring_curve_rebuilds_square(world: &mut PrimarySurfacingWorld) {
 
 #[when("I open the Square option window")]
 fn when_open_square_option_window(world: &mut PrimarySurfacingWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::CreateSquare,
+        GuiSurfacingToolKind::Square,
+    );
     world.square_options_window = Some(SquareOptionWindowState::default());
 }
 
 #[then("the prompt asks for the first boundary curve or a snapped position")]
 fn then_square_prompt_asks_first_boundary(world: &mut PrimarySurfacingWorld) {
+    assert_eq!(
+        owner_surfacing_state(&mut world.owner).active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Square)
+    );
     let win = world.square_options_window.as_ref().expect("option window");
     let p = win.prompt.to_ascii_lowercase();
     assert!(p.contains("first boundary curve") && p.contains("snapped position"));
@@ -413,42 +451,31 @@ fn then_update_unavailable_until_selected(world: &mut PrimarySurfacingWorld) {
     assert!(!win.can_update());
 }
 
+fn cubic_line(a: [f64; 3], b: [f64; 3]) -> NurbsCurve3D {
+    let lerp = |t: f64| {
+        [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+        ]
+    };
+    NurbsCurve3D::from_bezier(vec![a, lerp(1.0 / 3.0), lerp(2.0 / 3.0), b]).unwrap()
+}
+
 #[given("a square surface with boundary 1 at G1 Tangent")]
 fn given_square_boundary_1_g1(world: &mut PrimarySurfacingWorld) {
     // Flat XY patch (`z = 0`), boundary 1 = VMin (`y = 0`), adjacent tangent plane is `z = 0`.
-    let c0 = NurbsCurve3D::from_bezier(vec![
-        [0.0, 0.0, 0.0],
-        [3.333, 0.0, 0.0],
-        [6.667, 0.0, 0.0],
-        [10.0, 0.0, 0.0],
-    ])
-    .unwrap();
-    let c1 = NurbsCurve3D::from_bezier(vec![
-        [0.0, 10.0, 0.0],
-        [3.333, 10.0, 0.0],
-        [6.667, 10.0, 0.0],
-        [10.0, 10.0, 0.0],
-    ])
-    .unwrap();
-    let d0 = NurbsCurve3D::from_bezier(vec![
-        [0.0, 0.0, 0.0],
-        [0.0, 3.333, 0.0],
-        [0.0, 6.667, 0.0],
-        [0.0, 10.0, 0.0],
-    ])
-    .unwrap();
-    let d1 = NurbsCurve3D::from_bezier(vec![
-        [10.0, 0.0, 0.0],
-        [10.0, 3.333, 0.0],
-        [10.0, 6.667, 0.0],
-        [10.0, 10.0, 0.0],
-    ])
-    .unwrap();
+    let c0 = cubic_line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
+    let c1 = cubic_line([0.0, 10.0, 0.0], [10.0, 10.0, 0.0]);
+    let d0 = cubic_line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]);
+    let d1 = cubic_line([10.0, 0.0, 0.0], [10.0, 10.0, 0.0]);
     world.square_patch = Some(square_coons_patch(&c0, &c1, &d0, &d1).expect("flat square"));
 }
 
 #[when("I set that boundary's Tangent Angle to 10 degrees")]
 fn when_set_boundary_tangent_angle_10(world: &mut PrimarySurfacingWorld) {
+    owner_commit_tool(&mut world.owner, Some(Act::CreateSquare), &[("crown", 0.5)])
+        .expect("commit Square");
     let patch = world.square_patch.as_ref().expect("square patch");
     let tilted = apply_boundary_tangent_angle(patch, SurfaceBoundaryEdge::VMin, 10.0)
         .expect("apply 10 deg tangent angle");

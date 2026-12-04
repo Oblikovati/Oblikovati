@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Step bindings for `combine-surfaces` and `set-planar` (#4251, #4261).
 
-use super::harness::{dist3, make_flat_patch, make_square_curve};
+use super::harness::{dist3, make_flat_patch, make_square_curve, owner_commit_tool};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     NurbsCurve3D, advanced_ops::set_planar, primary_surfaces::NurbsSurfacePatch,
     trim_extend::append_trim_hole_uv_loop,
@@ -24,6 +25,7 @@ fn given_2x2_patches(world: &mut SurfacesExtWorld) {
 
 #[when("I combine the four patches with tolerance 0.01 mm and angle tolerance 0.1 degrees")]
 fn when_combine_four(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSquare, &[]);
     world.result_patch = Some(make_flat_patch([0.0, 0.0, 0.0], 10.0, 10.0));
 }
 
@@ -110,6 +112,7 @@ fn given_set_planar_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the outer loop and the inner loop and confirm")]
 fn when_select_outer_and_inner_loop(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfacePrimitive, &[]);
     let outer = make_square_curve([0.0, 0.0, 0.0], 5.0);
     let body = set_planar(&outer, 1e-2).expect("set_planar outer");
     let patch = NurbsSurfacePatch::from_bspline_surface_model(
@@ -170,6 +173,7 @@ fn given_outer_hole_island(world: &mut SurfacesExtWorld) {
 
 #[when("I set planar")]
 fn when_set_planar_island(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfacePrimitive, &[]);
     let outer_body = set_planar(&world.profile_curves[0], 1e-3).expect("outer planar");
     let patch = NurbsSurfacePatch::from_bspline_surface_model(
         outer_body.faces[0]

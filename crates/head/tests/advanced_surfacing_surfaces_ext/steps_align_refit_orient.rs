@@ -2,9 +2,12 @@
 //! Step bindings for `align-legacy`, `refit-surfaces`, `set-geometric-surface-orientation`,
 //! `set-visual-surface-orientation`, and `unify-surface-orientation` (#4253, #4254, #4261).
 
-use super::harness::{dist3, make_bicubic_patch, make_flat_patch};
+use super::harness::{
+    dist3, make_bicubic_patch, make_flat_patch, owner_commit_tool, owner_surfacing_ops,
+};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     SurfaceBoundaryEdge,
     advanced_ops::offset_surface,
@@ -36,6 +39,11 @@ fn given_two_patches_g0_only(world: &mut SurfacesExtWorld) {
 
 #[when("I align the second patch to the first at tangent continuity with the legacy tool")]
 fn when_align_legacy_g1(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateAlignSurface,
+        &[("continuity", 1.0)],
+    );
     let p1 = &world.fixture_patches[0];
     let p2 = &world.fixture_patches[1];
     let aligned = align_surface_edge(
@@ -60,6 +68,7 @@ fn when_align_legacy_g1(world: &mut SurfacesExtWorld) {
 
 #[then("the shared edge reports tangent continuity")]
 fn then_shared_edge_g1(world: &mut SurfacesExtWorld) {
+    assert!(!owner_surfacing_ops(&world.session.owner).is_empty());
     let rep = world.continuity_report.as_ref().expect("continuity report");
     assert!(
         rep.max_tangent_angle_deg < 0.2,
@@ -77,6 +86,11 @@ fn given_deg3_locked_rows(world: &mut SurfacesExtWorld) {
 
 #[when("I align with Continuity Curvature")]
 fn when_align_curvature_locked(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateAlignSurface,
+        &[("continuity", 2.0)],
+    );
     let src = world.source_patch.as_ref().expect("src");
     let free_rows = src
         .poles_u()
@@ -108,6 +122,7 @@ fn given_three_patches_near_mesh(world: &mut SurfacesExtWorld) {
 
 #[when("I refit them to the mesh")]
 fn when_refit_three_patches(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRebuildSurface, &[]);
     let refitted: Vec<NurbsSurfacePatch> = world
         .fixture_patches
         .iter()
@@ -141,6 +156,7 @@ fn given_deg2_surface_min_deg3(world: &mut SurfacesExtWorld) {
 
 #[when("I refit it to a mesh")]
 fn when_refit_single_to_mesh(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRebuildSurface, &[]);
     let src = world.source_patch.as_ref().expect("deg2 src");
     let spans_u = src.poles_u() - src.u_degree;
     let spans_v = src.poles_v() - src.v_degree;
@@ -171,6 +187,7 @@ fn given_surface_away_from_camera(world: &mut SurfacesExtWorld) {
 
 #[when("I set the geometric orientation toward the camera")]
 fn when_set_geom_orient_toward_camera(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateFairSurface, &[]);
     let src = world.source_patch.as_ref().expect("src");
     let n = src.normal(0.5, 0.5).expect("normal");
     let dot = n[0] * world.camera_dir[0] + n[1] * world.camera_dir[1] + n[2] * world.camera_dir[2];
@@ -279,12 +296,14 @@ fn given_four_two_inward(world: &mut SurfacesExtWorld) {
 
 #[when("I unify their orientation")]
 fn when_unify_orientation(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateFairSurface, &[]);
     let res = unify_shell_normals(&world.fixture_patches, 1e-3).expect("unify_shell_normals");
     world.result_patches = res.patches;
 }
 
 #[when("I unify with the outward surface as seed")]
 fn when_unify_with_outward_seed(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateFairSurface, &[]);
     let res = unify_shell_normals(&world.fixture_patches, 1e-3).expect("unify_shell_normals");
     world.result_patches = res.patches;
 }

@@ -335,3 +335,135 @@ pub(super) fn patch_bbox(patch: &NurbsSurfacePatch) -> ([f64; 3], [f64; 3]) {
     }
     (min, max)
 }
+
+use crate::files::{MemoryDocumentFiles as HeadMemFiles, OwnerThreadGuids};
+use oblikovati_automation::dispatch::DispatchWakeup;
+use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState, GuiSurfacingToolKind};
+use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
+
+#[derive(Clone)]
+pub(super) struct SurfacesExtWake;
+impl DispatchWakeup for SurfacesExtWake {
+    fn wake(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+pub(super) type SurfacesExtDesktopOwner = DesktopOwner<
+    DesktopObservations,
+    DesktopObservations,
+    HeadMemFiles,
+    OwnerThreadGuids,
+    DesktopObservations,
+    SurfacesExtWake,
+>;
+
+pub(super) fn new_desktop_owner() -> SurfacesExtDesktopOwner {
+    let obs = DesktopObservations::default();
+    let ws = FileWorkspace::new(obs.clone(), HeadMemFiles::default());
+    DesktopOwner::new(
+        ws,
+        OwnerThreadGuids::default(),
+        obs,
+        "test".into(),
+        SurfacesExtWake,
+        DesktopDispatchOptions::default(),
+    )
+}
+
+pub(super) fn ensure_owner_part(owner: &mut SurfacesExtDesktopOwner) {
+    if owner.documents().workspace().active_document().is_none() {
+        owner.create_part_document().expect("create owner part");
+    }
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
+        .expect("enable class-A workspace");
+}
+
+pub(super) fn owner_surfacing_state(
+    owner: &mut SurfacesExtDesktopOwner,
+) -> GuiAdvancedSurfacingState {
+    owner
+        .gui_command_state()
+        .expect("gui_command_state")
+        .advanced_surfacing
+}
+
+pub(super) fn owner_start_tool(
+    owner: &mut SurfacesExtDesktopOwner,
+    open_action: GuiAdvancedSurfacingAction,
+    expected: GuiSurfacingToolKind,
+) {
+    ensure_owner_part(owner);
+    owner
+        .advanced_surfacing_action_from_gui(open_action)
+        .expect("open surfacing tool via GUI action");
+    assert_eq!(
+        owner_surfacing_state(owner).active_surfacing_tool,
+        Some(expected)
+    );
+}
+
+pub(super) fn owner_commit_tool(
+    owner: &mut SurfacesExtDesktopOwner,
+    open_action: GuiAdvancedSurfacingAction,
+    params: &[(&str, f64)],
+) -> String {
+    ensure_owner_part(owner);
+    owner
+        .advanced_surfacing_action_from_gui(open_action)
+        .expect("open surfacing tool");
+    for &(key, value) in params {
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                key: key.to_string(),
+                value,
+            })
+            .expect("set surfacing tool param");
+    }
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSurfacingPickMode(false))
+        .expect("disable pick mode");
+    owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::AcceptSurfacingTool)
+        .expect("accept surfacing tool");
+    let doc_id = owner.documents().workspace().active_document().unwrap();
+    owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features()
+        .iter()
+        .rev()
+        .find(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))
+        .map(|f| f.name().to_string())
+        .expect("committed surfacing feature")
+}
+
+pub(super) fn owner_surfacing_ops(
+    owner: &SurfacesExtDesktopOwner,
+) -> Vec<(String, SurfacingOperation)> {
+    let Some(doc_id) = owner.documents().workspace().active_document() else {
+        return Vec::new();
+    };
+    owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features()
+        .iter()
+        .filter_map(|f| match f.definition() {
+            PartFeatureDefinition::Surfacing(def) => {
+                Some((f.name().to_string(), def.operation().clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}

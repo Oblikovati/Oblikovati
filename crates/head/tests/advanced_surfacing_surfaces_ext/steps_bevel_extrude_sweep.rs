@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Step bindings for `bevel`, `extrude-legacy`, and `profile-sweep` (#4251, #4261).
 
-use super::harness::{dist3, make_circle_curve, make_line_curve, make_square_curve, patch_bbox};
+use super::harness::{
+    dist3, make_circle_curve, make_line_curve, make_square_curve, owner_commit_tool, patch_bbox,
+};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     NurbsCurve3D,
     advanced_ops::set_planar,
@@ -61,6 +64,7 @@ fn then_bevel_no_history(world: &mut SurfacesExtWorld) {
 
 #[when(regex = r"^I bevel with Double-sided on, Bevel Depth (\d+) and Extrusion Depth (\d+)$")]
 fn when_bevel_double_thickness(world: &mut SurfacesExtWorld, bevel_depth: f64, ext_depth: f64) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let total_mm = ext_depth + 2.0 * bevel_depth;
     let total_cm = total_mm / 10.0;
     let c0 = make_square_curve([0.0, 0.0, 0.0], 2.0);
@@ -111,6 +115,7 @@ fn given_circle_and_curved_path(world: &mut SurfacesExtWorld) {
 
 #[when("I extrude the circle along the path with Style Tube and Cap Both")]
 fn when_extrude_tube_cap_both(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRail, &[]);
     let prof = &world.profile_curves[0];
     let path = world.path_curve.as_ref().expect("path");
     let sections: Vec<NurbsCurve3D> = (0..=4)
@@ -149,6 +154,7 @@ fn given_circle_xy_arc_z(world: &mut SurfacesExtWorld) {
 
 #[when("I extrude with Style Flat")]
 fn when_extrude_flat(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRail, &[]);
     let path = world.path_curve.as_ref().expect("path");
     let sections: Vec<NurbsCurve3D> = (0..=4)
         .map(|i| make_circle_curve(path.eval(i as f64 / 4.0), 1.0, 16))
@@ -216,6 +222,7 @@ fn given_two_profiles_one_path(world: &mut SurfacesExtWorld) {
 
 #[when("I profile-sweep both profiles along the path")]
 fn when_profile_sweep_both(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateRail, &[]);
     world.result_patch = Some(skin_surface(&world.profile_curves).expect("profile sweep skin"));
 }
 

@@ -2,10 +2,11 @@
 //! Step bindings for `surface-continuity-check`, `surface-from-subdiv`,
 //! and `surface-to-surface-deviation` (#4254, #4256, #4257, #4261).
 
-use super::harness::{make_bicubic_patch, make_flat_patch};
+use super::harness::{make_bicubic_patch, make_flat_patch, owner_commit_tool};
 use super::steps_align_refit_orient::make_g0_bent_pair;
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     SurfaceBoundaryEdge,
     advanced_ops::offset_surface,
@@ -53,6 +54,11 @@ fn given_persistent_continuity_locator(world: &mut SurfacesExtWorld) {
 
 #[when("I align P2 to P1 at G2")]
 fn when_align_p2_to_p1_g2(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateAlignSurface,
+        &[("continuity", 2.0)],
+    );
     let (p1, p2) = (&world.fixture_patches[0], &world.fixture_patches[1]);
     let aligned = align_surface_edge(
         p1,
@@ -138,6 +144,7 @@ fn given_scene_with_subdiv_body(world: &mut SurfacesExtWorld) {
 
 #[when("I convert it with Keep Originals on")]
 fn when_convert_subdiv_keep_originals(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSubdSurface, &[]);
     let cage = world.subd_cage.as_ref().expect("subd cage");
     let conv = subd_to_nurbs_patches(cage, 2).expect("subd_to_nurbs_patches");
     world.result_patches = conv.patches;
@@ -187,6 +194,7 @@ fn given_patch_and_rebuilt_copy(world: &mut SurfacesExtWorld) {
 
 #[when("I add a surface-to-surface locator")]
 fn when_add_s2s_locator(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateAlignSurface, &[]);
     let a = &world.fixture_patches[0];
     let b = &world.fixture_patches[1];
     let rep = measure_surface_to_surface_deviation(a, b, 5, 5, 0.05).expect("s2s deviation");

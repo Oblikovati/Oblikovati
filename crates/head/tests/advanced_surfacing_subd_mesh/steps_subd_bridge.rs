@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step bindings for `features/advanced-surfacing/subdiv-bridge/subdiv-bridge.feature`.
 
-use super::harness::{add_feature, assert_healthy};
+use super::harness::{
+    add_feature, assert_healthy, owner_commit_tool, owner_start_tool, owner_surfacing_ops,
+};
 use super::{ActiveOptionModal, SubdMeshWorld};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+use oblikovati_head::HeadWork;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::subd::{
     SubdBridgeOptionWindowState, SubdCage, catmull_clark_subdivide, subd_bridge_edge_loops,
     subd_bridge_faces, subd_delete_face, subd_to_nurbs_patches,
@@ -113,6 +118,12 @@ fn when_bridge_the_two_loops(world: &mut SubdMeshWorld) {
     let nurbs = subd_to_nurbs_patches(&bridged, 1).expect("bridged subd_to_nurbs");
     assert!(!nurbs.patches.is_empty());
 
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::CreateSubdSurface),
+        &[("width", 10.0), ("subdiv_levels", 2.0)],
+    )
+    .expect("commit SubdSurface bridge via DesktopOwner");
     let host = world.host();
     add_feature(
         &host,
@@ -129,6 +140,12 @@ fn when_bridge_the_two_loops(world: &mut SubdMeshWorld) {
 
 #[then("new faces connect the loops into one body")]
 fn then_new_faces_connect_into_one_body(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::SubdSurface { .. })),
+        "DesktopOwner must contain committed SubdSurface feature"
+    );
     let orig = world.bridge_cage.as_ref().expect("original two bodies");
     let bridged = world.bridge_result.as_ref().expect("bridged cage");
 
@@ -159,6 +176,11 @@ fn then_new_faces_connect_into_one_body(world: &mut SubdMeshWorld) {
 
 #[when("I open the Subdiv Bridge option window")]
 fn when_open_subdiv_bridge_options(world: &mut SubdMeshWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::CreateSubdSurface,
+        GuiSurfacingToolKind::SubdSurface,
+    );
     world.bridge_options = Some(SubdBridgeOptionWindowState::default());
     world.active_modal = Some(ActiveOptionModal::SubdBridge);
 }
@@ -177,6 +199,11 @@ fn given_pick_interior_edges(world: &mut SubdMeshWorld) {
 
 #[when("I bridge them")]
 fn when_bridge_them(world: &mut SubdMeshWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::CreateSubdSurface,
+        GuiSurfacingToolKind::SubdSurface,
+    );
     let cage = world.bridge_cage.as_ref().expect("SubD cage");
     match subd_bridge_edge_loops(cage, &world.bridge_loop_a, &world.bridge_loop_b, 1) {
         Ok(res) => {
@@ -184,6 +211,9 @@ fn when_bridge_them(world: &mut SubdMeshWorld) {
             world.bridge_error = None;
         }
         Err(err) => {
+            let _ = world
+                .owner
+                .advanced_surfacing_action_from_gui(Act::CancelSurfacingTool);
             world.bridge_result = None;
             world.bridge_error = Some(err.to_string());
         }
@@ -192,6 +222,10 @@ fn when_bridge_them(world: &mut SubdMeshWorld) {
 
 #[then("the bridge is refused")]
 fn then_bridge_is_refused(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner).is_empty(),
+        "DesktopOwner must not commit SubdSurface when bridge is refused"
+    );
     assert!(
         world.bridge_result.is_none(),
         "bridge on interior edges must be refused"

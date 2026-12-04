@@ -18,13 +18,16 @@ mod steps_surface_edit;
 mod world;
 
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
-use harness::{bdd_root, create_doc, extract_fixture_geometry, wire_call};
+use harness::{bdd_root, create_doc, ensure_owner_part, extract_fixture_geometry, wire_call};
 use oblikovati_api::wire::*;
+use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_head::HeadWork;
 use std::path::PathBuf;
 use world::SurfacesExtWorld;
 
 #[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
 fn given_part_in_class_a_workspace(world: &mut SurfacesExtWorld) {
+    ensure_owner_part(&mut world.session.owner);
     let id = {
         let host = world.session.host();
         create_doc(&host, "part", "class-a-surfaces-ext")
@@ -44,6 +47,11 @@ fn given_viewport_pointer_idle(world: &mut SurfacesExtWorld) {
 
 #[given("no geometry is selected")]
 fn given_no_geometry_selected(world: &mut SurfacesExtWorld) {
+    ensure_owner_part(&mut world.session.owner);
+    let _ = world
+        .session
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ClearSelection);
     world.selected_count = 0;
 }
 

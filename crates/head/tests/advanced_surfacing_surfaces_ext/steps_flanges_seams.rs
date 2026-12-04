@@ -2,9 +2,12 @@
 //! Step bindings for `fillet-flange`, `multi-surface-draft`, `panel-gap`,
 //! and `stitch-and-seam` (#4252, #4253, #4261).
 
-use super::harness::{dist3, make_bicubic_patch, make_flat_patch, make_line_curve};
+use super::harness::{
+    dist3, make_bicubic_patch, make_flat_patch, make_line_curve, owner_commit_tool,
+};
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     advanced_ops::multi_surface_draft,
     fillets_blends::{
@@ -25,6 +28,11 @@ fn given_fillet_flange_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the panel boundary edge and set fillet radius 3 mm")]
 fn when_select_panel_boundary_r3(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateSurfaceFillet,
+        &[("radius", 0.3)],
+    );
     let base = world
         .fixture_patches
         .first()
@@ -113,6 +121,7 @@ fn given_multi_surface_draft_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the panel outer boundary")]
 fn when_select_panel_outer_boundary(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateExtendSurface, &[]);
     let base = world
         .fixture_patches
         .first()
@@ -201,6 +210,7 @@ fn given_tubular_offset_active(world: &mut SurfacesExtWorld) {
 
 #[when("I select the split curve-on-surface")]
 fn when_select_split_cos(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateTrimSurface, &[]);
     let panel = world
         .fixture_patches
         .first()
@@ -303,6 +313,7 @@ pub(super) fn given_curved_panel_with_cos(world: &mut SurfacesExtWorld) {
 
 #[when("I create a seam along the curve with offset 2 mm and depth 1 mm and enable stitches")]
 fn when_create_seam_and_stitches(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let c0 = make_line_curve([0.0, 4.8, 0.25], [10.0, 4.8, 0.25]);
     let c1 = make_line_curve([0.0, 5.0, 0.15], [10.0, 5.0, 0.15]);
     let c2 = make_line_curve([0.0, 5.2, 0.25], [10.0, 5.2, 0.25]);

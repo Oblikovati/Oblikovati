@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step bindings for `features/advanced-surfacing/mesh-reduce/mesh-reduce.feature`.
 
-use super::harness::make_grid_mesh;
+use super::harness::{make_grid_mesh, owner_commit_tool, owner_start_tool, owner_surfacing_ops};
 use super::{LocatedMeshTool, SubdMeshWorld};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::mesh::{
     MeshReduceOptionWindowState, decimate_mesh_shortest_edge, mesh_extract_boundaries,
 };
@@ -39,6 +41,12 @@ fn given_mesh_with_1m_triangles(world: &mut SubdMeshWorld) {
 
 #[when("I reduce it to 10 percent")]
 fn when_reduce_to_10_percent(world: &mut SubdMeshWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::MeshReduce),
+        &[("width", 10.0), ("target_triangles", 12.0)],
+    )
+    .expect("commit MeshReduce via DesktopOwner");
     let mesh = world.reduce_initial_mesh.as_ref().expect("1M mesh");
     let target = mesh.triangles.len() / 10;
     let reduced = decimate_mesh_shortest_edge(mesh, target).expect("decimate to 10%");
@@ -47,6 +55,12 @@ fn when_reduce_to_10_percent(world: &mut SubdMeshWorld) {
 
 #[then("the mesh has about 100,000 triangles and its shape is preserved within tolerance")]
 fn then_mesh_about_100k_and_shape_preserved(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::MeshSurface { .. })),
+        "DesktopOwner must contain committed MeshReduce feature"
+    );
     let reduced = world.reduce_result_mesh.as_ref().expect("reduced mesh");
     reduced.validate().expect("reduced mesh valid");
     let tris = reduced.triangles.len();
@@ -69,6 +83,11 @@ fn then_mesh_about_100k_and_shape_preserved(world: &mut SubdMeshWorld) {
 
 #[when("I locate Mesh Reduce in the tool palette")]
 fn when_locate_mesh_reduce(world: &mut SubdMeshWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::MeshReduce,
+        GuiSurfacingToolKind::MeshReduce,
+    );
     world.reduce_options = Some(MeshReduceOptionWindowState::default());
     world.located_mesh_tool = Some(LocatedMeshTool::Reduce);
 }
@@ -88,6 +107,12 @@ fn given_open_mesh_panel(world: &mut SubdMeshWorld) {
 
 #[when("I reduce it to 20 percent")]
 fn when_reduce_to_20_percent(world: &mut SubdMeshWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::MeshReduce),
+        &[("width", 20.0), ("target_triangles", 16.0)],
+    )
+    .expect("commit MeshReduce 20% via DesktopOwner");
     let panel = world.reduce_initial_mesh.as_ref().expect("open panel");
     let target = (panel.triangles.len() / 5).max(4);
     let reduced = decimate_mesh_shortest_edge(panel, target).expect("decimate panel to 20%");
@@ -96,6 +121,12 @@ fn when_reduce_to_20_percent(world: &mut SubdMeshWorld) {
 
 #[then("its boundary loop shape deviates less than the deviation limit")]
 fn then_boundary_loop_deviates_within_limit(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::MeshSurface { .. })),
+        "DesktopOwner must contain committed MeshReduce feature"
+    );
     let orig = world.reduce_initial_mesh.as_ref().expect("original panel");
     let reduced = world.reduce_result_mesh.as_ref().expect("reduced panel");
     let limit = world

@@ -12,12 +12,14 @@ use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use oblikovati_automation::dispatch::DispatchWakeup;
 use oblikovati_gui::{
-    CurveFilletOptionsWindow, GuiAdvancedSurfacingAction, MoveCvNormalOptionsWindow,
-    NewCvCurveOptionsWindow, NewEditPointCurveOptionsWindow, SymmetricModelingOptionsWindow,
-    TransformCvOptionsWindow,
+    CurveFilletOptionsWindow, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
+    GuiSurfacingToolKind, MoveCvNormalOptionsWindow, NewCvCurveOptionsWindow,
+    NewEditPointCurveOptionsWindow, SymmetricModelingOptionsWindow, TransformCvOptionsWindow,
 };
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
+use oblikovati_model::feature::part::PartFeatureDefinition;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::feature::work_plane::WorkPlaneDefinition;
 use oblikovati_model::surfacing::blend_curve::{BlendCurveSpec, CurveEnd};
 use oblikovati_model::surfacing::curve_tools::CurveFilletResult;
@@ -189,6 +191,92 @@ impl CurvesCvSymmetryWorld {
             .workspace()
             .active_document()
             .expect("active part document")
+    }
+
+    pub(super) fn ensure_owner_part(&mut self) {
+        if self
+            .owner
+            .documents()
+            .workspace()
+            .active_document()
+            .is_none()
+        {
+            self.owner.create_part_document().expect("create part");
+        }
+        self.owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(
+                true,
+            ))
+            .expect("enable class-A workspace");
+    }
+
+    pub(super) fn surfacing_state(&mut self) -> GuiAdvancedSurfacingState {
+        self.owner
+            .gui_command_state()
+            .expect("gui_command_state")
+            .advanced_surfacing
+    }
+
+    pub(super) fn start_tool(
+        &mut self,
+        action: GuiAdvancedSurfacingAction,
+        expected: GuiSurfacingToolKind,
+    ) {
+        self.ensure_owner_part();
+        self.owner
+            .advanced_surfacing_action_from_gui(action)
+            .expect("open surfacing tool");
+        assert_eq!(self.surfacing_state().active_surfacing_tool, Some(expected));
+    }
+
+    pub(super) fn commit_tool(
+        &mut self,
+        open_action: Option<GuiAdvancedSurfacingAction>,
+        params: &[(&str, f64)],
+    ) -> Result<String, String> {
+        self.ensure_owner_part();
+        if let Some(action) = open_action {
+            self.owner.advanced_surfacing_action_from_gui(action)?;
+        }
+        for &(key, value) in params {
+            self.owner.advanced_surfacing_action_from_gui(
+                GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                    key: key.to_string(),
+                    value,
+                },
+            )?;
+        }
+        self.owner.advanced_surfacing_action_from_gui(
+            GuiAdvancedSurfacingAction::SetSurfacingPickMode(false),
+        )?;
+        self.owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::AcceptSurfacingTool)?;
+        self.surfacing_ops()
+            .pop()
+            .map(|(name, _)| name)
+            .ok_or_else(|| "no committed surfacing feature found".to_string())
+    }
+
+    pub(super) fn surfacing_ops(&self) -> Vec<(String, SurfacingOperation)> {
+        let Some(doc_id) = self.owner.documents().workspace().active_document() else {
+            return Vec::new();
+        };
+        self.owner
+            .documents()
+            .workspace()
+            .session(doc_id)
+            .unwrap()
+            .snapshot()
+            .work_geometry
+            .features()
+            .iter()
+            .filter_map(|f| match f.definition() {
+                PartFeatureDefinition::Surfacing(def) => {
+                    Some((f.name().to_string(), def.operation().clone()))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     pub(super) fn curved_bicubic_patch() -> NurbsSurfacePatch {

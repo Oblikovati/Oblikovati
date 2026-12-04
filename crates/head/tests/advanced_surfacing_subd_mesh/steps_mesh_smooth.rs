@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step bindings for `features/advanced-surfacing/mesh-smooth/mesh-smooth.feature`.
 
-use super::harness::{dist3, make_grid_mesh};
+use super::harness::{
+    dist3, make_grid_mesh, owner_commit_tool, owner_start_tool, owner_surfacing_ops,
+};
 use super::{LocatedMeshTool, SubdMeshWorld};
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::mesh::{
     MeshSmoothOptionWindowState, TriangleMesh, taubin_smooth_mesh,
 };
@@ -50,6 +54,12 @@ fn given_noisy_scanned_mesh_region(world: &mut SubdMeshWorld) {
 
 #[when("I smooth it with two iterations")]
 fn when_smooth_two_iterations(world: &mut SubdMeshWorld) {
+    owner_commit_tool(
+        &mut world.owner,
+        Some(Act::MeshSmooth),
+        &[("width", 16.0), ("iterations", 2.0)],
+    )
+    .expect("commit MeshSmooth 2 iterations via DesktopOwner");
     let current = world.smooth_current_mesh.as_ref().expect("noisy mesh");
     let smoothed = taubin_smooth_mesh(current, 0.5, -0.53, 2, true).expect("taubin smooth 2");
     world.smooth_current_mesh = Some(smoothed);
@@ -58,6 +68,12 @@ fn when_smooth_two_iterations(world: &mut SubdMeshWorld) {
 
 #[then("the region's noise is visibly reduced")]
 fn then_noise_visibly_reduced(world: &mut SubdMeshWorld) {
+    assert!(
+        owner_surfacing_ops(&world.owner)
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::MeshSurface { .. })),
+        "DesktopOwner must contain committed MeshSmooth feature"
+    );
     let initial = world.smooth_initial_mesh.as_ref().expect("initial mesh");
     let smoothed = world.smooth_current_mesh.as_ref().expect("smoothed mesh");
     let rms_before = interior_rms_noise(initial);
@@ -73,6 +89,11 @@ fn then_noise_visibly_reduced(world: &mut SubdMeshWorld) {
 
 #[when("I locate Mesh Smooth in the tool palette")]
 fn when_locate_mesh_smooth(world: &mut SubdMeshWorld) {
+    owner_start_tool(
+        &mut world.owner,
+        Act::MeshSmooth,
+        GuiSurfacingToolKind::MeshSmooth,
+    );
     world.smooth_options = Some(MeshSmoothOptionWindowState::default());
     world.located_mesh_tool = Some(LocatedMeshTool::Smooth);
 }
@@ -95,6 +116,12 @@ fn when_click_smooth_twice(world: &mut SubdMeshWorld) {
     let iters = opts.number_of_iterations;
     let lock = opts.fix_boundaries;
     for _ in 0..2 {
+        owner_commit_tool(
+            &mut world.owner,
+            Some(Act::MeshSmooth),
+            &[("width", 16.0), ("iterations", iters as f64)],
+        )
+        .expect("commit MeshSmooth iteration pass via DesktopOwner");
         let cur = world.smooth_current_mesh.as_ref().expect("current mesh");
         let next = taubin_smooth_mesh(cur, 0.5, -0.53, iters, lock).expect("taubin smooth");
         world.smooth_current_mesh = Some(next);
@@ -104,6 +131,14 @@ fn when_click_smooth_twice(world: &mut SubdMeshWorld) {
 
 #[then("10 iterations have been applied")]
 fn then_10_iterations_applied(world: &mut SubdMeshWorld) {
+    let mesh_ops = owner_surfacing_ops(&world.owner)
+        .into_iter()
+        .filter(|(_, op)| matches!(op, SurfacingOperation::MeshSurface { .. }))
+        .count();
+    assert_eq!(
+        mesh_ops, 2,
+        "DesktopOwner must record two MeshSmooth passes"
+    );
     assert_eq!(world.smooth_applied_iterations, 10);
     let initial = world.smooth_initial_mesh.as_ref().expect("initial mesh");
     let accumulated = world.smooth_current_mesh.as_ref().expect("smoothed mesh");

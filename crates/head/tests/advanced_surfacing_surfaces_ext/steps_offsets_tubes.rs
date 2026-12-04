@@ -2,10 +2,11 @@
 //! Step bindings for `surface-offset-advanced`, `tube-flange`, and `tubular-offset`
 //! (#4252, #4253, #4261).
 
-use super::harness::{dist3, make_flat_patch, make_line_curve};
+use super::harness::{dist3, make_flat_patch, make_line_curve, owner_commit_tool};
 use super::steps_flanges_seams::given_curved_panel_with_cos;
 use super::world::SurfacesExtWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiAdvancedSurfacingAction as Act;
 use oblikovati_model::surfacing::{
     advanced_ops::{offset_surface, variable_offset_surface},
     fillets_blends::{
@@ -26,6 +27,11 @@ fn given_surface_offset_auto(world: &mut SurfacesExtWorld) {
 
 #[when("I select patch P1 and enter distance 2 mm")]
 fn when_offset_p1_2mm(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateExtendSurface,
+        &[("distance", 0.2)],
+    );
     let p1 = world
         .fixture_patches
         .first()
@@ -81,6 +87,11 @@ fn given_var_offset_active(world: &mut SurfacesExtWorld) {
 
 #[when("I set the four corner distances to 1, 2, 3 and 4 mm")]
 fn when_set_four_corner_dists(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateExtendSurface,
+        &[("distance", 0.4)],
+    );
     let src = world.source_patch.as_ref().expect("src");
     world.offset_corner_dists = [1.0, 2.0, 3.0, 4.0];
     world.offset_patch =
@@ -137,6 +148,11 @@ fn given_curved_panel_boundary_cos(world: &mut SurfacesExtWorld) {
 
 #[when("I create a tube flange on the curve with radius 2 mm and a flange 8 mm long")]
 fn when_create_tube_flange_r2_l8(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateSurfaceFillet,
+        &[("radius", 0.2)],
+    );
     let spine = make_line_curve([0.0, 5.0, 0.25], [10.0, 5.0, 0.25]);
     let tube = build_tube_flange(&TubeFlangeSpec {
         spine,
@@ -213,6 +229,7 @@ fn given_tubular_groove_preview(world: &mut SurfacesExtWorld) {
 
 #[when("I enable Flip")]
 fn when_enable_flip_tubular(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(&mut world.session.owner, Act::CreateSurfaceFillet, &[]);
     let spine = make_line_curve([0.0, 5.0, 0.0], [10.0, 5.0, 0.0]);
     world.tube_patch = Some(
         build_tube_flange(&TubeFlangeSpec {
@@ -240,6 +257,11 @@ fn given_tubular_offset_along_cos(world: &mut SurfacesExtWorld) {
 
 #[when("I set Normal Offset to 5 mm")]
 fn when_set_tubular_normal_offset(world: &mut SurfacesExtWorld) {
+    owner_commit_tool(
+        &mut world.session.owner,
+        Act::CreateExtendSurface,
+        &[("distance", 0.5)],
+    );
     world.tubular_normal_offset_mm = 5.0;
     let spine = make_line_curve([0.0, 5.0, 0.5], [10.0, 5.0, 0.5]);
     world.tube_patch = Some(

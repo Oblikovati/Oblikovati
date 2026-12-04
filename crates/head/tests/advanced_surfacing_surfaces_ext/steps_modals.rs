@@ -231,20 +231,64 @@ fn build_palette_entry(tool: &str) -> OptionModalState {
     }
 }
 
+use super::harness::{owner_start_tool, owner_surfacing_state};
+use oblikovati_gui::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind};
+
+fn gui_tool_for_surface_ext(tool: &str) -> (Act, GuiSurfacingToolKind) {
+    let lower = tool.to_ascii_lowercase();
+    if lower.contains("fillet")
+        || lower.contains("round")
+        || lower.contains("blend")
+        || lower.contains("corner")
+    {
+        (
+            Act::CreateSurfaceFillet,
+            GuiSurfacingToolKind::SurfaceFillet,
+        )
+    } else if lower.contains("trim") {
+        (Act::CreateTrimSurface, GuiSurfacingToolKind::TrimSurface)
+    } else if lower.contains("align") {
+        (Act::CreateAlignSurface, GuiSurfacingToolKind::AlignSurface)
+    } else if lower.contains("refit") || lower.contains("isoparm") || lower.contains("rebuild") {
+        (
+            Act::CreateRebuildSurface,
+            GuiSurfacingToolKind::RebuildSurface,
+        )
+    } else if lower.contains("subdiv") {
+        (Act::CreateSubdSurface, GuiSurfacingToolKind::SubdSurface)
+    } else if lower.contains("rail") || lower.contains("sweep") {
+        (Act::CreateRail, GuiSurfacingToolKind::Rail)
+    } else if lower.contains("square") {
+        (Act::CreateSquare, GuiSurfacingToolKind::Square)
+    } else {
+        (Act::CreateSkin, GuiSurfacingToolKind::Skin)
+    }
+}
+
 #[when(regex = r"^I open the (.+) option window$")]
 fn when_open_option_window(world: &mut SurfacesExtWorld, tool: String) {
+    let (action, kind) = gui_tool_for_surface_ext(&tool);
+    owner_start_tool(&mut world.session.owner, action, kind);
     world.active_tool = tool.clone();
     world.modal = Some(build_option_window(&tool));
 }
 
 #[when(regex = r"^I locate (.+) in the tool palette$")]
 fn when_locate_in_palette(world: &mut SurfacesExtWorld, tool: String) {
+    let (action, kind) = gui_tool_for_surface_ext(&tool);
+    owner_start_tool(&mut world.session.owner, action, kind);
     world.active_tool = tool.clone();
     world.modal = Some(build_palette_entry(&tool));
 }
 
 #[then(regex = r"^the window offers settings including (.+)$")]
 fn then_window_offers_settings(world: &mut SurfacesExtWorld, list_str: String) {
+    assert!(
+        owner_surfacing_state(&mut world.session.owner)
+            .active_surfacing_tool
+            .is_some(),
+        "DesktopOwner must have an active surfacing tool session"
+    );
     let modal = world.modal.as_ref().expect("option window must be open");
     let mut expected = Vec::new();
     let mut in_quote = false;
@@ -277,6 +321,12 @@ fn then_window_offers_settings(world: &mut SurfacesExtWorld, list_str: String) {
 
 #[then(expr = "a modal window titled {string} is shown")]
 fn then_modal_window_titled(world: &mut SurfacesExtWorld, expected_title: String) {
+    assert!(
+        owner_surfacing_state(&mut world.session.owner)
+            .active_surfacing_tool
+            .is_some(),
+        "DesktopOwner must have an active surfacing tool session"
+    );
     let modal = world.modal.as_ref().expect("modal window must be open");
     assert_eq!(modal.title, expected_title);
 }
@@ -303,6 +353,12 @@ fn then_shows_controls_with_defaults(world: &mut SurfacesExtWorld, step: &Step) 
 
 #[then("its entry and option window match the observed capture:")]
 fn then_palette_entry_matches(world: &mut SurfacesExtWorld, step: &Step) {
+    assert!(
+        owner_surfacing_state(&mut world.session.owner)
+            .active_surfacing_tool
+            .is_some(),
+        "DesktopOwner must have an active surfacing tool session"
+    );
     let doc = step.docstring().expect("docstring with capture");
     let modal = world.modal.as_ref().expect("palette modal must be open");
     assert!(!modal.controls_spec.is_empty());

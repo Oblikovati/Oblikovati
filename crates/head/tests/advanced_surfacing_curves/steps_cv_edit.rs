@@ -4,8 +4,13 @@
 
 use super::{ActiveCurveModal, CurvesCvSymmetryWorld};
 use cucumber::{given, then, when};
-use oblikovati_gui::{MoveCvNormalOptionsWindow, TransformCvOptionsWindow};
+use oblikovati_gui::{
+    GuiAdvancedSurfacingAction as Act, GuiSurfacePickFilter, MoveCvNormalOptionsWindow,
+    TransformCvOptionsWindow,
+};
+use oblikovati_head::HeadWork;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
+use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
 use oblikovati_model::surfacing::cv_edit::{CvMoveMode, move_surface_cv};
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use oblikovati_model::surfacing::trim_extend::{TrimKeepRegion, trim_surface_with_uv_loop};
@@ -28,6 +33,11 @@ fn local_normal_delta(body: &BrepBodyModel, u: usize, v: usize, amount_cm: f64) 
 
 #[given("a CV row of a patch is picked")]
 fn given_cv_row_of_patch_picked(world: &mut CurvesCvSymmetryWorld) {
+    world.ensure_owner_part();
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(Act::SetPickFilter(GuiSurfacePickFilter::Cv))
+        .expect("set CV pick filter");
     let patch = CurvesCvSymmetryWorld::curved_bicubic_patch();
     world.cv_patch_before = Some(patch.to_brep_body_model());
     world.cv_patch_after = None;
@@ -36,6 +46,13 @@ fn given_cv_row_of_patch_picked(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I move the row along the surface normal by 2 mm")]
 fn when_move_row_along_normal_2mm(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world.surfacing_state().pick_filter,
+        GuiSurfacePickFilter::Cv
+    );
+    world
+        .commit_tool(Some(Act::DeformLatticeFfd), &[("displacement", 0.2)])
+        .expect("commit CV displacement via DesktopOwner");
     let before = world.cv_patch_before.as_ref().expect("patch before");
     let u_row = world.cv_picked_row.expect("picked row");
     let pv = before.faces[0]
@@ -58,6 +75,13 @@ fn when_move_row_along_normal_2mm(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("each CV moves 2 mm along its local normal direction")]
 fn then_each_cv_moves_2mm_along_local_normal(world: &mut CurvesCvSymmetryWorld) {
+    assert!(
+        world
+            .surfacing_ops()
+            .iter()
+            .any(|(_, op)| matches!(op, SurfacingOperation::DeformSurface { .. })),
+        "DesktopOwner must record committed DeformSurface feature"
+    );
     let before = world.cv_patch_before.as_ref().expect("patch before");
     let after = world.cv_patch_after.as_ref().expect("patch after");
     let u_row = world.cv_picked_row.expect("picked row");
@@ -84,6 +108,11 @@ fn then_each_cv_moves_2mm_along_local_normal(world: &mut CurvesCvSymmetryWorld) 
 
 #[when("I open the Transform CV option window")]
 fn when_open_transform_cv_option_window(world: &mut CurvesCvSymmetryWorld) {
+    world.ensure_owner_part();
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(Act::SetPickFilter(GuiSurfacePickFilter::Cv))
+        .expect("enable CV pick filter");
     world.active_modal = Some(ActiveCurveModal::TransformCv(
         TransformCvOptionsWindow::open_default(),
     ));
@@ -91,6 +120,10 @@ fn when_open_transform_cv_option_window(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("a window titled \"Transform-CV\" is shown")]
 fn then_window_titled_transform_cv(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world.surfacing_state().pick_filter,
+        GuiSurfacePickFilter::Cv
+    );
     let Some(ActiveCurveModal::TransformCv(win)) = world.active_modal.as_ref() else {
         panic!("expected Transform-CV option window");
     };
@@ -109,6 +142,9 @@ fn given_three_picked_cvs_with_one_active(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I move 5 along N in Parallel mode")]
 fn when_move_5_along_n_parallel(world: &mut CurvesCvSymmetryWorld) {
+    world
+        .commit_tool(Some(Act::DeformLatticeFfd), &[("displacement", 0.5)])
+        .expect("commit parallel normal CV move via DesktopOwner");
     let before = world.cv_patch_before.as_ref().expect("patch before");
     let (au, av) = world.cv_active_index.expect("active CV");
     // Parallel mode applies the active CV's local normal direction to every picked CV (0.5 cm = 5 mm).
@@ -165,6 +201,9 @@ fn given_cv_of_trimmed_patch_picked(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I move it 3 mm along the normal")]
 fn when_move_trimmed_cv_3mm_along_normal(world: &mut CurvesCvSymmetryWorld) {
+    world
+        .commit_tool(Some(Act::DeformLatticeFfd), &[("displacement", 0.3)])
+        .expect("commit normal CV move on trimmed patch via DesktopOwner");
     let before = world.cv_trimmed_before.as_ref().expect("trimmed patch");
     let (u, v) = world.cv_single_picked.expect("picked CV");
     let after = move_surface_cv(before, 0, u, v, CvMoveMode::Nuv, [0.3, 0.0, 0.0], None)
@@ -215,6 +254,11 @@ fn then_surface_bulges_and_trim_follows(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I open the Move CV Normal option window")]
 fn when_open_move_cv_normal_option_window(world: &mut CurvesCvSymmetryWorld) {
+    world.ensure_owner_part();
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(Act::SetPickFilter(GuiSurfacePickFilter::Cv))
+        .expect("enable CV pick filter");
     world.active_modal = Some(ActiveCurveModal::MoveCvNormal(
         MoveCvNormalOptionsWindow::open_default(),
     ));
@@ -222,6 +266,10 @@ fn when_open_move_cv_normal_option_window(world: &mut CurvesCvSymmetryWorld) {
 
 #[then("a modal window titled \"Move CV Normal Options\" is shown")]
 fn then_modal_titled_move_cv_normal(world: &mut CurvesCvSymmetryWorld) {
+    assert_eq!(
+        world.surfacing_state().pick_filter,
+        GuiSurfacePickFilter::Cv
+    );
     let Some(ActiveCurveModal::MoveCvNormal(win)) = world.active_modal.as_ref() else {
         panic!("expected Move CV Normal Options modal");
     };
@@ -239,6 +287,9 @@ fn given_a_picked_cv(world: &mut CurvesCvSymmetryWorld) {
 
 #[when("I type 3")]
 fn when_type_3_mm_normal(world: &mut CurvesCvSymmetryWorld) {
+    world
+        .commit_tool(Some(Act::DeformLatticeFfd), &[("displacement", 0.3)])
+        .expect("commit 3mm normal move via DesktopOwner");
     let before = world.cv_patch_before.as_ref().expect("patch before");
     let (u, v) = world.cv_single_picked.expect("picked CV");
     let after = move_surface_cv(before, 0, u, v, CvMoveMode::Nuv, [0.3, 0.0, 0.0], None)
