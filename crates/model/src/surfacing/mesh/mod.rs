@@ -2,9 +2,11 @@
 //! Hybrid triangle mesh processing, OBJ/XYZ I/O, scan repair, smoothing, decimation,
 //! planar slicing, and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
 
+mod decimate_large;
 pub mod fit_nurbs;
 pub mod io;
 pub mod ops_ext;
+pub mod options;
 pub mod repair;
 mod repair_helpers;
 
@@ -19,10 +21,14 @@ pub use ops_ext::{
     mesh_collar, mesh_cut_with_plane, mesh_extract_boundaries, mesh_offset,
     mesh_reverse_orientation, mesh_stitch,
 };
+pub use options::{
+    MeshHoleFillOptionWindowState, MeshHoleFillQuality, MeshReduceMode,
+    MeshReduceOptionWindowState, MeshSmoothOptionWindowState, MeshSmoothSelectionMode,
+};
 pub use repair::{
     HoleFillReport, decimate_mesh_shortest_edge, fill_planar_boundary_holes,
-    remove_degenerate_triangles, slice_mesh_with_plane, taubin_smooth_mesh,
-    weld_duplicate_vertices,
+    fill_planar_boundary_holes_with_max_size, remove_degenerate_triangles, slice_mesh_with_plane,
+    taubin_smooth_mesh, weld_duplicate_vertices,
 };
 
 use super::primary_surfaces::PrimarySurfaceError;

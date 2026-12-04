@@ -4,6 +4,7 @@
 
 use super::{
     MeshError, canonical_edge,
+    decimate_large::decimate_mesh_spatial_clustering,
     io::TriangleMesh,
     repair_helpers::{
         boundary_vertex_flags, build_vertex_neighbors, chain_segments_into_polylines, compact_mesh,
@@ -126,6 +127,17 @@ pub fn remove_degenerate_triangles(
 ///
 /// Example: `let report = fill_planar_boundary_holes(&mesh)?;`
 pub fn fill_planar_boundary_holes(mesh: &TriangleMesh) -> Result<HoleFillReport, MeshError> {
+    fill_planar_boundary_holes_with_max_size(mesh, usize::MAX)
+}
+
+/// Detect closed open-boundary loops with at most `max_hole_edges` border edges and
+/// ear/fan-triangulate each qualifying planar hole.
+///
+/// Example: `let report = fill_planar_boundary_holes_with_max_size(&mesh, 150)?;`
+pub fn fill_planar_boundary_holes_with_max_size(
+    mesh: &TriangleMesh,
+    max_hole_edges: usize,
+) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let edge_counts = count_undirected_edges(&mesh.triangles);
     let mut next_map: HashMap<usize, Vec<usize>> = HashMap::new();
@@ -156,6 +168,9 @@ pub fn fill_planar_boundary_holes(mesh: &TriangleMesh) -> Result<HoleFillReport,
             if let Some(loop_verts) =
                 trace_boundary_loop(start, first_next, &next_map, &mut visited_edges)
             {
+                if loop_verts.len() > max_hole_edges {
+                    continue;
+                }
                 let patch = triangulate_boundary_loop(&mesh.vertices, &loop_verts);
                 if !patch.is_empty() {
                     holes_filled += 1;
@@ -219,6 +234,9 @@ pub fn decimate_mesh_shortest_edge(
     target_triangles: usize,
 ) -> Result<TriangleMesh, MeshError> {
     mesh.validate()?;
+    if mesh.triangles.len() > 10_000 && mesh.triangles.len() > target_triangles {
+        return Ok(decimate_mesh_spatial_clustering(mesh, target_triangles));
+    }
     let mut verts = mesh.vertices.clone();
     let mut tris: Vec<Option<[usize; 3]>> = mesh.triangles.iter().copied().map(Some).collect();
     let mut active = tris.len();

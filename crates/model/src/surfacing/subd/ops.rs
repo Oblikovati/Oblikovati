@@ -152,6 +152,124 @@ pub fn subd_bridge_faces(
     Ok(next)
 }
 
+/// Bridge two disjoint open boundary edge loops with matching vertex counts by inserting
+/// `divisions` rings of minimum-twist manifold quads. Refuses interior edges (edges incident to
+/// more than one face).
+///
+/// Example: `let bridged = subd_bridge_edge_loops(&two_open_boxes, &loop_a, &loop_b, 1)?;`
+pub fn subd_bridge_edge_loops(
+    cage: &SubdCage,
+    loop_a: &[usize],
+    loop_b: &[usize],
+    divisions: usize,
+) -> Result<SubdCage, SubdError> {
+    cage.validate()?;
+    if divisions == 0 {
+        return Err(SubdError::IncompatibleBridge(
+            "bridge divisions must be >= 1".into(),
+        ));
+    }
+    if loop_a.len() < 3 || loop_a.len() != loop_b.len() {
+        return Err(SubdError::IncompatibleBridge(format!(
+            "bridge edge loops must have matching lengths >= 3, got {} and {}",
+            loop_a.len(),
+            loop_b.len()
+        )));
+    }
+    let set_a: BTreeSet<usize> = loop_a.iter().copied().collect();
+    let set_b: BTreeSet<usize> = loop_b.iter().copied().collect();
+    if set_a.len() != loop_a.len() || set_b.len() != loop_b.len() {
+        return Err(SubdError::IncompatibleBridge(
+            "bridge edge loops must not contain duplicate vertices".into(),
+        ));
+    }
+    if loop_b.iter().any(|v| set_a.contains(v)) {
+        return Err(SubdError::IncompatibleBridge(
+            "bridged edge loops must be vertex-disjoint".into(),
+        ));
+    }
+
+    let mut edge_counts: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut directed_edges: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for face in &cage.faces {
+        let m = face.len();
+        for i in 0..m {
+            let (u, v) = (face[i], face[(i + 1) % m]);
+            *edge_counts.entry(canonical_edge(u, v)).or_insert(0) += 1;
+            directed_edges.insert((u, v));
+        }
+    }
+
+    let k = loop_a.len();
+    for (label, lp) in [("first", loop_a), ("second", loop_b)] {
+        for i in 0..k {
+            let (u, v) = (lp[i], lp[(i + 1) % k]);
+            match edge_counts.get(&canonical_edge(u, v)).copied().unwrap_or(0) {
+                0 => return Err(SubdError::InvalidEdge { v0: u, v1: v }),
+                1 => {}
+                _ => {
+                    return Err(SubdError::IncompatibleBridge(format!(
+                        "cannot bridge interior edge ({u}, {v}) in {label} loop; only open boundary edges may be bridged"
+                    )));
+                }
+            }
+        }
+    }
+
+    // Orient ring_a opposite to its existing face half-edges, and ring_b in the SAME direction
+    // as its existing face half-edges so quad [a_i, a_j, b_j, b_i] opposes both boundary loops.
+    let mut ring_a = loop_a.to_vec();
+    if directed_edges.contains(&(ring_a[0], ring_a[1])) {
+        ring_a.reverse();
+    }
+    let mut ring_b = loop_b.to_vec();
+    if !directed_edges.contains(&(ring_b[0], ring_b[1])) {
+        ring_b.reverse();
+    }
+
+    let best_shift = (0..k)
+        .min_by(|&s1, &s2| {
+            let d1 = bridge_pairing_cost(&ring_a, &ring_b, s1, &cage.vertices);
+            let d2 = bridge_pairing_cost(&ring_a, &ring_b, s2, &cage.vertices);
+            d1.total_cmp(&d2)
+        })
+        .unwrap_or(0);
+    let ring_b_aligned: Vec<usize> = (0..k).map(|i| ring_b[(i + best_shift) % k]).collect();
+
+    let mut next = cage.clone();
+    let mut rings: Vec<Vec<usize>> = Vec::with_capacity(divisions + 1);
+    rings.push(ring_a.clone());
+    for step in 1..divisions {
+        let t = (step as f64) / (divisions as f64);
+        let mut mid_ring = Vec::with_capacity(k);
+        for i in 0..k {
+            let pa = cage.vertices[ring_a[i]];
+            let pb = cage.vertices[ring_b_aligned[i]];
+            let p = [
+                pa[0] + (pb[0] - pa[0]) * t,
+                pa[1] + (pb[1] - pa[1]) * t,
+                pa[2] + (pb[2] - pa[2]) * t,
+            ];
+            let idx = next.vertices.len();
+            next.vertices.push(p);
+            mid_ring.push(idx);
+        }
+        rings.push(mid_ring);
+    }
+    rings.push(ring_b_aligned);
+
+    for seg in 0..divisions {
+        let r0 = &rings[seg];
+        let r1 = &rings[seg + 1];
+        for i in 0..k {
+            let j = (i + 1) % k;
+            next.faces.push(vec![r0[i], r0[j], r1[j], r1[i]]);
+        }
+    }
+    next.validate()?;
+    Ok(next)
+}
+
 /// Delete `face_idx` from the cage, compacting any orphaned vertices and remapping creases.
 ///
 /// Example: `let open_box = subd_delete_face(&box_cage, 1)?;`

@@ -169,6 +169,7 @@ pub(crate) fn find_best_collapsible_edge(
     let active_tris: Vec<[usize; 3]> = tris.iter().filter_map(|t| *t).collect();
     let edge_counts = count_undirected_edges(&active_tris);
     let boundary = boundary_vertex_flags(verts.len(), &active_tris);
+    let corners = boundary_corner_flags(verts, &edge_counts);
     let neighbors = build_vertex_neighbors(verts.len(), &active_tris);
 
     let mut edges: Vec<((usize, usize), f64)> = edge_counts
@@ -185,6 +186,9 @@ pub(crate) fn find_best_collapsible_edge(
         if boundary[u] && boundary[v] && inc > 1 {
             continue;
         }
+        if corners[u] && corners[v] {
+            continue;
+        }
         let shared = neighbors[u]
             .iter()
             .filter(|nb| neighbors[v].binary_search(nb).is_ok())
@@ -192,9 +196,9 @@ pub(crate) fn find_best_collapsible_edge(
         if shared != inc {
             continue;
         }
-        let new_pos = if boundary[u] && !boundary[v] {
+        let new_pos = if corners[u] || (boundary[u] && !boundary[v]) {
             verts[u]
-        } else if boundary[v] && !boundary[u] {
+        } else if corners[v] || (boundary[v] && !boundary[u]) {
             verts[v]
         } else {
             vec_scale(vec_add(verts[u], verts[v]), 0.5)
@@ -204,6 +208,36 @@ pub(crate) fn find_best_collapsible_edge(
         }
     }
     None
+}
+
+fn boundary_corner_flags(
+    verts: &[[f64; 3]],
+    edge_counts: &HashMap<(usize, usize), usize>,
+) -> Vec<bool> {
+    let mut b_adj = vec![Vec::new(); verts.len()];
+    for (&(u, v), &count) in edge_counts {
+        if count == 1 {
+            b_adj[u].push(v);
+            b_adj[v].push(u);
+        }
+    }
+    let cos_thresh = 15.0_f64.to_radians().cos();
+    b_adj
+        .into_iter()
+        .enumerate()
+        .map(|(v, nbs)| {
+            if nbs.len() != 2 {
+                return !nbs.is_empty();
+            }
+            let Some(d0) = vec_normalize(vec_sub(verts[nbs[0]], verts[v])) else {
+                return true;
+            };
+            let Some(d1) = vec_normalize(vec_sub(verts[v], verts[nbs[1]])) else {
+                return true;
+            };
+            vec_dot(d0, d1) < cos_thresh
+        })
+        .collect()
 }
 
 fn collapse_preserves_normals(
