@@ -92,7 +92,7 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
                             &mut cancelled,
                         )?;
                     }
-                    let outcome = evaluation.evaluate_entry(&working, backend, id);
+                    let outcome = evaluation.evaluate_entry_timed(&working, backend, id);
                     evaluated_features += 1;
                     controller
                         .record_result(id, outcome)
@@ -324,5 +324,8 @@ fn apply_feature_delta<Body: Clone, Failure>(
         .carry_forward_delta(&prev_before.body_lineage, &prev_after.body_lineage);
     if let Some(deleted) = prev_after.deleted.get(&id) {
         target.deleted.insert(id, deleted.clone());
+    }
+    if let Some(perf) = prev_after.perf.get(&id) {
+        target.perf.insert(id, *perf);
     }
 }

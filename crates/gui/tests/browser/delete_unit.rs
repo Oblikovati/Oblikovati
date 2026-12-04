@@ -83,6 +83,7 @@ fn sketch_context_menu_delete_is_disabled_when_consumed_or_editing() {
                 suppressed: false,
                 extended: None,
                 kind: "Extrusion",
+                perf_summary: None,
             });
         }
         settle_browser_layout(&mut engine, &request);
@@ -121,6 +122,7 @@ fn delete_key_deletes_selected_sketch_feature_and_multi_selection() {
                 suppressed: false,
                 extended: None,
                 kind: "Extrusion",
+                perf_summary: None,
             });
         }
     }

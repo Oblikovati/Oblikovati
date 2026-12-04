@@ -327,3 +327,94 @@ fn surfacing_car_workload_profile_and_perf_guard() {
     // Keep NurbsCurve3D import used if needed
     let _ = std::any::type_name::<NurbsCurve3D>();
 }
+
+#[test]
+fn features_add_get_and_perf_expose_per_feature_timing_telemetry() {
+    let mut files: FileWorkspace<SilentObserver, SilentObserver, MemoryDocumentFiles> =
+        FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
+    let mut guids = TestGuids(4260);
+    let policy = test_policy();
+    let mut replay = PartReplayService::with_policy(policy).expect("policy");
+    let extrude = TestExtrudeAccess(policy);
+    let mut registry = TransientBrepRegistry::new();
+    let mut factory = SilentFactory;
+    let host = FileHost::new(&mut files, &mut guids, "test")
+        .with_observer_factory(&mut factory)
+        .with_part_topology(&mut replay)
+        .with_extrusion(&extrude)
+        .with_transient_brep(&mut registry);
+
+    let _: DocumentInfo = wire_call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        &CreateDocumentArgs {
+            type_: "part".into(),
+            name: "perf-telemetry".into(),
+            ..Default::default()
+        },
+    )
+    .expect("create part");
+
+    // Create a skin surface with 3 stations x 4 CVs = 12 input CVs.
+    let sections = canopy_sections(3, 4, 0.0);
+    let added: serde_json::Value = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "skin".into(),
+            args: JsonValue(Some(json!({
+                "name": "PerfSkin",
+                "sections": sections,
+            }))),
+        },
+    )
+    .expect("add skin");
+
+    let id = added["id"].as_u64().expect("feature id");
+    let add_perf = added
+        .get("perf")
+        .expect("features.add response must contain perf record");
+    let wall_ms = add_perf["wallMs"].as_f64().expect("wallMs f64");
+    assert!(wall_ms.is_finite() && wall_ms >= 0.0);
+    assert_eq!(add_perf["inputCvCount"].as_u64(), Some(12));
+    assert!(
+        add_perf["outputFaceCount"].as_u64().unwrap_or(0) >= 1,
+        "expected >= 1 output face, got {add_perf}"
+    );
+    assert_eq!(add_perf["facetCount"].as_u64(), Some(0));
+
+    // features.get also exposes perf both at top level and under feature.perf.
+    let fetched: serde_json::Value = wire_call(
+        &host,
+        METHOD_FEATURES_GET,
+        &FeatureRefArgs { id },
+    )
+    .expect("features.get");
+    assert_eq!(fetched["perf"]["inputCvCount"].as_u64(), Some(12));
+    assert_eq!(fetched["feature"]["perf"]["inputCvCount"].as_u64(), Some(12));
+
+    // features.perf queries by name, by id, and lists all features.
+    let by_name: serde_json::Value = wire_call(
+        &host,
+        oblikovati_automation::METHOD_FEATURES_PERF,
+        &json!({ "name": "PerfSkin" }),
+    )
+    .expect("features.perf by name");
+    assert_eq!(by_name["id"].as_u64(), Some(id));
+    assert_eq!(by_name["perf"]["inputCvCount"].as_u64(), Some(12));
+    assert!(by_name["perf"]["wallMs"].as_f64().unwrap() >= 0.0);
+
+    let all: serde_json::Value = wire_call(
+        &host,
+        oblikovati_automation::METHOD_FEATURES_PERF,
+        &json!({}),
+    )
+    .expect("features.perf list");
+    let entries = all["features"].as_array().expect("features array");
+    assert!(
+        entries
+            .iter()
+            .any(|e| e["name"] == "PerfSkin" && e["perf"]["inputCvCount"] == 12),
+        "expected PerfSkin in features.perf list: {all}"
+    );
+}

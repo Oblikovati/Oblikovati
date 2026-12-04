@@ -4,6 +4,10 @@ use super::*;
 
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     pub(super) fn add_feature(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let encoded = self.add_feature_inner(request)?;
+        crate::feature_perf::attach_perf_to_response(self.files, encoded)
+    }
+    fn add_feature_inner(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: AddFeatureArgs = decode(METHOD_FEATURES_ADD, request)?;
         crate::feature_args_schema::validate_feature_args(&args.kind, &args.args.0)?;
         if crate::surfacing::is_surfacing_kind(args.kind.as_str())

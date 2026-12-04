@@ -27,8 +27,7 @@ impl PartBlendKind {
     /// Decline an unavailable operation; example: `kind.unsupported()`.
     pub fn unsupported<Failure>(self) -> PartFeatureFailure<Failure> {
         let kind = match self {
-            Self::Fillet => "fillet",
-            Self::Chamfer => "chamfer",
+            Self::Fillet => "fillet", Self::Chamfer => "chamfer",
         };
         PartFeatureFailure::Unsupported(format!(
             "{kind}: expected an available named-edge evaluator"
@@ -82,6 +81,7 @@ pub struct PartFeatureEvaluation<Body, Failure> {
     pub(super) body_lineage: super::body_lineage::BodyLineageIndex,
     pub(super) deleted: BTreeMap<FeatureId, Vec<u8>>,
     pub(super) health: Vec<FeatureHealthRecord<PartFeatureFailure<Failure>>>,
+    pub(super) perf: BTreeMap<FeatureId, super::FeaturePerfRecord>,
     pub(super) source: Option<std::sync::Arc<DocumentSnapshot>>,
 }
 /// One ordered part result and the solved sketches that produced it.
@@ -125,6 +125,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             body_lineage: super::body_lineage::BodyLineageIndex::default(),
             deleted: BTreeMap::new(),
             health: Vec::new(),
+            perf: BTreeMap::new(),
             source: None,
         }
     }
