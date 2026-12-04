@@ -164,6 +164,26 @@ impl_desktop_owner! {
             return Ok(false);
         };
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            if self.create_features.spatial_sketch.part_overlap.is_active()
+                && inputs.iter().any(|ev| {
+                    matches!(
+                        ev,
+                        ViewportEvent::Input(
+                            ViewportInput::Key {
+                                key: ViewportKey::Cancel,
+                                pressed: true,
+                            } | ViewportInput::PhysicalKey {
+                                key: ViewportPhysicalKey::Escape,
+                                pressed: true,
+                                ..
+                            }
+                        )
+                    )
+                })
+            {
+                self.create_features.spatial_sketch.part_overlap.clear();
+                return Ok(true);
+            }
             return Ok(false);
         };
         self.refresh_spatial_dimension_pixels(document, sketch_id, window);
@@ -312,6 +332,10 @@ impl_desktop_owner! {
         if st.spline.has_selection() {
             st.spline.clear_selection();
             st.pick_cue = None;
+            return true;
+        }
+        if self.create_features.spatial_sketch.part_overlap.is_active() {
+            self.create_features.spatial_sketch.part_overlap.clear();
             return true;
         }
         false

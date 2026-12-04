@@ -129,7 +129,7 @@ fn orient_view(
     if fit && selection_pivot {
         return fit_selection_view(window, current, camera);
     }
-    let changed = window.set_view_camera(camera)?;
+    let changed = window.set_view_camera_recorded(camera)?;
     if fit {
         window.navigate_view(FIT_THE_MODEL)
     } else {

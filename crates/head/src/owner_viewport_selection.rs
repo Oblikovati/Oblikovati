@@ -235,6 +235,7 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         if !preserve_on_miss {
             self.model_pick_cue = None;
+            self.create_features.spatial_sketch.part_overlap.clear();
         }
         let Some(allowed) = self.part_pick_filter(document, depth_window.is_some()) else {
             return Ok(false);
