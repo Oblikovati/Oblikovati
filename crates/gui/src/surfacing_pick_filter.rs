@@ -56,7 +56,7 @@ impl GuiSurfacePickFilter {
     }
 }
 
-/// Snapshot of Advanced Surfacing workspace & P0 foundation state on `GuiCommandState`.
+/// Snapshot of Advanced Surfacing workspace, P0 foundation, and Studio shell state on `GuiCommandState`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiAdvancedSurfacingState {
     /// Exposes the `Advanced Surfaces` ribbon tab on Part documents when enabled.
@@ -65,10 +65,20 @@ pub struct GuiAdvancedSurfacingState {
     pub pick_filter: GuiSurfacePickFilter,
     /// Name of the active construction plane (`cplane#1`), if any.
     pub active_construction_plane: Option<String>,
+    /// Active diagnostic shader mode label (e.g. `"Zebra"`), if any (#4260).
+    pub active_diagnostic_shader: Option<String>,
+    /// Whether layer symmetry visualization/modeling is active (#4260).
+    pub symmetry_active: bool,
+    /// Whether NURBS control vertices (CVs) are displayed (#4260).
+    pub show_cvs: bool,
+    /// Whether NURBS control hulls are displayed (#4260).
+    pub show_hulls: bool,
+    /// Number of Studio display layers registered on the active document (#4260).
+    pub layer_count: usize,
 }
 
 /// Shell actions dispatched by the Advanced Surfaces ribbon tab and pick-filter controls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiAdvancedSurfacingAction {
     SetWorkspaceEnabled(bool),
     SetPickFilter(GuiSurfacePickFilter),
@@ -76,11 +86,15 @@ pub enum GuiAdvancedSurfacingAction {
     CreateConstructionPlane,
     ToggleConstructionPlane,
     CenterPivot,
+    ToggleSymmetry,
+    ToggleCvDisplay,
+    ToggleHullDisplay,
+    SetDiagnosticShader(Option<String>),
 }
 
 impl GuiAdvancedSurfacingAction {
-    /// Determine whether an Advanced Surfacing P0 action is enabled for the active document.
-    pub fn enabled(self, state: &GuiCommandState) -> bool {
+    /// Determine whether an Advanced Surfacing action is enabled for the active document.
+    pub fn enabled(&self, state: &GuiCommandState) -> bool {
         use oblikovati_api::types::DOCUMENT_PART;
         if matches!(self, Self::SetWorkspaceEnabled(_)) {
             return state.document.is_some() && state.document_type == Some(DOCUMENT_PART);
@@ -123,5 +137,33 @@ mod tests {
 
         state.authoring = crate::GuiAuthoringContext::Sketch;
         assert!(!action.enabled(&state));
+    }
+
+    #[test]
+    fn studio_shell_state_defaults_and_actions_enablement() {
+        let defaults = GuiAdvancedSurfacingState::default();
+        assert!(!defaults.workspace_enabled);
+        assert_eq!(defaults.pick_filter, GuiSurfacePickFilter::All);
+        assert!(defaults.active_construction_plane.is_none());
+        assert!(defaults.active_diagnostic_shader.is_none());
+        assert!(!defaults.symmetry_active);
+        assert!(!defaults.show_cvs);
+        assert!(!defaults.show_hulls);
+        assert_eq!(defaults.layer_count, 0);
+
+        let state = GuiCommandState {
+            document: Some(1),
+            document_type: Some(DOCUMENT_PART),
+            ..Default::default()
+        };
+        for action in [
+            GuiAdvancedSurfacingAction::ToggleSymmetry,
+            GuiAdvancedSurfacingAction::ToggleCvDisplay,
+            GuiAdvancedSurfacingAction::ToggleHullDisplay,
+            GuiAdvancedSurfacingAction::SetDiagnosticShader(Some("Zebra".to_string())),
+            GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
+        ] {
+            assert!(action.enabled(&state));
+        }
     }
 }
