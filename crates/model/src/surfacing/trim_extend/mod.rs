@@ -16,8 +16,14 @@ mod tests;
 pub use cos::{CurveOnSurface2D, project_curve_onto_surface, surface_plane_intersection_cos};
 pub use extend::{ExtendMode, extend_surface_edge};
 pub use orientation::{ShellOrientationResult, reverse_surface_orientation, unify_shell_normals};
-pub use trim::{TrimKeepRegion, trim_surface_with_uv_loop, untrim_surface};
-pub use trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
+pub use trim::{
+    TrimKeepRegion, UntrimStages, append_trim_hole_uv_loop, trim_surface_with_uv_loop,
+    untrim_surface, untrim_surface_stages,
+};
+pub use trim_3d::{
+    trim_surface_by_3d_curve, trim_surface_by_cos_strict, trim_surface_by_plane,
+    validate_cos_encloses_region,
+};
 pub use trim_convert::trim_convert_uv_region;
 
 use super::primary_surfaces::PrimarySurfaceError;

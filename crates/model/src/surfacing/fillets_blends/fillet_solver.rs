@@ -96,7 +96,57 @@ pub(crate) fn select_spine_direction(
 
     best_dir
         .map(|(dir, x, _)| (dir, x))
-        .ok_or_else(|| "could not locate rolling-ball fillet contact between input surfaces".into())
+        .ok_or_else(|| "No fillet: sets do not meet within radius".into())
+}
+
+/// Trace rolling-ball stations along `surface_a`, falling back to tracing along `surface_b`
+/// when `surface_b` spans a shorter extent along the intersection, and returning stations
+/// in `(surface_a, surface_b)` order.
+pub(crate) fn trace_fillet_stations_symmetric(
+    spec: &SurfaceFilletSpec,
+    sign_a: f64,
+    sign_b: f64,
+    initial_r: f64,
+    n_stations: usize,
+) -> Result<Vec<FilletStation>, String> {
+    let first = select_spine_direction(&spec.surface_a, &spec.surface_b, sign_a, sign_b, initial_r)
+        .and_then(|(sweep_u_a, seed_x)| {
+            trace_fillet_stations(
+                spec, sweep_u_a, seed_x, sign_a, sign_b, initial_r, n_stations,
+            )
+        });
+    let first_err = match first {
+        Ok(st) => return Ok(st),
+        Err(e) => e,
+    };
+    let mut swapped = spec.clone();
+    std::mem::swap(&mut swapped.surface_a, &mut swapped.surface_b);
+    std::mem::swap(&mut swapped.flip_normal_a, &mut swapped.flip_normal_b);
+    let (sweep_u_b, seed_b) = select_spine_direction(
+        &swapped.surface_a,
+        &swapped.surface_b,
+        sign_b,
+        sign_a,
+        initial_r,
+    )
+    .map_err(|_| first_err.clone())?;
+    let stations = trace_fillet_stations(
+        &swapped, sweep_u_b, seed_b, sign_b, sign_a, initial_r, n_stations,
+    )
+    .map_err(|_| first_err)?;
+    Ok(stations
+        .into_iter()
+        .map(|st| FilletStation {
+            ua: st.ub,
+            va: st.vb,
+            ub: st.ua,
+            vb: st.va,
+            radius: st.radius,
+            center: st.center,
+            pa: st.pb,
+            pb: st.pa,
+        })
+        .collect())
 }
 
 pub(crate) fn trace_fillet_stations(

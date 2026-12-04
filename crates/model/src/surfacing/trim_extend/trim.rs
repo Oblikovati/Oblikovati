@@ -110,6 +110,17 @@ pub fn trim_surface_with_uv_loop(
     })
 }
 
+/// Which trim stages to undo during an untrim operation (`untrim-02`, `untrim-20`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UntrimStages {
+    /// Remove only the most recent trim stage, preserving earlier trims.
+    #[default]
+    Last,
+    /// Remove all trim stages and restore the full natural UV domain.
+    All,
+}
+
 /// Restore the full untrimmed natural domain of face `face_index` in an ADR-0044 `BrepBodyModel`
 /// by removing its UV trim loops while preserving the underlying NURBS surface.
 ///
@@ -121,6 +132,16 @@ pub fn trim_surface_with_uv_loop(
 pub fn untrim_surface(
     body: &BrepBodyModel,
     face_index: usize,
+) -> Result<BrepBodyModel, TrimExtendError> {
+    untrim_surface_stages(body, face_index, UntrimStages::All)
+}
+
+/// Untrim face `face_index` according to `stages`: `UntrimStages::All` removes all trim loops,
+/// while `UntrimStages::Last` pops only the most recent trim stage (`untrim-20`).
+pub fn untrim_surface_stages(
+    body: &BrepBodyModel,
+    face_index: usize,
+    stages: UntrimStages,
 ) -> Result<BrepBodyModel, TrimExtendError> {
     let face = body.faces.get(face_index).ok_or_else(|| {
         TrimExtendError::InvalidInput(format!(
@@ -135,8 +156,63 @@ pub fn untrim_surface(
         )));
     }
     let mut restored = body.clone();
-    restored.faces[face_index].loops.clear();
+    let loops = &mut restored.faces[face_index].loops;
+    match stages {
+        UntrimStages::All => loops.clear(),
+        UntrimStages::Last => {
+            if loops.len() > 2 {
+                // Multi-stage hole trim: remove only the most recently added hole loop.
+                loops.pop();
+            } else {
+                // Single-stage trim (1 outer loop or natural outer + 1 hole): restore untrimmed.
+                loops.clear();
+            }
+        }
+    }
     Ok(restored)
+}
+
+/// Append a subsequent interior hole UV trim loop onto an already-trimmed `BrepBodyModel` face,
+/// recording a second sequential trim stage that can be popped individually with `UntrimStages::Last`.
+pub fn append_trim_hole_uv_loop(
+    body: &BrepBodyModel,
+    face_index: usize,
+    patch: &NurbsSurfacePatch,
+    uv_loop: &[[f64; 2]],
+) -> Result<BrepBodyModel, TrimExtendError> {
+    let face = body.faces.get(face_index).ok_or_else(|| {
+        TrimExtendError::InvalidInput(format!(
+            "face_index {face_index} out of range 0..{}",
+            body.faces.len()
+        ))
+    })?;
+    if face.surface.kind != "bspline" || face.surface.bspline.is_none() {
+        return Err(TrimExtendError::InvalidInput(format!(
+            "face[{face_index}] has surface kind {:?}, expected \"bspline\" with payload",
+            face.surface.kind
+        )));
+    }
+    let cleaned = validate_and_normalize_uv_loop(patch, uv_loop)?;
+    let (u_min, u_max) = patch.u_domain();
+    let (v_min, v_max) = patch.v_domain();
+    ensure_strictly_interior(&cleaned, u_min, u_max, v_min, v_max)?;
+    let cw_loop = orient_uv_polygon(&cleaned, false);
+    let mut out = body.clone();
+    if out.faces[face_index].loops.is_empty() {
+        let natural_ccw = vec![
+            [u_min, v_min],
+            [u_max, v_min],
+            [u_max, v_max],
+            [u_min, v_max],
+        ];
+        out.faces[face_index]
+            .loops
+            .push(pcurve_loop_from_polygon(&natural_ccw));
+    }
+    out.faces[face_index]
+        .loops
+        .push(pcurve_loop_from_polygon(&cw_loop));
+    Ok(out)
 }
 
 fn validate_and_normalize_uv_loop(

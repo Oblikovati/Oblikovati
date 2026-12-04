@@ -493,5 +493,7 @@ mod model_state_table_rows;
 mod rules;
 pub use rules::{GuiDocumentRule, GuiRuleAction, GuiRuleLogEntry, GuiRuleLogStatus, GuiRuleState};
 mod ribbon_advanced_surfacing;
+mod surfacing_options;
+pub use surfacing_options::*;
 mod surfacing_pick_filter;
 pub use surfacing_pick_filter::*;
