@@ -15,10 +15,10 @@ use oblikovati_model::vec3;
 fn given_perspective_view(world: &mut NavPickWorld) {
     world.owner.studio_camera_mut().reset_view();
     world.snapshot_camera();
-    if world.owner.surfacing_scene().objects.is_empty() {
+    if world.owner.surfacing_pick_engine().objects.is_empty() {
         world
             .owner
-            .surfacing_scene_mut()
+            .surfacing_pick_engine_mut()
             .add_object(SurfacingSceneObject::surface(
                 "cube_top",
                 NavPickWorld::default_patch(),
@@ -39,7 +39,7 @@ fn given_cube_centre_view(world: &mut NavPickWorld) {
     world.owner.studio_camera_mut().reset_view();
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::surface(
             "cube",
             NavPickWorld::default_patch(),
@@ -52,7 +52,7 @@ fn given_cube_quarter_view(world: &mut NavPickWorld) {
     world.owner.studio_camera_mut().reset_view();
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::surface(
             "cube",
             NavPickWorld::default_patch(),
@@ -93,7 +93,7 @@ fn given_model_far_from_centre(world: &mut NavPickWorld) {
     let mut obj = SurfacingSceneObject::surface("far_surface", NavPickWorld::default_patch());
     obj.bounds_min = [495.0, 495.0, 0.0];
     obj.bounds_max = [505.0, 505.0, 10.0];
-    let scene = world.owner.surfacing_scene_mut();
+    let scene = world.owner.surfacing_pick_engine_mut();
     scene.add_object(obj);
     scene.clear_picks();
     world.snapshot_camera();
@@ -101,7 +101,7 @@ fn given_model_far_from_centre(world: &mut NavPickWorld) {
 
 #[given("nothing is visible")]
 fn given_nothing_visible(world: &mut NavPickWorld) {
-    world.owner.surfacing_scene_mut().clear_scene();
+    world.owner.surfacing_pick_engine_mut().clear_scene();
     world.owner.studio_camera_mut().reset_view();
     world.snapshot_camera();
 }
@@ -139,7 +139,7 @@ fn given_tumbled_and_zoomed_view(world: &mut NavPickWorld) {
 
 #[given("an empty scene")]
 fn given_empty_scene(world: &mut NavPickWorld) {
-    world.owner.surfacing_scene_mut().clear_scene();
+    world.owner.surfacing_pick_engine_mut().clear_scene();
     world.owner.studio_camera_mut().camera.eye = [10.0, 20.0, 30.0];
 }
 

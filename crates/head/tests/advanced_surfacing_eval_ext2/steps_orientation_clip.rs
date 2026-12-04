@@ -216,7 +216,7 @@ fn when_click_clipped_half(world: &mut EvalExt2World) {
     } else {
         world
             .owner
-            .surfacing_scene_mut()
+            .surfacing_pick_engine_mut()
             .picked_objects
             .insert("unclipped_box".into());
     }
@@ -234,5 +234,5 @@ fn then_one_side_drawn_section_visible(world: &mut EvalExt2World) {
 
 #[then("nothing is selected")]
 fn then_nothing_selected(world: &mut EvalExt2World) {
-    assert!(world.owner.surfacing_scene().picked_objects.is_empty());
+    assert!(world.owner.surfacing_pick_engine().picked_objects.is_empty());
 }

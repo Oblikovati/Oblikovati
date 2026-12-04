@@ -80,7 +80,7 @@ impl std::fmt::Debug for NavPickWorld {
         f.debug_struct("NavPickWorld")
             .field("active_tool", &self.active_tool)
             .field("prompt_line", &self.prompt_line)
-            .field("picked_objects", &self.owner.surfacing_scene().picked_objects)
+            .field("picked_objects", &self.owner.surfacing_pick_engine().picked_objects)
             .field("picked_cvs", &self.picked_cvs)
             .finish()
     }

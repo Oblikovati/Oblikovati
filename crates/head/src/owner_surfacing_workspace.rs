@@ -8,13 +8,12 @@ use oblikovati_model::feature::surfacing_feature::{
     SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation,
 };
 use oblikovati_model::surfacing::SymmetryLayerState;
-use oblikovati_model::surfacing::construction::ConstructionAidRegistry;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
 use oblikovati_model::surfacing::locators::LocatorRegistry;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use oblikovati_model::surfacing::studio::{
     DisplayLayerManager, LayerWorkspaceState, PdmVaultSession, StageWorkspaceState,
-    StudioBridgeSession, StudioSceneState, StudioShellState,
+    StudioBridgeSession, StudioSceneState,
 };
 
 /// Unified live Studio workspace subsystems owned by `DesktopOwner`.
@@ -53,11 +52,6 @@ fn patch_to_surfacing_def(patch: NurbsSurfacePatch) -> Result<SurfacingFeatureDe
 }
 
 impl_desktop_owner! {
-    /// Mutable access to the active Studio shell state (layers, bookmarks, material, lighting).
-    pub fn studio_shell_mut(&mut self) -> &mut StudioShellState {
-        &mut self.surfacing_studio.studio_shell
-    }
-
     /// Mutable access to the active symmetry modeling state on this desktop owner.
     pub fn surfacing_symmetry_mut(&mut self) -> &mut SymmetryLayerState {
         &mut self.surfacing_studio.symmetry
@@ -136,11 +130,6 @@ impl_desktop_owner! {
     /// Mutable access to the live surfacing locator registry.
     pub fn surfacing_locators_mut(&mut self) -> &mut LocatorRegistry {
         &mut self.surfacing_studio.workspace.locators
-    }
-
-    /// Inspect the live construction-aid registry owned by this desktop owner.
-    pub fn construction_aids(&self) -> &ConstructionAidRegistry {
-        &self.construction_aids
     }
 
     /// Commit a NURBS surface patch as a real `Surfacing` feature in the active part document.

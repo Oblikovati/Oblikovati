@@ -8,7 +8,7 @@ use oblikovati_model::surfacing::{
     deform::MarkupLayer,
     eval_tools::VisualClipState,
     locators::LocatorRegistry,
-    studio::{StudioCameraController, StudioShellState, SurfacingPickEngine},
+    studio::{StudioCameraController, SurfacingPickEngine},
 };
 
 /// Live navigation, picking, canvas, markup, locator, and visual-clip state held on `DesktopOwner`.
@@ -33,11 +33,6 @@ impl_desktop_owner! {
         &mut self.construction_aids
     }
 
-    /// Mutably access the active Studio shell state (display layers, bookmarks, toggles).
-    pub fn studio_shell_mut(&mut self) -> &mut StudioShellState {
-        &mut self.surfacing_studio.studio_shell
-    }
-
     /// Inspect the live Studio camera & viewport navigation controller.
     pub fn studio_camera(&self) -> &StudioCameraController {
         &self.surfacing_studio.nav_eval.camera
@@ -49,12 +44,12 @@ impl_desktop_owner! {
     }
 
     /// Inspect the live Class-A surfacing scene & pick engine.
-    pub fn surfacing_scene(&self) -> &SurfacingPickEngine {
+    pub fn surfacing_pick_engine(&self) -> &SurfacingPickEngine {
         &self.surfacing_studio.nav_eval.scene_pick
     }
 
     /// Mutably access the live Class-A surfacing scene & pick engine.
-    pub fn surfacing_scene_mut(&mut self) -> &mut SurfacingPickEngine {
+    pub fn surfacing_pick_engine_mut(&mut self) -> &mut SurfacingPickEngine {
         &mut self.surfacing_studio.nav_eval.scene_pick
     }
 

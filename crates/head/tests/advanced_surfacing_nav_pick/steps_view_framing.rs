@@ -23,7 +23,7 @@ fn when_click_swap(world: &mut NavPickWorld) {
 
 #[when(regex = r"^(I Look At|I choose Look At)$")]
 fn when_look_at(world: &mut NavPickWorld) {
-    let bounds = world.owner.surfacing_scene().visible_bounds();
+    let bounds = world.owner.surfacing_pick_engine().visible_bounds();
     match world.owner.studio_camera_mut().look_at_bounds(bounds) {
         Ok(msg) | Err(msg) => world.prompt_line = msg.into(),
     }

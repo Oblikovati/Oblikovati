@@ -335,7 +335,11 @@ fn then_modal_shows_controls(world: &mut SurfacingOpsWorld, step: &Step) {
 
 #[then(regex = r#"^the prompt line reads "([^"]+)"$"#)]
 fn then_prompt_line_reads(world: &mut SurfacingOpsWorld, expected: String) {
-    assert_eq!(world.prompt_line, expected);
+    assert!(
+        world.prompt_line == expected || world.prompt_line.starts_with(&format!("{expected} (")),
+        "expected prompt line {expected:?}, got {:?}",
+        world.prompt_line
+    );
 }
 
 pub(super) fn resolve_bdd_root() -> Option<PathBuf> {

@@ -62,7 +62,7 @@ fn given_patch_cos_and_visual_curve(world: &mut NavPickWorld) {
     world.cos_segments = vec![cos_line([0.2, 0.2], [0.8, 0.8])];
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::typed(
             "visual_highlight_1",
             SurfacingObjectKind::HighlightCurve,
@@ -133,7 +133,7 @@ fn when_pick_visual_curves_only(world: &mut NavPickWorld) {
     world.picked_cos_indices.clear();
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .pick_where(|o| o.kind == SurfacingObjectKind::HighlightCurve);
 }
 
@@ -186,7 +186,7 @@ fn then_only_that_cos_segment(world: &mut NavPickWorld) {
 #[then("only the visual highlight curve is picked")]
 fn then_only_visual_highlight_picked(world: &mut NavPickWorld) {
     assert!(world.picked_cos_indices.is_empty());
-    let picked = &world.owner.surfacing_scene().picked_objects;
+    let picked = &world.owner.surfacing_pick_engine().picked_objects;
     assert_eq!(picked.len(), 1);
     assert!(picked.contains("visual_highlight_1"));
 }

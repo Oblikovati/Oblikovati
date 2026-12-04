@@ -13,7 +13,7 @@ fn given_group_two_surfaces(world: &mut NavPickWorld) {
     for id in ["grp_s1", "grp_s2"] {
         let mut s = SurfacingSceneObject::surface(id, NavPickWorld::default_patch());
         s.group = Some("grp_1".into());
-        world.owner.surfacing_scene_mut().add_object(s);
+        world.owner.surfacing_pick_engine_mut().add_object(s);
     }
 }
 
@@ -25,7 +25,7 @@ fn given_all_filters_off(world: &mut NavPickWorld) {
 #[given("a selection set containing three surfaces")]
 fn given_selection_set_three(world: &mut NavPickWorld) {
     let members: Vec<String> = vec!["set_s1".into(), "set_s2".into(), "set_s3".into()];
-    let scene = world.owner.surfacing_scene_mut();
+    let scene = world.owner.surfacing_pick_engine_mut();
     for id in &members {
         scene.add_object(SurfacingSceneObject::surface(
             id.clone(),
@@ -37,7 +37,7 @@ fn given_selection_set_three(world: &mut NavPickWorld) {
 
 #[given(regex = r#"^a surface in sets "([^"]+)" and "([^"]+)"$"#)]
 fn given_surface_in_two_sets(world: &mut NavPickWorld, a: String, b: String) {
-    let scene = world.owner.surfacing_scene_mut();
+    let scene = world.owner.surfacing_pick_engine_mut();
     scene.add_object(SurfacingSceneObject::surface(
         "shared_surf",
         NavPickWorld::default_patch(),
@@ -54,7 +54,7 @@ fn given_front_and_back_surfaces(world: &mut NavPickWorld) {
     front.depth = 10.0;
     let mut back = SurfacingSceneObject::surface("back_surf", NavPickWorld::default_patch());
     back.depth = 50.0;
-    let scene = world.owner.surfacing_scene_mut();
+    let scene = world.owner.surfacing_pick_engine_mut();
     scene.add_object(front);
     scene.add_object(back);
 }
@@ -63,7 +63,7 @@ fn given_front_and_back_surfaces(world: &mut NavPickWorld) {
 fn given_templated_surface(world: &mut NavPickWorld) {
     let mut t = SurfacingSceneObject::surface("tmpl_surf", NavPickWorld::default_patch());
     t.templated = true;
-    world.owner.surfacing_scene_mut().add_object(t);
+    world.owner.surfacing_pick_engine_mut().add_object(t);
 }
 
 #[given("a templated surface and a normal surface")]
@@ -71,7 +71,7 @@ fn given_templated_and_normal(world: &mut NavPickWorld) {
     given_templated_surface(world);
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::surface(
             "normal_surf",
             NavPickWorld::default_patch(),
@@ -82,7 +82,7 @@ fn given_templated_and_normal(world: &mut NavPickWorld) {
 fn given_referenced_file_loaded(world: &mut NavPickWorld) {
     let mut r = SurfacingSceneObject::surface("ref_surf", NavPickWorld::default_patch());
     r.referenced = true;
-    world.owner.surfacing_scene_mut().add_object(r);
+    world.owner.surfacing_pick_engine_mut().add_object(r);
 }
 
 #[given("a referenced surface picked at Object level")]
@@ -90,7 +90,7 @@ fn given_referenced_surface_picked(world: &mut NavPickWorld) {
     given_referenced_file_loaded(world);
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .picked_objects
         .insert("ref_surf".into());
 }
@@ -107,7 +107,7 @@ fn given_distance_locator(world: &mut NavPickWorld) {
     world.locator_id = Some(id.clone());
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::typed(
             id,
             SurfacingObjectKind::Locator,
@@ -118,40 +118,40 @@ fn given_distance_locator(world: &mut NavPickWorld) {
 fn given_point_cloud(world: &mut NavPickWorld) {
     let mut pc = SurfacingSceneObject::typed("cloud_1", SurfacingObjectKind::PointCloud);
     pc.cloud_points = vec![[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [100.0, 100.0, 0.0]];
-    world.owner.surfacing_scene_mut().add_object(pc);
+    world.owner.surfacing_pick_engine_mut().add_object(pc);
 }
 
 #[when("I pick one surface with Pick Component")]
 fn when_pick_one_surface_component(world: &mut NavPickWorld) {
     world.set_pick_filter(GuiSurfacePickFilter::Surface);
-    let scene = world.owner.surfacing_scene_mut();
+    let scene = world.owner.surfacing_pick_engine_mut();
     scene.clear_picks();
     scene.picked_objects.insert("grp_s1".into());
 }
 
 #[when("I click one of them with Pick Selection Set")]
 fn when_click_pick_selection_set(world: &mut NavPickWorld) {
-    world.owner.surfacing_scene_mut().pick_selection_set("MainSet");
+    world.owner.surfacing_pick_engine_mut().pick_selection_set("MainSet");
 }
 
 #[when("I click it with Pick Selection Set")]
 fn when_click_shared_pick_selection_set(world: &mut NavPickWorld) {
     world.chooser_options = world
         .owner
-        .surfacing_scene()
+        .surfacing_pick_engine()
         .selection_sets_containing("shared_surf");
 }
 
 #[when(regex = r"^(I box-pick over both with Pick Visible|I box with Pick Visible)$")]
 fn when_box_pick_visible(world: &mut NavPickWorld) {
-    world.owner.surfacing_scene_mut().pick_visible_frontmost();
+    world.owner.surfacing_pick_engine_mut().pick_visible_frontmost();
 }
 
 #[when(regex = r"^(I pick it with Pick Template|I box both with Pick Template)$")]
 fn when_pick_template(world: &mut NavPickWorld) {
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .pick_where(|o| o.templated);
 }
 
@@ -159,13 +159,13 @@ fn when_pick_template(world: &mut NavPickWorld) {
 fn when_pick_reference(world: &mut NavPickWorld) {
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .pick_where(|o| o.referenced);
 }
 
 #[when("I try to move its CVs")]
 fn when_try_move_ref_cvs(world: &mut NavPickWorld) {
-    if world.owner.surfacing_scene().has_picked_referenced_object() {
+    if world.owner.surfacing_pick_engine().has_picked_referenced_object() {
         world.edit_refused = true;
     }
 }
@@ -173,7 +173,7 @@ fn when_try_move_ref_cvs(world: &mut NavPickWorld) {
 #[when(regex = r"^(I pick it with Pick Locator|I click its leader line)$")]
 fn when_pick_locator(world: &mut NavPickWorld) {
     if let Some(id) = world.locator_id.clone() {
-        world.owner.surfacing_scene_mut().picked_objects.insert(id);
+        world.owner.surfacing_pick_engine_mut().picked_objects.insert(id);
     }
 }
 
@@ -181,19 +181,19 @@ fn when_pick_locator(world: &mut NavPickWorld) {
 fn when_click_cloud_point(world: &mut NavPickWorld) {
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .picked_objects
         .insert("cloud_1".into());
 }
 
 #[when("I click empty space inside its bounds farther than 6 px from any point")]
 fn when_click_cloud_empty_space(world: &mut NavPickWorld) {
-    world.owner.surfacing_scene_mut().clear_picks();
+    world.owner.surfacing_pick_engine_mut().clear_picks();
 }
 
 #[then("only that surface is picked, not the whole group")]
 fn then_only_that_surface_not_group(world: &mut NavPickWorld) {
-    let picked = &world.owner.surfacing_scene().picked_objects;
+    let picked = &world.owner.surfacing_pick_engine().picked_objects;
     assert_eq!(picked.len(), 1);
     assert!(picked.contains("grp_s1"));
     assert!(!picked.contains("grp_s2"));
@@ -207,21 +207,21 @@ fn then_chooser_lists_two(world: &mut NavPickWorld, a: String, b: String) {
 
 #[then("only the front surface is picked")]
 fn then_only_front_surface_picked(world: &mut NavPickWorld) {
-    let picked = &world.owner.surfacing_scene().picked_objects;
+    let picked = &world.owner.surfacing_pick_engine().picked_objects;
     assert_eq!(picked.len(), 1);
     assert!(picked.contains("front_surf"));
 }
 
 #[then(regex = r"^(the templated surface becomes picked|only the templated surface is picked)$")]
 fn then_only_templated_picked(world: &mut NavPickWorld) {
-    let picked = &world.owner.surfacing_scene().picked_objects;
+    let picked = &world.owner.surfacing_pick_engine().picked_objects;
     assert_eq!(picked.len(), 1);
     assert!(picked.contains("tmpl_surf"));
 }
 
 #[then("the referenced surface is picked")]
 fn then_referenced_surface_picked(world: &mut NavPickWorld) {
-    assert!(world.owner.surfacing_scene().picked_objects.contains("ref_surf"));
+    assert!(world.owner.surfacing_pick_engine().picked_objects.contains("ref_surf"));
 }
 
 #[then("the edit is refused")]
@@ -232,19 +232,19 @@ fn then_edit_refused(world: &mut NavPickWorld) {
 #[then("the locator is picked and can be deleted")]
 fn then_locator_picked_and_deletable(world: &mut NavPickWorld) {
     let id = world.locator_id.clone().expect("locator id");
-    assert!(world.owner.surfacing_scene().picked_objects.contains(&id));
+    assert!(world.owner.surfacing_pick_engine().picked_objects.contains(&id));
     assert!(world.owner.locator_registry_mut().remove(&id).is_some());
 }
 
 #[then("the locator is picked")]
 fn then_locator_picked(world: &mut NavPickWorld) {
     let id = world.locator_id.as_ref().expect("locator id");
-    assert!(world.owner.surfacing_scene().picked_objects.contains(id));
+    assert!(world.owner.surfacing_pick_engine().picked_objects.contains(id));
 }
 
 #[then("the whole cloud object is picked")]
 fn then_whole_cloud_picked(world: &mut NavPickWorld) {
-    let picked = &world.owner.surfacing_scene().picked_objects;
+    let picked = &world.owner.surfacing_pick_engine().picked_objects;
     assert_eq!(picked.len(), 1);
     assert!(picked.contains("cloud_1"));
 }

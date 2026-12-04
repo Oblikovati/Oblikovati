@@ -100,7 +100,7 @@ fn given_patch_with_hulls(world: &mut NavPickWorld) {
     }
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::surface(
             "hull_patch",
             NavPickWorld::default_patch(),
@@ -128,7 +128,7 @@ fn given_subd_with_pentagon(world: &mut NavPickWorld) {
     .expect("valid pentagon subd cage");
     let mut obj = SurfacingSceneObject::typed("subd_pent", SurfacingObjectKind::Subd);
     obj.subd = Some(cage);
-    world.owner.surfacing_scene_mut().add_object(obj);
+    world.owner.surfacing_pick_engine_mut().add_object(obj);
     world.subd_has_pentagon = true;
 }
 
@@ -181,7 +181,7 @@ fn then_pentagon_face_picked(world: &mut NavPickWorld) {
     regex = r"^(a NURBS surface and a subdivision body|a scene with a subdivision body and a NURBS surface overlapping)$"
 )]
 fn given_nurbs_and_subd(world: &mut NavPickWorld) {
-    let scene = world.owner.surfacing_scene_mut();
+    let scene = world.owner.surfacing_pick_engine_mut();
     scene.add_object(SurfacingSceneObject::surface(
         "nurbs_1",
         NavPickWorld::default_patch(),
@@ -195,7 +195,7 @@ fn given_nurbs_and_subd(world: &mut NavPickWorld) {
 fn given_subd_body(world: &mut NavPickWorld) {
     let mut subd = SurfacingSceneObject::typed("subd_1", SurfacingObjectKind::Subd);
     subd.subd = Some(SubdCage::plane_grid(4, 2, 20.0, 10.0).expect("quad grid"));
-    world.owner.surfacing_scene_mut().add_object(subd);
+    world.owner.surfacing_pick_engine_mut().add_object(subd);
 }
 
 #[given("a face loop that reaches a pentagon")]
@@ -228,7 +228,7 @@ fn given_no_subd_edge_picked(world: &mut NavPickWorld) {
 fn when_box_pick_subdiv(world: &mut NavPickWorld) {
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .pick_where(|o| o.kind == SurfacingObjectKind::Subd);
 }
 
@@ -263,7 +263,7 @@ fn when_apply_loop_from_edge(world: &mut NavPickWorld) {
 
 #[then("only the subdivision body is picked")]
 fn then_only_subd_picked(world: &mut NavPickWorld) {
-    let picked = &world.owner.surfacing_scene().picked_objects;
+    let picked = &world.owner.surfacing_pick_engine().picked_objects;
     assert_eq!(picked.len(), 1);
     assert!(picked.contains("subd_1"));
 }

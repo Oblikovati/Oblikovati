@@ -18,8 +18,8 @@ fn given_large_scene_clipped(world: &mut NavPickWorld) {
     d.set_far_clip_mm(500.0);
     let mut obj = SurfacingSceneObject::surface("distant_body", NavPickWorld::default_patch());
     obj.depth = 1200.0;
-    world.owner.surfacing_scene_mut().add_object(obj);
-    assert!(world.owner.surfacing_scene().any_clipped_beyond(500.0));
+    world.owner.surfacing_pick_engine_mut().add_object(obj);
+    assert!(world.owner.surfacing_pick_engine().any_clipped_beyond(500.0));
 }
 
 #[when("I increase the far clipping distance")]
@@ -35,7 +35,7 @@ fn when_drag_near_plane_to_zero(world: &mut NavPickWorld) {
 #[then("the distant objects are drawn")]
 fn then_distant_objects_drawn(world: &mut NavPickWorld) {
     let far = world.owner.studio_camera().display.far_clip_mm;
-    assert!(!world.owner.surfacing_scene().any_clipped_beyond(far));
+    assert!(!world.owner.surfacing_pick_engine().any_clipped_beyond(far));
     assert!(far >= 1200.0);
 }
 
@@ -51,7 +51,7 @@ fn given_half_model(world: &mut NavPickWorld) {
     let mut obj = SurfacingSceneObject::surface("half_hood", NavPickWorld::default_patch());
     obj.bounds_min = [0.0, 0.0, 0.0];
     obj.bounds_max = [50.0, 20.0, 10.0];
-    world.owner.surfacing_scene_mut().add_object(obj);
+    world.owner.surfacing_pick_engine_mut().add_object(obj);
     world.owner.studio_camera_mut().display.view_both = false;
 }
 
@@ -66,7 +66,7 @@ fn given_side_view_asymmetric(world: &mut NavPickWorld) {
     world.owner.studio_camera_mut().set_side_ortho();
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::surface(
             "asym_body",
             NavPickWorld::default_patch(),
@@ -123,7 +123,7 @@ fn given_ortho_side_view_section(world: &mut NavPickWorld) {
     world.owner.studio_camera_mut().set_side_ortho();
     world
         .owner
-        .surfacing_scene_mut()
+        .surfacing_pick_engine_mut()
         .add_object(SurfacingSceneObject::surface(
             "roof_section",
             NavPickWorld::default_patch(),
