@@ -16,6 +16,7 @@ pub mod primary_surfaces;
 pub mod symmetry;
 pub mod tool_contract;
 pub mod transform;
+pub mod trim_extend;
 
 pub use blend_curve::{
     BlendCurveSpec, BlendEndpointState, CurveEnd, CurveJunctionContinuity, build_blend_curve,
