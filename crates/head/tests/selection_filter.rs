@@ -205,7 +205,11 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
 
     assert!(
         owner
-            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateConstructionPlane)
+            .advanced_surfacing_action_from_gui(
+                GuiAdvancedSurfacingAction::CreateConstructionPlane(
+                    oblikovati_gui::GuiConstructionPlaneMode::World
+                )
+            )
             .unwrap()
     );
     let state = owner.gui_command_state().unwrap();
@@ -222,6 +226,54 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
         Some("cplane#1")
     );
 
+    // Promote active construction plane to a persisted WorkPlane feature on the active part document.
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(
+                GuiAdvancedSurfacingAction::PromoteConstructionPlane
+            )
+            .unwrap()
+    );
+    let doc_id = owner.documents().workspace().active_document().unwrap();
+    let features = owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features();
+    assert!(features.iter().any(|f| f.name() == "cplane#1"));
+
+    // All remaining construction plane modes (View, Slice, ThreePoint, Geom) are reachable.
+    for (idx, mode) in [
+        oblikovati_gui::GuiConstructionPlaneMode::View,
+        oblikovati_gui::GuiConstructionPlaneMode::Slice,
+        oblikovati_gui::GuiConstructionPlaneMode::ThreePoint,
+        oblikovati_gui::GuiConstructionPlaneMode::Geom,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(
+            owner
+                .advanced_surfacing_action_from_gui(
+                    GuiAdvancedSurfacingAction::CreateConstructionPlane(mode)
+                )
+                .unwrap()
+        );
+        let expected_name = format!("cplane#{}", idx + 2);
+        assert_eq!(
+            owner
+                .gui_command_state()
+                .unwrap()
+                .advanced_surfacing
+                .active_construction_plane
+                .as_deref(),
+            Some(expected_name.as_str())
+        );
+    }
+
     assert!(
         owner
             .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleConstructionPlane)
@@ -235,34 +287,157 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
             .active_construction_plane,
         None
     );
+    // Promoting when no construction plane is active fails cleanly.
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(
+                GuiAdvancedSurfacingAction::PromoteConstructionPlane
+            )
+            .is_err()
+    );
 
-    assert_eq!(owner.diagnostic_shader(), None);
-    for (name, expected) in [
+    // Live CV & Hull display toggles update both DesktopOwner and GuiAdvancedSurfacingState.
+    assert_eq!(owner.surfacing_overlay_flags(), (false, false));
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleCvDisplay)
+            .unwrap()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleHullDisplay)
+            .unwrap()
+    );
+    assert_eq!(owner.surfacing_overlay_flags(), (true, true));
+    let state = owner.gui_command_state().unwrap();
+    assert!(state.advanced_surfacing.show_cvs);
+    assert!(state.advanced_surfacing.show_hulls);
+    assert_eq!(state.advanced_surfacing.layer_count, 1);
+
+    // Full Symmetry panel controls: toggle, plane preset, suspend display, create symmetric geometry.
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateSymmetricGeometry)
+            .is_err()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleSymmetry)
+            .unwrap()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+                oblikovati_gui::GuiSymmetryPlanePreset::Yz
+            ))
+            .unwrap()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(
+                GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay
+            )
+            .unwrap()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateSymmetricGeometry)
+            .unwrap()
+    );
+    let state = owner.gui_command_state().unwrap();
+    assert!(state.advanced_surfacing.symmetry_active);
+    assert!(state.advanced_surfacing.symmetry_display_suspended);
+    assert_eq!(
+        state.advanced_surfacing.symmetry_plane_name.as_deref(),
+        Some("YZ plane")
+    );
+    assert_eq!(state.advanced_surfacing.symmetric_geometry_count, 1);
+
+    // CenterPivot updates active pivot origin.
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CenterPivot)
+            .unwrap()
+    );
+    assert_eq!(owner.surfacing_pivot().origin, [0.0; 3]);
+
+    // Primary surfacing tools stage real active tool state (not silent no-ops).
+    for (action, expected_tool) in [
         (
-            "Zebra",
+            GuiAdvancedSurfacingAction::CreateSkin,
+            oblikovati_gui::GuiSurfacingToolKind::Skin,
+        ),
+        (
+            GuiAdvancedSurfacingAction::CreateRail,
+            oblikovati_gui::GuiSurfacingToolKind::Rail,
+        ),
+        (
+            GuiAdvancedSurfacingAction::CreateSquare,
+            oblikovati_gui::GuiSurfacingToolKind::Square,
+        ),
+        (
+            GuiAdvancedSurfacingAction::CreateSurfaceRevolve,
+            oblikovati_gui::GuiSurfacingToolKind::SurfaceRevolve,
+        ),
+        (
+            GuiAdvancedSurfacingAction::CreateSurfacePrimitive,
+            oblikovati_gui::GuiSurfacingToolKind::SurfacePrimitive,
+        ),
+    ] {
+        assert!(owner.advanced_surfacing_action_from_gui(action).unwrap());
+        assert_eq!(owner.active_surfacing_tool(), Some(expected_tool));
+        assert_eq!(
+            owner
+                .gui_command_state()
+                .unwrap()
+                .advanced_surfacing
+                .active_surfacing_tool,
+            Some(expected_tool)
+        );
+    }
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CancelSurfacingTool)
+            .unwrap()
+    );
+    assert_eq!(owner.active_surfacing_tool(), None);
+
+    // Typed GuiDiagnosticShaderMode maps 1:1 to live ViewportDiagnosticShader and GUI state.
+    assert_eq!(owner.diagnostic_shader(), None);
+    for (gui_mode, expected) in [
+        (
+            oblikovati_gui::GuiDiagnosticShaderMode::Zebra,
             oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::Zebra,
         ),
         (
-            "GaussianCurvature",
+            oblikovati_gui::GuiDiagnosticShaderMode::GaussianCurvature,
             oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::GaussianCurvature,
         ),
         (
-            "DraftAngle",
+            oblikovati_gui::GuiDiagnosticShaderMode::DraftAngle,
             oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::DraftAngle,
         ),
         (
-            "ClayAo",
+            oblikovati_gui::GuiDiagnosticShaderMode::ClayAo,
             oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::ClayAo,
         ),
     ] {
         assert!(
             owner
                 .advanced_surfacing_action_from_gui(
-                    GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(name.to_string()))
+                    GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(gui_mode))
                 )
                 .unwrap()
         );
         assert_eq!(owner.diagnostic_shader().map(|s| s.mode), Some(expected));
+        assert_eq!(
+            owner
+                .gui_command_state()
+                .unwrap()
+                .advanced_surfacing
+                .active_diagnostic_shader,
+            Some(gui_mode)
+        );
     }
     assert!(
         owner
@@ -272,4 +447,12 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
             .unwrap()
     );
     assert_eq!(owner.diagnostic_shader(), None);
+    assert_eq!(
+        owner
+            .gui_command_state()
+            .unwrap()
+            .advanced_surfacing
+            .active_diagnostic_shader,
+        None
+    );
 }

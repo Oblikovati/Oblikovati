@@ -2,18 +2,21 @@
 //! Studio shell state, Alias-style display layers, camera bookmarks, turntable
 //! animation, material presets, and environment lighting rigs (Milestone M49 P4, #4260).
 
+pub mod camera;
 pub mod layers;
 pub mod visualization;
 
 #[cfg(test)]
 mod tests;
 
+pub use camera::{
+    BookmarkManager, CameraBookmark, TurntableAnimationSpec, interpolate_named_views,
+};
 pub use layers::{
     DEFAULT_LAYER_ID, DEFAULT_LAYER_NAME, DisplayLayer, DisplayLayerManager, LayerPickState,
 };
 pub use visualization::{
-    BookmarkManager, CameraBookmark, EnvironmentLightRig, MaterialProperties, StudioMaterialPreset,
-    StudioShellState, TurntableAnimationSpec,
+    EnvironmentLightRig, MaterialProperties, StudioMaterialPreset, StudioShellState,
 };
 
 use std::fmt;

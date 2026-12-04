@@ -335,7 +335,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::AdvancedSurfacing(action) => match action {
             crate::GuiAdvancedSurfacingAction::SetPickFilter(_)
             | crate::GuiAdvancedSurfacingAction::ClearSelection => IconGlyph::Select,
-            crate::GuiAdvancedSurfacingAction::CreateConstructionPlane
+            crate::GuiAdvancedSurfacingAction::CreateConstructionPlane(_)
             | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane
             | crate::GuiAdvancedSurfacingAction::PromoteConstructionPlane => IconGlyph::WorkPlane,
             crate::GuiAdvancedSurfacingAction::SetWorkspaceEnabled(_)
@@ -344,13 +344,17 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::CreateSquare
             | crate::GuiAdvancedSurfacingAction::CreateSurfaceRevolve
             | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitive
+            | crate::GuiAdvancedSurfacingAction::CancelSurfacingTool
             | crate::GuiAdvancedSurfacingAction::CenterPivot => IconGlyph::RuledSurface,
-            crate::GuiAdvancedSurfacingAction::ToggleSymmetry => IconGlyph::Mirror,
+            crate::GuiAdvancedSurfacingAction::ToggleSymmetry
+            | crate::GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay
+            | crate::GuiAdvancedSurfacingAction::SetSymmetryPlane(_)
+            | crate::GuiAdvancedSurfacingAction::CreateSymmetricGeometry => IconGlyph::Mirror,
             crate::GuiAdvancedSurfacingAction::ToggleCvDisplay
             | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay => {
                 IconGlyph::SplineInterpolation
             }
-            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_) => IconGlyph::Measure,
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_) => IconGlyph::Zebra,
         },
         _ => return None,
     })

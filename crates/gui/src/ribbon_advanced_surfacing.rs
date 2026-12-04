@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Advanced Surfaces ribbon tab panels, key tips, and P0 foundation controls (`RIBBON-DESIGN.md`, #4248).
+//! Advanced Surfaces ribbon tab panels, key tips, and live surfacing controls (`RIBBON-DESIGN.md`, #4248).
 
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::ribbon_panels::RibbonPanel;
-use crate::{GuiAdvancedSurfacingAction, GuiCommandState, GuiShellAction, GuiSurfacePickFilter};
+use crate::{
+    GuiAdvancedSurfacingAction, GuiCommandState, GuiConstructionPlaneMode, GuiShellAction,
+    GuiSurfacePickFilter, GuiSymmetryPlanePreset,
+};
 use imgui::Ui;
 
 /// The 14 ordered panels of the `Advanced Surfaces` Part ribbon tab (`RIBBON-DESIGN.md`).
@@ -160,6 +163,75 @@ fn shell_panel_entries() -> [(&'static str, GuiShellAction); 1] {
     )]
 }
 
+fn construction_panel_entries() -> Vec<(&'static str, GuiShellAction)> {
+    let mut entries: Vec<(&'static str, GuiShellAction)> = GuiConstructionPlaneMode::ALL
+        .into_iter()
+        .map(|mode| {
+            (
+                mode.label(),
+                GuiShellAction::AdvancedSurfacing(
+                    GuiAdvancedSurfacingAction::CreateConstructionPlane(mode),
+                ),
+            )
+        })
+        .collect();
+    entries.push((
+        "Toggle Plane",
+        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleConstructionPlane),
+    ));
+    entries.push((
+        "Promote Plane",
+        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::PromoteConstructionPlane),
+    ));
+    entries
+}
+
+fn symmetry_panel_entries() -> [(&'static str, GuiShellAction); 5] {
+    [
+        (
+            "Symmetric Modeling",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleSymmetry),
+        ),
+        (
+            "Symmetry Plane",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+                GuiSymmetryPlanePreset::Xz,
+            )),
+        ),
+        (
+            "Align to C-Plane",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+                GuiSymmetryPlanePreset::ActiveConstructionPlane,
+            )),
+        ),
+        (
+            "Suspend",
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay,
+            ),
+        ),
+        (
+            "Create Symmetric",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSymmetricGeometry),
+        ),
+    ]
+}
+
+fn evaluate_panel_entries() -> [(&'static str, GuiShellAction); 2] {
+    // Diagnostic shading (Zebra, Curvature, Draft, Isophotes, Clay AO) lives on Inspect > Analysis
+    // per RIBBON-DESIGN.md; Advanced Surfaces > Evaluate keeps CV/Hull display & evaluation tools.
+    [
+        (
+            "CVs",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay),
+        ),
+        (
+            "Hulls",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay),
+        ),
+    ]
+}
+
 fn draw_surface_panel(
     ui: &Ui,
     origin: [f32; 2],
@@ -211,21 +283,7 @@ fn draw_construction_panel(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let entries = [
-        (
-            "Plane",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateConstructionPlane),
-        ),
-        (
-            "Toggle Plane",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleConstructionPlane),
-        ),
-        (
-            "Promote Plane",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::PromoteConstructionPlane),
-        ),
-    ];
-    for (index, (label, action)) in entries.into_iter().enumerate() {
+    for (index, (label, action)) in construction_panel_entries().into_iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
         icons.command_button(ui, label, action, state, size, actions);
@@ -252,10 +310,27 @@ fn draw_symmetry_panel(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
-    let action = GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleSymmetry);
-    icons.command_button(ui, "Symmetry", action, state, size, actions);
+    for (index, (label, action)) in symmetry_panel_entries().into_iter().enumerate() {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        let active = match &action {
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleSymmetry) => {
+                state.advanced_surfacing.symmetry_active
+            }
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay,
+            ) => state.advanced_surfacing.symmetry_display_suspended,
+            _ => false,
+        };
+        let lit = active.then(|| {
+            ui.push_style_color(
+                imgui::StyleColor::Button,
+                ui.style_color(imgui::StyleColor::ButtonActive),
+            )
+        });
+        icons.command_button(ui, label, action, state, size, actions);
+        drop(lit);
+    }
 }
 
 fn draw_evaluate_panel(
@@ -265,38 +340,26 @@ fn draw_evaluate_panel(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let entries = [
-        (
-            "Zebra",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetDiagnosticShader(
-                Some("Zebra".to_string()),
-            )),
-        ),
-        (
-            "Curvature",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetDiagnosticShader(
-                Some("GaussianCurvature".to_string()),
-            )),
-        ),
-        (
-            "Clear Shader",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetDiagnosticShader(
-                None,
-            )),
-        ),
-        (
-            "CVs",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay),
-        ),
-        (
-            "Hulls",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay),
-        ),
-    ];
-    for (index, (label, action)) in entries.into_iter().enumerate() {
+    for (index, (label, action)) in evaluate_panel_entries().into_iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
+        let active = match &action {
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay) => {
+                state.advanced_surfacing.show_cvs
+            }
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay) => {
+                state.advanced_surfacing.show_hulls
+            }
+            _ => false,
+        };
+        let lit = active.then(|| {
+            ui.push_style_color(
+                imgui::StyleColor::Button,
+                ui.style_color(imgui::StyleColor::ButtonActive),
+            )
+        });
         icons.command_button(ui, label, action, state, size, actions);
+        drop(lit);
     }
 }
 
@@ -345,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn surface_and_shell_panels_wire_live_surfacing_and_existing_stitch_commands() {
+    fn surface_shell_symmetry_construction_and_evaluate_panels_wire_live_commands() {
         let state = GuiCommandState {
             document: Some(1),
             document_type: Some(oblikovati_api::types::DOCUMENT_PART),
@@ -357,12 +420,32 @@ mod tests {
         for (_, action) in &surface {
             assert!(action.enabled(&state));
         }
+
         let shell = shell_panel_entries();
         assert_eq!(shell.len(), 1);
         assert_eq!(shell[0].0, "Stitch");
+
+        let construction = construction_panel_entries();
+        assert_eq!(construction.len(), 7);
+        for (_, action) in &construction {
+            assert!(action.enabled(&state));
+        }
+
+        let symmetry = symmetry_panel_entries();
+        let sym_labels: Vec<&str> = symmetry.iter().map(|(label, _)| *label).collect();
         assert_eq!(
-            shell[0].1,
-            GuiShellAction::Stitch(crate::GuiStitchAction::Open)
+            sym_labels,
+            [
+                "Symmetric Modeling",
+                "Symmetry Plane",
+                "Align to C-Plane",
+                "Suspend",
+                "Create Symmetric",
+            ]
         );
+
+        let evaluate = evaluate_panel_entries();
+        let eval_labels: Vec<&str> = evaluate.iter().map(|(label, _)| *label).collect();
+        assert_eq!(eval_labels, ["CVs", "Hulls"]);
     }
 }

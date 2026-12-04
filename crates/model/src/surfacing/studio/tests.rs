@@ -271,3 +271,54 @@ fn studio_shell_state_full_json_round_trip() {
     assert!(restored.show_hulls);
     assert!(!restored.show_grid);
 }
+
+#[test]
+fn camera_bookmarks_and_turntable_unify_with_named_views_preserving_projection() {
+    use super::interpolate_named_views;
+    use crate::named_view::{NamedViewCamera, NamedViews};
+    use oblikovati_api::types::{ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION};
+
+    let mut views = NamedViews::default();
+    let front = NamedViewCamera {
+        eye: [0.0, -10.0, 0.0],
+        target: [0.0, 0.0, 0.0],
+        up: [0.0, 0.0, 1.0],
+        fov: 35.0_f64.to_radians(),
+        projection: ORTHOGRAPHIC_PROJECTION,
+    };
+    let side = NamedViewCamera {
+        eye: [10.0, 0.0, 0.0],
+        target: [0.0, 0.0, 0.0],
+        up: [0.0, 0.0, 1.0],
+        fov: 50.0_f64.to_radians(),
+        projection: PERSPECTIVE_PROJECTION,
+    };
+    views.capture("Front", front).unwrap();
+    views.capture("Side", side).unwrap();
+
+    let mgr = BookmarkManager::from_named_views(&views).unwrap();
+    assert_eq!(mgr.names(), vec!["Front", "Side"]);
+    assert_eq!(
+        mgr.restore("Front").unwrap().projection,
+        ORTHOGRAPHIC_PROJECTION
+    );
+    assert!((mgr.restore("Front").unwrap().fov_deg - 35.0).abs() < 1e-9);
+
+    let mut synced = NamedViews::default();
+    mgr.sync_to_named_views(&mut synced).unwrap();
+    let synced_front = synced.get("Front").unwrap();
+    assert_eq!(synced_front.projection, ORTHOGRAPHIC_PROJECTION);
+    assert!((synced_front.fov - front.fov).abs() < 1e-12);
+
+    let early = interpolate_named_views(&views, "Front", "Side", 0.25).unwrap();
+    assert_eq!(early.projection, ORTHOGRAPHIC_PROJECTION);
+    let mid = interpolate_named_views(&views, "Front", "Side", 0.5).unwrap();
+    assert_eq!(mid.projection, PERSPECTIVE_PROJECTION);
+    assert_vec3_close(mid.eye, [5.0, -5.0, 0.0], 1e-9);
+
+    let spec = TurntableAnimationSpec::new([0.0; 3], [0.0, 0.0, 1.0], 4.0, 1.0, 1.0).unwrap();
+    let quarter = spec.sample_named_view_frame(front, 1).unwrap();
+    assert_eq!(quarter.projection, ORTHOGRAPHIC_PROJECTION);
+    assert!((quarter.fov - front.fov).abs() < 1e-12);
+    assert_vec3_close(quarter.eye, [10.0, 0.0, 0.0], 1e-9);
+}

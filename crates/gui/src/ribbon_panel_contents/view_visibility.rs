@@ -52,23 +52,64 @@ pub(super) fn draw_visibility_panel(
     draw_sketch_visibility(ui, state, icons, size6, actions);
 }
 
-/// Draw the Inspect > Analysis panel (Zebra Analysis command).
+/// Draw the Inspect > Analysis panel (Zebra Analysis dialog + Diagnostic Shading mode gallery).
 pub(super) fn draw_inspect_analysis_panel(
     ui: &Ui,
+    origin: [f32; 2],
     state: &GuiCommandState,
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
 ) {
     let icons = owners.icons;
-    let disabled = ui.begin_disabled(state.document.is_none() || state.transaction_open);
-    if icons.button(
-        ui,
-        "Zebra",
-        IconGlyph::Zebra,
-        icons.appearance.single_cell(),
-    ) {
+    let disabled_flag = state.document.is_none() || state.transaction_open;
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    let disabled = ui.begin_disabled(disabled_flag);
+    if icons.button(ui, "Zebra", IconGlyph::Zebra, size0) {
         owners.workspace.view_visibility.open_zebra_dialog();
     }
     drop(disabled);
+
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    let active_mode = state.advanced_surfacing.active_diagnostic_shader;
+    let shader_label = active_mode.map_or("Shading", crate::GuiDiagnosticShaderMode::label);
+    let lit = active_mode.is_some().then(|| {
+        ui.push_style_color(
+            imgui::StyleColor::Button,
+            ui.style_color(imgui::StyleColor::ButtonActive),
+        )
+    });
+    let disabled = ui.begin_disabled(disabled_flag);
+    if icons.button(ui, shader_label, IconGlyph::SurfaceAnalysis, size1) {
+        ui.open_popup("inspect_diagnostic_shader_popup");
+    }
+    drop(disabled);
+    drop(lit);
+
+    if let Some(_popup) = ui.begin_popup("inspect_diagnostic_shader_popup") {
+        if ui
+            .menu_item_config("Off (Clear Shader)")
+            .selected(active_mode.is_none())
+            .build()
+        {
+            actions.push(GuiShellAction::AdvancedSurfacing(
+                crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
+            ));
+        }
+        ui.separator();
+        for mode in crate::GuiDiagnosticShaderMode::ALL {
+            if ui
+                .menu_item_config(mode.label())
+                .selected(active_mode == Some(mode))
+                .build()
+            {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(mode)),
+                ));
+            }
+        }
+    }
 }
 
 fn visibility_cell(icons: &GuiRibbonIcons, index: usize) -> ([f32; 2], [f32; 2]) {
@@ -232,4 +273,20 @@ fn draw_sketch_visibility(
                 visible: !hide,
             }),
     );
+}
+
+pub(super) fn appearance_controls(
+    ui: &Ui,
+    state: &GuiCommandState,
+    editor: &mut crate::theme_editor::GuiThemeEditor,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    if let Some(theme) = &state.theme {
+        theme.controls(ui, actions);
+    }
+    if let Some(palette) = &state.color_scheme {
+        palette.controls(ui, actions);
+    }
+    state.theme.is_some() && crate::theme_editor::launcher(ui, editor, icons)
 }

@@ -494,6 +494,4 @@ mod rules;
 pub use rules::{GuiDocumentRule, GuiRuleAction, GuiRuleLogEntry, GuiRuleLogStatus, GuiRuleState};
 mod ribbon_advanced_surfacing;
 mod surfacing_pick_filter;
-pub use surfacing_pick_filter::{
-    GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState, GuiSurfacePickFilter,
-};
+pub use surfacing_pick_filter::*;

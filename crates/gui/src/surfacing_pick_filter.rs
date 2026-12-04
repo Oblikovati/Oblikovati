@@ -56,8 +56,140 @@ impl GuiSurfacePickFilter {
     }
 }
 
+/// Typed diagnostic shading mode on Inspect > Analysis mapping 1:1 to `DiagnosticShaderMode` (#4255).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum GuiDiagnosticShaderMode {
+    Zebra,
+    HighlightLines,
+    LightTunnel,
+    Isophote,
+    GaussianCurvature,
+    MeanCurvature,
+    MinCurvature,
+    MaxCurvature,
+    DraftAngle,
+    Orientation,
+    ClayAo,
+}
+
+impl GuiDiagnosticShaderMode {
+    /// All diagnostic shading modes in Inspect > Analysis display order.
+    pub const ALL: [Self; 11] = [
+        Self::Zebra,
+        Self::HighlightLines,
+        Self::LightTunnel,
+        Self::Isophote,
+        Self::GaussianCurvature,
+        Self::MeanCurvature,
+        Self::MinCurvature,
+        Self::MaxCurvature,
+        Self::DraftAngle,
+        Self::Orientation,
+        Self::ClayAo,
+    ];
+
+    /// Visible menu/ribbon label for this diagnostic shader mode.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Zebra => "Zebra",
+            Self::HighlightLines => "Highlight Lines",
+            Self::LightTunnel => "Light Tunnel",
+            Self::Isophote => "Isophote",
+            Self::GaussianCurvature => "Gaussian Curvature",
+            Self::MeanCurvature => "Mean Curvature",
+            Self::MinCurvature => "Min Curvature",
+            Self::MaxCurvature => "Max Curvature",
+            Self::DraftAngle => "Draft Angle",
+            Self::Orientation => "Orientation",
+            Self::ClayAo => "Clay AO",
+        }
+    }
+}
+
+/// Construction plane creation mode reachable from Advanced Surfaces > Construction (#4248).
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub enum GuiConstructionPlaneMode {
+    #[default]
+    World,
+    View,
+    Slice,
+    ThreePoint,
+    Geom,
+}
+
+impl GuiConstructionPlaneMode {
+    /// All supported construction plane creation modes.
+    pub const ALL: [Self; 5] = [
+        Self::World,
+        Self::View,
+        Self::Slice,
+        Self::ThreePoint,
+        Self::Geom,
+    ];
+
+    /// Visible ribbon label for this construction plane mode.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::World => "World Plane",
+            Self::View => "View Plane",
+            Self::Slice => "Slice Plane",
+            Self::ThreePoint => "3-Point Plane",
+            Self::Geom => "Geom Plane",
+        }
+    }
+}
+
+/// Symmetry plane alignment target for Advanced Surfaces > Symmetry (#4249).
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub enum GuiSymmetryPlanePreset {
+    #[default]
+    Xz,
+    Yz,
+    Xy,
+    ActiveConstructionPlane,
+}
+
+impl GuiSymmetryPlanePreset {
+    /// Visible ribbon label for this symmetry plane preset.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Xz => "XZ Plane",
+            Self::Yz => "YZ Plane",
+            Self::Xy => "XY Plane",
+            Self::ActiveConstructionPlane => "Align to C-Plane",
+        }
+    }
+}
+
+/// Staged interactive Class-A surfacing tool on the active Part document (#4251).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum GuiSurfacingToolKind {
+    Skin,
+    Rail,
+    Square,
+    SurfaceRevolve,
+    SurfacePrimitive,
+}
+
+impl GuiSurfacingToolKind {
+    /// Visible label for the staged surfacing command.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Skin => "Skin",
+            Self::Rail => "Rail",
+            Self::Square => "Square",
+            Self::SurfaceRevolve => "Revolve",
+            Self::SurfacePrimitive => "Primitives",
+        }
+    }
+}
+
 /// Snapshot of Advanced Surfacing workspace, P0 foundation, and Studio shell state on `GuiCommandState`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiAdvancedSurfacingState {
     /// Exposes the `Advanced Surfaces` ribbon tab on Part documents when enabled.
     pub workspace_enabled: bool,
@@ -65,25 +197,35 @@ pub struct GuiAdvancedSurfacingState {
     pub pick_filter: GuiSurfacePickFilter,
     /// Name of the active construction plane (`cplane#1`), if any.
     pub active_construction_plane: Option<String>,
-    /// Active diagnostic shader mode label (e.g. `"Zebra"`), if any (#4260).
-    pub active_diagnostic_shader: Option<String>,
-    /// Whether layer symmetry visualization/modeling is active (#4260).
+    /// Active typed diagnostic shader mode, if any (#4255, #4260).
+    pub active_diagnostic_shader: Option<GuiDiagnosticShaderMode>,
+    /// Whether layer symmetry visualization/modeling is active (#4249, #4260).
     pub symmetry_active: bool,
+    /// Whether live symmetry ghost display is temporarily suspended (#4249).
+    pub symmetry_display_suspended: bool,
+    /// Label of the active symmetry plane (e.g. `"XZ plane"`).
+    pub symmetry_plane_name: Option<String>,
+    /// Number of realized symmetric geometry creations in the current session.
+    pub symmetric_geometry_count: usize,
     /// Whether NURBS control vertices (CVs) are displayed (#4260).
     pub show_cvs: bool,
     /// Whether NURBS control hulls are displayed (#4260).
     pub show_hulls: bool,
     /// Number of Studio display layers registered on the active document (#4260).
     pub layer_count: usize,
+    /// Active transform pivot origin in database units (`cm`).
+    pub active_pivot_origin: [f64; 3],
+    /// Currently staged interactive Class-A surfacing tool, if any.
+    pub active_surfacing_tool: Option<GuiSurfacingToolKind>,
 }
 
-/// Shell actions dispatched by the Advanced Surfaces ribbon tab and pick-filter controls.
+/// Shell actions dispatched by the Advanced Surfaces and Inspect > Analysis ribbon controls.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiAdvancedSurfacingAction {
     SetWorkspaceEnabled(bool),
     SetPickFilter(GuiSurfacePickFilter),
     ClearSelection,
-    CreateConstructionPlane,
+    CreateConstructionPlane(GuiConstructionPlaneMode),
     ToggleConstructionPlane,
     PromoteConstructionPlane,
     CreateSkin,
@@ -91,11 +233,15 @@ pub enum GuiAdvancedSurfacingAction {
     CreateSquare,
     CreateSurfaceRevolve,
     CreateSurfacePrimitive,
+    CancelSurfacingTool,
     CenterPivot,
     ToggleSymmetry,
+    ToggleSuspendSymmetryDisplay,
+    SetSymmetryPlane(GuiSymmetryPlanePreset),
+    CreateSymmetricGeometry,
     ToggleCvDisplay,
     ToggleHullDisplay,
-    SetDiagnosticShader(Option<String>),
+    SetDiagnosticShader(Option<GuiDiagnosticShaderMode>),
 }
 
 impl GuiAdvancedSurfacingAction {
@@ -129,6 +275,21 @@ mod tests {
     }
 
     #[test]
+    fn diagnostic_shader_and_cplane_modes_have_unique_labels() {
+        let shader_labels: std::collections::BTreeSet<&str> = GuiDiagnosticShaderMode::ALL
+            .into_iter()
+            .map(GuiDiagnosticShaderMode::label)
+            .collect();
+        assert_eq!(shader_labels.len(), 11);
+
+        let plane_labels: std::collections::BTreeSet<&str> = GuiConstructionPlaneMode::ALL
+            .into_iter()
+            .map(GuiConstructionPlaneMode::label)
+            .collect();
+        assert_eq!(plane_labels.len(), 5);
+    }
+
+    #[test]
     fn surfacing_actions_are_enabled_only_on_idle_part_documents() {
         let mut state = GuiCommandState::default();
         let action = GuiAdvancedSurfacingAction::SetPickFilter(GuiSurfacePickFilter::Cv);
@@ -153,9 +314,14 @@ mod tests {
         assert!(defaults.active_construction_plane.is_none());
         assert!(defaults.active_diagnostic_shader.is_none());
         assert!(!defaults.symmetry_active);
+        assert!(!defaults.symmetry_display_suspended);
+        assert!(defaults.symmetry_plane_name.is_none());
+        assert_eq!(defaults.symmetric_geometry_count, 0);
         assert!(!defaults.show_cvs);
         assert!(!defaults.show_hulls);
         assert_eq!(defaults.layer_count, 0);
+        assert_eq!(defaults.active_pivot_origin, [0.0; 3]);
+        assert!(defaults.active_surfacing_tool.is_none());
 
         let state = GuiCommandState {
             document: Some(1),
@@ -164,9 +330,13 @@ mod tests {
         };
         for action in [
             GuiAdvancedSurfacingAction::ToggleSymmetry,
+            GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay,
+            GuiAdvancedSurfacingAction::SetSymmetryPlane(GuiSymmetryPlanePreset::Xz),
+            GuiAdvancedSurfacingAction::CreateSymmetricGeometry,
+            GuiAdvancedSurfacingAction::CreateConstructionPlane(GuiConstructionPlaneMode::View),
             GuiAdvancedSurfacingAction::ToggleCvDisplay,
             GuiAdvancedSurfacingAction::ToggleHullDisplay,
-            GuiAdvancedSurfacingAction::SetDiagnosticShader(Some("Zebra".to_string())),
+            GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(GuiDiagnosticShaderMode::Zebra)),
             GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
         ] {
             assert!(action.enabled(&state));

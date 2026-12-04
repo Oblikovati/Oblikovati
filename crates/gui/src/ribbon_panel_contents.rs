@@ -184,13 +184,19 @@ pub(crate) fn draw_panel_content(
                     actions,
                 );
             }
-            return appearance_controls(ui, state, owners.editor, owners.icons, actions);
+            return view_visibility::appearance_controls(
+                ui,
+                state,
+                owners.editor,
+                owners.icons,
+                actions,
+            );
         }
         RibbonPanel::Visibility => {
             view_visibility::draw_visibility_panel(ui, origin, state, owners, actions)
         }
         RibbonPanel::InspectAnalysis => {
-            view_visibility::draw_inspect_analysis_panel(ui, state, owners)
+            view_visibility::draw_inspect_analysis_panel(ui, origin, state, owners, actions)
         }
         RibbonPanel::Windows => appearance_view::windows(ui, origin, state, owners, actions),
         RibbonPanel::PartPrimitives => muted_icon_commands(
@@ -486,19 +492,3 @@ fn single_command(
 }
 #[path = "ribbon_panel_contents_repair.rs"]
 mod repair_panels;
-
-fn appearance_controls(
-    ui: &Ui,
-    state: &GuiCommandState,
-    editor: &mut crate::theme_editor::GuiThemeEditor,
-    icons: &crate::icons::GuiRibbonIcons,
-    actions: &mut Vec<GuiShellAction>,
-) -> bool {
-    if let Some(theme) = &state.theme {
-        theme.controls(ui, actions);
-    }
-    if let Some(palette) = &state.color_scheme {
-        palette.controls(ui, actions);
-    }
-    state.theme.is_some() && crate::theme_editor::launcher(ui, editor, icons)
-}
