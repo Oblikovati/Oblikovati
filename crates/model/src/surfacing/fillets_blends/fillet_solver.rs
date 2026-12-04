@@ -160,6 +160,7 @@ fn solve_station_for_mode(
     r_guess: f64,
     x_guess: [f64; 3],
 ) -> Result<([f64; 3], FilletStation), String> {
+    let target = spec.effective_radius_at(t);
     if spec.mode != SurfaceFilletMode::Chordal {
         return solve_ball_station(
             &spec.surface_a,
@@ -168,7 +169,7 @@ fn solve_station_for_mode(
             sign_b,
             sweep_u_a,
             t,
-            spec.radius,
+            target,
             x_guess,
         );
     }
@@ -187,11 +188,11 @@ fn solve_station_for_mode(
         )?;
         x = nx;
         let chord = vec3::dist(st.pa, st.pb);
-        if (chord - spec.radius).abs() < 1e-8 {
+        if (chord - target).abs() < 1e-8 {
             return Ok((x, st));
         }
         if chord > GEOM_EPS {
-            r *= spec.radius / chord;
+            r *= target / chord;
         }
     }
     solve_ball_station(
