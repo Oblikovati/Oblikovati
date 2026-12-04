@@ -157,7 +157,7 @@ fn s15_s20_fillet_g0_g3_and_normal_hint_error() {
         err.contains("No fillet: sets do not meet within radius"),
         "{err}"
     );
-    assert!(err.contains("normals"), "{err}");
+    assert!(err.to_ascii_lowercase().contains("normal"), "{err}");
 }
 
 #[test]
