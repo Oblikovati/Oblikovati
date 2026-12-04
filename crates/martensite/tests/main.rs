@@ -49,6 +49,7 @@ mod surfacing_align_rebuild;
 mod surfacing_curves;
 mod surfacing_cv_transforms_symmetry;
 mod surfacing_fillets_blends;
+mod surfacing_mesh_to_nurbs;
 mod surfacing_subd;
 mod surfacing_trim_extend;
 mod sweep_helical_spring;
