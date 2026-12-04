@@ -8,9 +8,9 @@ use oblikovati_model::{
 
 /// A complete checkpoint set sealed to its document and source generation.
 pub struct CompletedPartCheckpoints<Body, Failure> {
-    document: u64,
-    scope: EvaluationScope,
-    checkpoints: PartReplayCheckpoints<Body, Failure>,
+    pub(super) document: u64,
+    pub(super) scope: EvaluationScope,
+    pub(super) checkpoints: PartReplayCheckpoints<Body, Failure>,
 }
 /// Solved sketches, their derived part result, and the same generation's checkpoints.
 pub struct CompletedPartSketchCheckpoints<Body, Failure> {
@@ -29,7 +29,8 @@ impl<Body, Failure> Default for PartCheckpointSlot<Body, Failure> {
 }
 /// A source-checked checkpoint set for a private projected edit.
 pub struct PartCheckpointPrefix<Body, Failure> {
-    published: std::sync::Arc<super::retained::Retained<CompletedPartCheckpoints<Body, Failure>>>,
+    pub(super) published:
+        std::sync::Arc<super::retained::Retained<CompletedPartCheckpoints<Body, Failure>>>,
 }
 /// Private replayed boundaries still bound to the live source generation.
 pub struct PartCheckpointCandidate<Body, Failure> {
@@ -142,6 +143,23 @@ impl<Body, Failure> CompletedPartCheckpoints<Body, Failure> {
         session: &DocumentSession<O>,
     ) -> Result<(), PartEvaluationError> {
         super::owner::validate_current(self.document, &self.scope, session)
+    }
+}
+impl<Body, Failure> PartCheckpointCandidate<Body, Failure> {
+    pub(super) fn new(
+        document: u64,
+        source: EvaluationScope,
+        candidate: DocumentSnapshot,
+        checkpoints: PartReplayCheckpoints<Body, Failure>,
+        lease: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        Self {
+            document,
+            source,
+            candidate,
+            checkpoints,
+            lease,
+        }
     }
 }
 impl<Body, Failure> PartCheckpointSlot<Body, Failure> {
@@ -423,6 +441,19 @@ impl<O: TransactionObserver> DocumentSession<O> {
         checkpoints.publish(completed);
         Ok(())
     }
+}
+
+pub(crate) fn install_prepared_checkpoints_only<Body, Failure>(
+    document: u64,
+    scope: EvaluationScope,
+    prepared: PartReplayCheckpoints<Body, Failure>,
+    checkpoints: &mut PartCheckpointSlot<Body, Failure>,
+) {
+    checkpoints.publish(CompletedPartCheckpoints {
+        document,
+        scope,
+        checkpoints: prepared,
+    });
 }
 
 pub(crate) fn install_prepared_replay<Body: Clone, Failure: Clone>(

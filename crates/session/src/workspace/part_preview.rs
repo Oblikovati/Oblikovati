@@ -38,6 +38,7 @@ fn preview_error(document: u64, cause: impl std::fmt::Display) -> PartPreviewErr
 
 fn checkpoint_preview<O: TransactionObserver>(
     session: &DocumentSession<O>,
+    guid: DocumentGuid,
     candidate: &DocumentSnapshot,
     policy: Option<PrismResolutionPolicy>,
     evaluator: &mut CertifiedNamedSolidEvaluator<'_>,
@@ -53,10 +54,9 @@ fn checkpoint_preview<O: TransactionObserver>(
         return Ok(None);
     };
     prefix
-        .prepare_candidate(session.history(), candidate, evaluator)
-        .map_err(|error| preview_error(document, error))?
-        .map(|result| result.copy_current(session.history()))
-        .transpose()
+        .prepare_candidate_rebound(session.history(), candidate, evaluator, |body| {
+            body.rebind_scope(session.history(), guid)
+        })
         .map_err(|error| preview_error(document, error))
 }
 
@@ -137,7 +137,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
         let mut evaluator =
             CertifiedNamedSolidEvaluator::with_optional_policy(self.history(), guid, policy)
                 .with_derived_sources(&self.derived_sources);
-        let reused = checkpoint_preview(self, candidate, policy, &mut evaluator, document)?;
+        let reused = checkpoint_preview(self, guid, candidate, policy, &mut evaluator, document)?;
         let used_checkpoint = reused.is_some();
         let evaluation = match reused {
             Some(result) => result,

@@ -129,14 +129,19 @@ impl OwnedCheckpointReplay {
                 .with_derived_sources(&self.derived_sources);
         let Some(candidate) = self
             .prefix
-            .prepare_checkpoints(history, candidate, &mut evaluator)
+            .prepare_checkpoints_rebound(history, candidate, &mut evaluator, |body| {
+                body.rebind_scope(history, self.guid)
+            })
             .map_err(oblikovati_api::Error)?
         else {
             return Ok(None);
         };
         let value = project(&candidate)?;
         candidate
-            .capture(history, |_, body| body.capture_detached(history, self.guid))
+            .capture(history, |_, body| {
+                body.rebind_scope(history, self.guid)?
+                    .capture_detached(history, self.guid)
+            })
             .map(|candidate| Some((value, candidate)))
             .map_err(oblikovati_api::Error)
     }

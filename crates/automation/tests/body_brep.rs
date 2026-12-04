@@ -53,6 +53,8 @@ mod surface_probes_p1_p4;
 mod surface_probes_p5_p12;
 #[path = "body_brep/surface_silhouette.rs"]
 mod surface_silhouette;
+#[path = "body_brep/surfacing_add_subd_perf.rs"]
+mod surfacing_add_subd_perf;
 #[path = "body_brep/surfacing_car05_car06.rs"]
 mod surfacing_car05_car06;
 #[path = "body_brep/surfacing_features.rs"]

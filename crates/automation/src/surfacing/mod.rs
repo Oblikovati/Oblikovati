@@ -114,15 +114,15 @@ fn resolve_feature_name(
     {
         return raw.to_string();
     }
+    let used: std::collections::HashSet<usize> = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .filter_map(|feature| feature.name().strip_prefix(prefix)?.parse::<usize>().ok())
+        .collect();
     for idx in 1usize.. {
-        let candidate = format!("{prefix}{idx}");
-        let taken = snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .any(|feature| feature.name() == candidate);
-        if !taken {
-            return candidate;
+        if !used.contains(&idx) {
+            return format!("{prefix}{idx}");
         }
     }
     format!("{prefix}1")

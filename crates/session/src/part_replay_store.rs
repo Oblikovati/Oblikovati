@@ -223,25 +223,20 @@ impl<O: TransactionObserver> DocumentSession<O> {
         document: Option<oblikovati_model::identity::DocumentGuid>,
     ) -> Result<(), String> {
         self.with_part_replay(policy, |session, owner| {
-            let extended = document.and_then(|guid| {
+            // Preserve checkpoints in O(1) body work via Arc sharing; earlier states are
+            // rebound lazily only if a mid-history edit replays from them (#4260).
+            let extended = document.and_then(|_| {
                 let previous = owner.checkpoints.previous_checkpoints(session)?;
-                if completed.evaluation().health().len() != previous.len() {
-                    return None;
-                }
-                let rebound = previous
-                    .try_map_bodies(|_, body| body.rebind_scope(session.history(), guid))
-                    .ok()?;
-                rebound.with_appended_state(completed.evaluation().clone())
+                previous.with_appended_state(completed.evaluation().clone())
             });
             session
                 .adopt_part_evaluation(completed, &mut owner.part)
                 .map_err(|error| error.to_string())?;
             if let Some(checkpoints) = extended {
-                crate::part_evaluation::install_prepared_replay(
+                crate::part_evaluation::install_prepared_checkpoints_only(
                     session.document,
                     session.history.evaluation_scope(),
                     checkpoints,
-                    &mut owner.part,
                     &mut owner.checkpoints,
                 );
             } else {
