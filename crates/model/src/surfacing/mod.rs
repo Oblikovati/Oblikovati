@@ -15,6 +15,7 @@ pub mod fillets_blends;
 pub mod keypoint_curves;
 pub mod pivot;
 pub mod primary_surfaces;
+pub mod subd;
 pub mod symmetry;
 pub mod tool_contract;
 pub mod transform;
