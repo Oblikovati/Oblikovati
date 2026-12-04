@@ -17,6 +17,7 @@ use crate::vec3;
 use serde::{Deserialize, Serialize};
 
 const MIN_EXTEND_DIST: f64 = 1e-9;
+const MAX_EXTEND_DIST: f64 = 10_000.0;
 const TANGENT_EPS: f64 = 1e-12;
 
 /// Strategy for extending a NURBS surface patch beyond a natural boundary edge.
@@ -47,9 +48,9 @@ pub fn extend_surface_edge(
     distance: f64,
     mode: ExtendMode,
 ) -> Result<NurbsSurfacePatch, TrimExtendError> {
-    if !distance.is_finite() || distance <= MIN_EXTEND_DIST {
+    if !distance.is_finite() || distance <= MIN_EXTEND_DIST || distance > MAX_EXTEND_DIST {
         return Err(TrimExtendError::InvalidInput(format!(
-            "extend distance {distance} must be finite and > {MIN_EXTEND_DIST:.1e}"
+            "extend distance {distance} must be finite, > {MIN_EXTEND_DIST:.1e}, and <= {MAX_EXTEND_DIST}"
         )));
     }
     match edge_side {

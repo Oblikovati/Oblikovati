@@ -226,8 +226,8 @@ impl SurfacingToolSession {
                     base_surface,
                     u_degree: self.usize_param("u_degree", 1, 7)?,
                     v_degree: self.usize_param("v_degree", 1, 7)?,
-                    u_spans: self.usize_param("u_spans", 1, 32)?,
-                    v_spans: self.usize_param("v_spans", 1, 32)?,
+                    u_spans: self.usize_param("u_spans", 1, 64)?,
+                    v_spans: self.usize_param("v_spans", 1, 64)?,
                 }
             }
             GuiSurfacingToolKind::FairSurface => {
@@ -253,12 +253,14 @@ impl SurfacingToolSession {
                 let master_surface = resolve_surface_ref(snapshot, &body_refs[0])?;
                 let slave_surface = resolve_surface_ref(snapshot, &body_refs[1])?;
                 let continuity = self.align_continuity()?;
+                let gap = self.param("gap")?;
                 SurfacingOperation::AlignSurface {
                     master_surface,
                     master_edge: SurfaceBoundaryEdge::UMax,
                     slave_surface,
                     slave_edge: SurfaceBoundaryEdge::UMin,
                     continuity,
+                    gap: Some(gap),
                 }
             }
             GuiSurfacingToolKind::TrimSurface => {

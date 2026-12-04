@@ -1,23 +1,58 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate first-class `Surfacing` features during ordered part replay (M49 Step 2, #4251, #4261).
-use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
-use crate::feature::{FeatureId, surfacing_feature::SurfacingFeatureDefinition};
+use super::{
+    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure, body_lineage::BodySlot,
+};
+use crate::{
+    feature::{FeatureId, surfacing_feature::SurfacingFeatureDefinition},
+    history::DocumentSnapshot,
+};
 
 impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     pub(super) fn evaluate_surfacing_feature<
         B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
     >(
         &mut self,
+        snapshot: &DocumentSnapshot,
         backend: &mut B,
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Result<(), PartFeatureFailure<Failure>> {
         let resolved = definition.resolve();
         let result = backend.evaluate_surfacing_feature(feature, resolved)?;
+        if let Some(target_slot) =
+            self.resolve_in_place_surfacing_target(snapshot, feature, definition)
+        {
+            return self.commit_replaced_body(target_slot, feature, result);
+        }
         self.body_lineage
             .register(feature)
             .map_err(PartFeatureFailure::BodyReference)?;
         self.bodies.insert(feature.into(), result);
         Ok(())
+    }
+
+    fn resolve_in_place_surfacing_target(
+        &self,
+        snapshot: &DocumentSnapshot,
+        feature: FeatureId,
+        definition: &SurfacingFeatureDefinition,
+    ) -> Option<BodySlot> {
+        let target_name = definition.in_place_target_feature_name()?;
+        let target_id = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .find(|record| record.id() != feature && record.name() == target_name)
+            .map(|record| record.id())?;
+        let mut live_slots = self
+            .body_lineage
+            .candidates(target_id)
+            .filter(|slot| self.bodies.contains_key(slot));
+        let slot = live_slots.next()?;
+        if live_slots.next().is_some() {
+            return None;
+        }
+        Some(slot)
     }
 }

@@ -3,7 +3,10 @@
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
 use super::eval_ext::{eval_curve_3d_body, eval_deform_surface, eval_mesh_surface};
-use super::{SubdEdgeCrease, SurfaceTrimTool, SurfacingOperation};
+use super::{
+    SubdEdgeCrease, SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition,
+    SurfacingGeometryRef, SurfacingMeshKind, SurfacingOperation,
+};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::{offset_surface, set_planar};
 use crate::surfacing::align_rebuild::{
@@ -189,14 +192,24 @@ impl SurfacingOperation {
                 slave_surface,
                 slave_edge,
                 continuity,
-            } => align_surface_edge(
-                master_surface,
-                *master_edge,
-                slave_surface,
-                *slave_edge,
-                *continuity,
-            )
-            .map_err(PrimarySurfaceError::InvalidInput),
+                gap,
+            } => {
+                if let Some(g) = *gap
+                    && (!g.is_finite() || !(0.0..=100.0).contains(&g))
+                {
+                    return Err(PrimarySurfaceError::InvalidInput(format!(
+                        "alignSurface: gap ({g}) must be finite and between 0.0 and 100.0"
+                    )));
+                }
+                align_surface_edge(
+                    master_surface,
+                    *master_edge,
+                    slave_surface,
+                    *slave_edge,
+                    *continuity,
+                )
+                .map_err(PrimarySurfaceError::InvalidInput)
+            }
             Self::RebuildSurface {
                 base_surface,
                 u_degree,
@@ -340,6 +353,67 @@ impl SurfacingOperation {
                 .map(|patch| patch.to_brep_body_model())
                 .map_err(|cause| cause.to_string()),
         }
+    }
+
+    /// Return `true` when this operation edits/deforms an existing body in place rather than
+    /// creating a new independent body (#4250, #4253, #4254, #4258, #4259).
+    pub fn is_in_place_edit(&self) -> bool {
+        match self {
+            Self::TrimSurface { .. }
+            | Self::UntrimSurface { .. }
+            | Self::ExtendSurface { .. }
+            | Self::AlignSurface { .. }
+            | Self::RebuildSurface { .. }
+            | Self::FairSurface { .. }
+            | Self::DeformSurface { .. } => true,
+            Self::Curve3D { kind, .. } => matches!(
+                kind,
+                SurfacingCurveKind::ReverseCurve
+                    | SurfacingCurveKind::RebuildCurve
+                    | SurfacingCurveKind::FairCurve
+                    | SurfacingCurveKind::PlanarizeCurve
+            ),
+            Self::MeshSurface { kind, .. } => matches!(
+                kind,
+                SurfacingMeshKind::MeshSmooth
+                    | SurfacingMeshKind::MeshReduce
+                    | SurfacingMeshKind::MeshHoleFill
+                    | SurfacingMeshKind::MeshOffset
+            ),
+            _ => false,
+        }
+    }
+}
+
+impl SurfacingFeatureDefinition {
+    /// Return the referenced upstream feature name whose body this feature replaces in place,
+    /// or `None` for creation operations and unreferenced standalone operations.
+    pub fn in_place_target_feature_name(&self) -> Option<&str> {
+        if !self.operation().is_in_place_edit() {
+            return None;
+        }
+        fn ref_feature_name(r: &SurfacingGeometryRef) -> Option<&str> {
+            match r {
+                SurfacingGeometryRef::SurfaceBody { feature, .. }
+                | SurfacingGeometryRef::ModelEdge { feature, .. } => Some(feature.as_str()),
+                SurfacingGeometryRef::SketchCurve { .. }
+                | SurfacingGeometryRef::WorkPlane { .. } => None,
+            }
+        }
+        let refs = self.input_refs();
+        if matches!(self.operation(), SurfacingOperation::AlignSurface { .. }) {
+            return refs
+                .body_refs
+                .iter()
+                .chain(&refs.face_refs)
+                .nth(1)
+                .and_then(ref_feature_name);
+        }
+        refs.body_refs
+            .iter()
+            .chain(&refs.face_refs)
+            .chain(&refs.sketch_curve_refs)
+            .find_map(ref_feature_name)
     }
 }
 

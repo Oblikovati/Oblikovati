@@ -11,6 +11,8 @@ mod tests;
 #[cfg(test)]
 mod tests_ext;
 #[cfg(test)]
+mod tests_inplace_validation;
+#[cfg(test)]
 mod tests_s1_s28;
 
 pub use inputs::{
@@ -242,6 +244,8 @@ pub enum SurfacingOperation {
         slave_surface: NurbsSurfacePatch,
         slave_edge: SurfaceBoundaryEdge,
         continuity: ContinuityOrder,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<f64>,
     },
     RebuildSurface {
         base_surface: NurbsSurfacePatch,

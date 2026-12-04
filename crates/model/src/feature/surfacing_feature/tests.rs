@@ -251,6 +251,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
             slave_surface: cubic_plane(3.2),
             slave_edge: SurfaceBoundaryEdge::UMin,
             continuity: ContinuityOrder::G2Curvature,
+            gap: None,
         },
         SurfacingOperation::RebuildSurface {
             base_surface: base_plane(),

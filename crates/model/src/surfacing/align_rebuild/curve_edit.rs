@@ -17,6 +17,10 @@ use serde::{Deserialize, Serialize};
 
 const MIN_DEGREE: usize = 1;
 const MAX_DEGREE: usize = 7;
+const MIN_SPANS: usize = 1;
+const MAX_SPANS: usize = 64;
+const MIN_FAIR_ITERATIONS: usize = 1;
+const MAX_FAIR_ITERATIONS: usize = 100;
 
 /// Output of [`rebuild_curve`] containing the rebuilt curve and measured geometric deviation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -196,8 +200,10 @@ pub fn rebuild_curve(
             "target degree {target_degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
         ));
     }
-    if target_spans == 0 {
-        return Err("target_spans must be >= 1".into());
+    if !(MIN_SPANS..=MAX_SPANS).contains(&target_spans) {
+        return Err(format!(
+            "span count ({target_spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
+        ));
     }
     let num_poles = target_degree + target_spans;
     let uniform_params: Vec<f64> = (0..num_poles)
@@ -301,13 +307,15 @@ pub fn fair_curve_with_tangent_lock(
     iterations: usize,
     lock_end_tangents: bool,
 ) -> Result<NurbsCurve3D, String> {
-    if !smoothing_factor.is_finite() || !(0.0..=1.0).contains(&smoothing_factor) {
+    if !smoothing_factor.is_finite() || smoothing_factor <= 0.0 || smoothing_factor > 1.0 {
         return Err(format!(
-            "smoothing_factor ({smoothing_factor}) must be finite and in [0.0, 1.0]"
+            "smoothing_factor ({smoothing_factor}) must be finite and in (0.0, 1.0]"
         ));
     }
-    if smoothing_factor == 0.0 || iterations == 0 {
-        return Ok(curve.clone());
+    if !(MIN_FAIR_ITERATIONS..=MAX_FAIR_ITERATIONS).contains(&iterations) {
+        return Err(format!(
+            "iterations ({iterations}) must be between {MIN_FAIR_ITERATIONS} and {MAX_FAIR_ITERATIONS}"
+        ));
     }
     let n = curve.control_points.len();
     let lock_count = if lock_end_tangents { 2 } else { 1 };
