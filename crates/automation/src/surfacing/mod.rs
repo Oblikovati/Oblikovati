@@ -5,6 +5,7 @@
 mod parse;
 mod parse_curve3d;
 mod parse_refs;
+mod reports;
 mod wire;
 mod wire_refs;
 
@@ -86,7 +87,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     let definition =
         SurfacingFeatureDefinition::new_with_refs(operation, input_refs).map_err(Error)?;
     let name = resolve_feature_name(snapshot, requested_name.as_deref(), prefix);
-    crate::part_feature_transaction::commit_blend_feature(
+    let encoded = crate::part_feature_transaction::commit_blend_feature(
         files,
         owner,
         document,
@@ -98,7 +99,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 .create_surfacing_feature(&name, definition, ids)
                 .map_err(|cause| Error(cause.to_string()))
         },
-    )
+    )?;
+    reports::attach_surfacing_report(files, document, encoded)
 }
 
 fn resolve_feature_name(
