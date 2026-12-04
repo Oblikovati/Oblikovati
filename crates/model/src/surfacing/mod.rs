@@ -19,6 +19,7 @@ pub mod locators;
 pub mod mesh;
 pub mod pivot;
 pub mod primary_surfaces;
+pub mod studio;
 pub mod subd;
 pub mod symmetry;
 pub mod tool_contract;

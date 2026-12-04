@@ -115,6 +115,7 @@ impl_desktop_owner! {
                 .construction_aids
                 .active_plane()
                 .map(|plane| plane.name.clone()),
+            ..Default::default()
         }
     }
     pub(super) fn advanced_surfacing_action(
@@ -159,7 +160,11 @@ impl_desktop_owner! {
                 self.construction_aids.toggle_active_plane();
                 Ok(true)
             }
-            CenterPivot => Ok(true),
+            CenterPivot
+            | ToggleSymmetry
+            | ToggleCvDisplay
+            | ToggleHullDisplay
+            | SetDiagnosticShader(_) => Ok(true),
         }
     }
 }

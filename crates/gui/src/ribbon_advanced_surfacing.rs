@@ -89,6 +89,7 @@ impl SurfacingRibbonPanel {
     pub(crate) fn collapsed_icon(self) -> IconGlyph {
         match self {
             Self::Select => IconGlyph::Select,
+            Self::Symmetry => IconGlyph::Mirror,
             Self::Construction => IconGlyph::WorkPlane,
             Self::Evaluate => IconGlyph::Measure,
             _ => IconGlyph::RuledSurface,
@@ -104,7 +105,7 @@ pub(crate) fn all_panels() -> Vec<RibbonPanel> {
         .collect()
 }
 
-/// Draw P0 foundation controls for an `Advanced Surfaces` ribbon panel.
+/// Draw controls for an `Advanced Surfaces` ribbon panel.
 pub(crate) fn draw_panel_content(
     ui: &Ui,
     panel: SurfacingRibbonPanel,
@@ -119,6 +120,8 @@ pub(crate) fn draw_panel_content(
             draw_construction_panel(ui, origin, state, icons, actions)
         }
         SurfacingRibbonPanel::Transform => draw_transform_panel(ui, origin, state, icons, actions),
+        SurfacingRibbonPanel::Symmetry => draw_symmetry_panel(ui, origin, state, icons, actions),
+        SurfacingRibbonPanel::Evaluate => draw_evaluate_panel(ui, origin, state, icons, actions),
         other => draw_placeholder_panel(ui, origin, icons, other.label()),
     }
 }
@@ -174,6 +177,61 @@ fn draw_transform_panel(
     icons.cursor(ui, origin, position);
     let action = GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CenterPivot);
     icons.command_button(ui, "Center Pivot", action, state, size, actions);
+}
+
+fn draw_symmetry_panel(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let action = GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleSymmetry);
+    icons.command_button(ui, "Symmetry", action, state, size, actions);
+}
+
+fn draw_evaluate_panel(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let entries = [
+        (
+            "Zebra",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetDiagnosticShader(
+                Some("Zebra".to_string()),
+            )),
+        ),
+        (
+            "Curvature",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetDiagnosticShader(
+                Some("GaussianCurvature".to_string()),
+            )),
+        ),
+        (
+            "Clear Shader",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetDiagnosticShader(
+                None,
+            )),
+        ),
+        (
+            "CVs",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay),
+        ),
+        (
+            "Hulls",
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay),
+        ),
+    ];
+    for (index, (label, action)) in entries.into_iter().enumerate() {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        icons.command_button(ui, label, action, state, size, actions);
+    }
 }
 
 fn draw_placeholder_panel(ui: &Ui, origin: [f32; 2], icons: &GuiRibbonIcons, label: &str) {
