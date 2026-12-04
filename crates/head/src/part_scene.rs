@@ -322,17 +322,7 @@ impl DesktopPartScenes {
         feature: oblikovati_model::feature::FeatureId,
         only: Option<&[u8]>,
     ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-        let evaluation = self.current(session)?;
-        if let Some(key) = only {
-            return evaluation.inspect_body_reference(feature, key, |body| {
-                body.face_outlines(session.history(), document, Some(key), DISPLAY_MESH)
-            });
-        }
-        let mut outline = Vec::new();
-        for body in evaluation.bodies_for_feature(feature) {
-            outline.extend(body.face_outlines(session.history(), document, None, DISPLAY_MESH)?);
-        }
-        Ok(outline)
+        self.feature_edges_from_cache(session, document, feature, only)
     }
     /// The nearest face on a line of sight, over every solid of the part.
     /// Example: `scenes.face_on_line(files, document, window.view_line(pixel)?)?`.

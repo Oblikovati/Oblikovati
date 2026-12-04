@@ -50,6 +50,7 @@ mod surfacing_align_rebuild;
 mod surfacing_curve_tools;
 mod surfacing_curves;
 mod surfacing_cv_transforms_symmetry;
+mod surfacing_display_perf;
 mod surfacing_fillets_blends;
 mod surfacing_mesh_to_nurbs;
 mod surfacing_step7b_features;
