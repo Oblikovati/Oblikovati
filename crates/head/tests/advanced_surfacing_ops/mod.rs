@@ -339,13 +339,7 @@ fn then_prompt_line_reads(world: &mut SurfacingOpsWorld, expected: String) {
 }
 
 pub(super) fn resolve_bdd_root() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("OBK_BDD_ROOT") {
-        let p = PathBuf::from(root);
-        assert!(p.is_dir(), "OBK_BDD_ROOT {} does not exist", p.display());
-        return Some(p);
-    }
-    let fallback = PathBuf::from("/mnt/vininas-projects/MCAD-Scenarios");
-    fallback.is_dir().then_some(fallback)
+    crate::advanced_surfacing_bdd_root::resolve_bdd_root()
 }
 
 fn run_feature(rel_path: &'static str, min_steps: usize) {

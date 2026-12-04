@@ -17,6 +17,8 @@ mod addin_startup;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing;
 #[cfg(target_os = "linux")]
+mod advanced_surfacing_bdd_root;
+#[cfg(target_os = "linux")]
 mod advanced_surfacing_curves;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_curves_ext;
@@ -38,6 +40,8 @@ mod advanced_surfacing_menu_ws2;
 mod advanced_surfacing_nav_pick;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_parity_gate;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_primary;
 #[cfg(target_os = "linux")]
