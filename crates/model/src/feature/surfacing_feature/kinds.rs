@@ -93,6 +93,7 @@ impl SurfacingDeformKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SurfacingMeshKind {
+    NurbsToMesh,
     MeshSmooth,
     MeshReduce,
     MeshHoleFill,
@@ -104,6 +105,7 @@ impl SurfacingMeshKind {
     /// Default Model Browser feature name prefix for this mesh kind.
     pub fn default_feature_prefix(self) -> &'static str {
         match self {
+            Self::NurbsToMesh => "NurbsToMesh",
             Self::MeshSmooth => "MeshSmooth",
             Self::MeshReduce => "MeshReduce",
             Self::MeshHoleFill => "MeshHoleFill",
@@ -115,6 +117,7 @@ impl SurfacingMeshKind {
     /// Model Browser display kind label for this mesh kind.
     pub fn browser_kind_name(self) -> &'static str {
         match self {
+            Self::NurbsToMesh => "NURBS to Mesh",
             Self::MeshSmooth => "Mesh Smooth",
             Self::MeshReduce => "Mesh Reduce",
             Self::MeshHoleFill => "Mesh Hole Fill",

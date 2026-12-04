@@ -4,6 +4,7 @@
 
 mod eval;
 mod eval_ext;
+mod eval_helpers;
 pub mod inputs;
 pub mod kinds;
 #[cfg(test)]
@@ -22,6 +23,7 @@ pub use inputs::{
 pub use kinds::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
 
 use crate::feature::{FeatureReadFootprint, non_parametric_base::BrepBodyModel};
+use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::mesh::TriangleMesh;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, SkinOptions};
@@ -61,6 +63,14 @@ fn is_true(v: &bool) -> bool {
 
 fn is_default_edge_influence(v: &f64) -> bool {
     (*v - 1.0).abs() <= 1e-12
+}
+
+fn is_zero_f64(v: &f64) -> bool {
+    v.abs() <= 1e-12
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 /// Trimming boundary tool for a first-class `TrimSurface` feature.
@@ -114,12 +124,22 @@ pub enum SurfacingOperation {
         rail_1: NurbsCurve3D,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rail_2: Option<NurbsCurve3D>,
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        crown: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        continuity: Option<ContinuityOrder>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        parallel: bool,
     },
     Square {
         c0: NurbsCurve3D,
         c1: NurbsCurve3D,
         d0: NurbsCurve3D,
         d1: NurbsCurve3D,
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        crown: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        boundary_continuity: Option<ContinuityOrder>,
     },
     Revolve {
         profile: NurbsCurve3D,
@@ -246,6 +266,8 @@ pub enum SurfacingOperation {
         continuity: ContinuityOrder,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         gap: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<AlignSurfaceOptions>,
     },
     RebuildSurface {
         base_surface: NurbsSurfacePatch,
@@ -253,6 +275,10 @@ pub enum SurfacingOperation {
         v_degree: usize,
         u_spans: usize,
         v_spans: usize,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        non_rational: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_deviation: Option<f64>,
     },
     FairSurface {
         base_surface: NurbsSurfacePatch,
@@ -289,6 +315,17 @@ pub enum SurfacingOperation {
         kind: SurfacingDeformKind,
         base_surface: NurbsSurfacePatch,
         magnitude: f64,
+        #[serde(default, skip_serializing_if = "is_zero_u8")]
+        axis: u8,
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        range_min: f64,
+        #[serde(
+            default = "default_edge_influence",
+            skip_serializing_if = "is_default_edge_influence"
+        )]
+        range_max: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lattice_counts: Option<[usize; 3]>,
     },
     MeshSurface {
         kind: SurfacingMeshKind,

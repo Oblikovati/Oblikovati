@@ -385,6 +385,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::DeformTwist
             | crate::GuiAdvancedSurfacingAction::DeformTaper
             | crate::GuiAdvancedSurfacingAction::DeformStretch
+            | crate::GuiAdvancedSurfacingAction::NurbsToMesh
             | crate::GuiAdvancedSurfacingAction::MeshSmooth
             | crate::GuiAdvancedSurfacingAction::MeshReduce
             | crate::GuiAdvancedSurfacingAction::MeshHoleFill

@@ -4,6 +4,8 @@
 //! - Gate #3: 34-tool real end-to-end GUI, pick-gating, feature-operation, and viewport smoke test.
 //! - Gate #4: Automated `FUNCTIONAL.md` option-window inventory audit for core surfacing tools.
 
+#[path = "advanced_surfacing_options_gate.rs"]
+mod options_gate;
 #[path = "advanced_surfacing_parity_audit.rs"]
 mod option_audit;
 
@@ -155,6 +157,7 @@ fn open_action_for(kind: GuiSurfacingToolKind) -> Act {
         K::TwistDeform => Act::DeformTwist,
         K::TaperDeform => Act::DeformTaper,
         K::StretchDeform => Act::DeformStretch,
+        K::NurbsToMesh => Act::NurbsToMesh,
         K::MeshSmooth => Act::MeshSmooth,
         K::MeshReduce => Act::MeshReduce,
         K::MeshHoleFill => Act::MeshHoleFill,
@@ -186,6 +189,7 @@ fn picks_for_tool(kind: GuiSurfacingToolKind) -> &'static [&'static str] {
         | K::TwistDeform
         | K::TaperDeform
         | K::StretchDeform
+        | K::NurbsToMesh
         | K::MeshSmooth
         | K::MeshReduce
         | K::MeshHoleFill
@@ -208,11 +212,11 @@ fn picks_for_tool(kind: GuiSurfacingToolKind) -> &'static [&'static str] {
 }
 
 #[test]
-fn all_34_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smoke() {
+fn all_35_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smoke() {
     assert_eq!(
         GuiSurfacingToolKind::ALL.len(),
-        34,
-        "expected all 34 GuiSurfacingToolKind variants"
+        35,
+        "expected all 35 GuiSurfacingToolKind variants"
     );
 
     for kind in GuiSurfacingToolKind::ALL {

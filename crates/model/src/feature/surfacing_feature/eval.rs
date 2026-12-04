@@ -3,14 +3,15 @@
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
 use super::eval_ext::{eval_curve_3d_body, eval_deform_surface, eval_mesh_surface};
+use super::eval_helpers::{apply_crown_and_mode, build_subd_body_model, resolve_extend_distance};
 use super::{
-    SubdEdgeCrease, SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition,
-    SurfacingGeometryRef, SurfacingMeshKind, SurfacingOperation,
+    SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingGeometryRef,
+    SurfacingMeshKind, SurfacingOperation,
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::{offset_surface, set_planar};
 use crate::surfacing::align_rebuild::{
-    align_surface_edge, fair_surface_with_options, rebuild_surface,
+    align_surface_edge_with_options, fair_surface_with_options, rebuild_surface_with_options,
 };
 use crate::surfacing::fillets_blends::{
     FilletTrimType, build_flange, build_freeform_blend, build_surface_fillet,
@@ -22,14 +23,10 @@ use crate::surfacing::primary_surfaces::{
     primitive_sphere_with_options, primitive_torus_with_options, rail_surface,
     revolve_nurbs_surface, skin_surface, skin_surface_with_options, square_coons_patch,
 };
-use crate::surfacing::subd::{SubdCage, canonical_edge, subd_to_nurbs_patches};
-use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{
     ExtendMode, extend_surface_edge, trim_surface_by_3d_curve, trim_surface_by_plane,
     trim_surface_with_uv_loop, untrim_surface,
 };
-use crate::vec3;
-use std::collections::BTreeMap;
 
 impl SurfacingOperation {
     /// Evaluate this operation into its exact NURBS surface patch (for untrimmed single-patch ops).
@@ -43,8 +40,30 @@ impl SurfacingOperation {
                 profile,
                 rail_1,
                 rail_2,
-            } => rail_surface(profile, rail_1, rail_2.as_ref()),
-            Self::Square { c0, c1, d0, d1 } => square_coons_patch(c0, c1, d0, d1),
+                crown,
+                parallel,
+                ..
+            } => {
+                let mut patch = rail_surface(profile, rail_1, rail_2.as_ref())?;
+                if crown.abs() > 1e-9 || *parallel {
+                    apply_crown_and_mode(&mut patch, *crown, *parallel);
+                }
+                Ok(patch)
+            }
+            Self::Square {
+                c0,
+                c1,
+                d0,
+                d1,
+                crown,
+                ..
+            } => {
+                let mut patch = square_coons_patch(c0, c1, d0, d1)?;
+                if crown.abs() > 1e-9 {
+                    apply_crown_and_mode(&mut patch, *crown, false);
+                }
+                Ok(patch)
+            }
             Self::Revolve {
                 profile,
                 axis_origin,
@@ -193,6 +212,7 @@ impl SurfacingOperation {
                 slave_edge,
                 continuity,
                 gap,
+                options,
             } => {
                 if let Some(g) = *gap
                     && (!g.is_finite() || !(0.0..=100.0).contains(&g))
@@ -201,12 +221,13 @@ impl SurfacingOperation {
                         "alignSurface: gap ({g}) must be finite and between 0.0 and 100.0"
                     )));
                 }
-                align_surface_edge(
+                align_surface_edge_with_options(
                     master_surface,
                     *master_edge,
                     slave_surface,
                     *slave_edge,
                     *continuity,
+                    options.unwrap_or_default(),
                 )
                 .map_err(PrimarySurfaceError::InvalidInput)
             }
@@ -216,9 +237,19 @@ impl SurfacingOperation {
                 v_degree,
                 u_spans,
                 v_spans,
-            } => rebuild_surface(base_surface, *u_degree, *v_degree, *u_spans, *v_spans)
-                .map(|res| res.patch)
-                .map_err(PrimarySurfaceError::InvalidInput),
+                non_rational,
+                max_deviation,
+            } => rebuild_surface_with_options(
+                base_surface,
+                *u_degree,
+                *v_degree,
+                *u_spans,
+                *v_spans,
+                *non_rational,
+                *max_deviation,
+            )
+            .map(|res| res.patch)
+            .map_err(PrimarySurfaceError::InvalidInput),
             Self::FairSurface {
                 base_surface,
                 smoothing_factor,
@@ -248,7 +279,19 @@ impl SurfacingOperation {
                 kind,
                 base_surface,
                 magnitude,
-            } => eval_deform_surface(*kind, base_surface, *magnitude),
+                axis,
+                range_min,
+                range_max,
+                lattice_counts,
+            } => eval_deform_surface(
+                *kind,
+                base_surface,
+                *magnitude,
+                *axis,
+                *range_min,
+                *range_max,
+                *lattice_counts,
+            ),
             Self::MeshSurface {
                 kind,
                 mesh,
@@ -415,74 +458,4 @@ impl SurfacingFeatureDefinition {
             .chain(&refs.sketch_curve_refs)
             .find_map(ref_feature_name)
     }
-}
-
-fn resolve_extend_distance(
-    base_surface: &NurbsSurfacePatch,
-    edge: SurfaceBoundaryEdge,
-    distance: Option<f64>,
-    percent: Option<f64>,
-) -> Result<f64, String> {
-    match (distance, percent) {
-        (Some(d), None) => Ok(d),
-        (None, Some(pct)) => {
-            if !pct.is_finite() || pct <= 0.0 {
-                return Err(format!(
-                    "extendSurface percent ({pct}) must be finite and > 0"
-                ));
-            }
-            let span = average_surface_span_length(base_surface, edge);
-            if !span.is_finite() || span <= 1e-9 {
-                return Err(
-                    "extendSurface percent: base surface has degenerate span length along extend direction"
-                        .into(),
-                );
-            }
-            Ok(span * (pct / 100.0))
-        }
-        (Some(_), Some(_)) => {
-            Err("extendSurface: specify either distance or percent, not both".into())
-        }
-        (None, None) => Err("extendSurface: missing distance or percent".into()),
-    }
-}
-
-fn average_surface_span_length(patch: &NurbsSurfacePatch, edge: SurfaceBoundaryEdge) -> f64 {
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
-    let samples = 5usize;
-    let mut total = 0.0;
-    for i in 0..samples {
-        let s = i as f64 / (samples - 1) as f64;
-        let len = match edge {
-            SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => {
-                let v = v0 + s * (v1 - v0);
-                vec3::dist(patch.eval(u0, v), patch.eval(u1, v))
-            }
-            SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => {
-                let u = u0 + s * (u1 - u0);
-                vec3::dist(patch.eval(u, v0), patch.eval(u, v1))
-            }
-        };
-        total += len;
-    }
-    total / samples as f64
-}
-
-fn build_subd_body_model(
-    vertices: &[[f64; 3]],
-    faces: &[Vec<usize>],
-    subdiv_levels: usize,
-    edge_creases: &[SubdEdgeCrease],
-    vertex_creases: &BTreeMap<usize, f64>,
-) -> Result<BrepBodyModel, String> {
-    let mut cage = SubdCage::new(vertices.to_vec(), faces.to_vec()).map_err(|e| e.to_string())?;
-    for crease in edge_creases {
-        cage.edge_creases
-            .insert(canonical_edge(crease.v0, crease.v1), crease.sharpness);
-    }
-    cage.vertex_creases = vertex_creases.clone();
-    cage.validate().map_err(|e| e.to_string())?;
-    let conv = subd_to_nurbs_patches(&cage, subdiv_levels).map_err(|e| e.to_string())?;
-    Ok(conv.brep_body)
 }

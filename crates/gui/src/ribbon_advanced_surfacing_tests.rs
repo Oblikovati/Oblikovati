@@ -170,6 +170,7 @@ fn curve_curve_edit_deform_and_mesh_panels_wire_live_commands() {
     assert_eq!(
         mesh_labels,
         [
+            "NURBS to Mesh",
             "Mesh Smooth",
             "Mesh Reduce",
             "Hole Fill",

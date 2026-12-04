@@ -139,6 +139,10 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
             kind,
             base_surface: cubic_plane(0.0),
             magnitude,
+            axis: 0,
+            range_min: 0.0,
+            range_max: 1.0,
+            lattice_counts: None,
         };
         assert_eq!(op.default_feature_prefix(), prefix);
         assert_eq!(op.browser_kind_name(), label);

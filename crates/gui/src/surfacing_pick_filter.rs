@@ -8,7 +8,8 @@ pub use diagnostics::{DiagnosticShaderParams, GuiDiagnosticShaderMode, GuiDiagno
 pub(crate) mod tool_dialog;
 pub use tool_dialog::{
     GuiSurfacePrimitiveKind, SurfacingOptionField, SurfacingOptionWidget, tool_option_field_labels,
-    tool_option_fields, tool_option_schema, tool_requires_picks,
+    tool_option_field_labels_for_params, tool_option_fields, tool_option_fields_for_params,
+    tool_option_schema, tool_requires_picks,
 };
 
 use crate::GuiCommandState;
@@ -165,6 +166,7 @@ pub enum GuiSurfacingToolKind {
     TaperDeform,
     StretchDeform,
     // Mesh
+    NurbsToMesh,
     MeshSmooth,
     MeshReduce,
     MeshHoleFill,
@@ -174,7 +176,7 @@ pub enum GuiSurfacingToolKind {
 
 impl GuiSurfacingToolKind {
     /// All interactive Class-A surfacing tools exposed on the Advanced Surfaces ribbon.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::Skin,
         Self::Rail,
         Self::Square,
@@ -204,6 +206,7 @@ impl GuiSurfacingToolKind {
         Self::TwistDeform,
         Self::TaperDeform,
         Self::StretchDeform,
+        Self::NurbsToMesh,
         Self::MeshSmooth,
         Self::MeshReduce,
         Self::MeshHoleFill,
@@ -243,6 +246,7 @@ impl GuiSurfacingToolKind {
             Self::TwistDeform => "Twist",
             Self::TaperDeform => "Taper",
             Self::StretchDeform => "Stretch",
+            Self::NurbsToMesh => "NURBS to Mesh",
             Self::MeshSmooth => "Mesh Smooth",
             Self::MeshReduce => "Mesh Reduce",
             Self::MeshHoleFill => "Hole Fill",
@@ -395,6 +399,7 @@ pub enum GuiAdvancedSurfacingAction {
     DeformTwist,
     DeformTaper,
     DeformStretch,
+    NurbsToMesh,
     MeshSmooth,
     MeshReduce,
     MeshHoleFill,

@@ -42,6 +42,8 @@ fn when_set_degree_5x5_2x2_spans(world: &mut SurfacingEvalWorld) {
         v_degree: 5,
         u_spans: 2,
         v_spans: 2,
+        non_rational: false,
+        max_deviation: None,
     })
     .expect("valid RebuildSurface feature definition");
     assert_eq!(def.operation().default_feature_prefix(), "RebuildSurface");

@@ -235,6 +235,10 @@ fn in_place_bend_rebuild_and_extend_replace_surface_body_and_undo_restores() {
             kind: SurfacingDeformKind::Bend,
             base_surface: base_plane(),
             magnitude: 25.0,
+            axis: 0,
+            range_min: 0.0,
+            range_max: 1.0,
+            lattice_counts: None,
         },
         surface_ref("SurfacePrimitive1"),
     )
@@ -248,6 +252,8 @@ fn in_place_bend_rebuild_and_extend_replace_surface_body_and_undo_restores() {
             v_degree: 3,
             u_spans: 4,
             v_spans: 4,
+            non_rational: false,
+            max_deviation: None,
         },
         surface_ref("SurfacePrimitive1"),
     )
@@ -312,6 +318,7 @@ fn creation_operations_still_add_new_body_and_align_replaces_slave_only() {
             slave_edge: SurfaceBoundaryEdge::UMin,
             continuity: ContinuityOrder::G0Position,
             gap: Some(0.2),
+            options: None,
         },
         align_refs,
     )
@@ -344,6 +351,8 @@ fn strict_validation_rejects_invalid_rebuild_fair_align_and_extend_values() {
         v_degree: 3,
         u_spans: 200,
         v_spans: 2,
+        non_rational: false,
+        max_deviation: None,
     })
     .expect_err("200 spans must be rejected");
     assert!(err_200.contains("span count"), "unexpected err: {err_200}");
@@ -355,6 +364,8 @@ fn strict_validation_rejects_invalid_rebuild_fair_align_and_extend_values() {
             v_degree: 3,
             u_spans: 0,
             v_spans: 2,
+            non_rational: false,
+            max_deviation: None,
         })
         .is_err()
     );
@@ -399,6 +410,7 @@ fn strict_validation_rejects_invalid_rebuild_fair_align_and_extend_values() {
             slave_edge: SurfaceBoundaryEdge::UMin,
             continuity: ContinuityOrder::G0Position,
             gap: Some(bad_gap),
+            options: None,
         });
         assert!(res.is_err(), "AlignSurface must reject {label}");
     }

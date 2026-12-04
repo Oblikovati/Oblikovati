@@ -169,6 +169,8 @@ pub(super) fn parse_operation(
                     v_degree: args.v_degree,
                     u_spans: args.u_spans,
                     v_spans: args.v_spans,
+                    non_rational: false,
+                    max_deviation: None,
                 },
                 refs,
                 args.name,

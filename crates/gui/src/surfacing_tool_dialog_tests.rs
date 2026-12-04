@@ -363,8 +363,19 @@ fn alias_parity_dropdown_and_checkbox_metadata_for_core_surfacing_tools() {
 
     // Surface Fillet
     assert_eq!(
+        find_field(GuiSurfacingToolKind::SurfaceFillet, "Section Mode").widget,
+        SurfacingOptionWidget::Dropdown(&[
+            "G0 Chamfer",
+            "Circular",
+            "G1 Tangent",
+            "Chordal",
+            "G2 Curvature",
+            "G3 Curvature",
+        ])
+    );
+    assert_eq!(
         find_field(GuiSurfacingToolKind::SurfaceFillet, "Continuity").widget,
-        SurfacingOptionWidget::Dropdown(&["G0 Chamfer", "G1 Tangent", "G2 Curvature", "G3 Curvature"])
+        SurfacingOptionWidget::Dropdown(&["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Curvature"])
     );
     assert_eq!(
         find_field(GuiSurfacingToolKind::SurfaceFillet, "Flip Normal A").widget,
@@ -387,4 +398,93 @@ fn alias_parity_dropdown_and_checkbox_metadata_for_core_surfacing_tools() {
     );
     let _ = find_field(GuiSurfacingToolKind::FairSurface, "Smoothing Factor");
     let _ = find_field(GuiSurfacingToolKind::FairSurface, "Edge Influence");
+}
+
+#[test]
+fn surface_primitive_filters_fields_strictly_per_selected_primitive_kind() {
+    let labels_for = |kind: GuiSurfacePrimitiveKind| {
+        let mut params = BTreeMap::new();
+        params.insert("primitive_kind".into(), kind.index() as f64);
+        tool_option_field_labels_for_params(GuiSurfacingToolKind::SurfacePrimitive, true, &params)
+    };
+    assert_eq!(
+        labels_for(GuiSurfacePrimitiveKind::Plane),
+        vec!["Primitive", "Width", "Length"]
+    );
+    assert_eq!(
+        labels_for(GuiSurfacePrimitiveKind::Sphere),
+        vec!["Primitive", "Radius"]
+    );
+    assert_eq!(
+        labels_for(GuiSurfacePrimitiveKind::Cylinder),
+        vec!["Primitive", "Radius", "Height"]
+    );
+    assert_eq!(
+        labels_for(GuiSurfacePrimitiveKind::Cone),
+        vec!["Primitive", "Bottom Radius", "Top Radius", "Height"]
+    );
+    assert_eq!(
+        labels_for(GuiSurfacePrimitiveKind::Torus),
+        vec!["Primitive", "Major Radius", "Minor Radius"]
+    );
+    assert_eq!(
+        labels_for(GuiSurfacePrimitiveKind::Cube),
+        vec!["Primitive", "Width", "Depth", "Height"]
+    );
+}
+
+#[test]
+fn curve_pick_mode_hides_demo_dimensions_and_exposes_alias_params_for_edit_deform_mesh() {
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::CvCurve, true),
+        vec!["Degree"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::EditPointCurve, true),
+        vec!["Degree"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::KeypointCurve, true),
+        vec!["Kind", "Radius"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::RebuildCurve, true),
+        vec!["Degree", "Spans"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::FairCurve, true),
+        vec!["Smoothing Factor", "Iterations"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::Rail, true),
+        vec!["Crown", "Continuity", "Generation Mode"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::Square, true),
+        vec!["Crown", "Boundary Continuity"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::LatticeFfd, true),
+        vec![
+            "Displacement",
+            "Axis",
+            "Range Min",
+            "Range Max",
+            "Lattice U",
+            "Lattice V",
+            "Lattice W",
+        ]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::BendDeform, true),
+        vec!["Angle Deg", "Axis", "Range Min", "Range Max"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::MeshHoleFill, true),
+        vec!["Fill Mode", "Max Boundary Edges"]
+    );
+    assert_eq!(
+        tool_option_field_labels(GuiSurfacingToolKind::NurbsToMesh, true),
+        vec!["Resolution", "Max Edge Length"]
+    );
 }

@@ -286,6 +286,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                 slave_edge: SurfaceBoundaryEdge::UMin,
                 continuity: ContinuityOrder::G2Curvature,
                 gap: None,
+                options: None,
             },
         ),
         (
@@ -296,6 +297,8 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                 v_degree: 3,
                 u_spans: 2,
                 v_spans: 2,
+                non_rational: false,
+                max_deviation: None,
             },
         ),
         (
@@ -418,6 +421,10 @@ fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
                 kind: SurfacingDeformKind::LatticeFfd,
                 base_surface: base.clone(),
                 magnitude: 0.75,
+                axis: 0,
+                range_min: 0.0,
+                range_max: 1.0,
+                lattice_counts: None,
             },
         ),
         (
@@ -426,6 +433,10 @@ fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
                 kind: SurfacingDeformKind::Bend,
                 base_surface: base,
                 magnitude: 20.0,
+                axis: 0,
+                range_min: 0.0,
+                range_max: 1.0,
+                lattice_counts: None,
             },
         ),
         (

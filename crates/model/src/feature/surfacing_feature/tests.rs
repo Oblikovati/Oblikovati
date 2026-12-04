@@ -61,12 +61,17 @@ fn recipe_round_trips_for_all_primary_operations() {
             profile: NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 2.0, 0.0]),
             rail_1: NurbsCurve3D::line([0.0, 0.0, 0.0], [5.0, 0.0, 0.0]),
             rail_2: None,
+            crown: 0.0,
+            continuity: None,
+            parallel: false,
         },
         SurfacingOperation::Square {
             c0: NurbsCurve3D::line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]),
             c1: NurbsCurve3D::line([0.0, 2.0, 0.0], [2.0, 2.0, 0.0]),
             d0: NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 2.0, 0.0]),
             d1: NurbsCurve3D::line([2.0, 0.0, 0.0], [2.0, 2.0, 0.0]),
+            crown: 0.0,
+            boundary_continuity: None,
         },
         SurfacingOperation::Revolve {
             profile: NurbsCurve3D::line([2.0, 0.0, 0.0], [2.0, 0.0, 3.0]),
@@ -252,6 +257,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
             slave_edge: SurfaceBoundaryEdge::UMin,
             continuity: ContinuityOrder::G2Curvature,
             gap: None,
+            options: None,
         },
         SurfacingOperation::RebuildSurface {
             base_surface: base_plane(),
@@ -259,6 +265,8 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
             v_degree: 3,
             u_spans: 2,
             v_spans: 2,
+            non_rational: false,
+            max_deviation: None,
         },
         SurfacingOperation::FairSurface {
             base_surface: noisy,

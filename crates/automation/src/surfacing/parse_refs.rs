@@ -129,6 +129,9 @@ pub(super) fn parse_rail(
             profile,
             rail_1,
             rail_2,
+            crown: 0.0,
+            continuity: None,
+            parallel: false,
         },
         refs,
         args.name,
@@ -158,7 +161,14 @@ pub(super) fn parse_square(
         .ok_or_else(|| Error("square: missing d1 or sketchCurveRefs[3]".into()))?;
     let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
     Ok((
-        SurfacingOperation::Square { c0, c1, d0, d1 },
+        SurfacingOperation::Square {
+            c0,
+            c1,
+            d0,
+            d1,
+            crown: 0.0,
+            boundary_continuity: None,
+        },
         refs,
         args.name,
     ))
@@ -277,6 +287,7 @@ pub(super) fn parse_align(
             slave_edge: args.slave_edge,
             continuity: args.continuity,
             gap: args.gap,
+            options: None,
         },
         refs,
         args.name,

@@ -10,7 +10,8 @@ use imgui::Ui;
 #[path = "surfacing_option_schema.rs"]
 mod option_schema;
 pub use option_schema::{
-    SurfacingOptionField, SurfacingOptionWidget, tool_option_field_labels, tool_option_fields,
+    SurfacingOptionField, SurfacingOptionWidget, tool_option_field_labels,
+    tool_option_field_labels_for_params, tool_option_fields, tool_option_fields_for_params,
     tool_option_schema, tool_requires_picks,
 };
 
@@ -97,6 +98,7 @@ pub(crate) fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
         GuiSurfacingToolKind::TwistDeform => "Twist Options",
         GuiSurfacingToolKind::TaperDeform => "Taper Options",
         GuiSurfacingToolKind::StretchDeform => "Stretch Options",
+        GuiSurfacingToolKind::NurbsToMesh => "NURBS to Mesh Options",
         GuiSurfacingToolKind::MeshSmooth => "Mesh Smooth Options",
         GuiSurfacingToolKind::MeshReduce => "Mesh Reduce Options",
         GuiSurfacingToolKind::MeshHoleFill => "Mesh Hole Fill Options",
@@ -139,6 +141,7 @@ pub(crate) fn command_prompt(kind: GuiSurfacingToolKind) -> &'static str {
         GuiSurfacingToolKind::TwistDeform => "Select geometry to twist.",
         GuiSurfacingToolKind::TaperDeform => "Select geometry to taper.",
         GuiSurfacingToolKind::StretchDeform => "Select geometry to stretch.",
+        GuiSurfacingToolKind::NurbsToMesh => "Select surface to tessellate into a mesh.",
         GuiSurfacingToolKind::MeshSmooth => "Select mesh to smooth.",
         GuiSurfacingToolKind::MeshReduce => "Select mesh to reduce.",
         GuiSurfacingToolKind::MeshHoleFill => "Select mesh boundary hole to fill.",
@@ -170,7 +173,7 @@ pub(crate) fn panel(
     }
     let params = &state.advanced_surfacing.active_tool_params;
     let pick_mode = state.advanced_surfacing.active_tool_pick_mode;
-    let visible_fields = tool_option_fields(kind, pick_mode);
+    let visible_fields = tool_option_fields_for_params(kind, pick_mode, params);
     let show_inputs = should_show_inputs_section(state);
     let title = format!("{}{WINDOW_ID_SUFFIX}", window_title(kind));
     let height = estimated_height(ui, state, visible_fields.len(), show_inputs);

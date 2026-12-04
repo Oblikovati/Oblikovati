@@ -61,6 +61,7 @@ fn when_select_shared_edge_p2_then_p1(world: &mut SurfacingEvalWorld) {
         slave_edge: SurfaceBoundaryEdge::UMin,
         continuity: world.align_continuity,
         gap: None,
+        options: None,
     })
     .expect("valid AlignSurface feature definition");
     assert_eq!(def.operation().default_feature_prefix(), "AlignSurface");
