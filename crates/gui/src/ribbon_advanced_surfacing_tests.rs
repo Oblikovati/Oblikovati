@@ -102,7 +102,7 @@ fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_
 
     let evaluate = evaluate_panel_entries();
     let eval_labels: Vec<&str> = evaluate.iter().map(|(label, _)| *label).collect();
-    assert_eq!(eval_labels, ["CVs", "Hulls"]);
+    assert_eq!(eval_labels, ["Isoparms", "CVs", "Hulls", "Control Panel"]);
 }
 
 #[test]

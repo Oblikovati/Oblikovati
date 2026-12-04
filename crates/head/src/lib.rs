@@ -146,8 +146,11 @@ pub use selection_preferences::SelectionPreferenceAccess;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod part_scene;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
-pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
+pub use owner::surfacing_viewport::{
+    SURFACING_CV_COLOR, SURFACING_HULL_COLOR, SURFACING_ISOPARM_COLOR,
+};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
 pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod observations;

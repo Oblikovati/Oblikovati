@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Viewport isoparm wireframe, CV marker, and Hull control-polygon overlay generation
+//! for Advanced Surfacing features (M49 Section 5h, #4255/#4260/#4261).
+
+use oblikovati_gui::GuiActiveSurfaceInfo;
+use oblikovati_model::{
+    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
+    surfacing::primary_surfaces::NurbsSurfacePatch,
+};
+use oblikovati_viewport::{ViewportScene, ViewportTriangle};
+
+/// Alias-style isoparm wireframe green in linear RGBA.
+pub const SURFACING_ISOPARM_COLOR: [f32; 4] = [0.10, 0.82, 0.28, 1.0];
+/// Control-vertex (CV) diamond/crosshair marker red in linear RGBA.
+pub const SURFACING_CV_COLOR: [f32; 4] = [0.95, 0.20, 0.15, 1.0];
+/// Control-polygon hull line muted amber in linear RGBA.
+pub const SURFACING_HULL_COLOR: [f32; 4] = [0.75, 0.55, 0.20, 1.0];
+
+const ISOPARM_CURVE_SEGMENTS: usize = 16;
+
+/// Display flags driving surfacing viewport overlays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SurfacingViewportDisplayConfig {
+    pub show_isoparms: bool,
+    pub isoparm_display_spans: u8,
+    pub show_cvs: bool,
+    pub show_hulls: bool,
+}
+
+impl SurfacingViewportDisplayConfig {
+    fn any_enabled(self) -> bool {
+        (self.show_isoparms && self.isoparm_display_spans > 0) || self.show_cvs || self.show_hulls
+    }
+}
+
+/// Extract all NURBS patches represented by a `SurfacingOperation`.
+pub(super) fn extract_surfacing_patches(op: &SurfacingOperation) -> Vec<NurbsSurfacePatch> {
+    if let Ok(patch) = op.build_patch() {
+        return vec![patch];
+    }
+    let Ok(body) = op.build_body_model() else {
+        return Vec::new();
+    };
+    body.faces
+        .iter()
+        .filter_map(|face| face.surface.bspline.as_ref())
+        .filter_map(|bs| NurbsSurfacePatch::from_bspline_surface_model(bs).ok())
+        .collect()
+}
+
+/// Compute the Control Panel degree/span readout for a feature's patches.
+pub(super) fn summarize_surface_info(
+    name: &str,
+    patches: &[NurbsSurfacePatch],
+) -> Option<GuiActiveSurfaceInfo> {
+    let first = patches.first()?;
+    Some(GuiActiveSurfaceInfo {
+        name: name.to_string(),
+        u_degree: first.u_degree,
+        v_degree: first.v_degree,
+        u_spans: knot_span_count(&first.u_knots, first.u_degree),
+        v_spans: knot_span_count(&first.v_knots, first.v_degree),
+        patch_count: patches.len(),
+    })
+}
+
+fn knot_span_count(knots: &[f64], degree: usize) -> usize {
+    if knots.len() <= 2 * degree + 1 {
+        return 1;
+    }
+    let start = degree;
+    let end = knots.len() - degree - 1;
+    let mut spans = 0usize;
+    for i in start..end {
+        if (knots[i + 1] - knots[i]).abs() > 1e-9 {
+            spans += 1;
+        }
+    }
+    spans.max(1)
+}
+
+/// Emit isoparm, CV, and hull overlay triangles for one NURBS patch.
+pub(super) fn append_patch_overlays(
+    out: &mut Vec<ViewportTriangle>,
+    patch: &NurbsSurfacePatch,
+    cfg: SurfacingViewportDisplayConfig,
+) {
+    if !cfg.any_enabled() {
+        return;
+    }
+    let diag = patch_diagonal(patch);
+    let line_half_w = (diag * 0.0025).clamp(0.008, 0.08);
+    let normal_lift = (diag * 0.001).clamp(0.002, 0.02);
+    let cv_radius = (diag * 0.012).clamp(0.03, 0.25);
+
+    if cfg.show_isoparms && cfg.isoparm_display_spans > 0 {
+        emit_isoparms(
+            out,
+            patch,
+            cfg.isoparm_display_spans,
+            line_half_w,
+            normal_lift,
+        );
+    }
+    if cfg.show_hulls {
+        emit_hulls(out, patch, line_half_w * 0.85);
+    }
+    if cfg.show_cvs {
+        emit_cvs(out, patch, cv_radius, line_half_w * 1.15);
+    }
+}
+
+fn emit_isoparms(
+    out: &mut Vec<ViewportTriangle>,
+    patch: &NurbsSurfacePatch,
+    spans: u8,
+    half_w: f64,
+    lift: f64,
+) {
+    let (u0, u1) = patch.u_domain();
+    let (v0, v1) = patch.v_domain();
+    let count = usize::from(spans) + 2;
+    let denom = (count - 1) as f64;
+    for i in 0..count {
+        let frac = i as f64 / denom;
+        let u = u0 + frac * (u1 - u0);
+        emit_isoparm_curve(out, patch, half_w, lift, |t| (u, v0 + t * (v1 - v0)));
+        let v = v0 + frac * (v1 - v0);
+        emit_isoparm_curve(out, patch, half_w, lift, |t| (u0 + t * (u1 - u0), v));
+    }
+}
+
+fn emit_isoparm_curve<F: Fn(f64) -> (f64, f64)>(
+    out: &mut Vec<ViewportTriangle>,
+    patch: &NurbsSurfacePatch,
+    half_w: f64,
+    lift: f64,
+    uv_at: F,
+) {
+    let mut prev = sample_lifted(patch, uv_at(0.0), lift);
+    for seg in 1..=ISOPARM_CURVE_SEGMENTS {
+        let t = seg as f64 / ISOPARM_CURVE_SEGMENTS as f64;
+        let next = sample_lifted(patch, uv_at(t), lift);
+        push_ribbon_segment(out, prev, next, half_w, SURFACING_ISOPARM_COLOR);
+        prev = next;
+    }
+}
+
+fn sample_lifted(patch: &NurbsSurfacePatch, (u, v): (f64, f64), lift: f64) -> [f64; 3] {
+    let pt = patch.eval(u, v);
+    let Some(n) = patch.normal(u, v) else {
+        return pt;
+    };
+    [
+        pt[0] + n[0] * lift,
+        pt[1] + n[1] * lift,
+        pt[2] + n[2] * lift,
+    ]
+}
+
+fn emit_hulls(out: &mut Vec<ViewportTriangle>, patch: &NurbsSurfacePatch, half_w: f64) {
+    let nu = patch.poles_u();
+    let nv = patch.poles_v();
+    for iu in 0..nu {
+        for iv in 0..nv.saturating_sub(1) {
+            push_ribbon_segment(
+                out,
+                patch.cv_grid[iu][iv],
+                patch.cv_grid[iu][iv + 1],
+                half_w,
+                SURFACING_HULL_COLOR,
+            );
+        }
+    }
+    for iv in 0..nv {
+        for iu in 0..nu.saturating_sub(1) {
+            push_ribbon_segment(
+                out,
+                patch.cv_grid[iu][iv],
+                patch.cv_grid[iu + 1][iv],
+                half_w,
+                SURFACING_HULL_COLOR,
+            );
+        }
+    }
+}
+
+fn emit_cvs(out: &mut Vec<ViewportTriangle>, patch: &NurbsSurfacePatch, radius: f64, half_w: f64) {
+    for row in &patch.cv_grid {
+        for &pt in row {
+            for axis in 0..3 {
+                let mut a = pt;
+                let mut b = pt;
+                a[axis] -= radius;
+                b[axis] += radius;
+                push_ribbon_segment(out, a, b, half_w, SURFACING_CV_COLOR);
+            }
+        }
+    }
+}
+
+fn patch_diagonal(patch: &NurbsSurfacePatch) -> f64 {
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for row in &patch.cv_grid {
+        for p in row {
+            for axis in 0..3 {
+                lo[axis] = lo[axis].min(p[axis]);
+                hi[axis] = hi[axis].max(p[axis]);
+            }
+        }
+    }
+    let dx = hi[0] - lo[0];
+    let dy = hi[1] - lo[1];
+    let dz = hi[2] - lo[2];
+    let diag = (dx * dx + dy * dy + dz * dz).sqrt();
+    if diag.is_finite() && diag > 1e-6 {
+        diag
+    } else {
+        1.0
+    }
+}
+
+fn push_ribbon_segment(
+    out: &mut Vec<ViewportTriangle>,
+    a: [f64; 3],
+    b: [f64; 3],
+    half_w: f64,
+    color: [f32; 4],
+) {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if !len.is_finite() || len <= 1e-9 {
+        return;
+    }
+    let up = if d[2].abs() < 0.9 * len {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let cx = d[1] * up[2] - d[2] * up[1];
+    let cy = d[2] * up[0] - d[0] * up[2];
+    let cz = d[0] * up[1] - d[1] * up[0];
+    let clen = (cx * cx + cy * cy + cz * cz).sqrt();
+    if !clen.is_finite() || clen <= 1e-12 {
+        return;
+    }
+    let s = half_w / clen;
+    let off = [cx * s, cy * s, cz * s];
+    let q = [
+        [a[0] + off[0], a[1] + off[1], a[2] + off[2]],
+        [b[0] + off[0], b[1] + off[1], b[2] + off[2]],
+        [b[0] - off[0], b[1] - off[1], b[2] - off[2]],
+        [a[0] - off[0], a[1] - off[1], a[2] - off[2]],
+    ]
+    .map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]);
+    out.push(ViewportTriangle {
+        positions: [q[0], q[1], q[2]],
+        normals: None,
+        color,
+        face_index: None,
+    });
+    out.push(ViewportTriangle {
+        positions: [q[0], q[2], q[3]],
+        normals: None,
+        color,
+        face_index: None,
+    });
+}
+
+impl_desktop_owner! {
+    /// Append green isoparm wireframes, CV markers, and hull lines for active surfacing features.
+    pub(super) fn append_surfacing_viewport_overlays(&self, scene: &mut ViewportScene) {
+        let (show_cvs, show_hulls) = self.surfacing_overlay_flags();
+        let cfg = SurfacingViewportDisplayConfig {
+            show_isoparms: self.surfacing_studio.show_isoparms,
+            isoparm_display_spans: self.surfacing_studio.isoparm_display_spans,
+            show_cvs,
+            show_hulls,
+        };
+        if !cfg.any_enabled() {
+            return;
+        }
+        let Some(document) = self.files.workspace().active_document() else {
+            return;
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return;
+        };
+        for feature in session.snapshot().work_geometry.features() {
+            if feature.suppressed() {
+                continue;
+            }
+            let PartFeatureDefinition::Surfacing(def) = feature.definition() else {
+                continue;
+            };
+            for patch in extract_surfacing_patches(def.operation()) {
+                append_patch_overlays(&mut scene.triangles, &patch, cfg);
+            }
+        }
+    }
+
+    /// Summarize the active (most recently committed) surfacing feature for the Control Panel.
+    pub(super) fn active_surfacing_surface_info(&self) -> Option<GuiActiveSurfaceInfo> {
+        let document = self.files.workspace().active_document()?;
+        let session = self.files.workspace().session(document).ok()?;
+        let feature = session
+            .snapshot()
+            .work_geometry
+            .features()
+            .iter()
+            .rev()
+            .find(|f| {
+                !f.suppressed() && matches!(f.definition(), PartFeatureDefinition::Surfacing(_))
+            })?;
+        let PartFeatureDefinition::Surfacing(def) = feature.definition() else {
+            return None;
+        };
+        let patches = extract_surfacing_patches(def.operation());
+        summarize_surface_info(feature.name(), &patches)
+    }
+
+    pub(super) fn center_surfacing_pivot(&mut self) -> Result<bool, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "center pivot: no active document".to_string())?;
+        let center = self
+            .compute_active_part_bounds_center(document)
+            .unwrap_or([0.0; 3]);
+        self.surfacing_studio.pivot = oblikovati_model::surfacing::ObjectPivot::at(center);
+        Ok(true)
+    }
+
+    fn compute_active_part_bounds_center(&mut self, document: u64) -> Option<[f64; 3]> {
+        let workspace = self.files.workspace();
+        let session = workspace.session(document).ok()?;
+        let guid = workspace.identity(document).ok()?.internal_name;
+        let evaluation = self.part_scenes.current(session).ok()?;
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut any = false;
+        for (_, body) in evaluation.ordered_body_outputs() {
+            let Ok(vertices) = body.vertex_positions(session.history(), guid) else {
+                continue;
+            };
+            for point in vertices {
+                any = true;
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(point[axis]);
+                    hi[axis] = hi[axis].max(point[axis]);
+                }
+            }
+        }
+        any.then(|| {
+            [
+                0.5 * (lo[0] + hi[0]),
+                0.5 * (lo[1] + hi[1]),
+                0.5 * (lo[2] + hi[2]),
+            ]
+        })
+    }
+}

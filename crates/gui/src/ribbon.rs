@@ -38,6 +38,17 @@ impl DocumentRibbon {
         );
     }
 
+    pub(crate) fn draw_aux_docks(
+        &mut self,
+        ui: &imgui::Ui,
+        request: &crate::GuiFrameRequest,
+        actions: &mut Vec<crate::GuiShellAction>,
+    ) {
+        self.team_web.draw(ui, actions);
+        self.surfacing_control_panel
+            .draw(ui, &request.commands, actions);
+    }
+
     pub(crate) fn apply_context_actions(&mut self, tab: RibbonTab) {
         if let Some((owner, panel)) = self.display.take_context_relocated() {
             self.panels.close_additional(owner, panel);
@@ -108,6 +119,7 @@ pub(crate) struct DocumentRibbon {
     pub display: crate::application::ribbon_display::RibbonDisplayState,
     pub customization: crate::application::ribbon_customization::RibbonCustomization,
     pub team_web: team_web::TeamWebWindow,
+    pub surfacing_control_panel: crate::surfacing_pick_filter::control_panel::SurfacingControlPanel,
     settling_frames: u8,
     pending_tab: Option<RibbonTab>,
     pub double_click_tab: Option<RibbonTab>,

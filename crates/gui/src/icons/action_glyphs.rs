@@ -360,7 +360,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay
             | crate::GuiAdvancedSurfacingAction::SetSymmetryPlane(_)
             | crate::GuiAdvancedSurfacingAction::CreateSymmetricGeometry => IconGlyph::Mirror,
-            crate::GuiAdvancedSurfacingAction::ToggleCvDisplay
+            crate::GuiAdvancedSurfacingAction::ToggleIsoparmDisplay
+            | crate::GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel
+            | crate::GuiAdvancedSurfacingAction::ToggleCvDisplay
             | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay
             | crate::GuiAdvancedSurfacingAction::CreateCvCurve
             | crate::GuiAdvancedSurfacingAction::CreateEditPointCurve

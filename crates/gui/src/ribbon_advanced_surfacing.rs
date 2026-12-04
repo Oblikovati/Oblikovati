@@ -314,12 +314,18 @@ fn draw_evaluate_panel(
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
         let active = match &action {
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleIsoparmDisplay) => {
+                state.advanced_surfacing.show_isoparms
+            }
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay) => {
                 state.advanced_surfacing.show_cvs
             }
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay) => {
                 state.advanced_surfacing.show_hulls
             }
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel,
+            ) => state.advanced_surfacing.control_panel_open,
             _ => false,
         };
         let lit = active.then(|| {

@@ -65,7 +65,7 @@ impl GuiFrameEngine {
             },
             &mut selected,
         );
-        self.ribbon.team_web.draw(ui, &mut selected);
+        self.ribbon.draw_aux_docks(ui, request, &mut selected);
         let visibility = self.workspace.tool_visibility;
         self.material_browser.set_open(visibility.material);
         self.appearance_browser.set_open(visibility.appearance);

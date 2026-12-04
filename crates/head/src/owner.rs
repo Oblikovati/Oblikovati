@@ -112,6 +112,8 @@ mod sketch_relation_context;
 mod sketch_relation_delete;
 #[path = "owner_surfacing_studio.rs"]
 mod surfacing_studio;
+#[path = "owner_surfacing_viewport.rs"]
+pub(crate) mod surfacing_viewport;
 #[path = "owner_windows.rs"]
 mod windows;
 #[path = "owner_work.rs"]
