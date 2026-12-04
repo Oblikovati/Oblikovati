@@ -8,6 +8,7 @@ pub use accessibility::{
     GuiAccessibleFocus, GuiClosePrompt, GuiClosePromptButton, GuiClosePromptChoice,
 };
 mod activity;
+pub mod addin_ui;
 mod application;
 #[cfg(test)]
 mod test_context;
@@ -64,9 +65,7 @@ mod material_browser;
 mod parameter_drafts;
 mod parameter_panel;
 mod parameter_snapshot;
-pub use parameter_drafts::*;
-pub use parameter_panel::*;
-pub use parameter_snapshot::*;
+pub use {parameter_drafts::*, parameter_panel::*, parameter_snapshot::*};
 mod parameters;
 mod ribbon;
 mod ribbon_axis_group;

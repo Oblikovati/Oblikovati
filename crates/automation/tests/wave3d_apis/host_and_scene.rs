@@ -181,6 +181,7 @@ fn ui_commands_interaction_environment_gizmos_and_windows_round_trip() {
                     z: 3.0,
                 },
                 radius_px: 8.0,
+                ..Default::default()
             }]),
             command: "extrude".into(),
         },

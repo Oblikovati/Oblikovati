@@ -12,6 +12,7 @@ mod dispatch_wakeup;
 #[path = "support/selection_sink.rs"]
 mod selection_sink;
 
+mod addin_ui_v0_168;
 mod assembly_api;
 mod blend_face_selection;
 mod body_brep;

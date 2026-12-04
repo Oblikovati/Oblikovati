@@ -71,14 +71,18 @@ pub const DOCUMENT_DISPLAY_METHODS: [&str; 2] = [
     METHOD_DOCUMENT_SET_DISPLAY_SETTINGS,
 ];
 
-/// Client-graphics overlay and color-mapper methods (`clientGraphics.*`).
-pub const CLIENT_GRAPHICS_METHODS: [&str; 6] = [
+/// Client-graphics overlay, legend, scalar update, and color-mapper methods (`clientGraphics.*`).
+pub const CLIENT_GRAPHICS_METHODS: [&str; 10] = [
     METHOD_CLIENT_GRAPHICS_SET,
     METHOD_CLIENT_GRAPHICS_LIST,
     METHOD_CLIENT_GRAPHICS_DELETE,
     METHOD_CLIENT_GRAPHICS_SET_VISIBLE,
     METHOD_CLIENT_GRAPHICS_REGISTER_MAPPER,
     METHOD_CLIENT_GRAPHICS_LIST_MAPPERS,
+    METHOD_CLIENT_GRAPHICS_SET_LEGEND,
+    METHOD_CLIENT_GRAPHICS_DELETE_LEGEND,
+    METHOD_CLIENT_GRAPHICS_LIST_LEGENDS,
+    METHOD_CLIENT_GRAPHICS_UPDATE_SCALARS,
 ];
 
 /// Host font enumeration methods (`fonts.*`).
@@ -182,6 +186,14 @@ impl ViewsStylesState {
                 Some(self.graphics.register_color_mapper(method, request))
             }
             METHOD_CLIENT_GRAPHICS_LIST_MAPPERS => Some(self.graphics.list_color_mappers()),
+            METHOD_CLIENT_GRAPHICS_SET_LEGEND => Some(self.graphics.set_legend(method, request)),
+            METHOD_CLIENT_GRAPHICS_DELETE_LEGEND => {
+                Some(self.graphics.delete_legend(method, request))
+            }
+            METHOD_CLIENT_GRAPHICS_LIST_LEGENDS => Some(self.graphics.list_legends()),
+            METHOD_CLIENT_GRAPHICS_UPDATE_SCALARS => {
+                Some(self.graphics.update_scalars(method, request))
+            }
 
             METHOD_FONTS_LIST => Some(graphics::list_fonts()),
 

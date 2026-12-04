@@ -16,7 +16,7 @@ workspace = true
 maryada = "=0.2.0"
 oblikovati-solve = { path = "../solve" }
 getrandom = "=0.4.3"
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "609c679a880b991b165c2fbc6e2cc020d511cdd4", version = "=0.167.0" }
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "a24b70d5c5381c90ca95e7b41d3a04b3cc9271ca", version = "=0.168.0" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "=0.10.9"
