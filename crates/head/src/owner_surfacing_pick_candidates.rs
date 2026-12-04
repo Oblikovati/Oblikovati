@@ -134,13 +134,23 @@ pub(crate) fn pick_ui_snapshot(
         };
     };
     let (required_picks, required_label) = session.required_picks();
-    SurfacingPickUiSnapshot {
-        pick_mode: session.pick_mode,
-        picked_labels: session
+    let picked_labels = if session.is_point_placement_curve_tool() {
+        session
+            .placed_points
+            .iter()
+            .enumerate()
+            .map(|(idx, p)| format!("Point {}: ({:.2}, {:.2}, {:.2})", idx + 1, p[0], p[1], p[2]))
+            .collect()
+    } else {
+        session
             .picked_inputs
             .iter()
             .map(format_pick_label)
-            .collect(),
+            .collect()
+    };
+    SurfacingPickUiSnapshot {
+        pick_mode: session.pick_mode,
+        picked_labels,
         required_picks,
         required_label: required_label.to_string(),
         can_accept: session.can_accept(),
@@ -172,7 +182,7 @@ pub(crate) fn apply_pick_action(
             Ok(true)
         }
         GuiAdvancedSurfacingAction::ClearSurfacingPicks => {
-            if session.picked_inputs.is_empty() {
+            if session.picked_inputs.is_empty() && session.placed_points.is_empty() {
                 return Ok(false);
             }
             session.clear_picks();

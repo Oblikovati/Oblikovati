@@ -37,12 +37,12 @@ impl SurfacingToolSession {
             | GuiSurfacingToolKind::ExtendSurface
             | GuiSurfacingToolKind::RebuildSurface
             | GuiSurfacingToolKind::FairSurface => (1, "target surface"),
+            GuiSurfacingToolKind::CvCurve => (2, "control points"),
+            GuiSurfacingToolKind::EditPointCurve => (2, "edit points"),
+            GuiSurfacingToolKind::KeypointCurve => (2, "keypoints"),
             GuiSurfacingToolKind::SurfacePrimitive
             | GuiSurfacingToolKind::SubdSurface
-            | GuiSurfacingToolKind::CvCurve
-            | GuiSurfacingToolKind::EditPointCurve
             | GuiSurfacingToolKind::BlendCurve
-            | GuiSurfacingToolKind::KeypointCurve
             | GuiSurfacingToolKind::CurveFillet => (0, "none"),
             GuiSurfacingToolKind::ReverseCurve
             | GuiSurfacingToolKind::RebuildCurve
@@ -69,6 +69,9 @@ impl SurfacingToolSession {
             return true;
         }
         let (required, _) = self.required_picks();
+        if self.is_point_placement_curve_tool() {
+            return self.placed_points.len() >= required;
+        }
         self.picked_inputs.len() >= required
     }
 
@@ -77,9 +80,10 @@ impl SurfacingToolSession {
         self.picked_inputs.push(input);
     }
 
-    /// Clear all picked inputs on this session.
+    /// Clear all picked inputs and placed points on this session.
     pub fn clear_picks(&mut self) {
         self.picked_inputs.clear();
+        self.placed_points.clear();
     }
 
     /// Build a `SurfacingFeatureDefinition` using picked document geometry from `snapshot` when

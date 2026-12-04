@@ -129,3 +129,84 @@ fn diagnostic_shader_emits_calibrated_colors_across_all_modes() {
         assert_ne!(out[0].color, curved.color);
     }
 }
+
+#[test]
+fn diagnostic_shader_preserves_unshaded_overlay_colors() {
+    use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode;
+
+    let camera = ViewportCamera {
+        eye: [0.0, 0.0, 20.0],
+        target: [0.0, 0.0, 0.0],
+        up: [0.0, 1.0, 0.0],
+        ..ViewportCamera::default()
+    };
+    let surface_tri = ViewportTriangle {
+        positions: [[0.0, 0.0, 0.0], [20.0, 0.0, 0.0], [20.0, 20.0, 0.0]],
+        normals: Some([[0.0, 0.0, 1.0]; 3]),
+        color: [0.6, 0.6, 0.6, 1.0],
+        face_index: Some(0),
+    };
+    let isoparm = ViewportTriangle {
+        positions: [[0.0, 0.0, 0.01], [20.0, 0.0, 0.01], [20.0, 0.05, 0.01]],
+        normals: None,
+        color: [0.10, 0.82, 0.28, 1.0],
+        face_index: None,
+    };
+    let cv_marker = ViewportTriangle {
+        positions: [[5.0, 5.0, 0.02], [5.2, 5.0, 0.02], [5.2, 5.2, 0.02]],
+        normals: None,
+        color: [0.95, 0.20, 0.15, 1.0],
+        face_index: None,
+    };
+    let hull_line = ViewportTriangle {
+        positions: [[0.0, 5.0, 0.02], [10.0, 5.0, 0.02], [10.0, 5.05, 0.02]],
+        normals: None,
+        color: [0.75, 0.55, 0.20, 1.0],
+        face_index: None,
+    };
+    let curve_line = ViewportTriangle {
+        positions: [[0.0, 10.0, 0.02], [10.0, 10.0, 0.02], [10.0, 10.05, 0.02]],
+        normals: None,
+        color: [0.15, 0.72, 0.98, 1.0],
+        face_index: None,
+    };
+    let input = [surface_tri, isoparm, cv_marker, hull_line, curve_line];
+
+    for mode in [
+        DiagnosticShaderMode::Zebra,
+        DiagnosticShaderMode::GaussianCurvature,
+        DiagnosticShaderMode::DraftAngle,
+        DiagnosticShaderMode::Isophote,
+    ] {
+        let out = ViewportDiagnosticShader::from_mode(mode).shade_scene(&input, camera);
+        let overlay_colors: Vec<[f32; 4]> = out
+            .iter()
+            .filter(|t| t.face_index.is_none())
+            .map(|t| t.color)
+            .collect();
+        assert_eq!(
+            overlay_colors,
+            vec![
+                isoparm.color,
+                cv_marker.color,
+                hull_line.color,
+                curve_line.color,
+            ],
+            "overlay colors must stay untouched under {mode:?}"
+        );
+        // Surface face triangles must still be shaded by the diagnostic shader.
+        let face_tris: Vec<_> = out.iter().filter(|t| t.face_index == Some(0)).collect();
+        assert!(!face_tris.is_empty(), "{mode:?} must keep surface triangles");
+        if mode == DiagnosticShaderMode::Zebra {
+            assert!(
+                face_tris.len() >= 4,
+                "Zebra must still slice surface face triangles"
+            );
+        } else {
+            assert_ne!(
+                face_tris[0].color, surface_tri.color,
+                "{mode:?} must still recolor surface face triangles"
+            );
+        }
+    }
+}

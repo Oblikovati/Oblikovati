@@ -66,6 +66,7 @@ pub struct SurfacingToolSession {
     pub tool: GuiSurfacingToolKind,
     pub params: BTreeMap<String, f64>,
     pub picked_inputs: Vec<PickedSurfacingInput>,
+    pub placed_points: Vec<[f64; 3]>,
     pub pick_mode: bool,
 }
 
@@ -244,8 +245,24 @@ impl SurfacingToolSession {
             tool,
             params,
             picked_inputs: Vec::new(),
+            placed_points: Vec::new(),
             pick_mode: false,
         }
+    }
+
+    /// Return `true` when this tool places 3D curve points directly via viewport clicks.
+    pub fn is_point_placement_curve_tool(&self) -> bool {
+        matches!(
+            self.tool,
+            GuiSurfacingToolKind::CvCurve
+                | GuiSurfacingToolKind::EditPointCurve
+                | GuiSurfacingToolKind::KeypointCurve
+        )
+    }
+
+    /// Append a viewport-placed 3D control/edit/key point to this session.
+    pub fn add_placed_point(&mut self, point: [f64; 3]) {
+        self.placed_points.push(point);
     }
 
     /// Update a parameter on this active tool session.

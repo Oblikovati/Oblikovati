@@ -51,16 +51,48 @@ impl SurfacingToolSession {
         }
     }
 
+    /// Evaluate an in-progress live preview curve from viewport-placed points (if >= 2 placed).
+    pub(crate) fn preview_curve(&self) -> Option<NurbsCurve3D> {
+        if self.placed_points.len() < 2 {
+            return None;
+        }
+        match self.tool {
+            GuiSurfacingToolKind::CvCurve => {
+                let degree = self
+                    .usize_param("degree", 1, 5)
+                    .unwrap_or(3)
+                    .min(self.placed_points.len() - 1);
+                NurbsCurve3D::from_cvs(degree, self.placed_points.clone(), None).ok()
+            }
+            GuiSurfacingToolKind::EditPointCurve => {
+                let degree = self
+                    .usize_param("degree", 1, 3)
+                    .unwrap_or(3)
+                    .min(self.placed_points.len() - 1);
+                NurbsCurve3D::interpolate_edit_points(degree, &self.placed_points).ok()
+            }
+            GuiSurfacingToolKind::KeypointCurve => {
+                let kind = self.usize_param("kind", 0, 2).unwrap_or(0);
+                build_keypoint_from_points(kind, &self.placed_points).ok()
+            }
+            _ => None,
+        }
+    }
+
     fn build_cv_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let len = self.positive("length")?;
-        let height = self.param("height")?;
         let degree = self.usize_param("degree", 1, 5)?;
-        let cvs = vec![
-            origin,
-            [origin[0] + len / 3.0, origin[1], origin[2] + height],
-            [origin[0] + 2.0 * len / 3.0, origin[1], origin[2] + height],
-            [origin[0] + len, origin[1], origin[2]],
-        ];
+        let cvs = if self.placed_points.len() >= 2 {
+            self.placed_points.clone()
+        } else {
+            let len = self.positive("length")?;
+            let height = self.param("height")?;
+            vec![
+                origin,
+                [origin[0] + len / 3.0, origin[1], origin[2] + height],
+                [origin[0] + 2.0 * len / 3.0, origin[1], origin[2] + height],
+                [origin[0] + len, origin[1], origin[2]],
+            ]
+        };
         let curve = NurbsCurve3D::from_cvs(degree.min(cvs.len() - 1), cvs, None)?;
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::CvCurve,
@@ -69,16 +101,23 @@ impl SurfacingToolSession {
     }
 
     fn build_edit_point_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let len = self.positive("length")?;
-        let height = self.param("height")?;
         let degree = self.usize_param("degree", 1, 3)?;
-        let pts = [
-            origin,
-            [origin[0] + len / 3.0, origin[1], origin[2] + height],
-            [origin[0] + 2.0 * len / 3.0, origin[1], origin[2] - height],
-            [origin[0] + len, origin[1], origin[2]],
-        ];
-        let curve = NurbsCurve3D::interpolate_edit_points(degree, &pts)?;
+        let curve = if self.placed_points.len() >= 2 {
+            NurbsCurve3D::interpolate_edit_points(
+                degree.min(self.placed_points.len() - 1),
+                &self.placed_points,
+            )?
+        } else {
+            let len = self.positive("length")?;
+            let height = self.param("height")?;
+            let pts = [
+                origin,
+                [origin[0] + len / 3.0, origin[1], origin[2] + height],
+                [origin[0] + 2.0 * len / 3.0, origin[1], origin[2] - height],
+                [origin[0] + len, origin[1], origin[2]],
+            ];
+            NurbsCurve3D::interpolate_edit_points(degree, &pts)?
+        };
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::EditPointCurve,
             curve,
@@ -116,16 +155,20 @@ impl SurfacingToolSession {
 
     fn build_keypoint_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let kind = self.usize_param("kind", 0, 2)?;
-        let radius = self.positive("radius")?;
-        let len = self.positive("length")?;
-        let curve = match kind {
-            0 => keypoint_line(origin, [origin[0] + len, origin[1], origin[2]])?,
-            1 => keypoint_arc_three_point(
-                origin,
-                [origin[0] + radius, origin[1] + radius, origin[2]],
-                [origin[0] + 2.0 * radius, origin[1], origin[2]],
-            )?,
-            _ => keypoint_circle(origin, [0.0, 0.0, 1.0], radius)?,
+        let curve = if self.placed_points.len() >= 2 {
+            build_keypoint_from_points(kind, &self.placed_points)?
+        } else {
+            let radius = self.positive("radius")?;
+            let len = self.positive("length")?;
+            match kind {
+                0 => keypoint_line(origin, [origin[0] + len, origin[1], origin[2]])?,
+                1 => keypoint_arc_three_point(
+                    origin,
+                    [origin[0] + radius, origin[1] + radius, origin[2]],
+                    [origin[0] + 2.0 * radius, origin[1], origin[2]],
+                )?,
+                _ => keypoint_circle(origin, [0.0, 0.0, 1.0], radius)?,
+            }
         };
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::KeypointCurve,
@@ -339,6 +382,23 @@ impl SurfacingToolSession {
             iterations: u_deg,
             factor: v_deg,
         })
+    }
+}
+
+fn build_keypoint_from_points(kind: usize, pts: &[[f64; 3]]) -> Result<NurbsCurve3D, String> {
+    let first = pts[0];
+    let last = *pts.last().ok_or_else(|| "keypoint curve requires points".to_string())?;
+    match kind {
+        0 => keypoint_line(first, last),
+        1 if pts.len() >= 3 => keypoint_arc_three_point(pts[0], pts[1], pts[2]),
+        1 => keypoint_line(first, pts[1]),
+        _ => {
+            let dx = pts[1][0] - first[0];
+            let dy = pts[1][1] - first[1];
+            let dz = pts[1][2] - first[2];
+            let radius = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-3);
+            keypoint_circle(first, [0.0, 0.0, 1.0], radius)
+        }
     }
 }
 
