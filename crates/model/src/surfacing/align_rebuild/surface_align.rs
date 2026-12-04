@@ -138,6 +138,71 @@ pub fn measure_surface_edge_continuity(
     })
 }
 
+/// Before/after continuity and CV displacement summary for `alignSurface` (Gap 20, #4254).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlignSurfaceReport {
+    /// Maximum Euclidean position gap along the shared edge before alignment (patch units).
+    pub gap_before: f64,
+    /// Maximum Euclidean position gap along the shared edge after alignment (patch units).
+    pub gap_after: f64,
+    /// Maximum cross-boundary tangent angle deviation before alignment (degrees).
+    pub angle_before_deg: f64,
+    /// Maximum cross-boundary tangent angle deviation after alignment (degrees).
+    pub angle_after_deg: f64,
+    /// Maximum Euclidean displacement applied to any slave control vertex (patch units).
+    pub max_cv_delta: f64,
+}
+
+/// Compute before/after edge continuity and max CV displacement for an alignment operation.
+pub fn compute_align_surface_report(
+    master: &NurbsSurfacePatch,
+    master_edge: SurfaceBoundaryEdge,
+    slave_before: &NurbsSurfacePatch,
+    slave_after: &NurbsSurfacePatch,
+    slave_edge: SurfaceBoundaryEdge,
+    samples: usize,
+) -> Result<AlignSurfaceReport, String> {
+    let before =
+        measure_surface_edge_continuity(master, master_edge, slave_before, slave_edge, samples)?;
+    let after =
+        measure_surface_edge_continuity(master, master_edge, slave_after, slave_edge, samples)?;
+    let mut max_cv_delta = 0.0_f64;
+    for (row_old, row_new) in slave_before
+        .cv_grid
+        .iter()
+        .zip(slave_after.cv_grid.iter())
+    {
+        for (&p_old, &p_new) in row_old.iter().zip(row_new.iter()) {
+            max_cv_delta = max_cv_delta.max(vec3::dist(p_old, p_new));
+        }
+    }
+    Ok(AlignSurfaceReport {
+        gap_before: before.max_position_gap_mm * 0.1,
+        gap_after: after.max_position_gap_mm * 0.1,
+        angle_before_deg: before.max_tangent_angle_deg,
+        angle_after_deg: after.max_tangent_angle_deg,
+        max_cv_delta,
+    })
+}
+
+/// Align `slave` along `slave_edge` to match `master` along `master_edge` and return both the
+/// aligned patch and its before/after [`AlignSurfaceReport`].
+pub fn align_surface_edge_with_report(
+    master: &NurbsSurfacePatch,
+    master_edge: SurfaceBoundaryEdge,
+    slave: &NurbsSurfacePatch,
+    slave_edge: SurfaceBoundaryEdge,
+    order: ContinuityOrder,
+    options: AlignSurfaceOptions,
+) -> Result<(NurbsSurfacePatch, AlignSurfaceReport), String> {
+    let aligned =
+        align_surface_edge_with_options(master, master_edge, slave, slave_edge, order, options)?;
+    let report =
+        compute_align_surface_report(master, master_edge, slave, &aligned, slave_edge, 17)?;
+    Ok((aligned, report))
+}
+
 /// Align `slave` along `slave_edge` to match `master` along `master_edge` at continuity `order`.
 /// Adjusts slave boundary CV rows: row `0` for G0, rows `0..=1` for G1, rows `0..=2` for G2,
 /// and rows `0..=3` for G3, solving exact cross-boundary derivatives at the Greville abscissae.

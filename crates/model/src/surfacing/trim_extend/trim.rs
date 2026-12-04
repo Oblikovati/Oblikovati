@@ -3,6 +3,8 @@
 //! and non-destructive untrimming back to the natural domain (Milestone M49 P2, #4253).
 
 use super::TrimExtendError;
+use super::uv_notch::subtract_notch_from_outer;
+use super::uv_poly::clip_uv_polygon_to_domain;
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepEdgeUseModel, BrepFaceModel, BrepLoopModel, BrepLumpModel, BrepShellModel,
     BrepSurfaceModel, BsplineCurve2dModel, BsplinePoint2,
@@ -71,30 +73,32 @@ pub fn trim_surface_with_uv_loop(
             vec![BrepShellModel { faces: vec![0] }],
         ),
         TrimKeepRegion::KeepOutside => {
-            ensure_strictly_interior(&cleaned, u_min, u_max, v_min, v_max)?;
-            let loops = vec![
-                pcurve_loop_from_polygon(&natural_ccw),
-                pcurve_loop_from_polygon(&cw_loop),
-            ];
-            (
-                vec![make_face(loops)],
-                vec![BrepShellModel { faces: vec![0] }],
-            )
+            let outside_faces = build_outside_faces(
+                &natural_ccw,
+                &ccw_loop,
+                &cw_loop,
+                is_strictly_interior(&cleaned, u_min, u_max, v_min, v_max),
+                &make_face,
+            )?;
+            let shells = (0..outside_faces.len())
+                .map(|i| BrepShellModel { faces: vec![i as i32] })
+                .collect();
+            (outside_faces, shells)
         }
         TrimKeepRegion::Divide => {
-            ensure_strictly_interior(&cleaned, u_min, u_max, v_min, v_max)?;
-            let inside = make_face(vec![pcurve_loop_from_polygon(&ccw_loop)]);
-            let outside = make_face(vec![
-                pcurve_loop_from_polygon(&natural_ccw),
-                pcurve_loop_from_polygon(&cw_loop),
-            ]);
-            (
-                vec![inside, outside],
-                vec![
-                    BrepShellModel { faces: vec![0] },
-                    BrepShellModel { faces: vec![1] },
-                ],
-            )
+            let mut all_faces = vec![make_face(vec![pcurve_loop_from_polygon(&ccw_loop)])];
+            let outside_faces = build_outside_faces(
+                &natural_ccw,
+                &ccw_loop,
+                &cw_loop,
+                is_strictly_interior(&cleaned, u_min, u_max, v_min, v_max),
+                &make_face,
+            )?;
+            all_faces.extend(outside_faces);
+            let shells = (0..all_faces.len())
+                .map(|i| BrepShellModel { faces: vec![i as i32] })
+                .collect();
+            (all_faces, shells)
         }
     };
 
@@ -215,7 +219,7 @@ pub fn append_trim_hole_uv_loop(
     Ok(out)
 }
 
-fn validate_and_normalize_uv_loop(
+pub(super) fn validate_and_normalize_uv_loop(
     patch: &NurbsSurfacePatch,
     uv_loop: &[[f64; 2]],
 ) -> Result<Vec<[f64; 2]>, TrimExtendError> {
@@ -225,50 +229,68 @@ fn validate_and_normalize_uv_loop(
             uv_loop.len()
         )));
     }
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    let mut pts: Vec<[f64; 2]> = Vec::with_capacity(uv_loop.len());
     for (idx, &p) in uv_loop.iter().enumerate() {
         if !p[0].is_finite() || !p[1].is_finite() {
             return Err(TrimExtendError::InvalidInput(format!(
                 "UV loop vertex[{idx}] {p:?} must be finite"
             )));
         }
-        if p[0] < u_min - DOMAIN_TOL
-            || p[0] > u_max + DOMAIN_TOL
-            || p[1] < v_min - DOMAIN_TOL
-            || p[1] > v_max + DOMAIN_TOL
-        {
-            return Err(TrimExtendError::InvalidInput(format!(
-                "UV loop vertex[{idx}] {p:?} outside patch domain [{u_min}, {u_max}] x [{v_min}, {v_max}]"
-            )));
-        }
-        let clamped = [p[0].clamp(u_min, u_max), p[1].clamp(v_min, v_max)];
-        if pts
-            .last()
-            .is_none_or(|prev| (clamped[0] - prev[0]).hypot(clamped[1] - prev[1]) > DOMAIN_TOL)
-        {
-            pts.push(clamped);
-        }
     }
-    if pts.len() >= 2
-        && (pts[0][0] - pts[pts.len() - 1][0]).hypot(pts[0][1] - pts[pts.len() - 1][1])
-            <= DOMAIN_TOL
-    {
-        pts.pop();
-    }
+    let (u_min, u_max) = patch.u_domain();
+    let (v_min, v_max) = patch.v_domain();
+    let pts = clip_uv_polygon_to_domain(uv_loop, u_min, u_max, v_min, v_max);
     if pts.len() < 3 {
         return Err(TrimExtendError::InvalidInput(format!(
-            "UV trim loop has only {} distinct vertices, expected >= 3",
+            "UV trim loop does not intersect patch domain [{u_min}, {u_max}] x [{v_min}, {v_max}] (clipped to {} vertices)",
             pts.len()
         )));
     }
     if signed_area_2d(&pts).abs() < AREA_EPS {
-        return Err(TrimExtendError::InvalidInput(
-            "UV trim loop has zero enclosed area".into(),
-        ));
+        return Err(TrimExtendError::InvalidInput(format!(
+            "UV trim loop has zero enclosed area inside patch domain [{u_min}, {u_max}] x [{v_min}, {v_max}]"
+        )));
     }
     Ok(pts)
+}
+
+fn is_strictly_interior(
+    pts: &[[f64; 2]],
+    u_min: f64,
+    u_max: f64,
+    v_min: f64,
+    v_max: f64,
+) -> bool {
+    pts.iter().all(|p| {
+        p[0] > u_min + DOMAIN_TOL
+            && p[0] < u_max - DOMAIN_TOL
+            && p[1] > v_min + DOMAIN_TOL
+            && p[1] < v_max - DOMAIN_TOL
+    })
+}
+
+fn build_outside_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
+    natural_ccw: &[[f64; 2]],
+    ccw_loop: &[[f64; 2]],
+    cw_loop: &[[f64; 2]],
+    strictly_interior: bool,
+    make_face: &F,
+) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
+    if strictly_interior {
+        return Ok(vec![make_face(vec![
+            pcurve_loop_from_polygon(natural_ccw),
+            pcurve_loop_from_polygon(cw_loop),
+        ])]);
+    }
+    let notched = subtract_notch_from_outer(natural_ccw, ccw_loop);
+    if notched.is_empty() {
+        return Err(TrimExtendError::NoIntersection(
+            "UV trim loop covers the entire patch domain".into(),
+        ));
+    }
+    Ok(notched
+        .into_iter()
+        .map(|outer| make_face(vec![pcurve_loop_from_polygon(&outer)]))
+        .collect())
 }
 
 fn ensure_strictly_interior(

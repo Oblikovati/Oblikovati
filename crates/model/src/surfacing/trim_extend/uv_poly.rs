@@ -71,6 +71,55 @@ pub(super) fn insert_cos_bridge(
     }
 }
 
+/// Clip a 2D UV polygon against `[u_min, u_max] x [v_min, v_max]` using Sutherland-Hodgman
+/// clipping, clamping output coordinates to the domain and deduplicating consecutive vertices.
+pub(crate) fn clip_uv_polygon_to_domain(
+    subject: &[[f64; 2]],
+    u_min: f64,
+    u_max: f64,
+    v_min: f64,
+    v_max: f64,
+) -> Vec<[f64; 2]> {
+    let domain_ccw = [
+        [u_min, v_min],
+        [u_max, v_min],
+        [u_max, v_max],
+        [u_min, v_max],
+    ];
+    let raw = clip_polygon_convex_or_bbox(subject, &domain_ccw);
+    let mut out = Vec::with_capacity(raw.len());
+    for pt in raw {
+        let clamped = [pt[0].clamp(u_min, u_max), pt[1].clamp(v_min, v_max)];
+        push_dedup(&mut out, clamped);
+    }
+    if out.len() >= 2 && hypot2(out[0], *out.last().expect("non-empty")) <= DEDUP_TOL {
+        out.pop();
+    }
+    out
+}
+
+/// Clip a 2D UV polygon against the unit square `[0, 1] x [0, 1]` using Sutherland-Hodgman.
+pub fn clip_uv_polygon_to_unit_square(subject: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    clip_uv_polygon_to_domain(subject, 0.0, 1.0, 0.0, 1.0)
+}
+
+/// Return `true` when `poly` (assumed CCW) is convex.
+pub(super) fn is_convex_ccw(poly: &[[f64; 2]]) -> bool {
+    let n = poly.len();
+    if n < 3 {
+        return false;
+    }
+    for i in 0..n {
+        let a = poly[i];
+        let b = poly[(i + 1) % n];
+        let c = poly[(i + 2) % n];
+        if cross_2d(a, b, c) < -1e-11 {
+            return false;
+        }
+    }
+    true
+}
+
 /// Sutherland-Hodgman polygon clipping of `subject` against a CCW `clip` polygon.
 pub(super) fn clip_polygon_convex_or_bbox(
     subject: &[[f64; 2]],

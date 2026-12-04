@@ -280,3 +280,43 @@ fn rebuild_detach_and_fair_surface_preserve_geometry_and_reduce_energy() {
         assert_eq!(faired.cv_grid[iu][3], noisy.cv_grid[iu][3]);
     }
 }
+
+#[test]
+fn gap20_align_surface_edge_with_report_measures_before_after_and_cv_delta() {
+    let master = curved_patch(0.0, 0.5, 0.0);
+    let slave = curved_patch(10.0, -0.3, 1.5);
+    let (_aligned, report) = super::align_surface_edge_with_report(
+        &master,
+        SurfaceBoundaryEdge::UMax,
+        &slave,
+        SurfaceBoundaryEdge::UMin,
+        ContinuityOrder::G1Tangent,
+        super::AlignSurfaceOptions::default(),
+    )
+    .expect("align with report");
+
+    assert!(
+        report.gap_before > 1.0,
+        "expected gap_before > 1.0, got {}",
+        report.gap_before
+    );
+    assert!(
+        report.gap_after < 1e-6,
+        "expected gap_after < 1e-6, got {}",
+        report.gap_after
+    );
+    assert!(
+        report.angle_before_deg > 1.0,
+        "expected angle_before_deg > 1.0, got {}",
+        report.angle_before_deg
+    );
+    assert!(
+        report.angle_after_deg < 1e-3,
+        "expected angle_after_deg < 1e-3, got {}",
+        report.angle_after_deg
+    );
+    assert!(
+        report.max_cv_delta >= report.gap_before - 1e-6,
+        "expected max_cv_delta >= gap_before: {report:?}"
+    );
+}

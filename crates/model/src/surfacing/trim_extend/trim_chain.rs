@@ -6,12 +6,13 @@ use super::cos::{hypot2, project_curve_onto_surface};
 use super::cos_intersect::surface_plane_intersection_cos;
 use super::trim::{
     TrimKeepRegion, orient_uv_polygon, pcurve_loop_from_polygon, signed_area_2d,
-    trim_surface_with_uv_loop,
+    trim_surface_with_uv_loop, validate_and_normalize_uv_loop,
 };
 use super::trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
+use super::uv_notch::{is_polygon_strictly_inside, subtract_notch_from_outer};
 use super::uv_poly::{
     DEDUP_TOL, bisect_crossing, clip_polygon_convex_or_bbox, filter_holes_inside,
-    insert_cos_bridge, is_closed_uv_curve, point_in_polygon, push_dedup, sample_cos_uv,
+    insert_cos_bridge, is_closed_uv_curve, is_convex_ccw, push_dedup, sample_cos_uv,
     subdivide_polygon,
 };
 use crate::feature::non_parametric_base::{
@@ -316,11 +317,18 @@ fn clip_face_with_closed_loop(
     uv_loop: &[[f64; 2]],
     keep: TrimKeepRegion,
 ) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
-    let ccw_loop = orient_uv_polygon(uv_loop, true);
-    let cw_loop = orient_uv_polygon(uv_loop, false);
+    let cleaned = validate_and_normalize_uv_loop(patch, uv_loop)?;
+    let ccw_loop = orient_uv_polygon(&cleaned, true);
+    let cw_loop = orient_uv_polygon(&cleaned, false);
     let mut faces = Vec::new();
     let build_inside = || -> Option<BrepFaceModel> {
-        let inter = clip_polygon_convex_or_bbox(outer, &ccw_loop);
+        let inter = if is_convex_ccw(&ccw_loop) {
+            clip_polygon_convex_or_bbox(outer, &ccw_loop)
+        } else if is_convex_ccw(outer) {
+            clip_polygon_convex_or_bbox(&ccw_loop, outer)
+        } else {
+            clip_polygon_convex_or_bbox(outer, &ccw_loop)
+        };
         if inter.len() >= 3 && signed_area_2d(&inter).abs() > AREA_TOL {
             let kept_holes = filter_holes_inside(holes, &inter);
             Some(make_bspline_face(patch, &inter, &kept_holes))
@@ -328,15 +336,25 @@ fn clip_face_with_closed_loop(
             None
         }
     };
-    let build_outside = || -> Result<BrepFaceModel, TrimExtendError> {
-        if !ccw_loop.iter().all(|&p| point_in_polygon(p, outer)) {
-            return Err(TrimExtendError::InvalidInput(
-                "chained hole UV loop must lie inside the existing trimmed outer boundary".into(),
+    let build_outside = || -> Result<Vec<BrepFaceModel>, TrimExtendError> {
+        if is_polygon_strictly_inside(&ccw_loop, outer) {
+            let mut next_holes = holes.to_vec();
+            next_holes.push(cw_loop.clone());
+            return Ok(vec![make_bspline_face(patch, outer, &next_holes)]);
+        }
+        let notched = subtract_notch_from_outer(outer, &ccw_loop);
+        if notched.is_empty() {
+            return Err(TrimExtendError::NoIntersection(
+                "chained UV trim loop discarded the entire face".into(),
             ));
         }
-        let mut next_holes = holes.to_vec();
-        next_holes.push(cw_loop.clone());
-        Ok(make_bspline_face(patch, outer, &next_holes))
+        Ok(notched
+            .into_iter()
+            .map(|new_outer| {
+                let kept_holes = filter_holes_inside(holes, &new_outer);
+                make_bspline_face(patch, &new_outer, &kept_holes)
+            })
+            .collect())
     };
     match keep {
         TrimKeepRegion::KeepInside => {
@@ -344,12 +362,12 @@ fn clip_face_with_closed_loop(
                 faces.push(f);
             }
         }
-        TrimKeepRegion::KeepOutside => faces.push(build_outside()?),
+        TrimKeepRegion::KeepOutside => faces.extend(build_outside()?),
         TrimKeepRegion::Divide => {
             if let Some(f) = build_inside() {
                 faces.push(f);
             }
-            faces.push(build_outside()?);
+            faces.extend(build_outside()?);
         }
     }
     Ok(faces)

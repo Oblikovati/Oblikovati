@@ -16,8 +16,9 @@ pub use curve_edit::{
     fair_curve_with_tangent_lock, insert_curve_knot, offset_curve_planar, rebuild_curve,
 };
 pub use surface_align::{
-    AlignModifyMode, AlignSurfaceOptions, SurfaceEdgeContinuityReport, align_surface_edge,
-    align_surface_edge_with_options, measure_surface_edge_continuity,
+    AlignModifyMode, AlignSurfaceOptions, AlignSurfaceReport, SurfaceEdgeContinuityReport,
+    align_surface_edge, align_surface_edge_with_options, align_surface_edge_with_report,
+    compute_align_surface_report, measure_surface_edge_continuity,
 };
 pub use surface_rebuild::{
     SurfaceRebuildResult, detach_surface, fair_surface, fair_surface_with_options, rebuild_surface,
