@@ -9,6 +9,8 @@ pub mod coons;
 pub mod options;
 pub mod patch;
 pub mod primitives;
+mod primitives_caps;
+pub mod primitives_ext;
 pub mod rail;
 pub mod revolve;
 pub mod skin;
@@ -31,6 +33,10 @@ pub use primitives::{
     primitive_cone, primitive_cube, primitive_cube_bicubic, primitive_cube_brep_body,
     primitive_cylinder, primitive_plane, primitive_sphere, primitive_sphere_no_pole,
     primitive_torus,
+};
+pub use primitives_ext::{
+    primitive_cone_with_options, primitive_cube_with_options, primitive_cylinder_with_options,
+    primitive_plane_with_options, primitive_sphere_with_options, primitive_torus_with_options,
 };
 pub use rail::{RailOptions, RailTransformControl, rail_surface, rail_surface_multi};
 pub use revolve::revolve_nurbs_surface;

@@ -5,6 +5,7 @@
 pub mod cos;
 mod cos_intersect;
 pub mod extend;
+mod extend_helpers;
 pub mod orientation;
 pub mod trim;
 pub mod trim_3d;

@@ -131,6 +131,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 distance: Some(2.0),
                 percent: None,
                 mode: ExtendMode::Linear,
+                merge: false,
             },
             23.9,
             24.1,
@@ -166,6 +167,9 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 smoothing_factor: 0.5,
                 iterations: 8,
                 lock_boundary: true,
+                smooth_u: true,
+                smooth_v: true,
+                edge_influence: 1.0,
             },
             11.5,
             13.5,
@@ -217,6 +221,107 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
         assert!(
             (min_area..=max_area).contains(&area),
             "{name}: surface area {area:.4} cm^2 outside expected [{min_area}, {max_area}]"
+        );
+    }
+}
+
+#[test]
+fn s24_trim_divide_and_s1_s3_cube_and_caps_pass_certified_brep_evaluation() {
+    let doc: DocumentGuid = "00000000-0000-4000-8000-000000007b02".parse().unwrap();
+    let mut history =
+        DocumentEditHistory::new(empty_snapshot(), RecipeIdAllocator::default()).unwrap();
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 4.0).expect("plane");
+
+    let cases: Vec<(&str, SurfacingOperation, f64, f64)> = vec![
+        (
+            "TrimDivide1",
+            SurfacingOperation::TrimSurface {
+                base_surface: base,
+                tool: SurfaceTrimTool::UvLoop {
+                    uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
+                },
+                keep: TrimKeepRegion::Divide,
+            },
+            15.9,
+            16.1,
+        ),
+        (
+            "PrimitiveCube1",
+            SurfacingOperation::PrimitiveCube {
+                origin: [0.0; 3],
+                size_x: 2.0,
+                size_y: 2.0,
+                size_z: 2.0,
+                degree: None,
+                spans: None,
+            },
+            23.9,
+            24.1,
+        ),
+        (
+            "CappedCylinder1",
+            SurfacingOperation::PrimitiveCylinder {
+                origin: [0.0; 3],
+                axis: [0.0, 0.0, 1.0],
+                radius: 1.0,
+                height: 2.0,
+                degree: None,
+                spans: None,
+                sweep: None,
+                caps: Some(2),
+            },
+            // Lateral 2*pi*1*2 = 12.566 + 2 caps 2*pi*1^2 = 6.283 => 18.8496
+            18.7,
+            19.0,
+        ),
+        (
+            "CappedCone1",
+            SurfacingOperation::PrimitiveCone {
+                origin: [0.0; 3],
+                axis: [0.0, 0.0, 1.0],
+                bottom_radius: 1.0,
+                top_radius: 0.5,
+                height: 2.0,
+                degree: None,
+                spans: None,
+                sweep: None,
+                caps: Some(2),
+            },
+            13.0,
+            14.2,
+        ),
+    ];
+
+    let mut feature_ids = Vec::new();
+    for (name, op, min_area, max_area) in cases {
+        let def = SurfacingFeatureDefinition::new(op)
+            .unwrap_or_else(|e| panic!("{name}: construction failed: {e}"));
+        let tok = history.begin(&format!("Create {name}")).unwrap();
+        let id = history
+            .edit(&tok, |snapshot, ids| {
+                snapshot.create_surfacing_feature(name, def, ids)
+            })
+            .unwrap();
+        history.commit(&tok, false).unwrap();
+        feature_ids.push((name, id, min_area, max_area));
+    }
+
+    let mut eval = CertifiedNamedSolidEvaluator::new(&history, doc, certified_resolution());
+    let part = history
+        .snapshot()
+        .evaluate_part_features(&mut eval)
+        .expect("evaluate S24 Trim Divide + S1 Cube + S3 Caps");
+
+    for (name, id, min_area, max_area) in feature_ids {
+        let body = part
+            .body(id)
+            .unwrap_or_else(|| panic!("{name}: expected evaluated NamedSolid body"));
+        assert!(body.is_surface(), "{name}: expected surface body");
+        let area = total_surface_area_cm2(body, &history, doc);
+        assert!(
+            (min_area..=max_area).contains(&area),
+            "{name}: surface area {area:.4} cm^2 outside [{min_area}, {max_area}]"
         );
     }
 }

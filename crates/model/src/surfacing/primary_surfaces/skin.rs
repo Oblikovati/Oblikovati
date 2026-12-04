@@ -102,6 +102,7 @@ pub fn skin_surface_with_options(
     options: &SkinOptions,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     validate_skin_options(sections.len(), options)?;
+    validate_distinct_sections(sections)?;
 
     let mut prepared = prepare_sections(sections, options)?;
     if matches!(options.topology, SkinTopology::Closed) && !sections_match_endpoints(&prepared) {
@@ -202,6 +203,35 @@ fn validate_skin_options(count: usize, options: &SkinOptions) -> Result<(), Prim
         return Err(PrimarySurfaceError::InvalidInput(
             "rebuild_spans must be >= 1".into(),
         ));
+    }
+    Ok(())
+}
+
+fn validate_distinct_sections(sections: &[NurbsCurve3D]) -> Result<(), PrimarySurfaceError> {
+    const SAMPLES: usize = 5;
+    const COINCIDENT_TOL: f64 = 1e-6;
+    for i in 1..sections.len() {
+        let a = &sections[i - 1];
+        let b = &sections[i];
+        let (a0, a1) = a.domain();
+        let (b0, b1) = b.domain();
+        let mut max_direct = 0.0_f64;
+        let mut max_reversed = 0.0_f64;
+        for s in 0..SAMPLES {
+            let f = (s as f64) / ((SAMPLES - 1) as f64);
+            let pa = a.eval(a0 + f * (a1 - a0));
+            let pb_dir = b.eval(b0 + f * (b1 - b0));
+            let pb_rev = b.eval(b1 - f * (b1 - b0));
+            max_direct = max_direct.max(vec_dist(pa, pb_dir));
+            max_reversed = max_reversed.max(vec_dist(pa, pb_rev));
+        }
+        if max_direct <= COINCIDENT_TOL || max_reversed <= COINCIDENT_TOL {
+            return Err(PrimarySurfaceError::DegenerateGeometry(format!(
+                "skin sections {} and {} are coincident or identical",
+                i - 1,
+                i
+            )));
+        }
     }
     Ok(())
 }

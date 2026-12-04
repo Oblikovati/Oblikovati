@@ -55,6 +55,7 @@ fn recipe_round_trips_for_all_primary_operations() {
     let ops = vec![
         SurfacingOperation::Skin {
             sections: vec![line_x(0.0), line_x(3.0)],
+            options: None,
         },
         SurfacingOperation::Rail {
             profile: NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 2.0, 0.0]),
@@ -79,16 +80,25 @@ fn recipe_round_trips_for_all_primary_operations() {
             v_axis: [0.0, 1.0, 0.0],
             width: 4.0,
             height: 3.0,
+            degree: None,
+            spans: None,
         },
         SurfacingOperation::PrimitiveCylinder {
             origin: [0.0, 0.0, 0.0],
             axis: [0.0, 0.0, 1.0],
             radius: 2.0,
             height: 5.0,
+            degree: None,
+            spans: None,
+            sweep: None,
+            caps: None,
         },
         SurfacingOperation::PrimitiveSphere {
             center: [0.0, 0.0, 0.0],
             radius: 2.5,
+            degree: None,
+            spans: None,
+            sweep: None,
         },
         SurfacingOperation::PrimitiveCone {
             origin: [0.0, 0.0, 0.0],
@@ -96,12 +106,27 @@ fn recipe_round_trips_for_all_primary_operations() {
             bottom_radius: 3.0,
             top_radius: 1.0,
             height: 4.0,
+            degree: None,
+            spans: None,
+            sweep: None,
+            caps: None,
         },
         SurfacingOperation::PrimitiveTorus {
             center: [0.0, 0.0, 0.0],
             axis: [0.0, 0.0, 1.0],
             major_radius: 5.0,
             minor_radius: 1.0,
+            degree: None,
+            spans: None,
+            sweep: None,
+        },
+        SurfacingOperation::PrimitiveCube {
+            origin: [0.0, 0.0, 0.0],
+            size_x: 2.0,
+            size_y: 2.0,
+            size_z: 2.0,
+            degree: None,
+            spans: None,
         },
         SurfacingOperation::SetPlanar {
             boundary: crate::surfacing::keypoint_circle([0.0; 3], [0.0, 0.0, 1.0], 2.0)
@@ -210,6 +235,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
             distance: Some(2.0),
             percent: None,
             mode: ExtendMode::Linear,
+            merge: false,
         },
         SurfacingOperation::ExtendSurface {
             base_surface: base_plane(),
@@ -217,6 +243,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
             distance: None,
             percent: Some(50.0),
             mode: ExtendMode::Extrapolate,
+            merge: false,
         },
         SurfacingOperation::AlignSurface {
             master_surface: cubic_plane(0.0),
@@ -237,6 +264,9 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
             smoothing_factor: 0.5,
             iterations: 6,
             lock_boundary: true,
+            smooth_u: true,
+            smooth_v: true,
+            edge_influence: 1.0,
         },
         SurfacingOperation::SubdSurface {
             vertices: box_cage.vertices,
@@ -269,7 +299,11 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
         operation: SurfacingOperation::PrimitiveSphere {
             center: [0.0; 3],
             radius: 1.0,
+            degree: None,
+            spans: None,
+            sweep: None,
         },
+        input_refs: SurfacingInputRefs::default(),
     };
     assert!(
         SurfacingFeatureDefinition::from_recipe(&bad_version)
@@ -283,6 +317,9 @@ fn invalid_geometry_is_rejected_at_construction() {
     let err = SurfacingFeatureDefinition::new(SurfacingOperation::PrimitiveSphere {
         center: [0.0; 3],
         radius: -1.0,
+        degree: None,
+        spans: None,
+        sweep: None,
     })
     .unwrap_err();
     assert!(err.contains("surfacing feature validation"));
@@ -293,6 +330,7 @@ fn invalid_geometry_is_rejected_at_construction() {
         distance: Some(1.0),
         percent: Some(25.0),
         mode: ExtendMode::Linear,
+        merge: false,
     })
     .unwrap_err();
     assert!(err_extend.contains("not both"));

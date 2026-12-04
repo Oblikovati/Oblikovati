@@ -93,6 +93,9 @@ fn given_sphere_radius_10mm(world: &mut SurfacingEvalWorld) {
     let op = SurfacingOperation::PrimitiveSphere {
         center: [0.0, 0.0, 0.0],
         radius: 1.0,
+        degree: None,
+        spans: None,
+        sweep: None,
     };
     let def = SurfacingFeatureDefinition::new(op.clone())
         .expect("valid PrimitiveSphere feature definition");

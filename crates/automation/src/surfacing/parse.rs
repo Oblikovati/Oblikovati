@@ -1,86 +1,97 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! JSON argument parsing into `SurfacingOperation` variants for automation & Lua scripting.
+//! JSON argument parsing into `SurfacingOperation` variants (with optional document geometry
+//! reference resolution for Section 1 / S14) for automation & Lua scripting.
 
+use super::parse_refs::*;
 use super::wire::*;
 use super::*;
 use oblikovati_api::Error;
-use oblikovati_model::feature::surfacing_feature::SurfacingOperation;
+use oblikovati_model::{
+    feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation, resolve_curve_ref},
+    history::DocumentSnapshot,
+};
 
 fn decode<T: serde::de::DeserializeOwned>(kind: &str, raw: serde_json::Value) -> Result<T, Error> {
     serde_json::from_value(raw).map_err(|cause| Error(format!("{kind} arguments: {cause}")))
 }
 
 pub(super) fn parse_operation(
+    snapshot: &DocumentSnapshot,
     kind: &str,
     raw: serde_json::Value,
-) -> Result<(SurfacingOperation, Option<String>), Error> {
+) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
     match kind {
-        KIND_SKIN => {
-            let args: WireSkinArgs = decode(KIND_SKIN, raw)?;
-            Ok((
-                SurfacingOperation::Skin {
-                    sections: args.sections,
-                },
-                args.name,
-            ))
-        }
-        KIND_RAIL => {
-            let args: WireRailArgs = decode(KIND_RAIL, raw)?;
-            Ok((
-                SurfacingOperation::Rail {
-                    profile: args.profile,
-                    rail_1: args.rail_1,
-                    rail_2: args.rail_2,
-                },
-                args.name,
-            ))
-        }
-        KIND_SQUARE => {
-            let args: WireSquareArgs = decode(KIND_SQUARE, raw)?;
-            Ok((
-                SurfacingOperation::Square {
-                    c0: args.c0,
-                    c1: args.c1,
-                    d0: args.d0,
-                    d1: args.d1,
-                },
-                args.name,
-            ))
-        }
+        KIND_SKIN => parse_skin(snapshot, decode(KIND_SKIN, raw)?),
+        KIND_RAIL => parse_rail(snapshot, decode(KIND_RAIL, raw)?),
+        KIND_SQUARE => parse_square(snapshot, decode(KIND_SQUARE, raw)?),
         KIND_SURFACE_REVOLVE => {
             let args: WireSurfaceRevolveArgs = decode(KIND_SURFACE_REVOLVE, raw)?;
+            let profile = match args.profile {
+                Some(p) => p,
+                None => {
+                    let r = args.sketch_curve_refs.first().ok_or_else(|| {
+                        Error("surfaceRevolve: missing profile or sketchCurveRefs".into())
+                    })?;
+                    resolve_curve_ref(snapshot, r).map_err(Error)?
+                }
+            };
+            let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
             Ok((
                 SurfacingOperation::Revolve {
-                    profile: args.profile,
+                    profile,
                     axis_origin: args.axis_origin,
                     axis_dir: args.axis_dir,
                     angle_rad: args.angle_rad,
                 },
+                refs,
                 args.name,
             ))
         }
         KIND_SURFACE_PRIMITIVE => {
             let args: WireSurfacePrimitiveArgs = decode(KIND_SURFACE_PRIMITIVE, raw)?;
-            let op = parse_primitive(&args)?;
-            Ok((op, args.name))
+            Ok((
+                parse_primitive(&args)?,
+                SurfacingInputRefs::default(),
+                args.name,
+            ))
         }
         KIND_SET_PLANAR => {
             let args: WireSetPlanarArgs = decode(KIND_SET_PLANAR, raw)?;
+            let boundary = match args.boundary {
+                Some(b) => b,
+                None => {
+                    let r = args.sketch_curve_refs.first().ok_or_else(|| {
+                        Error("setPlanar: missing boundary or sketchCurveRefs".into())
+                    })?;
+                    resolve_curve_ref(snapshot, r).map_err(Error)?
+                }
+            };
+            let refs = refs_bag(args.sketch_curve_refs, Vec::new(), Vec::new());
             Ok((
                 SurfacingOperation::SetPlanar {
-                    boundary: args.boundary,
+                    boundary,
                     planarity_tol: args.planarity_tol,
                 },
+                refs,
                 args.name,
             ))
         }
         KIND_SURFACE_OFFSET => {
             let args: WireSurfaceOffsetArgs = decode(KIND_SURFACE_OFFSET, raw)?;
+            let base_surface = resolve_first_surface(
+                snapshot,
+                args.base_surface,
+                &args.body_refs,
+                &args.face_refs,
+                KIND_SURFACE_OFFSET,
+            )?;
+            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
             Ok((
                 SurfacingOperation::SurfaceOffset {
-                    base_surface: args.base_surface,
+                    base_surface,
                     distance: args.distance,
                 },
+                refs,
                 args.name,
             ))
         }
@@ -90,6 +101,7 @@ pub(super) fn parse_operation(
                 SurfacingOperation::FreeformBlend {
                     spec: Box::new(args.spec),
                 },
+                SurfacingInputRefs::default(),
                 args.name,
             ))
         }
@@ -99,29 +111,12 @@ pub(super) fn parse_operation(
                 SurfacingOperation::Flange {
                     spec: Box::new(args.spec),
                 },
+                SurfacingInputRefs::default(),
                 args.name,
             ))
         }
-        KIND_SURFACE_FILLET => {
-            let args: WireSurfaceFilletArgs = decode(KIND_SURFACE_FILLET, raw)?;
-            Ok((
-                SurfacingOperation::SurfaceFillet {
-                    spec: Box::new(args.spec),
-                },
-                args.name,
-            ))
-        }
-        KIND_TRIM_SURFACE => {
-            let args: WireTrimSurfaceArgs = decode(KIND_TRIM_SURFACE, raw)?;
-            Ok((
-                SurfacingOperation::TrimSurface {
-                    base_surface: args.base_surface,
-                    tool: args.tool,
-                    keep: args.keep,
-                },
-                args.name,
-            ))
-        }
+        KIND_SURFACE_FILLET => parse_fillet(snapshot, decode(KIND_SURFACE_FILLET, raw)?),
+        KIND_TRIM_SURFACE => parse_trim(snapshot, decode(KIND_TRIM_SURFACE, raw)?),
         KIND_UNTRIM_SURFACE => {
             let args: WireUntrimSurfaceArgs = decode(KIND_UNTRIM_SURFACE, raw)?;
             Ok((
@@ -129,57 +124,77 @@ pub(super) fn parse_operation(
                     body: Box::new(args.body),
                     face_index: args.face_index,
                 },
+                SurfacingInputRefs::default(),
                 args.name,
             ))
         }
         KIND_EXTEND_SURFACE => {
             let args: WireExtendSurfaceArgs = decode(KIND_EXTEND_SURFACE, raw)?;
+            let base_surface = resolve_first_surface(
+                snapshot,
+                args.base_surface,
+                &args.body_refs,
+                &args.face_refs,
+                KIND_EXTEND_SURFACE,
+            )?;
+            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
             Ok((
                 SurfacingOperation::ExtendSurface {
-                    base_surface: args.base_surface,
+                    base_surface,
                     edge: args.edge,
                     distance: args.distance,
                     percent: args.percent,
                     mode: args.mode,
+                    merge: args.merge,
                 },
+                refs,
                 args.name,
             ))
         }
-        KIND_ALIGN_SURFACE => {
-            let args: WireAlignSurfaceArgs = decode(KIND_ALIGN_SURFACE, raw)?;
-            Ok((
-                SurfacingOperation::AlignSurface {
-                    master_surface: args.master_surface,
-                    master_edge: args.master_edge,
-                    slave_surface: args.slave_surface,
-                    slave_edge: args.slave_edge,
-                    continuity: args.continuity,
-                },
-                args.name,
-            ))
-        }
+        KIND_ALIGN_SURFACE => parse_align(snapshot, decode(KIND_ALIGN_SURFACE, raw)?),
         KIND_REBUILD_SURFACE => {
             let args: WireRebuildSurfaceArgs = decode(KIND_REBUILD_SURFACE, raw)?;
+            let base_surface = resolve_first_surface(
+                snapshot,
+                args.base_surface,
+                &args.body_refs,
+                &args.face_refs,
+                KIND_REBUILD_SURFACE,
+            )?;
+            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
             Ok((
                 SurfacingOperation::RebuildSurface {
-                    base_surface: args.base_surface,
+                    base_surface,
                     u_degree: args.u_degree,
                     v_degree: args.v_degree,
                     u_spans: args.u_spans,
                     v_spans: args.v_spans,
                 },
+                refs,
                 args.name,
             ))
         }
         KIND_FAIR_SURFACE => {
             let args: WireFairSurfaceArgs = decode(KIND_FAIR_SURFACE, raw)?;
+            let base_surface = resolve_first_surface(
+                snapshot,
+                args.base_surface,
+                &args.body_refs,
+                &args.face_refs,
+                KIND_FAIR_SURFACE,
+            )?;
+            let refs = refs_bag(Vec::new(), args.body_refs, args.face_refs);
             Ok((
                 SurfacingOperation::FairSurface {
-                    base_surface: args.base_surface,
+                    base_surface,
                     smoothing_factor: args.smoothing_factor,
                     iterations: args.iterations,
                     lock_boundary: args.lock_boundary,
+                    smooth_u: args.smooth_u,
+                    smooth_v: args.smooth_v,
+                    edge_influence: args.edge_influence,
                 },
+                refs,
                 args.name,
             ))
         }
@@ -193,67 +208,12 @@ pub(super) fn parse_operation(
                     edge_creases: args.edge_creases,
                     vertex_creases: args.vertex_creases,
                 },
+                SurfacingInputRefs::default(),
                 args.name,
             ))
         }
         other => Err(Error(format!(
             "unsupported surfacing feature kind {other:?}"
-        ))),
-    }
-}
-
-fn parse_primitive(args: &WireSurfacePrimitiveArgs) -> Result<SurfacingOperation, Error> {
-    match args.primitive.trim() {
-        "plane" => Ok(SurfacingOperation::PrimitivePlane {
-            origin: args.origin.unwrap_or([0.0, 0.0, 0.0]),
-            u_axis: args.u_axis.unwrap_or([1.0, 0.0, 0.0]),
-            v_axis: args.v_axis.unwrap_or([0.0, 1.0, 0.0]),
-            width: args
-                .width
-                .ok_or_else(|| Error("surfacePrimitive plane: missing width".into()))?,
-            height: args
-                .height
-                .ok_or_else(|| Error("surfacePrimitive plane: missing height".into()))?,
-        }),
-        "cylinder" => Ok(SurfacingOperation::PrimitiveCylinder {
-            origin: args.origin.unwrap_or([0.0, 0.0, 0.0]),
-            axis: args.axis.unwrap_or([0.0, 0.0, 1.0]),
-            radius: args
-                .radius
-                .ok_or_else(|| Error("surfacePrimitive cylinder: missing radius".into()))?,
-            height: args
-                .height
-                .ok_or_else(|| Error("surfacePrimitive cylinder: missing height".into()))?,
-        }),
-        "sphere" => Ok(SurfacingOperation::PrimitiveSphere {
-            center: args.center.or(args.origin).unwrap_or([0.0, 0.0, 0.0]),
-            radius: args
-                .radius
-                .ok_or_else(|| Error("surfacePrimitive sphere: missing radius".into()))?,
-        }),
-        "cone" => Ok(SurfacingOperation::PrimitiveCone {
-            origin: args.origin.unwrap_or([0.0, 0.0, 0.0]),
-            axis: args.axis.unwrap_or([0.0, 0.0, 1.0]),
-            bottom_radius: args
-                .bottom_radius
-                .ok_or_else(|| Error("surfacePrimitive cone: missing bottomRadius".into()))?,
-            top_radius: args.top_radius.unwrap_or(0.0),
-            height: args
-                .height
-                .ok_or_else(|| Error("surfacePrimitive cone: missing height".into()))?,
-        }),
-        "torus" => Ok(SurfacingOperation::PrimitiveTorus {
-            center: args.center.or(args.origin).unwrap_or([0.0, 0.0, 0.0]),
-            axis: args.axis.unwrap_or([0.0, 0.0, 1.0]),
-            major_radius: args
-                .major_radius
-                .ok_or_else(|| Error("surfacePrimitive torus: missing majorRadius".into()))?,
-            minor_radius: args
-                .minor_radius
-                .ok_or_else(|| Error("surfacePrimitive torus: missing minorRadius".into()))?,
-        }),
-        other => Err(Error(format!(
-            "surfacePrimitive {other:?}: expected \"plane\", \"cylinder\", \"sphere\", \"cone\", or \"torus\""
         ))),
     }
 }

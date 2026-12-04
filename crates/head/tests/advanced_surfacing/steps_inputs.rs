@@ -302,6 +302,7 @@ fn when_edit_sketch_dimension(world: &mut AdvancedSurfacingWorld) {
             NurbsCurve3D::line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]),
             NurbsCurve3D::line([0.0, 4.0, 0.0], [10.0, 4.0, 0.0]),
         ],
+        options: None,
     })
     .expect("updated skin");
     world

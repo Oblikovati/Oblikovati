@@ -3,12 +3,20 @@
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
 mod eval;
+pub mod inputs;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_s1_s28;
+
+pub use inputs::{
+    SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
+    resolve_work_plane_ref,
+};
 
 use crate::feature::{FeatureReadFootprint, non_parametric_base::BrepBodyModel};
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
-use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, SkinOptions};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
@@ -29,6 +37,22 @@ fn default_lock_boundary() -> bool {
 
 fn default_subd_levels() -> usize {
     2
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_edge_influence() -> f64 {
+    1.0
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+fn is_default_edge_influence(v: &f64) -> bool {
+    (*v - 1.0).abs() <= 1e-12
 }
 
 /// Trimming boundary tool for a first-class `TrimSurface` feature.
@@ -74,6 +98,8 @@ pub struct SubdEdgeCrease {
 pub enum SurfacingOperation {
     Skin {
         sections: Vec<NurbsCurve3D>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<SkinOptions>,
     },
     Rail {
         profile: NurbsCurve3D,
@@ -99,16 +125,34 @@ pub enum SurfacingOperation {
         v_axis: [f64; 3],
         width: f64,
         height: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        degree: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spans: Option<usize>,
     },
     PrimitiveCylinder {
         origin: [f64; 3],
         axis: [f64; 3],
         radius: f64,
         height: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        degree: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spans: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sweep: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        caps: Option<u8>,
     },
     PrimitiveSphere {
         center: [f64; 3],
         radius: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        degree: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spans: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sweep: Option<f64>,
     },
     PrimitiveCone {
         origin: [f64; 3],
@@ -116,12 +160,36 @@ pub enum SurfacingOperation {
         bottom_radius: f64,
         top_radius: f64,
         height: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        degree: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spans: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sweep: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        caps: Option<u8>,
     },
     PrimitiveTorus {
         center: [f64; 3],
         axis: [f64; 3],
         major_radius: f64,
         minor_radius: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        degree: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spans: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sweep: Option<f64>,
+    },
+    PrimitiveCube {
+        origin: [f64; 3],
+        size_x: f64,
+        size_y: f64,
+        size_z: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        degree: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spans: Option<usize>,
     },
     SetPlanar {
         boundary: NurbsCurve3D,
@@ -159,6 +227,8 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         percent: Option<f64>,
         mode: ExtendMode,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        merge: bool,
     },
     AlignSurface {
         master_surface: NurbsSurfacePatch,
@@ -181,6 +251,15 @@ pub enum SurfacingOperation {
         iterations: usize,
         #[serde(default = "default_lock_boundary")]
         lock_boundary: bool,
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
+        smooth_u: bool,
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
+        smooth_v: bool,
+        #[serde(
+            default = "default_edge_influence",
+            skip_serializing_if = "is_default_edge_influence"
+        )]
+        edge_influence: f64,
     },
     SubdSurface {
         vertices: Vec<[f64; 3]>,
@@ -206,7 +285,8 @@ impl SurfacingOperation {
             | Self::PrimitiveCylinder { .. }
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. } => "SurfacePrimitive",
+            | Self::PrimitiveTorus { .. }
+            | Self::PrimitiveCube { .. } => "SurfacePrimitive",
             Self::SetPlanar { .. } => "SetPlanar",
             Self::SurfaceOffset { .. } => "SurfaceOffset",
             Self::FreeformBlend { .. } => "FreeformBlend",
@@ -233,7 +313,8 @@ impl SurfacingOperation {
             | Self::PrimitiveCylinder { .. }
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. } => "Surface Primitive",
+            | Self::PrimitiveTorus { .. }
+            | Self::PrimitiveCube { .. } => "Surface Primitive",
             Self::SetPlanar { .. } => "Set Planar",
             Self::SurfaceOffset { .. } => "Surface Offset",
             Self::FreeformBlend { .. } => "Freeform Blend",
@@ -256,6 +337,8 @@ impl SurfacingOperation {
 pub struct SurfacingFeatureRecipe {
     pub version: u32,
     pub operation: SurfacingOperation,
+    #[serde(default, skip_serializing_if = "SurfacingInputRefs::is_empty")]
+    pub input_refs: SurfacingInputRefs,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -272,11 +355,20 @@ pub struct ResolvedSurfacingFeature {
 
 impl SurfacingFeatureDefinition {
     /// Construct a validated surfacing feature definition (`version: 1`).
-    /// Example: `SurfacingFeatureDefinition::new(SurfacingOperation::PrimitiveSphere { center: [0.; 3], radius: 2.0 })?`.
+    /// Example: `SurfacingFeatureDefinition::new(SurfacingOperation::PrimitiveSphere { center: [0.; 3], radius: 2.0, degree: None, spans: None, sweep: None })?`.
     pub fn new(operation: SurfacingOperation) -> Result<Self, String> {
+        Self::new_with_refs(operation, SurfacingInputRefs::default())
+    }
+
+    /// Construct a validated surfacing feature definition with associative document geometry refs.
+    pub fn new_with_refs(
+        operation: SurfacingOperation,
+        input_refs: SurfacingInputRefs,
+    ) -> Result<Self, String> {
         let recipe = SurfacingFeatureRecipe {
             version: 1,
             operation,
+            input_refs,
         };
         Self::from_recipe(&recipe)
     }
@@ -307,6 +399,11 @@ impl SurfacingFeatureDefinition {
     /// Return the validated surfacing operation.
     pub fn operation(&self) -> &SurfacingOperation {
         &self.recipe.operation
+    }
+
+    /// Return any associative document geometry references recorded on this feature.
+    pub fn input_refs(&self) -> &SurfacingInputRefs {
+        &self.recipe.input_refs
     }
 
     /// Upstream dependency footprint read by this surfacing feature.

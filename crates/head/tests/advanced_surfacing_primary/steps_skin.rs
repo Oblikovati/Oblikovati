@@ -249,6 +249,7 @@ fn when_edit_history_add_c(world: &mut PrimarySurfacingWorld) {
     let updated_secs = world.skin_sections.clone();
     let new_def = SurfacingFeatureDefinition::new(SurfacingOperation::Skin {
         sections: updated_secs.clone(),
+        options: None,
     })
     .expect("updated skin feature def");
     world
@@ -285,7 +286,7 @@ fn then_skin_rebuilt_through_abc(world: &mut PrimarySurfacingWorld) {
     let PartFeatureDefinition::Surfacing(sdef) = feat.definition() else {
         panic!("expected Surfacing feature");
     };
-    let SurfacingOperation::Skin { sections } = sdef.operation() else {
+    let SurfacingOperation::Skin { sections, .. } = sdef.operation() else {
         panic!("expected Skin operation");
     };
     assert_eq!(sections.len(), 3, "history must now contain 3 sections");

@@ -43,6 +43,7 @@ fn surfacing_skin_and_primitive_plane_produce_named_surface_bodies_and_stitch_wi
             NurbsCurve3D::line([4.0, 0.0, 0.0], [8.0, 0.0, 0.0]),
             NurbsCurve3D::line([4.0, 3.0, 0.0], [8.0, 3.0, 0.0]),
         ],
+        options: None,
     })
     .unwrap();
     let tok_skin = history.begin("Create Skin1").unwrap();
@@ -60,6 +61,8 @@ fn surfacing_skin_and_primitive_plane_produce_named_surface_bodies_and_stitch_wi
         v_axis: [0.0, 1.0, 0.0],
         width: 2.0,
         height: 5.0,
+        degree: None,
+        spans: None,
     })
     .unwrap();
     let tok_plane = history.begin("Create PrimitivePlane1").unwrap();

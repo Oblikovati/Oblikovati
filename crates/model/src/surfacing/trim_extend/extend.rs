@@ -3,7 +3,11 @@
 //! boundary (`UMin`, `UMax`, `VMin`, `VMax`) preserving position, tangent/curvature continuity,
 //! and valid clamped knot vectors (Milestone M49 P2, #4253).
 
-use super::{TrimExtendError, solve_dense_system};
+use super::{
+    TrimExtendError,
+    extend_helpers::{extend_u_max_along_edge, reverse_u_preserving_domain, transpose_patch},
+    solve_dense_system,
+};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch,
     basis::{basis_functions, find_span, greville_abscissae},
@@ -25,6 +29,8 @@ pub enum ExtendMode {
     Extrapolate,
     /// Extend the existing patch smoothly without adding an interior knot seam (same pole count).
     Merge,
+    /// Extend along the interpolated direction of the two lateral boundary edges (S21).
+    AlongEdge,
 }
 
 /// Extend a NURBS surface patch along `edge_side` (`UMin`, `UMax`, `VMin`, `VMax`) by `distance`
@@ -79,6 +85,19 @@ fn extend_u_max(
         ExtendMode::Linear => extend_u_max_linear(patch, distance),
         ExtendMode::Extrapolate => extend_u_max_extrapolate(patch, distance),
         ExtendMode::Merge => extend_u_max_merge(patch, distance),
+        ExtendMode::AlongEdge => {
+            let nv = patch.poles_v();
+            let (d0, _) = column_end_derivatives(patch, 0);
+            let (d1, _) = column_end_derivatives(patch, nv - 1);
+            extend_u_max_along_edge(
+                patch,
+                distance,
+                (d0, vec3::norm(d0)),
+                (d1, vec3::norm(d1)),
+                append_boundary_weights,
+                append_clamped_span,
+            )
+        }
     }
 }
 
@@ -450,49 +469,4 @@ fn solve_positive_step<F: Fn(f64) -> f64>(guess: f64, target: f64, f: F) -> f64 
         }
     }
     0.5 * (lo + hi)
-}
-
-fn transpose_patch(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, TrimExtendError> {
-    let (nu, nv) = (patch.poles_u(), patch.poles_v());
-    let cv_grid: Vec<Vec<[f64; 3]>> = (0..nv)
-        .map(|iv| (0..nu).map(|iu| patch.cv_grid[iu][iv]).collect())
-        .collect();
-    let weights = patch.weights.as_ref().map(|w| {
-        (0..nv)
-            .map(|iv| (0..nu).map(|iu| w[iu][iv]).collect())
-            .collect()
-    });
-    Ok(NurbsSurfacePatch::new(
-        patch.v_degree,
-        patch.u_degree,
-        patch.v_knots.clone(),
-        patch.u_knots.clone(),
-        cv_grid,
-        weights,
-    )?)
-}
-
-fn reverse_u_preserving_domain(
-    patch: &NurbsSurfacePatch,
-    reflect_sum: f64,
-) -> Result<NurbsSurfacePatch, TrimExtendError> {
-    let cv_grid: Vec<Vec<[f64; 3]>> = patch.cv_grid.iter().rev().cloned().collect();
-    let weights = patch
-        .weights
-        .as_ref()
-        .map(|w| w.iter().rev().cloned().collect());
-    let u_knots: Vec<f64> = patch
-        .u_knots
-        .iter()
-        .rev()
-        .map(|&k| reflect_sum - k)
-        .collect();
-    Ok(NurbsSurfacePatch::new(
-        patch.u_degree,
-        patch.v_degree,
-        u_knots,
-        patch.v_knots.clone(),
-        cv_grid,
-        weights,
-    )?)
 }

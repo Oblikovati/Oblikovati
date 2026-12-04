@@ -6,6 +6,10 @@
 mod builders;
 #[path = "owner_surfacing_builders_ext.rs"]
 mod builders_ext;
+#[path = "owner_surfacing_picks.rs"]
+mod picks;
+
+pub use picks::PickedSurfacingInput;
 
 use oblikovati_gui::{
     GuiAdvancedSurfacingAction, GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind,
@@ -16,14 +20,24 @@ use oblikovati_model::{
 };
 use std::collections::BTreeMap;
 
-/// Active interactive Class-A surfacing tool session with editable parameters.
+/// Active interactive Class-A surfacing tool session with editable parameters and optional
+/// picked document geometry inputs (Section 1 / S14).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfacingToolSession {
     pub tool: GuiSurfacingToolKind,
     pub params: BTreeMap<String, f64>,
+    pub picked_inputs: Vec<PickedSurfacingInput>,
+    pub pick_mode: bool,
 }
 
 impl SurfacingToolSession {
+    /// Start a new interactive session in pick mode (requiring picked inputs before Accept).
+    #[allow(dead_code)]
+    pub fn new_pick_mode(tool: GuiSurfacingToolKind) -> Self {
+        let mut session = Self::new(tool);
+        session.pick_mode = true;
+        session
+    }
     /// Start a new interactive session populated with sensible Class-A defaults.
     pub fn new(tool: GuiSurfacingToolKind) -> Self {
         let mut params = BTreeMap::new();
@@ -186,7 +200,12 @@ impl SurfacingToolSession {
                 params.insert("v_degree".into(), 3.0);
             }
         }
-        Self { tool, params }
+        Self {
+            tool,
+            params,
+            picked_inputs: Vec::new(),
+            pick_mode: false,
+        }
     }
 
     /// Update a parameter on this active tool session.
