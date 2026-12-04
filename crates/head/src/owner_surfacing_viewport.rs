@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Viewport isoparm wireframe, CV marker, and Hull control-polygon overlay generation
-//! for Advanced Surfacing features (M49 Section 5h, #4255/#4260/#4261).
+//! Viewport isoparm wireframe, CV marker, Hull control-polygon, and 3D curve overlay generation
+//! for Advanced Surfacing features (M49 Section 5h–5l, #4255/#4260/#4261).
+
+#[path = "owner_surfacing_curve_viewport.rs"]
+mod curve_viewport;
+
+pub use curve_viewport::{SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR};
 
 use oblikovati_gui::GuiActiveSurfaceInfo;
 use oblikovati_model::{
@@ -221,7 +226,7 @@ fn patch_diagonal(patch: &NurbsSurfacePatch) -> f64 {
     }
 }
 
-fn push_ribbon_segment(
+pub(super) fn push_ribbon_segment(
     out: &mut Vec<ViewportTriangle>,
     a: [f64; 3],
     b: [f64; 3],
@@ -269,7 +274,8 @@ fn push_ribbon_segment(
 }
 
 impl_desktop_owner! {
-    /// Append green isoparm wireframes, CV markers, and hull lines for active surfacing features.
+    /// Append green isoparm wireframes, CV markers, hull lines, committed 3D curves, and active
+    /// interactive curve previews for surfacing features.
     pub(super) fn append_surfacing_viewport_overlays(&self, scene: &mut ViewportScene) {
         let (show_cvs, show_hulls) = self.surfacing_overlay_flags();
         let cfg = SurfacingViewportDisplayConfig {
@@ -278,25 +284,31 @@ impl_desktop_owner! {
             show_cvs,
             show_hulls,
         };
-        if !cfg.any_enabled() {
-            return;
+        if let Some(document) = self.files.workspace().active_document()
+            && let Ok(session) = self.files.workspace().session(document)
+        {
+            for feature in session.snapshot().work_geometry.features() {
+                if feature.suppressed() {
+                    continue;
+                }
+                let PartFeatureDefinition::Surfacing(def) = feature.definition() else {
+                    continue;
+                };
+                match def.operation() {
+                    SurfacingOperation::Curve3D { curve, .. } => {
+                        curve_viewport::append_curve_overlays(&mut scene.triangles, curve, cfg);
+                    }
+                    op if cfg.any_enabled() => {
+                        for patch in extract_surfacing_patches(op) {
+                            append_patch_overlays(&mut scene.triangles, &patch, cfg);
+                        }
+                    }
+                    _ => {}
+                }
+            }
         }
-        let Some(document) = self.files.workspace().active_document() else {
-            return;
-        };
-        let Ok(session) = self.files.workspace().session(document) else {
-            return;
-        };
-        for feature in session.snapshot().work_geometry.features() {
-            if feature.suppressed() {
-                continue;
-            }
-            let PartFeatureDefinition::Surfacing(def) = feature.definition() else {
-                continue;
-            };
-            for patch in extract_surfacing_patches(def.operation()) {
-                append_patch_overlays(&mut scene.triangles, &patch, cfg);
-            }
+        if let Some(active) = self.surfacing_studio.active_session.as_ref() {
+            curve_viewport::append_active_curve_preview(&mut scene.triangles, active);
         }
     }
 

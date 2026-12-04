@@ -60,9 +60,15 @@ impl ViewportDiagnosticShader {
             DiagnosticShaderMode::Zebra => self.shade_zebra(triangles, view_dir, view_up),
             _ => triangles
                 .iter()
-                .map(|tri| ViewportTriangle {
-                    color: self.shade_triangle_color(tri, view_dir, view_up),
-                    ..*tri
+                .map(|tri| {
+                    if is_diagnostic_exempt(tri) {
+                        *tri
+                    } else {
+                        ViewportTriangle {
+                            color: self.shade_triangle_color(tri, view_dir, view_up),
+                            ..*tri
+                        }
+                    }
                 })
                 .collect(),
         }
@@ -122,6 +128,10 @@ impl ViewportDiagnosticShader {
         let duty = self.zebra.thickness.clamp(0.01, 0.99) as f32;
         let mut out = Vec::with_capacity(triangles.len().saturating_mul(2));
         for tri in triangles {
+            if is_diagnostic_exempt(tri) {
+                out.push(*tri);
+                continue;
+            }
             let normals = vertex_normals(tri);
             let coords = [0, 1, 2].map(|i| {
                 eval_zebra_screen_coord(normals[i], view_dir, view_up, &self.zebra).unwrap_or(0.0)
@@ -278,10 +288,20 @@ fn lerp_vertex(a: BandVertex, b: BandVertex, plane: f32) -> BandVertex {
     }
 }
 
+/// Non-face viewport overlays (isoparms, CVs, hulls, curves, arrows, section caps) carry no
+/// B-rep face index or smooth vertex normals and must retain their unshaded colors under
+/// Zebra and all other diagnostic shading modes (M49 Section 5j, #4255).
+fn is_diagnostic_exempt(tri: &ViewportTriangle) -> bool {
+    tri.face_index.is_none() && tri.normals.is_none()
+}
+
 fn adaptive_flat_cycle_scale(triangles: &[ViewportTriangle]) -> f32 {
     let mut min_p = f32::INFINITY;
     let mut max_p = f32::NEG_INFINITY;
     for tri in triangles {
+        if is_diagnostic_exempt(tri) {
+            continue;
+        }
         for pos in tri.positions {
             let p = pos[0] + pos[1] + pos[2];
             if p.is_finite() {

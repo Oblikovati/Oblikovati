@@ -29,7 +29,7 @@ impl_desktop_owner! {
         }
         let session = self.files.workspace().session(document).ok()?;
         let snapshot = session.snapshot();
-        let (bodies, surface_bodies) = self.gui_browser_bodies(document);
+        let (bodies, surface_bodies, _) = self.gui_browser_bodies(document);
         let mut items = Vec::new();
         for body in &bodies {
             let key = format!("solid:{}", body.key);
@@ -178,7 +178,7 @@ impl_desktop_owner! {
     }
 
     fn highlight_export_body(&mut self, document: u64, hex: &str) {
-        let (bodies, surfaces) = self.gui_browser_bodies(document);
+        let (bodies, surfaces, _) = self.gui_browser_bodies(document);
         let found = bodies
             .into_iter()
             .chain(surfaces)

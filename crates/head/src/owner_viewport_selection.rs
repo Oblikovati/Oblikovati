@@ -30,6 +30,9 @@ impl_desktop_owner! {
         if let Some(changed) = self.pick_helical_curve_point(document, line)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_surfacing_curve_point(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_spatial_line_viewport(document, line, depth_window)? {
             return Ok(changed);
         }

@@ -187,6 +187,8 @@ pub struct GuiModelBrowser {
     pub bodies: Vec<GuiBrowserBody>,
     /// The part's named open shells, in their browser order.
     pub surface_bodies: Vec<GuiBrowserBody>,
+    /// The part's 0-face 3D curve / wire bodies (e.g. `Curve3D`), in their browser order.
+    pub curve_bodies: Vec<GuiBrowserBody>,
     pub appearances: Vec<crate::GuiAppearanceChoice>,
     /// Available part materials and the assigned part asset identities.
     pub materials: Vec<GuiMaterialChoice>,

@@ -14,9 +14,9 @@ use oblikovati_model::surfacing::{
     ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState, SymmetryPlane,
     studio::StudioShellState,
 };
-pub(super) use tools::DesktopSurfacingStudioState;
+pub(super) use tools::{DesktopSurfacingStudioState, SurfacingToolSession};
 use tools::{
-    SurfacingToolSession, apply_pick_action, gui_surface_pick_filter, gui_to_model_shader_mode,
+    apply_pick_action, gui_surface_pick_filter, gui_to_model_shader_mode,
     model_to_gui_shader_mode, next_surfacing_feature_name, pick_ui_snapshot,
     session_surface_pick_filter, tool_kind_for_action,
 };
@@ -171,11 +171,20 @@ impl_desktop_owner! {
                     .active_document()
                     .and_then(|doc| self.files.workspace().session(doc).ok())
                     .map(|session| session.snapshot());
-                apply_pick_action(self.surfacing_studio.active_session.as_mut(), snapshot, &action)
+                let changed = apply_pick_action(
+                    self.surfacing_studio.active_session.as_mut(),
+                    snapshot,
+                    &action,
+                )?;
+                if changed {
+                    self.part_scenes.invalidate_presentation();
+                }
+                Ok(changed)
             }
             AcceptSurfacingTool => self.accept_surfacing_tool(),
             CancelSurfacingTool => {
                 if self.surfacing_studio.active_session.take().is_some() {
+                    self.part_scenes.invalidate_presentation();
                     Ok(true)
                 } else {
                     Ok(false)
@@ -383,6 +392,7 @@ impl_desktop_owner! {
             .as_mut()
             .ok_or_else(|| "set surfacing tool param: no active surfacing tool session".to_string())?;
         session.set_param(key, value)?;
+        self.part_scenes.invalidate_presentation();
         Ok(true)
     }
 

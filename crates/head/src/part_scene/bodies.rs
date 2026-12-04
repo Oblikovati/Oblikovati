@@ -61,6 +61,7 @@ pub(crate) struct BodyRow {
     pub index: i64,
     pub faces: usize,
     pub surface: bool,
+    pub curve: bool,
 }
 impl DesktopPartScenes {
     /// Each solid and the feature that made it, for the browser's folder.
@@ -71,45 +72,68 @@ impl DesktopPartScenes {
         document: u64,
     ) -> Result<Vec<BodyRow>, String> {
         let (session, guid, evaluated) = self.evaluated_document(files, document)?;
-        let mut counts = [0; 2];
+        let mut counts = [0usize; 3];
         let mut rows = Vec::new();
         for (feature, body) in evaluated.ordered_body_outputs() {
             let encoded = body.body_reference_key(session.history(), guid)?;
             let key = body_reference_text(encoded);
-            let surface = body.is_surface();
-            let count = &mut counts[usize::from(surface)];
+            let faces = body
+                .topology_summary(session.history(), guid, encoded)?
+                .faces;
+            let feature_row = session
+                .snapshot()
+                .work_geometry
+                .features()
+                .iter()
+                .find(|feat| feat.id() == feature);
+            let is_curve_feature = feature_row.is_some_and(|feat| {
+                matches!(
+                    feat.definition(),
+                    oblikovati_model::feature::part::PartFeatureDefinition::Surfacing(def)
+                        if matches!(
+                            def.operation(),
+                            oblikovati_model::feature::surfacing_feature::SurfacingOperation::Curve3D { .. }
+                        )
+                )
+            });
+            let curve = faces == 0 || is_curve_feature;
+            let surface = !curve && body.is_surface();
+            let bucket = if curve {
+                2
+            } else if surface {
+                1
+            } else {
+                0
+            };
+            let count = &mut counts[bucket];
             let index = *count;
             *count += 1;
             let (name, _) = files
                 .body_display_metadata(document, &key)
                 .map_err(|cause| cause.to_string())?;
-            let repair_name = session
-                .snapshot()
-                .work_geometry
-                .features()
-                .iter()
-                .find(|feat| feat.id() == feature)
-                .and_then(|feat| match feat.definition() {
-                    oblikovati_model::feature::part::PartFeatureDefinition::RepairBodies(def) => {
-                        Some(def.effective_body_name().to_owned())
-                    }
-                    _ => None,
-                });
-            let faces = body
-                .topology_summary(session.history(), guid, encoded)?
-                .faces;
+            let repair_name = feature_row.and_then(|feat| match feat.definition() {
+                oblikovati_model::feature::part::PartFeatureDefinition::RepairBodies(def) => {
+                    Some(def.effective_body_name().to_owned())
+                }
+                _ => None,
+            });
+            let default_prefix = if curve {
+                "Crv"
+            } else if surface {
+                "Srf"
+            } else {
+                "Solid"
+            };
             rows.push(BodyRow {
                 feature,
                 faces,
                 name: repair_name.unwrap_or_else(|| {
-                    name.map_or_else(
-                        || format!("{}{}", if surface { "Srf" } else { "Solid" }, index + 1),
-                        Into::into,
-                    )
+                    name.map_or_else(|| format!("{default_prefix}{}", index + 1), Into::into)
                 }),
                 key,
                 index: api_count("body index", index)?,
                 surface,
+                curve,
             });
         }
         Ok(rows)

@@ -77,7 +77,8 @@ impl_desktop_owner! {
                     .project_to_surface
                     .selected_projected_2d,
             );
-        (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
+        (browser.bodies, browser.surface_bodies, browser.curve_bodies) =
+            self.gui_browser_bodies(document);
         browser.sketch_cut_positive = match retained {
             Some(cache) => cache.sketch_cut_positive(),
             None => self
