@@ -228,7 +228,7 @@ pub(crate) fn signed_area_2d(pts: &[[f64; 2]]) -> f64 {
     0.5 * sum
 }
 
-fn orient_uv_polygon(pts: &[[f64; 2]], want_ccw: bool) -> Vec<[f64; 2]> {
+pub(crate) fn orient_uv_polygon(pts: &[[f64; 2]], want_ccw: bool) -> Vec<[f64; 2]> {
     let is_ccw = signed_area_2d(pts) > 0.0;
     let mut out = pts.to_vec();
     if is_ccw != want_ccw {
@@ -237,7 +237,7 @@ fn orient_uv_polygon(pts: &[[f64; 2]], want_ccw: bool) -> Vec<[f64; 2]> {
     out
 }
 
-fn pcurve_loop_from_polygon(pts: &[[f64; 2]]) -> BrepLoopModel {
+pub(crate) fn pcurve_loop_from_polygon(pts: &[[f64; 2]]) -> BrepLoopModel {
     let n = pts.len();
     let mut uses = Vec::with_capacity(n);
     for i in 0..n {
@@ -259,4 +259,61 @@ fn pcurve_loop_from_polygon(pts: &[[f64; 2]]) -> BrepLoopModel {
         });
     }
     BrepLoopModel { uses }
+}
+
+/// Build an ADR-0044 `BrepBodyModel` from two complementary UV polygons produced by an open
+/// splitting curve (`KeepInside` -> `loop_a`, `KeepOutside` -> `loop_b`, `Divide` -> both).
+pub(crate) fn build_split_trimmed_body(
+    patch: &NurbsSurfacePatch,
+    loop_a: &[[f64; 2]],
+    loop_b: &[[f64; 2]],
+    keep: TrimKeepRegion,
+) -> Result<BrepBodyModel, TrimExtendError> {
+    let clean_a = validate_and_normalize_uv_loop(patch, loop_a)?;
+    let clean_b = validate_and_normalize_uv_loop(patch, loop_b)?;
+    let ccw_a = orient_uv_polygon(&clean_a, true);
+    let ccw_b = orient_uv_polygon(&clean_b, true);
+    let bspline = patch.to_bspline_surface_model();
+
+    let make_face = |loops: Vec<BrepLoopModel>| BrepFaceModel {
+        surface: BrepSurfaceModel {
+            kind: "bspline".to_string(),
+            bspline: Some(bspline.clone()),
+            ..Default::default()
+        },
+        loops,
+        ..Default::default()
+    };
+
+    let (faces, shells) = match keep {
+        TrimKeepRegion::KeepInside => (
+            vec![make_face(vec![pcurve_loop_from_polygon(&ccw_a)])],
+            vec![BrepShellModel { faces: vec![0] }],
+        ),
+        TrimKeepRegion::KeepOutside => (
+            vec![make_face(vec![pcurve_loop_from_polygon(&ccw_b)])],
+            vec![BrepShellModel { faces: vec![0] }],
+        ),
+        TrimKeepRegion::Divide => (
+            vec![
+                make_face(vec![pcurve_loop_from_polygon(&ccw_a)]),
+                make_face(vec![pcurve_loop_from_polygon(&ccw_b)]),
+            ],
+            vec![
+                BrepShellModel { faces: vec![0] },
+                BrepShellModel { faces: vec![1] },
+            ],
+        ),
+    };
+
+    Ok(BrepBodyModel {
+        solid: false,
+        vertices: Vec::new(),
+        edges: Vec::new(),
+        faces,
+        lumps: vec![BrepLumpModel {
+            shells,
+            wires: Vec::new(),
+        }],
+    })
 }

@@ -127,7 +127,7 @@ pub fn project_curve_onto_surface(
     let mut sample_count = (curve.control_points.len() * 4).clamp(17, 65);
     let mut best_cos: Option<CurveOnSurface2D> = None;
 
-    for _attempt in 0..3 {
+    for _attempt in 0..4 {
         let mut uv_pts = Vec::with_capacity(sample_count);
         let mut prev_uv: Option<[f64; 2]> = None;
         for i in 0..sample_count {
@@ -151,7 +151,7 @@ pub fn project_curve_onto_surface(
             return Ok(cos);
         }
         best_cos = Some(cos);
-        sample_count = (sample_count * 2 - 1).min(129);
+        sample_count = (sample_count * 2 - 1).min(257);
     }
 
     let residual = best_cos.map_or(f64::INFINITY, |c| c.max_3d_residual);

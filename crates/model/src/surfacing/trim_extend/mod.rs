@@ -7,6 +7,8 @@ mod cos_intersect;
 pub mod extend;
 pub mod orientation;
 pub mod trim;
+pub mod trim_3d;
+pub mod trim_convert;
 
 #[cfg(test)]
 mod tests;
@@ -15,6 +17,8 @@ pub use cos::{CurveOnSurface2D, project_curve_onto_surface, surface_plane_inters
 pub use extend::{ExtendMode, extend_surface_edge};
 pub use orientation::{ShellOrientationResult, reverse_surface_orientation, unify_shell_normals};
 pub use trim::{TrimKeepRegion, trim_surface_with_uv_loop, untrim_surface};
+pub use trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
+pub use trim_convert::trim_convert_uv_region;
 
 use super::primary_surfaces::PrimarySurfaceError;
 use std::fmt;

@@ -114,7 +114,11 @@ fn surface_kind(surface: SurfaceType) -> Result<PrismSurfaceKind, String> {
         SurfaceType::Cone => PrismSurfaceKind::Cone,
         SurfaceType::Sphere => PrismSurfaceKind::Sphere,
         SurfaceType::Torus => PrismSurfaceKind::Torus,
-        SurfaceType::BezierSurface | SurfaceType::BSplineSurface => PrismSurfaceKind::Spline,
+        SurfaceType::BezierSurface
+        | SurfaceType::BSplineSurface
+        | SurfaceType::OffsetSurface
+        | SurfaceType::SurfaceOfRevolution
+        | SurfaceType::SurfaceOfExtrusion => PrismSurfaceKind::Spline,
         other => {
             return Err(format!(
                 "face surface {other:?}: expected an enumerated analytic or spline surface"

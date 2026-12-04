@@ -36,64 +36,104 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let source_shape = solid
             .native_shape(self.history, self.document)
             .map_err(failure)?;
-        let reflected_solid = reflect_solid_shape(source_shape, transform).map_err(failure)?;
 
-        let primary_output = if input.remove_original {
-            let candidate = solid
-                .rigid_candidate(
+        let primary_output = if solid.is_surface() {
+            let reflected_shell =
+                reflect_surface_shell(source_shape, transform).map_err(failure)?;
+            if input.remove_original {
+                let primary_body = solid
+                    .body_reference_key(self.history, self.document)
+                    .map_err(PartFeatureFailure::BodyReference)?
+                    .to_vec();
+                let deleted = solid
+                    .prior_non_body_keys(self.history, self.document, &primary_body)
+                    .map_err(failure)?;
+                let topology = BlendNamedTopology::from_trimmed_shell_preserving_body(
                     self.history,
                     self.document,
-                    &[crate::RigidMotion::Reflection {
-                        origin: input.plane.origin,
-                        normal: input.plane.normal,
-                    }],
+                    feature,
+                    primary_body,
+                    deleted,
+                    reflected_shell,
+                    resolution,
                 )
                 .map_err(failure)?;
-            let named = candidate
-                .name_topology(self.history, self.document, feature)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            let result = NamedSolid::Derived(Box::new(named));
-            self.verify_result_lineage(solid, &result)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            result
-        } else if input.operation == MirrorSolidOperation::Join {
-            let fused = fuse_shapes(source_shape, &reflected_solid).map_err(failure)?;
-            let primary_body = solid
-                .body_reference_key(self.history, self.document)
-                .map_err(PartFeatureFailure::BodyReference)?
-                .to_vec();
-            let deleted = solid
-                .prior_non_body_keys(self.history, self.document, &primary_body)
+                let result = NamedSolid::Derived(Box::new(topology));
+                self.verify_result_lineage(solid, &result)
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                result
+            } else {
+                let topology = BlendNamedTopology::from_mirror_shell(
+                    self.history,
+                    self.document,
+                    feature,
+                    1,
+                    reflected_shell,
+                    resolution,
+                )
                 .map_err(failure)?;
-            let topology = BlendNamedTopology::from_derived_preserving_body(
-                self.history,
-                self.document,
-                feature,
-                primary_body,
-                deleted,
-                fused,
-                resolution,
-            )
-            .map_err(failure)?;
-            let result = NamedSolid::Derived(Box::new(topology));
-            self.verify_result_lineage(solid, &result)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            result
+                NamedSolid::Derived(Box::new(topology))
+            }
         } else {
-            let topology = BlendNamedTopology::from_mirror_solid(
-                self.history,
-                self.document,
-                feature,
-                1,
-                reflected_solid,
-                resolution,
-            )
-            .map_err(failure)?;
-            NamedSolid::Derived(Box::new(topology))
+            let reflected_solid = reflect_solid_shape(source_shape, transform).map_err(failure)?;
+            if input.remove_original {
+                let candidate = solid
+                    .rigid_candidate(
+                        self.history,
+                        self.document,
+                        &[crate::RigidMotion::Reflection {
+                            origin: input.plane.origin,
+                            normal: input.plane.normal,
+                        }],
+                    )
+                    .map_err(failure)?;
+                let named = candidate
+                    .name_topology(self.history, self.document, feature)
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                let result = NamedSolid::Derived(Box::new(named));
+                self.verify_result_lineage(solid, &result)
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                result
+            } else if input.operation == MirrorSolidOperation::Join {
+                let fused = fuse_shapes(source_shape, &reflected_solid).map_err(failure)?;
+                let primary_body = solid
+                    .body_reference_key(self.history, self.document)
+                    .map_err(PartFeatureFailure::BodyReference)?
+                    .to_vec();
+                let deleted = solid
+                    .prior_non_body_keys(self.history, self.document, &primary_body)
+                    .map_err(failure)?;
+                let topology = BlendNamedTopology::from_derived_preserving_body(
+                    self.history,
+                    self.document,
+                    feature,
+                    primary_body,
+                    deleted,
+                    fused,
+                    resolution,
+                )
+                .map_err(failure)?;
+                let result = NamedSolid::Derived(Box::new(topology));
+                self.verify_result_lineage(solid, &result)
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                result
+            } else {
+                let topology = BlendNamedTopology::from_mirror_solid(
+                    self.history,
+                    self.document,
+                    feature,
+                    1,
+                    reflected_solid,
+                    resolution,
+                )
+                .map_err(failure)?;
+                NamedSolid::Derived(Box::new(topology))
+            }
         };
 
         let mut outputs = Vec::with_capacity(1 + surfaces.len());
         outputs.push(primary_output);
+        let surface_id_offset = if solid.is_surface() { 2 } else { 1 };
         for (idx, surface) in surfaces.iter().enumerate() {
             let surf_shape = surface
                 .native_shape(self.history, self.document)
@@ -103,7 +143,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 self.history,
                 self.document,
                 feature,
-                (idx + 1) as u64,
+                (idx + surface_id_offset) as u64,
                 reflected_shell,
                 body_resolution(surface),
             )
