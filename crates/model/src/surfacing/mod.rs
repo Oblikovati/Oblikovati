@@ -11,6 +11,7 @@ pub mod cv_edit;
 #[cfg(test)]
 mod cv_edit_tests;
 mod cv_frame;
+pub mod diagnostics;
 pub mod fillets_blends;
 pub mod keypoint_curves;
 pub mod pivot;
