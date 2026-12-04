@@ -294,6 +294,7 @@ impl SurfacingToolSession {
             .map_err(|e| e.to_string())?;
         Ok(SurfacingOperation::TrimSurface {
             base_surface,
+            base_body: None,
             tool: SurfaceTrimTool::UvLoop {
                 uv_loop: vec![
                     [u_min, v_min],

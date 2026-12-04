@@ -106,6 +106,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
             "TrimSurface1",
             SurfacingOperation::TrimSurface {
                 base_surface: base.clone(),
+                base_body: None,
                 tool: SurfaceTrimTool::UvLoop {
                     uv_loop: vec![[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]],
                 },
@@ -353,6 +354,7 @@ fn s24_trim_divide_and_s1_s3_cube_and_caps_pass_certified_brep_evaluation() {
             "TrimDivide1",
             SurfacingOperation::TrimSurface {
                 base_surface: base,
+                base_body: None,
                 tool: SurfaceTrimTool::UvLoop {
                     uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
                 },

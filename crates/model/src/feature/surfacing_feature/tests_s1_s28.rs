@@ -221,6 +221,7 @@ fn s21_extend_along_edge_and_merge_toggle_and_s28_fair_uv_options() {
 fn s24_trim_divide_produces_two_shells_and_two_faces() {
     let op = SurfacingOperation::TrimSurface {
         base_surface: base_plane(),
+        base_body: None,
         tool: SurfaceTrimTool::UvLoop {
             uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
         },

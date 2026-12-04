@@ -10,6 +10,8 @@ pub mod kinds;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_car_w1;
+#[cfg(test)]
 mod tests_ext;
 #[cfg(test)]
 mod tests_inplace_validation;
@@ -17,8 +19,8 @@ mod tests_inplace_validation;
 mod tests_s1_s28;
 
 pub use inputs::{
-    SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
-    resolve_work_plane_ref,
+    SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_body_ref,
+    resolve_surface_ref, resolve_work_plane_ref,
 };
 pub use kinds::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
 
@@ -239,6 +241,8 @@ pub enum SurfacingOperation {
     },
     TrimSurface {
         base_surface: NurbsSurfacePatch,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_body: Option<Box<BrepBodyModel>>,
         tool: SurfaceTrimTool,
         keep: TrimKeepRegion,
     },

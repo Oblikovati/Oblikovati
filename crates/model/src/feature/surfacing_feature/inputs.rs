@@ -2,6 +2,7 @@
 //! Document geometry references and resolvers for associative Class-A surfacing features
 //! (Section 1 / S14; #4251, #4252, #4253, #4254, #4261).
 
+use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::work_geometry::WorkGeometryDefinition;
 use crate::feature::work_plane::{WorkPlaneOrigin, WorkPlaneResolver};
 use crate::history::DocumentSnapshot;
@@ -84,12 +85,62 @@ pub fn resolve_curve_ref(
     }
 }
 
-/// Resolve a `SurfacingGeometryRef` (surface body/face) into a `NurbsSurfacePatch`
-/// from the active Part `DocumentSnapshot`.
-pub fn resolve_surface_ref(
+/// Follow the in-place edit chain in `snapshot` starting at `feature_name` (optionally stopping
+/// before `before_feature`) to return the latest `SurfacingFeatureDefinition` owning that body.
+pub(crate) fn resolve_latest_surfacing_feature<'a>(
+    snapshot: &'a DocumentSnapshot,
+    feature_name: &str,
+    before_feature: Option<crate::feature::FeatureId>,
+) -> Result<&'a super::SurfacingFeatureDefinition, String> {
+    let features = snapshot.work_geometry.features();
+    let end_idx = match before_feature {
+        Some(stop_id) => features
+            .iter()
+            .position(|f| f.id() == stop_id)
+            .unwrap_or(features.len()),
+        None => features.len(),
+    };
+    let slice = &features[..end_idx];
+    let start_idx = slice
+        .iter()
+        .position(|f| f.name() == feature_name)
+        .ok_or_else(|| {
+            format!("referenced surface feature {feature_name:?} not found in document")
+        })?;
+    let WorkGeometryDefinition::Surfacing(initial_def) = slice[start_idx].definition() else {
+        return Err(format!(
+            "referenced feature {feature_name:?} is not a surfacing feature"
+        ));
+    };
+    let mut current_def: &super::SurfacingFeatureDefinition = initial_def;
+    let mut current_name = slice[start_idx].name();
+    for later in &slice[(start_idx + 1)..] {
+        if let WorkGeometryDefinition::Surfacing(def) = later.definition()
+            && def.in_place_target_feature_name() == Some(current_name)
+        {
+            current_def = def;
+            current_name = later.name();
+        }
+    }
+    Ok(current_def)
+}
+
+/// Resolve a `SurfacingGeometryRef` (surface body/face) into its latest `(NurbsSurfacePatch, Option<BrepBodyModel>)`
+/// from the active Part `DocumentSnapshot`. The `BrepBodyModel` is returned as `Some` when the
+/// latest evaluated body carries existing trim loops (CAR-02).
+pub fn resolve_surface_body_ref(
     snapshot: &DocumentSnapshot,
     r: &SurfacingGeometryRef,
-) -> Result<NurbsSurfacePatch, String> {
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    resolve_surface_body_ref_before(snapshot, r, None)
+}
+
+/// Resolve a `SurfacingGeometryRef` strictly before `before_feature` (used during deterministic replay).
+pub(crate) fn resolve_surface_body_ref_before(
+    snapshot: &DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+    before_feature: Option<crate::feature::FeatureId>,
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
     let (feature_name, face_index) = match r {
         SurfacingGeometryRef::SurfaceBody {
             feature,
@@ -99,21 +150,9 @@ pub fn resolve_surface_ref(
             return Err(format!("expected surfaceBody reference, got {other:?}"));
         }
     };
-    let record = snapshot
-        .work_geometry
-        .features()
-        .iter()
-        .find(|f| f.name() == feature_name)
-        .ok_or_else(|| {
-            format!("referenced surface feature {feature_name:?} not found in document")
-        })?;
-    let WorkGeometryDefinition::Surfacing(def) = record.definition() else {
-        return Err(format!(
-            "referenced feature {feature_name:?} is not a surfacing feature"
-        ));
-    };
+    let def = resolve_latest_surfacing_feature(snapshot, feature_name, before_feature)?;
     if let Ok(patch) = def.operation().build_patch() {
-        return Ok(patch);
+        return Ok((patch, None));
     }
     let body = def.operation().build_body_model()?;
     let face = body.faces.get(face_index).ok_or_else(|| {
@@ -125,7 +164,19 @@ pub fn resolve_surface_ref(
     let bspline = face.surface.bspline.as_ref().ok_or_else(|| {
         format!("referenced feature {feature_name:?}: face[{face_index}] has no NURBS surface")
     })?;
-    NurbsSurfacePatch::from_bspline_surface_model(bspline).map_err(|e| e.to_string())
+    let patch =
+        NurbsSurfacePatch::from_bspline_surface_model(bspline).map_err(|e| e.to_string())?;
+    let has_trims = body.faces.iter().any(|f| !f.loops.is_empty());
+    Ok((patch, has_trims.then_some(body)))
+}
+
+/// Resolve a `SurfacingGeometryRef` (surface body/face) into a `NurbsSurfacePatch`
+/// from the active Part `DocumentSnapshot` (following any in-place surfacing edits).
+pub fn resolve_surface_ref(
+    snapshot: &DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+) -> Result<NurbsSurfacePatch, String> {
+    resolve_surface_body_ref(snapshot, r).map(|(patch, _)| patch)
 }
 
 /// Resolve a `WorkPlane` reference into `(origin, normal)` from the active Part `DocumentSnapshot`.

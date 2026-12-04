@@ -328,3 +328,39 @@ fn trim_convert_uv_region_matches_original_patch_to_machine_precision() {
     assert!(trim_convert_uv_region(&crown, 0.8, 0.2, 0.0, 1.0).is_err());
     assert!(trim_convert_uv_region(&crown, -0.1, 0.5, 0.0, 1.0).is_err());
 }
+
+#[test]
+fn plane_trim_keep_inside_keeps_negative_side_and_keep_outside_keeps_positive_side() {
+    let plane =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0).expect("plane");
+    let origin = [4.0, 0.0, 0.0];
+    let normal = [1.0, 0.0, 0.0];
+
+    let inside = trim_surface_by_plane(&plane, origin, normal, TrimKeepRegion::KeepInside)
+        .expect("keepInside");
+    let outside = trim_surface_by_plane(&plane, origin, normal, TrimKeepRegion::KeepOutside)
+        .expect("keepOutside");
+
+    let eval_signed_dists = |body: &crate::feature::non_parametric_base::BrepBodyModel| -> Vec<f64> {
+        body.faces[0].loops[0]
+            .uses
+            .iter()
+            .map(|u| {
+                let p0 = &u.pcurve.as_ref().expect("pcurve").poles[0];
+                let pt = plane.eval(p0.x, p0.y);
+                vec3::dot(vec3::sub(pt, origin), normal)
+            })
+            .collect()
+    };
+
+    let in_dists = eval_signed_dists(&inside);
+    assert!(
+        in_dists.iter().all(|&d| d <= 1e-4) && in_dists.iter().any(|&d| d < -1.0),
+        "CAR-04: KeepInside must keep dot(p - origin, normal) <= 0, got {in_dists:?}"
+    );
+    let out_dists = eval_signed_dists(&outside);
+    assert!(
+        out_dists.iter().all(|&d| d >= -1e-4) && out_dists.iter().any(|&d| d > 1.0),
+        "CAR-04: KeepOutside must keep dot(p - origin, normal) >= 0, got {out_dists:?}"
+    );
+}

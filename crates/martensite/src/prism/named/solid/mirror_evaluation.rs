@@ -195,6 +195,25 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 input.plane,
                 input.compute_method,
             ),
+            ResolvedMirrorFeatureKind::Surfacing { source } => {
+                let failure = |cause: String| mirror_failure(feature, cause);
+                let transform = mirror_transform(input.plane).map_err(failure)?;
+                let source_shape = body
+                    .native_shape(self.history, self.document)
+                    .map_err(failure)?;
+                let reflected_shell =
+                    reflect_surface_shell(source_shape, transform).map_err(failure)?;
+                let topology = BlendNamedTopology::from_mirror_shell(
+                    self.history,
+                    self.document,
+                    feature,
+                    source.0,
+                    reflected_shell,
+                    body_resolution(body),
+                )
+                .map_err(failure)?;
+                Ok(NamedSolid::Derived(Box::new(topology)))
+            }
         }
     }
 

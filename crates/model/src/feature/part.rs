@@ -57,6 +57,7 @@ mod transfer;
 pub use prefix_replay::BorrowedPartReplay;
 pub use transfer::{CapturedPartTransfer, CompletedPartTransfer};
 mod checkpoint_suffix;
+mod mirror_surfacing;
 mod non_parametric_base_evaluation;
 mod replay_boundary;
 mod replay_observer;

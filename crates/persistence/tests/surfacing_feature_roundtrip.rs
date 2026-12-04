@@ -253,6 +253,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
             "TrimSurface1",
             SurfacingOperation::TrimSurface {
                 base_surface: base.clone(),
+                base_body: None,
                 tool: SurfaceTrimTool::UvLoop {
                     uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
                 },

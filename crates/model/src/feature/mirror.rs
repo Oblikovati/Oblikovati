@@ -212,6 +212,9 @@ pub enum ResolvedMirrorFeatureKind<'a> {
         source: FeatureId,
         draft: ResolvedDraft,
     },
+    Surfacing {
+        source: FeatureId,
+    },
 }
 
 /// Resolved feature-mirror inputs ready for Martensite evaluation.

@@ -2,7 +2,7 @@
 //! Add ordered body-replacement dependencies to a transient replay program.
 use super::{PartFeatureDefinition, PartFeatureProgramError};
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey, FeatureSequence};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn with_replacement_reads(
     mut sequence: FeatureSequence<PartFeatureDefinition>,
@@ -21,6 +21,7 @@ pub(super) fn with_replacement_reads(
         .collect();
     let mut owners = BTreeMap::new();
     let mut names = BTreeMap::new();
+    let mut surfacing_ids = BTreeSet::new();
     for (id, name, definition, reads) in entries {
         let extended = replacement_footprint(&reads, &owners);
         if extended != reads {
@@ -28,7 +29,10 @@ pub(super) fn with_replacement_reads(
                 .replace(id, definition.clone(), extended)
                 .map_err(PartFeatureProgramError::Sequence)?;
         }
-        track_replacement(&mut owners, &names, id, &definition);
+        if matches!(definition, PartFeatureDefinition::Surfacing(_)) {
+            surfacing_ids.insert(id);
+        }
+        track_replacement(&mut owners, &names, &surfacing_ids, id, &definition);
         names.insert(name, id);
     }
     Ok(sequence)
@@ -52,6 +56,7 @@ fn replacement_footprint(
 fn track_replacement(
     owners: &mut BTreeMap<FeatureId, FeatureId>,
     names: &BTreeMap<String, FeatureId>,
+    surfacing_ids: &BTreeSet<FeatureId>,
     id: FeatureId,
     definition: &PartFeatureDefinition,
 ) {
@@ -159,7 +164,19 @@ fn track_replacement(
         PartFeatureDefinition::BendPart(bend) => bend.body_source(),
         PartFeatureDefinition::MoveBody(motion) => motion.body_source(),
         PartFeatureDefinition::Mirror(mirror) => match mirror.mode() {
-            crate::feature::mirror::MirrorMode::Features => mirror.recipe().sources[0],
+            crate::feature::mirror::MirrorMode::Features => {
+                if !mirror.recipe().sources.is_empty()
+                    && mirror
+                        .recipe()
+                        .sources
+                        .iter()
+                        .all(|src| surfacing_ids.contains(src))
+                {
+                    owners.insert(id, id);
+                    return;
+                }
+                mirror.recipe().sources[0]
+            }
             crate::feature::mirror::MirrorMode::Solid => {
                 if mirror.replaces_target_body()
                     && let Some(source) = mirror.solid_body_source()

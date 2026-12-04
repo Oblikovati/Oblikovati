@@ -217,6 +217,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
         },
         SurfacingOperation::TrimSurface {
             base_surface: base_plane(),
+            base_body: None,
             tool: SurfaceTrimTool::UvLoop {
                 uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
             },
@@ -224,6 +225,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
         },
         SurfacingOperation::TrimSurface {
             base_surface: base_plane(),
+            base_body: None,
             tool: SurfaceTrimTool::Plane {
                 origin: [1.7, 0.0, 0.0],
                 normal: [1.0, 0.0, 0.0],

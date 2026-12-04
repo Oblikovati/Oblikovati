@@ -24,7 +24,8 @@ use crate::surfacing::primary_surfaces::{
     revolve_nurbs_surface, skin_surface, skin_surface_with_options, square_coons_patch,
 };
 use crate::surfacing::trim_extend::{
-    ExtendMode, extend_surface_edge, trim_surface_by_3d_curve, trim_surface_by_plane,
+    ExtendMode, extend_surface_edge, trim_body_by_3d_curve, trim_body_by_plane,
+    trim_body_with_uv_loop, trim_surface_by_3d_curve, trim_surface_by_plane,
     trim_surface_with_uv_loop, untrim_surface,
 };
 
@@ -358,22 +359,41 @@ impl SurfacingOperation {
             }
             Self::TrimSurface {
                 base_surface,
+                base_body,
                 tool,
                 keep,
-            } => match tool {
-                SurfaceTrimTool::UvLoop { uv_loop } => {
-                    trim_surface_with_uv_loop(base_surface, uv_loop, *keep)
-                        .map_err(|e| e.to_string())
+            } => {
+                if let Some(body) = base_body {
+                    match tool {
+                        SurfaceTrimTool::UvLoop { uv_loop } => {
+                            trim_body_with_uv_loop(body, uv_loop, *keep).map_err(|e| e.to_string())
+                        }
+                        SurfaceTrimTool::Curve3D { curve, direction } => {
+                            trim_body_by_3d_curve(body, curve, *direction, *keep)
+                                .map_err(|e| e.to_string())
+                        }
+                        SurfaceTrimTool::Plane { origin, normal } => {
+                            trim_body_by_plane(body, *origin, *normal, *keep)
+                                .map_err(|e| e.to_string())
+                        }
+                    }
+                } else {
+                    match tool {
+                        SurfaceTrimTool::UvLoop { uv_loop } => {
+                            trim_surface_with_uv_loop(base_surface, uv_loop, *keep)
+                                .map_err(|e| e.to_string())
+                        }
+                        SurfaceTrimTool::Curve3D { curve, direction } => {
+                            trim_surface_by_3d_curve(base_surface, curve, *direction, *keep)
+                                .map_err(|e| e.to_string())
+                        }
+                        SurfaceTrimTool::Plane { origin, normal } => {
+                            trim_surface_by_plane(base_surface, *origin, *normal, *keep)
+                                .map_err(|e| e.to_string())
+                        }
+                    }
                 }
-                SurfaceTrimTool::Curve3D { curve, direction } => {
-                    trim_surface_by_3d_curve(base_surface, curve, *direction, *keep)
-                        .map_err(|e| e.to_string())
-                }
-                SurfaceTrimTool::Plane { origin, normal } => {
-                    trim_surface_by_plane(base_surface, *origin, *normal, *keep)
-                        .map_err(|e| e.to_string())
-                }
-            },
+            }
             Self::UntrimSurface { body, face_index } => {
                 untrim_surface(body, *face_index).map_err(|e| e.to_string())
             }

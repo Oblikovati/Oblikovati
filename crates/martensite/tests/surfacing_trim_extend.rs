@@ -365,31 +365,33 @@ fn trim_by_3d_curve_and_plane_certify_with_exact_areas() {
         "3D circle punched area {punched_area} != 40 - pi"
     );
 
-    // 3. Plane intersection trim: vertical plane x = 4.0 with +X normal -> +X side = 24.0 cm^2.
-    let plane_pos = trim_surface_by_plane(
+    // 3. Plane intersection trim: vertical plane x = 4.0 with +X normal ->
+    //    KeepInside keeps the negative/inside side (x <= 4, area 16.0 cm^2),
+    //    KeepOutside keeps the positive/outside side (x >= 4, area 24.0 cm^2).
+    let plane_inside = trim_surface_by_plane(
         &plane,
         [4.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         TrimKeepRegion::KeepInside,
     )
-    .expect("plane trim +X");
-    let (_, pos_area) = build_and_certify_body(&mut reg, &plane_pos, "trim_plane_pos");
+    .expect("plane trim KeepInside (-X)");
+    let (_, inside_area) = build_and_certify_body(&mut reg, &plane_inside, "trim_plane_inside");
     assert!(
-        (pos_area - 24.0).abs() < 1e-2,
-        "plane trim +X area {pos_area} != 24.0"
+        (inside_area - 16.0).abs() < 1e-2,
+        "plane trim KeepInside (-X) area {inside_area} != 16.0"
     );
 
-    let plane_neg = trim_surface_by_plane(
+    let plane_outside = trim_surface_by_plane(
         &plane,
         [4.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         TrimKeepRegion::KeepOutside,
     )
-    .expect("plane trim -X");
-    let (_, neg_area) = build_and_certify_body(&mut reg, &plane_neg, "trim_plane_neg");
+    .expect("plane trim KeepOutside (+X)");
+    let (_, outside_area) = build_and_certify_body(&mut reg, &plane_outside, "trim_plane_outside");
     assert!(
-        (neg_area - 16.0).abs() < 1e-2,
-        "plane trim -X area {neg_area} != 16.0"
+        (outside_area - 24.0).abs() < 1e-2,
+        "plane trim KeepOutside (+X) area {outside_area} != 24.0"
     );
 
     // 4. Plane trim on curved dome (closed contour at z = 0.5).

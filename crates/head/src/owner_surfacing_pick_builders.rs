@@ -169,9 +169,13 @@ impl SurfacingToolSession {
                     .first()
                     .ok_or_else(|| "ProjectCos requires a picked target surface".to_string())?;
                 let curve = resolve_curve_ref(snapshot, cr)?;
-                let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                let (base_surface, base_body) =
+                    oblikovati_model::feature::surfacing_feature::resolve_surface_body_ref(
+                        snapshot, surf_ref,
+                    )?;
                 SurfacingOperation::TrimSurface {
                     base_surface,
+                    base_body: base_body.map(Box::new),
                     tool: SurfaceTrimTool::Curve3D {
                         curve,
                         direction: None,
@@ -273,7 +277,10 @@ impl SurfacingToolSession {
                 let surf_ref = body_refs
                     .first()
                     .ok_or_else(|| "TrimSurface requires a picked target surface".to_string())?;
-                let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                let (base_surface, base_body) =
+                    oblikovati_model::feature::surfacing_feature::resolve_surface_body_ref(
+                        snapshot, surf_ref,
+                    )?;
                 let tool = if let Some(cr) = curve_refs.first() {
                     SurfaceTrimTool::Curve3D {
                         curve: resolve_curve_ref(snapshot, cr)?,
@@ -301,6 +308,7 @@ impl SurfacingToolSession {
                 };
                 SurfacingOperation::TrimSurface {
                     base_surface,
+                    base_body: base_body.map(Box::new),
                     tool,
                     keep: self.trim_keep_region()?,
                 }

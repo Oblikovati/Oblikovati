@@ -61,6 +61,7 @@ fn when_trim_discarding_inside(world: &mut SurfacingOpsWorld) {
     let def = PartFeatureDefinition::Surfacing(Box::new(
         SurfacingFeatureDefinition::new(SurfacingOperation::TrimSurface {
             base_surface: patch.clone(),
+            base_body: None,
             tool: SurfaceTrimTool::UvLoop {
                 uv_loop: uv_loop.clone(),
             },

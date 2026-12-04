@@ -9,7 +9,9 @@ mod extend_helpers;
 pub mod orientation;
 pub mod trim;
 pub mod trim_3d;
+pub mod trim_chain;
 pub mod trim_convert;
+mod uv_poly;
 
 #[cfg(test)]
 mod tests;
@@ -25,6 +27,7 @@ pub use trim_3d::{
     trim_surface_by_3d_curve, trim_surface_by_cos_strict, trim_surface_by_plane,
     validate_cos_encloses_region,
 };
+pub use trim_chain::{trim_body_by_3d_curve, trim_body_by_plane, trim_body_with_uv_loop};
 pub use trim_convert::trim_convert_uv_region;
 
 use super::primary_surfaces::PrimarySurfaceError;
