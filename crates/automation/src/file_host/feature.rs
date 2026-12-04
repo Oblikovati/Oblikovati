@@ -19,6 +19,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             "import",
             crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE,
             featureargs::KIND_STITCH,
+            crate::surfacing::KIND_SKIN,
+            crate::surfacing::KIND_RAIL,
+            crate::surfacing::KIND_SQUARE,
+            crate::surfacing::KIND_SURFACE_REVOLVE,
+            crate::surfacing::KIND_SURFACE_PRIMITIVE,
             featureargs::KIND_UNWRAP,
             featureargs::KIND_REVOLVE,
             featureargs::KIND_SWEEP,
@@ -70,6 +75,13 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 )
             }
             featureargs::KIND_STITCH => crate::stitch::apply(self.files, replay, args),
+            crate::surfacing::KIND_SKIN
+            | crate::surfacing::KIND_RAIL
+            | crate::surfacing::KIND_SQUARE
+            | crate::surfacing::KIND_SURFACE_REVOLVE
+            | crate::surfacing::KIND_SURFACE_PRIMITIVE => {
+                crate::surfacing::apply(self.files, replay, args)
+            }
             featureargs::KIND_UNWRAP => crate::unwrap::apply(self.files, replay, args),
             featureargs::KIND_REVOLVE => crate::revolve::apply(self.files, replay, args),
             featureargs::KIND_SWEEP => crate::sweep::apply(self.files, replay, args),

@@ -16,6 +16,7 @@ impl AuthoredFeature<WorkGeometryDefinition> {
                     | WorkGeometryDefinition::DerivedPart(_)
                     | WorkGeometryDefinition::ImportedModel(_)
                     | WorkGeometryDefinition::NonParametricBase(_)
+                    | WorkGeometryDefinition::Surfacing(_)
                     | WorkGeometryDefinition::Unwrap(_)
                     | WorkGeometryDefinition::DeleteBody(_)
                     | WorkGeometryDefinition::Fillet(_)

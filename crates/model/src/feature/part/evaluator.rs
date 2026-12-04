@@ -431,9 +431,9 @@ pub trait PartFeatureEvaluator {
     }
     unsupported_body_eval! {
         @create
-        /// Construct a finished Freeform B-rep solid body from resolved Freeform primitives.
         evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => "freeform: expected an available freeform evaluator";
         evaluate_non_parametric_base(crate::feature::non_parametric_base::ResolvedNonParametricBase) => "nonParametricBaseFeature: expected an available evaluator";
+        evaluate_surfacing_feature(crate::feature::surfacing_feature::ResolvedSurfacingFeature) => "surfacing: expected an available surfacing evaluator";
         /// Construct a named imported body from an external STL or STEP file.
         evaluate_imported_model(crate::feature::imported_model::ResolvedImportedModel) => "import: expected an available imported-model evaluator";
         /// Construct a named solid from a solved profile and path. Example: `backend.evaluate_sweep(feature, input)?`.

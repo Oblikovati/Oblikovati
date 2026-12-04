@@ -126,6 +126,7 @@ impl WorkGeometryDefinition {
             | BendPart(_)
             | Freeform(_)
             | NonParametricBase(_)
+            | Surfacing(_)
             | RepairBodies(_)
             | Simplify(_)
             | Shell(_)

@@ -170,7 +170,16 @@ impl_desktop_owner! {
                 self.diagnostic_shader = next;
                 Ok(true)
             }
-            CenterPivot | ToggleSymmetry | ToggleCvDisplay | ToggleHullDisplay => Ok(true),
+            PromoteConstructionPlane
+            | CreateSkin
+            | CreateRail
+            | CreateSquare
+            | CreateSurfaceRevolve
+            | CreateSurfacePrimitive
+            | CenterPivot
+            | ToggleSymmetry
+            | ToggleCvDisplay
+            | ToggleHullDisplay => Ok(true),
         }
     }
 }

@@ -68,6 +68,7 @@ mod sketch_body_evaluation;
 mod sketch_driven_pattern_evaluation;
 mod sketch_recompute;
 mod surface_trim_evaluation;
+mod surfacing_evaluation;
 mod thicken_offset_evaluation;
 mod work_plane_evaluation;
 pub use super::work_plane::{
@@ -105,6 +106,7 @@ pub enum PartFeatureDefinition {
     BendPart(Box<super::bend_part::BendPartDefinition>),
     Freeform(Box<super::freeform::FreeformDefinition>),
     NonParametricBase(Box<super::non_parametric_base::NonParametricBaseDefinition>),
+    Surfacing(Box<super::surfacing_feature::SurfacingFeatureDefinition>),
     RepairBodies(Box<super::repair_bodies::RepairBodiesDefinition>),
     Simplify(Box<super::simplify::SimplifyDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
@@ -185,6 +187,7 @@ impl PartFeatureDefinition {
             Self::BendPart(_) => "bend-part",
             Self::Freeform(_) => "freeform",
             Self::NonParametricBase(_) => "non-parametric-base",
+            Self::Surfacing(_) => "surfacing",
             Self::RepairBodies(_) => "repair-bodies",
             Self::Simplify(_) => "simplify",
             Self::MoveBody(_) => "move-body",
@@ -242,6 +245,7 @@ impl PartFeatureDefinition {
                 | Self::BendPart(_)
                 | Self::Freeform(_)
                 | Self::NonParametricBase(_)
+                | Self::Surfacing(_)
                 | Self::RepairBodies(_)
                 | Self::Simplify(_)
                 | Self::Shell(_)

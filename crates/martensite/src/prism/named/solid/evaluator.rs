@@ -439,6 +439,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         evaluate_boundary_patch(oblikovati_model::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
         evaluate_freeform(oblikovati_model::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
         evaluate_non_parametric_base(oblikovati_model::feature::non_parametric_base::ResolvedNonParametricBase) => evaluate_named_non_parametric_base;
+        evaluate_surfacing_feature(oblikovati_model::feature::surfacing_feature::ResolvedSurfacingFeature) => evaluate_named_surfacing_feature;
     }
     fn evaluate_stitch(
         &mut self,

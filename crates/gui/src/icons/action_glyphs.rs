@@ -336,8 +336,14 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiAdvancedSurfacingAction::SetPickFilter(_)
             | crate::GuiAdvancedSurfacingAction::ClearSelection => IconGlyph::Select,
             crate::GuiAdvancedSurfacingAction::CreateConstructionPlane
-            | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane => IconGlyph::WorkPlane,
+            | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane
+            | crate::GuiAdvancedSurfacingAction::PromoteConstructionPlane => IconGlyph::WorkPlane,
             crate::GuiAdvancedSurfacingAction::SetWorkspaceEnabled(_)
+            | crate::GuiAdvancedSurfacingAction::CreateSkin
+            | crate::GuiAdvancedSurfacingAction::CreateRail
+            | crate::GuiAdvancedSurfacingAction::CreateSquare
+            | crate::GuiAdvancedSurfacingAction::CreateSurfaceRevolve
+            | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitive
             | crate::GuiAdvancedSurfacingAction::CenterPivot => IconGlyph::RuledSurface,
             crate::GuiAdvancedSurfacingAction::ToggleSymmetry => IconGlyph::Mirror,
             crate::GuiAdvancedSurfacingAction::ToggleCvDisplay

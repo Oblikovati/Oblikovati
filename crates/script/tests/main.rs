@@ -11,4 +11,6 @@ mod editor_search;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod engine;
 mod help;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod surfacing_script;
 mod syntax;

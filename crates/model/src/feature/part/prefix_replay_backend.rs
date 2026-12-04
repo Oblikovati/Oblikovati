@@ -266,6 +266,7 @@ where
         evaluate_derived_part: crate::feature::derived_part::ResolvedDerivedPart,
         evaluate_imported_model: crate::feature::imported_model::ResolvedImportedModel,
         evaluate_non_parametric_base: crate::feature::non_parametric_base::ResolvedNonParametricBase,
+        evaluate_surfacing_feature: crate::feature::surfacing_feature::ResolvedSurfacingFeature,
         evaluate_sweep: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
         evaluate_boundary_patch: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
     );

@@ -49,6 +49,7 @@ pub enum WorkPlaneDefinitionRecipe {
     BendPart(crate::feature::bend_part::BendPartRecipe),
     Freeform(crate::feature::freeform::FreeformRecipe),
     NonParametricBase(crate::feature::non_parametric_base::NonParametricBaseRecipe),
+    Surfacing(crate::feature::surfacing_feature::SurfacingFeatureRecipe),
     RepairBodies(crate::feature::repair_bodies::RepairBodiesRecipe),
     Simplify(crate::feature::simplify::SimplifyRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
@@ -131,6 +132,7 @@ impl WorkPlaneDefinition {
             Self::BendPart(definition) => Source::BendPart(definition.recipe()),
             Self::Freeform(definition) => Source::Freeform(definition.recipe()),
             Self::NonParametricBase(definition) => Source::NonParametricBase(definition.recipe()),
+            Self::Surfacing(definition) => Source::Surfacing(definition.recipe()),
             Self::RepairBodies(definition) => Source::RepairBodies(definition.recipe()),
             Self::Simplify(definition) => Source::Simplify(definition.recipe()),
             Self::MoveBody(definition) => Source::MoveBody(definition.recipe()),
@@ -284,6 +286,11 @@ fn restore_definition(
         NonParametricBase(recipe) => {
             crate::feature::non_parametric_base::NonParametricBaseDefinition::from_recipe(&recipe)
                 .map(|definition| WorkPlaneDefinition::NonParametricBase(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        Surfacing(recipe) => {
+            crate::feature::surfacing_feature::SurfacingFeatureDefinition::from_recipe(&recipe)
+                .map(|definition| WorkPlaneDefinition::Surfacing(Box::new(definition)))
                 .map_err(WorkPlaneError::BodyReference)
         }
         Simplify(recipe) => crate::feature::simplify::restore_definition(recipe),

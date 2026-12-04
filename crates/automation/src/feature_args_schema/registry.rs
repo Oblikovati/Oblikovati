@@ -130,4 +130,34 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         accepted: STITCH_KEYS,
         fields: STITCH_FIELDS,
     },
+    KindSchema {
+        kind: crate::surfacing::KIND_SKIN,
+        summary: "Create a first-class Class-A Skin (lofted NURBS) surface feature from ordered section curves.",
+        accepted: SURFACING_SKIN_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_RAIL,
+        summary: "Create a first-class Class-A Rail (monorail or birail) surface feature from a profile and rail curve(s).",
+        accepted: SURFACING_RAIL_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SQUARE,
+        summary: "Create a first-class Class-A Square (Coons patch) surface feature from four boundary curves.",
+        accepted: SURFACING_SQUARE_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_REVOLVE,
+        summary: "Create a first-class exact rational NURBS surface of revolution feature.",
+        accepted: SURFACING_REVOLVE_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_PRIMITIVE,
+        summary: "Create a first-class exact NURBS surface primitive feature (plane, cylinder, sphere, cone, or torus).",
+        accepted: SURFACING_PRIMITIVE_KEYS,
+        fields: &[],
+    },
 ];

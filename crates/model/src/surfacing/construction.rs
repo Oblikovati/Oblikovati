@@ -150,6 +150,27 @@ impl ConstructionPlaneAid {
             vec3::dot(delta, self.frame.normal()),
         ]
     }
+
+    /// Promote this construction plane aid into a persisted, sketch-selectable `WorkPlaneDefinition`.
+    /// Example: `let def = plane.to_work_plane_definition();`.
+    pub fn to_work_plane_definition(&self) -> crate::feature::work_plane::WorkPlaneDefinition {
+        crate::feature::work_plane::WorkPlaneDefinition::Fixed(self.frame)
+    }
+
+    /// Construct a construction plane aid from an existing `SketchPlane` (e.g. a persisted Work Plane or UCS).
+    /// Example: `ConstructionPlaneAid::from_sketch_plane("cplane#1", SketchPlane::xy(), ConstructionPlaneMode::Geom)`.
+    pub fn from_sketch_plane(
+        name: impl Into<String>,
+        frame: SketchPlane,
+        mode: ConstructionPlaneMode,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            frame,
+            mode,
+            show_name: true,
+        }
+    }
 }
 
 /// Named construction vector with origin, unit direction, and positive length.

@@ -64,6 +64,9 @@ pub(super) fn feature_kind_name(
         oblikovati_model::feature::part::PartFeatureDefinition::NonParametricBase(_) => {
             "Base Feature"
         }
+        oblikovati_model::feature::part::PartFeatureDefinition::Surfacing(def) => {
+            def.operation().browser_kind_name()
+        }
         oblikovati_model::feature::part::PartFeatureDefinition::RectangularPattern(_) => {
             "Rectangular Pattern"
         }

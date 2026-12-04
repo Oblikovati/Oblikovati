@@ -443,6 +443,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         BendPart(_) => "bend-part",
         Freeform(_) => "freeform",
         NonParametricBase(_) => "non-parametric-base",
+        Surfacing(_) => "surfacing",
         RepairBodies(_) => "repair-bodies",
         Simplify(_) => "simplify",
         Shell(_) => "shell",

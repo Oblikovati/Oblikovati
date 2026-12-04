@@ -16,6 +16,8 @@ mod imate_create;
 mod non_parametric_base_create;
 #[path = "simplify_create.rs"]
 mod simplify_create;
+#[path = "surfacing_create.rs"]
+mod surfacing_create;
 use super::*;
 use crate::feature::{FeatureId, hole::HoleDefinition, part::PartFeatureDefinition};
 

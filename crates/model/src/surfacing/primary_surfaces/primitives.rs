@@ -136,3 +136,106 @@ pub fn primitive_sphere(
     .map_err(PrimarySurfaceError::InvalidInput)?;
     revolve_nurbs_surface(&meridian, center, [0.0, 0.0, 1.0], TAU)
 }
+
+/// Construct an exact rational NURBS conical or frustum surface (`degree 2 x 1`, `9 x 2` poles)
+/// centered at `origin` along `axis` with `bottom_radius >= 0`, `top_radius >= 0` (not both 0),
+/// and `height > 0`.
+///
+/// Analytic lateral area is `pi * (bottom_radius + top_radius) * hypot(height, bottom_radius - top_radius)`.
+pub fn primitive_cone(
+    origin: [f64; 3],
+    axis: [f64; 3],
+    bottom_radius: f64,
+    top_radius: f64,
+    height: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    if origin.iter().any(|c| !c.is_finite()) {
+        return Err(PrimarySurfaceError::InvalidInput(
+            "cone origin must be finite".into(),
+        ));
+    }
+    if !bottom_radius.is_finite()
+        || bottom_radius < 0.0
+        || !top_radius.is_finite()
+        || top_radius < 0.0
+        || (bottom_radius == 0.0 && top_radius == 0.0)
+    {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cone bottom_radius ({bottom_radius}) and top_radius ({top_radius}) must be finite, non-negative, and not both zero"
+        )));
+    }
+    if !height.is_finite() || height <= 0.0 {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cone height ({height}) must be positive and finite"
+        )));
+    }
+    let axis_hat = vec_normalize(axis)
+        .ok_or_else(|| PrimarySurfaceError::InvalidInput("cone axis must be non-zero".into()))?;
+    let radial_hat = orthogonal_unit(axis_hat);
+    let p_bottom = vec_add(origin, vec_scale(radial_hat, bottom_radius));
+    let p_top = vec_add(
+        vec_add(origin, vec_scale(axis_hat, height)),
+        vec_scale(radial_hat, top_radius),
+    );
+    let generatrix = NurbsCurve3D::line(p_bottom, p_top);
+    revolve_nurbs_surface(&generatrix, origin, axis_hat, TAU)
+}
+
+/// Construct an exact rational NURBS toroidal surface (`degree 2 x 2`, `9 x 9` poles)
+/// centered at `center` around `axis` with `major_radius > minor_radius > 0`.
+///
+/// Analytic surface area is `4 * pi^2 * major_radius * minor_radius`.
+pub fn primitive_torus(
+    center: [f64; 3],
+    axis: [f64; 3],
+    major_radius: f64,
+    minor_radius: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    if center.iter().any(|c| !c.is_finite()) {
+        return Err(PrimarySurfaceError::InvalidInput(
+            "torus center must be finite".into(),
+        ));
+    }
+    if !major_radius.is_finite()
+        || major_radius <= 0.0
+        || !minor_radius.is_finite()
+        || minor_radius <= 0.0
+        || minor_radius >= major_radius
+    {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "torus major_radius ({major_radius}) and minor_radius ({minor_radius}) must be finite with major_radius > minor_radius > 0"
+        )));
+    }
+    let axis_hat = vec_normalize(axis)
+        .ok_or_else(|| PrimarySurfaceError::InvalidInput("torus axis must be non-zero".into()))?;
+    let radial_hat = orthogonal_unit(axis_hat);
+    let tube_center = vec_add(center, vec_scale(radial_hat, major_radius));
+    let r = minor_radius;
+    let pt = |dr: f64, da: f64| {
+        vec_add(
+            tube_center,
+            vec_add(vec_scale(radial_hat, dr), vec_scale(axis_hat, da)),
+        )
+    };
+    let w = FRAC_1_SQRT_2;
+    let generatrix = NurbsCurve3D::from_explicit(
+        2,
+        vec![
+            pt(r, 0.0),
+            pt(r, r),
+            pt(0.0, r),
+            pt(-r, r),
+            pt(-r, 0.0),
+            pt(-r, -r),
+            pt(0.0, -r),
+            pt(r, -r),
+            pt(r, 0.0),
+        ],
+        Some(vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0]),
+        vec![
+            0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
+        ],
+    )
+    .map_err(PrimarySurfaceError::InvalidInput)?;
+    revolve_nurbs_surface(&generatrix, center, axis_hat, TAU)
+}
