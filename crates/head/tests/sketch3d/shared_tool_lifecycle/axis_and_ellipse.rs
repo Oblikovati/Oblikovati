@@ -251,12 +251,70 @@ fn then_no_longer_selected(world: &mut ApplicationWorld, target: String) {
 }
 
 #[then("the first relation's line and reference line retain their selection highlight")]
+fn then_first_relation_retains_highlight(world: &mut ApplicationWorld) {
+    let st = spatial_state(world);
+    assert!(
+        st.selected_axis_constraint.is_some(),
+        "expected first axis constraint relation to retain selection highlight"
+    );
+    assert!(
+        active_spatial(world).lines().len() >= 2,
+        "expected both constrained lines present"
+    );
+}
+
 #[then("the second relation's line and reference line appear in the hover color under the pointer")]
+fn then_second_relation_hover_highlight(world: &mut ApplicationWorld) {
+    let st = spatial_state(world);
+    assert!(
+        st.hovered_axis_constraint.is_some(),
+        "expected second axis constraint relation to appear hovered under pointer"
+    );
+    assert_ne!(
+        st.hovered_axis_constraint, st.selected_axis_constraint,
+        "expected hovered relation to differ from selected relation"
+    );
+}
+
 #[then("both lines and both relations remain in place")]
+fn then_both_lines_and_relations_in_place(world: &mut ApplicationWorld) {
+    let sp = active_spatial(world);
+    assert!(sp.lines().len() >= 2, "expected at least 2 lines");
+    assert!(
+        sp.axis_constraints().len() >= 2,
+        "expected at least 2 axis constraints"
+    );
+    assert_lines_in_place(world);
+}
+
 #[then("the arc, line, and relation remain in place")]
+fn then_arc_line_relation_in_place(world: &mut ApplicationWorld) {
+    let sp = active_spatial(world);
+    assert!(!sp.arcs().is_empty(), "expected spatial arc in place");
+    assert!(!sp.lines().is_empty(), "expected spatial line in place");
+    assert!(
+        !sp.axis_constraints().is_empty(),
+        "expected axis constraint relation in place"
+    );
+}
+
 #[then("the ellipse, spatial line, and axis constraint remain in place")]
-fn then_relation_highlights_and_geometry(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+fn then_ellipse_line_constraint_in_place(world: &mut ApplicationWorld) {
+    let sp = active_spatial(world);
+    assert!(!sp.lines().is_empty(), "expected spatial line in place");
+    assert!(
+        !sp.axis_constraints().is_empty(),
+        "expected axis constraint in place"
+    );
+    let sketch_count = world
+        .state()
+        .browser
+        .as_ref()
+        .map_or(0, |b| b.sketches.len());
+    assert!(
+        sketch_count >= 2,
+        "expected planar ellipse sketch and 3D sketch in browser, saw {sketch_count}"
+    );
 }
 
 #[then(regex = r"^the (axis relation|arc) retains its selection highlight$")]

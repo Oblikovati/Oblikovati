@@ -253,10 +253,57 @@ fn then_crossing_cand_blue(world: &mut ApplicationWorld, which: String) {
 }
 
 #[then(regex = r"^the (rectangle edge|separate line|spatial|planar)(?: curve)? is purple and unselected$")]
+fn then_crossing_other_unselected(world: &mut ApplicationWorld, which: String) {
+    let st = spatial_state(world);
+    match which.as_str() {
+        "spatial" => assert!(
+            st.selected_line.is_none(),
+            "expected spatial curve unselected"
+        ),
+        "planar" => assert!(
+            st.planar_selection.is_none(),
+            "expected planar curve unselected"
+        ),
+        _ => assert!(
+            st.selected_line.is_none(),
+            "expected non-chosen curve unselected"
+        ),
+    }
+}
+
 #[then("the planar geometry remains in place and the 3D sketch remains active")]
+fn then_planar_geom_and_3d_active(world: &mut ApplicationWorld) {
+    assert!(
+        world.state().active_spatial_sketch.is_some(),
+        "expected 3D sketch to remain active"
+    );
+    let sketch_count = world
+        .state()
+        .browser
+        .as_ref()
+        .map_or(0, |b| b.sketches.len());
+    assert!(
+        sketch_count >= 2,
+        "expected planar sketch and 3D sketch present, saw {sketch_count}"
+    );
+}
+
 #[then("both curves remain in place and the 3D sketch remains active")]
-fn then_crossing_other_unselected(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+fn then_both_curves_in_place_3d_active(world: &mut ApplicationWorld) {
+    let sp = active_spatial(world);
+    assert!(
+        !sp.lines().is_empty() || !sp.arcs().is_empty(),
+        "expected 3D sketch curve to remain in place"
+    );
+    let sketch_count = world
+        .state()
+        .browser
+        .as_ref()
+        .map_or(0, |b| b.sketches.len());
+    assert!(
+        sketch_count >= 2,
+        "expected planar sketch and 3D sketch present, saw {sketch_count}"
+    );
 }
 
 #[given("a writable copy of \"fixtures/cad/cross-sketch/planar-spatial-curve-crossing.opd\" is open")]
