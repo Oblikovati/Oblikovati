@@ -50,6 +50,7 @@ pub(in crate::owner) struct DesktopSurfacingStudioState {
     pub show_pivot_marker: bool,
     pub local_axes_active: bool,
     pub active_cplane_feature_id: Option<oblikovati_model::feature::FeatureId>,
+    pub workspace: super::workspace::StudioWorkspaceHost,
 }
 
 impl Default for DesktopSurfacingStudioState {
@@ -68,6 +69,7 @@ impl Default for DesktopSurfacingStudioState {
             show_pivot_marker: false,
             local_axes_active: false,
             active_cplane_feature_id: None,
+            workspace: super::workspace::StudioWorkspaceHost::default(),
         }
     }
 }

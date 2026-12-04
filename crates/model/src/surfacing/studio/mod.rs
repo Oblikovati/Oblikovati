@@ -3,17 +3,40 @@
 //! animation, material presets, and environment lighting rigs (Milestone M49 P4, #4260).
 
 pub mod camera;
+pub mod layer_ops;
 pub mod layers;
+pub mod scene_export;
+pub mod scene_ops;
+pub mod scene_types;
+pub mod stage_workspace;
 pub mod visualization;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workspace_tests;
 
 pub use camera::{
     BookmarkManager, CameraBookmark, TurntableAnimationSpec, interpolate_named_views,
 };
+pub use layer_ops::{LayerAssignUndoRecord, LayerFolder, LayerWorkspaceState};
 pub use layers::{
     DEFAULT_LAYER_ID, DEFAULT_LAYER_NAME, DisplayLayer, DisplayLayerManager, LayerPickState,
+};
+pub use scene_export::{
+    RapidPrototypeExportResult, SlcExportResult, StudioExportDialogOptions, SvgExportResult,
+    export_curve_to_svg_beziers, export_mesh_rapid_prototype, export_mesh_slc,
+    export_subd_cage_usda, import_subd_cage_usda, mirror_patch_across_plane, patch_unit_normal,
+    sample_point_cloud, translate_curve, translate_patch,
+};
+pub use scene_types::{
+    StudioAnimChannel, StudioCanvasPlane, StudioCheckpoint, StudioClipboardItem, StudioCurveRecord,
+    StudioGroupNode, StudioProjectiveTexture, StudioSceneState, StudioShaderAsset,
+    StudioSurfaceRecord,
+};
+pub use stage_workspace::{
+    PdmVaultSession, SavedStudioSceneBlob, StagePromptKind, StageSetManifest, StageTab,
+    StageWorkspaceState, StudioBridgeSession,
 };
 pub use visualization::{
     EnvironmentLightRig, MaterialProperties, StudioMaterialPreset, StudioShellState,
