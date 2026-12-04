@@ -5,10 +5,15 @@
 pub mod animation;
 pub mod camera;
 pub mod display;
+pub mod layer_ops;
 pub mod layers;
 pub mod preferences;
+pub mod scene_export;
 pub mod scene_lighting;
+pub mod scene_ops;
 pub mod scene_pick;
+pub mod scene_types;
+pub mod stage_workspace;
 pub mod utilities;
 pub mod viewport_nav;
 pub mod visualization;
@@ -17,6 +22,8 @@ pub mod workspace_windows;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workspace_tests;
 
 pub use animation::{ALL_TRANSFORM_CHANNELS, StudioAnimationState};
 pub use camera::{
@@ -25,10 +32,17 @@ pub use camera::{
 pub use display::{
     StudioDisplayState, StudioObjectKind, StudioSceneObject, StudioViewportWindow,
 };
+pub use layer_ops::{LayerAssignUndoRecord, LayerFolder, LayerWorkspaceState};
 pub use layers::{
     DEFAULT_LAYER_ID, DEFAULT_LAYER_NAME, DisplayLayer, DisplayLayerManager, LayerPickState,
 };
 pub use preferences::{StudioPreferenceSet, StudioPreferencesState};
+pub use scene_export::{
+    RapidPrototypeExportResult, SlcExportResult, StudioExportDialogOptions, SvgExportResult,
+    export_curve_to_svg_beziers, export_mesh_rapid_prototype, export_mesh_slc,
+    export_subd_cage_usda, import_subd_cage_usda, mirror_patch_across_plane, patch_unit_normal,
+    sample_point_cloud, translate_curve, translate_patch,
+};
 pub use scene_lighting::{
     StudioLightKind, StudioSceneLight, StudioSceneShader, StudioShadingModel,
     StudioVisualizationState,
@@ -36,6 +50,15 @@ pub use scene_lighting::{
 pub use scene_pick::{
     SurfacingObjectKind, SurfacingPickEngine, SurfacingSceneObject, grow_cv_selection,
     pick_curve_chain, shrink_cv_selection,
+};
+pub use scene_types::{
+    StudioAnimChannel, StudioCanvasPlane, StudioCheckpoint, StudioClipboardItem, StudioCurveRecord,
+    StudioGroupNode, StudioProjectiveTexture, StudioSceneState, StudioShaderAsset,
+    StudioSurfaceRecord,
+};
+pub use stage_workspace::{
+    PdmVaultSession, SavedStudioSceneBlob, StagePromptKind, StageSetManifest, StageTab,
+    StageWorkspaceState, StudioBridgeSession,
 };
 pub use utilities::{
     StudioAddonEntry, StudioGpuAdapterInfo, StudioLogSeverity, StudioPluginEntry,

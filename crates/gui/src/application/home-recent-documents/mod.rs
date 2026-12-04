@@ -38,6 +38,7 @@ pub struct GuiRecentDocument {
 pub enum GuiRecentAction {
     Remove(String),
     SetPinned { path: String, pinned: bool },
+    ClearUnpinned,
 }
 const SIDE_PANEL_WIDTH: f32 = 240.;
 const RECENT_SCROLL_END_PADDING: f32 = 12.;

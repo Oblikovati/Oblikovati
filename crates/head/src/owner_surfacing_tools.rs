@@ -52,6 +52,7 @@ pub(in crate::owner) struct DesktopSurfacingStudioState {
     pub local_axes_active: bool,
     pub active_cplane_feature_id: Option<oblikovati_model::feature::FeatureId>,
     pub nav_eval: super::nav_eval::DesktopSurfacingNavEvalState,
+    pub workspace: super::workspace::StudioWorkspaceHost,
 }
 
 impl Default for DesktopSurfacingStudioState {
@@ -72,6 +73,7 @@ impl Default for DesktopSurfacingStudioState {
             local_axes_active: false,
             active_cplane_feature_id: None,
             nav_eval: super::nav_eval::DesktopSurfacingNavEvalState::default(),
+            workspace: super::workspace::StudioWorkspaceHost::default(),
         }
     }
 }

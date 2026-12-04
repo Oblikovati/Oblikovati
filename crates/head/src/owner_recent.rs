@@ -28,7 +28,11 @@ impl_desktop_owner! {
             self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
         }
     }
-    /// Change the stored list from Home; example: remove a row, or pin one.
+    /// Record a document path in the recent-files list and publish the updated rows.
+    pub fn note_recent_document(&mut self, path: &str) {
+        self.note_recent_file(path);
+    }
+    /// Change the stored list from Home; example: remove a row, pin one, or clear unpinned.
     pub fn recent_from_gui(&mut self, action: &GuiRecentAction) -> Result<bool, String> {
         match action {
             GuiRecentAction::Remove(path) => {
@@ -40,6 +44,9 @@ impl_desktop_owner! {
                         known.pinned = *pinned;
                     }
                 }
+            }
+            GuiRecentAction::ClearUnpinned => {
+                self.recent_documents.retain(|known| known.pinned);
             }
         }
         self.publish_recent_list();

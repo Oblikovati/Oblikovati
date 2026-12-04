@@ -30,7 +30,7 @@ fn given_class_a_workspace(world: &mut MenuWs1World) {
         state.advanced_surfacing.workspace_enabled,
         "class-A surfacing workspace must be active"
     );
-    assert!(world.shell.to_json().is_ok());
+    assert!(world.owner.studio_shell().to_json().is_ok());
 }
 
 #[given("construction history is enabled")]

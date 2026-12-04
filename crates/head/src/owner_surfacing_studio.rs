@@ -7,6 +7,8 @@ mod nav_eval;
 mod ops;
 #[path = "owner_surfacing_tools.rs"]
 mod tools;
+#[path = "owner_surfacing_workspace.rs"]
+mod workspace;
 
 use oblikovati_gui::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
