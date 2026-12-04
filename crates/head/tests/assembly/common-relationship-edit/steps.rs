@@ -239,11 +239,13 @@ fn then_original_edge_highlighted_and_previous_pose(world: &mut ApplicationWorld
         ac.highlighted_refs.contains(&expected_edge),
         "expected original local X-directed edge to be highlighted"
     );
-    if let Some(preview) = ac.preview_transforms.get(&movable) {
-        let committed = committed_occurrence_transform(world, &movable);
-        assert!(
-            !transforms_differ(&committed, preview),
-            "expected reopened constraint preview to match committed previous pose"
-        );
-    }
+    let preview = ac
+        .preview_transforms
+        .get(&movable)
+        .unwrap_or_else(|| panic!("expected preview transform for {movable} when reopened"));
+    let committed = committed_occurrence_transform(world, &movable);
+    assert!(
+        !transforms_differ(&committed, preview),
+        "expected reopened constraint preview to match committed previous pose"
+    );
 }

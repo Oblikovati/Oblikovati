@@ -116,6 +116,14 @@ fn then_virtual_menu_offers_items(world: &mut ApplicationWorld) {
 fn then_open_and_substitute_disabled(world: &mut ApplicationWorld) {
     world.expect_text("Open");
     world.expect_text("Substitute");
+    assert!(
+        !world.run_is_enabled("Open"),
+        "expected Open menu item to be disabled"
+    );
+    assert!(
+        !world.run_is_enabled("Substitute"),
+        "expected Substitute menu item to be disabled"
+    );
 }
 
 #[then("the template and file location controls are available")]

@@ -37,13 +37,13 @@ impl AssemblyDriveDialog {
         let title = format!("Drive ({})###{DIALOG_TITLE}", snap.relationship_name);
         let pos = [area.left + 60.0, area.top + 60.0];
         let size = if snap.expanded {
-            [400.0, 470.0]
+            [400.0, 520.0]
         } else {
             [380.0, 300.0]
         };
         Self::dockable_window(ui, &title, &mut keep_open)
             .position(pos, Condition::FirstUseEver)
-            .size(size, Condition::FirstUseEver)
+            .size(size, Condition::Always)
             .build(|| draw_drive_body(ui, snap, actions));
         if !keep_open {
             push(actions, GuiAssemblyConstraintAction::DriveCancel);
