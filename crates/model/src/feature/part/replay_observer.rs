@@ -42,7 +42,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                         cancelled,
                     )?;
                 }
-                let outcome = self.evaluate_entry(snapshot, backend, id);
+                let outcome = self.evaluate_entry_timed(snapshot, backend, id);
                 controller
                     .record_result(id, outcome)
                     .map_err(PartFeatureProgramError::Reads)?;

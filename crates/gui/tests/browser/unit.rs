@@ -89,6 +89,7 @@ fn browser_validation_refuses_ambiguous_or_dropped_identity_and_unsafe_text() {
         suppressed: false,
         extended: None,
         kind: "Extrusion",
+        perf_summary: None,
     });
     browser.validate().unwrap();
     browser.sketches[0].inspection = Err("bad\0cause".into());

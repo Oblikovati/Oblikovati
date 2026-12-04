@@ -337,6 +337,8 @@ pub struct GuiBrowserFeature {
     pub extended: Option<String>,
     /// What the Find dialog calls this kind of feature; example: `Extrusion`.
     pub kind: &'static str,
+    /// Optional runtime performance summary line shown in the feature tree tooltip.
+    pub perf_summary: Option<String>,
 }
 impl GuiModelBrowser {
     pub(crate) fn has_solid(&self, feature: FeatureId) -> bool {

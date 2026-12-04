@@ -475,25 +475,16 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<Option<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_sculpt(feature, target, surfaces, input)
     }
-    fn evaluate_shell(
-        &mut self,
-        f: FeatureId,
-        b: &NamedSolid,
-        openings: &[Vec<u8>],
-        i: oblikovati_model::feature::shell::ResolvedShell,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    fn evaluate_shell(&mut self, f: FeatureId, b: &NamedSolid, openings: &[Vec<u8>], i: oblikovati_model::feature::shell::ResolvedShell) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_shell(f, b, openings, i)
     }
     fn body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
         self.named_body_bounding_diagonal(body)
     }
-    fn evaluate_simplify_envelope(
-        &mut self,
-        f: FeatureId,
-        b: &[&NamedSolid],
-        o: u32,
-        t: oblikovati_model::feature::simplify::SimplifyEnvelopeType,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    fn body_face_count(&self, body: &NamedSolid) -> usize {
+        body.face_reference_keys(self.history, self.document).map_or(0, |keys| keys.len())
+    }
+    fn evaluate_simplify_envelope(&mut self, f: FeatureId, b: &[&NamedSolid], o: u32, t: oblikovati_model::feature::simplify::SimplifyEnvelopeType) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_simplify_envelope(f, b, o, t)
     }
 }

@@ -39,11 +39,13 @@ mod error;
 pub use delete::DeleteBodyDefinition;
 mod evaluate;
 mod evaluator;
+mod perf;
 pub use evaluate::{
     PartBlendKind, PartFeatureEvaluation, PartFeatureFailure, RecomputedPart,
     unavailable_planar_face,
 };
 pub use evaluator::PartFeatureEvaluator;
+pub use perf::{FeaturePerfRecord, definition_input_cv_count, surfacing_input_cv_count};
 mod extrusion_pattern;
 mod prefix_replay;
 mod prefix_replay_backend;

@@ -13,6 +13,7 @@ fn browser(features: &[&str]) -> GuiModelBrowser {
                 suppressed: false,
                 extended: None,
                 kind: "Work Feature",
+                perf_summary: None,
             })
             .collect(),
         ..Default::default()

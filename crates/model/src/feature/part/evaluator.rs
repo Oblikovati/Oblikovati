@@ -467,33 +467,21 @@ pub trait PartFeatureEvaluator {
     }
     /// Construct all solid outputs in authored order, including the primary result.
     /// Example: `backend.evaluate_prism_outputs(feature, input)?`.
-    fn evaluate_prism_outputs(
-        &mut self,
-        _feature: FeatureId,
-        _input: ResolvedSketchPrism<'_>,
-    ) -> Result<Vec<Self::Body>, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "extrude: expected an available multiple-output evaluator".into(),
-        ))
+    fn evaluate_prism_outputs(&mut self, _: FeatureId, _: ResolvedSketchPrism<'_>) -> Result<Vec<Self::Body>, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported("extrude: expected an available multiple-output evaluator".into()))
     }
     /// Verify that a named face exists on `body` (planar or curved).
     fn verify_face_reference(&self, _: &Self::Body, _: &[u8]) -> Result<(), String> {
         Err("face reference verification: expected a named face evaluator".into())
     }
     /// Extrude a sketch profile up to or between non-planar/non-parallel surface(s) (#4224).
-    fn evaluate_prism_to_surface(
-        &mut self,
-        _: FeatureId,
-        _: Option<(&Self::Body, PrismBoolean)>,
-        _: ResolvedSketchPrism<'_>,
-        _: SurfaceExtrudeBounds<'_, Self::Body>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+    fn evaluate_prism_to_surface(&mut self, _: FeatureId, _: Option<(&Self::Body, PrismBoolean)>, _: ResolvedSketchPrism<'_>, _: SurfaceExtrudeBounds<'_, Self::Body>) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
         Err(PartFeatureFailure::Unsupported("extrude to surface".into()))
     }
+    /// Count B-rep faces on an evaluated body for runtime perf telemetry (default `0`).
+    fn body_face_count(&self, _body: &Self::Body) -> usize { 0 }
+    /// Count tessellated triangles/facets on an evaluated body if already tessellated (default `0`).
+    fn body_facet_count(&self, _body: &Self::Body) -> usize { 0 }
     /// Construct an isolated result from checked inputs; example: `backend.evaluate_prism(feature.id(), input)?`.
-    fn evaluate_prism(
-        &mut self,
-        feature: FeatureId,
-        input: ResolvedSketchPrism<'_>,
-    ) -> Result<Self::Body, Self::Failure>;
+    fn evaluate_prism(&mut self, feature: FeatureId, input: ResolvedSketchPrism<'_>) -> Result<Self::Body, Self::Failure>;
 }

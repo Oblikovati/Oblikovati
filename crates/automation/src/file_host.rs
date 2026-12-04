@@ -271,13 +271,13 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             } = &mut *context;
             return crate::end_of_part::apply(files, part_topology, request);
         }
-        if method == METHOD_FEATURES_GET {
-            let FileContext {
-                files,
-                part_topology,
-                ..
-            } = &mut *context;
-            return crate::feature_lifecycle::query(files, part_topology, request);
+        if method == METHOD_FEATURES_GET || method == crate::METHOD_FEATURES_PERF {
+            let FileContext { files, part_topology, .. } = &mut *context;
+            return if method == METHOD_FEATURES_GET {
+                crate::feature_lifecycle::query(files, part_topology, request)
+            } else {
+                crate::feature_perf::query(files, part_topology, request)
+            };
         }
         if method == METHOD_FEATURES_DELETE {
             let FileContext {

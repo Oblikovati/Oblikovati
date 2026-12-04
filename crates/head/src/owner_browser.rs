@@ -113,6 +113,7 @@ impl_desktop_owner! {
             browser.selected_features = session.selected_browser_features();
             browser.selected_body = session.selected_browser_body().map(|(_, feature)| feature);
             browser.root_selected = session.browser_root_selected();
+            seeds::populate_feature_perf(&mut browser, session);
         }
         browser.path = self
             .files
@@ -191,11 +192,10 @@ fn populate_browser(
         .map(|feature| GuiBrowserFeature {
             id: feature.id(),
             name: feature.name().into(),
-            suppressed: snapshot
-                .feature_suppressed(feature.id())
-                .unwrap_or(feature.suppressed()),
+            suppressed: snapshot.feature_suppressed(feature.id()).unwrap_or(feature.suppressed()),
             extended: extended_feature_name(snapshot, feature),
             kind: feature_kind_name(feature.definition()),
+            perf_summary: None,
         })
         .collect();
     browser.hidden_datums = snapshot

@@ -55,6 +55,12 @@ where
 {
     type Body = PrefixBody<'a, Backend::Body>;
     type Failure = Backend::Failure;
+    fn body_face_count(&self, body: &Self::Body) -> usize {
+        self.0.body_face_count(body.get())
+    }
+    fn body_facet_count(&self, body: &Self::Body) -> usize {
+        self.0.body_facet_count(body.get())
+    }
     fn verify_body_reference(&self, body: &Self::Body, key: &[u8]) -> Result<(), String> {
         self.0.verify_body_reference(body.get(), key)
     }

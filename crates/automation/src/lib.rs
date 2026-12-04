@@ -45,6 +45,8 @@ mod emboss;
 mod extend_surface;
 mod extract_ifeature;
 mod extrusion;
+mod feature_perf;
+pub use feature_perf::METHOD_FEATURES_PERF;
 mod feature_reexports;
 mod feature_suppression;
 mod file_host;

@@ -135,3 +135,106 @@ assert(r8.status == "ok")
         ]
     );
 }
+
+struct PerfFeatureHost;
+
+impl Caller for PerfFeatureHost {
+    fn call(&self, method: &str, _arguments: &[u8]) -> Result<Vec<u8>, Error> {
+        match method {
+            "features.add" => Ok(br#"{
+                "id": 1,
+                "name": "Skin1",
+                "kind": "skin",
+                "perf": {
+                    "wallMs": 3.4,
+                    "inputCvCount": 104,
+                    "outputFaceCount": 1,
+                    "facetCount": 0
+                }
+            }"#
+            .to_vec()),
+            "features.edit" => Ok(br#"{
+                "feature": {
+                    "id": 1,
+                    "name": "Skin1",
+                    "kind": "skin",
+                    "perf": {
+                        "wallMs": 2.1,
+                        "inputCvCount": 104,
+                        "outputFaceCount": 1,
+                        "facetCount": 48
+                    }
+                },
+                "perf": {
+                    "wallMs": 2.1,
+                    "inputCvCount": 104,
+                    "outputFaceCount": 1,
+                    "facetCount": 48
+                }
+            }"#
+            .to_vec()),
+            "features.perf" => Ok(br#"{
+                "id": 1,
+                "name": "Skin1",
+                "kind": "skin",
+                "perf": {
+                    "wallMs": 2.1,
+                    "inputCvCount": 104,
+                    "outputFaceCount": 1,
+                    "facetCount": 48
+                }
+            }"#
+            .to_vec()),
+            other => Err(Error(format!("unexpected method {other}"))),
+        }
+    }
+}
+
+#[test]
+fn lua_script_reads_feature_perf_telemetry_fields() {
+    let engine = IsolatedLuaEngine::new(
+        Path::new(env!("CARGO_BIN_EXE_oblikovati-script-worker")),
+        Vec::new(),
+    );
+    let source = r#"
+local feat = oblikovati.features.add({
+    kind = "skin",
+    args = { sections = {} },
+})
+assert(feat.perf ~= nil, "expected perf on features.add")
+assert(feat.perf.wallMs == 3.4)
+assert(feat.perf.inputCvCount == 104)
+assert(feat.perf.outputFaceCount == 1)
+assert(feat.perf.facetCount == 0)
+
+local edited = oblikovati.features.edit({ id = feat.id })
+assert(edited.perf ~= nil, "expected top-level perf on features.edit")
+assert(edited.perf.wallMs == 2.1)
+assert(edited.perf.inputCvCount == 104)
+assert(edited.perf.outputFaceCount == 1)
+assert(edited.perf.facetCount == 48)
+assert(edited.feature.perf.wallMs == 2.1)
+
+local queried = oblikovati.features.perf({ name = "Skin1" })
+assert(queried.perf.wallMs == 2.1)
+assert(queried.perf.inputCvCount == 104)
+assert(queried.perf.outputFaceCount == 1)
+assert(queried.perf.facetCount == 48)
+"#;
+    let mut output = Vec::new();
+    let mut execution = engine
+        .start(ScriptProgram {
+            source: source.into(),
+            limits: ScriptLimits::default(),
+            methods: vec![
+                "features.add".into(),
+                "features.edit".into(),
+                "features.perf".into(),
+            ],
+            parse_only: false,
+        })
+        .expect("start perf lua script");
+    execution
+        .wait(&PerfFeatureHost, &mut output)
+        .expect("run perf lua script");
+}

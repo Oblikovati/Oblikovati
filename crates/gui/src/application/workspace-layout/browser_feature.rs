@@ -93,15 +93,8 @@ pub(crate) fn feature_row<'ui>(
     view.note_feature_hover(row_hovered, feature);
     let row_left = ui.item_rect_min()[0];
     let indicator_hovered = states::model_state_indicator(ui, browser, feature);
-    choose_on_press(
-        ui,
-        state,
-        (browser, feature),
-        view,
-        actions,
-        row_hovered && !indicator_hovered,
-        row_left,
-    );
+    crate::browser::browser_import::feature_perf_tooltip(ui, feature, row_hovered && !indicator_hovered);
+    choose_on_press(ui, state, (browser, feature), view, actions, row_hovered && !indicator_hovered, row_left);
     feature_menu(ui, state, browser, feature, view, actions);
     token
 }

@@ -27,6 +27,7 @@ fn extrude(suppressed: bool) -> GuiBrowserFeature {
         suppressed,
         extended: Some("New Solid, 20 mm".into()),
         kind: "Extrusion",
+        perf_summary: None,
     }
 }
 #[test]
@@ -40,4 +41,21 @@ fn a_row_says_its_operation_and_depth_only_when_extended_names_are_on() {
         feature_label(&extrude(true), false),
         "Extrude1 (suppressed)"
     );
+}
+#[test]
+fn browser_feature_exposes_perf_tooltip_only_when_present_and_valid() {
+    let mut feat = extrude(false);
+    assert_eq!(feat.tooltip_text(), None);
+
+    feat.perf_summary = Some("Recompute: 3.4 ms | CVs: 104 | Faces: 1".into());
+    assert_eq!(
+        feat.tooltip_text(),
+        Some("Recompute: 3.4 ms | CVs: 104 | Faces: 1")
+    );
+
+    feat.perf_summary = Some(String::new());
+    assert_eq!(feat.tooltip_text(), None);
+
+    feat.perf_summary = Some("bad\0text".into());
+    assert_eq!(feat.tooltip_text(), None);
 }

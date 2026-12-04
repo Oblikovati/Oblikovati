@@ -52,6 +52,30 @@ impl<O: TransactionObserver> DocumentSession<O> {
             .find(|owner| owner.policy == policy)
             .map(|owner| &owner.part)
     }
+    /// Inspect runtime performance telemetry for one feature from the most recently published current evaluation.
+    pub fn current_feature_perf(
+        &self,
+        feature: oblikovati_model::feature::FeatureId,
+    ) -> Option<oblikovati_model::feature::part::FeaturePerfRecord> {
+        self.part_replay
+            .iter()
+            .rev()
+            .find_map(|owner| owner.part.current(self).ok()?.perf(feature).copied())
+    }
+    /// Inspect all per-feature runtime performance records from the most recently published current evaluation.
+    pub fn current_feature_perf_records(
+        &self,
+    ) -> Option<
+        &std::collections::BTreeMap<
+            oblikovati_model::feature::FeatureId,
+            oblikovati_model::feature::part::FeaturePerfRecord,
+        >,
+    > {
+        self.part_replay
+            .iter()
+            .rev()
+            .find_map(|owner| Some(owner.part.current(self).ok()?.perf_records()))
+    }
     /// Borrow checkpoints only under their recorded policy.
     /// Example: `session.owned_checkpoint_slot(policy)` before an edit.
     pub fn owned_checkpoint_slot(
