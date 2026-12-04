@@ -67,7 +67,7 @@ impl GuiSurfacePrimitiveKind {
 }
 
 /// Floating option-window title for an active Class-A surfacing tool (N8).
-pub(crate) fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
+pub fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
     match kind {
         GuiSurfacingToolKind::Skin => "Skin Control",
         GuiSurfacingToolKind::Rail => "Rail Surface Options",
@@ -108,7 +108,7 @@ pub(crate) fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
 }
 
 /// Interactive Alias-style command prompt for an active Class-A surfacing tool (N8).
-pub(crate) fn command_prompt(kind: GuiSurfacingToolKind) -> &'static str {
+pub fn command_prompt(kind: GuiSurfacingToolKind) -> &'static str {
     match kind {
         GuiSurfacingToolKind::Skin => "Select curve or curve set.",
         GuiSurfacingToolKind::Rail => "Select generation curve, then rail curve(s).",
