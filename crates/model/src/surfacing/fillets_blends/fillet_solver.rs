@@ -94,9 +94,9 @@ pub(crate) fn select_spine_direction(
         }
     }
 
-    best_dir.map(|(dir, x, _)| (dir, x)).ok_or_else(|| {
-        "No fillet: sets do not meet within radius (try flipping surface normals)".into()
-    })
+    best_dir
+        .map(|(dir, x, _)| (dir, x))
+        .ok_or_else(|| "No fillet: sets do not meet within radius".into())
 }
 
 /// Trace rolling-ball stations along `surface_a`, falling back to tracing along `surface_b`

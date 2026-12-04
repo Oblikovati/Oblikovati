@@ -101,8 +101,7 @@ impl SurfaceFilletSpec {
                 }
             }
         }
-        Err(first_err.unwrap_or_else(|| {
-            "No fillet: sets do not meet within radius (try flipping surface normals)".into()
-        }))
+        Err(first_err
+            .unwrap_or_else(|| "No fillet: sets do not meet within radius".into()))
     }
 }
