@@ -17,10 +17,11 @@ use oblikovati_model::{
     document_sketch::SketchPlacement,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingMeshKind, SurfacingOperation},
     },
     history::DocumentSketchCreation,
     sketch::{SketchPlane, SketchPointInput, SketchPrimitiveCreation},
+    surfacing::mesh::TriangleMesh,
 };
 use oblikovati_session::files::FileWorkspace;
 
@@ -87,6 +88,29 @@ fn new_seeded_part_owner() -> ParityOwner {
             .create_sketch_primitive(sketch, &line)
             .unwrap();
     }
+    // 1 closed interior circle sketch on XY plane inside FloorPlane [0..6]x[0..6] for Trim / ProjectCos.
+    let trim_sketch = workspace
+        .commands(doc_id)
+        .unwrap()
+        .create_sketch(&DocumentSketchCreation {
+            name: "SketchTrim".into(),
+            placement: SketchPlacement::Fixed(SketchPlane::xy()),
+            orientation: None,
+            project_origin: false,
+        })
+        .unwrap();
+    workspace
+        .commands(doc_id)
+        .unwrap()
+        .create_sketch_primitive(
+            trim_sketch,
+            &SketchPrimitiveCreation::Circle {
+                center: SketchPointInput::New([3.0, 3.0]),
+                radius: 0.8,
+                construction: false,
+            },
+        )
+        .unwrap();
 
     // 2 perpendicular cubic NURBS planes (FloorPlane on XY, WallPlane on YZ) meeting along Y.
     for (name, u_axis, v_axis) in [
@@ -113,6 +137,41 @@ fn new_seeded_part_owner() -> ParityOwner {
             })
             .unwrap();
     }
+
+    // 1 seeded mesh feature (4x4 grid = 16 vertices) so Mesh tools have a valid Mesh candidate.
+    let mut mesh_verts = Vec::with_capacity(16);
+    for iy in 0..4 {
+        for ix in 0..4 {
+            mesh_verts.push([ix as f64, iy as f64, 0.0]);
+        }
+    }
+    let mut mesh_tris = Vec::with_capacity(18);
+    for iy in 0..3 {
+        for ix in 0..3 {
+            let a = iy * 4 + ix;
+            mesh_tris.push([a, a + 1, a + 5]);
+            mesh_tris.push([a, a + 5, a + 4]);
+        }
+    }
+    let seed_mesh = SurfacingFeatureDefinition::new(SurfacingOperation::MeshSurface {
+        kind: SurfacingMeshKind::MeshSmooth,
+        mesh: TriangleMesh {
+            vertices: mesh_verts,
+            triangles: mesh_tris,
+        },
+        iterations: 1,
+        factor: 0.5,
+    })
+    .unwrap();
+    workspace
+        .commands(doc_id)
+        .unwrap()
+        .run("Create SeedMesh", |snapshot, ids| {
+            snapshot
+                .create_surfacing_feature("SeedMesh", seed_mesh, ids)
+                .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+        })
+        .unwrap();
 
     let observations = DesktopObservations::default();
     DesktopOwner::new(
@@ -178,9 +237,12 @@ fn picks_for_tool(kind: GuiSurfacingToolKind) -> &'static [&'static str] {
             "sketch:Sketch4",
         ],
         K::SurfaceRevolve => &["sketch:Sketch1"],
+        K::BlendCurve => &["sketch:Sketch1", "sketch:Sketch2"],
+        K::CurveFillet => &["sketch:Sketch1", "sketch:Sketch3"],
         K::SurfaceFillet | K::AlignSurface => &["surface:FloorPlane", "surface:WallPlane"],
-        K::TrimSurface
-        | K::UntrimSurface
+        K::TrimSurface => &["surface:FloorPlane", "sketch:SketchTrim"],
+        K::ProjectCos => &["sketch:SketchTrim", "surface:FloorPlane"],
+        K::UntrimSurface
         | K::ExtendSurface
         | K::RebuildSurface
         | K::FairSurface
@@ -189,25 +251,22 @@ fn picks_for_tool(kind: GuiSurfacingToolKind) -> &'static [&'static str] {
         | K::TwistDeform
         | K::TaperDeform
         | K::StretchDeform
-        | K::NurbsToMesh
-        | K::MeshSmooth
+        | K::NurbsToMesh => &["surface:FloorPlane"],
+        K::MeshSmooth
         | K::MeshReduce
         | K::MeshHoleFill
         | K::MeshOffset
-        | K::FitNurbsFromMesh => &["surface:FloorPlane"],
+        | K::FitNurbsFromMesh => &["mesh:SeedMesh"],
         K::ReverseCurve
         | K::RebuildCurve
         | K::FairCurve
         | K::PlanarizeCurve
-        | K::ProjectCos
         | K::OffsetCurve => &["sketch:Sketch1"],
         K::SurfacePrimitive
         | K::SubdSurface
         | K::CvCurve
         | K::EditPointCurve
-        | K::BlendCurve
-        | K::KeypointCurve
-        | K::CurveFillet => &[],
+        | K::KeypointCurve => &[],
     }
 }
 
@@ -238,6 +297,13 @@ fn all_35_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smok
             .expect("baseline scene rebuild")
             .expect("baseline scene update");
         let baseline_triangles = baseline_scene.scene.triangles.len();
+        let baseline_surface_bodies = owner
+            .gui_command_state()
+            .unwrap()
+            .browser
+            .unwrap()
+            .surface_bodies
+            .len();
         assert!(
             baseline_triangles > 0,
             "seeded FloorPlane/WallPlane must emit baseline viewport triangles"
@@ -301,7 +367,7 @@ fn all_35_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smok
                 | GuiSurfacingToolKind::EditPointCurve
                 | GuiSurfacingToolKind::KeypointCurve
         ) {
-            let ray_at = |x: f64, y: f64| [[x, y, 10.0], [x, y, -10.0]];
+            let ray_at = |x: f64, y: f64| [[x, y, 10.0], [0.0, 0.0, -1.0]];
             for (x, y) in [(0.0, 0.0), (2.0, 1.5), (5.0, 0.0)] {
                 assert!(
                     owner
@@ -398,12 +464,12 @@ fn all_35_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smok
             let edited_surface_in_place = created_op.is_in_place_edit()
                 && picks_for_tool(kind)
                     .iter()
-                    .any(|p| p.starts_with("surface:"));
+                    .any(|p| p.starts_with("surface:") || p.starts_with("mesh:"));
             if edited_surface_in_place {
                 assert_eq!(
                     browser.surface_bodies.len(),
-                    2,
-                    "{kind:?}: in-place surface edit must keep seeded surface body count at 2"
+                    baseline_surface_bodies,
+                    "{kind:?}: in-place edit must keep seeded surface/mesh body count unchanged"
                 );
                 assert!(
                     !scene_update.scene.triangles.is_empty(),

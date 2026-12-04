@@ -196,7 +196,8 @@ pub(crate) fn panel(
             ui.separator();
             draw_footer_buttons(ui, state, kind, actions);
         });
-    if !open {
+    let escape_cancel = !ui.is_any_item_active() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+    if !open || escape_cancel {
         actions.push(GuiShellAction::AdvancedSurfacing(
             GuiAdvancedSurfacingAction::CancelSurfacingTool,
         ));
@@ -258,9 +259,17 @@ fn draw_inputs_section(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiSh
         }
     }
     if surf.available_pick_candidates.is_empty() {
-        ui.text_disabled("No existing sketches or surfaces in document.");
+        ui.text_disabled("No matching geometry in document.");
     } else {
-        ui.text_disabled("Document geometry:");
+        let at_cap = surf
+            .active_tool_max_picks
+            .is_some_and(|max| surf.active_tool_picked_labels.len() >= max);
+        ui.text_disabled(if at_cap {
+            "Document geometry (pick limit reached):"
+        } else {
+            "Document geometry:"
+        });
+        let _cap_disabled = ui.begin_disabled(at_cap);
         for (key, display) in &surf.available_pick_candidates {
             let btn = format!("+ {display}##surfacing-pick-{key}");
             if ui.small_button(&btn) {

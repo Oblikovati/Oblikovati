@@ -58,6 +58,7 @@ const KEYPOINT_KINDS: &[&str] = &["Line", "Arc", "Circle"];
 const RAIL_GEN_MODES: &[&str] = &["Natural", "Parallel"];
 const DEFORM_AXES: &[&str] = &["X", "Y", "Z"];
 const MESH_HOLE_FILL_MODES: &[&str] = &["Flat", "Smooth", "Tangent"];
+const REVOLVE_AXES: &[&str] = &["Z Axis", "X Axis", "Y Axis"];
 
 const fn dropdown(
     key: &'static str,
@@ -127,10 +128,7 @@ const fn float(
 pub fn tool_requires_picks(kind: GuiSurfacingToolKind) -> bool {
     !matches!(
         kind,
-        GuiSurfacingToolKind::SurfacePrimitive
-            | GuiSurfacingToolKind::SubdSurface
-            | GuiSurfacingToolKind::BlendCurve
-            | GuiSurfacingToolKind::CurveFillet
+        GuiSurfacingToolKind::SurfacePrimitive | GuiSurfacingToolKind::SubdSurface
     )
 }
 
@@ -171,6 +169,7 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::SurfaceRevolve => fields![
+            dropdown("axis", "Axis", 0.0, REVOLVE_AXES),
             float(
                 "angle_deg",
                 "Angle Deg",
@@ -305,7 +304,7 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         ],
         K::BlendCurve => fields![
             dropdown("continuity", "Continuity", 2.0, ALIGN_CONTINUITY),
-            float("gap", "Gap", 2.0, 0.25, Some(0.0), None, false),
+            float("gap", "Gap", 2.0, 0.25, Some(0.0), None, true),
             float("scale", "Scale", 1.0, 0.1, Some(0.01), None, false),
         ],
         K::KeypointCurve => fields![
@@ -315,7 +314,7 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         ],
         K::CurveFillet => fields![
             float("radius", "Radius", 1.0, 0.25, Some(0.001), None, false),
-            float("length", "Length", 4.0, 0.5, Some(0.001), None, false),
+            float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::ReverseCurve | K::PlanarizeCurve => fields![
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),

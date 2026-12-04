@@ -112,3 +112,66 @@ fn studio_shell_state_defaults_and_actions_enablement() {
     assert_eq!(tool_labels.len(), 35);
     assert!(defaults.active_tool_params.is_empty());
 }
+
+#[test]
+fn escape_key_cancels_active_surfacing_tool_dialog_and_select_filter_shows_active_indicator() {
+    use crate::{
+        GuiAdvancedSurfacingAction, GuiFrameEngine, GuiInputEvent, GuiKey, GuiShellAction,
+        GuiSurfacePickFilter, GuiSurfacingToolKind, tool_requires_picks,
+    };
+
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = crate::GuiFrameRequest {
+        extent: [1280, 800],
+        events: Vec::new(),
+        commands: crate::GuiCommandState {
+            document: Some(1),
+            document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+            authoring: crate::GuiAuthoringContext::Part,
+            ..Default::default()
+        },
+        status: None,
+        delta_seconds: 1.0 / 60.0,
+        framebuffer_scale: [1.0, 1.0],
+    };
+    request.commands.advanced_surfacing.active_surfacing_tool =
+        Some(GuiSurfacingToolKind::BendDeform);
+    request
+        .commands
+        .advanced_surfacing
+        .active_tool_params
+        .insert("angle_deg".into(), 20.0);
+    for _ in 0..3 {
+        let _ = engine.frame(&request).unwrap();
+    }
+
+    request.events = vec![GuiInputEvent::Key {
+        key: GuiKey::Escape,
+        pressed: true,
+    }];
+    let output = engine.frame(&request).unwrap();
+    assert!(
+        output.actions.contains(&GuiShellAction::AdvancedSurfacing(
+            GuiAdvancedSurfacingAction::CancelSurfacingTool
+        )),
+        "Escape key must cancel active surfacing tool dialog (got {:?})",
+        output.actions
+    );
+
+    assert!(tool_requires_picks(GuiSurfacingToolKind::BlendCurve));
+    assert!(tool_requires_picks(GuiSurfacingToolKind::CurveFillet));
+    assert_eq!(
+        crate::ribbon_advanced_surfacing::select_panel_button_label(
+            GuiSurfacePickFilter::Curve,
+            true
+        ),
+        "[x] Curve"
+    );
+    assert_eq!(
+        crate::ribbon_advanced_surfacing::select_panel_button_label(
+            GuiSurfacePickFilter::Surface,
+            false
+        ),
+        "Surface"
+    );
+}

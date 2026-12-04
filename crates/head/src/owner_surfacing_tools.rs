@@ -12,7 +12,7 @@ mod pick_candidates;
 mod picks;
 
 pub(super) use pick_candidates::{apply_pick_action, pick_ui_snapshot};
-pub use picks::PickedSurfacingInput;
+pub use picks::{PickedSurfacingInput, SurfacingCandidateKind};
 
 use oblikovati_gui::{
     DEFAULT_ISOPARM_DISPLAY_SPANS, DiagnosticShaderParams, GuiAdvancedSurfacingAction,
@@ -342,6 +342,14 @@ impl SurfacingToolSession {
             .unwrap_or(1.0)
             .clamp(0.0, 1.0);
         (smooth_u, smooth_v, edge_influence)
+    }
+
+    pub(super) fn revolve_axis_dir(&self) -> [f64; 3] {
+        match self.params.get("axis").copied().unwrap_or(0.0).round() as usize {
+            1 => [1.0, 0.0, 0.0],
+            2 => [0.0, 1.0, 0.0],
+            _ => [0.0, 0.0, 1.0],
+        }
     }
 }
 
