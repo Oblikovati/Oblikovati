@@ -160,11 +160,17 @@ impl_desktop_owner! {
                 self.construction_aids.toggle_active_plane();
                 Ok(true)
             }
-            CenterPivot
-            | ToggleSymmetry
-            | ToggleCvDisplay
-            | ToggleHullDisplay
-            | SetDiagnosticShader(_) => Ok(true),
+            SetDiagnosticShader(name) => {
+                let next = name
+                    .as_deref()
+                    .and_then(oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::from_name);
+                if self.diagnostic_shader == next {
+                    return Ok(false);
+                }
+                self.diagnostic_shader = next;
+                Ok(true)
+            }
+            CenterPivot | ToggleSymmetry | ToggleCvDisplay | ToggleHullDisplay => Ok(true),
         }
     }
 }

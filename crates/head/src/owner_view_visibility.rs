@@ -285,17 +285,25 @@ impl_desktop_owner! {
             .is_some_and(|entry| entry.analyses.iter().any(|item| item.visible))
     }
 
-    /// Take the current scene and apply active Zebra analysis bands when displayed.
+    /// Active viewport diagnostic shader for the current document (explicit shader or Zebra analysis).
+    pub(crate) fn active_diagnostic_shader(
+        &self,
+    ) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
+        let mode = if let Some(mode) = self.diagnostic_shader {
+            Some(mode)
+        } else if self.zebra_analysis_active() {
+            Some(oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::Zebra)
+        } else {
+            None
+        };
+        mode.map(oblikovati_viewport::ViewportDiagnosticShader::from_mode)
+    }
+
+    /// Take the current scene with extrusion preview; diagnostic shading is applied in the viewport renderer.
     pub(crate) fn take_scene_with_view_visibility(
         &mut self,
     ) -> Result<Option<crate::HeadSceneUpdate>, String> {
-        let mut update = self.take_scene_with_extrusion_preview()?;
-        if let Some(scene) = update.as_mut()
-            && self.zebra_analysis_active()
-        {
-            crate::zebra_bands::apply_zebra_bands(&mut scene.scene);
-        }
-        Ok(update)
+        self.take_scene_with_extrusion_preview()
     }
 
     fn count_document_imates(&self, document: u64) -> usize {

@@ -24,6 +24,13 @@ macro_rules! spatial_window_methods {
         ) -> Result<bool, String> {
             Ok(false)
         }
+        /// Set or clear calibrated diagnostic shading in the viewport.
+        fn set_diagnostic_shader(
+            &mut self,
+            _shader: Option<oblikovati_viewport::ViewportDiagnosticShader>,
+        ) -> Result<bool, String> {
+            Ok(false)
+        }
     };
 }
 pub(super) use spatial_window_methods;

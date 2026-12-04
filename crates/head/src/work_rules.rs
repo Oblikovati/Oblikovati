@@ -14,6 +14,10 @@ macro_rules! rule_work_methods {
         fn record_rule_run_outcome(&mut self, _entry: oblikovati_gui::GuiRuleLogEntry) {}
         /// Publish which rule id is currently executing, or `None` when idle.
         fn set_running_rule(&mut self, _rule_id: Option<u64>) {}
+        /// Active viewport diagnostic shader, if any; example: `work.diagnostic_shader()`.
+        fn diagnostic_shader(&self) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
+            None
+        }
     };
 }
 pub(crate) use rule_work_methods;
@@ -31,6 +35,9 @@ macro_rules! rule_owner_methods {
         }
         fn set_running_rule(&mut self, rule_id: Option<u64>) {
             self.rules.set_running_rule(rule_id);
+        }
+        fn diagnostic_shader(&self) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
+            self.active_diagnostic_shader()
         }
     };
 }

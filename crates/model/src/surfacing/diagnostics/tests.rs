@@ -203,10 +203,11 @@ fn make_cubic_patch(x_rows: [f64; 4], z_rows: [f64; 4]) -> NurbsSurfacePatch {
 fn zebra_stripe_continuity_across_g1_vs_g0_surface_junction() {
     let view_dir = [0.0, 0.0, 1.0];
     let config = ZebraShaderConfig {
-        stripe_count: 2.0,
-        direction: [1.0, 0.0, 0.0],
+        repeats: 1.0,
+        color_scheme: ZebraColorScheme::BlackWhite,
+        direction: ZebraDirection::Vertical,
+        thickness: 0.5,
         rotation_rad: 0.0,
-        sharpness: 1.5,
     };
 
     // Patch A runs from x = 0..3 with slope dz/dx = 0.5 at the shared edge x = 3 (z = 1.0).
@@ -223,17 +224,18 @@ fn zebra_stripe_continuity_across_g1_vs_g0_surface_junction() {
         let nb_g1 = patch_b_g1.normal(0.0, v).expect("nb_g1");
         let nb_g0 = patch_b_g0.normal(0.0, v).expect("nb_g0");
 
-        let za = eval_zebra_intensity(na, view_dir, &config).expect("za");
-        let zb_g1 = eval_zebra_intensity(nb_g1, view_dir, &config).expect("zb_g1");
-        let zb_g0 = eval_zebra_intensity(nb_g0, view_dir, &config).expect("zb_g0");
+        let sa = eval_zebra_screen_coord(na, view_dir, [0.0, 1.0, 0.0], &config).expect("sa");
+        let sb_g1 =
+            eval_zebra_screen_coord(nb_g1, view_dir, [0.0, 1.0, 0.0], &config).expect("sb_g1");
+        let sb_g0 =
+            eval_zebra_screen_coord(nb_g0, view_dir, [0.0, 1.0, 0.0], &config).expect("sb_g0");
 
-        assert!((0.0..=1.0).contains(&za));
-        max_g1_jump = max_g1_jump.max((za - zb_g1).abs());
-        min_g0_jump = min_g0_jump.min((za - zb_g0).abs());
+        max_g1_jump = max_g1_jump.max((sa - sb_g1).abs());
+        min_g0_jump = min_g0_jump.min((sa - sb_g0).abs());
     }
     assert!(
         max_g1_jump < 1e-10,
-        "G1 junction must have continuous zebra intensity, jump = {max_g1_jump:.3e}"
+        "G1 junction must have continuous zebra coordinate, jump = {max_g1_jump:.3e}"
     );
     assert!(
         min_g0_jump > 0.1,
@@ -259,7 +261,9 @@ fn draft_angle_exact_values_classification_and_undercut_detection() {
     let config = DraftAngleConfig {
         pull_direction: [0.0, 0.0, 1.0],
         positive_threshold_deg: 3.0,
-        negative_threshold_deg: 0.0,
+        negative_threshold_deg: -1.0,
+        positive_tolerance_deg: 2.0,
+        negative_tolerance_deg: 0.5,
     };
 
     // 1. Horizontal plane (+90 deg -> Positive).
@@ -271,25 +275,25 @@ fn draft_angle_exact_values_classification_and_undercut_detection() {
         assert_eq!(s.classification, DraftClassification::Positive);
     }
 
-    // 2. Vertical cylinder along pull axis (0 deg -> Marginal).
+    // 2. Vertical cylinder along pull axis (0 deg -> ZeroBand).
     let cyl = primitive_cylinder([0.0; 3], [0.0, 0.0, 1.0], 2.0, 6.0).expect("cyl");
     let cyl_grid = eval_draft_grid(&cyl, 5, 3, &config);
     for cell in cyl_grid.iter().flatten() {
         let s = cell.expect("cyl draft");
         approx_eq(s.angle_deg, 0.0, 1e-9, "cyl draft");
-        assert_eq!(s.classification, DraftClassification::Marginal);
+        assert_eq!(s.classification, DraftClassification::ZeroBand);
     }
 
-    // 3. Tilted planes at +5 deg (Positive), +1.5 deg (Marginal), and -6 deg (Undercut).
+    // 3. Tilted planes across all 5 regions.
     let cases = [
         (5.0_f64, DraftClassification::Positive),
-        (1.5_f64, DraftClassification::Marginal),
+        (1.5_f64, DraftClassification::PositiveMarginal),
+        (0.0_f64, DraftClassification::ZeroBand),
+        (-0.75_f64, DraftClassification::NegativeMarginal),
         (-6.0_f64, DraftClassification::Undercut),
     ];
     for (draft_deg, expected_class) in cases {
         let rad = draft_deg.to_radians();
-        // Plane normal = (cos(rad), 0, sin(rad)) => u_vec = (0, 1, 0), v_vec = (-sin(rad), 0, cos(rad))
-        // so u x v = (cos(rad), 0, sin(rad)).
         let tilted = primitive_plane(
             [0.0; 3],
             [0.0, 1.0, 0.0],
@@ -307,18 +311,21 @@ fn draft_angle_exact_values_classification_and_undercut_detection() {
 
 #[test]
 fn isophote_false_color_ramp_and_mode_dispatch() {
+    let view_dir = [0.0, 0.0, 1.0];
     let iso_cfg = IsophoteConfig {
         light_direction: [0.0, 0.0, 1.0],
-        bands: 8.0,
-        sharpness: 3.0,
+        use_camera_view_vector: false,
+        count: 8,
+        thickness: 0.3,
+        sharpness: 0.5,
+        ..IsophoteConfig::default()
     };
-    let top = eval_isophote_intensity([0.0, 0.0, 1.0], &iso_cfg).expect("top");
-    approx_eq(top, 1.0, 1e-6, "isophote at light pole");
+    let top = eval_isophote_intensity([0.0, 0.0, 1.0], view_dir, &iso_cfg).expect("top");
+    approx_eq(top, 1.0, 1e-6, "isophote at light pole is base colour");
 
     let sphere = primitive_sphere([0.0; 3], 2.0).expect("sphere");
-    let iso_grid = eval_isophote_grid(&sphere, 4, 5, &iso_cfg);
+    let iso_grid = eval_isophote_grid(&sphere, 4, 5, view_dir, &iso_cfg);
     assert_eq!(iso_grid.len(), 4);
-    // Interior rows (v != 0, 1) must evaluate cleanly in [0, 1].
     for row in &iso_grid {
         for cell in &row[1..4] {
             let val = cell.expect("interior sphere isophote");
@@ -347,28 +354,30 @@ fn isophote_false_color_ramp_and_mode_dispatch() {
         curvature_false_color_rgba(2.0, -2.0, 2.0),
         [1.0, 0.0, 0.0, 1.0]
     );
-    // Degenerate range falls back to midpoint green.
     assert_eq!(
         curvature_false_color_rgba(5.0, 1.0, 1.0),
         [0.0, 1.0, 0.0, 1.0]
     );
 
-    // Mode scalar dispatch across all 8 DiagnosticShaderMode variants.
+    // Mode scalar dispatch across all 11 DiagnosticShaderMode variants.
     let sample = eval_surface_curvature(&sphere, 0.25, 0.5).expect("sphere sample");
     let z_cfg = ZebraShaderConfig::default();
     let d_cfg = DraftAngleConfig::default();
     let modes = [
         DiagnosticShaderMode::Zebra,
         DiagnosticShaderMode::HighlightLines,
+        DiagnosticShaderMode::LightTunnel,
         DiagnosticShaderMode::Isophote,
         DiagnosticShaderMode::GaussianCurvature,
         DiagnosticShaderMode::MeanCurvature,
         DiagnosticShaderMode::MinCurvature,
         DiagnosticShaderMode::MaxCurvature,
         DiagnosticShaderMode::DraftAngle,
+        DiagnosticShaderMode::Orientation,
+        DiagnosticShaderMode::ClayAo,
     ];
     for mode in modes {
-        let v = eval_mode_scalar(&sample, mode, [0.0, 0.0, 1.0], &z_cfg, &iso_cfg, &d_cfg);
+        let v = eval_mode_scalar(&sample, mode, view_dir, &z_cfg, &iso_cfg, &d_cfg);
         assert!(
             v.is_some_and(f64::is_finite),
             "mode {mode:?} returned {v:?}"

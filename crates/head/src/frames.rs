@@ -390,8 +390,9 @@ fn publish_owner_scene(
     window: &mut dyn HeadWindow,
     owner: &mut dyn HeadWork,
 ) -> Result<bool, String> {
+    let shader_changed = window.set_diagnostic_shader(owner.diagnostic_shader())?;
     let Some(update) = owner.take_scene()? else {
-        return Ok(false);
+        return Ok(shader_changed);
     };
     window.submit_scene(update)?;
     Ok(true)

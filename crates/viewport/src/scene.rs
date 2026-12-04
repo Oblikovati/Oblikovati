@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::ViewportTriangle;
+use crate::{ViewportCamera, ViewportDiagnosticShader, ViewportTriangle};
 use martensite_tkernel::{
     quantity::{Color, ColorRgba, NamedColor},
     standard::Handle,
@@ -19,16 +19,28 @@ struct ResolvedTriangle<'a> {
     triangle: &'a ViewportTriangle,
     color: [f32; 4],
     normal_debug: bool,
+    unlit: bool,
 }
 
 pub(crate) fn build_scene(
     viewer: &V3dViewer,
     triangles: &[ViewportTriangle],
     debug: MeshDebug,
+    diagnostic: Option<&ViewportDiagnosticShader>,
+    camera: ViewportCamera,
 ) -> Result<Vec<Handle<Graphic3dStructure>>, String> {
     // Match the signed capacity of the native vertex and index arrays.
     let max_triangles = i32::MAX as usize / 3;
-    let resolved = resolve_triangles(triangles, debug);
+    let use_diagnostic = diagnostic.is_some() && debug == MeshDebug::default();
+    let shaded: Vec<ViewportTriangle> = if use_diagnostic {
+        diagnostic
+            .expect("checked is_some")
+            .shade_scene(triangles, camera)
+    } else {
+        Vec::new()
+    };
+    let active = if use_diagnostic { &shaded } else { triangles };
+    let resolved = resolve_triangles(active, debug, use_diagnostic);
     resolved
         .chunk_by(same_opaque_batch)
         .flat_map(|run| run.chunks(max_triangles))
@@ -39,6 +51,7 @@ pub(crate) fn build_scene(
 fn resolve_triangles(
     triangles: &[ViewportTriangle],
     debug: MeshDebug,
+    unlit: bool,
 ) -> Vec<ResolvedTriangle<'_>> {
     triangles
         .iter()
@@ -55,6 +68,7 @@ fn resolve_triangles(
                 triangle,
                 color,
                 normal_debug,
+                unlit: unlit && color_index.is_none() && !normal_debug,
             }
         })
         .collect()
@@ -64,6 +78,7 @@ fn same_opaque_batch(first: &ResolvedTriangle<'_>, second: &ResolvedTriangle<'_>
     first.color[3].to_bits() == 1_f32.to_bits()
         && first.color.map(f32::to_bits) == second.color.map(f32::to_bits)
         && first.normal_debug == second.normal_debug
+        && first.unlit == second.unlit
 }
 
 fn build_batch(
@@ -76,7 +91,7 @@ fn build_batch(
     let structure = Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
         .map_err(|error| error.to_string())?;
     let group = structure.new_group().map_err(|error| error.to_string())?;
-    let aspects = triangle_aspect(first.color, first.normal_debug)?;
+    let aspects = triangle_aspect(first.color, first.normal_debug, first.unlit)?;
     group.set_group_primitives_aspect(&aspects.cast());
     group.add_primitive_array(&batch_vertices(batch)?.cast(), true);
     Ok(structure)
@@ -84,6 +99,7 @@ fn build_batch(
 fn triangle_aspect(
     color: [f32; 4],
     normal_debug: bool,
+    unlit: bool,
 ) -> Result<Handle<Graphic3dAspects>, String> {
     let aspects = Handle::new(Graphic3dAspects::default());
     aspects.set_polygon_offsets(0, 0., 0.);
@@ -95,7 +111,7 @@ fn triangle_aspect(
         aspects.set_back_interior_color(Color::named(NamedColor::RED));
         return Ok(aspects);
     }
-    if color == crate::SECTION_CAP_COLOR {
+    if unlit || color == crate::SECTION_CAP_COLOR {
         aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
         aspects.set_interior_color_rgba(
             ColorRgba::new(color[0], color[1], color[2], color[3])
