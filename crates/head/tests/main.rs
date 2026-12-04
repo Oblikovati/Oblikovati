@@ -23,6 +23,8 @@ mod advanced_surfacing_curves_ext;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_eval;
 #[cfg(target_os = "linux")]
+mod advanced_surfacing_menu_ws1;
+#[cfg(target_os = "linux")]
 mod advanced_surfacing_nav_pick;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
