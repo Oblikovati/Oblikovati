@@ -165,7 +165,7 @@ impl GuiSymmetryPlanePreset {
     }
 }
 
-/// Staged interactive Class-A surfacing tool on the active Part document (#4251).
+/// Interactive Class-A surfacing tool on the active Part document (#4251, #4252, #4253, #4254, #4257).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum GuiSurfacingToolKind {
     Skin,
@@ -173,10 +173,35 @@ pub enum GuiSurfacingToolKind {
     Square,
     SurfaceRevolve,
     SurfacePrimitive,
+    SurfaceFillet,
+    TrimSurface,
+    UntrimSurface,
+    ExtendSurface,
+    AlignSurface,
+    RebuildSurface,
+    FairSurface,
+    SubdSurface,
 }
 
 impl GuiSurfacingToolKind {
-    /// Visible label for the staged surfacing command.
+    /// All interactive Class-A surfacing tools exposed on the Advanced Surfaces ribbon.
+    pub const ALL: [Self; 13] = [
+        Self::Skin,
+        Self::Rail,
+        Self::Square,
+        Self::SurfaceRevolve,
+        Self::SurfacePrimitive,
+        Self::SurfaceFillet,
+        Self::TrimSurface,
+        Self::UntrimSurface,
+        Self::ExtendSurface,
+        Self::AlignSurface,
+        Self::RebuildSurface,
+        Self::FairSurface,
+        Self::SubdSurface,
+    ];
+
+    /// Visible label for the interactive surfacing command.
     pub fn label(self) -> &'static str {
         match self {
             Self::Skin => "Skin",
@@ -184,6 +209,14 @@ impl GuiSurfacingToolKind {
             Self::Square => "Square",
             Self::SurfaceRevolve => "Revolve",
             Self::SurfacePrimitive => "Primitives",
+            Self::SurfaceFillet => "Round / Fillet",
+            Self::TrimSurface => "Trim",
+            Self::UntrimSurface => "Untrim",
+            Self::ExtendSurface => "Extend",
+            Self::AlignSurface => "Align",
+            Self::RebuildSurface => "Rebuild",
+            Self::FairSurface => "Fair",
+            Self::SubdSurface => "SubD",
         }
     }
 }
@@ -215,12 +248,14 @@ pub struct GuiAdvancedSurfacingState {
     pub layer_count: usize,
     /// Active transform pivot origin in database units (`cm`).
     pub active_pivot_origin: [f64; 3],
-    /// Currently staged interactive Class-A surfacing tool, if any.
+    /// Currently active interactive Class-A surfacing tool, if any.
     pub active_surfacing_tool: Option<GuiSurfacingToolKind>,
+    /// Editable scalar parameters of the active surfacing tool session.
+    pub active_tool_params: std::collections::BTreeMap<String, f64>,
 }
 
 /// Shell actions dispatched by the Advanced Surfaces and Inspect > Analysis ribbon controls.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum GuiAdvancedSurfacingAction {
     SetWorkspaceEnabled(bool),
     SetPickFilter(GuiSurfacePickFilter),
@@ -233,6 +268,16 @@ pub enum GuiAdvancedSurfacingAction {
     CreateSquare,
     CreateSurfaceRevolve,
     CreateSurfacePrimitive,
+    CreateSurfaceFillet,
+    CreateTrimSurface,
+    CreateUntrimSurface,
+    CreateExtendSurface,
+    CreateAlignSurface,
+    CreateRebuildSurface,
+    CreateFairSurface,
+    CreateSubdSurface,
+    SetSurfacingToolParam { key: String, value: f64 },
+    AcceptSurfacingTool,
     CancelSurfacingTool,
     CenterPivot,
     ToggleSymmetry,
@@ -338,8 +383,28 @@ mod tests {
             GuiAdvancedSurfacingAction::ToggleHullDisplay,
             GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(GuiDiagnosticShaderMode::Zebra)),
             GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
+            GuiAdvancedSurfacingAction::CreateSurfaceFillet,
+            GuiAdvancedSurfacingAction::CreateTrimSurface,
+            GuiAdvancedSurfacingAction::CreateUntrimSurface,
+            GuiAdvancedSurfacingAction::CreateExtendSurface,
+            GuiAdvancedSurfacingAction::CreateAlignSurface,
+            GuiAdvancedSurfacingAction::CreateRebuildSurface,
+            GuiAdvancedSurfacingAction::CreateFairSurface,
+            GuiAdvancedSurfacingAction::CreateSubdSurface,
+            GuiAdvancedSurfacingAction::SetSurfacingToolParam {
+                key: "radius".into(),
+                value: 1.5,
+            },
+            GuiAdvancedSurfacingAction::AcceptSurfacingTool,
+            GuiAdvancedSurfacingAction::CancelSurfacingTool,
         ] {
             assert!(action.enabled(&state));
         }
+        let tool_labels: std::collections::BTreeSet<&str> = GuiSurfacingToolKind::ALL
+            .into_iter()
+            .map(GuiSurfacingToolKind::label)
+            .collect();
+        assert_eq!(tool_labels.len(), 13);
+        assert!(defaults.active_tool_params.is_empty());
     }
 }
