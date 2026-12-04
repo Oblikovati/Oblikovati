@@ -102,15 +102,71 @@ impl NativeAddInRegistry {
 fn library_identity(library: &LoadedAddIn, path: &Path) -> AddInInfo {
     let manifest: AddInManifest =
         serde_json::from_str(&library.metadata().manifest).unwrap_or_default();
+    manifest_to_info(
+        library.metadata().id.clone(),
+        manifest,
+        path,
+        library.metadata().has_automation,
+    )
+}
+
+fn manifest_to_info(
+    id: String,
+    manifest: AddInManifest,
+    path: &Path,
+    has_automation: bool,
+) -> AddInInfo {
     AddInInfo {
-        id: library.metadata().id.clone(),
+        id,
         display_name: manifest.display_name,
         version: manifest.version,
         description: manifest.description,
         kind: manifest.kind,
+        ui_tier: manifest.ui_tier,
+        license: manifest.license,
+        source_repo: manifest.source_repo,
+        api_compat: manifest.api_compat,
+        icon_svg: manifest.icon_svg,
         capabilities: manifest.capabilities,
         location: path.to_string_lossy().into_owned(),
-        has_automation: library.metadata().has_automation,
+        has_automation,
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn manifest_metadata_propagates_v0_168_fields_to_addin_info() {
+        let manifest: AddInManifest = serde_json::from_str(
+            r#"{
+                "id": "com.vendor.fea",
+                "displayName": "Structural FEA",
+                "version": "1.2.0",
+                "description": "Finite element workbench",
+                "license": "Apache-2.0",
+                "sourceRepo": "https://example.org/fea",
+                "apiCompat": ">=0.168.0",
+                "uiTier": "workbench",
+                "iconSvg": "<svg viewBox='0 0 24 24'/>",
+                "capabilities": ["fea.solve"]
+            }"#,
+        )
+        .expect("parse v0.168 manifest");
+        let info = manifest_to_info(
+            "com.vendor.fea".into(),
+            manifest,
+            Path::new("/opt/addins/libfea.so"),
+            true,
+        );
+        assert_eq!(info.ui_tier, UI_TIER_WORKBENCH);
+        assert_eq!(info.license, "Apache-2.0");
+        assert_eq!(info.source_repo, "https://example.org/fea");
+        assert_eq!(info.api_compat, ">=0.168.0");
+        assert_eq!(info.icon_svg, "<svg viewBox='0 0 24 24'/>");
+        assert!(info.has_automation);
     }
 }

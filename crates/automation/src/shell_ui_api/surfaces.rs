@@ -2,21 +2,30 @@
 //! Headless session state and wire handlers for `dockableWindows.*`,
 //! `taskPanel.*`, `miniToolbar.*`, and `dialogs.*` (#4217).
 
+use super::surfaces_ext::{
+    append_dockable_log, normalize_task_panel, patch_dockable_controls, validate_modal_spec,
+};
 use crate::{decode, encode};
 use oblikovati_api::{Error, wire::*};
 
 /// Dockable-window surface methods wired on `FileHost`.
-pub const DOCKABLE_WINDOW_METHODS: [&str; 6] = [
+pub const DOCKABLE_WINDOW_METHODS: [&str; 8] = [
     METHOD_DOCKABLE_WINDOWS_SET,
     METHOD_DOCKABLE_WINDOWS_SET_VISIBLE,
     METHOD_DOCKABLE_WINDOWS_SET_VALUE,
     METHOD_DOCKABLE_WINDOWS_SET_REFERENCES,
+    METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS,
+    METHOD_DOCKABLE_WINDOWS_APPEND_LOG,
     METHOD_DOCKABLE_WINDOWS_DELETE,
     METHOD_DOCKABLE_WINDOWS_LIST,
 ];
 
 /// Modal task-panel methods wired on `FileHost`.
-pub const TASK_PANEL_METHODS: [&str; 2] = [METHOD_TASK_PANEL_SHOW, METHOD_TASK_PANEL_CLOSE];
+pub const TASK_PANEL_METHODS: [&str; 3] = [
+    METHOD_TASK_PANEL_SHOW,
+    METHOD_TASK_PANEL_UPDATE,
+    METHOD_TASK_PANEL_CLOSE,
+];
 
 /// In-canvas mini-toolbar methods wired on `FileHost`.
 pub const MINI_TOOLBAR_METHODS: [&str; 4] = [
@@ -26,12 +35,15 @@ pub const MINI_TOOLBAR_METHODS: [&str; 4] = [
     METHOD_MINI_TOOLBAR_LIST,
 ];
 
-/// Host file/web dialog methods wired on `FileHost`.
-pub const DIALOG_METHODS: [&str; 4] = [
+/// Host file/web/modal dialog methods wired on `FileHost`.
+pub const DIALOG_METHODS: [&str; 7] = [
     METHOD_DIALOGS_SHOW_FILE_DIALOG,
     METHOD_DIALOGS_SHOW_WEB_DIALOG,
     METHOD_DIALOGS_CLOSE_WEB_DIALOG,
     METHOD_DIALOGS_LIST_WEB_VIEWS,
+    METHOD_DIALOGS_SHOW_MODAL,
+    METHOD_DIALOGS_UPDATE_MODAL,
+    METHOD_DIALOGS_CLOSE_MODAL,
 ];
 
 /// Headless state for dockable windows, task panels, mini-toolbars, and dialogs.
@@ -42,6 +54,7 @@ pub(crate) struct SurfacesState {
     mini_toolbars: Vec<MiniToolbarSpec>,
     file_dialogs: Vec<ShowFileDialogArgs>,
     web_dialogs: Vec<WebDialogSpec>,
+    modal_dialogs: Vec<ModalDialogSpec>,
 }
 
 impl SurfacesState {
@@ -57,11 +70,16 @@ impl SurfacesState {
             METHOD_DOCKABLE_WINDOWS_SET_REFERENCES => {
                 Some(self.set_dockable_window_references(request))
             }
+            METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS => {
+                Some(self.patch_dockable_window_controls(request))
+            }
+            METHOD_DOCKABLE_WINDOWS_APPEND_LOG => Some(self.append_dockable_window_log(request)),
             METHOD_DOCKABLE_WINDOWS_DELETE => Some(self.delete_dockable_window(request)),
             METHOD_DOCKABLE_WINDOWS_LIST => Some(encode(&ListDockableWindowsResult {
                 windows: Some(self.dockable_windows.clone()),
             })),
             METHOD_TASK_PANEL_SHOW => Some(self.show_task_panel(request)),
+            METHOD_TASK_PANEL_UPDATE => Some(self.update_task_panel(request)),
             METHOD_TASK_PANEL_CLOSE => Some(self.close_task_panel(request)),
             METHOD_MINI_TOOLBAR_SET => Some(self.set_mini_toolbar(request)),
             METHOD_MINI_TOOLBAR_UPDATE => Some(self.update_mini_toolbar(request)),
@@ -75,6 +93,9 @@ impl SurfacesState {
             METHOD_DIALOGS_LIST_WEB_VIEWS => Some(encode(&ListWebViewsResult {
                 views: Some(self.web_dialogs.clone()),
             })),
+            METHOD_DIALOGS_SHOW_MODAL => Some(self.show_modal_dialog(request)),
+            METHOD_DIALOGS_UPDATE_MODAL => Some(self.update_modal_dialog(request)),
+            METHOD_DIALOGS_CLOSE_MODAL => Some(self.close_modal_dialog(request)),
             _ => None,
         }
     }
@@ -151,6 +172,20 @@ impl SurfacesState {
         encode(&OKResult { ok: true })
     }
 
+    fn patch_dockable_window_controls(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: PatchDockableWindowControlsArgs =
+            decode(METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, request)?;
+        patch_dockable_controls(&mut self.dockable_windows, args)?;
+        encode(&OKResult { ok: true })
+    }
+
+    fn append_dockable_window_log(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: AppendDockableWindowLogArgs =
+            decode(METHOD_DOCKABLE_WINDOWS_APPEND_LOG, request)?;
+        append_dockable_log(&mut self.dockable_windows, args)?;
+        encode(&OKResult { ok: true })
+    }
+
     fn delete_dockable_window(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: DeleteDockableWindowArgs = decode(METHOD_DOCKABLE_WINDOWS_DELETE, request)?;
         let before = self.dockable_windows.len();
@@ -165,10 +200,11 @@ impl SurfacesState {
     }
 
     fn show_task_panel(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: ShowTaskPanelArgs = decode(METHOD_TASK_PANEL_SHOW, request)?;
+        let mut args: ShowTaskPanelArgs = decode(METHOD_TASK_PANEL_SHOW, request)?;
         if args.panel.id.trim().is_empty() || args.panel.title.trim().is_empty() {
             return Err(Error("taskPanel.show: id and title are required".into()));
         }
+        normalize_task_panel(&mut args.panel);
         if let Some(existing) = self
             .task_panels
             .iter_mut()
@@ -178,6 +214,29 @@ impl SurfacesState {
         } else {
             self.task_panels.push(args.panel);
         }
+        encode(&OKResult { ok: true })
+    }
+
+    fn update_task_panel(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let mut args: UpdateTaskPanelArgs = decode(METHOD_TASK_PANEL_UPDATE, request)?;
+        if args.panel.id.trim().is_empty() {
+            return Err(Error("taskPanel.update: id is required".into()));
+        }
+        normalize_task_panel(&mut args.panel);
+        let existing = self
+            .task_panels
+            .iter_mut()
+            .find(|item| item.id == args.panel.id)
+            .ok_or_else(|| {
+                Error(format!(
+                    "taskPanel.update: unknown task panel {:?}",
+                    args.panel.id
+                ))
+            })?;
+        if args.panel.title.trim().is_empty() {
+            args.panel.title = existing.title.clone();
+        }
+        *existing = args.panel;
         encode(&OKResult { ok: true })
     }
 
@@ -278,6 +337,54 @@ impl SurfacesState {
         if self.web_dialogs.len() == before {
             return Err(Error(format!(
                 "dialogs.closeWebDialog: unknown web dialog {:?}",
+                args.id
+            )));
+        }
+        encode(&OKResult { ok: true })
+    }
+
+    fn show_modal_dialog(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let mut args: ShowModalDialogArgs = decode(METHOD_DIALOGS_SHOW_MODAL, request)?;
+        validate_modal_spec(METHOD_DIALOGS_SHOW_MODAL, &mut args.dialog, true)?;
+        if let Some(existing) = self
+            .modal_dialogs
+            .iter_mut()
+            .find(|item| item.id == args.dialog.id)
+        {
+            *existing = args.dialog;
+        } else {
+            self.modal_dialogs.push(args.dialog);
+        }
+        encode(&OKResult { ok: true })
+    }
+
+    fn update_modal_dialog(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let mut args: UpdateModalDialogArgs = decode(METHOD_DIALOGS_UPDATE_MODAL, request)?;
+        validate_modal_spec(METHOD_DIALOGS_UPDATE_MODAL, &mut args.dialog, false)?;
+        let existing = self
+            .modal_dialogs
+            .iter_mut()
+            .find(|item| item.id == args.dialog.id)
+            .ok_or_else(|| {
+                Error(format!(
+                    "dialogs.updateModal: unknown modal dialog {:?}",
+                    args.dialog.id
+                ))
+            })?;
+        if args.dialog.title.trim().is_empty() {
+            args.dialog.title = existing.title.clone();
+        }
+        *existing = args.dialog;
+        encode(&OKResult { ok: true })
+    }
+
+    fn close_modal_dialog(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: CloseModalDialogArgs = decode(METHOD_DIALOGS_CLOSE_MODAL, request)?;
+        let before = self.modal_dialogs.len();
+        self.modal_dialogs.retain(|item| item.id != args.id);
+        if self.modal_dialogs.len() == before {
+            return Err(Error(format!(
+                "dialogs.closeModal: unknown modal dialog {:?}",
                 args.id
             )));
         }
