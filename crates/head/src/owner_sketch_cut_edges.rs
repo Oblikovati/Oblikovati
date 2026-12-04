@@ -155,9 +155,6 @@ impl_desktop_owner! {
             .internal_name;
         let mut curves = Vec::new();
         for (feature, body) in current.ordered_body_outputs() {
-            if body.is_surface() {
-                continue;
-            }
             let raw_key = body.body_reference_key(session.history(), guid)?;
             let body_key = body_reference_hex(raw_key);
             if !session.body_visible(&body_key) {
@@ -226,7 +223,6 @@ pub(in crate::owner) fn sync_cut_edge_projections_in_snapshot(
         .map_err(|cause| cause.to_string())?;
     let bodies: Vec<(FeatureId, oblikovati_martensite::NamedSolid)> = eval
         .ordered_body_outputs()
-        .filter(|(_, body)| !body.is_surface())
         .map(|(feature, body)| (feature, body.clone()))
         .collect();
     snapshot.sync_cut_edge_projections(|_, _, plane| {

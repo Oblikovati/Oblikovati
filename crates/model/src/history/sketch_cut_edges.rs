@@ -150,6 +150,144 @@ impl DocumentSnapshot {
         }
         Ok(any_changed)
     }
+
+    /// Re-synchronize all associative `CutEdge` projections across every sketch using `ids`,
+    /// adding newly-appearing segments and removing stale ones when section topology changes.
+    pub fn sync_cut_edge_projections_with_ids(
+        &mut self,
+        datums: Option<&crate::feature::work_geometry::WorkGeometryEvaluation>,
+        ids: &mut RecipeReservations<'_>,
+        mut curves_for_sketch: impl FnMut(
+            &DocumentSnapshot,
+            DocumentSketchId,
+            SketchPlane,
+        ) -> Result<Vec<(FeatureId, CutEdgeCurve2D)>, String>,
+    ) -> Result<bool, String> {
+        let targets = cut_edge_sketch_ids(self);
+        let mut any_changed = false;
+        for sketch_id in targets {
+            let plane = match datums {
+                Some(d) => self
+                    .resolve_sketch_plane_with_datums(sketch_id, d)
+                    .or_else(|_| self.resolve_sketch_plane(sketch_id)),
+                None => self.resolve_sketch_plane(sketch_id),
+            };
+            let Ok(plane) = plane else {
+                continue;
+            };
+            let new_curves = curves_for_sketch(self, sketch_id, plane)?;
+            let placed = self
+                .sketches
+                .get(sketch_id)
+                .map_err(|cause| cause.to_string())?;
+            let old_projections = placed.geometry_projections().to_vec();
+            let mut dst = placed.geometry().clone();
+            let mut used_new = vec![false; new_curves.len()];
+            let mut next_projections = Vec::with_capacity(old_projections.len());
+            let mut to_delete = Vec::new();
+            let mut changed = false;
+            for proj in &old_projections {
+                let SketchProjectionSource::CutEdge { feature, .. } = proj.source else {
+                    next_projections.push(proj.clone());
+                    continue;
+                };
+                if let Some(idx) = match_best_new_curve(&dst, proj, feature, &new_curves, &used_new)
+                {
+                    used_new[idx] = true;
+                    if update_cut_edge_projection(&mut dst, proj, new_curves[idx].1)? {
+                        changed = true;
+                    }
+                    next_projections.push(proj.clone());
+                } else {
+                    to_delete.push(proj.entity);
+                    to_delete.extend_from_slice(&proj.points);
+                    changed = true;
+                }
+            }
+            if !to_delete.is_empty() {
+                to_delete.sort_by_key(|id| id.0);
+                to_delete.dedup();
+                let _ = dst.delete_entities(&to_delete);
+            }
+            let mut next_index = next_projections
+                .iter()
+                .filter_map(|p| match p.source {
+                    SketchProjectionSource::CutEdge { index, .. } => Some(index + 1),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(0);
+            for (idx, &(feature, curve)) in new_curves.iter().enumerate() {
+                if used_new[idx] {
+                    continue;
+                }
+                let source = SketchProjectionSource::CutEdge {
+                    feature,
+                    index: next_index,
+                };
+                next_index += 1;
+                let projection = create_cut_edge_curve(&mut dst, sketch_id, curve, source, ids)?;
+                next_projections.push(projection);
+                changed = true;
+            }
+            if changed {
+                self.sketches
+                    .replace_geometry(sketch_id, dst)
+                    .map_err(|cause| cause.to_string())?;
+                self.sketches
+                    .set_geometry_projections(sketch_id, next_projections)
+                    .map_err(|cause| cause.to_string())?;
+                any_changed = true;
+            }
+        }
+        Ok(any_changed)
+    }
+}
+
+fn cut_edge_sketch_ids(snapshot: &DocumentSnapshot) -> Vec<DocumentSketchId> {
+    snapshot
+        .sketches
+        .sketches()
+        .iter()
+        .filter(|sk| {
+            sk.geometry_projections()
+                .iter()
+                .any(|p| matches!(p.source, SketchProjectionSource::CutEdge { .. }))
+        })
+        .map(|sk| sk.id())
+        .collect()
+}
+
+fn create_cut_edge_curve(
+    dst: &mut Sketch2D,
+    target_sketch: DocumentSketchId,
+    curve: CutEdgeCurve2D,
+    source: SketchProjectionSource,
+    ids: &mut RecipeReservations<'_>,
+) -> Result<SketchGeometryProjection, String> {
+    match curve {
+        CutEdgeCurve2D::Line { start, end } => {
+            create_projected_line(dst, target_sketch, start, end, source, ids)
+        }
+        CutEdgeCurve2D::Circle { center, radius } => {
+            create_projected_circle(dst, target_sketch, center, radius, source, ids)
+        }
+        CutEdgeCurve2D::Arc {
+            center,
+            start,
+            end,
+            counter_clockwise,
+        } => create_projected_arc(
+            dst,
+            target_sketch,
+            center,
+            start,
+            end,
+            counter_clockwise,
+            source,
+            ids,
+        ),
+    }
 }
 
 fn has_matching_cut_edge(

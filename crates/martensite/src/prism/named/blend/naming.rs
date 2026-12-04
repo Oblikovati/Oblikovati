@@ -74,7 +74,18 @@ impl BlendNamedTopology {
         }
     }
     pub(in crate::prism::named) fn is_surface(&self) -> bool {
-        matches!(self.shape.shape_type(), Ok(ShapeEnum::Shell))
+        match self.shape.shape_type() {
+            Ok(ShapeEnum::Shell | ShapeEnum::Face) => true,
+            Ok(ShapeEnum::Compound) => {
+                let mut solids = IndexedMapOfShape::default();
+                let mut faces = IndexedMapOfShape::default();
+                topexp::map_shapes_of_type(&self.shape, ShapeEnum::Solid, &mut solids).is_ok()
+                    && topexp::map_shapes_of_type(&self.shape, ShapeEnum::Face, &mut faces).is_ok()
+                    && solids.extent() == 0
+                    && faces.extent() > 0
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn resolution(&self) -> Option<PrismResolution> {
