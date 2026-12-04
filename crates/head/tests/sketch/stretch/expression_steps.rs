@@ -263,7 +263,18 @@ fn both_move_up_fx80(world: &mut ApplicationWorld) {
 }
 
 #[then("no dimensional question appears")]
-fn no_dim_q_appears(_world: &mut ApplicationWorld) {}
+fn no_dim_q_appears(world: &mut ApplicationWorld) {
+    let status = world.state().sketch_stretch.expect("Stretch open");
+    assert_ne!(
+        status.stage,
+        GuiSketchStretchStage::ConfirmDimRelax,
+        "unexpected dimensional relaxation prompt"
+    );
+    assert!(
+        diagnostics::window_geometry("Relax Dimensions").is_none(),
+        "expected no Relax Dimensions modal"
+    );
+}
 
 #[when("Done and Ctrl+Z are invoked")]
 fn done_and_ctrl_z(world: &mut ApplicationWorld) {
@@ -445,4 +456,20 @@ fn stretch_closes_diag_baseline(world: &mut ApplicationWorld) {
 }
 
 #[then("no base or endpoint was accepted in this sequence")]
-fn no_base_or_endpoint_accepted(_world: &mut ApplicationWorld) {}
+fn no_base_or_endpoint_accepted(world: &mut ApplicationWorld) {
+    assert!(
+        world.state().sketch_stretch.is_none(),
+        "Stretch should be closed"
+    );
+    assert!(
+        world.state().precise_target.is_none(),
+        "expected no accepted precise base or target point"
+    );
+    let sketch = h::current_sketch(world);
+    let after: Vec<_> = sketch.points().iter().map(|p| p.position).collect();
+    let before = h::STRETCH_MEM.with(|m| m.borrow().points_before.clone());
+    assert_eq!(
+        after, before,
+        "sketch geometry should remain at baseline when no base/endpoint was accepted"
+    );
+}

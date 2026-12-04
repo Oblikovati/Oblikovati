@@ -36,8 +36,16 @@ fn then_arrowheads_options_checked(world: &mut ApplicationWorld) {
         "1st Arrowhead Inside",
         "2nd Arrowhead Inside",
     ] {
-        world.expect_text(label);
+        assert!(
+            world.menu_row_checked(label),
+            "expected {label:?} menu item to be checked"
+        );
     }
+    let dim = active_dimensions(world).pop().expect("placed dimension");
+    assert!(
+        dim.first_arrowhead_inside && dim.second_arrowhead_inside,
+        "expected both arrowheads inside in dimension model"
+    );
 }
 
 #[then("Leader is available")]
@@ -347,7 +355,10 @@ fn given_two_edges_for_linear_sum(world: &mut ApplicationWorld) {
 
 #[then("Parallel is checked")]
 fn then_parallel_checked(world: &mut ApplicationWorld) {
-    world.expect_text("Parallel");
+    assert!(
+        world.menu_row_checked("Parallel"),
+        "expected Parallel dimension type menu item to be checked"
+    );
 }
 
 #[when("I choose Linear Sum")]

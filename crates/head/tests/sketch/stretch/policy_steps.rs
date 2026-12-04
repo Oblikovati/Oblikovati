@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Step definitions for `features/sketch/stretch` scenarios 14-20 (constraint policies & multi-curve).
-use super::ApplicationWorld;
+use super::{ApplicationWorld, diagnostics};
 use super::stretch_helpers as h;
 use crate::work_sketch::HeadSketchWork;
 use cucumber::{given, then, when};
@@ -317,7 +317,18 @@ fn geom_resumes_higher_extended(world: &mut ApplicationWorld) {
 }
 
 #[then("no dimensional constraint question appears in this path")]
-fn no_dim_question(_world: &mut ApplicationWorld) {}
+fn no_dim_question(world: &mut ApplicationWorld) {
+    let status = world.state().sketch_stretch.expect("Stretch open");
+    assert_ne!(
+        status.stage,
+        GuiSketchStretchStage::ConfirmDimRelax,
+        "unexpected dimensional constraint prompt"
+    );
+    assert!(
+        diagnostics::window_geometry("Relax Dimensions").is_none(),
+        "expected no Relax Dimensions modal"
+    );
+}
 
 #[given("fresh Stretch options show both policies as Prompt")]
 fn fresh_both_prompt(world: &mut ApplicationWorld) {

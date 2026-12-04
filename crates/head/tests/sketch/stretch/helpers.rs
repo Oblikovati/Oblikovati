@@ -14,6 +14,8 @@ use std::cell::RefCell;
 pub(super) struct StretchTestMemory {
     pub saved_path: Option<std::path::PathBuf>,
     pub points_before: Vec<[f64; 2]>,
+    pub points_after: Vec<[f64; 2]>,
+    pub undone_points: Option<Vec<[f64; 2]>>,
     pub lines_before: Vec<(SketchEntityId, [[f64; 2]; 2])>,
     pub remembered_settings_px: Option<[i32; 2]>,
     pub bar_pos_before: Option<[f32; 2]>,

@@ -125,14 +125,23 @@ fn ellipse_preview_original(world: &mut ApplicationWorld) {
 
 #[then("no question or error appears")]
 fn no_question_or_error(world: &mut ApplicationWorld) {
-    if let Some(status) = world.state().sketch_scale {
-        assert!(!matches!(
+    let status = world
+        .state()
+        .sketch_scale
+        .expect("Scale should remain open after applying factor 1");
+    assert!(
+        !matches!(
             status.stage,
             GuiSketchScaleStage::ConfirmDimRelax
                 | GuiSketchScaleStage::ConfirmGeomRemove
                 | GuiSketchScaleStage::ConstrainedRejection
-        ));
-    }
+        ),
+        "unexpected constraint prompt or rejection stage: {:?}",
+        status.stage
+    );
+    assert!(diagnostics::window_geometry("Relax Dimensions").is_none());
+    assert!(diagnostics::window_geometry("Remove Constraints").is_none());
+    assert!(diagnostics::window_geometry("Scale could not be completed").is_none());
 }
 
 #[then("the factor clears and Apply becomes disabled while Scale stays open")]

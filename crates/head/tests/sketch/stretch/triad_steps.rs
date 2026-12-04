@@ -308,7 +308,19 @@ fn whole_curve_rtl_drag(world: &mut ApplicationWorld) {
 }
 
 #[then("no blue selected highlight is visible")]
-fn no_blue_highlight(_world: &mut ApplicationWorld) {}
+fn no_blue_highlight(world: &mut ApplicationWorld) {
+    assert!(
+        world.state().sketch_stretch.is_none(),
+        "expected Stretch not yet open before preselection check"
+    );
+    let sketch = h::current_sketch(world);
+    let after: Vec<_> = sketch.points().iter().map(|p| p.position).collect();
+    let before = h::STRETCH_MEM.with(|m| m.borrow().points_before.clone());
+    assert_eq!(
+        after, before,
+        "enclosing drag should not modify sketch geometry"
+    );
+}
 
 #[when("Stretch is opened")]
 fn stretch_is_opened(world: &mut ApplicationWorld) {
@@ -317,10 +329,9 @@ fn stretch_is_opened(world: &mut ApplicationWorld) {
 
 #[then("geometry selection is active")]
 fn geom_selection_active(world: &mut ApplicationWorld) {
-    assert_eq!(
-        world.state().sketch_stretch.expect("Stretch").stage,
-        GuiSketchStretchStage::Geometry
-    );
+    let status = world.state().sketch_stretch.expect("Stretch");
+    assert_eq!(status.stage, GuiSketchStretchStage::Geometry);
+    assert_eq!(status.selection_count, 0);
 }
 
 #[given("the isolated fx80 dependency pair")]

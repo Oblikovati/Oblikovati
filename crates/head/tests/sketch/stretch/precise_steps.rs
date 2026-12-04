@@ -124,7 +124,29 @@ fn tab_angle_45(world: &mut ApplicationWorld) {
 }
 
 #[then("the diagonal has no clearly visible displacement in this view")]
-fn diag_no_clearly_visible_disp(_world: &mut ApplicationWorld) {}
+fn diag_no_clearly_visible_disp(world: &mut ApplicationWorld) {
+    assert!(
+        world.state().sketch_stretch.is_some(),
+        "expected Stretch to remain open before closing"
+    );
+    let sketch = h::current_sketch(world);
+    let (diag_id, after_pts) = h::find_diagonal(&sketch);
+    let before_pts = h::STRETCH_MEM.with(|m| {
+        m.borrow()
+            .lines_before
+            .iter()
+            .find(|(id, _)| *id == diag_id)
+            .expect("baseline diagonal")
+            .1
+    });
+    for (a, b) in after_pts.iter().zip(before_pts.iter()) {
+        let dist = (a[0] - b[0]).hypot(a[1] - b[1]);
+        assert!(
+            dist < 1.0,
+            "expected small displacement (< 1.0 cm) in this view, got {dist:.4} cm"
+        );
+    }
+}
 
 #[then("Stretch closes")]
 fn stretch_closes_step(world: &mut ApplicationWorld) {

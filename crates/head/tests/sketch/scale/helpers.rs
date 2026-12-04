@@ -20,6 +20,7 @@ pub(super) struct ScaleTestMemory {
     pub measured_min_dist: Option<String>,
     pub measured_max_dist: Option<String>,
     pub saved_path: Option<std::path::PathBuf>,
+    pub zero_circle_outcome: Option<(bool, bool)>,
 }
 
 thread_local! {
