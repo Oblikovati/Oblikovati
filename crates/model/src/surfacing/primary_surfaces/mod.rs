@@ -6,6 +6,7 @@
 pub(crate) mod basis;
 mod compat;
 pub mod coons;
+pub mod options;
 pub mod patch;
 pub mod primitives;
 pub mod rail;
@@ -16,11 +17,20 @@ pub mod skin;
 mod tests;
 
 pub(crate) use compat::make_curves_compatible;
-pub use coons::{SquareBoundarySpec, square_coons_patch, square_patch_from_boundaries};
+pub use coons::{
+    SquareBoundarySpec, apply_boundary_tangent_angle, square_coons_patch,
+    square_patch_from_boundaries,
+};
+pub use options::{
+    PrimitivesOptionWindowState, RevolveAxisOption, RevolveOptionWindowState, RevolveSurfaceType,
+    SpherePrimitiveType, SquareBlendType, SquareBoundaryRow, SquareOptionWindowState,
+    TorusPrimitiveOptions,
+};
 pub use patch::NurbsSurfacePatch;
 pub use primitives::{
-    primitive_cone, primitive_cube, primitive_cube_brep_body, primitive_cylinder, primitive_plane,
-    primitive_sphere, primitive_torus,
+    primitive_cone, primitive_cube, primitive_cube_bicubic, primitive_cube_brep_body,
+    primitive_cylinder, primitive_plane, primitive_sphere, primitive_sphere_no_pole,
+    primitive_torus,
 };
 pub use rail::{RailOptions, RailTransformControl, rail_surface, rail_surface_multi};
 pub use revolve::revolve_nurbs_surface;

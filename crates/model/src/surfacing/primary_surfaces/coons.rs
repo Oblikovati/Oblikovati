@@ -5,9 +5,10 @@
 use super::{
     NurbsSurfacePatch, PrimarySurfaceError,
     basis::{collocation_matrix, greville_abscissae, solve_linear_system},
-    make_curves_compatible, vec_dist,
+    make_curves_compatible, vec_add, vec_cross, vec_dist, vec_dot, vec_normalize, vec_scale,
+    vec_sub,
 };
-use crate::surfacing::{ContinuityOrder, curves::NurbsCurve3D};
+use crate::surfacing::{ContinuityOrder, SurfaceBoundaryEdge, curves::NurbsCurve3D};
 use serde::{Deserialize, Serialize};
 
 /// Maximum allowed 3D gap between adjacent boundary curve endpoints at any of the 4 corners.
@@ -47,7 +48,16 @@ pub fn square_patch_from_boundaries(
             &spec.curves[1],
             &spec.curves[2],
             &spec.curves[3],
-        ),
+        )
+        .or_else(|direct_err| {
+            build_sequential_four_boundary_square(
+                &spec.curves[0],
+                &spec.curves[1],
+                &spec.curves[2],
+                &spec.curves[3],
+            )
+            .map_err(|_| direct_err)
+        }),
         3 => build_three_boundary_square(&spec.curves[0], &spec.curves[1], &spec.curves[2]),
         2 => {
             let c0 = spec.curves[0].normalized_domain();
@@ -264,4 +274,123 @@ fn validate_corners(
         }
     }
     Ok(())
+}
+
+/// Auto-orient a sequential 4-edge loop `[e0, e1, e2, e3]` into `[c0, c1, d0, d1]`.
+fn build_sequential_four_boundary_square(
+    e0: &NurbsCurve3D,
+    e1: &NurbsCurve3D,
+    e2: &NurbsCurve3D,
+    e3: &NurbsCurve3D,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let c0 = e0.normalized_domain();
+    let p10 = c0.eval(1.0);
+    let p00 = c0.eval(0.0);
+    let tol = COONS_CORNER_TOLERANCE;
+
+    let orient_from = |c: &NurbsCurve3D, start: [f64; 3]| -> Option<NurbsCurve3D> {
+        let n = c.normalized_domain();
+        if vec_dist(n.eval(0.0), start) <= tol {
+            Some(n)
+        } else if vec_dist(n.eval(1.0), start) <= tol {
+            Some(reverse_curve(&n))
+        } else {
+            None
+        }
+    };
+
+    // Case A: e0 (c0) -> e1 (d1) -> e2 (c1 reversed) -> e3 (d0 reversed).
+    if let Some(d1) = orient_from(e1, p10)
+        && let Some(c1_rev) = orient_from(e2, d1.eval(1.0))
+        && let Some(d0_rev) = orient_from(e3, c1_rev.eval(1.0))
+        && vec_dist(d0_rev.eval(1.0), p00) <= tol
+    {
+        return square_coons_patch(&c0, &reverse_curve(&c1_rev), &reverse_curve(&d0_rev), &d1);
+    }
+
+    // Case B: e0 (c0) -> e1 (d0) -> e2 (c1) -> e3 (d1 reversed).
+    if let Some(d0) = orient_from(e1, p00)
+        && let Some(c1) = orient_from(e2, d0.eval(1.0))
+        && let Some(d1_rev) = orient_from(e3, c1.eval(1.0))
+        && vec_dist(d1_rev.eval(1.0), p10) <= tol
+    {
+        return square_coons_patch(&c0, &c1, &d0, &reverse_curve(&d1_rev));
+    }
+
+    Err(PrimarySurfaceError::InvalidInput(
+        "four boundary curves do not form a closed loop".into(),
+    ))
+}
+
+/// Rotate the first interior cross-boundary CV row along `edge` by `angle_deg` degrees about the
+/// boundary tangent direction, tilting the surface departure angle relative to the adjacent tangent plane.
+pub fn apply_boundary_tangent_angle(
+    patch: &NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    angle_deg: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    if !angle_deg.is_finite() {
+        return Err(PrimarySurfaceError::InvalidInput(
+            "tangent angle must be finite".into(),
+        ));
+    }
+    let rad = angle_deg.to_radians();
+    let (sin_a, cos_a) = rad.sin_cos();
+    let mut grid = patch.cv_grid.clone();
+    let nu = patch.poles_u();
+    let nv = patch.poles_v();
+
+    let rotate_row = |p_edge: [f64; 3], p_adj: [f64; 3], axis: [f64; 3]| -> [f64; 3] {
+        let v = vec_sub(p_adj, p_edge);
+        let term1 = vec_scale(v, cos_a);
+        let term2 = vec_scale(vec_cross(axis, v), sin_a);
+        let term3 = vec_scale(axis, vec_dot(axis, v) * (1.0 - cos_a));
+        vec_add(p_edge, vec_add(term1, vec_add(term2, term3)))
+    };
+
+    match edge {
+        SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => {
+            let (i_edge, i_adj) = if matches!(edge, SurfaceBoundaryEdge::UMin) {
+                (0, 1)
+            } else {
+                (nu - 1, nu - 2)
+            };
+            for (j, slot) in grid[i_adj].iter_mut().enumerate().take(nv) {
+                let j0 = j.saturating_sub(1);
+                let j1 = (j + 1).min(nv - 1);
+                let tan = vec_normalize(vec_sub(
+                    patch.cv_grid[i_edge][j1],
+                    patch.cv_grid[i_edge][j0],
+                ))
+                .unwrap_or([0.0, 1.0, 0.0]);
+                *slot = rotate_row(patch.cv_grid[i_edge][j], patch.cv_grid[i_adj][j], tan);
+            }
+        }
+        SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => {
+            let (j_edge, j_adj) = if matches!(edge, SurfaceBoundaryEdge::VMin) {
+                (0, 1)
+            } else {
+                (nv - 1, nv - 2)
+            };
+            for (i, row) in grid.iter_mut().enumerate().take(nu) {
+                let i0 = i.saturating_sub(1);
+                let i1 = (i + 1).min(nu - 1);
+                let tan = vec_normalize(vec_sub(
+                    patch.cv_grid[i1][j_edge],
+                    patch.cv_grid[i0][j_edge],
+                ))
+                .unwrap_or([1.0, 0.0, 0.0]);
+                row[j_adj] = rotate_row(patch.cv_grid[i][j_edge], patch.cv_grid[i][j_adj], tan);
+            }
+        }
+    }
+
+    NurbsSurfacePatch::new(
+        patch.u_degree,
+        patch.v_degree,
+        patch.u_knots.clone(),
+        patch.v_knots.clone(),
+        grid,
+        patch.weights.clone(),
+    )
 }

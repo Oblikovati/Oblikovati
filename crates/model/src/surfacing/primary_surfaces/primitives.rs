@@ -3,7 +3,10 @@
 //! `primitive_cylinder`, `primitive_sphere`, `primitive_torus`) matching `NURBS-API.md` (#4251).
 
 use super::{
-    NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit, revolve::revolve_nurbs_surface,
+    NurbsSurfacePatch, PrimarySurfaceError,
+    basis::{collocation_matrix, solve_linear_system},
+    orthogonal_unit,
+    revolve::revolve_nurbs_surface,
     vec_add, vec_cross, vec_norm, vec_normalize, vec_scale,
 };
 use crate::feature::non_parametric_base::{
@@ -366,4 +369,107 @@ pub fn primitive_cube_brep_body(
             wires: Vec::new(),
         }],
     })
+}
+
+/// Construct 6 separate bicubic (`degree 3 x 3`, single-span) NURBS surfaces forming a cube of
+/// edge length `edge` centred at `center`.
+pub fn primitive_cube_bicubic(
+    center: [f64; 3],
+    edge: f64,
+) -> Result<Vec<NurbsSurfacePatch>, PrimarySurfaceError> {
+    if !edge.is_finite() || edge <= 0.0 {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cube edge ({edge}) must be positive and finite"
+        )));
+    }
+    let half = 0.5 * edge;
+    let origin = [center[0] - half, center[1] - half, center[2] - half];
+    let bilinear = primitive_cube(origin, edge, edge, edge)?;
+    let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
+    let mut out = Vec::with_capacity(6);
+    for face in bilinear {
+        let mut grid = vec![vec![[0.0; 3]; 4]; 4];
+        for (i, row) in grid.iter_mut().enumerate() {
+            let u = (i as f64) / 3.0;
+            for (j, cell) in row.iter_mut().enumerate() {
+                let v = (j as f64) / 3.0;
+                *cell = face.eval(u, v);
+            }
+        }
+        out.push(NurbsSurfacePatch::new(
+            3,
+            3,
+            knots.clone(),
+            knots.clone(),
+            grid,
+            None,
+        )?);
+    }
+    Ok(out)
+}
+
+/// Construct a closed 6-patch bicubic inflated-cube (no-pole) NURBS sphere centred at `center`
+/// with `radius > 0`. Every patch has non-degenerate normals everywhere (no singular pole points).
+pub fn primitive_sphere_no_pole(
+    center: [f64; 3],
+    radius: f64,
+) -> Result<Vec<NurbsSurfacePatch>, PrimarySurfaceError> {
+    if center.iter().any(|c| !c.is_finite()) {
+        return Err(PrimarySurfaceError::InvalidInput(
+            "sphere center must be finite".into(),
+        ));
+    }
+    if !radius.is_finite() || radius <= 0.0 {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "sphere radius ({radius}) must be positive and finite"
+        )));
+    }
+    let params = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
+    let knots = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+    let mat = collocation_matrix(&params, 5, &knots);
+
+    // 6 cube faces: (normal, u_axis, v_axis) with outward right-handed orientation (u x v = n).
+    let faces_basis: [([f64; 3], [f64; 3], [f64; 3]); 6] = [
+        ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]),
+        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+        ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
+        ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+        ([0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+    ];
+
+    let mut patches = Vec::with_capacity(6);
+    for (n, u_ax, v_ax) in faces_basis {
+        let mut samples = vec![vec![[0.0; 3]; 6]; 6];
+        for (i, &u) in params.iter().enumerate() {
+            let s = 2.0 * u - 1.0;
+            for (j, &v) in params.iter().enumerate() {
+                let t = 2.0 * v - 1.0;
+                let dir = vec_add(n, vec_add(vec_scale(u_ax, s), vec_scale(v_ax, t)));
+                let unit = vec_normalize(dir).unwrap_or(n);
+                samples[i][j] = vec_add(center, vec_scale(unit, radius));
+            }
+        }
+        let mut temp = vec![vec![[0.0; 3]; 6]; 6];
+        for j in 0..6 {
+            let rhs: Vec<[f64; 3]> = (0..6).map(|i| samples[i][j]).collect();
+            let solved = solve_linear_system(mat.clone(), rhs)?;
+            for i in 0..6 {
+                temp[i][j] = solved[i];
+            }
+        }
+        let mut grid = vec![vec![[0.0; 3]; 6]; 6];
+        for i in 0..6 {
+            grid[i] = solve_linear_system(mat.clone(), temp[i].clone())?;
+        }
+        patches.push(NurbsSurfacePatch::new(
+            5,
+            5,
+            knots.clone(),
+            knots.clone(),
+            grid,
+            None,
+        )?);
+    }
+    Ok(patches)
 }
