@@ -160,7 +160,13 @@ impl_desktop_owner! {
                 self.construction_aids.toggle_active_plane();
                 Ok(true)
             }
-            CenterPivot
+            PromoteConstructionPlane
+            | CreateSkin
+            | CreateRail
+            | CreateSquare
+            | CreateSurfaceRevolve
+            | CreateSurfacePrimitive
+            | CenterPivot
             | ToggleSymmetry
             | ToggleCvDisplay
             | ToggleHullDisplay

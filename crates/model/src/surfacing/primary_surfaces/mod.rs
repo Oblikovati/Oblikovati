@@ -18,7 +18,9 @@ mod tests;
 pub(crate) use compat::make_curves_compatible;
 pub use coons::square_coons_patch;
 pub use patch::NurbsSurfacePatch;
-pub use primitives::{primitive_cylinder, primitive_plane, primitive_sphere};
+pub use primitives::{
+    primitive_cone, primitive_cylinder, primitive_plane, primitive_sphere, primitive_torus,
+};
 pub use rail::rail_surface;
 pub use revolve::revolve_nurbs_surface;
 pub use skin::skin_surface;

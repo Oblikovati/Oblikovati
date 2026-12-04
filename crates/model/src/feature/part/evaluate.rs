@@ -467,6 +467,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::NonParametricBase(def) => {
                 self.evaluate_non_parametric_base(backend, id, def)
             }
+            PartFeatureDefinition::Surfacing(def) => {
+                self.evaluate_surfacing_feature(backend, id, def)
+            }
             PartFeatureDefinition::Simplify(def) => self.evaluate_simplify(backend, id, def),
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
             PartFeatureDefinition::CircularPattern(def) => {
@@ -475,9 +478,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::SketchDrivenPattern(def) => {
                 self.evaluate_sketch_driven_pattern(snapshot, backend, id, def)
             }
-            PartFeatureDefinition::RepairBodies(definition) => {
-                self.evaluate_repair_bodies(backend, id, definition)
-            }
+            PartFeatureDefinition::RepairBodies(d) => self.evaluate_repair_bodies(backend, id, d),
             definition @ PartFeatureDefinition::RectangularPattern(_) => {
                 self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
             }

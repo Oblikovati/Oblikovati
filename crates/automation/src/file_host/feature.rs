@@ -18,6 +18,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             "derive",
             "import",
             crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE,
+            crate::surfacing::KIND_SKIN,
+            crate::surfacing::KIND_RAIL,
+            crate::surfacing::KIND_SQUARE,
+            crate::surfacing::KIND_SURFACE_REVOLVE,
+            crate::surfacing::KIND_SURFACE_PRIMITIVE,
             featureargs::KIND_UNWRAP,
             featureargs::KIND_REVOLVE,
             featureargs::KIND_SWEEP,
@@ -67,6 +72,13 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     self.transient_brep.as_ref(),
                     args,
                 )
+            }
+            crate::surfacing::KIND_SKIN
+            | crate::surfacing::KIND_RAIL
+            | crate::surfacing::KIND_SQUARE
+            | crate::surfacing::KIND_SURFACE_REVOLVE
+            | crate::surfacing::KIND_SURFACE_PRIMITIVE => {
+                crate::surfacing::apply(self.files, replay, args)
             }
             featureargs::KIND_UNWRAP => crate::unwrap::apply(self.files, replay, args),
             featureargs::KIND_REVOLVE => crate::revolve::apply(self.files, replay, args),

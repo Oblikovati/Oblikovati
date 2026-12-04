@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Evaluate first-class `Surfacing` features into ordinary Martensite `NamedSolid` surface bodies
+//! carrying their producing `FeatureId` (M49 Step 2, #4251, #4261).
+
+use super::eval_helpers::prism_failure_kind;
+use super::*;
+use crate::{
+    BlendNamedTopology, EvaluationFailureKind,
+    transient_brep::{build_model_definition_shape, certify_shape},
+};
+use martensite_tkbrep::{
+    brep::BRepBuilder,
+    topexp::Explorer,
+    topods::{Shape, Shell},
+};
+use martensite_tkg3d::top_abs::ShapeEnum;
+use oblikovati_model::feature::{
+    FeatureId, non_parametric_base::NonParametricBaseOutputType, part::PartFeatureFailure,
+    surfacing_feature::ResolvedSurfacingFeature,
+};
+
+fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
+    if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {
+        return Ok(shape);
+    }
+    let builder = BRepBuilder::default();
+    let mut shell = Shell::default();
+    builder.make_shell(&mut shell);
+    let mut shell_shape = shell.into_shape();
+    let mut exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|e| format!("surfacing shell explorer: {e}"))?;
+    let mut count = 0usize;
+    for face in &mut exp {
+        builder
+            .add(&mut shell_shape, &face)
+            .map_err(|e| format!("surfacing shell add face: {e}"))?;
+        count += 1;
+    }
+    if count == 0 {
+        return Err("surfacing feature produced no faces".into());
+    }
+    Ok(shell_shape)
+}
+
+impl CertifiedNamedSolidEvaluator<'_> {
+    /// Evaluate a first-class `Surfacing` feature into a certified Martensite `NamedSolid` surface body.
+    pub(super) fn evaluate_named_surfacing_feature(
+        &mut self,
+        feature: FeatureId,
+        input: ResolvedSurfacingFeature,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let failure = |kind, msg| prism_failure_kind(feature, kind, msg);
+        let patch = input
+            .operation
+            .build_patch()
+            .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause.to_string()))?;
+        let body_model = patch.to_brep_body_model();
+        let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let shape = wrap_faces_as_shell(raw_shape)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        certify_shape(&shape, "surfacingFeature")
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let topology = BlendNamedTopology::from_non_parametric_base(
+            self.history,
+            self.document,
+            feature,
+            NonParametricBaseOutputType::Surface,
+            has_faces,
+            shape,
+            None,
+        )
+        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
+}

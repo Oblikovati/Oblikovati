@@ -74,6 +74,7 @@ mod slot;
 mod split;
 mod stitch;
 mod surface_trim;
+pub mod surfacing;
 mod sweep;
 mod thicken_offset;
 mod thread;

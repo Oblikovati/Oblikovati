@@ -450,3 +450,25 @@ pub(super) const NON_PARAMETRIC_BASE_FIELDS: &[FieldSpec] = &[
     enum_field("outputType", "string", &["surface", "solid", "composite"]),
     field("name", "string"),
 ];
+
+pub(super) const SURFACING_SKIN_KEYS: &[&str] = &["sections", "name"];
+pub(super) const SURFACING_RAIL_KEYS: &[&str] = &["profile", "rail1", "rail2", "name"];
+pub(super) const SURFACING_SQUARE_KEYS: &[&str] = &["c0", "c1", "d0", "d1", "name"];
+pub(super) const SURFACING_REVOLVE_KEYS: &[&str] =
+    &["profile", "axisOrigin", "axisDir", "angleRad", "name"];
+pub(super) const SURFACING_PRIMITIVE_KEYS: &[&str] = &[
+    "primitive",
+    "origin",
+    "center",
+    "uAxis",
+    "vAxis",
+    "axis",
+    "width",
+    "height",
+    "radius",
+    "bottomRadius",
+    "topRadius",
+    "majorRadius",
+    "minorRadius",
+    "name",
+];

@@ -210,6 +210,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::BendPart(_)
             | WorkGeometryDefinition::Freeform(_)
             | WorkGeometryDefinition::NonParametricBase(_)
+            | WorkGeometryDefinition::Surfacing(_)
             | WorkGeometryDefinition::RepairBodies(_)
             | WorkGeometryDefinition::Simplify(_)
             | WorkGeometryDefinition::Shell(_)

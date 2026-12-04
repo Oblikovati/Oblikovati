@@ -37,6 +37,8 @@ mod brep_advanced;
 mod brep_ops;
 #[path = "body_brep/nurbs_base_feature.rs"]
 mod nurbs_base_feature;
+#[path = "body_brep/surfacing_features.rs"]
+mod surfacing_features;
 
 #[derive(Default)]
 pub(crate) struct SilentObserver;

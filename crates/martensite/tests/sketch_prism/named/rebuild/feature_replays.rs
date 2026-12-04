@@ -50,6 +50,8 @@ mod split_replay;
 mod stitch_replay;
 #[path = "surface_trim_replay.rs"]
 mod surface_trim_replay;
+#[path = "surfacing_feature_replay.rs"]
+mod surfacing_feature_replay;
 #[path = "thicken_offset_replay.rs"]
 mod thicken_offset_replay;
 #[path = "thread_replay.rs"]
