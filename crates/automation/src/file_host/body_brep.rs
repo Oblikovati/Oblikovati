@@ -37,6 +37,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             )
             .map(Some);
         }
+        if crate::SURFACE_QUERY_METHODS.contains(&method) {
+            return crate::surface_queries::query(
+                self.files,
+                &mut self.part_update,
+                &mut self.part_topology,
+                method,
+                request,
+            )
+            .map(Some);
+        }
         if crate::BREP_METHODS.contains(&method) {
             return crate::brep_host::apply(
                 self.files,

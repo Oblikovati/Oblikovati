@@ -238,3 +238,181 @@ assert(queried.perf.facetCount == 48)
         .wait(&PerfFeatureHost, &mut output)
         .expect("run perf lua script");
 }
+
+#[derive(Default)]
+struct SurfaceQueryHost {
+    aligned: RefCell<bool>,
+    face_eval_key: RefCell<Option<String>>,
+}
+
+impl Caller for SurfaceQueryHost {
+    fn call(&self, method: &str, arguments: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: serde_json::Value =
+            serde_json::from_slice(arguments).map_err(|e| Error(e.to_string()))?;
+        match method {
+            "body.list" => Ok(br#"{
+                "bodies": [{
+                    "index": 0,
+                    "name": "Srf1",
+                    "solid": false,
+                    "visible": true,
+                    "faces": 1,
+                    "edges": 4,
+                    "vertices": 4,
+                    "shells": 1,
+                    "wires": 0,
+                    "key": "aa01",
+                    "style": "",
+                    "materialId": "",
+                    "faceKeys": ["ff010203"]
+                }]
+            }"#
+            .to_vec()),
+            "body.faceEvaluate" => {
+                if let Some(fk) = args.get("faceKey").and_then(|v| v.as_str()) {
+                    *self.face_eval_key.borrow_mut() = Some(fk.to_owned());
+                }
+                Ok(br#"{"points":[1.0,2.0,0.5]}"#.to_vec())
+            }
+            "surface.worldToUv" => {
+                if args.get("points").is_some() {
+                    Ok(br#"{
+                        "results": [
+                            {"u": 0.25, "v": 0.5, "point": [1.0, 2.0, 0.5], "distance": 0.0},
+                            {"u": 0.75, "v": 0.25, "point": [3.0, 1.0, 0.2], "distance": 0.0}
+                        ]
+                    }"#
+                    .to_vec())
+                } else {
+                    Ok(br#"{"u": 0.35, "v": 0.72, "point": [2.1, 3.6, 0.9], "distance": 0.0}"#
+                        .to_vec())
+                }
+            }
+            "features.add" => {
+                if args.get("kind").and_then(|v| v.as_str()) == Some("alignSurface") {
+                    *self.aligned.borrow_mut() = true;
+                }
+                Ok(br#"{"id": 1, "name": "Align1", "kind": "alignSurface"}"#.to_vec())
+            }
+            "surface.continuity" => {
+                if *self.aligned.borrow() {
+                    Ok(br#"{
+                        "maxGap": 0.0001,
+                        "maxAngleDeg": 0.002,
+                        "maxCurvatureDiff": 0.005,
+                        "g0": true,
+                        "g1": true,
+                        "g2": true,
+                        "samples": 17
+                    }"#
+                    .to_vec())
+                } else {
+                    Ok(br#"{
+                        "maxGap": 4.0,
+                        "maxAngleDeg": 12.5,
+                        "maxCurvatureDiff": 0.85,
+                        "g0": false,
+                        "g1": false,
+                        "g2": false,
+                        "samples": 17
+                    }"#
+                    .to_vec())
+                }
+            }
+            other => Err(Error(format!("unexpected method {other}"))),
+        }
+    }
+}
+
+#[test]
+fn lua_script_calls_body_face_keys_world_to_uv_and_surface_continuity() {
+    let engine = IsolatedLuaEngine::new(
+        Path::new(env!("CARGO_BIN_EXE_oblikovati-script-worker")),
+        Vec::new(),
+    );
+    let source = r#"
+local listed = oblikovati.body.list({})
+assert(#listed.bodies == 1)
+assert(#listed.bodies[1].faceKeys == 1)
+local fk = listed.bodies[1].faceKeys[1]
+assert(fk == "ff010203")
+
+local fe = oblikovati.body.faceEvaluate({
+    bodyIndex = 0,
+    faceKey = fk,
+    mode = "pointAtParam",
+    inputs = {0.5, 0.5},
+})
+assert(#fe.points == 3)
+
+local uv = oblikovati.surface.worldToUv({
+    body = "Skin1",
+    point = {2.1, 3.6, 0.9},
+})
+assert(math.abs(uv.u - 0.35) < 1e-6)
+assert(math.abs(uv.v - 0.72) < 1e-6)
+assert(uv.distance < 1e-6)
+
+local batch = oblikovati.surface.worldToUv({
+    body = "Skin1",
+    points = {{1.0, 2.0, 0.5}, {3.0, 1.0, 0.2}},
+})
+assert(#batch.results == 2)
+assert(math.abs(batch.results[1].u - 0.25) < 1e-6)
+
+local before = oblikovati.surface.continuity({
+    bodyA = "Skin1",
+    edgeA = "uMax",
+    bodyB = "Skin2",
+    edgeB = "uMin",
+    samples = 17,
+})
+assert(before.samples == 17)
+assert(before.g0 == false)
+assert(before.maxGap > 1.0)
+
+oblikovati.features.add({
+    kind = "alignSurface",
+    args = {
+        bodyRefs = {"Skin1", "Skin2"},
+        masterEdge = "uMax",
+        slaveEdge = "uMin",
+        continuity = "g2Curvature",
+    },
+})
+
+local after = oblikovati.surface.continuity({
+    bodyA = "Skin1",
+    edgeA = "uMax",
+    bodyB = "Skin2",
+    edgeB = "uMin",
+    samples = 17,
+})
+assert(after.g0 == true)
+assert(after.g1 == true)
+assert(after.g2 == true)
+assert(after.maxGap < 0.01)
+assert(after.maxAngleDeg < 0.1)
+assert(after.maxCurvatureDiff < 0.1)
+"#;
+    let host = SurfaceQueryHost::default();
+    let mut output = Vec::new();
+    let mut execution = engine
+        .start(ScriptProgram {
+            source: source.into(),
+            limits: ScriptLimits::default(),
+            methods: vec![
+                "body.list".into(),
+                "body.faceEvaluate".into(),
+                "features.add".into(),
+                "surface.worldToUv".into(),
+                "surface.continuity".into(),
+            ],
+            parse_only: false,
+        })
+        .expect("start surface query lua script");
+    execution
+        .wait(&host, &mut output)
+        .expect("run surface query lua script");
+    assert_eq!(host.face_eval_key.borrow().as_deref(), Some("ff010203"));
+}

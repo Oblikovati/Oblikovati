@@ -4,6 +4,7 @@
 //! (Milestone M49 P1, #4251).
 
 pub(crate) mod basis;
+mod closest_point;
 mod compat;
 pub mod coons;
 pub mod options;

@@ -39,6 +39,8 @@ mod brep_ops;
 mod car_w1_mirror_trim_range;
 #[path = "body_brep/nurbs_base_feature.rs"]
 mod nurbs_base_feature;
+#[path = "body_brep/surface_continuity_world2uv.rs"]
+mod surface_continuity_world2uv;
 #[path = "body_brep/surface_probes_p1_p4.rs"]
 mod surface_probes_p1_p4;
 #[path = "body_brep/surface_probes_p5_p12.rs"]
