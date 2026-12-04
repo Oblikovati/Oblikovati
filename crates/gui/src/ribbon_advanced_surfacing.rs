@@ -11,9 +11,9 @@ use crate::{
     GuiSurfacingToolKind,
 };
 use entries::{
-    active_tool_session_entries, blend_fillet_panel_entries, construction_panel_entries,
-    curve_edit_panel_entries, curve_panel_entries, deform_panel_entries, evaluate_panel_entries,
-    mesh_panel_entries, shell_panel_entries, subdivision_panel_entries, surface_edit_panel_entries,
+    blend_fillet_panel_entries, construction_panel_entries, curve_edit_panel_entries,
+    curve_panel_entries, deform_panel_entries, evaluate_panel_entries, mesh_panel_entries,
+    shell_panel_entries, subdivision_panel_entries, surface_edit_panel_entries,
     surface_panel_entries, symmetry_panel_entries,
 };
 use imgui::Ui;
@@ -192,12 +192,20 @@ fn draw_tool_panel(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let active_tool = state.advanced_surfacing.active_surfacing_tool;
-    let mut panel_has_active_tool = false;
+    let active_primitive = state
+        .advanced_surfacing
+        .active_tool_params
+        .get("primitive_kind")
+        .map(|v| v.round().max(0.0) as usize);
     for (index, (label, kind, action)) in entries.iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        let active = active_tool == Some(*kind);
-        panel_has_active_tool |= active;
+        let active = match action {
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(prim),
+            ) => active_tool == Some(*kind) && active_primitive == Some(prim.index()),
+            _ => active_tool == Some(*kind),
+        };
         let lit = active.then(|| {
             ui.push_style_color(
                 imgui::StyleColor::Button,
@@ -206,13 +214,6 @@ fn draw_tool_panel(
         });
         icons.command_button(ui, label, action.clone(), state, size, actions);
         drop(lit);
-    }
-    if panel_has_active_tool {
-        for (offset, (label, action)) in active_tool_session_entries().into_iter().enumerate() {
-            let (position, size) = icons.appearance.cell(entries.len() + offset);
-            icons.cursor(ui, origin, position);
-            icons.command_button(ui, label, action, state, size, actions);
-        }
     }
 }
 

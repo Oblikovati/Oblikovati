@@ -11,9 +11,9 @@ use crate::surfacing::fillets_blends::{
     build_surface_fillet_with_trim,
 };
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, primitive_cone, primitive_cylinder, primitive_plane,
-    primitive_sphere, primitive_torus, rail_surface, revolve_nurbs_surface, skin_surface,
-    square_coons_patch,
+    NurbsSurfacePatch, PrimarySurfaceError, primitive_cone, primitive_cube_brep_body,
+    primitive_cylinder, primitive_plane, primitive_sphere, primitive_torus, rail_surface,
+    revolve_nurbs_surface, skin_surface, square_coons_patch,
 };
 use crate::surfacing::subd::{SubdCage, canonical_edge, subd_to_nurbs_patches};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
@@ -68,6 +68,9 @@ impl SurfacingOperation {
                 major_radius,
                 minor_radius,
             } => primitive_torus(*center, *axis, *major_radius, *minor_radius),
+            Self::PrimitiveCube { .. } => Err(PrimarySurfaceError::InvalidInput(
+                "PrimitiveCube produces a multi-face B-Rep body; use build_body_model()".into(),
+            )),
             Self::SetPlanar { .. } => Err(PrimarySurfaceError::InvalidInput(
                 "SetPlanar produces a trimmed B-Rep body; use build_body_model()".into(),
             )),
@@ -147,6 +150,13 @@ impl SurfacingOperation {
     /// trimmed surfaces, stitched fillets, and multi-patch SubD-to-NURBS surface bodies).
     pub fn build_body_model(&self) -> Result<BrepBodyModel, String> {
         match self {
+            Self::PrimitiveCube {
+                origin,
+                size_x,
+                size_y,
+                size_z,
+            } => primitive_cube_brep_body(*origin, *size_x, *size_y, *size_z)
+                .map_err(|e| e.to_string()),
             Self::SetPlanar {
                 boundary,
                 planarity_tol,

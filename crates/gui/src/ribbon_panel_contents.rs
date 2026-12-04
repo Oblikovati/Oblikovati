@@ -17,7 +17,7 @@ pub(crate) use muted::{
 };
 mod sketch;
 mod sketch3d;
-mod view_visibility;
+pub(crate) mod view_visibility;
 use muted::{muted_icon_commands, part_modify_controls};
 
 /// Beside the format toggles, which fill the panel's height.

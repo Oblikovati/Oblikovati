@@ -240,6 +240,7 @@ fn temporary_panel(
                 ) || !ui.is_mouse_clicked(imgui::MouseButton::Left)
                     || keep_on_click
                     || selector_hovered
+                    || crate::widget_abi::any_popup_open(ui)
                     || layout.additional.contains(ui.io().mouse_pos));
         });
     if context.additional_allowed && additional::draw(context, tab, layout, display) {
@@ -252,10 +253,10 @@ fn temporary_panel(
     if escape {
         display.temporary_escape_consumed = true;
     }
-    // Top-docked panels stay open; side-docked groups close on Escape (#3856).
     let close_group =
         escape && display.side_anchor.is_some() && matches!(shown, TemporaryPanel::Group(_));
-    if display.selector_escape || close_group || !keep || context.actions.len() != before {
+    let acted = flyout::has_closing_action(context.actions, before);
+    if display.selector_escape || close_group || !keep || acted {
         display.temporary = None;
     }
 }

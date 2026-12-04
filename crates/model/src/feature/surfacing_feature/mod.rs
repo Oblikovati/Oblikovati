@@ -123,6 +123,12 @@ pub enum SurfacingOperation {
         major_radius: f64,
         minor_radius: f64,
     },
+    PrimitiveCube {
+        origin: [f64; 3],
+        size_x: f64,
+        size_y: f64,
+        size_z: f64,
+    },
     SetPlanar {
         boundary: NurbsCurve3D,
         #[serde(default = "default_planarity_tol")]
@@ -206,7 +212,8 @@ impl SurfacingOperation {
             | Self::PrimitiveCylinder { .. }
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. } => "SurfacePrimitive",
+            | Self::PrimitiveTorus { .. }
+            | Self::PrimitiveCube { .. } => "SurfacePrimitive",
             Self::SetPlanar { .. } => "SetPlanar",
             Self::SurfaceOffset { .. } => "SurfaceOffset",
             Self::FreeformBlend { .. } => "FreeformBlend",
@@ -233,7 +240,8 @@ impl SurfacingOperation {
             | Self::PrimitiveCylinder { .. }
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. } => "Surface Primitive",
+            | Self::PrimitiveTorus { .. }
+            | Self::PrimitiveCube { .. } => "Surface Primitive",
             Self::SetPlanar { .. } => "Set Planar",
             Self::SurfaceOffset { .. } => "Surface Offset",
             Self::FreeformBlend { .. } => "Freeform Blend",

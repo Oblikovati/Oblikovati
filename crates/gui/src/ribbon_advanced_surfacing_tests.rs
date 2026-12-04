@@ -43,10 +43,26 @@ fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_
 
     let surface = surface_panel_entries();
     let labels: Vec<&str> = surface.iter().map(|(label, _, _)| *label).collect();
-    assert_eq!(labels, ["Skin", "Rail", "Square", "Revolve", "Primitives"]);
+    assert_eq!(
+        labels,
+        [
+            "Skin", "Rail", "Square", "Revolve", "Plane", "Cylinder", "Sphere", "Cone", "Torus",
+            "Cube",
+        ]
+    );
     for (_, _, action) in &surface {
         assert!(action.enabled(&state));
     }
+    let primitive_kinds: Vec<_> = surface
+        .iter()
+        .filter_map(|(_, _, action)| match action {
+            GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(kind),
+            ) => Some(*kind),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(primitive_kinds, crate::GuiSurfacePrimitiveKind::ALL);
 
     let blend_fillet = blend_fillet_panel_entries();
     assert_eq!(blend_fillet.len(), 1);
@@ -69,13 +85,6 @@ fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_
     assert_eq!(subdivision[0].0, "SubD");
     assert_eq!(subdivision[0].1, GuiSurfacingToolKind::SubdSurface);
     assert!(subdivision[0].2.enabled(&state));
-
-    let session_controls = active_tool_session_entries();
-    let session_labels: Vec<&str> = session_controls.iter().map(|(label, _)| *label).collect();
-    assert_eq!(session_labels, ["Accept", "Cancel"]);
-    for (_, action) in &session_controls {
-        assert!(action.enabled(&state));
-    }
 
     let shell = shell_panel_entries();
     assert_eq!(shell.len(), 1);

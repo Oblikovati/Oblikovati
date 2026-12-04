@@ -124,6 +124,13 @@ impl_desktop_owner! {
                 "advanced surfacing action {action:?}: expected an idle part document"
             ));
         }
+        if let CreateSurfacePrimitiveKind(kind) = action {
+            let mut session = SurfacingToolSession::new(GuiSurfacingToolKind::SurfacePrimitive);
+            session.set_param("primitive_kind", kind.index() as f64)?;
+            self.surfacing_studio.active_session = Some(session);
+            self.command_notice = Some(crate::DesktopCommandNotice::Ready);
+            return Ok(true);
+        }
         if let Some(tool) = tool_kind_for_action(&action) {
             return self.stage_surfacing_tool(tool);
         }

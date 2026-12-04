@@ -145,7 +145,7 @@ impl SurfacingToolSession {
     }
 
     fn build_primitive(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let kind = self.usize_param("primitive_kind", 0, 4)?;
+        let kind = self.usize_param("primitive_kind", 0, 5)?;
         match kind {
             0 => Ok(SurfacingOperation::PrimitivePlane {
                 origin,
@@ -179,7 +179,7 @@ impl SurfacingToolSession {
                     height: self.positive("height")?,
                 })
             }
-            _ => {
+            4 => {
                 let major_radius = self.positive("major_radius")?;
                 let minor_radius = self.positive("minor_radius")?;
                 if minor_radius >= major_radius {
@@ -194,6 +194,12 @@ impl SurfacingToolSession {
                     minor_radius,
                 })
             }
+            _ => Ok(SurfacingOperation::PrimitiveCube {
+                origin,
+                size_x: self.positive("width")?,
+                size_y: self.positive("depth")?,
+                size_z: self.positive("height")?,
+            }),
         }
     }
 

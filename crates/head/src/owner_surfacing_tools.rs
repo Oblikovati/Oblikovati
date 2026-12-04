@@ -52,6 +52,7 @@ impl SurfacingToolSession {
             GuiSurfacingToolKind::SurfacePrimitive => {
                 params.insert("primitive_kind".into(), 0.0);
                 params.insert("width".into(), 4.0);
+                params.insert("depth".into(), 4.0);
                 params.insert("height".into(), 4.0);
                 params.insert("radius".into(), 2.0);
                 params.insert("top_radius".into(), 1.0);
