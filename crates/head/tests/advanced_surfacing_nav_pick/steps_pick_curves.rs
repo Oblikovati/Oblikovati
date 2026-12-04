@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step definitions for Pick Blend Point, Pick Edit Point,
-//! Pick Curve on Surface, and Pick Chain (#4248, #4260, #4261).
+//! Pick Curve on Surface, and Pick Chain wired through `DesktopOwner` (#4248, #4260, #4261).
 
-use super::world::{NavPickWorld, SceneObj, SceneObjKind};
+use super::world::NavPickWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::GuiSurfacePickFilter;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
+use oblikovati_model::surfacing::studio::{
+    SurfacingObjectKind, SurfacingSceneObject, pick_curve_chain,
+};
 use oblikovati_model::surfacing::trim_extend::CurveOnSurface2D;
-use oblikovati_model::vec3;
 
 fn cos_line(a: [f64; 2], b: [f64; 2]) -> CurveOnSurface2D {
     CurveOnSurface2D {
@@ -57,10 +60,13 @@ fn given_trim_loop_four_segments(world: &mut NavPickWorld) {
 #[given("a patch with a geometry curve-on-surface and a visual highlight curve")]
 fn given_patch_cos_and_visual_curve(world: &mut NavPickWorld) {
     world.cos_segments = vec![cos_line([0.2, 0.2], [0.8, 0.8])];
-    let mut vis = SceneObj::surface("visual_highlight_1", NavPickWorld::default_patch());
-    vis.kind = SceneObjKind::HighlightCurve;
-    vis.patch = None;
-    world.scene.push(vis);
+    world
+        .owner
+        .surfacing_scene_mut()
+        .add_object(SurfacingSceneObject::typed(
+            "visual_highlight_1",
+            SurfacingObjectKind::HighlightCurve,
+        ));
 }
 
 #[given("three tangent-continuous curves joined end to end")]
@@ -79,17 +85,24 @@ fn given_active_chain_gap_005(world: &mut NavPickWorld) {
     given_three_tangent_curves(world);
     world.chain_gap_mm = 0.05;
     world.chain_max_gap_mm = 0.01;
-    world.picked_chain.insert(0);
+    world.picked_chain = pick_curve_chain(
+        &world.chain_curves,
+        0,
+        world.chain_gap_mm,
+        world.chain_max_gap_mm,
+    );
 }
 
 #[when("I pick the middle blend point")]
 fn when_pick_middle_blend_point(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::Cv);
     world.picked_blend_points.clear();
     world.picked_blend_points.insert(1);
 }
 
 #[when("I box two of them")]
 fn when_box_two_blend_points(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::Cv);
     world.picked_blend_points.clear();
     world.picked_blend_points.insert(1);
     world.picked_blend_points.insert(2);
@@ -99,6 +112,7 @@ fn when_box_two_blend_points(world: &mut NavPickWorld) {
     regex = r"^(I step the pick forward with the arrow key while holding the modifier|I press Right)$"
 )]
 fn when_step_edit_point_forward(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::Cv);
     if let Some(idx) = world.picked_edit_point
         && idx + 1 < world.edit_points.len()
     {
@@ -108,35 +122,30 @@ fn when_step_edit_point_forward(world: &mut NavPickWorld) {
 
 #[when("I click one segment")]
 fn when_click_one_cos_segment(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::TrimEdge);
     world.picked_cos_indices.clear();
     world.picked_cos_indices.insert(0);
 }
 
 #[when("I pick with the option restricted to visual curves")]
 fn when_pick_visual_curves_only(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::TrimEdge);
     world.picked_cos_indices.clear();
-    world.picked_objects.clear();
-    for obj in &world.scene {
-        if obj.kind == SceneObjKind::HighlightCurve {
-            world.picked_objects.insert(obj.id.clone());
-        }
-    }
+    world
+        .owner
+        .surfacing_scene_mut()
+        .pick_where(|o| o.kind == SurfacingObjectKind::HighlightCurve);
 }
 
 #[when("I pick chain on the first curve")]
 fn when_pick_chain_first(world: &mut NavPickWorld) {
-    world.picked_chain.clear();
-    world.picked_chain.insert(0);
-    for i in 1..world.chain_curves.len() {
-        let prev_end = world.chain_curves[i - 1].eval(1.0);
-        let next_start = world.chain_curves[i].eval(0.0);
-        let gap_mm = vec3::dist(prev_end, next_start) * 10.0 + world.chain_gap_mm;
-        if gap_mm <= world.chain_max_gap_mm {
-            world.picked_chain.insert(i);
-        } else {
-            break;
-        }
-    }
+    world.set_pick_filter(GuiSurfacePickFilter::Curve);
+    world.picked_chain = pick_curve_chain(
+        &world.chain_curves,
+        0,
+        world.chain_gap_mm,
+        world.chain_max_gap_mm,
+    );
 }
 
 #[when("I set Maximum Gap to 0.1 mm")]
@@ -177,8 +186,9 @@ fn then_only_that_cos_segment(world: &mut NavPickWorld) {
 #[then("only the visual highlight curve is picked")]
 fn then_only_visual_highlight_picked(world: &mut NavPickWorld) {
     assert!(world.picked_cos_indices.is_empty());
-    assert_eq!(world.picked_objects.len(), 1);
-    assert!(world.picked_objects.contains("visual_highlight_1"));
+    let picked = &world.owner.surfacing_scene().picked_objects;
+    assert_eq!(picked.len(), 1);
+    assert!(picked.contains("visual_highlight_1"));
 }
 
 #[then("all three curves are picked")]

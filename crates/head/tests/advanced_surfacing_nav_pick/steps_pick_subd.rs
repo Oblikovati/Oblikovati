@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cucumber step definitions for Grow/Shrink CV Selection, Pick Edge, Pick Face,
-//! Pick Subdiv, Pick Face Loop, Pick Subdiv Edge Loop, and Loop from Edge (#4248, #4260, #4261).
+//! Pick Subdiv, Pick Face Loop, Pick Subdiv Edge Loop, and Loop from Edge
+//! wired through `DesktopOwner` and `oblikovati_model::surfacing::studio` (#4248, #4260, #4261).
 
-use super::world::{NavPickWorld, SceneObj, SceneObjKind};
+use super::world::NavPickWorld;
 use cucumber::{given, then, when};
+use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiSurfacePickFilter};
+use oblikovati_head::HeadWork;
+use oblikovati_model::surfacing::studio::{
+    SurfacingObjectKind, SurfacingSceneObject, grow_cv_selection, shrink_cv_selection,
+};
 use oblikovati_model::surfacing::subd::SubdCage;
 
 // --- Grow / Shrink Selection ---
@@ -48,51 +54,15 @@ fn given_2x2_cv_block(world: &mut NavPickWorld) {
 
 #[when("I grow the selection")]
 fn when_grow_selection(world: &mut NavPickWorld) {
-    let (nu, nv) = world.cv_grid_dims;
-    let current: Vec<(usize, usize)> = world.picked_cvs.iter().copied().collect();
-    for (u, v) in current {
-        for du in -1_isize..=1 {
-            for dv in -1_isize..=1 {
-                let nu_i = if world.patch_periodic_u {
-                    (u as isize + du).rem_euclid(nu as isize) as usize
-                } else {
-                    let cand = u as isize + du;
-                    if cand < 0 || cand >= nu as isize {
-                        continue;
-                    }
-                    cand as usize
-                };
-                let nv_cand = v as isize + dv;
-                if nv_cand < 0 || nv_cand >= nv as isize {
-                    continue;
-                }
-                world.picked_cvs.insert((nu_i, nv_cand as usize));
-            }
-        }
-    }
+    world.set_pick_filter(GuiSurfacePickFilter::Cv);
+    world.picked_cvs =
+        grow_cv_selection(&world.picked_cvs, world.cv_grid_dims, world.patch_periodic_u);
 }
 
 #[when("I shrink the selection")]
 fn when_shrink_selection(world: &mut NavPickWorld) {
-    let current = world.picked_cvs.clone();
-    let mut next = std::collections::BTreeSet::new();
-    for &(u, v) in &current {
-        let all_neighbors = (-1_isize..=1).all(|du| {
-            (-1_isize..=1).all(|dv| {
-                let Some(uu) = u.checked_add_signed(du) else {
-                    return false;
-                };
-                let Some(vv) = v.checked_add_signed(dv) else {
-                    return false;
-                };
-                current.contains(&(uu, vv))
-            })
-        });
-        if all_neighbors {
-            next.insert((u, v));
-        }
-    }
-    world.picked_cvs = next;
+    world.set_pick_filter(GuiSurfacePickFilter::Cv);
+    world.picked_cvs = shrink_cv_selection(&world.picked_cvs);
 }
 
 #[then("the eight neighbouring CVs are added to the selection")]
@@ -122,11 +92,19 @@ fn then_only_centre_cv_remains(world: &mut NavPickWorld) {
 
 #[given("a patch with hulls displayed")]
 fn given_patch_with_hulls(world: &mut NavPickWorld) {
-    world.studio.show_hulls = true;
-    world.scene.push(SceneObj::surface(
-        "hull_patch",
-        NavPickWorld::default_patch(),
-    ));
+    if !world.owner.surfacing_overlay_flags().1 {
+        world
+            .owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleHullDisplay)
+            .expect("enable hull display");
+    }
+    world
+        .owner
+        .surfacing_scene_mut()
+        .add_object(SurfacingSceneObject::surface(
+            "hull_patch",
+            NavPickWorld::default_patch(),
+        ));
 }
 
 #[given("one CV of a hull segment is picked")]
@@ -148,22 +126,22 @@ fn given_subd_with_pentagon(world: &mut NavPickWorld) {
         vec![vec![0, 1, 2, 3, 4]],
     )
     .expect("valid pentagon subd cage");
-    let mut obj = SceneObj::surface("subd_pent", NavPickWorld::default_patch());
-    obj.kind = SceneObjKind::Subd;
-    obj.patch = None;
+    let mut obj = SurfacingSceneObject::typed("subd_pent", SurfacingObjectKind::Subd);
     obj.subd = Some(cage);
-    world.scene.push(obj);
+    world.owner.surfacing_scene_mut().add_object(obj);
     world.subd_has_pentagon = true;
 }
 
 #[when(regex = r"^(I click a hull segment|I left-click that hull segment)$")]
 fn when_click_hull_segment(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::Hull);
     world.picked_cvs.insert((0, 0));
     world.picked_cvs.insert((1, 0));
 }
 
 #[when("I click inside a hull face")]
 fn when_click_hull_face(world: &mut NavPickWorld) {
+    world.set_pick_filter(GuiSurfacePickFilter::Hull);
     world.picked_cvs.insert((0, 0));
     world.picked_cvs.insert((1, 0));
     world.picked_cvs.insert((0, 1));
@@ -203,23 +181,21 @@ fn then_pentagon_face_picked(world: &mut NavPickWorld) {
     regex = r"^(a NURBS surface and a subdivision body|a scene with a subdivision body and a NURBS surface overlapping)$"
 )]
 fn given_nurbs_and_subd(world: &mut NavPickWorld) {
-    world
-        .scene
-        .push(SceneObj::surface("nurbs_1", NavPickWorld::default_patch()));
-    let mut subd = SceneObj::surface("subd_1", NavPickWorld::default_patch());
-    subd.kind = SceneObjKind::Subd;
-    subd.patch = None;
+    let scene = world.owner.surfacing_scene_mut();
+    scene.add_object(SurfacingSceneObject::surface(
+        "nurbs_1",
+        NavPickWorld::default_patch(),
+    ));
+    let mut subd = SurfacingSceneObject::typed("subd_1", SurfacingObjectKind::Subd);
     subd.subd = Some(SubdCage::box_cage(10.0, 10.0, 10.0).expect("box cage"));
-    world.scene.push(subd);
+    scene.add_object(subd);
 }
 
 #[given("a subdivision body")]
 fn given_subd_body(world: &mut NavPickWorld) {
-    let mut subd = SceneObj::surface("subd_1", NavPickWorld::default_patch());
-    subd.kind = SceneObjKind::Subd;
-    subd.patch = None;
+    let mut subd = SurfacingSceneObject::typed("subd_1", SurfacingObjectKind::Subd);
     subd.subd = Some(SubdCage::plane_grid(4, 2, 20.0, 10.0).expect("quad grid"));
-    world.scene.push(subd);
+    world.owner.surfacing_scene_mut().add_object(subd);
 }
 
 #[given("a face loop that reaches a pentagon")]
@@ -250,12 +226,10 @@ fn given_no_subd_edge_picked(world: &mut NavPickWorld) {
 
 #[when(regex = r"^(I box-pick both with Pick Subdiv|I box both with Pick Subdivision Body)$")]
 fn when_box_pick_subdiv(world: &mut NavPickWorld) {
-    world.picked_objects.clear();
-    for obj in &world.scene {
-        if obj.kind == SceneObjKind::Subd {
-            world.picked_objects.insert(obj.id.clone());
-        }
-    }
+    world
+        .owner
+        .surfacing_scene_mut()
+        .pick_where(|o| o.kind == SurfacingObjectKind::Subd);
 }
 
 #[when("I pick a face loop")]
@@ -289,8 +263,9 @@ fn when_apply_loop_from_edge(world: &mut NavPickWorld) {
 
 #[then("only the subdivision body is picked")]
 fn then_only_subd_picked(world: &mut NavPickWorld) {
-    assert_eq!(world.picked_objects.len(), 1);
-    assert!(world.picked_objects.contains("subd_1"));
+    let picked = &world.owner.surfacing_scene().picked_objects;
+    assert_eq!(picked.len(), 1);
+    assert!(picked.contains("subd_1"));
 }
 
 #[then("all faces around the loop are picked")]

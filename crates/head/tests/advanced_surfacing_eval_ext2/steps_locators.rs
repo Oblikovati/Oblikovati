@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Precision locator BDD steps: Measure Angle, Measure Arc Length, Measure Diameter,
-//! Measure Radius, and Object to Plane Deviation (M49 Wave 11-B; #4256, #4261).
+//! Measure Radius, and Object to Plane Deviation wired through `DesktopOwner::locator_registry`
+//! and `oblikovati_model::surfacing::eval_tools` (M49 Wave 11-B; #4256, #4261).
 
-use super::world::{EvalExt2World, PlaneDeviationResult};
+use super::world::EvalExt2World;
 use cucumber::{given, then, when};
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
+use oblikovati_model::surfacing::eval_tools::evaluate_points_to_plane;
 use oblikovati_model::surfacing::keypoint_curves::{
     keypoint_arc_three_point, keypoint_circle, keypoint_line,
 };
@@ -42,7 +44,7 @@ fn when_measure_angle(world: &mut EvalExt2World) {
         world.angle_points[2],
     )
     .expect("three-point angle");
-    let _ = world.locator_registry.add(
+    let _ = world.owner.locator_registry_mut().add(
         "angle-1",
         LocatorDefinition::Angle {
             point_a: world.angle_points[0],
@@ -202,38 +204,6 @@ fn then_label_shows_infinity(world: &mut EvalExt2World) {
 
 // --- Object to Plane Deviation ---
 
-fn signed_distance_to_plane(pt: [f64; 3], origin: [f64; 3], normal: [f64; 3]) -> f64 {
-    let nlen = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2])
-        .sqrt()
-        .max(1e-12);
-    ((pt[0] - origin[0]) * normal[0]
-        + (pt[1] - origin[1]) * normal[1]
-        + (pt[2] - origin[2]) * normal[2])
-        / nlen
-}
-
-fn eval_points_to_plane(
-    pts: &[[f64; 3]],
-    origin: [f64; 3],
-    normal: [f64; 3],
-) -> PlaneDeviationResult {
-    let mut min_s = f64::INFINITY;
-    let mut max_s = f64::NEG_INFINITY;
-    let mut sum_s = 0.0_f64;
-    for &p in pts {
-        let d = signed_distance_to_plane(p, origin, normal);
-        min_s = min_s.min(d);
-        max_s = max_s.max(d);
-        sum_s += d;
-    }
-    PlaneDeviationResult {
-        min_signed: min_s,
-        max_signed: max_s,
-        mean_signed: sum_s / pts.len().max(1) as f64,
-        max_abs: min_s.abs().max(max_s.abs()),
-    }
-}
-
 #[given("a nearly planar curve and a construction plane")]
 fn given_nearly_planar_curve(world: &mut EvalExt2World) {
     let curve = NurbsCurve3D::interpolate_edit_points(
@@ -274,7 +244,7 @@ fn given_surface_crossing_plane(world: &mut EvalExt2World) {
     }
     world.plane_origin = [0.0, 0.0, 0.0];
     world.plane_normal = [0.0, 0.0, 1.0];
-    world.plane_deviation = Some(eval_points_to_plane(
+    world.plane_deviation = Some(evaluate_points_to_plane(
         &pts,
         world.plane_origin,
         world.plane_normal,
@@ -289,7 +259,7 @@ fn when_add_object_to_plane_locator(world: &mut EvalExt2World) {
     let pts: Vec<[f64; 3]> = (0..=24)
         .map(|i| curve.eval(t0 + (i as f64 / 24.0) * (t1 - t0)))
         .collect();
-    world.plane_deviation = Some(eval_points_to_plane(
+    world.plane_deviation = Some(evaluate_points_to_plane(
         &pts,
         world.plane_origin,
         world.plane_normal,
