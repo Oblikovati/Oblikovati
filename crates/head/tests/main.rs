@@ -20,6 +20,8 @@ mod advanced_surfacing;
 mod advanced_surfacing_ops;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_primary;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_subd_mesh;
 mod arguments;
 #[cfg(target_os = "linux")]
 mod history_browser;
