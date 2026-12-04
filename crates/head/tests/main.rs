@@ -32,6 +32,8 @@ mod advanced_surfacing_studio;
 mod advanced_surfacing_subd_mesh;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_subd_mesh_ext;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_surfaces_ext;
 mod arguments;
 #[cfg(target_os = "linux")]
 mod history_browser;
