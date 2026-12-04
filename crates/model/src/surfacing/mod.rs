@@ -13,6 +13,7 @@ mod cv_edit_tests;
 mod cv_frame;
 pub mod fillets_blends;
 pub mod keypoint_curves;
+pub mod locators;
 pub mod pivot;
 pub mod primary_surfaces;
 pub mod symmetry;
