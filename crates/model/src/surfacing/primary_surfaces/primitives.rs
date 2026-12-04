@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exact rational NURBS surface primitives (`primitive_plane`, `primitive_cylinder`,
-//! `primitive_sphere`) matching `NURBS-API.md` conventions (#4251).
+//! Exact rational NURBS surface primitives (`primitive_plane`, `primitive_cone`, `primitive_cube`,
+//! `primitive_cylinder`, `primitive_sphere`, `primitive_torus`) matching `NURBS-API.md` (#4251).
 
 use super::{
     NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit, revolve::revolve_nurbs_surface,
     vec_add, vec_cross, vec_norm, vec_normalize, vec_scale,
+};
+use crate::feature::non_parametric_base::{
+    BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::surfacing::curves::NurbsCurve3D;
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
@@ -238,4 +241,129 @@ pub fn primitive_torus(
     )
     .map_err(PrimarySurfaceError::InvalidInput)?;
     revolve_nurbs_surface(&generatrix, center, axis_hat, TAU)
+}
+
+/// Construct a 6-face closed NURBS box primitive starting at `origin = [x0, y0, z0]` with
+/// positive extents `(size_x, size_y, size_z)` and outward-pointing face normals.
+///
+/// Analytic total surface area is `2 * (size_x * size_y + size_y * size_z + size_z * size_x)`.
+///
+/// Example:
+/// ```ignore
+/// let faces = primitive_cube([0.0; 3], 4.0, 3.0, 2.0)?;
+/// assert_eq!(faces.len(), 6);
+/// ```
+pub fn primitive_cube(
+    origin: [f64; 3],
+    size_x: f64,
+    size_y: f64,
+    size_z: f64,
+) -> Result<Vec<NurbsSurfacePatch>, PrimarySurfaceError> {
+    if origin.iter().any(|c| !c.is_finite()) {
+        return Err(PrimarySurfaceError::InvalidInput(
+            "cube origin must be finite".into(),
+        ));
+    }
+    if !size_x.is_finite()
+        || size_x <= 0.0
+        || !size_y.is_finite()
+        || size_y <= 0.0
+        || !size_z.is_finite()
+        || size_z <= 0.0
+    {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cube sizes ({size_x}, {size_y}, {size_z}) must be positive and finite"
+        )));
+    }
+    let [x0, y0, z0] = origin;
+    Ok(vec![
+        // Bottom (z = z0, outward normal -Z)
+        primitive_plane(
+            [x0, y0, z0],
+            [0.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            size_y,
+            size_x,
+        )?,
+        // Top (z = z0 + size_z, outward normal +Z)
+        primitive_plane(
+            [x0, y0, z0 + size_z],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            size_x,
+            size_y,
+        )?,
+        // Front (y = y0, outward normal -Y)
+        primitive_plane(
+            [x0, y0, z0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            size_x,
+            size_z,
+        )?,
+        // Back (y = y0 + size_y, outward normal +Y)
+        primitive_plane(
+            [x0, y0 + size_y, z0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            size_z,
+            size_x,
+        )?,
+        // Left (x = x0, outward normal -X)
+        primitive_plane(
+            [x0, y0, z0],
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 0.0],
+            size_z,
+            size_y,
+        )?,
+        // Right (x = x0 + size_x, outward normal +X)
+        primitive_plane(
+            [x0 + size_x, y0, z0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            size_y,
+            size_z,
+        )?,
+    ])
+}
+
+/// Construct a 6-face closed NURBS box shell as an ADR-0044 `BrepBodyModel` suitable for
+/// `TransientBrepRegistry::create_from_model_definition` (sews into 1 closed shell with 6 faces).
+///
+/// Example:
+/// ```ignore
+/// let body = primitive_cube_brep_body([0.0; 3], 4.0, 3.0, 2.0)?;
+/// assert_eq!(body.faces.len(), 6);
+/// ```
+pub fn primitive_cube_brep_body(
+    origin: [f64; 3],
+    size_x: f64,
+    size_y: f64,
+    size_z: f64,
+) -> Result<BrepBodyModel, PrimarySurfaceError> {
+    let patches = primitive_cube(origin, size_x, size_y, size_z)?;
+    let faces = patches
+        .iter()
+        .map(|patch| BrepFaceModel {
+            surface: BrepSurfaceModel {
+                kind: "bspline".to_string(),
+                bspline: Some(patch.to_bspline_surface_model()),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .collect();
+    Ok(BrepBodyModel {
+        solid: false,
+        vertices: Vec::new(),
+        edges: Vec::new(),
+        faces,
+        lumps: vec![BrepLumpModel {
+            shells: vec![BrepShellModel {
+                faces: vec![0, 1, 2, 3, 4, 5],
+            }],
+            wires: Vec::new(),
+        }],
+    })
 }

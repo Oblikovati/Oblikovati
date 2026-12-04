@@ -367,3 +367,130 @@ fn unified_nurbs_curve_and_surface_chaining_works_without_conversion_glue() {
         "aligned surface must satisfy G1 continuity, got {report:?}"
     );
 }
+
+#[test]
+fn skin_options_crown_closed_and_rebuild_parity() {
+    let s0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
+    let s1 = NurbsCurve3D::line([0.0, 8.0, 0.0], [10.0, 8.0, 0.0]);
+
+    // Proportional crown (0.25 * 8.0 = 2.0 cm) and Absolute crown (1.25 cm + rebuild_spans).
+    let prop = skin_surface_with_options(
+        &[s0.clone(), s1.clone()],
+        &SkinOptions {
+            crown: SkinCrownMode::Proportional(0.25),
+            ..Default::default()
+        },
+    )
+    .expect("proportional crown");
+    assert_eq!(prop.v_degree, 2);
+    approx_pt(prop.eval(0.5, 0.0), [5.0, 0.0, 0.0], 1e-10, "prop v=0");
+    approx_pt(prop.eval(0.5, 1.0), [5.0, 8.0, 0.0], 1e-10, "prop v=1");
+    approx_pt(
+        prop.eval(0.5, 0.5),
+        [5.0, 4.0, 2.0],
+        1e-9,
+        "prop crown apex",
+    );
+
+    let abs = skin_surface_with_options(
+        &[s0, s1],
+        &SkinOptions {
+            crown: SkinCrownMode::Absolute(1.25),
+            rebuild_spans: Some(4),
+            min_span_length: 0.01,
+            ..Default::default()
+        },
+    )
+    .expect("absolute crown");
+    assert_eq!(abs.v_degree, 2);
+    approx_pt(abs.eval(0.5, 0.5), [5.0, 4.0, 1.25], 1e-7, "abs crown apex");
+
+    // Closed periodic loop skinning of 4 longitudinal rails around a square tube.
+    let loop_secs = vec![
+        NurbsCurve3D::line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]),
+        NurbsCurve3D::line([0.0, 4.0, 0.0], [10.0, 4.0, 0.0]),
+        NurbsCurve3D::line([0.0, 4.0, 4.0], [10.0, 4.0, 4.0]),
+        NurbsCurve3D::line([0.0, 0.0, 4.0], [10.0, 0.0, 4.0]),
+    ];
+    let closed = skin_surface_with_options(
+        &loop_secs,
+        &SkinOptions {
+            topology: SkinTopology::Closed,
+            ..Default::default()
+        },
+    )
+    .expect("closed skin");
+    for &u in &[0.0, 0.5, 1.0] {
+        approx_pt(
+            closed.eval(u, 0.0),
+            closed.eval(u, 1.0),
+            1e-10,
+            "closed seam",
+        );
+    }
+}
+
+#[test]
+fn rail_multi_generation_non_proportional_preserves_height() {
+    let g0 =
+        NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [2.0, 0.0, 1.0], [4.0, 0.0, 0.0]]).unwrap();
+    let g1 = NurbsCurve3D::from_bezier(vec![[0.0, 10.0, 0.0], [4.0, 10.0, 2.0], [8.0, 10.0, 0.0]])
+        .unwrap();
+    let rail1 = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]);
+    let rail2 = NurbsCurve3D::line([4.0, 0.0, 0.0], [8.0, 10.0, 0.0]);
+    let np_opts = RailOptions {
+        transform_control: RailTransformControl::NonProportional,
+        ..Default::default()
+    };
+
+    // Single gen NonProportional: rail widens 2x, orthogonal Z-height stays 0.5 (not 1.0).
+    let np_single =
+        rail_surface_multi(std::slice::from_ref(&g0), &rail1, Some(&rail2), &np_opts).unwrap();
+    assert!((np_single.eval(0.5, 1.0)[2] - 0.5).abs() < 1e-4);
+
+    // Multi-generation NonProportional: matches g0 at v=0, g1 at v=1, blends smoothly at v=0.5.
+    let np_multi =
+        rail_surface_multi(&[g0.clone(), g1.clone()], &rail1, Some(&rail2), &np_opts).unwrap();
+    approx_pt(np_multi.eval(0.5, 0.0), g0.eval(0.5), 1e-8, "multi v=0");
+    approx_pt(np_multi.eval(0.5, 1.0), g1.eval(0.5), 1e-8, "multi v=1");
+    assert!((np_multi.eval(0.5, 0.5)[2] - 0.75).abs() < 1e-3);
+}
+
+#[test]
+fn square_two_three_boundaries_and_cube_primitive_area() {
+    use crate::surfacing::ContinuityOrder;
+    let bz = |pts: Vec<[f64; 3]>| NurbsCurve3D::from_bezier(pts).unwrap();
+    let c0 = bz(vec![[0.0, 0.0, 0.0], [5.0, 0.0, 1.0], [10.0, 0.0, 0.0]]);
+    let c1 = bz(vec![[0.0, 6.0, 0.0], [5.0, 6.0, 0.5], [10.0, 6.0, 0.0]]);
+    let d0 = bz(vec![[0.0, 0.0, 0.0], [0.0, 3.0, 0.8], [0.0, 6.0, 0.0]]);
+    let cont = [ContinuityOrder::G0Position; 4];
+
+    let sq2 = square_patch_from_boundaries(&SquareBoundarySpec {
+        curves: vec![c0.clone(), c1.clone()],
+        continuities: cont,
+    })
+    .unwrap();
+    approx_pt(sq2.eval(0.5, 0.0), c0.eval(0.5), 1e-10, "sq2 c0");
+    approx_pt(sq2.eval(0.5, 1.0), c1.eval(0.5), 1e-10, "sq2 c1");
+    approx_pt(sq2.eval(0.0, 0.5), [0.0, 3.0, 0.0], 1e-10, "sq2 chord d0");
+
+    let sq3 = square_patch_from_boundaries(&SquareBoundarySpec {
+        curves: vec![c0, c1, d0.clone()],
+        continuities: cont,
+    })
+    .unwrap();
+    approx_pt(sq3.eval(0.0, 0.5), d0.eval(0.5), 1e-10, "sq3 d0");
+    approx_pt(sq3.eval(1.0, 0.5), [10.0, 3.0, 0.0], 1e-10, "sq3 auto d1");
+
+    let (dx, dy, dz) = (4.0, 3.0, 2.0);
+    let faces = primitive_cube([1.0, -1.0, 0.5], dx, dy, dz).unwrap();
+    assert_eq!(faces.len(), 6);
+    let area: f64 = faces
+        .iter()
+        .map(|f| vec_norm(vec_cross(f.du(0.5, 0.5), f.dv(0.5, 0.5))))
+        .sum();
+    assert!((area - 2.0 * (dx * dy + dy * dz + dz * dx)).abs() < 1e-10);
+    let body = primitive_cube_brep_body([1.0, -1.0, 0.5], dx, dy, dz).unwrap();
+    assert_eq!(body.faces.len(), 6);
+    assert_eq!(body.lumps[0].shells[0].faces, vec![0, 1, 2, 3, 4, 5]);
+}

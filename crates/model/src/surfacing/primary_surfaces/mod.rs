@@ -16,14 +16,18 @@ pub mod skin;
 mod tests;
 
 pub(crate) use compat::make_curves_compatible;
-pub use coons::square_coons_patch;
+pub use coons::{SquareBoundarySpec, square_coons_patch, square_patch_from_boundaries};
 pub use patch::NurbsSurfacePatch;
 pub use primitives::{
-    primitive_cone, primitive_cylinder, primitive_plane, primitive_sphere, primitive_torus,
+    primitive_cone, primitive_cube, primitive_cube_brep_body, primitive_cylinder, primitive_plane,
+    primitive_sphere, primitive_torus,
 };
-pub use rail::rail_surface;
+pub use rail::{RailOptions, RailTransformControl, rail_surface, rail_surface_multi};
 pub use revolve::revolve_nurbs_surface;
-pub use skin::skin_surface;
+pub use skin::{
+    SkinCrownMode, SkinFlowControl, SkinOptions, SkinTopology, skin_surface,
+    skin_surface_with_options,
+};
 
 use std::fmt;
 

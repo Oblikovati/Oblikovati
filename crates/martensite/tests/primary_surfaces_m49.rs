@@ -318,3 +318,104 @@ fn m49_unified_curve_to_surface_brep_roundtrip_and_align_chain() {
     let (_, aligned_face) = build_and_certify_patch(&mut reg, &aligned, "chained_aligned");
     assert_boundary_agreement(&aligned_face, &aligned, "chained_aligned");
 }
+
+#[test]
+fn m49_step6a_crowned_skin_multigen_birail_3boundary_square_and_stitched_cube() {
+    use oblikovati_model::surfacing::{
+        ContinuityOrder,
+        primary_surfaces::{
+            RailOptions, RailTransformControl, SkinCrownMode, SkinOptions, SquareBoundarySpec,
+            primitive_cube_brep_body, rail_surface_multi, skin_surface_with_options,
+            square_patch_from_boundaries,
+        },
+    };
+
+    let mut reg = TransientBrepRegistry::new();
+
+    // 1. Crowned 2-section Skin (Proportional crown -> quadratic V-degree).
+    let s0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
+    let s1 = NurbsCurve3D::line([0.0, 8.0, 0.0], [10.0, 8.0, 0.0]);
+    let crowned = skin_surface_with_options(
+        &[s0, s1],
+        &SkinOptions {
+            crown: SkinCrownMode::Proportional(0.2),
+            ..Default::default()
+        },
+    )
+    .expect("crowned skin");
+    let (crown_shape, crown_face) = build_and_certify_patch(&mut reg, &crowned, "crowned_skin");
+    assert_boundary_agreement(&crown_face, &crowned, "crowned_skin");
+    assert!(surface_area(&crown_shape, "crowned_skin") > 80.0);
+
+    // 2. Multi-generation NonProportional Birail.
+    let g0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [2.5, 0.0, 1.0], [5.0, 0.0, 0.0]])
+        .expect("g0");
+    let g1 = NurbsCurve3D::from_bezier(vec![[0.0, 10.0, 0.0], [4.0, 10.0, 1.8], [8.0, 10.0, 0.0]])
+        .expect("g1");
+    let r1 = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]);
+    let r2 = NurbsCurve3D::line([5.0, 0.0, 0.0], [8.0, 10.0, 0.0]);
+    let multi_bi = rail_surface_multi(
+        &[g0, g1],
+        &r1,
+        Some(&r2),
+        &RailOptions {
+            transform_control: RailTransformControl::NonProportional,
+            ..Default::default()
+        },
+    )
+    .expect("multi-gen non-proportional birail");
+    let (_, bi_face) = build_and_certify_patch(&mut reg, &multi_bi, "multigen_birail");
+    assert_boundary_agreement(&bi_face, &multi_bi, "multigen_birail");
+
+    // 3. 3-boundary Square patch (auto-generated closing 4th edge).
+    let c0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.8], [10.0, 0.0, 0.0]])
+        .expect("c0");
+    let c1 = NurbsCurve3D::from_bezier(vec![[0.0, 8.0, 0.0], [5.0, 8.0, 0.6], [10.0, 8.0, 0.0]])
+        .expect("c1");
+    let d0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [0.0, 4.0, 0.7], [0.0, 8.0, 0.0]])
+        .expect("d0");
+    let sq3 = square_patch_from_boundaries(&SquareBoundarySpec {
+        curves: vec![c0, c1, d0],
+        continuities: [ContinuityOrder::G0Position; 4],
+    })
+    .expect("3-boundary square");
+    let (_, sq3_face) = build_and_certify_patch(&mut reg, &sq3, "square_3boundary");
+    assert_boundary_agreement(&sq3_face, &sq3, "square_3boundary");
+
+    // 4. Stitched 6-face NURBS Cube primitive -> 1 closed shell, 6 faces, BRepCheckAnalyzer valid,
+    //    exact analytic surface area 2*(dx*dy + dy*dz + dz*dx).
+    let (dx, dy, dz) = (5.0, 4.0, 3.0);
+    let cube_body = primitive_cube_brep_body([0.0; 3], dx, dy, dz).expect("cube brep body");
+    let res = reg
+        .create_from_model_definition(&cube_body)
+        .expect("create_from_model_definition cube");
+    assert!(res.issues.is_none(), "cube issues: {:?}", res.issues);
+    assert_eq!(res.stats.faces, 6, "expected 6 faces in stitched cube");
+    assert_eq!(
+        res.stats.shells, 1,
+        "expected 1 sewn shell in stitched cube"
+    );
+
+    let cube_shape = reg
+        .shape_for_handle(res.handle)
+        .expect("cube shape")
+        .clone();
+    let valid = BRepCheckAnalyzer::new(&cube_shape, true, false, false)
+        .expect("cube analyzer")
+        .is_valid()
+        .expect("cube is_valid");
+    assert!(valid, "stitched 6-face cube failed BRepCheckAnalyzer");
+
+    let shell = topods::shell(&cube_shape).expect("stitched cube should be a Shell");
+    assert!(
+        shell.closed().expect("shell closed"),
+        "stitched 6-face cube shell must be closed"
+    );
+
+    let expected_area = 2.0 * (dx * dy + dy * dz + dz * dx);
+    let actual_area = surface_area(&cube_shape, "stitched_cube");
+    assert!(
+        (actual_area - expected_area).abs() < 1e-4,
+        "stitched cube area {actual_area} != {expected_area}"
+    );
+}

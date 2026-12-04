@@ -5,7 +5,11 @@ use super::{
     ContinuityOrder, ObjectPivot,
     transform::{SurfacingTransform, transform_brep_body},
 };
-use crate::feature::non_parametric_base::{BrepBodyModel, BsplinePoint3, BsplineSurfaceModel};
+use crate::feature::{
+    non_parametric_base::{BrepBodyModel, BsplinePoint3, BsplineSurfaceModel},
+    work_plane::WorkPlaneDefinition,
+};
+use crate::sketch::SketchPlane;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -14,7 +18,7 @@ const PLANE_EPS: f64 = 1e-12;
 
 /// Planar symmetry specification (`origin` in database units `cm` + unit `normal`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SymmetryPlane {
     pub origin: [f64; 3],
     pub normal: [f64; 3],
@@ -33,15 +37,8 @@ impl SymmetryPlane {
     /// Create a validated symmetry plane from `origin` (cm) and non-zero `normal`.
     /// Example: `SymmetryPlane::new([0.,0.,0.], [0.,2.,0.])?`.
     pub fn new(origin: [f64; 3], normal: [f64; 3]) -> Result<Self, String> {
-        if origin.iter().any(|c| !c.is_finite()) {
-            return Err(format!(
-                "symmetry plane origin {origin:?}: expected finite coordinates"
-            ));
-        }
-        if normal.iter().any(|c| !c.is_finite()) {
-            return Err(format!(
-                "symmetry plane normal {normal:?}: expected finite coordinates"
-            ));
+        if origin.iter().chain(&normal).any(|c| !c.is_finite()) {
+            return Err("symmetry plane origin and normal must have finite coordinates".into());
         }
         let unit = vec3::normalize(normal, PLANE_EPS)
             .ok_or_else(|| format!("symmetry plane normal {normal:?}: must be non-zero"))?;
@@ -58,54 +55,50 @@ impl SymmetryPlane {
         self
     }
 
+    fn world_plane(normal: [f64; 3], label: &str) -> Self {
+        Self {
+            origin: [0.0; 3],
+            normal,
+            name: Some(label.into()),
+        }
+    }
+
     /// World XZ plane (`y = 0`, normal `[0, 1, 0]`, matching `half-hood.symmetry.json`).
     pub fn world_xz() -> Self {
-        Self {
-            origin: [0.0, 0.0, 0.0],
-            normal: [0.0, 1.0, 0.0],
-            name: Some("XZ plane".into()),
-        }
+        Self::world_plane([0.0, 1.0, 0.0], "XZ plane")
     }
 
     /// World YZ plane (`x = 0`, normal `[1, 0, 0]`).
     pub fn world_yz() -> Self {
-        Self {
-            origin: [0.0, 0.0, 0.0],
-            normal: [1.0, 0.0, 0.0],
-            name: Some("YZ plane".into()),
-        }
+        Self::world_plane([1.0, 0.0, 0.0], "YZ plane")
     }
 
     /// World XY plane (`z = 0`, normal `[0, 0, 1]`).
     pub fn world_xy() -> Self {
-        Self {
-            origin: [0.0, 0.0, 0.0],
-            normal: [0.0, 0.0, 1.0],
-            name: Some("XY plane".into()),
-        }
+        Self::world_plane([0.0, 0.0, 1.0], "XY plane")
     }
 
     /// Signed distance from `point` to this plane along `self.normal`.
     pub fn signed_distance(&self, point: [f64; 3]) -> f64 {
         vec3::dot(vec3::sub(point, self.origin), self.normal)
     }
-
     /// Orthogonal projection of `point` onto this symmetry plane.
     pub fn project_point(&self, point: [f64; 3]) -> [f64; 3] {
-        let d = self.signed_distance(point);
-        vec3::sub(point, vec3::scale(self.normal, d))
+        vec3::sub(point, vec3::scale(self.normal, self.signed_distance(point)))
     }
-
     /// Reflect `point` across this symmetry plane.
     pub fn mirror_point(&self, point: [f64; 3]) -> [f64; 3] {
-        let d = self.signed_distance(point);
-        vec3::sub(point, vec3::scale(self.normal, 2.0 * d))
+        vec3::sub(
+            point,
+            vec3::scale(self.normal, 2.0 * self.signed_distance(point)),
+        )
     }
-
     /// Reflect a free direction vector across this symmetry plane.
     pub fn mirror_vector(&self, vector: [f64; 3]) -> [f64; 3] {
-        let d = vec3::dot(vector, self.normal);
-        vec3::sub(vector, vec3::scale(self.normal, 2.0 * d))
+        vec3::sub(
+            vector,
+            vec3::scale(self.normal, 2.0 * vec3::dot(vector, self.normal)),
+        )
     }
 
     /// Convert this plane into a `SurfacingTransform::MirrorPlane`.
@@ -115,11 +108,38 @@ impl SymmetryPlane {
             normal: self.normal,
         }
     }
+
+    /// Convert this symmetry plane into a persisted, sketch-selectable `WorkPlaneDefinition`.
+    pub fn to_work_plane_definition(&self) -> WorkPlaneDefinition {
+        let n = vec3::normalize(self.normal, PLANE_EPS).unwrap_or([0.0, 1.0, 0.0]);
+        let ref_axis = if n[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let x = vec3::normalize(vec3::cross(ref_axis, n), PLANE_EPS).unwrap_or([1.0, 0.0, 0.0]);
+        let y = vec3::cross(n, x);
+        let frame = SketchPlane::new(self.origin, x, y, Default::default())
+            .unwrap_or_else(|_| SketchPlane::xz());
+        WorkPlaneDefinition::Fixed(frame)
+    }
+
+    /// Reconstruct a `SymmetryPlane` from a persisted fixed `WorkPlaneDefinition`.
+    pub fn from_work_plane_definition(def: &WorkPlaneDefinition) -> Option<Self> {
+        let WorkPlaneDefinition::Fixed(frame) = def else {
+            return None;
+        };
+        Some(Self {
+            origin: frame.recipe().origin,
+            normal: frame.normal(),
+            name: None,
+        })
+    }
 }
 
 /// Per-layer and per-body symmetry modeling state (`SYMMETRY-PLANE.md`, `half-hood.symmetry.json`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SymmetryLayerState {
     pub layer_name: String,
     pub enabled: bool,
@@ -147,27 +167,22 @@ impl SymmetryLayerState {
     pub fn set_enabled(&mut self, enabled: bool) {
         self.enabled = enabled;
     }
-
     /// Suspend or resume ghost display without modifying the symmetry plane or enabled flag.
     pub fn set_display_suspended(&mut self, suspended: bool) {
         self.display_suspended = suspended;
     }
-
     /// Update this layer's symmetry plane (`Set Symmetry Plane`).
     pub fn set_plane(&mut self, plane: SymmetryPlane) {
         self.plane = plane;
     }
-
     /// Copy the symmetry plane from another layer without altering `enabled`.
     pub fn copy_plane_from(&mut self, other: &Self) {
         self.plane = other.plane.clone();
     }
-
     /// Set a per-body symmetry override on this layer.
     pub fn set_body_symmetry(&mut self, body_id: impl Into<String>, enabled: bool) {
         self.body_overrides.insert(body_id.into(), enabled);
     }
-
     /// Return whether `body_id` has active symmetry (per-body override or layer default).
     pub fn is_body_symmetric(&self, body_id: &str) -> bool {
         self.body_overrides
@@ -175,12 +190,10 @@ impl SymmetryLayerState {
             .copied()
             .unwrap_or(self.enabled)
     }
-
     /// Return whether a live dashed ghost mirror should be displayed for `body_id`.
     pub fn shows_ghost_for_body(&self, body_id: &str) -> bool {
         !self.display_suspended && self.is_body_symmetric(body_id)
     }
-
     /// Standard name for realized symmetric geometry (`Create Symmetric Geometry` -> `<name>_symmetric`).
     pub fn symmetric_object_name(original_name: &str) -> String {
         format!("{original_name}_symmetric")
@@ -256,23 +269,27 @@ fn enforce_surface_boundary_continuity(
             pu * pv
         ));
     }
+    use ContinuityOrder::{
+        G1Tangent, G2Curvature, G3CurvatureRate, ImpliedCurvature, ImpliedTangent,
+    };
+    use SurfaceBoundaryEdge::{UMax, UMin, VMax, VMin};
     let (along_count, cross_count, g2_ratio) = match boundary {
-        SurfaceBoundaryEdge::UMin => (
+        UMin => (
             pv,
             pu,
             g2_distance_ratio(&surf.knots_u, surf.degree_u, false),
         ),
-        SurfaceBoundaryEdge::UMax => (
+        UMax => (
             pv,
             pu,
             g2_distance_ratio(&surf.knots_u, surf.degree_u, true),
         ),
-        SurfaceBoundaryEdge::VMin => (
+        VMin => (
             pu,
             pv,
             g2_distance_ratio(&surf.knots_v, surf.degree_v, false),
         ),
-        SurfaceBoundaryEdge::VMax => (
+        VMax => (
             pu,
             pv,
             g2_distance_ratio(&surf.knots_v, surf.degree_v, true),
@@ -280,18 +297,9 @@ fn enforce_surface_boundary_continuity(
     };
     let needs_g1 = matches!(
         order,
-        ContinuityOrder::G1Tangent
-            | ContinuityOrder::ImpliedTangent
-            | ContinuityOrder::G2Curvature
-            | ContinuityOrder::ImpliedCurvature
-            | ContinuityOrder::G3CurvatureRate
+        G1Tangent | ImpliedTangent | G2Curvature | ImpliedCurvature | G3CurvatureRate
     );
-    let needs_g2 = matches!(
-        order,
-        ContinuityOrder::G2Curvature
-            | ContinuityOrder::ImpliedCurvature
-            | ContinuityOrder::G3CurvatureRate
-    );
+    let needs_g2 = matches!(order, G2Curvature | ImpliedCurvature | G3CurvatureRate);
     if needs_g2 && cross_count < 3 {
         return Err(format!(
             "symmetry G2 continuity requires >= 3 cross-boundary CVs, got {cross_count}"
@@ -360,12 +368,8 @@ fn to_arr(p: BsplinePoint3) -> [f64; 3] {
     [p.x, p.y, p.z]
 }
 
-fn from_arr(a: [f64; 3]) -> BsplinePoint3 {
-    BsplinePoint3 {
-        x: a[0],
-        y: a[1],
-        z: a[2],
-    }
+fn from_arr([x, y, z]: [f64; 3]) -> BsplinePoint3 {
+    BsplinePoint3 { x, y, z }
 }
 
 #[cfg(test)]
@@ -374,31 +378,36 @@ mod tests {
     use crate::feature::non_parametric_base::{BrepFaceModel, BrepSurfaceModel};
 
     fn half_hood_patch() -> BrepBodyModel {
-        let mut poles = Vec::with_capacity(16);
-        for iu in 0..4 {
-            let x = iu as f64 * 3.0;
-            // Slightly off-plane centerline at v=0, tilted tangent at v=1, arbitrary v=2, v=3.
-            poles.push(from_arr([x, 0.05, 1.0]));
-            poles.push(from_arr([x + 0.4, 1.5, 1.3]));
-            poles.push(from_arr([x + 0.2, 4.0, 0.9]));
-            poles.push(from_arr([x, 6.0, 0.0]));
-        }
+        let poles = (0..4)
+            .flat_map(|iu| {
+                let x = iu as f64 * 3.0;
+                [
+                    [x, 0.05, 1.0],
+                    [x + 0.4, 1.5, 1.3],
+                    [x + 0.2, 4.0, 0.9],
+                    [x, 6.0, 0.0],
+                ]
+                .map(from_arr)
+            })
+            .collect();
+        let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
+        let surf = BsplineSurfaceModel {
+            degree_u: 3,
+            degree_v: 3,
+            poles_u: 4,
+            poles_v: 4,
+            poles,
+            weights: None,
+            knots_u: knots.clone(),
+            knots_v: knots,
+            periodic_u: false,
+            periodic_v: false,
+        };
         BrepBodyModel {
             faces: vec![BrepFaceModel {
                 surface: BrepSurfaceModel {
                     kind: "bspline".into(),
-                    bspline: Some(BsplineSurfaceModel {
-                        degree_u: 3,
-                        degree_v: 3,
-                        poles_u: 4,
-                        poles_v: 4,
-                        poles,
-                        weights: None,
-                        knots_u: vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-                        knots_v: vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-                        periodic_u: false,
-                        periodic_v: false,
-                    }),
+                    bspline: Some(surf),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -408,10 +417,9 @@ mod tests {
     }
 
     #[test]
-    fn symmetry_layer_state_and_plane_defaults_match_spec() {
+    fn symmetry_layer_defaults_json_and_work_plane_round_trip() {
         let plane = SymmetryPlane::default();
-        assert_eq!(plane.origin, [0.0, 0.0, 0.0]);
-        assert_eq!(plane.normal, [0.0, 1.0, 0.0]);
+        assert_eq!((plane.origin, plane.normal), ([0.0; 3], [0.0, 1.0, 0.0]));
         assert_eq!(plane.mirror_point([3.0, 2.5, 1.0]), [3.0, -2.5, 1.0]);
 
         let mut layer = SymmetryLayerState::new("DefaultLayer", plane);
@@ -423,16 +431,34 @@ mod tests {
         layer.set_display_suspended(true);
         assert!(!layer.shows_ghost_for_body("hood"));
         assert_eq!(
-            SymmetryLayerState::symmetric_object_name("blend#2"),
-            "blend#2_symmetric"
+            SymmetryLayerState::symmetric_object_name("b"),
+            "b_symmetric"
         );
+
+        let custom = SymmetryPlane::new([1.0, -2.0, 3.0], [0.0, 3.0, 4.0])
+            .unwrap()
+            .with_name("HoodCenter");
+        layer.set_plane(custom.clone());
+        let json = serde_json::to_string(&layer).unwrap();
+        assert_eq!(
+            serde_json::from_str::<SymmetryLayerState>(&json).unwrap(),
+            layer
+        );
+        let bad_p = r#"{"origin":[0,0,0],"normal":[0,1,0],"extra":1}"#;
+        let bad_l = r#"{"layerName":"L","enabled":true,"plane":{"origin":[0,0,0],"normal":[0,1,0]},"bogus":1}"#;
+        assert!(serde_json::from_str::<SymmetryPlane>(bad_p).is_err());
+        assert!(serde_json::from_str::<SymmetryLayerState>(bad_l).is_err());
+
+        let wp = custom.to_work_plane_definition();
+        let rt = SymmetryPlane::from_work_plane_definition(&wp).expect("fixed work plane");
+        assert!(vec3::norm(vec3::sub(rt.origin, custom.origin)) < 1e-12);
+        assert!(vec3::norm(vec3::sub(rt.normal, custom.normal)) < 1e-12);
     }
 
     #[test]
-    fn enforce_g0_g1_g2_aligns_centerline_and_derivatives() {
+    fn enforce_g0_g1_g2_and_mirror_body_across_plane() {
         let body = half_hood_patch();
         let plane = SymmetryPlane::world_xz();
-
         let g0 = enforce_symmetry_plane_continuity(
             &body,
             0,
@@ -445,7 +471,6 @@ mod tests {
         for u in 0..4 {
             assert!(plane.signed_distance(to_arr(s0.poles[u * 4])).abs() < 1e-12);
         }
-
         let g2 = enforce_symmetry_plane_continuity(
             &body,
             0,
@@ -456,23 +481,15 @@ mod tests {
         .unwrap();
         let s2 = g2.faces[0].surface.bspline.as_ref().unwrap();
         for u in 0..4 {
-            let p0 = to_arr(s2.poles[u * 4]);
-            let p1 = to_arr(s2.poles[u * 4 + 1]);
-            let p2 = to_arr(s2.poles[u * 4 + 2]);
-            // G0: p0 on y=0
+            let (p0, p1, p2) = (
+                to_arr(s2.poles[u * 4]),
+                to_arr(s2.poles[u * 4 + 1]),
+                to_arr(s2.poles[u * 4 + 2]),
+            );
             assert!(p0[1].abs() < 1e-12);
-            // G1: p1 - p0 parallel to +Y normal (same X and Z as p0)
-            assert!((p1[0] - p0[0]).abs() < 1e-12);
-            assert!((p1[2] - p0[2]).abs() < 1e-12);
-            // G2 (single-span cubic Bezier -> ratio 2.0): y(p2) == 2 * y(p1)
+            assert!((p1[0] - p0[0]).abs() < 1e-12 && (p1[2] - p0[2]).abs() < 1e-12);
             assert!((p2[1] - 2.0 * p1[1]).abs() < 1e-12);
         }
-    }
-
-    #[test]
-    fn mirror_brep_body_across_plane_reflects_bounds() {
-        let body = half_hood_patch();
-        let plane = SymmetryPlane::world_xz();
         let mirrored = mirror_brep_body_across_plane(&body, &plane).unwrap();
         let surf = mirrored.faces[0].surface.bspline.as_ref().unwrap();
         assert!(surf.poles.iter().all(|p| p.y <= 0.0));
