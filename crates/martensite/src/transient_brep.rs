@@ -25,6 +25,7 @@ use oblikovati_model::{
 };
 use std::collections::BTreeMap;
 
+mod bspline_shell;
 mod definition;
 mod definition_validate;
 mod identical;

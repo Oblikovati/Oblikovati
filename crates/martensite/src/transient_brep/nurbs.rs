@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Explicit NURBS surface, 3D curve, and 2D pcurve builders for Martensite B-Rep (ADR-0044, #4246).
 
-use martensite_tkbrep::topods::{Edge, Face, Shape, Wire};
+use martensite_tkbrep::topods::{Edge, Shape, Wire};
 use martensite_tkernel::{
     ncollection::{Array1, Array2},
     standard::Handle,
@@ -384,9 +384,4 @@ pub(crate) fn certify_shape(shape: &Shape, label: &str) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-/// Certify a constructed face with `BRepCheckAnalyzer`.
-pub(crate) fn certify_face(face: &Face, label: &str) -> Result<(), String> {
-    certify_shape(&Shape::from(face.clone()), label)
 }

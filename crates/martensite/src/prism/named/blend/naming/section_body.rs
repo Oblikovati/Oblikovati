@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{
-    result_names::{incident_name, require_unique},
-    *,
-};
+use super::{result_names::require_unique, *};
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn bind_named_faces_and_edges_section_body(
@@ -105,10 +102,28 @@ pub(super) fn incident_names(
     reference_kind: u32,
     parents: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
+    let incidence = history_index::UpperIncidenceIndex::build(parents, kind)?;
     let mut names = shapes(solid, kind)?
         .into_iter()
         .map(|shape| {
-            let name = incident_name(document, feature, reference_kind, kind, &shape, parents)?;
+            let parent_indices = incidence.parent_indices(&shape);
+            if parent_indices.is_empty() {
+                return Err(format!(
+                    "blend result kind {reference_kind}: expected named incident entities"
+                ));
+            }
+            let parent_names: Vec<Vec<u8>> = parent_indices
+                .iter()
+                .map(|&idx| parents[idx].0.clone())
+                .collect();
+            let name = DerivedReferenceName::new(
+                document,
+                feature.0,
+                reference_kind,
+                "incidence",
+                &parent_names,
+            )?
+            .encode()?;
             Ok((name, shape))
         })
         .collect::<Result<Vec<_>, String>>()?;

@@ -4,7 +4,7 @@ use super::{
     TransientBrepRegistry,
     definition_validate::validate_definition,
     nurbs::{
-        build_bspline_surface, build_nurbs_edge, build_pcurve_edge, certify_face,
+        build_bspline_surface, build_nurbs_edge, build_pcurve_edge, certify_shape,
         make_trimmed_nurbs_face, make_untrimmed_nurbs_face,
     },
 };
@@ -54,6 +54,9 @@ impl TransientBrepRegistry {
         }
 
         let (shape, face_keys, _) = build_model_definition_shape(def)?;
+        if def.faces.iter().any(|f| f.surface.kind == "bspline") {
+            certify_shape(&shape, "definition")?;
+        }
         let adopted = self.adopt_with_definition(shape, face_keys, Some(def.clone()))?;
         Ok(BrepCreateFromDefinitionResult {
             handle: adopted.handle,
@@ -74,6 +77,9 @@ pub(crate) fn build_model_definition_shape(
             "invalid B-Rep definition at {}: {}",
             first.path, first.problem
         ));
+    }
+    if let Some((shape, face_keys)) = super::bspline_shell::try_build_bspline_patch_shell(def)? {
+        return Ok((shape, face_keys, true));
     }
     let verts = build_vertices(def)?;
     let edges = build_edges(def, &verts)?;
@@ -171,9 +177,6 @@ fn build_faces(def: &BrepBodyModel, edges: &[Edge]) -> Result<BuiltFaces, String
             face = martensite_tkbrep::topods::face(&s)
                 .map(|fv| fv.to_face())
                 .map_err(|cause| cause.to_string())?;
-        }
-        if f.surface.kind == "bspline" {
-            certify_face(&face, &format!("definition face[{idx}]"))?;
         }
         faces.push(face);
         let key = if f.associative_id != 0 {
