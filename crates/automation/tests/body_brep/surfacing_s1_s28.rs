@@ -322,4 +322,52 @@ fn automation_s1_to_s28_fixes_and_document_geometry_references() {
         },
     )
     .expect("S14 skin from sketchCurveRefs");
+
+    // Section 5i line 231: fairSurface defaults smoothingFactor=0.5 (and rejects outside (0, 1]),
+    // extendSurface defaults edge="uMin" and mode="linear" when omitted.
+    let fair_default: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "fairSurface".into(),
+            args: JsonValue(Some(json!({
+                "baseSurface": cubic_plane(),
+                "name": "FairDefaultSmoothing"
+            }))),
+        },
+    )
+    .expect("fairSurface with omitted smoothingFactor defaults to 0.5");
+    assert_eq!(fair_default.name, "FairDefaultSmoothing");
+
+    assert!(
+        wire_call::<_, FeatureInfo>(
+            &host,
+            METHOD_FEATURES_ADD,
+            &AddFeatureArgs {
+                kind: "fairSurface".into(),
+                args: JsonValue(Some(json!({
+                    "baseSurface": cubic_plane(),
+                    "smoothingFactor": 0.0,
+                    "name": "FairZeroRejected"
+                }))),
+            },
+        )
+        .is_err(),
+        "fairSurface must still reject smoothingFactor <= 0"
+    );
+
+    let ext_default: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "extendSurface".into(),
+            args: JsonValue(Some(json!({
+                "baseSurface": primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 4.0).unwrap(),
+                "distance": 1.5,
+                "name": "ExtendDefaultEdgeAndMode"
+            }))),
+        },
+    )
+    .expect("extendSurface with omitted edge and mode defaults to uMin + linear");
+    assert_eq!(ext_default.name, "ExtendDefaultEdgeAndMode");
 }

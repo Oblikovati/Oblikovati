@@ -297,6 +297,18 @@ pub struct GuiAdvancedSurfacingState {
     pub active_surfacing_tool: Option<GuiSurfacingToolKind>,
     /// Editable scalar parameters of the active surfacing tool session.
     pub active_tool_params: std::collections::BTreeMap<String, f64>,
+    /// Whether the active surfacing tool session requires picked document inputs before Accept.
+    pub active_tool_pick_mode: bool,
+    /// Display labels of currently picked document geometry inputs on the active tool session.
+    pub active_tool_picked_labels: Vec<String>,
+    /// Minimum number of picked inputs required by the active tool when in pick mode.
+    pub active_tool_required_picks: usize,
+    /// Human-readable description of the required picked inputs (e.g. `"section curves"`).
+    pub active_tool_required_label: String,
+    /// Whether Accept (Go) is currently allowed for the active surfacing tool session.
+    pub active_tool_can_accept: bool,
+    /// Available pick candidates `(id_key, display_label)` from existing sketches and surfaces.
+    pub available_pick_candidates: Vec<(String, String)>,
 }
 
 impl Default for GuiAdvancedSurfacingState {
@@ -321,6 +333,12 @@ impl Default for GuiAdvancedSurfacingState {
             active_pivot_origin: [0.0; 3],
             active_surfacing_tool: None,
             active_tool_params: std::collections::BTreeMap::new(),
+            active_tool_pick_mode: false,
+            active_tool_picked_labels: Vec::new(),
+            active_tool_required_picks: 0,
+            active_tool_required_label: String::new(),
+            active_tool_can_accept: true,
+            available_pick_candidates: Vec::new(),
         }
     }
 }
@@ -370,6 +388,9 @@ pub enum GuiAdvancedSurfacingAction {
     MeshOffset,
     FitNurbsFromMesh,
     SetSurfacingToolParam { key: String, value: f64 },
+    SetSurfacingPickMode(bool),
+    AddSurfacingPickCandidate(String),
+    ClearSurfacingPicks,
     AcceptSurfacingTool,
     CancelSurfacingTool,
     CenterPivot,

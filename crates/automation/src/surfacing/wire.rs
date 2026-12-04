@@ -27,6 +27,18 @@ fn default_fair_iterations() -> usize {
     10
 }
 
+fn default_smoothing_factor() -> f64 {
+    0.5
+}
+
+fn default_extend_edge() -> SurfaceBoundaryEdge {
+    SurfaceBoundaryEdge::UMin
+}
+
+fn default_extend_mode() -> ExtendMode {
+    ExtendMode::Linear
+}
+
 fn default_true() -> bool {
     true
 }
@@ -299,11 +311,13 @@ pub(super) struct WireExtendSurfaceArgs {
     pub body_refs: Vec<SurfacingGeometryRef>,
     #[serde(default)]
     pub face_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default = "default_extend_edge")]
     pub edge: SurfaceBoundaryEdge,
     #[serde(default)]
     pub distance: Option<f64>,
     #[serde(default)]
     pub percent: Option<f64>,
+    #[serde(default = "default_extend_mode")]
     pub mode: ExtendMode,
     #[serde(default)]
     pub merge: bool,
@@ -355,6 +369,7 @@ pub(super) struct WireFairSurfaceArgs {
     pub body_refs: Vec<SurfacingGeometryRef>,
     #[serde(default)]
     pub face_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default = "default_smoothing_factor")]
     pub smoothing_factor: f64,
     #[serde(default = "default_fair_iterations")]
     pub iterations: usize,

@@ -201,6 +201,9 @@ fn diagnostic_shader_params_presets_and_curve_deform_mesh_ribbon_tools_are_live(
                 .unwrap()
         );
         assert_eq!(tool_owner.active_surfacing_tool(), Some(expected_tool));
+        let _ = tool_owner
+            .advanced_surfacing_action_from_gui(Act::SetSurfacingPickMode(false))
+            .unwrap();
         assert!(
             tool_owner
                 .advanced_surfacing_action_from_gui(Act::AcceptSurfacingTool)

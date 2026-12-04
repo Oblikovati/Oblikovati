@@ -6,19 +6,58 @@
 mod builders;
 #[path = "owner_surfacing_builders_ext.rs"]
 mod builders_ext;
+#[path = "owner_surfacing_pick_candidates.rs"]
+mod pick_candidates;
 #[path = "owner_surfacing_picks.rs"]
 mod picks;
 
+pub(super) use pick_candidates::{apply_pick_action, pick_ui_snapshot};
 pub use picks::PickedSurfacingInput;
 
 use oblikovati_gui::{
-    GuiAdvancedSurfacingAction, GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind,
+    DEFAULT_ISOPARM_DISPLAY_SPANS, DiagnosticShaderParams, GuiAdvancedSurfacingAction,
+    GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind,
 };
 use oblikovati_model::{
-    feature::surfacing_feature::SurfacingFeatureDefinition, history::DocumentSnapshot,
-    surfacing::diagnostics::DiagnosticShaderMode,
+    feature::surfacing_feature::SurfacingFeatureDefinition,
+    history::DocumentSnapshot,
+    surfacing::{
+        ObjectPivot, SymmetryLayerState, SymmetryPlane,
+        diagnostics::DiagnosticShaderMode,
+        studio::{DEFAULT_LAYER_NAME, StudioShellState},
+    },
 };
 use std::collections::BTreeMap;
+
+/// Live Studio & Advanced Surfacing state owned by `DesktopOwner`.
+#[derive(Clone, Debug)]
+pub(in crate::owner) struct DesktopSurfacingStudioState {
+    pub studio_shell: StudioShellState,
+    pub symmetry: SymmetryLayerState,
+    pub symmetric_geometry_count: usize,
+    pub pivot: ObjectPivot,
+    pub active_session: Option<SurfacingToolSession>,
+    pub diagnostic_shader_params: DiagnosticShaderParams,
+    pub show_isoparms: bool,
+    pub isoparm_display_spans: u8,
+    pub control_panel_open: bool,
+}
+
+impl Default for DesktopSurfacingStudioState {
+    fn default() -> Self {
+        Self {
+            studio_shell: StudioShellState::default(),
+            symmetry: SymmetryLayerState::new(DEFAULT_LAYER_NAME, SymmetryPlane::world_xz()),
+            symmetric_geometry_count: 0,
+            pivot: ObjectPivot::default(),
+            active_session: None,
+            diagnostic_shader_params: DiagnosticShaderParams::default(),
+            show_isoparms: true,
+            isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
+            control_panel_open: false,
+        }
+    }
+}
 
 /// Active interactive Class-A surfacing tool session with editable parameters and optional
 /// picked document geometry inputs (Section 1 / S14).

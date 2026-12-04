@@ -258,10 +258,13 @@ fn interactive_surfacing_tools_commit_real_features_with_browser_body_and_undo_r
             );
         }
 
-        // 3. Accept tool -> commits PartFeatureDefinition::Surfacing, regenerates surface body, updates browser
+        // 3. Opt into demo defaults on this blank part and Accept -> commits PartFeatureDefinition::Surfacing
         let mesh_count = dispatch_shell_actions(
             &mut owner,
-            vec![GuiShellAction::AdvancedSurfacing(Act::AcceptSurfacingTool)],
+            vec![
+                GuiShellAction::AdvancedSurfacing(Act::SetSurfacingPickMode(false)),
+                GuiShellAction::AdvancedSurfacing(Act::AcceptSurfacingTool),
+            ],
         );
         assert_eq!(
             owner.active_surfacing_tool(),
@@ -365,7 +368,10 @@ fn surfacing_tool_rejects_accept_without_session_and_invalid_parameters() {
             .is_err()
     );
 
-    // Set negative radius -> Accept fails with clear error and commits nothing.
+    // Set negative radius (in demo-defaults mode) -> Accept fails with clear error and commits nothing.
+    let _ = owner
+        .advanced_surfacing_action_from_gui(Act::SetSurfacingPickMode(false))
+        .unwrap();
     assert!(
         owner
             .advanced_surfacing_action_from_gui(Act::SetSurfacingToolParam {
