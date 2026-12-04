@@ -14,19 +14,6 @@ use oblikovati_model::surfacing::trim_extend::CurveOnSurface2D;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct OptionWindowDescriptor {
-    pub title: String,
-    pub modal: bool,
-    pub controls_summary: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub(super) struct PaletteEntryDescriptor {
-    pub tool_name: String,
-    pub expected_snippets: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default)]
 pub(super) struct LocatorEvalState {
     pub angular_deg: Option<f64>,
     pub angular_flagged_red: bool,

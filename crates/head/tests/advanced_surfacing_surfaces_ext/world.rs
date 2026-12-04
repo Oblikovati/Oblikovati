@@ -14,17 +14,9 @@ use oblikovati_model::surfacing::{
     primary_surfaces::NurbsSurfacePatch, subd::SubdCage, tool_contract::ContinuityOrder,
     trim_extend::CurveOnSurface2D,
 };
+use oblikovati_gui::SurfacingOptionWindowSpec;
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
-
-#[derive(Clone, Debug, Default)]
-pub(super) struct OptionModalState {
-    pub title: String,
-    pub tool_name: String,
-    pub settings: Vec<String>,
-    pub controls_spec: Vec<String>,
-    pub prompt: String,
-}
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellBox {
@@ -89,7 +81,7 @@ pub(super) struct SurfacesExtWorld {
     pub dotted_valid_preview: bool,
     pub fixture_curves: Vec<NurbsCurve3D>,
     pub fixture_patches: Vec<NurbsSurfacePatch>,
-    pub modal: Option<OptionModalState>,
+    pub modal: Option<&'static SurfacingOptionWindowSpec>,
 
     // Primary extended surfaces & sweeps
     pub source_patch: Option<NurbsSurfacePatch>,

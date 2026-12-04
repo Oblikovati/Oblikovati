@@ -91,18 +91,7 @@ fn then_offset_curve_created(world: &mut EvalExt1World) {
 
 #[when("I open the Dynamo Player option window")]
 fn when_open_dynamo_player_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Dynamo Script",
-        true,
-        &[
-            "Script Location: a path field with a browse button",
-            "Edit in Dynamo (greyed until a script is set); Dynamo Toolbox",
-            "Use Selection Sets off",
-            "Control Options: Auto Update off; Create History on",
-            "Buttons: Reset, Update, Undo All, Next",
-            "Prompt: Select a Dynamo script.",
-        ],
-    );
+    world.open_gui_option_window("Dynamo Script");
 }
 
 #[given("a script input expecting a curve")]
@@ -263,17 +252,7 @@ fn then_deformed_copy_created(world: &mut EvalExt1World) {
 
 #[when("I open the Feature Modifier option window")]
 fn when_open_feature_modifier_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Feature Modifier Control",
-        true,
-        &[
-            "Multiple Outputs on; Shrink to Trim off; CV Mode off; Min. Degree 3",
-            "Vector Options: X / Y / Z / View / Picked / Normal (default Normal)",
-            "Control Options: Auto Update on; Continuity Check off; Create History on; Create Metadata on",
-            "Buttons: Reset, Update, Undo All, Next",
-            "Prompt: Select or box select Source Objects then press operation.",
-        ],
-    );
+    world.open_gui_option_window("Feature Modifier");
 }
 
 #[given("a source feature, a reference surface and three target surfaces")]

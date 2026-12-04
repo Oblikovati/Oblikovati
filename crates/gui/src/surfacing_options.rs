@@ -7,6 +7,12 @@ use crate::GuiConstructionPlaneMode;
 mod curve_options;
 pub use curve_options::*;
 
+#[path = "surfacing_option_catalog/mod.rs"]
+mod option_catalog;
+pub use option_catalog::{
+    SurfacingOptionWindowSpec, surfacing_option_catalog, surfacing_option_window,
+};
+
 #[path = "surfacing_studio_options.rs"]
 mod studio_options;
 pub use studio_options::*;

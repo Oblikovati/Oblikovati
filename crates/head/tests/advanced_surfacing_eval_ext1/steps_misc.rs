@@ -7,7 +7,10 @@ use super::harness::make_curved_patch;
 use cucumber::{given, then, when};
 use oblikovati_model::surfacing::curve_tools::combine_curves;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
-use oblikovati_model::surfacing::mesh::{PointCloud3D, TriangleMesh};
+use oblikovati_model::surfacing::mesh::{
+    CloudToMeshOptions, PointCloud3D, estimate_cloud_tolerances,
+    estimate_cloud_tolerances_from_spacing, triangulate_point_cloud,
+};
 use oblikovati_model::surfacing::trim_extend::CurveOnSurface2D;
 
 // --- Cloud to Mesh ---
@@ -29,19 +32,14 @@ fn given_point_cloud_scanned_panel(world: &mut EvalExt1World) {
 #[when("I convert it to a mesh")]
 fn when_convert_cloud_to_mesh(world: &mut EvalExt1World) {
     let cloud = world.class_a.point_cloud.as_ref().expect("point cloud");
-    let n = 4usize;
-    let mut tris = Vec::new();
-    for ix in 0..(n - 1) {
-        for iy in 0..(n - 1) {
-            let i00 = ix * n + iy;
-            let i10 = (ix + 1) * n + iy;
-            let i11 = (ix + 1) * n + (iy + 1);
-            let i01 = ix * n + (iy + 1);
-            tris.push([i00, i10, i11]);
-            tris.push([i00, i11, i01]);
-        }
-    }
-    let mesh = TriangleMesh::new(cloud.points.clone(), tris).expect("triangulated mesh");
+    let estimated = estimate_cloud_tolerances(cloud).expect("estimate cloud tolerances");
+    let options = CloudToMeshOptions {
+        vertex_tolerance: 0.0,
+        grouping_tolerance: estimated.grouping_tolerance,
+        unify_normals: true,
+        max_hole_edges: 50,
+    };
+    let mesh = triangulate_point_cloud(cloud, &options).expect("triangulate_point_cloud");
     world.class_a.built_mesh = Some(mesh);
 }
 
@@ -55,29 +53,31 @@ fn then_triangulated_mesh_created(world: &mut EvalExt1World) {
 
 #[when("I open the Cloud to Mesh option window")]
 fn when_open_cloud_to_mesh_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Cloud To Mesh Options",
-        true,
-        &[
-            "Vertex Tolerance 0.0000; Grouping Tolerance 2.0000",
-            "Estimate Tolerances: off",
-            "Unify Normals: on",
-            "Max hole edges 50",
-            "Buttons: Reset, Cancel, Go",
-        ],
-    );
+    world.open_gui_option_window("Cloud to Mesh");
 }
 
 #[given(regex = r"^a cloud with median spacing ([0-9.]+) mm$")]
 fn given_cloud_median_spacing(world: &mut EvalExt1World, spacing_mm: f64) {
+    let mut pts = Vec::new();
+    for ix in 0..4 {
+        for iy in 0..4 {
+            pts.push([ix as f64 * spacing_mm, iy as f64 * spacing_mm, 0.0]);
+        }
+    }
+    world.class_a.point_cloud = Some(PointCloud3D::new(pts).expect("spaced point cloud"));
     world.class_a.cloud_median_spacing_mm = spacing_mm;
 }
 
 #[when("I click Estimate Tolerances")]
 fn when_click_estimate_tolerances(world: &mut EvalExt1World) {
-    let s = world.class_a.cloud_median_spacing_mm;
-    world.class_a.cloud_vertex_tol = 0.5 * s;
-    world.class_a.cloud_grouping_tol = 4.0 * s;
+    let est = if let Some(cloud) = world.class_a.point_cloud.as_ref() {
+        estimate_cloud_tolerances(cloud).expect("estimate_cloud_tolerances")
+    } else {
+        estimate_cloud_tolerances_from_spacing(world.class_a.cloud_median_spacing_mm)
+            .expect("estimate_cloud_tolerances_from_spacing")
+    };
+    world.class_a.cloud_vertex_tol = est.vertex_tolerance;
+    world.class_a.cloud_grouping_tol = est.grouping_tolerance;
 }
 
 #[then(regex = r"^Vertex Tolerance is ([0-9.]+) and Grouping Tolerance is ([0-9.]+)$")]
@@ -182,15 +182,7 @@ fn then_combined_curve_matches_views(world: &mut EvalExt1World) {
 
 #[when("I open the Combine Curves option window")]
 fn when_open_combine_curves_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Combine Curves Options",
-        true,
-        &[
-            "Automatic Direction: on",
-            "Create History: on",
-            "Buttons: Reset, Cancel, Go",
-        ],
-    );
+    world.open_gui_option_window("Combine Curves");
 }
 
 #[then(regex = r#"^no curve is created and the prompt reads "([^"]+)"$"#)]
@@ -261,17 +253,7 @@ fn then_cos_reproduces_layout(world: &mut EvalExt1World) {
 
 #[when("I open the Geometry Mapping option window")]
 fn when_open_geometry_mapping_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Geometry Mapping Options",
-        true,
-        &[
-            "Surface U axis: X (default), Y or Z; Surface V axis: X, Y (default) or Z",
-            "Mapping Type: Parameter Base (default) or Arc Length Base",
-            "Map Min Axis: U 0.0000, V 0.0000; Map Max Axis: U 10.0000, V 10.0000",
-            "Create History: on",
-            "Buttons: Reset, Cancel, Go",
-        ],
-    );
+    world.open_gui_option_window("Geometry Mapping");
 }
 
 #[given(

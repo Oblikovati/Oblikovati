@@ -4,7 +4,6 @@
 
 mod harness;
 mod options;
-mod options_palette;
 mod steps_mesh_ops_a;
 mod steps_mesh_ops_b;
 mod steps_mesh_ops_c;
@@ -19,7 +18,7 @@ use harness::{
     new_desktop_owner,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
-use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_gui::{GuiAdvancedSurfacingAction, SurfacingOptionWindowSpec};
 use oblikovati_head::HeadWork;
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_model::surfacing::{
@@ -30,7 +29,6 @@ use oblikovati_model::surfacing::{
 };
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
-use options::ToolOptionSpec;
 
 #[derive(cucumber::World)]
 struct SubdMeshExtWorld {
@@ -45,7 +43,7 @@ struct SubdMeshExtWorld {
     pub history_enabled: bool,
     pub pointer_idle: bool,
     pub selected_count: usize,
-    pub active_tool_spec: Option<ToolOptionSpec>,
+    pub active_tool_spec: Option<&'static SurfacingOptionWindowSpec>,
     // Mesh / Scan-fit domain state
     pub meshes: Vec<TriangleMesh>,
     pub result_meshes: Vec<TriangleMesh>,

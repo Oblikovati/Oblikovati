@@ -2,7 +2,6 @@
 //! Native Cucumber BDD bindings for all 50 Navigation, Picking & Construction
 //! Advanced Surfacing features (128 scenarios; M49 Wave 10-A; #4248, #4260, #4261).
 
-mod options_data;
 mod steps_construct;
 mod steps_options;
 mod steps_pick_curves;

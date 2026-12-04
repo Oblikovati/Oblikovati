@@ -153,16 +153,7 @@ fn then_check_model_lists_both(world: &mut EvalExt1World) {
 
 #[when("I open the Check Model option window")]
 fn when_open_check_model_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Check Model Options",
-        false,
-        &[
-            "Always Open Option Box off",
-            "Check: Surfaces / Curves / Both (default Surfaces)",
-            "Short Edges on, 0.1000 mm",
-            "Use Custom Tolerances off.",
-        ],
-    );
+    world.open_gui_option_window("Check Model");
 }
 
 #[given(regex = r"^a surface with a ([0-9.]+) mm edge and Short Edges on at ([0-9.]+)$")]
@@ -260,16 +251,7 @@ fn then_region_marked_non_compliant(world: &mut EvalExt1World) {
 
 #[when("I open the Contact Analysis option window")]
 fn when_open_contact_analysis_options(world: &mut EvalExt1World) {
-    world.open_option_window(
-        "Contact Analysis Control",
-        true,
-        &[
-            "Sphere Radius 100.0000",
-            "Radius 1.0000",
-            "Triangulation Angle Tolerance 0.2000",
-            "Button: Reset",
-        ],
-    );
+    world.open_gui_option_window("Contact Analysis");
 }
 
 #[given(regex = r"^an interior panel with a ([0-9.]+) mm concave fillet$")]
