@@ -5,14 +5,22 @@
 pub mod cage;
 pub mod catmull_clark;
 pub mod ops;
+pub mod ops_ext;
+pub mod primitives_ext;
 pub mod to_nurbs;
 
+#[cfg(test)]
+mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
 
 pub use cage::SubdCage;
 pub use catmull_clark::catmull_clark_subdivide;
 pub use ops::{subd_bridge_faces, subd_delete_face, subd_extrude_face, subd_set_edge_crease};
+pub use ops_ext::{
+    SubdModelCheckReport, subd_bevel_edge, subd_check_model, subd_extract_faces, subd_fill_hole,
+    subd_revolve, subd_sphere_cage, subd_thicken, subd_torus_cage,
+};
 pub use to_nurbs::{SubdNurbsConversion, patches_to_brep_body, subd_to_nurbs_patches};
 
 use super::primary_surfaces::PrimarySurfaceError;

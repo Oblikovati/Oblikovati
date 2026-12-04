@@ -4,14 +4,21 @@
 
 pub mod fit_nurbs;
 pub mod io;
+pub mod ops_ext;
 pub mod repair;
 mod repair_helpers;
 
+#[cfg(test)]
+mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
 
 pub use fit_nurbs::{MeshFitReport, fit_nurbs_patch_to_points};
 pub use io::{PointCloud3D, TriangleMesh};
+pub use ops_ext::{
+    mesh_collar, mesh_cut_with_plane, mesh_extract_boundaries, mesh_offset,
+    mesh_reverse_orientation, mesh_stitch,
+};
 pub use repair::{
     HoleFillReport, decimate_mesh_shortest_edge, fill_planar_boundary_holes,
     remove_degenerate_triangles, slice_mesh_with_plane, taubin_smooth_mesh,
