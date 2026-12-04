@@ -348,6 +348,26 @@ fn assemble_lumps(
             .map_err(|cause| format!("definition wire: {cause}"));
     }
 
+    // Single-shell lump with no free wires or COS edges returns the shell/solid directly
+    // instead of wrapping in a single-child Compound (#4253, #4261).
+    if def.lumps.len() == 1
+        && def.lumps[0].shells.len() == 1
+        && def.lumps[0].wires.is_empty()
+        && cos_edges.is_empty()
+    {
+        let subset: Vec<Face> = def.lumps[0].shells[0]
+            .faces
+            .iter()
+            .map(|&fi| faces[fi as usize].clone())
+            .collect();
+        let sewn = sew_faces(&subset)?;
+        return if def.solid {
+            promote_solid_or_keep(sewn)
+        } else {
+            Ok(sewn)
+        };
+    }
+
     for lump in &def.lumps {
         for sh in &lump.shells {
             let subset: Vec<Face> = sh

@@ -312,3 +312,90 @@ print("nurbs-ok")"#;
             .contains_key(Path::new("/models/two-patch-g0-gap.opd"))
     );
 }
+
+#[test]
+fn lua_script_runs_surface_stitch_and_project_cut_edges_probes_headless() {
+    let files = RecordedFiles::default();
+    let source = r#"local doc = oblikovati.documents.create{ type = "part", name = "headless-probes" }
+local function sloped_patch(x0, x1)
+  local poles = {}
+  for iu = 0, 3 do
+    local x = x0 + (x1 - x0) * (iu / 3.0)
+    for iv = 0, 3 do
+      local y = 10.0 * (iv / 3.0)
+      poles[#poles + 1] = { x = x, y = y, z = 0.2 * x }
+    end
+  end
+  return {
+    solid = false,
+    faces = {
+      {
+        surface = {
+          kind = "bspline",
+          bspline = {
+            degreeU = 3, degreeV = 3,
+            polesU = 4, polesV = 4,
+            poles = poles,
+            knotsU = { 0, 0, 0, 0, 1, 1, 1, 1 },
+            knotsV = { 0, 0, 0, 0, 1, 1, 1, 1 },
+          },
+        },
+      },
+    },
+    lumps = { { shells = { { faces = { 0 } } } } },
+  }
+end
+
+-- Probe P2: two NURBS surface bodies sharing x = 5 cm, stitched with tolerance 0.01 mm.
+oblikovati.features.add{
+  kind = "nonParametricBaseFeature",
+  args = { name = "PatchA", definition = sloped_patch(0.0, 5.0), outputType = "surface" },
+}
+oblikovati.features.add{
+  kind = "nonParametricBaseFeature",
+  args = { name = "PatchB", definition = sloped_patch(5.0, 10.0), outputType = "surface" },
+}
+
+-- Verify CLI injects exact topology owner (model.referenceKeys + body.list + workSurfaces.list).
+local refKeys = oblikovati.model.referenceKeys{}
+assert(refKeys.bodies and #refKeys.bodies == 2, "expected 2 bodies in referenceKeys")
+local surfs = oblikovati.workSurfaces.list{}
+assert(surfs.surfaces and #surfs.surfaces == 2, "expected 2 work surfaces")
+
+oblikovati.features.add{
+  kind = "stitch",
+  args = { tolerance = "0.01 mm", maintainAsSurface = true },
+}
+local bodies = oblikovati.body.list{}
+assert(bodies.bodies and #bodies.bodies == 3, "expected 3 bodies after stitch")
+assert(bodies.bodies[3].shells == 1 and bodies.bodies[3].faces == 2, "expected 1 stitched shell with 2 faces")
+
+-- Probe P3: section NURBS surface with offset work plane at z = 10 mm (x = 5 cm).
+local wp = oblikovati.workPlanes.create{
+  kind = "plane-offset",
+  refs = { "origin/plane/xy" },
+  offset = "10 mm",
+}
+local sk = oblikovati.sketch.create{ workPlaneIndex = wp.index }
+local proj = oblikovati.sketch.projectCutEdges{ sketchIndex = sk.sketchIndex }
+assert(proj.healthy, "expected healthy projectCutEdges")
+assert(proj.created and #proj.created > 0, "expected projected cut edges")
+
+-- Probe P4: move work plane to z = 16 mm (1.6 cm) -> intersection moves to x = 8.0 cm.
+oblikovati.workPlanes.redefine{
+  index = wp.index,
+  scalars = { { index = 0, value = "16 mm" } },
+}
+oblikovati.documents.update{}
+local listed = oblikovati.sketch.entities{ sketchIndex = sk.sketchIndex }
+local found_x8 = false
+for _, e in ipairs(listed.entities or {}) do
+  if e.kind == "line" and e.points and e.points[1] and math.abs(e.points[1][1] - 8.0) < 1e-2 then
+    found_x8 = true
+  end
+end
+assert(found_x8, "expected updated projected cut-edge line at x = 8.0 cm")
+print("probes-p2-p3-p4-ok")"#;
+    let output = run_script(&["run", "probes.lua"], source, files).unwrap();
+    assert_eq!(output, "probes-p2-p3-p4-ok\n");
+}

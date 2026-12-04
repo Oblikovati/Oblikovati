@@ -124,4 +124,10 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         accepted: NON_PARAMETRIC_BASE_KEYS,
         fields: NON_PARAMETRIC_BASE_FIELDS,
     },
+    KindSchema {
+        kind: featureargs::KIND_STITCH,
+        summary: "Stitch two or more surface bodies (including NURBS and analytic surfaces) into a single shell or watertight solid within tolerance.",
+        accepted: STITCH_KEYS,
+        fields: STITCH_FIELDS,
+    },
 ];

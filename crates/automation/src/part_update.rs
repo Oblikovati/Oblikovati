@@ -18,6 +18,7 @@ use oblikovati_session::{
 };
 mod access;
 mod candidate;
+mod topology;
 pub use access::PartUpdateAccess;
 use candidate::NamedSketchRecompute;
 pub use candidate::{

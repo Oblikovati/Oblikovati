@@ -29,7 +29,7 @@ pub(crate) mod offset;
 pub(crate) mod owner;
 mod pattern;
 pub(crate) mod profiles;
-mod project;
+pub(crate) mod project;
 mod properties;
 mod references;
 pub(crate) mod region_properties;

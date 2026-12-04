@@ -450,3 +450,21 @@ pub(super) const NON_PARAMETRIC_BASE_FIELDS: &[FieldSpec] = &[
     enum_field("outputType", "string", &["surface", "solid", "composite"]),
     field("name", "string"),
 ];
+
+pub(super) const STITCH_KEYS: &[&str] = &[
+    "surfaceRefs",
+    "tolerance",
+    "maximumToleranceMm",
+    "maintainAsSurface",
+    "showEdgeConditions",
+    "showNearTangent",
+];
+
+pub(super) const STITCH_FIELDS: &[FieldSpec] = &[
+    field("surfaceRefs", "array"),
+    field("tolerance", "string"),
+    field("maximumToleranceMm", "number"),
+    field("maintainAsSurface", "boolean"),
+    field("showEdgeConditions", "boolean"),
+    field("showNearTangent", "boolean"),
+];
