@@ -201,6 +201,16 @@ fn resolve_model_edge(
     feature_name: &str,
     edge_index: usize,
 ) -> Result<NurbsCurve3D, String> {
+    if let Some(record) = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .find(|f| f.name() == feature_name)
+        && let WorkGeometryDefinition::Surfacing(def) = record.definition()
+        && let super::SurfacingOperation::Curve3D { curve, .. } = def.operation()
+    {
+        return Ok(curve.clone());
+    }
     let patch = resolve_surface_ref(
         snapshot,
         &SurfacingGeometryRef::SurfaceBody {

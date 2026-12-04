@@ -231,6 +231,14 @@ fn draw_shell_panel(
     }
 }
 
+pub(crate) fn select_panel_button_label(preset: GuiSurfacePickFilter, active: bool) -> String {
+    if active {
+        format!("[x] {}", preset.label())
+    } else {
+        preset.label().to_string()
+    }
+}
+
 fn draw_select_panel(
     ui: &Ui,
     origin: [f32; 2],
@@ -238,12 +246,22 @@ fn draw_select_panel(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    let current = state.advanced_surfacing.pick_filter;
     for (index, preset) in GuiSurfacePickFilter::ALL.into_iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
+        let active = current == preset;
+        let lit = active.then(|| {
+            ui.push_style_color(
+                imgui::StyleColor::Button,
+                ui.style_color(imgui::StyleColor::ButtonActive),
+            )
+        });
+        let label = select_panel_button_label(preset, active);
         let action =
             GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetPickFilter(preset));
-        icons.command_button(ui, preset.label(), action, state, size, actions);
+        icons.command_button(ui, &label, action, state, size, actions);
+        drop(lit);
     }
 }
 

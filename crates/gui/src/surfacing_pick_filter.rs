@@ -316,6 +316,8 @@ pub struct GuiAdvancedSurfacingState {
     pub active_tool_picked_labels: Vec<String>,
     /// Minimum number of picked inputs required by the active tool when in pick mode.
     pub active_tool_required_picks: usize,
+    /// Optional maximum number of picked inputs allowed by the active tool (`None` = unlimited).
+    pub active_tool_max_picks: Option<usize>,
     /// Human-readable description of the required picked inputs (e.g. `"section curves"`).
     pub active_tool_required_label: String,
     /// Whether Accept (Go) is currently allowed for the active surfacing tool session.
@@ -349,6 +351,7 @@ impl Default for GuiAdvancedSurfacingState {
             active_tool_pick_mode: false,
             active_tool_picked_labels: Vec::new(),
             active_tool_required_picks: 0,
+            active_tool_max_picks: None,
             active_tool_required_label: String::new(),
             active_tool_can_accept: true,
             available_pick_candidates: Vec::new(),

@@ -110,6 +110,7 @@ impl_desktop_owner! {
             active_tool_pick_mode: picks.pick_mode,
             active_tool_picked_labels: picks.picked_labels,
             active_tool_required_picks: picks.required_picks,
+            active_tool_max_picks: picks.max_picks,
             active_tool_required_label: picks.required_label,
             active_tool_can_accept: picks.can_accept,
             available_pick_candidates: picks.candidates,
@@ -171,11 +172,20 @@ impl_desktop_owner! {
                     .active_document()
                     .and_then(|doc| self.files.workspace().session(doc).ok())
                     .map(|session| session.snapshot());
-                let changed = apply_pick_action(
+                let changed = match apply_pick_action(
                     self.surfacing_studio.active_session.as_mut(),
                     snapshot,
                     &action,
-                )?;
+                ) {
+                    Ok(changed) => changed,
+                    Err(cause) => {
+                        self.command_notice =
+                            Some(crate::DesktopCommandNotice::SelectionFailed {
+                                cause: cause.clone(),
+                            });
+                        return Err(cause);
+                    }
+                };
                 if changed {
                     self.part_scenes.invalidate_presentation();
                 }
@@ -379,6 +389,9 @@ impl_desktop_owner! {
         let mut session = SurfacingToolSession::new(tool);
         if session.required_picks().0 > 0 {
             session.pick_mode = true;
+            if let Some(doc) = self.files.workspace().active_document() {
+                self.seed_preselected_surfacing_picks(doc, &mut session);
+            }
         }
         self.surfacing_studio.active_session = Some(session);
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);

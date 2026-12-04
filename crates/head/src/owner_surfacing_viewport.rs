@@ -4,6 +4,8 @@
 
 #[path = "owner_surfacing_curve_viewport.rs"]
 mod curve_viewport;
+#[path = "owner_surfacing_viewport_pick.rs"]
+pub(super) mod viewport_pick;
 
 pub use curve_viewport::{SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR};
 

@@ -134,28 +134,26 @@ fn points_diagonal(pts: &[[f64; 3]]) -> f64 {
     }
 }
 
-/// Intersect a viewport ray `[origin, far]` with the plane `(plane_origin, plane_normal)`.
+/// Intersect a viewport ray `[origin, dir]` (matching `Viewport::view_line`) with `(plane_origin, plane_normal)`.
 pub(super) fn intersect_ray_with_plane(
-    ray: [[f64; 3]; 2],
+    [origin, dir]: [[f64; 3]; 2],
     plane_origin: [f64; 3],
     plane_normal: [f64; 3],
 ) -> [f64; 3] {
-    let p0 = ray[0];
-    let d = [
-        ray[1][0] - p0[0],
-        ray[1][1] - p0[1],
-        ray[1][2] - p0[2],
-    ];
-    let denom = d[0] * plane_normal[0] + d[1] * plane_normal[1] + d[2] * plane_normal[2];
+    let denom = dir[0] * plane_normal[0] + dir[1] * plane_normal[1] + dir[2] * plane_normal[2];
     if denom.abs() > 1e-9 {
         let diff = [
-            plane_origin[0] - p0[0],
-            plane_origin[1] - p0[1],
-            plane_origin[2] - p0[2],
+            plane_origin[0] - origin[0],
+            plane_origin[1] - origin[1],
+            plane_origin[2] - origin[2],
         ];
         let t = (diff[0] * plane_normal[0] + diff[1] * plane_normal[1] + diff[2] * plane_normal[2])
             / denom;
-        let hit = [p0[0] + d[0] * t, p0[1] + d[1] * t, p0[2] + d[2] * t];
+        let hit = [
+            origin[0] + dir[0] * t,
+            origin[1] + dir[1] * t,
+            origin[2] + dir[2] * t,
+        ];
         if hit.iter().all(|v| v.is_finite()) {
             return hit;
         }
@@ -165,17 +163,17 @@ pub(super) fn intersect_ray_with_plane(
         + plane_normal[1] * plane_normal[1]
         + plane_normal[2] * plane_normal[2];
     if n_sq > 1e-12 {
-        let dist = ((p0[0] - plane_origin[0]) * plane_normal[0]
-            + (p0[1] - plane_origin[1]) * plane_normal[1]
-            + (p0[2] - plane_origin[2]) * plane_normal[2])
+        let dist = ((origin[0] - plane_origin[0]) * plane_normal[0]
+            + (origin[1] - plane_origin[1]) * plane_normal[1]
+            + (origin[2] - plane_origin[2]) * plane_normal[2])
             / n_sq;
         [
-            p0[0] - dist * plane_normal[0],
-            p0[1] - dist * plane_normal[1],
-            p0[2] - dist * plane_normal[2],
+            origin[0] - dist * plane_normal[0],
+            origin[1] - dist * plane_normal[1],
+            origin[2] - dist * plane_normal[2],
         ]
     } else {
-        [p0[0], p0[1], 0.0]
+        [origin[0], origin[1], 0.0]
     }
 }
 

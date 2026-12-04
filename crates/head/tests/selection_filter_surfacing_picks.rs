@@ -102,8 +102,8 @@ fn surfacing_pick_mode_gates_accept_until_required_picks_are_supplied() {
         (
             Act::CreateTrimSurface,
             GuiSurfacingToolKind::TrimSurface,
-            1,
-            "target surface",
+            2,
+            "target surface and trimming curve",
         ),
         (
             Act::CreateSurfaceFillet,
@@ -283,7 +283,26 @@ fn picking_document_sketches_and_surfaces_enables_accept_and_commits_associative
     };
     assert_eq!(skin_refs.sketch_curve_refs.len(), 2);
 
-    // Now open TrimSurface -> Skin1 appears as a surface candidate; pick it and commit TrimSurface1.
+    // Add an interior circle sketch on XY plane inside Skin1 [0..4]x[0..4] for TrimSurface.
+    let mut workspace = owner.into_documents();
+    let trim_sketch = workspace.commands(doc_id).unwrap().create_sketch(&DocumentSketchCreation {
+        name: "SketchTrim".into(),
+        placement: SketchPlacement::Fixed(SketchPlane::xy()),
+        orientation: None,
+        project_origin: false,
+    }).unwrap();
+    workspace.commands(doc_id).unwrap().create_sketch_primitive(
+        trim_sketch,
+        &SketchPrimitiveCreation::Circle {
+            center: SketchPointInput::New([2.0, 2.0]),
+            radius: 1.0,
+            construction: false,
+        },
+    ).unwrap();
+    let obs = DesktopObservations::default();
+    let mut owner = DesktopOwner::new(workspace, OwnerThreadGuids::default(), obs, "test".into(), super::TestWake, DesktopDispatchOptions::default());
+
+    // Now open TrimSurface -> Skin1 appears as a surface candidate; pick it + SketchTrim and commit TrimSurface1.
     assert!(
         owner
             .advanced_surfacing_action_from_gui(Act::CreateTrimSurface)
@@ -301,6 +320,13 @@ fn picking_document_sketches_and_surfaces_enables_accept_and_commits_associative
         owner
             .advanced_surfacing_action_from_gui(Act::AddSurfacingPickCandidate(
                 "surface:Skin1".into()
+            ))
+            .unwrap()
+    );
+    assert!(
+        owner
+            .advanced_surfacing_action_from_gui(Act::AddSurfacingPickCandidate(
+                "sketch:SketchTrim".into()
             ))
             .unwrap()
     );
@@ -358,8 +384,8 @@ fn curve3d_viewport_click_placement_live_preview_rendering_and_browser_folder() 
     assert!(!initial.active_tool_can_accept);
     assert_eq!(initial.active_tool_required_picks, 2);
 
-    // 2. Click 3 points in the viewport (rays aimed down -Z onto XY plane).
-    let ray_at = |x: f64, y: f64| [[x, y, 10.0], [x, y, -10.0]];
+    // 2. Click 3 points in the viewport (rays `[origin, dir]` aimed down -Z onto XY plane).
+    let ray_at = |x: f64, y: f64| [[x, y, 10.0], [0.0, 0.0, -1.0]];
     assert!(owner.click_model_with_modifiers(doc_id, ray_at(0.0, 0.0), None, false).unwrap());
     let after_one = owner.gui_command_state().unwrap().advanced_surfacing;
     assert!(!after_one.active_tool_can_accept, "1 point must not enable Accept");

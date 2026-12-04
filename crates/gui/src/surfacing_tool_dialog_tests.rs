@@ -388,3 +388,53 @@ fn alias_parity_dropdown_and_checkbox_metadata_for_core_surfacing_tools() {
     let _ = find_field(GuiSurfacingToolKind::FairSurface, "Smoothing Factor");
     let _ = find_field(GuiSurfacingToolKind::FairSurface, "Edge Influence");
 }
+
+#[test]
+fn escape_key_cancels_active_surfacing_tool_dialog_and_select_filter_shows_active_indicator() {
+    use crate::{GuiKey, GuiSurfacePickFilter};
+
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = part_request([1280, 800]);
+    request.commands.advanced_surfacing.active_surfacing_tool =
+        Some(GuiSurfacingToolKind::BendDeform);
+    request
+        .commands
+        .advanced_surfacing
+        .active_tool_params
+        .insert("angle_deg".into(), 20.0);
+    settle(&mut engine, &mut request);
+
+    // Pressing Escape while the surfacing tool dialog is open emits CancelSurfacingTool.
+    request.events = vec![GuiInputEvent::Key {
+        key: GuiKey::Escape,
+        pressed: true,
+    }];
+    let output = engine.frame(&request).unwrap();
+    assert!(
+        output.actions.contains(&GuiShellAction::AdvancedSurfacing(
+            GuiAdvancedSurfacingAction::CancelSurfacingTool
+        )),
+        "Escape key must cancel active surfacing tool dialog (got {:?})",
+        output.actions
+    );
+
+    // BlendCurve and CurveFillet now require picks in pick mode.
+    assert!(tool_requires_picks(GuiSurfacingToolKind::BlendCurve));
+    assert!(tool_requires_picks(GuiSurfacingToolKind::CurveFillet));
+
+    // Select panel active-filter button label shows active indicator.
+    assert_eq!(
+        crate::ribbon_advanced_surfacing::select_panel_button_label(
+            GuiSurfacePickFilter::Curve,
+            true
+        ),
+        "[x] Curve"
+    );
+    assert_eq!(
+        crate::ribbon_advanced_surfacing::select_panel_button_label(
+            GuiSurfacePickFilter::Surface,
+            false
+        ),
+        "Surface"
+    );
+}
