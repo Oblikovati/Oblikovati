@@ -6,12 +6,12 @@ use oblikovati_gui::GuiSurfacingToolKind;
 use oblikovati_model::{
     feature::surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool, SurfacingOperation},
     surfacing::{
-        ContinuityOrder, NurbsCurve3D,
-        fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
+        NurbsCurve3D,
+        fillets_blends::{FilletTrimType, SurfaceFilletSpec},
         primary_surfaces::{NurbsSurfacePatch, primitive_plane},
         subd::SubdCage,
         symmetry::SurfaceBoundaryEdge,
-        trim_extend::{ExtendMode, TrimKeepRegion, trim_surface_with_uv_loop},
+        trim_extend::{TrimKeepRegion, trim_surface_with_uv_loop},
     },
 };
 use std::collections::BTreeMap;

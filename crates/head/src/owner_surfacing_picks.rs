@@ -11,11 +11,8 @@ use oblikovati_model::{
     },
     history::DocumentSnapshot,
     surfacing::{
-        ContinuityOrder,
-        fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
-        primary_surfaces::{SkinCrownMode, SkinOptions},
+        fillets_blends::{FilletTrimType, SurfaceFilletSpec},
         symmetry::SurfaceBoundaryEdge,
-        trim_extend::{ExtendMode, TrimKeepRegion},
     },
 };
 
