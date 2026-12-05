@@ -2,6 +2,7 @@
 use super::super::private_server::PrivateX11Server;
 use super::super::{NativeWindow, NativeX11};
 use super::*;
+use crate::ViewportPhysicalKey;
 struct NativeInputFixture {
     window: NativeWindow,
 }
@@ -154,18 +155,18 @@ fn check_native_motion(fixture: &NativeInputFixture) {
     assert!(fixture.window.poll(64).unwrap().contains(&expected));
 }
 #[test]
-fn navigation_keys_use_the_native_keymap_and_preserve_press_release_state() {
+fn navigation_keys_emit_raw_physical_keys_without_hardcoded_command_translation() {
     use x11_dl::keysym;
     let fixture = NativeInputFixture::new();
-    for (symbol, key) in [
-        (keysym::XK_F2, ViewportKey::Pan),
-        (keysym::XK_F3, ViewportKey::Zoom),
-        (keysym::XK_F4, ViewportKey::Orbit),
-        (keysym::XK_F6, ViewportKey::Home),
-        (keysym::XK_F5, ViewportKey::Previous),
-        (keysym::XK_Escape, ViewportKey::Cancel),
+    for (symbol, expected_key) in [
+        (keysym::XK_F2, ViewportPhysicalKey::F2),
+        (keysym::XK_F3, ViewportPhysicalKey::F3),
+        (keysym::XK_F4, ViewportPhysicalKey::F4),
+        (keysym::XK_F6, ViewportPhysicalKey::F6),
+        (keysym::XK_F5, ViewportPhysicalKey::F5),
+        (keysym::XK_Escape, ViewportPhysicalKey::Escape),
     ] {
-        check_mapped_key(&fixture, symbol, key);
+        check_mapped_key(&fixture, symbol, expected_key);
     }
     check_unrelated_native_input(&fixture);
 }
@@ -181,17 +182,14 @@ fn check_unrelated_native_input(fixture: &NativeInputFixture) {
     assert!(copied_button(9).is_none());
 }
 
-fn check_mapped_key(fixture: &NativeInputFixture, symbol: u32, key: ViewportKey) {
+fn check_mapped_key(fixture: &NativeInputFixture, symbol: u32, key: ViewportPhysicalKey) {
     for pressed in [true, false] {
-        assert_eq!(
-            copied_command(
-                &fixture
-                    .window
-                    .copy_event(fixture.key(symbol, pressed))
-                    .unwrap()
-            ),
-            Some((key, pressed))
-        );
+        let events = fixture
+            .window
+            .copy_event(fixture.key(symbol, pressed))
+            .unwrap();
+        assert_eq!(copied_physical(&events), Some((key, pressed)));
+        assert_eq!(copied_command(&events), None);
     }
 }
 
@@ -207,65 +205,51 @@ fn missing_and_foreign_display_pointers_are_declined_before_key_lookup() {
 }
 
 #[test]
-fn native_save_chord_requires_control_without_shift_or_alt() {
+fn native_chord_keys_preserve_modifiers_and_leave_command_routing_to_command_core() {
+    use x11_dl::keysym::{XK_s, XK_y, XK_z};
     let fixture = NativeInputFixture::new();
-    let cases = [
-        (0, false),
-        (xlib::ControlMask, true),
-        (xlib::ControlMask | xlib::ShiftMask, false),
-        (xlib::ControlMask | xlib::Mod1Mask, false),
-    ];
-    for (state, accepted) in cases {
-        check_native_save_key(&fixture, state, accepted);
-    }
-}
-fn check_native_save_key(fixture: &NativeInputFixture, state: u32, accepted: bool) {
-    for pressed in [true, false] {
-        let mut event = fixture.key(x11_dl::keysym::XK_s, pressed);
-        event.key.state = state;
-        let expected = accepted.then_some((ViewportKey::Save, pressed));
-        assert_eq!(
-            copied_command(&fixture.window.copy_event(event).unwrap()),
-            expected
-        );
+    for (symbol, expected_key, state, ctrl, shift, alt) in [
+        (XK_s, ViewportPhysicalKey::S, xlib::ControlMask, true, false, false),
+        (XK_z, ViewportPhysicalKey::Z, xlib::ControlMask, true, false, false),
+        (XK_y, ViewportPhysicalKey::Y, xlib::ControlMask, true, false, false),
+        (XK_z, ViewportPhysicalKey::Z, xlib::ControlMask | xlib::ShiftMask, true, true, false),
+        (XK_s, ViewportPhysicalKey::S, xlib::ControlMask | xlib::Mod1Mask, true, false, true),
+    ] {
+        for pressed in [true, false] {
+            let mut event = fixture.key(symbol, pressed);
+            event.key.state = state;
+            let events = fixture.window.copy_event(event).unwrap();
+            assert_eq!(copied_command(&events), None);
+            assert!(matches!(
+                events.as_slice(),
+                [ViewportEvent::Input(ViewportInput::PhysicalKey {
+                    layout_key,
+                    command: None,
+                    pressed: p,
+                    modifiers,
+                    ..
+                })] if *layout_key == expected_key
+                    && *p == pressed
+                    && modifiers.control == ctrl
+                    && modifiers.shift == shift
+                    && modifiers.alt == alt
+            ));
+        }
     }
 }
 
-#[test]
-fn native_history_chords_use_control_z_control_y_and_control_shift_z() {
-    use x11_dl::keysym::{XK_y, XK_z};
-    let fixture = NativeInputFixture::new();
-    let control = xlib::ControlMask;
-    let cases = [
-        (XK_z, control, Some(ViewportKey::Undo)),
-        (XK_y, control, Some(ViewportKey::Redo)),
-        (XK_z, control | xlib::ShiftMask, Some(ViewportKey::Redo)),
-        (XK_y, control | xlib::ShiftMask, None),
-        (XK_z, 0, None),
-        (XK_z, control | xlib::ShiftMask | xlib::Mod1Mask, None),
-    ];
-    for (symbol, state, key) in cases {
-        verify_native_history_key(&fixture, symbol, state, key);
-    }
-}
-fn verify_native_history_key(
-    fixture: &NativeInputFixture,
-    symbol: u32,
-    state: u32,
-    key: Option<ViewportKey>,
-) {
-    for pressed in [true, false] {
-        let mut event = fixture.key(symbol, pressed);
-        event.key.state = state;
-        let expected = key.map(|key| (key, pressed));
-        assert_eq!(
-            copied_command(&fixture.window.copy_event(event).unwrap()),
-            expected
-        );
-    }
+fn copied_physical(events: &[ViewportEvent]) -> Option<(ViewportPhysicalKey, bool)> {
+    events.iter().find_map(|event| match event {
+        ViewportEvent::Input(ViewportInput::PhysicalKey {
+            layout_key,
+            pressed,
+            ..
+        }) => Some((*layout_key, *pressed)),
+        _ => None,
+    })
 }
 
-fn copied_command(events: &[ViewportEvent]) -> Option<(ViewportKey, bool)> {
+fn copied_command(events: &[ViewportEvent]) -> Option<(crate::ViewportKey, bool)> {
     events.iter().find_map(|event| match event {
         ViewportEvent::Input(ViewportInput::PhysicalKey {
             command: Some(key),
