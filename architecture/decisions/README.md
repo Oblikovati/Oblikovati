@@ -16,7 +16,7 @@ Keep the original records in the Go repository, with references to the fixed
 
 The new sequence starts at `ADR-0001`. Use filenames such as
 `ADR-0001-<decision-title>.md`; assign numbers when records are created.
-The next unused number is `ADR-0043`.
+The next unused number is `ADR-0049`.
 Qualify old references with the repository, commit, and legacy ADR number so
 they cannot be confused with a new Rust ADR that has the same number.
 
@@ -99,18 +99,18 @@ Each record states its decision date. No application runtime acceptance is claim
 
 | Current record | Boundary | Implementation proof |
 | --- | --- | --- |
-| [ADR-0001](ADR-0001-rust-application-architecture.md) | Rust application composition and repository ownership | R0/R1 |
+| [ADR-0001](ADR-0001-rust-application-architecture.md) (superseded by ADR-0045) | Rust application composition and repository ownership | R0/R1 |
 | [ADR-0002](ADR-0002-api-and-addin-host.md) | Public automation and native add-in lifecycle | R2/R4 |
 | [ADR-0003](ADR-0003-documents-and-storage.md) (superseded by ADR-0014) | Document recipes, resources, projects, configuration | R2/R3/R6/R8 |
-| [ADR-0004](ADR-0004-session-and-feature-evaluation.md) | Session transactions, invalidation, feature evaluation | R2-R6 |
+| [ADR-0004](ADR-0004-session-and-feature-evaluation.md) (superseded by ADR-0046) | Session transactions, invalidation, feature evaluation | R2-R6 |
 | [ADR-0005](ADR-0005-identity-and-references.md) | Persistent identity and external references | R1/R3/R5/R6/R8 |
 | [ADR-0006](ADR-0006-parameters-and-constraints.md) (superseded by ADR-0015) | Parameters, units, shared constraint solver | R2/R3/R6 |
 | [ADR-0015](ADR-0015-parameters-and-constraints.md) | Parameters, units, solver, analytic ellipse variables | R2/R3/R6 |
 | [ADR-0016](ADR-0016-derived-sketch-curves.md) | Derived spline ownership and analytic offset evaluation | R3; #3789 |
 | [ADR-0017](ADR-0017-sketch-point-ownership.md) | Standalone entities, defining points, deletion closure | R3; #3789 |
-| [ADR-0007](ADR-0007-martensite-integration.md) | Application requirements on Martensite operations | R1-R8; K01-K11 |
+| [ADR-0007](ADR-0007-martensite-integration.md) (superseded by ADR-0047) | Application requirements on Martensite operations | R1-R8; K01-K11 |
 | [ADR-0008](ADR-0008-vulkan-renderer.md) | Vulkan presentation and rendering | R1V/R4/R7 |
-| [ADR-0009](ADR-0009-ui-and-selection.md) | Desktop UI, tools, selection, themes, editor | R1V/R4/R7 |
+| [ADR-0009](ADR-0009-ui-and-selection.md) (superseded by ADR-0048) | Desktop UI, tools, selection, themes, editor | R1V/R4/R7 |
 | [ADR-0019](ADR-0019-materials-and-appearances.md) | Materials, appearances, asset assignment; supersedes ADR-0010 | R5/R7 |
 | [ADR-0011](ADR-0011-scripting.md) | Lua runtime contract and rule execution | R7 |
 | [ADR-0012](ADR-0012-build-and-validation.md) | Build and integration evidence | R0 onward |
@@ -138,6 +138,12 @@ Each record states its decision date. No application runtime acceptance is claim
 | [ADR-0040](ADR-0040-first-class-cad-document-formats.md) | First-class SolidWorks and Inventor documents through Bessemer and Corliss | R2/R6/R8; K10 |
 | [ADR-0041](ADR-0041-kernel-profile-extrusion.md) | One kernel path for sketch profile extrusion | R3/R4/R8; #3857 |
 | [ADR-0042](ADR-0042-named-face-datum-replay.md) | Named face inputs in the datum program | R3/R5; #3882, #3884 |
+| [ADR-0043](ADR-0043-webassembly-webgpu-target.md) | WebAssembly and WebGPU platform target | R4/R7 |
+| [ADR-0044](ADR-0044-explicit-nurbs-authoring.md) | Explicit NURBS authoring aligned with Inventor and SolidWorks | R3/R8; #4246 |
+| [ADR-0045](ADR-0045-bounded-context-architecture.md) | Bounded-context workspace architecture and Strangler-Fig migration; supersedes ADR-0001 | M50; #4264, #4276 |
+| [ADR-0046](ADR-0046-workspace-and-part-evaluation.md) | Workspace orchestration and part evaluation; supersedes ADR-0004 | M50; #4276 |
+| [ADR-0047](ADR-0047-martensite-shared-kernel.md) | Martensite as a direct shared kernel; supersedes ADR-0007 | M50; #4264, #4276 |
+| [ADR-0048](ADR-0048-vertical-slice-command-and-ui.md) | Vertical-slice command registration and UI separation; supersedes ADR-0009 | M50; #4264, #4276 |
 
 Use the [domain glossary](../../CONTEXT.md) for shared model terms. The
 [port plan](../rust-port/plan.md#architecture-decisions-and-implementation-evidence)
