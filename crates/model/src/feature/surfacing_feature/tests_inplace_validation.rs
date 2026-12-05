@@ -113,12 +113,8 @@ fn commit_feature(
 
 fn surface_ref(name: &str) -> SurfacingInputRefs {
     SurfacingInputRefs {
-        sketch_curve_refs: Vec::new(),
-        body_refs: vec![SurfacingGeometryRef::SurfaceBody {
-            feature: name.to_string(),
-            face_index: 0,
-        }],
-        face_refs: Vec::new(),
+        body_refs: vec![SurfacingGeometryRef::surface_body(name, 0)],
+        ..Default::default()
     }
 }
 
@@ -289,18 +285,11 @@ fn creation_operations_still_add_new_body_and_align_replaces_slave_only() {
     assert_eq!(eval_two.ordered_bodies().count(), 2);
 
     let align_refs = SurfacingInputRefs {
-        sketch_curve_refs: Vec::new(),
         body_refs: vec![
-            SurfacingGeometryRef::SurfaceBody {
-                feature: "MasterPlane".into(),
-                face_index: 0,
-            },
-            SurfacingGeometryRef::SurfaceBody {
-                feature: "SlavePlane".into(),
-                face_index: 0,
-            },
+            SurfacingGeometryRef::surface_body("MasterPlane", 0),
+            SurfacingGeometryRef::surface_body("SlavePlane", 0),
         ],
-        face_refs: Vec::new(),
+        ..Default::default()
     };
     let align_def = SurfacingFeatureDefinition::new_with_refs(
         SurfacingOperation::AlignSurface {
@@ -334,8 +323,14 @@ fn creation_operations_still_add_new_body_and_align_replaces_slave_only() {
         2,
         "AlignSurface must replace slave body in place while keeping master body"
     );
-    assert!(eval_aligned.body(f1).is_some(), "master body must stay intact");
-    assert!(eval_aligned.body(f2).is_none(), "slave body must be replaced");
+    assert!(
+        eval_aligned.body(f1).is_some(),
+        "master body must stay intact"
+    );
+    assert!(
+        eval_aligned.body(f2).is_none(),
+        "slave body must be replaced"
+    );
     assert_eq!(eval_aligned.body_from_source(f2).unwrap().0, f3);
 }
 
