@@ -43,16 +43,16 @@ impl DocumentPackage {
     pub fn restore_sketches(&self) -> Result<RestoredDocumentSketches, PackageCodecError> {
         require_legacy_import(self)?;
         let Some(section) = self
-            .root
+            .root()
             .get("model")
             .and_then(|model| model.get("planarSketches"))
         else {
             return restore_collection(self, DocumentSketches::default(), 0, 0, None, None);
         };
-        if self.manifest.schema_version != 3 {
+        if self.manifest().schema_version != 3 {
             return Err(PackageCodecError(format!(
                 "model.planarSketches in schema {}: expected document schema 3",
-                self.manifest.schema_version
+                self.manifest().schema_version
             )));
         }
         let stored: StoredSketchCollection =
@@ -122,7 +122,7 @@ pub(super) fn require_monotonic_mark(
     Ok(())
 }
 fn require_legacy_import(package: &DocumentPackage) -> Result<(), PackageCodecError> {
-    let Some(model) = package.root.get("model") else {
+    let Some(model) = package.root().get("model") else {
         return Ok(());
     };
     for name in ["sketches", "sketches3D"] {

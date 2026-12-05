@@ -23,7 +23,7 @@ impl DocumentPackage {
     /// Restore attachments without rereading sources or generating resource identities.
     /// Example: `let attachments = package.restore_attachments()?;`.
     pub fn restore_attachments(&self) -> Result<DocumentAttachments, PackageCodecError> {
-        let records: Vec<StoredAttachment> = match self.root.get("attachments") {
+        let records: Vec<StoredAttachment> = match self.root().get("attachments") {
             None | Some(Value::Null) => Vec::new(),
             Some(section) => serde_yaml_ng::from_value(section.clone()).map_err(codec_error)?,
         };
@@ -55,9 +55,9 @@ impl DocumentPackage {
             .map(StoredAttachment::capture)
             .collect::<Result<Vec<_>, _>>()?;
         let mut candidate = self.clone();
-        candidate.root.remove("attachments");
+        candidate.root_mut().remove("attachments");
         if !records.is_empty() {
-            candidate.root.insert(
+            candidate.root_mut().insert(
                 "attachments".into(),
                 serde_yaml_ng::to_value(records).map_err(codec_error)?,
             );

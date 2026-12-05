@@ -14,10 +14,10 @@ impl DocumentPackage {
     /// Restore owned drawing content by document kind, without resolving or projecting a model.
     /// Example: `let drawing = package.restore_drawing()?;` before workspace registration.
     pub fn restore_drawing(&self) -> Result<Option<DrawingDocument>, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_DRAWING.0 {
+        if self.manifest().document_type != DOCUMENT_DRAWING.0 {
             return Ok(None);
         }
-        let model = self.root.get("model").and_then(Value::as_mapping);
+        let model = self.root().get("model").and_then(Value::as_mapping);
         let drawing = model.map(drawing_fields).unwrap_or_default();
         let recipe: DrawingRecipe = serde_yaml_ng::from_value(Value::Mapping(drawing.clone()))
             .map_err(|cause| {
@@ -35,7 +35,7 @@ impl DocumentPackage {
         &self,
         drawing: Option<&DrawingDocument>,
     ) -> Result<Self, PackageCodecError> {
-        require_drawing_kind(self.manifest.document_type, drawing)?;
+        require_drawing_kind(self.manifest().document_type, drawing)?;
         let Some(drawing) = drawing else {
             return Ok(self.clone());
         };
@@ -46,7 +46,7 @@ impl DocumentPackage {
     }
     fn drawing_is_stored(&self, drawing: &DrawingDocument) -> Result<bool, PackageCodecError> {
         let has_sheet_recipe = self
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .is_some_and(|model| model.contains_key("sheets"));
@@ -55,7 +55,7 @@ impl DocumentPackage {
     fn capture_drawing(&self, drawing: &DrawingDocument) -> Result<Self, PackageCodecError> {
         let mut candidate = self.without_stream(super::drawing_view_snapshot::SECTION);
         let mut model = candidate
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
@@ -67,7 +67,9 @@ impl DocumentPackage {
             }
         }
         model.extend(updated);
-        candidate.root.insert("model".into(), Value::Mapping(model));
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
         Ok(candidate)
     }
 }

@@ -43,7 +43,7 @@ impl DocumentPackage {
         &self,
     ) -> Result<(Vec<LegacyFaceOffsetCandidate>, BTreeMap<u64, bool>), PackageCodecError> {
         let Some(value) = self
-            .root
+            .root()
             .get("model")
             .and_then(|model| model.get("workFeatures"))
         else {

@@ -76,10 +76,10 @@ impl DocumentPackage {
         &self,
         resolver: &dyn LegacyProfileResolver,
     ) -> Result<LegacyPartCandidate, PackageCodecError> {
-        require_supported_model(self.root.get("model"))?;
+        require_supported_model(self.root().get("model"))?;
         let sketches = self.prepare_legacy_sketch_candidate()?;
         let source = self
-            .root
+            .root()
             .get("model")
             .and_then(|model| model.get("features"));
         let rows: Vec<LegacyFeature> = match source {

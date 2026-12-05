@@ -7,13 +7,13 @@ pub(super) fn restore_sets(
     properties: &mut DocumentProperties,
 ) -> Result<bool, PackageCodecError> {
     let Some(section) = package
-        .root
+        .root()
         .get("model")
         .and_then(|model| model.get("customPropertySets"))
     else {
         return Ok(false);
     };
-    let names = decode_names(section, package.manifest.schema_version)?;
+    let names = decode_names(section, package.manifest().schema_version)?;
     insert_names(properties, names)?;
     Ok(true)
 }
@@ -58,7 +58,7 @@ pub(super) fn capture_sections(
 ) -> Result<(), PackageCodecError> {
     let records = capture_properties(properties, exposure)?;
     let mut model = package
-        .root
+        .root()
         .get("model")
         .and_then(Value::as_mapping)
         .cloned()
@@ -68,7 +68,9 @@ pub(super) fn capture_sections(
         serde_yaml_ng::to_value(records).map_err(codec_error)?,
     );
     capture_names(package, properties, &mut model)?;
-    package.root.insert("model".into(), Value::Mapping(model));
+    package
+        .root_mut()
+        .insert("model".into(), Value::Mapping(model));
     Ok(())
 }
 
@@ -92,8 +94,10 @@ fn capture_names(
         "customPropertySets".into(),
         serde_yaml_ng::to_value(names).map_err(codec_error)?,
     );
-    package.manifest.schema_version = 3;
-    package.root.insert("schemaVersion".into(), 3u32.into());
+    package.manifest_mut().schema_version = 3;
+    package
+        .root_mut()
+        .insert("schemaVersion".into(), 3u32.into());
     Ok(())
 }
 

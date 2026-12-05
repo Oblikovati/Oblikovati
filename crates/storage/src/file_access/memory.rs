@@ -170,29 +170,36 @@ fn virtual_root() -> &'static Path {
 
 fn normalize_virtual_path(path: &Path) -> io::Result<PathBuf> {
     if path.file_name().is_none() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("memory path {path:?}: expected a path with a file name"),
+        return Err(invalid_virtual_path(
+            path,
+            "expected a path with a file name",
         ));
     }
     let root = virtual_root();
     let mut normalized = root.to_path_buf();
     for component in path.components() {
-        match component {
-            Component::RootDir | Component::CurDir | Component::Prefix(_) => {}
-            Component::ParentDir => {
-                if normalized != root {
-                    normalized.pop();
-                }
-            }
-            Component::Normal(segment) => normalized.push(segment),
-        }
+        apply_virtual_component(root, &mut normalized, component);
     }
     if normalized.file_name().is_none() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("memory path {path:?}: expected a non-root file path"),
-        ));
+        return Err(invalid_virtual_path(path, "expected a non-root file path"));
     }
     Ok(normalized)
+}
+
+fn apply_virtual_component(root: &Path, normalized: &mut PathBuf, component: Component<'_>) {
+    match component {
+        Component::RootDir | Component::CurDir | Component::Prefix(_) => {}
+        Component::ParentDir if normalized != root => {
+            normalized.pop();
+        }
+        Component::ParentDir => {}
+        Component::Normal(segment) => normalized.push(segment),
+    }
+}
+
+fn invalid_virtual_path(path: &Path, expected: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        format!("memory path {path:?}: {expected}"),
+    )
 }

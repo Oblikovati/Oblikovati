@@ -8,9 +8,6 @@ mod sketches;
 
 use crate::package::{DocumentPackage, PackageCodecError};
 
-/// OLE2 Compound File Binary Format signature used by Autodesk Inventor documents.
-pub(crate) const OLE_COMPOUND_FILE_MAGIC: &[u8; 8] = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
-
 /// Resource key retaining original Inventor source bytes without loss.
 pub const INVENTOR_SOURCE_RESOURCE: &str = "inventor/source";
 

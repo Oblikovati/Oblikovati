@@ -28,7 +28,7 @@ impl DocumentPackage {
     pub fn prepare_legacy_sketch_candidate(
         &self,
     ) -> Result<LegacySketchCandidate, PackageCodecError> {
-        let model = self.root.get("model");
+        let model = self.root().get("model");
         if model.and_then(|m| m.get("planarSketches")).is_some() {
             return Err(failure(
                 "model.planarSketches is present; expected an unmigrated legacy model",

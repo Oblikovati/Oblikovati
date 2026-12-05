@@ -86,20 +86,16 @@ fn prepare_file<Files: AtomicFiles>(
     contents: &[u8],
     files: &mut Files,
 ) -> Result<Files::Stage, AtomicWriteError> {
-    let failure = |phase, cause| AtomicWriteError {
+    let fail = |phase, cause| AtomicWriteError {
         destination: destination.to_owned(),
         phase,
         cause,
     };
-    let mut staged = files
-        .stage(destination)
-        .map_err(|error| failure("stage", error))?;
+    let mut staged = files.stage(destination).map_err(|e| fail("stage", e))?;
     staged
         .write_contents(contents)
-        .map_err(|error| failure("write", error))?;
-    staged
-        .synchronize()
-        .map_err(|error| failure("sync", error))?;
+        .map_err(|e| fail("write", e))?;
+    staged.synchronize().map_err(|e| fail("sync", e))?;
     Ok(staged)
 }
 

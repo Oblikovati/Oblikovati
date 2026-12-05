@@ -39,7 +39,7 @@ impl DocumentPackage {
         require_legacy_features(self)?;
         // Keep this versioned key: old readers must reject mixed recipes, not silently drop axes (#3739).
         let section = self
-            .root
+            .root()
             .get("model")
             .and_then(|model| model.get("workPlanes"));
         let Some(section) = section else {
@@ -51,10 +51,10 @@ impl DocumentPackage {
         &self,
         section: &Value,
     ) -> Result<RestoredWorkGeometry, PackageCodecError> {
-        if self.manifest.schema_version != 3 {
+        if self.manifest().schema_version != 3 {
             return Err(work_plane_codec_error(format!(
                 "schema {}: expected schema 3",
-                self.manifest.schema_version
+                self.manifest().schema_version
             )));
         }
         let stored: StoredWorkPlanes =
@@ -93,15 +93,19 @@ impl DocumentPackage {
     pub(super) fn with_model_section(&self, name: &str, contents: Value) -> Self {
         let mut candidate = self.clone();
         let mut model = self
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
             .unwrap_or_default();
         model.insert(name.into(), contents);
-        candidate.root.insert("model".into(), Value::Mapping(model));
-        candidate.root.insert("schemaVersion".into(), 3u32.into());
-        candidate.manifest.schema_version = 3;
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
+        candidate
+            .root_mut()
+            .insert("schemaVersion".into(), 3u32.into());
+        candidate.manifest_mut().schema_version = 3;
         candidate
     }
 }
@@ -119,7 +123,7 @@ fn restore_program(
 }
 fn require_legacy_features(package: &DocumentPackage) -> Result<(), PackageCodecError> {
     let Some(legacy) = package
-        .root
+        .root()
         .get("model")
         .and_then(|model| model.get("features"))
     else {

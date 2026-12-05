@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::{
-    AtomicFiles, NativeAtomicFiles, NativeDocumentFiles, NativePackageReader,
-    NativeProjectFileProbe, OLE_COMPOUND_FILE_MAGIC, PackageCodecError, PackageFileReader,
-    ProjectFileProbe, ProjectLookupError, RawDocumentPackage, StorageError, create_file,
-    is_ole_compound_file, probe_corliss_streams, reject_ambiguous_merge_keys,
-    reject_ambiguous_merge_value, replace_file,
+    AtomicFiles, DocumentPackageCodec, MemoryDocumentFiles, NativeAtomicFiles, NativeDocumentFiles,
+    NativePackageReader, NativeProjectFileProbe, OLE_COMPOUND_FILE_MAGIC, PackageCodecError,
+    PackageFileReader, ProjectFileProbe, ProjectLookupError, RawDocumentPackage, StorageError,
+    create_file, is_ole_compound_file, probe_corliss_streams, read_stream_file,
+    reject_ambiguous_merge_keys, reject_ambiguous_merge_value, replace_file, write_stream_file,
 };
-use oblikovati_foundation::DocumentKind;
+use oblikovati_foundation::{
+    Document, DocumentBase, DocumentId, DocumentKind, DomainError, ParameterId,
+};
 use serde_yaml_ng::{Mapping, Value};
 use std::{error::Error, path::Path};
 
@@ -45,6 +47,11 @@ fn raw_document_package_round_trips_sections_streams_and_cache_compaction() {
 #[test]
 fn raw_package_rejects_zip_bad_schema_bad_base64_and_ambiguous_merge_keys() {
     assert!(RawDocumentPackage::decode(b"PK\x03\x04zip").is_err());
+    let ole_decode_err = RawDocumentPackage::decode(OLE_COMPOUND_FILE_MAGIC).unwrap_err();
+    assert!(ole_decode_err.to_string().contains("Corliss"));
+    let null_data =
+        RawDocumentPackage::decode(b"schemaVersion: 3\ndocumentType: 1\ndata: null\n").unwrap();
+    assert!(null_data.streams().is_empty());
     assert!(RawDocumentPackage::decode(b"schemaVersion: 99\ndocumentType: 1\n").is_err());
     assert!(RawDocumentPackage::decode(b"schemaVersion: 3\ndocumentType: 1\ndata: 123\n").is_err());
     assert!(
@@ -179,4 +186,97 @@ fn native_files_probe_atomic_write_and_corliss_framing_errors() {
     };
     assert!(probe_err.source().is_some());
     assert!(probe_err.to_string().contains("denied"));
+}
+
+#[derive(Clone)]
+struct SamplePart {
+    base: DocumentBase,
+    tag: String,
+}
+
+impl Document for SamplePart {
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Part
+    }
+    fn base(&self) -> &DocumentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut DocumentBase {
+        &mut self.base
+    }
+    fn on_parameters_changed(&mut self, _: &[ParameterId]) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
+impl DocumentPackageCodec for SamplePart {
+    fn encode_package(&self) -> Result<RawDocumentPackage, PackageCodecError> {
+        Ok(
+            RawDocumentPackage::empty(self.kind(), &self.base.metadata().display_name)
+                .with_section("tag", Value::String(self.tag.clone())),
+        )
+    }
+    fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
+        let tag = package
+            .section("tag")
+            .and_then(Value::as_str)
+            .ok_or_else(|| PackageCodecError::new("missing tag section"))?;
+        Ok(Self {
+            base: DocumentBase::new(
+                DocumentId::new(1).unwrap(),
+                &package.manifest().display_name,
+            ),
+            tag: tag.to_owned(),
+        })
+    }
+}
+
+#[test]
+fn document_package_codec_and_stream_file_helpers_round_trip() {
+    let doc = SamplePart {
+        base: DocumentBase::new(DocumentId::new(1).unwrap(), "CodecPart"),
+        tag: "v3".into(),
+    };
+    let raw = doc.encode_package().unwrap();
+    assert!(raw.section_yaml("tag").unwrap().is_some());
+    assert!(raw.section_yaml("missing").unwrap().is_none());
+    let decoded = SamplePart::decode_package(&raw).unwrap();
+    assert_eq!(decoded.tag, "v3");
+
+    let mut mem = MemoryDocumentFiles::default();
+    let path = Path::new("/streams/addin.obk");
+    write_stream_file(path, "addin/state", b"hello", &mut mem).unwrap();
+    assert_eq!(
+        read_stream_file(path, "addin/state", &mut mem).unwrap(),
+        b"hello"
+    );
+    write_stream_file(path, "addin/extra", b"world", &mut mem).unwrap();
+    assert_eq!(
+        read_stream_file(path, "addin/state", &mut mem).unwrap(),
+        b"hello"
+    );
+    assert_eq!(
+        read_stream_file(path, "addin/extra", &mut mem).unwrap(),
+        b"world"
+    );
+    assert_eq!(
+        read_stream_file(path, "addin/absent", &mut mem)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::NotFound
+    );
+    assert_eq!(
+        read_stream_file(Path::new("/streams/missing.obk"), "s", &mut mem)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::NotFound
+    );
+    mem.insert("/streams/bad.obk", b"schemaVersion: [".to_vec())
+        .unwrap();
+    assert_eq!(
+        read_stream_file(Path::new("/streams/bad.obk"), "s", &mut mem)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidData
+    );
 }

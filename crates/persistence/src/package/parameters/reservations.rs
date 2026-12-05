@@ -13,7 +13,7 @@ pub(super) fn restore_mark(
         .max()
         .unwrap_or(0);
     let Some(value) = package
-        .root
+        .root()
         .get("model")
         .and_then(|model| model.get("derivedTableHighWater"))
     else {
@@ -24,10 +24,10 @@ pub(super) fn restore_mark(
             "derivedTableHighWater {value:?}: expected a signed integer at least {minimum}"
         ))
     })?;
-    if package.manifest.schema_version < 3 || mark < minimum {
+    if package.manifest().schema_version < 3 || mark < minimum {
         return Err(PackageCodecError(format!(
             "derivedTableHighWater {mark} in schema {}: expected schema 3 and a mark at least {minimum}",
-            package.manifest.schema_version
+            package.manifest().schema_version
         )));
     }
     Ok(mark)
@@ -48,15 +48,19 @@ impl DocumentPackage {
             return Ok(candidate);
         }
         let mut model = candidate
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
             .unwrap_or_default();
         model.insert("derivedTableHighWater".into(), mark.into());
-        candidate.root.insert("model".into(), Value::Mapping(model));
-        candidate.root.insert("schemaVersion".into(), 3u32.into());
-        candidate.manifest.schema_version = 3;
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
+        candidate
+            .root_mut()
+            .insert("schemaVersion".into(), 3u32.into());
+        candidate.manifest_mut().schema_version = 3;
         Ok(candidate)
     }
 }

@@ -12,13 +12,13 @@ impl DocumentPackage {
     pub fn restore_shape_generator(
         &self,
     ) -> Result<Option<ShapeGeneratorStudy>, PackageCodecError> {
-        let Some(section) = self.root.get(SECTION) else {
+        let Some(section) = self.root().get(SECTION) else {
             return Ok(None);
         };
-        if self.manifest.document_type != DOCUMENT_PART.0 {
+        if self.manifest().document_type != DOCUMENT_PART.0 {
             return Err(PackageCodecError(format!(
                 "document type {} with {SECTION}: expected a part document",
-                self.manifest.document_type
+                self.manifest().document_type
             )));
         }
         if section.is_null() {
@@ -42,13 +42,13 @@ impl DocumentPackage {
     ) -> Result<Self, PackageCodecError> {
         let Some(study) = study else {
             let mut candidate = self.clone();
-            candidate.root.remove(SECTION);
+            candidate.root_mut().remove(SECTION);
             return Ok(candidate);
         };
-        if self.manifest.document_type != DOCUMENT_PART.0 {
+        if self.manifest().document_type != DOCUMENT_PART.0 {
             return Err(PackageCodecError(format!(
                 "document type {} with {SECTION}: expected a part document",
-                self.manifest.document_type
+                self.manifest().document_type
             )));
         }
         study.validate().map_err(PackageCodecError)?;
@@ -58,7 +58,7 @@ impl DocumentPackage {
             ))
         })?;
         let mut candidate = self.clone();
-        candidate.root.insert(SECTION.into(), encoded);
+        candidate.root_mut().insert(SECTION.into(), encoded);
         Ok(candidate)
     }
 }

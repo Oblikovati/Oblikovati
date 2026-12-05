@@ -2,10 +2,15 @@
 //! Schema-agnostic `.opd` / `.obk` container (`RawDocumentPackage`), manifest, and binary streams.
 //! Zero knowledge of Sketch, Part, Assembly, Drawing, or Asset recipe schemas.
 
-use crate::{yaml_graph::parse_package_root, yaml_write_guard::reject_ambiguous_merge_keys};
+use crate::{
+    binary_text::decode_base64,
+    corliss_framing::is_ole_compound_file,
+    yaml_graph::parse_package_root,
+    yaml_write_guard::{reject_ambiguous_merge_keys, reject_ambiguous_merge_value},
+};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::types::DocumentType;
-use oblikovati_foundation::{DocumentKind, DomainError};
+use oblikovati_foundation::{Document, DocumentKind, DomainError};
 use serde::Deserialize;
 use serde_yaml_ng::{Mapping, Value};
 use std::{collections::BTreeMap, error::Error, fmt};
@@ -58,6 +63,13 @@ impl fmt::Display for PackageCodecError {
 
 impl Error for PackageCodecError {}
 
+/// Storage serialization contract implemented by document aggregates (`Part`, `Assembly`, `Drawing`)
+/// over schema-agnostic [`RawDocumentPackage`] containers.
+pub trait DocumentPackageCodec: Document {
+    fn encode_package(&self) -> Result<RawDocumentPackage, PackageCodecError>;
+    fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError>;
+}
+
 /// Schema-agnostic YAML/binary container holding a manifest, named YAML sections,
 /// and base64-encoded binary streams under `data`.
 #[derive(Clone, Debug, PartialEq)]
@@ -106,11 +118,7 @@ impl RawDocumentPackage {
 
     /// Decode a schema-2 or schema-3 YAML `.opd`/`.obk` container without interpreting domain schemas.
     pub fn decode(encoded: &[u8]) -> Result<Self, PackageCodecError> {
-        if encoded.starts_with(b"PK\x03\x04") {
-            return Err(PackageCodecError(
-                "legacy ZIP input: expected schema-2 or schema-3 YAML".into(),
-            ));
-        }
+        reject_binary_container(encoded)?;
         let root = parse_package_root(encoded)?;
         let manifest = decode_manifest(&root)?;
         if !matches!(manifest.schema_version, 2 | 3) {
@@ -119,7 +127,7 @@ impl RawDocumentPackage {
                 manifest.schema_version
             )));
         }
-        Self::from_root(root, manifest)
+        Self::from_parts(manifest, root)
     }
 
     /// Decode a container permitting a zero-manifest stream-only YAML file.
@@ -130,12 +138,14 @@ impl RawDocumentPackage {
         projection.entry("documentType".into()).or_insert(0.into());
         let manifest = decode_manifest(&projection)?;
         if is_zero_manifest(&manifest) {
-            return Self::from_root(root, manifest);
+            validate_stream_container_keys(&root)?;
+            return Self::from_parts(manifest, root);
         }
         Self::decode(encoded)
     }
 
-    fn from_root(root: Mapping, manifest: PackageManifest) -> Result<Self, PackageCodecError> {
+    /// Assemble a validated container from an explicit manifest and root YAML mapping.
+    pub fn from_parts(manifest: PackageManifest, root: Mapping) -> Result<Self, PackageCodecError> {
         let streams = decode_streams(&root)?;
         Ok(Self {
             manifest,
@@ -156,8 +166,30 @@ impl RawDocumentPackage {
         &self.manifest
     }
 
+    pub fn manifest_mut(&mut self) -> &mut PackageManifest {
+        &mut self.manifest
+    }
+
     pub fn root(&self) -> &Mapping {
         &self.root
+    }
+
+    pub fn root_mut(&mut self) -> &mut Mapping {
+        &mut self.root
+    }
+
+    /// Encode one named top-level YAML section back to YAML after checking merge-key invariants.
+    pub fn section_yaml(&self, name: &str) -> Result<Option<Vec<u8>>, PackageCodecError> {
+        self.section(name)
+            .map(|section| {
+                reject_ambiguous_merge_value(section)?;
+                serde_yaml_ng::to_string(section)
+                    .map(String::into_bytes)
+                    .map_err(|err| {
+                        PackageCodecError(format!("YAML encode section {name:?}: {err}"))
+                    })
+            })
+            .transpose()
     }
 
     /// Read a named top-level YAML section (e.g., `"parameters"`, `"sketches"`, `"assets"`).
@@ -235,9 +267,45 @@ impl RawDocumentPackage {
     }
 }
 
+fn reject_binary_container(encoded: &[u8]) -> Result<(), PackageCodecError> {
+    if encoded.starts_with(b"PK\x03\x04") {
+        return Err(PackageCodecError(
+            "legacy ZIP input: expected schema-2 or schema-3 YAML".into(),
+        ));
+    }
+    if is_ole_compound_file(encoded) {
+        return Err(PackageCodecError(
+            "OLE2 compound file input: decode through Corliss framing, not YAML".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn decode_manifest(mapping: &Mapping) -> Result<PackageManifest, PackageCodecError> {
-    serde_yaml_ng::from_value(Value::Mapping(mapping.clone()))
-        .map_err(|err| PackageCodecError(format!("package manifest: {err}")))
+    serde_yaml_ng::from_value(Value::Mapping(mapping.clone())).map_err(|err| {
+        PackageCodecError(format!(
+            "package manifest: expected schemaVersion and documentType: {err}"
+        ))
+    })
+}
+
+fn validate_stream_container_keys(root: &Mapping) -> Result<(), PackageCodecError> {
+    const ALLOWED: &[&str] = &[
+        "schemaVersion",
+        "documentType",
+        "subType",
+        "displayName",
+        "data",
+    ];
+    for key in root.keys() {
+        let valid = key.as_str().is_some_and(|name| ALLOWED.contains(&name));
+        if !valid {
+            return Err(PackageCodecError(format!(
+                "stream container key {key:?}: expected manifest fields or data"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn is_zero_manifest(m: &PackageManifest) -> bool {
@@ -248,13 +316,13 @@ fn is_zero_manifest(m: &PackageManifest) -> bool {
 }
 
 fn decode_streams(root: &Mapping) -> Result<BTreeMap<String, Vec<u8>>, PackageCodecError> {
-    let Some(data) = root.get("data") else {
-        return Ok(BTreeMap::new());
-    };
-    let Some(mapping) = data.as_mapping() else {
-        return Err(PackageCodecError(
-            "data section: expected a mapping of stream names to base64 strings".into(),
-        ));
+    let mapping = match root.get("data") {
+        None | Some(Value::Null) => return Ok(BTreeMap::new()),
+        Some(data) => data.as_mapping().ok_or_else(|| {
+            PackageCodecError(
+                "data section: expected a mapping of stream names to base64 strings".into(),
+            )
+        })?,
     };
     let mut streams = BTreeMap::new();
     for (k, v) in mapping {
@@ -271,8 +339,6 @@ fn decode_stream_entry(k: &Value, v: &Value) -> Result<(String, Vec<u8>), Packag
     let encoded = v
         .as_str()
         .ok_or_else(|| PackageCodecError(format!("stream {name:?}: expected base64 string")))?;
-    let bytes = STANDARD
-        .decode(encoded)
-        .map_err(|err| PackageCodecError(format!("stream {name:?}: invalid base64: {err}")))?;
+    let bytes = decode_base64(&format!("data stream {name:?}"), encoded)?;
     Ok((name.to_owned(), bytes))
 }
