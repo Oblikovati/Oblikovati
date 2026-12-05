@@ -85,7 +85,7 @@ fn dependency_boundaries_and_head_display_are_required() {
             .unwrap_err()
             .contains("boundary")
     );
-    member.name = "oblikovati-martensite".into();
+    member.name = "oblikovati-part".into();
     assert!(validate_package(tree.root(), &member).is_ok());
     member.dependencies[0].source = None;
     assert!(validate_package(tree.root(), &member).is_err());
@@ -107,7 +107,7 @@ fn dependency_boundaries_and_head_display_are_required() {
 fn retired_kernel_names_are_refused_at_the_adapter_boundary() {
     let tree = FixtureTree::new();
     let mut member = package(&tree);
-    member.name = "oblikovati-martensite".into();
+    member.name = "oblikovati-part".into();
     member.dependencies.push(Dependency {
         name: "rustycad-tkbrep".into(),
         source: Some("git+https://github.com/Oblikovati/RustyCADKernel".into()),

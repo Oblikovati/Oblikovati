@@ -11,6 +11,6 @@ tapered preview. It also restores the normal sketch visibility.
 | X11 under Xvfb and Lavapipe | [9 steps](x11/sweep-08/junit.xml) |
 
 The [input hashes](current-inputs.sha256) identify the scenario source and
-native fixture. The [release probe](../../../../crates/martensite/tests/release_probe/sweep_sources.rs)
+native fixture. The `release probe`
 checks that interior and unambiguous boundary rays select the solved
 profile. Exterior and parallel rays leave the selector open.

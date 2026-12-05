@@ -127,7 +127,7 @@ fn check_path_tests_includes(
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
     let pattern =
-        Regex::new(r#"(?m)^\s*#\[path\s*=\s*"[^"]*tests/"#).expect("valid path test regex");
+        Regex::new(r#"(?m)^\s*#\[path\s*=\s*"[^"]*\.\./tests/"#).expect("valid path test regex");
     let mut count = 0usize;
     for file in rs_files {
         let text = read_text(file)?;

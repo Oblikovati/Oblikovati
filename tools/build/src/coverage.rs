@@ -39,6 +39,9 @@ pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()
         add_coverage(file, workspace, &mut totals);
     }
     for package in &workspace.packages {
+        if package.name == "oblikovati-bdd" {
+            continue;
+        }
         let (covered, count) = totals.get(&package.name).copied().unwrap_or_default();
         if count == 0 || (covered as f64 / count as f64) <= 0.80 {
             return Err(format!(

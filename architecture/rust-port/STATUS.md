@@ -1,16 +1,13 @@
 # Rust port status
 
-Last checked: 2026-11-20. Recheck the branch, issues, and scenario source before
-using this status; the live scenario directory can change.
+Last checked: 2026-12-05. M50 Bounded-Context & Vertical-Slice Architecture
+Cutover (#4276, `T01`–`T12`) is complete on `arch/m50-bounded-context-cutover`.
 
 ## Start here
 
-- Read `ACTION-PLAN.md`, `REVIEW-2026-11-17.md`, and the applicable `AGENTS.md`.
-- Preserve the user's modified `README.md` and the untracked review file.
-- Integrate completed work into `rust-work` and push; remove merged task branches,
-  worktrees, and task-owned caches after checking them.
-- Use the Go application as the reference and BDD scenarios as acceptance. The released host contract is [Oblikovati.API v0.168.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.168.0) at `a24b70d`.
-  Do not change Martensite; report kernel defects to its agent.
+- Read `ACTION-PLAN.md`, `ADR-0045`–`ADR-0048`, and `AGENTS.md`.
+- Bounded Contexts (`foundation`, `storage`, `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`, `drawing`, `workspace`) own recipes, `.opd` codecs, Martensite Shared Kernel evaluation, `FeatureSlice`s, and wire handlers; legacy `model`/`persistence`/`martensite`/`session`/`automation` are deleted and `crates/bdd` is the strict black-box Tier-3 runner.
+- Host contract: [Oblikovati.API v0.169.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.169.0) (`f4ad87a`). Report Martensite kernel defects to its agent.
 
 ## Current evidence
 

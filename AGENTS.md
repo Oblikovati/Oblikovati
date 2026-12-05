@@ -108,13 +108,17 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 
 ## Repository layout
 
-- `crates/`: model, solver, persistence, session, automation, add-in host,
-  CLI, GUI, desktop host, viewport, drawing, script, and Martensite adapter.
+- `crates/`: Bounded-Context crates (`foundation`, `storage`, `command-core`,
+  `parameters`, `assets`, `sketch`, `part`, `assembly`, `drawing`, `workspace`)
+  using Martensite directly as Shared Kernel, plus `solve`, `script`,
+  `addin-host`, `cli`, `viewport`, `gui`, thin `head`, `web`, and dedicated
+  black-box Tier-3 `bdd`.
 - `architecture/rust-port/`: the port plan, milestones, status, feature
   evidence, BDD workflow, and receipts.
-- `architecture/decisions/`: architecture decisions and the legacy map.
-- `tools/build/`, `tools/bootstrap/`, and `tools/bdd/`: build, dependency,
-  benchmark, and inventory tooling.
+- `architecture/decisions/`: architecture decisions (`ADR-0045`–`ADR-0048` for
+  the Bounded-Context & `FeatureSlice` architecture) and the legacy map.
+- `tools/build/`, `tools/bootstrap/`, and `tools/bdd/`: build, `archguard`,
+  dependency, benchmark, and inventory tooling.
 - `test-utilities/`: reusable fixtures and the bundled scenario subset.
 - `.github/workflows/`: CI, build, nightly, and release workflows.
 
@@ -124,11 +128,17 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 - Before coding, testing, changing dependencies, or preparing a release, read
   `architecture/rust-port/development-rules.md`.
 - Before kernel, geometry, modeling, or host integration work, read
-  `architecture/rust-port/kernel-host-rules.md` and the applicable ADRs.
+  `architecture/rust-port/kernel-host-rules.md` and `ADR-0045`–`ADR-0048`.
+- Every user-facing CAD feature or command must implement `CommandSlice` /
+  `FeatureSlice` in its owning Bounded-Context crate (zero hardcoded UI tables
+  and zero bare printable keyboard shortcuts; single-letter tokens live as
+  Command Bar aliases).
+- Enforce 3-tier test separation: Tier-1 parallel unit tests in `src/`, Tier-2
+  external integration tests in `crates/*/tests/`, and Tier-3 black-box
+  Cucumber suites in `crates/bdd`. Run `cargo xtask archguard` alongside
+  `make gate`.
 - Track application work and bugs in `Oblikovati/Oblikovati` issues. Track
   validated kernel gaps in `Oblikovati/Martensite` issues for the kernel agent.
-- Follow the milestone queue. Treat a binding, a unit test, and a passed native
-  scenario as separate evidence. Keep test sources and receipts revisioned.
 
 ## Integration workflow
 

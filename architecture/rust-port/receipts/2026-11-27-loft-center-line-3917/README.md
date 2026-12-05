@@ -12,6 +12,6 @@ checks the same line identity and body key.
 | X11 under Xvfb and Openbox | [Eight steps passed](x11/junit.xml) |
 
 The [input hashes](current-inputs.sha256) identify the published scenario
-and Part. The [center-line checks](../../../../crates/martensite/tests/unit/loft_center_line.rs)
+and Part. The `center-line checks`
 accept either direction of the same segment and refuse displaced or
 degenerate curves.

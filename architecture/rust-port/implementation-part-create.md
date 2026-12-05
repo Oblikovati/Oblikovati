@@ -52,7 +52,7 @@ per variant on Wayland and X11. They cover tolerance controls, cancellation,
 the dimension prompt and the Parameters table.
 See the [distance editor receipt](receipts/2026-11-27-extrude-tolerance-3870/README.md).
 
-The [released-kernel taper probe](../../crates/martensite/tests/release_probe/extrusion_taper.rs)
+The `released-kernel taper probe`
 uses the 40 mm × 30 mm rectangle and 8 mm depth with +5° and −5°. It
 checks the analytic volume, the two cap widths, and a one-to-one native
 history map across all faces, edges and vertices.
@@ -232,11 +232,11 @@ the supporting plane for From and To. Disabling extension needs a
 certified comparison of the projected profile against the trimmed
 reference face, including holes and curved trim edges. Point picks and
 tessellated face bounds alone cannot establish that coverage.
-[Plane resolution](../../crates/model/src/feature/sketch_prism/extent.rs).
+`Plane resolution`.
 
 ## Sweep, Loft, and Revolve
 
-The [release probes](../../crates/martensite/tests/release_probe/create.rs)
+The `release probes`
 check the first Sweep and Loft fixtures' geometry on Martensite v0.14.2.
 The straight Sweep produces a cylinder of volume `0.75π cm³`. Ruled and
 smoothed Loft both produce a frustum of volume `1.75π cm³`. Each result is
@@ -253,7 +253,7 @@ current sketch plane, and checks wire traversal before calling Martensite.
 The result must have a valid solid, measured B-rep tolerances within the
 configured cap, and exactly one construction role per face.
 
-The [source tests](../../crates/martensite/tests/release_probe/sweep_sources.rs)
+The `source tests`
 round-trip the recipe, rebuild the cylinder after a path length edit, and
 reject a replacement path even when it occupies the same coordinates. A
 disconnected path reports the offending curve and returns no solid.
@@ -266,7 +266,7 @@ body and faces use authored source roles. Edges and vertices use their named
 incident entities. Replay declines ambiguous topology instead of assigning
 keys from kernel enumeration order.
 
-The [replay test](../../crates/martensite/tests/release_probe/sweep_sources/replay.rs)
+The `replay test`
 checks the same body, face, edge and vertex keys through full replay, suffix
 replay, Undo, Redo, a path-length change and package reopen. It also checks
 the volume and measures the two circular edges and the straight seam.
@@ -298,10 +298,10 @@ single path normal to its plane. Positive angles widen the end section and
 negative angles narrow it. Zero continues to use the original pipe builder.
 Collapsed sections fail validation.
 
-The [geometry tests](../../crates/martensite/tests/release_probe/sweep_sources/taper.rs)
+The `geometry tests`
 check signed angles against analytic volumes and verify that a parameter
 edit invalidates the Sweep. The
-[history tests](../../crates/martensite/tests/release_probe/sweep_sources/replay.rs)
+`history tests`
 verify stable body, face, edge, and vertex keys through package reopen and
 after changing the taper to zero. Part program version 29 stores the taper
 driver. Existing untapered documents still use version 28.
@@ -350,7 +350,7 @@ Part program stores the twist driver in version 31.
 
 The [native receipt](receipts/2026-11-26-sweep-twist-3917/README.md)
 covers accepting and reopening a 90-degree twist and correcting an
-invalid expression. The [replay test](../../crates/martensite/tests/release_probe/sweep_sources/replay.rs)
+invalid expression. The `replay test`
 checks the authored value, body references, and analytic volume after
 package reopen.
 
@@ -386,7 +386,7 @@ New Solid shows the next body name and creates an independent body.
 Join uses the sole eligible target and keeps its body reference when it
 replaces the target with the combined solid. The version 32 Part program
 stores the exact target key alongside the Sweep sources. The
-[replay probe](../../crates/martensite/tests/release_probe/sweep_sources/replay.rs)
+`replay probe`
 checks the target dependency, retained identity, and analytic volume.
 The [native receipt](receipts/2026-11-26-sweep-join-3917/README.md)
 covers creating Solid2 and editing the same Sweep to Join.
@@ -411,7 +411,7 @@ open shell with a named side face and two named circular trims. The part
 program stores the output type from version 34. Reopening a part retains
 the surface references and its independent solid.
 
-The [release probe](../../crates/martensite/tests/release_probe/sweep_sources/surface_replay.rs)
+The `release probe`
 checks replay, tessellation, and stable references. The builder probe
 matches the 5 mm radius and 30 mm path in the published outward fixture.
 The desktop can acquire the visible profile and path automatically or

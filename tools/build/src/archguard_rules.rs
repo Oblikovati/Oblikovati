@@ -5,14 +5,12 @@ use crate::process::BuildResult;
 use serde::Deserialize;
 
 /// Allowed direct `martensite-*` Shared Kernel importers (ADR-0047).
-/// `oblikovati-martensite` is a temporary legacy ratchet removed in T09/T12.
 pub(crate) const MARTENSITE_IMPORTERS: &[&str] = &[
     "oblikovati-sketch",
     "oblikovati-part",
     "oblikovati-assembly",
     "oblikovati-drawing",
     "oblikovati-viewport",
-    "oblikovati-martensite",
 ];
 
 /// Headless crates that must never depend on or import GUI/ImGui crates.
@@ -33,23 +31,9 @@ pub(crate) const NO_GUI_CRATES: &[&str] = &[
 /// Presentation crates that must never depend on or import `martensite-*` modeling crates.
 pub(crate) const NO_MARTENSITE_CRATES: &[&str] = &["oblikovati-gui", "oblikovati-head"];
 
-/// Temporary M50 legacy ratchet for `#[path = "...tests/"]` directives in `src/`.
-/// Every new Bounded-Context crate has a hard limit of 0; legacy ratchets shrink
-/// as T09/T11 delete them and are removed completely in T12.
-pub(crate) fn legacy_path_tests_limit(package_name: &str) -> usize {
-    match package_name {
-        "oblikovati-addin-host" => 1,
-        "oblikovati-automation" => 8,
-        "oblikovati-gui" => 67,
-        "oblikovati-head" => 55,
-        "oblikovati-martensite" => 27,
-        "oblikovati-model" => 20,
-        "oblikovati-persistence" => 1,
-        "oblikovati-session" => 1,
-        "oblikovati-viewport" => 25,
-        "oblikovati-build" => 29,
-        _ => 0,
-    }
+/// Hard zero-tolerance limit for `#[path = "...tests/"]` directives in `src/` (T12 #4275).
+pub(crate) fn legacy_path_tests_limit(_package_name: &str) -> usize {
+    0
 }
 
 /// Allowed internal `oblikovati-*` workspace dependencies per Bounded-Context crate (ADR-0045).

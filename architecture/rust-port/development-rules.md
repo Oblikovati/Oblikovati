@@ -38,22 +38,19 @@
 
 ## Testing instructions
 
-- Tests run with a single command: `cargo test`. `make gate` runs the full
-  gate over all discovered workspaces; run it before the first push and before each PR and batch.
-- On headless Linux, `make gate-xvfb` starts Xvfb and Openbox. Install Xvfb,
-  xauth, Openbox, and xprop before running the gate. Native frame resize and
-  maximize scenarios require the window manager to handle the application's
-  window requests.
+- Enforce strict three-tier test separation (ADR-0045, #4274):
+  - **Tier 1 (Unit):** pure parallel unit tests inside `src/` (zero `#[path = "../tests/..."]`).
+  - **Tier 2 (Integration):** black-box crate contract tests in `crates/*/tests/*.rs` (`autotests = true`), independently exceeding `>80%` standalone `llvm-cov` line coverage per crate without `crates/bdd`.
+  - **Tier 3 (Black-Box BDD):** dedicated `crates/bdd` (`oblikovati-bdd`) depending strictly on `oblikovati-api` across `application`, `sketch`, and `solid-model` areas with native/black-box input provenance and bounded `pump_until`.
+- Every feature or command must register through `CommandSlice` / `FeatureSlice` (`oblikovati-command-core`), obey the keyboard shortcut modifier rule (`Shift`/`Ctrl`/`Alt` required on printable shortcuts; bare letters live as Command Bar aliases), and pass `cargo xtask archguard`.
+- Tests run with `cargo test`. `make gate` (or `make gate-xvfb` on headless Linux) runs `archguard`, lint, builds, isolated per-crate `>80%` coverage, docs, `markdownlint-cli2`, and `jscpd < 3%`.
 - Every new function gets a test. Bug fixes get a regression test.
 - Mock external I/O (API, DB, filesystem) with named fake classes,
   not inline stubs.
-- Add focused regression tests for every bug fix and behavior change.
-  Parsers, ID derivation, and math especially.
 - Filesystem tests use temp dirs or injected roots (`tempfile`); never
   depend on the real user home directory being writable.
 - Tests must be F.I.R.S.T: fast, independent, repeatable,
   self-validating, timely.
-- Integration / E2E / BDD tests are placed in tests
 
 ## Formatting
 
