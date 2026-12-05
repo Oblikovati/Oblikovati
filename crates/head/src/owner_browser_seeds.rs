@@ -109,3 +109,15 @@ pub(super) fn populate_blend_edit_seeds(
         }
     }
 }
+
+/// Attach runtime per-feature performance tooltip summaries from the current part evaluation.
+pub(crate) fn populate_feature_perf<O: oblikovati_session::TransactionObserver>(
+    browser: &mut oblikovati_gui::GuiModelBrowser,
+    session: &oblikovati_session::DocumentSession<O>,
+) {
+    for feature in &mut browser.features {
+        feature.perf_summary = session
+            .current_feature_perf(feature.id)
+            .map(|perf| perf.format_tooltip());
+    }
+}

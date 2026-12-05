@@ -76,11 +76,7 @@ impl GuiShellAction {
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
                     && !state.transaction_open
             }
-            Self::AssemblyInPlace(_) => {
-                state.document.is_some()
-                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
-                    && !state.transaction_open
-            }
+            Self::AssemblyInPlace(action) => action.enabled(state),
             Self::PreviewComponent(None) => true,
             Self::PreviewComponentFile { assembly, path } => {
                 state.document == Some(*assembly)
@@ -405,9 +401,13 @@ impl GuiShellAction {
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)
             | Self::StartSketchOnWorkPlane(_)
-            | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
+            | Self::StartSketchAt { .. } => {
+                state.authoring == GuiAuthoringContext::Part
+                    && state.active_spatial_sketch.is_none()
+            }
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
+            Self::AdvancedSurfacing(action) => action.enabled(state),
             Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
                 sketch_enabled::format_available(state)
             }

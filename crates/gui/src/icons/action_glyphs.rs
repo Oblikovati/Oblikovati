@@ -32,9 +32,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::Open) => {
             IconGlyph::CreateInPlaceComponent
         }
-        GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::ReturnToParent) => {
-            IconGlyph::FinishSketch
-        }
+        GuiShellAction::AssemblyInPlace(
+            crate::GuiAssemblyInPlaceAction::ReturnToParent
+            | crate::GuiAssemblyInPlaceAction::ReturnToTop,
+        ) => IconGlyph::FinishSketch,
         GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start)
         | GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTrim) => {
             IconGlyph::Trim
@@ -331,6 +332,75 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartSpline
             | crate::GuiSpatialSketchAction::StartInterpolationSpline,
         ) => IconGlyph::SplineInterpolation,
+        GuiShellAction::AdvancedSurfacing(action) => match action {
+            crate::GuiAdvancedSurfacingAction::SetPickFilter(_)
+            | crate::GuiAdvancedSurfacingAction::ClearSelection
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingPickMode(_)
+            | crate::GuiAdvancedSurfacingAction::AddSurfacingPickCandidate(_)
+            | crate::GuiAdvancedSurfacingAction::ClearSurfacingPicks => IconGlyph::Select,
+            crate::GuiAdvancedSurfacingAction::CreateConstructionPlane(_)
+            | crate::GuiAdvancedSurfacingAction::CreateConstructionPoint
+            | crate::GuiAdvancedSurfacingAction::CreateConstructionVector
+            | crate::GuiAdvancedSurfacingAction::ToggleConstructionPlane
+            | crate::GuiAdvancedSurfacingAction::PromoteConstructionPlane => IconGlyph::WorkPlane,
+            crate::GuiAdvancedSurfacingAction::SetWorkspaceEnabled(_)
+            | crate::GuiAdvancedSurfacingAction::CreateSkin
+            | crate::GuiAdvancedSurfacingAction::CreateRail
+            | crate::GuiAdvancedSurfacingAction::CreateSquare
+            | crate::GuiAdvancedSurfacingAction::CreateSurfaceRevolve
+            | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitive
+            | crate::GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(_)
+            | crate::GuiAdvancedSurfacingAction::CreateSurfaceFillet
+            | crate::GuiAdvancedSurfacingAction::CreateTrimSurface
+            | crate::GuiAdvancedSurfacingAction::CreateUntrimSurface
+            | crate::GuiAdvancedSurfacingAction::CreateExtendSurface
+            | crate::GuiAdvancedSurfacingAction::CreateAlignSurface
+            | crate::GuiAdvancedSurfacingAction::CreateRebuildSurface
+            | crate::GuiAdvancedSurfacingAction::CreateFairSurface
+            | crate::GuiAdvancedSurfacingAction::CreateSubdSurface
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingToolParam { .. }
+            | crate::GuiAdvancedSurfacingAction::AcceptSurfacingTool
+            | crate::GuiAdvancedSurfacingAction::CancelSurfacingTool
+            | crate::GuiAdvancedSurfacingAction::CenterPivot
+            | crate::GuiAdvancedSurfacingAction::SetPivot(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleLocalAxes => IconGlyph::RuledSurface,
+            crate::GuiAdvancedSurfacingAction::ToggleSymmetry
+            | crate::GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay
+            | crate::GuiAdvancedSurfacingAction::SetSymmetryPlane(_)
+            | crate::GuiAdvancedSurfacingAction::CreateSymmetricGeometry => IconGlyph::Mirror,
+            crate::GuiAdvancedSurfacingAction::ToggleIsoparmDisplay
+            | crate::GuiAdvancedSurfacingAction::SetIsoparmDisplaySpans(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingControlPanelOpen(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleCvDisplay
+            | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay
+            | crate::GuiAdvancedSurfacingAction::CreateCvCurve
+            | crate::GuiAdvancedSurfacingAction::CreateEditPointCurve
+            | crate::GuiAdvancedSurfacingAction::CreateBlendCurve
+            | crate::GuiAdvancedSurfacingAction::CreateKeypointCurve
+            | crate::GuiAdvancedSurfacingAction::CreateCurveFillet
+            | crate::GuiAdvancedSurfacingAction::ReverseCurve
+            | crate::GuiAdvancedSurfacingAction::RebuildCurve
+            | crate::GuiAdvancedSurfacingAction::FairCurve
+            | crate::GuiAdvancedSurfacingAction::PlanarizeCurve
+            | crate::GuiAdvancedSurfacingAction::ProjectCos
+            | crate::GuiAdvancedSurfacingAction::OffsetCurve => IconGlyph::SplineInterpolation,
+            crate::GuiAdvancedSurfacingAction::DeformLatticeFfd
+            | crate::GuiAdvancedSurfacingAction::DeformBend
+            | crate::GuiAdvancedSurfacingAction::DeformTwist
+            | crate::GuiAdvancedSurfacingAction::DeformTaper
+            | crate::GuiAdvancedSurfacingAction::DeformStretch
+            | crate::GuiAdvancedSurfacingAction::NurbsToMesh
+            | crate::GuiAdvancedSurfacingAction::MeshSmooth
+            | crate::GuiAdvancedSurfacingAction::MeshReduce
+            | crate::GuiAdvancedSurfacingAction::MeshHoleFill
+            | crate::GuiAdvancedSurfacingAction::MeshOffset
+            | crate::GuiAdvancedSurfacingAction::FitNurbsFromMesh => IconGlyph::RuledSurface,
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_)
+            | crate::GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(_)
+            | crate::GuiAdvancedSurfacingAction::ApplyDiagnosticShaderPreset(_) => IconGlyph::Zebra,
+        },
         _ => return None,
     })
 }

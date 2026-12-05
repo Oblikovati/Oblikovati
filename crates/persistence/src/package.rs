@@ -89,6 +89,12 @@ pub struct DocumentPackage {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PackageCodecError(String);
 
+impl PackageCodecError {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
 impl DocumentPackage {
     /// Decode exactly one supported YAML mapping without dropping known sections.
     ///
@@ -103,6 +109,9 @@ impl DocumentPackage {
             return Err(PackageCodecError(
                 "legacy ZIP input: expected schema-2 YAML".into(),
             ));
+        }
+        if encoded.starts_with(crate::inventor_part::OLE_COMPOUND_FILE_MAGIC) {
+            return crate::inventor_part::decode_inventor_part_package(encoded);
         }
         let root = yaml_graph::parse_package_root(encoded)?;
         validation::validate_root(&root)?;

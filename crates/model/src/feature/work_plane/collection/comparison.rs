@@ -34,6 +34,7 @@ impl WorkPlaneDefinition {
             (DerivedPart(first), DerivedPart(second)) => first.same_recipe(second),
             (ImportedModel(first), ImportedModel(second)) => first.same_recipe(second),
             (NonParametricBase(first), NonParametricBase(second)) => first == second,
+            (Surfacing(first), Surfacing(second)) => first == second,
             (Unwrap(first), Unwrap(second)) => first.same_recipe(second),
             (SketchSweep(first), SketchSweep(second)) => first.same_recipe(second),
             (SketchPrism(first), SketchPrism(second)) => first.same_recipe(second),
@@ -62,12 +63,17 @@ impl WorkPlaneDefinition {
 impl FeatureSequence<WorkPlaneDefinition> {
     /// Compare complete authored state without derived frames or health; example: `baseline.same_work_plane_recipe(&candidate)` for dirty checks.
     pub fn same_work_plane_recipe(&self, other: &Self) -> bool {
-        self.end_of_part == other.end_of_part
-            && self.features.len() == other.features.len()
+        if self.end_of_part != other.end_of_part {
+            return false;
+        }
+        if std::sync::Arc::ptr_eq(&self.features, &other.features) {
+            return true;
+        }
+        self.features.len() == other.features.len()
             && self
                 .features
                 .iter()
-                .zip(&other.features)
+                .zip(other.features.iter())
                 .all(|(first, second)| same_feature(first, second))
     }
 }

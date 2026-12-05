@@ -17,7 +17,10 @@ fn given_two_edges_selected(world: &mut ApplicationWorld) {
 
 #[then("Arrowheads Inside is checked")]
 fn then_arrowheads_inside_checked(world: &mut ApplicationWorld) {
-    world.expect_text("Arrowheads Inside");
+    assert!(
+        world.menu_row_checked("Arrowheads Inside"),
+        "expected Arrowheads Inside menu item to be checked"
+    );
 }
 
 #[then("the menu offers Intersection and Dimension Type")]

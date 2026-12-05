@@ -2,6 +2,8 @@
 //! Native window boundary owned by the desktop frame loop.
 use super::{HeadGuiUpdate, HeadPresentation};
 use oblikovati_viewport::ViewportEvent;
+#[path = "window_spatial.rs"]
+mod window_spatial;
 
 /// The displayed scene and unobstructed area used only to fit an orientation view.
 /// These presentation bounds must not be used for model or topology decisions.
@@ -408,6 +410,7 @@ pub trait HeadWindow {
     ) -> Result<(bool, Option<std::time::Duration>), String> {
         Ok((false, None))
     }
+    window_spatial::spatial_window_methods!();
     /// The line of sight through a pixel, as a point and a direction away from the viewer.
     fn view_line(&self, pixel: [i32; 2]) -> Result<[[f64; 3]; 2], String> {
         Err(format!(

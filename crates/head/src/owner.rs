@@ -68,6 +68,8 @@ mod model_state_table;
 pub(crate) mod owner_precise_input;
 #[path = "owner_work_sketch.rs"]
 mod owner_work_sketch;
+#[path = "owner_wrapped_cylinder.rs"]
+mod owner_wrapped_cylinder;
 #[path = "owner_parameters.rs"]
 mod parameters_gui;
 #[path = "owner_part_assets.rs"]
@@ -108,6 +110,10 @@ mod sketch_picking;
 mod sketch_relation_context;
 #[path = "owner_sketch_relation_delete.rs"]
 mod sketch_relation_delete;
+#[path = "owner_surfacing_studio.rs"]
+mod surfacing_studio;
+#[path = "owner_surfacing_viewport.rs"]
+pub(crate) mod surfacing_viewport;
 #[path = "owner_windows.rs"]
 mod windows;
 #[path = "owner_work.rs"]
@@ -130,6 +136,11 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     keymap_store: Option<Box<dyn oblikovati_model::keymap::KeymapPreferenceAccess>>,
     shortcut_keys: owner_shortcuts::ShortcutKeys,
     ambient_selection: oblikovati_session::selection::AmbientSelectionFilter,
+    surface_pick_filter: oblikovati_session::selection::SurfacePickFilter,
+    advanced_surfacing_enabled: bool,
+    diagnostic_shader: Option<oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode>,
+    construction_aids: oblikovati_model::surfacing::ConstructionAidRegistry,
+    surfacing_studio: surfacing_studio::DesktopSurfacingStudioState,
     selection_store: Option<Box<dyn crate::SelectionPreferenceAccess>>,
     selection_mode: oblikovati_gui::GuiSelectionMode,
     sketch_alias: String,
@@ -240,6 +251,8 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     sketch_store: Option<Box<dyn oblikovati_model::application_options::SketchPreferenceAccess>>,
     part_store: Option<Box<dyn oblikovati_model::application_options::PartPreferenceAccess>>,
     sketch_construction: oblikovati_martensite::planar_curve::MartensiteSketchConstruction,
+    wrapped_cylinder_drag: Option<owner_wrapped_cylinder::WrappedCylinderPointDrag>,
+    rules: crate::owner_rules::DesktopRuleStore,
 }
 impl<
     O: TransactionObserver,
@@ -268,6 +281,11 @@ impl<
             keymap_store: None,
             shortcut_keys: Default::default(),
             ambient_selection: Default::default(),
+            surface_pick_filter: Default::default(),
+            advanced_surfacing_enabled: true,
+            diagnostic_shader: None,
+            construction_aids: Default::default(),
+            surfacing_studio: Default::default(),
             selection_store: None,
             selection_mode: Default::default(),
             sketch_alias: String::new(),
@@ -363,6 +381,8 @@ impl<
             decimal_comma: false,
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
+            wrapped_cylinder_drag: None,
+            rules: Default::default(),
         }
     }
     /// Enable view capture with an injected output configuration.

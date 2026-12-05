@@ -287,7 +287,7 @@ impl_desktop_owner! {
         let target_hex = seed::encode_hex_key(target_body);
         let preserved: Vec<(String, String)> = rows
             .iter()
-            .filter(|row| !row.surface && row.key != target_hex)
+            .filter(|row| !row.surface && !row.curve && row.key != target_hex)
             .map(|row| (row.key.clone(), row.name.clone()))
             .collect();
         let evaluation = self.part_scenes.current(session)?;

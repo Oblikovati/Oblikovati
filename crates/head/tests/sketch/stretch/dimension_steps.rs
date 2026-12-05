@@ -129,7 +129,19 @@ fn edit_dim_d150_164(world: &mut ApplicationWorld) {
 }
 
 #[then("its extension lines show a vertical-component dimension")]
-fn extension_lines_vertical(_world: &mut ApplicationWorld) {}
+fn extension_lines_vertical(world: &mut ApplicationWorld) {
+    let sketch = h::current_sketch(world);
+    assert!(
+        sketch.constraints().iter().any(|c| matches!(
+            c.relation,
+            oblikovati_model::sketch::PlanarConstraint::Distance {
+                measure: oblikovati_model::sketch::DistanceMeasure::Vertical,
+                ..
+            }
+        )),
+        "expected a vertical-component distance dimension constraint"
+    );
+}
 
 #[when("Return and Escape are pressed")]
 fn return_and_escape(world: &mut ApplicationWorld) {
@@ -180,7 +192,20 @@ fn click_near_upper_endpoint(world: &mut ApplicationWorld) {
 }
 
 #[then("a Point candidate is shown")]
-fn point_candidate_shown(_world: &mut ApplicationWorld) {}
+fn point_candidate_shown(world: &mut ApplicationWorld) {
+    let st = world.state().sketch_stretch.expect("Stretch open");
+    assert_eq!(st.stage, GuiSketchStretchStage::Geometry);
+    assert_eq!(st.selection_count, 0);
+    let sketch = h::current_sketch(world);
+    let (_, pts) = h::find_diagonal(&sketch);
+    let upper = h::upper_right_endpoint(pts);
+    assert!(
+        sketch.points().iter().any(|p| {
+            (p.position[0] - upper[0]).abs() < 1e-4 && (p.position[1] - upper[1]).abs() < 1e-4
+        }),
+        "expected diagonal upper endpoint candidate in sketch"
+    );
+}
 
 #[when("the user clicks the candidate header, activates Base Point and clicks the endpoint")]
 #[when(
@@ -348,7 +373,18 @@ fn d151_d150_disappear(world: &mut ApplicationWorld) {
 #[then(
     "the original visible fixture returns to its pre-dimension state with 122 dimensions needed"
 )]
-fn original_fixture_pre_dim(_world: &mut ApplicationWorld) {}
+fn original_fixture_pre_dim(world: &mut ApplicationWorld) {
+    let sketch = h::current_sketch(world);
+    let after: Vec<_> = sketch.points().iter().map(|p| p.position).collect();
+    let before = h::STRETCH_MEM.with(|m| m.borrow().points_before.clone());
+    assert_eq!(after, before, "fixture points should return to baseline");
+    assert_eq!(
+        world.dimensions_needed(),
+        122,
+        "expected 122 dimensions needed after undoing temporary dimensions"
+    );
+    world.expect_status("122 dimensions needed");
+}
 
 #[given("two separate horizontal fixture lines are visible")]
 fn two_horiz_lines_visible(world: &mut ApplicationWorld) {
@@ -372,7 +408,27 @@ fn dim_selects_spacing_pair(world: &mut ApplicationWorld) {
 }
 
 #[then("the extension lines span the two fixture rows")]
-fn extension_lines_span_rows(_world: &mut ApplicationWorld) {}
+fn extension_lines_span_rows(world: &mut ApplicationWorld) {
+    let sketch = h::current_sketch(world);
+    let (lower, upper) = h::find_spacing_lines(&sketch);
+    let lo_line = sketch.line(lower).expect("lower spacing line");
+    let hi_line = sketch.line(upper).expect("upper spacing line");
+    let spans_rows = sketch.constraints().iter().any(|c| match c.relation {
+        oblikovati_model::sketch::PlanarConstraint::Offset { point, line, .. } => {
+            (line == lower && hi_line.endpoints.contains(&point))
+                || (line == upper && lo_line.endpoints.contains(&point))
+        }
+        oblikovati_model::sketch::PlanarConstraint::Distance { points, .. } => {
+            (lo_line.endpoints.contains(&points[0]) && hi_line.endpoints.contains(&points[1]))
+                || (hi_line.endpoints.contains(&points[0]) && lo_line.endpoints.contains(&points[1]))
+        }
+        _ => false,
+    });
+    assert!(
+        spans_rows,
+        "expected spacing dimension constraint to span the two fixture rows"
+    );
+}
 
 #[then("Edit Dimension shows reused d150 as 98.7655386 mm")]
 fn edit_dim_spacing_98(world: &mut ApplicationWorld) {

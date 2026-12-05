@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser context menu When and Then step bindings for `assembly/assembly-joint-dialog`.
 use super::super::*;
-use super::setup::{dispatch, joint_kind_from_name, last_joint};
+use super::setup::{aj_state, dispatch, joint_kind_from_name, last_joint};
 use cucumber::{then, when};
 use oblikovati_gui::GuiAssemblyJointAction;
 
@@ -80,15 +80,39 @@ fn when_choose_repeat_joint(world: &mut ApplicationWorld) {
 )]
 fn then_browser_joint_entries(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
-    if s.contains("LayoutComponent:1") || s.contains("both component occurrences") {
+    if s.contains("closes") {
         assert!(
-            !world
-                .state()
-                .browser
-                .as_ref()
-                .expect("browser")
+            aj_state(world).dialog.is_none(),
+            "expected Joint dialog closed"
+        );
+    }
+    if s.contains("LayoutComponent:1") {
+        let browser = world.state().browser.expect("browser");
+        assert!(
+            browser
                 .occurrences
-                .is_empty()
+                .iter()
+                .any(|o| o.name == "LayoutComponent:1"),
+            "expected LayoutComponent:1 in browser, got {:?}",
+            browser.occurrences
+        );
+        return;
+    }
+    if s.contains("both component occurrences") {
+        let browser = world.state().browser.expect("browser");
+        assert!(
+            browser.occurrences.len() >= 2,
+            "expected at least 2 occurrences in browser, got {:?}",
+            browser.occurrences
+        );
+        return;
+    }
+    if s.contains("both joint entries remain in the browser") {
+        let rel = last_joint(world);
+        assert!(
+            rel.occurrences.len() >= 2,
+            "expected joint entry listed under both connected occurrences, got {:?}",
+            rel.occurrences
         );
         return;
     }

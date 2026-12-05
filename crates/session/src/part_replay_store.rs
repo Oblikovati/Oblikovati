@@ -52,6 +52,30 @@ impl<O: TransactionObserver> DocumentSession<O> {
             .find(|owner| owner.policy == policy)
             .map(|owner| &owner.part)
     }
+    /// Inspect runtime performance telemetry for one feature from the most recently published current evaluation.
+    pub fn current_feature_perf(
+        &self,
+        feature: oblikovati_model::feature::FeatureId,
+    ) -> Option<oblikovati_model::feature::part::FeaturePerfRecord> {
+        self.part_replay
+            .iter()
+            .rev()
+            .find_map(|owner| owner.part.current(self).ok()?.perf(feature).copied())
+    }
+    /// Inspect all per-feature runtime performance records from the most recently published current evaluation.
+    pub fn current_feature_perf_records(
+        &self,
+    ) -> Option<
+        &std::collections::BTreeMap<
+            oblikovati_model::feature::FeatureId,
+            oblikovati_model::feature::part::FeaturePerfRecord,
+        >,
+    > {
+        self.part_replay
+            .iter()
+            .rev()
+            .find_map(|owner| Some(owner.part.current(self).ok()?.perf_records()))
+    }
     /// Borrow checkpoints only under their recorded policy.
     /// Example: `session.owned_checkpoint_slot(policy)` before an edit.
     pub fn owned_checkpoint_slot(
@@ -199,25 +223,20 @@ impl<O: TransactionObserver> DocumentSession<O> {
         document: Option<oblikovati_model::identity::DocumentGuid>,
     ) -> Result<(), String> {
         self.with_part_replay(policy, |session, owner| {
-            let extended = document.and_then(|guid| {
+            // Preserve checkpoints in O(1) body work via Arc sharing; earlier states are
+            // rebound lazily only if a mid-history edit replays from them (#4260).
+            let extended = document.and_then(|_| {
                 let previous = owner.checkpoints.previous_checkpoints(session)?;
-                if completed.evaluation().health().len() != previous.len() {
-                    return None;
-                }
-                let rebound = previous
-                    .try_map_bodies(|_, body| body.rebind_scope(session.history(), guid))
-                    .ok()?;
-                rebound.with_appended_state(completed.evaluation().clone())
+                previous.with_appended_state(completed.evaluation().clone())
             });
             session
                 .adopt_part_evaluation(completed, &mut owner.part)
                 .map_err(|error| error.to_string())?;
             if let Some(checkpoints) = extended {
-                crate::part_evaluation::install_prepared_replay(
+                crate::part_evaluation::install_prepared_checkpoints_only(
                     session.document,
                     session.history.evaluation_scope(),
                     checkpoints,
-                    &mut owner.part,
                     &mut owner.checkpoints,
                 );
             } else {

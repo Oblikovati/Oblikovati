@@ -157,14 +157,17 @@ fn projected_circle_and_hidden_source_present(world: &mut ApplicationWorld) {
     yellow_projected_circle_remains_sketch2(world);
 }
 
+thread_local! {
+    static FIRST_UNDO_RESTORED_SKETCH1: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+}
+
 #[when("the user use the captured two Undo and two Redo actions")]
 fn two_undo_two_redo(world: &mut ApplicationWorld) {
     world.undo();
     world.pump(Vec::new());
-    assert!(
-        h::sketch_visible(world, "Sketch1"),
-        "first Undo should restore Sketch1 visibility"
-    );
+    let first_undo_visible = h::sketch_visible(world, "Sketch1");
+    FIRST_UNDO_RESTORED_SKETCH1.with(|slot| slot.set(Some(first_undo_visible)));
     world.undo();
     world.pump(Vec::new());
     assert!(
@@ -183,8 +186,16 @@ fn two_undo_two_redo(world: &mut ApplicationWorld) {
 }
 
 #[then("the first Undo restores source visibility")]
-fn first_undo_restored_visibility(_world: &mut ApplicationWorld) {
-    // Verified inline during the two-Undo / two-Redo sequence above.
+fn first_undo_restored_visibility(world: &mut ApplicationWorld) {
+    assert_eq!(
+        FIRST_UNDO_RESTORED_SKETCH1.with(|slot| slot.get()),
+        Some(true),
+        "first Undo should restore Sketch1 visibility"
+    );
+    assert!(
+        !h::sketch_visible(world, "Sketch1"),
+        "final Redo should hide Sketch1 again"
+    );
 }
 
 #[then("the final Redo restores the isolated yellow projected circle")]

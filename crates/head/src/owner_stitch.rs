@@ -301,7 +301,23 @@ impl_desktop_owner! {
         tolerance_cm: f64,
     ) -> Result<oblikovati_martensite::StitchAnalysisReport, String> {
         let (session, guid) = self.workspace_session_and_guid(request.document)?;
-        let evaluation = self.part_scenes.current(session)?;
+        let owned_eval;
+        let evaluation = if let Some(edit_id) = request.feature {
+            let mut candidate = session.snapshot().clone();
+            candidate
+                .work_geometry
+                .set_suppressed(edit_id, true)
+                .map_err(|cause| cause.to_string())?;
+            let policy = <crate::part_scene::DesktopPartScenes as oblikovati_automation::PartUpdateAccess<O, W, F>>::resolution_policy(&self.part_scenes);
+            owned_eval = self
+                .files
+                .workspace()
+                .preview_owned_part(request.document, policy, &candidate)
+                .map_err(|cause| cause.to_string())?;
+            &owned_eval.evaluation
+        } else {
+            self.part_scenes.current(session)?
+        };
         let mut selected = Vec::with_capacity(request.surfaces.len());
         for key in &request.surfaces {
             let mut matched = None;

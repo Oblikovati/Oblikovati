@@ -47,6 +47,7 @@ impl_desktop_owner! {
         self.create_features.spatial_sketch.helix_dialog_open = false;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.context_helix = None;
+        self.create_features.spatial_sketch.drag = None;
         self.create_features.spatial_sketch.line.reset_for_sketch();
         Ok(true)
     }
@@ -71,6 +72,7 @@ impl_desktop_owner! {
         self.create_features.spatial_sketch.helix_dialog_open = false;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.context_helix = None;
+        self.create_features.spatial_sketch.drag = None;
         self.create_features.spatial_sketch.line.reset_for_sketch();
         Ok(true)
     }
@@ -87,6 +89,7 @@ impl_desktop_owner! {
         self.create_features.spatial_sketch.helix_dialog_open = false;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.context_helix = None;
+        self.create_features.spatial_sketch.drag = None;
         self.create_features.spatial_sketch.line.reset_for_sketch();
         self.part_scenes.ensure_current(&mut self.files, document)?;
         self.part_scenes.invalidate_presentation();

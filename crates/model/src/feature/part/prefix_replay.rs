@@ -66,6 +66,7 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             body_lineage: self.body_lineage.clone(),
             deleted: self.deleted.clone(),
             health: self.health.clone(),
+            perf: self.perf.clone(),
             source: self.source.clone(),
         })
     }
@@ -89,6 +90,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             body_lineage: self.body_lineage,
             deleted: self.deleted,
             health: self.health,
+            perf: self.perf,
             source: self.source,
         })
     }
@@ -139,7 +141,7 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             },
         )
     }
-    fn replay_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn replay_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &'a self,
         candidate: &DocumentSnapshot,
         backend: &mut B,
@@ -183,6 +185,7 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             body_lineage: self.body_lineage.clone(),
             deleted: self.deleted.clone(),
             health: self.health.clone(),
+            perf: self.perf.clone(),
             source: None,
         }
     }

@@ -30,8 +30,6 @@ mod test_context;
 mod test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
-mod zebra_bands;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use native_services::NativeAddInDesktop;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -148,8 +146,12 @@ pub use selection_preferences::SelectionPreferenceAccess;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod part_scene;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
-pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
+pub use owner::surfacing_viewport::{
+    SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR,
+    SURFACING_HULL_COLOR, SURFACING_ISOPARM_COLOR,
+};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
 pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod observations;
@@ -261,3 +263,5 @@ mod dimension_annotations;
 pub use dimension_annotations::{HeadDimensionAnnotation, HeadDimensionAnnotations};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use owner::owner_precise_input::HeadConstraintMark;
+mod owner_rules;
+mod work_rules;

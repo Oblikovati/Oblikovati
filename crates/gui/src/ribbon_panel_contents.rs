@@ -17,7 +17,7 @@ pub(crate) use muted::{
 };
 mod sketch;
 mod sketch3d;
-mod view_visibility;
+pub(crate) mod view_visibility;
 use muted::{muted_icon_commands, part_modify_controls};
 
 /// Beside the format toggles, which fill the panel's height.
@@ -107,6 +107,14 @@ pub(crate) fn draw_panel_content(
                 owners.icons,
             );
         }
+        RibbonPanel::InPlaceReturn => {
+            crate::assembly_in_place_dialog::return_menu::draw_ribbon_return_panel(
+                ui,
+                state,
+                owners.icons,
+                actions,
+            );
+        }
         RibbonPanel::UserCommands => {
             let right = owners.customization.draw_panel(
                 ui,
@@ -176,13 +184,19 @@ pub(crate) fn draw_panel_content(
                     actions,
                 );
             }
-            return appearance_controls(ui, state, owners.editor, owners.icons, actions);
+            return view_visibility::appearance_controls(
+                ui,
+                state,
+                owners.editor,
+                owners.icons,
+                actions,
+            );
         }
         RibbonPanel::Visibility => {
             view_visibility::draw_visibility_panel(ui, origin, state, owners, actions)
         }
         RibbonPanel::InspectAnalysis => {
-            view_visibility::draw_inspect_analysis_panel(ui, state, owners)
+            view_visibility::draw_inspect_analysis_panel(ui, origin, state, owners, actions)
         }
         RibbonPanel::Windows => appearance_view::windows(ui, origin, state, owners, actions),
         RibbonPanel::PartPrimitives => muted_icon_commands(
@@ -241,6 +255,16 @@ pub(crate) fn draw_panel_content(
         }
         RibbonPanel::FreeformTools => {
             freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::AdvancedSurfacing(panel) => {
+            crate::ribbon_advanced_surfacing::draw_panel_content(
+                ui,
+                panel,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);
@@ -468,19 +492,3 @@ fn single_command(
 }
 #[path = "ribbon_panel_contents_repair.rs"]
 mod repair_panels;
-
-fn appearance_controls(
-    ui: &Ui,
-    state: &GuiCommandState,
-    editor: &mut crate::theme_editor::GuiThemeEditor,
-    icons: &crate::icons::GuiRibbonIcons,
-    actions: &mut Vec<GuiShellAction>,
-) -> bool {
-    if let Some(theme) = &state.theme {
-        theme.controls(ui, actions);
-    }
-    if let Some(palette) = &state.color_scheme {
-        palette.controls(ui, actions);
-    }
-    state.theme.is_some() && crate::theme_editor::launcher(ui, editor, icons)
-}

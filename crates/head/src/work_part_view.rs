@@ -22,6 +22,13 @@ macro_rules! part_view_work_methods {
                 "part view choice {choice:?}, document {document}: expected a display owner"
             ))
         }
+        /// Drop any spatial pointer gesture, for example when `work.cancel_spatial_pointer(window)?` follows GUI capture.
+        fn cancel_spatial_pointer(
+            &mut self,
+            window: &mut dyn crate::HeadWindow,
+        ) -> Result<bool, String> {
+            window.set_spatial_drag_preview(None)
+        }
         /// Route input with a mutable display for view-history commands; example: `work.process_live_window_inputs(&events, window)?`.
         fn process_live_window_inputs(
             &mut self,

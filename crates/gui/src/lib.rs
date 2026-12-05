@@ -8,6 +8,7 @@ pub use accessibility::{
     GuiAccessibleFocus, GuiClosePrompt, GuiClosePromptButton, GuiClosePromptChoice,
 };
 mod activity;
+pub mod addin_ui;
 mod application;
 #[cfg(test)]
 mod test_context;
@@ -64,9 +65,7 @@ mod material_browser;
 mod parameter_drafts;
 mod parameter_panel;
 mod parameter_snapshot;
-pub use parameter_drafts::*;
-pub use parameter_panel::*;
-pub use parameter_snapshot::*;
+pub use {parameter_drafts::*, parameter_panel::*, parameter_snapshot::*};
 mod parameters;
 mod ribbon;
 mod ribbon_axis_group;
@@ -490,3 +489,10 @@ mod model_state_table_acceptance;
 mod model_state_table_cells;
 mod model_state_table_extra;
 mod model_state_table_rows;
+mod rules;
+pub use rules::{GuiDocumentRule, GuiRuleAction, GuiRuleLogEntry, GuiRuleLogStatus, GuiRuleState};
+mod ribbon_advanced_surfacing;
+mod surfacing_options;
+pub use surfacing_options::*;
+mod surfacing_pick_filter;
+pub use surfacing_pick_filter::*;

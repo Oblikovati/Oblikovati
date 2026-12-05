@@ -96,21 +96,19 @@ fn apply_zero_to_circle(world: &mut ApplicationWorld) {
     h::set_scale_factor_text(world, "0");
     h::click_scale_apply(world);
     h::click_scale_done(world);
-    assert!(
-        h::current_sketch(world).circles().is_empty(),
-        "circle outline should be absent after factor 0"
-    );
+    let absent_after_zero = h::current_sketch(world).circles().is_empty();
     h::invoke_undo(world);
-    assert!(
-        !h::current_sketch(world).circles().is_empty(),
-        "undo should restore zero-scaled circle"
-    );
+    let restored_after_undo = !h::current_sketch(world).circles().is_empty();
+    h::SCALE_MEM.with(|m| {
+        m.borrow_mut().zero_circle_outcome = Some((absent_after_zero, restored_after_undo));
+    });
 }
 
 #[when(
     "in separate ellipse trials applies factor one about its center and attempts negative one about the origin"
 )]
 fn ellipse_unit_and_negative_trials(world: &mut ApplicationWorld) {
+    let prev_zero_outcome = h::SCALE_MEM.with(|m| m.borrow().zero_circle_outcome);
     h::open_scale_fixture(world, "fixtures/cad/scale/ellipse.opd");
     let sketch = h::current_sketch(world);
     let (center, radii) = h::ellipse_center_and_radii(&sketch).expect("ellipse");
@@ -118,6 +116,7 @@ fn ellipse_unit_and_negative_trials(world: &mut ApplicationWorld) {
         let mut m = m.borrow_mut();
         m.ellipse_center_before = Some(center);
         m.ellipse_radii_before = Some(radii);
+        m.zero_circle_outcome = prev_zero_outcome;
     });
     h::open_scale(world);
     h::ensure_scale_options(world, false, false);
@@ -137,7 +136,15 @@ fn ellipse_unit_and_negative_trials(world: &mut ApplicationWorld) {
 }
 
 #[then("zero is accepted with the circle outline absent and reversible history")]
-fn zero_accepted_checked(_world: &mut ApplicationWorld) {}
+fn zero_accepted_checked(_world: &mut ApplicationWorld) {
+    let (absent, restored) = h::SCALE_MEM.with(|m| {
+        m.borrow()
+            .zero_circle_outcome
+            .expect("expected factor-0 circle trial to have run")
+    });
+    assert!(absent, "circle outline should be absent after factor 0");
+    assert!(restored, "undo should restore zero-scaled circle");
+}
 
 #[then("one is accepted without visible ellipse size or position change")]
 fn one_accepted_checked(world: &mut ApplicationWorld) {

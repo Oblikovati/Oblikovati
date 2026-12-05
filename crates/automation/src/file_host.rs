@@ -240,20 +240,19 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return context.list_attachments(decode(method, request)?);
         }
         if crate::DATUM_COMMAND_METHODS.contains(&method) {
-            if method == METHOD_WORK_PLANES_CREATE {
-                let FileContext {
-                    files,
-                    part_update,
-                    part_topology,
-                    ..
-                } = &mut *context;
-                if let Some(reply) =
-                    crate::datums::face_offset::apply(files, part_update, part_topology, request)?
-                {
-                    return Ok(reply);
-                }
-            }
-            return crate::datums::apply(context.files, method, request);
+            let FileContext {
+                files,
+                part_update,
+                part_topology,
+                ..
+            } = &mut *context;
+            return document_update::apply_datum(
+                files,
+                part_update,
+                part_topology,
+                method,
+                request,
+            );
         }
         if crate::SKETCH_COMMAND_METHODS.contains(&method) {
             return context.sketch_command(method, request);
@@ -272,13 +271,13 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             } = &mut *context;
             return crate::end_of_part::apply(files, part_topology, request);
         }
-        if method == METHOD_FEATURES_GET {
-            let FileContext {
-                files,
-                part_topology,
-                ..
-            } = &mut *context;
-            return crate::feature_lifecycle::query(files, part_topology, request);
+        if method == METHOD_FEATURES_GET || method == crate::METHOD_FEATURES_PERF {
+            let FileContext { files, part_topology, .. } = &mut *context;
+            return if method == METHOD_FEATURES_GET {
+                crate::feature_lifecycle::query(files, part_topology, request)
+            } else {
+                crate::feature_perf::query(files, part_topology, request)
+            };
         }
         if method == METHOD_FEATURES_DELETE {
             let FileContext {

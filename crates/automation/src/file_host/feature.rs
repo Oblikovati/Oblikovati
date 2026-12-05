@@ -4,28 +4,34 @@ use super::*;
 
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     pub(super) fn add_feature(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let encoded = self.add_feature_inner(request)?;
+        crate::feature_perf::attach_perf_to_response(self.files, encoded)
+    }
+    fn add_feature_inner(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: AddFeatureArgs = decode(METHOD_FEATURES_ADD, request)?;
         crate::feature_args_schema::validate_feature_args(&args.kind, &args.args.0)?;
-        if [
-            featureargs::KIND_DRAFT,
-            featureargs::KIND_MOVE_BODY,
-            featureargs::KIND_HOLE,
-            featureargs::KIND_SHELL,
-            featureargs::KIND_COIL,
-            featureargs::KIND_EMBOSS,
-            featureargs::KIND_RIB,
-            "decal",
-            "derive",
-            "import",
-            crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE,
-            featureargs::KIND_UNWRAP,
-            featureargs::KIND_REVOLVE,
-            featureargs::KIND_SWEEP,
-            featureargs::KIND_PATTERN_RECTANGULAR,
-            featureargs::KIND_PATTERN_CIRCULAR,
-            featureargs::KIND_MIRROR,
-        ]
-        .contains(&args.kind.as_str())
+        if crate::surfacing::is_surfacing_kind(args.kind.as_str())
+            || [
+                featureargs::KIND_DRAFT,
+                featureargs::KIND_MOVE_BODY,
+                featureargs::KIND_HOLE,
+                featureargs::KIND_SHELL,
+                featureargs::KIND_COIL,
+                featureargs::KIND_EMBOSS,
+                featureargs::KIND_RIB,
+                "decal",
+                "derive",
+                "import",
+                crate::non_parametric_base::KIND_NON_PARAMETRIC_BASE,
+                featureargs::KIND_STITCH,
+                featureargs::KIND_UNWRAP,
+                featureargs::KIND_REVOLVE,
+                featureargs::KIND_SWEEP,
+                featureargs::KIND_PATTERN_RECTANGULAR,
+                featureargs::KIND_PATTERN_CIRCULAR,
+                featureargs::KIND_MIRROR,
+            ]
+            .contains(&args.kind.as_str())
         {
             return self.add_part_feature(args);
         }
@@ -67,6 +73,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     self.transient_brep.as_ref(),
                     args,
                 )
+            }
+            featureargs::KIND_STITCH => crate::stitch::apply(self.files, replay, args),
+            kind if crate::surfacing::is_surfacing_kind(kind) => {
+                crate::surfacing::apply(self.files, replay, args)
             }
             featureargs::KIND_UNWRAP => crate::unwrap::apply(self.files, replay, args),
             featureargs::KIND_REVOLVE => crate::revolve::apply(self.files, replay, args),

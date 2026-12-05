@@ -25,6 +25,7 @@ use oblikovati_model::{
 };
 use std::collections::BTreeMap;
 
+mod bspline_shell;
 mod definition;
 mod definition_validate;
 mod identical;
@@ -32,9 +33,11 @@ mod nurbs;
 #[cfg(test)]
 mod nurbs_tests;
 mod ops;
+mod surfacing;
 
 pub(crate) use definition::build_model_definition_shape;
 pub(crate) use nurbs::certify_shape;
+pub use surfacing::SurfacingBodyMetrics;
 
 #[derive(Clone)]
 pub(crate) struct TransientBodyEntry {
@@ -245,6 +248,13 @@ impl TransientBrepRegistry {
                 "transient body handle {handle}: expected a definition-backed body from brep.createFromDefinition"
             )
         })
+    }
+
+    /// Return the underlying Martensite `Shape` for a transient body handle.
+    ///
+    /// Example: `let shape = registry.shape_for_handle(res.handle)?;`
+    pub fn shape_for_handle(&self, handle: i64) -> Result<&Shape, String> {
+        self.shape(handle)
     }
 
     pub(crate) fn adopt_with_keys(

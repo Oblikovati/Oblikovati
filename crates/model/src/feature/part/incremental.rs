@@ -50,7 +50,7 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
         let dirty =
             compute_dirty_features(source, candidate, &prev_sequence, &sequence, range.start);
         let mut states = self.states[..=range.start].to_vec();
-        let mut evaluation = self.states[range.start].clone();
+        let mut evaluation = (*self.states[range.start]).clone();
         let mut controller = FeatureReplayController::new_with_parameters(
             &sequence,
             range,
@@ -92,14 +92,18 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
                             &mut cancelled,
                         )?;
                     }
-                    let outcome = evaluation.evaluate_entry(&working, backend, id);
+                    let outcome = evaluation.evaluate_entry_timed(&working, backend, id);
                     evaluated_features += 1;
                     controller
                         .record_result(id, outcome)
                         .map_err(PartFeatureProgramError::Reads)?;
                 }
             }
-            states.push(copy_state(&evaluation, controller.records(), &snap_arc));
+            states.push(Arc::new(copy_state(
+                &evaluation,
+                controller.records(),
+                &snap_arc,
+            )));
             idx += 1;
         }
         evaluation.refresh_sketch_references(&working, backend);
@@ -174,7 +178,7 @@ fn finalize_incremental<Body: Clone, Failure: Clone>(
     candidate: &DocumentSnapshot,
     mut working: Cow<'_, DocumentSnapshot>,
     mut evaluation: PartFeatureEvaluation<Body, Failure>,
-    mut states: Vec<PartFeatureEvaluation<Body, Failure>>,
+    mut states: Vec<Arc<PartFeatureEvaluation<Body, Failure>>>,
     options: Option<oblikovati_solve::nonlinear::SolveOptions>,
     cancelled: &mut impl FnMut() -> bool,
     evaluated_features: usize,
@@ -202,11 +206,8 @@ fn finalize_incremental<Body: Clone, Failure: Clone>(
         .datums
         .bind_part_sources(input, Arc::clone(&output));
     evaluation.source = Some(Arc::clone(&output));
-    for state in &mut states {
-        state.source = Some(Arc::clone(&output));
-    }
     if let Some(last) = states.last_mut() {
-        *last = evaluation;
+        *last = Arc::new(evaluation);
     }
     Ok(IncrementalPartReplay {
         checkpoints: PartReplayCheckpoints { states },
@@ -324,5 +325,8 @@ fn apply_feature_delta<Body: Clone, Failure>(
         .carry_forward_delta(&prev_before.body_lineage, &prev_after.body_lineage);
     if let Some(deleted) = prev_after.deleted.get(&id) {
         target.deleted.insert(id, deleted.clone());
+    }
+    if let Some(perf) = prev_after.perf.get(&id) {
+        target.perf.insert(id, *perf);
     }
 }

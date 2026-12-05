@@ -327,6 +327,12 @@ impl HeadWindow for NativeHeadWindow {
     fn set_normal_debug(&mut self, on: bool) -> Result<bool, String> {
         self.view.set_normal_debug(self.current_scene.as_ref(), on)
     }
+    fn set_diagnostic_shader(
+        &mut self,
+        shader: Option<oblikovati_viewport::ViewportDiagnosticShader>,
+    ) -> Result<bool, String> {
+        self.apply_diagnostic_shader(shader)
+    }
     fn set_mesh_colors(&mut self, on: bool, per_triangle: bool) -> Result<(), String> {
         self.view
             .set_mesh_colors(self.current_scene.as_ref(), on, per_triangle)
@@ -449,11 +455,10 @@ impl HeadWindow for NativeHeadWindow {
         self.publish_isometric_preview(document)
     }
     fn request_application_close_confirmation(&mut self) -> Result<(), String> {
-        let gui = self
-            .gui
+        self.gui
             .as_mut()
-            .ok_or("application close confirmation: expected an initialized GUI")?;
-        gui.request_application_close();
+            .ok_or("application close confirmation: expected an initialized GUI")?
+            .request_application_close();
         Ok(())
     }
     fn request_close(&mut self) -> Result<bool, String> {

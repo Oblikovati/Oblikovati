@@ -99,6 +99,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetSelectionEnabled { .. }
         | GuiShellAction::MoveSelectionKind { .. }
         | GuiShellAction::ResetSelectionFilter
+        | GuiShellAction::AdvancedSurfacing(_)
         | GuiShellAction::ActivateDocument(_)
         | GuiShellAction::OpenDocument(_)
         | GuiShellAction::LoadFullDocument(_)
@@ -285,7 +286,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::CommitExtrudeDraft(..)
         | GuiShellAction::Extrude { .. }
         | GuiShellAction::DismissSketchPlacementFailure
-        | GuiShellAction::SelectSketchHudField(_) => {
+        | GuiShellAction::SelectSketchHudField(_)
+        | GuiShellAction::Rule(_) => {
             return None;
         }
         GuiShellAction::Save => ViewportKey::Save,

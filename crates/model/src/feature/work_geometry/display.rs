@@ -99,7 +99,7 @@ impl FeatureSequence<WorkGeometryDefinition> {
             })?;
         self.features[position].definition.require_plane()?;
         settings.validate()?;
-        self.features[position].plane_display = settings;
+        std::sync::Arc::make_mut(&mut self.features)[position].plane_display = settings;
         Ok(())
     }
 }

@@ -9,6 +9,7 @@ use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
 mod cache;
+mod face_eval;
 
 /// Extended body and face queries resolved against the current Martensite part evaluation.
 pub const BODY_EXTENDED_QUERY_METHODS: [&str; 19] = [
@@ -328,16 +329,13 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             encode(&reply)
         }
         METHOD_BODY_FACE_EVALUATE => {
-            let args: FaceEvaluateArgs = decode(method, encoded)?;
-            let inputs = args.inputs.unwrap_or_default();
+            let args: face_eval::FaceEvaluateRequest = decode(method, encoded)?;
             let reply = with_active_body(
                 files,
                 part_update,
                 part_topology,
                 args.body_index,
-                |_, _, body, history, guid| {
-                    body.body_face_evaluate(history, guid, &args.face_key, &args.mode, &inputs)
-                },
+                |_, _, body, history, guid| face_eval::evaluate_face(body, history, guid, &args),
             )?;
             encode(&reply)
         }

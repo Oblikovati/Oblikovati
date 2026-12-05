@@ -183,8 +183,8 @@ fn stitch_sews_two_adjacent_zero_offset_surfaces_and_reports_exact_free_edges() 
     );
     let surface_count = part.ordered_bodies().filter(|b| b.is_surface()).count();
     assert_eq!(
-        surface_count, 3,
-        "expected 2 input surfaces + 1 stitched surface = 3 surface bodies"
+        surface_count, 1,
+        "expected Stitch to consume its 2 input surfaces, leaving 1 stitched surface body"
     );
     let stitched_key = stitched.body_reference_key(&history, doc).unwrap();
     let summary = stitched

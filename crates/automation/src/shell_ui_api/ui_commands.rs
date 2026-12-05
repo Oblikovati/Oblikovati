@@ -2,6 +2,7 @@
 //! Headless session state and wire handlers for remaining `ui.*`,
 //! `commands.*`, and `interaction.*` routes (#4217).
 
+use super::parallel_envs::ParallelEnvsState;
 use crate::{decode, encode};
 use oblikovati_api::{
     Error,
@@ -16,7 +17,7 @@ use std::collections::BTreeMap;
 const MAX_INLINE_ICON_SVG_BYTES: usize = 16 * 1024;
 
 /// Remaining `ui.*` shell methods wired on `FileHost`.
-pub const UI_EXT_METHODS: [&str; 7] = [
+pub const UI_EXT_METHODS: [&str; 12] = [
     METHOD_UI_SEARCH,
     METHOD_UI_SET_CONTEXT_MENU,
     METHOD_UI_GET_OBJECT_VISIBILITY,
@@ -24,6 +25,11 @@ pub const UI_EXT_METHODS: [&str; 7] = [
     METHOD_UI_LIST_ENVIRONMENTS,
     METHOD_UI_REGISTER_ENVIRONMENT,
     METHOD_UI_ACTIVATE_ENVIRONMENT,
+    METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT,
+    METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT,
+    METHOD_UI_EXIT_PARALLEL_ENVIRONMENT,
+    METHOD_UI_SET_WORKSPACE_LAYOUT,
+    METHOD_UI_GET_WORKSPACE_LAYOUT,
 ];
 
 /// Remaining `commands.*` lifecycle methods wired on `FileHost`.
@@ -50,6 +56,7 @@ pub(crate) struct UiCommandsState {
     context_menus: BTreeMap<(String, String), Vec<ContextMenuItemSpec>>,
     addin_environments: Vec<(Environment, String)>,
     active_environment: Environment,
+    parallel_envs: ParallelEnvsState,
     custom_commands: Vec<RegisteredCommand>,
     builtin_command_states: BTreeMap<String, (bool, Option<bool>, Option<String>)>,
     notice: String,
@@ -68,6 +75,7 @@ impl Default for UiCommandsState {
             context_menus: BTreeMap::new(),
             addin_environments: Vec::new(),
             active_environment: BASE_ENVIRONMENT,
+            parallel_envs: ParallelEnvsState::default(),
             custom_commands: Vec::new(),
             builtin_command_states: BTreeMap::new(),
             notice: String::new(),
@@ -91,6 +99,15 @@ impl UiCommandsState {
             METHOD_UI_LIST_ENVIRONMENTS => Some(self.list_environments()),
             METHOD_UI_REGISTER_ENVIRONMENT => Some(self.register_environment(request)),
             METHOD_UI_ACTIVATE_ENVIRONMENT => Some(self.activate_environment(request)),
+            METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT => {
+                Some(self.register_parallel_environment(request))
+            }
+            METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT => {
+                Some(self.activate_parallel_environment(request))
+            }
+            METHOD_UI_EXIT_PARALLEL_ENVIRONMENT => Some(self.exit_parallel_environment()),
+            METHOD_UI_SET_WORKSPACE_LAYOUT => Some(self.set_workspace_layout(request)),
+            METHOD_UI_GET_WORKSPACE_LAYOUT => Some(encode(&self.parallel_envs.workspace_layout())),
             METHOD_COMMANDS_CREATE => Some(self.create_command(files, request)),
             METHOD_COMMANDS_SET_STATE => Some(self.set_command_state(files, request)),
             METHOD_COMMANDS_EXECUTE => Some(self.execute_command(files, request)),
@@ -180,25 +197,30 @@ impl UiCommandsState {
     }
 
     fn list_environments(&self) -> Result<Vec<u8>, Error> {
+        let parallel_active = self.parallel_envs.is_parallel_active();
         let mut envs = vec![
             EnvironmentInfo {
                 environment: BASE_ENVIRONMENT,
                 name: "Base".into(),
-                active: self.active_environment == BASE_ENVIRONMENT,
+                active: !parallel_active && self.active_environment == BASE_ENVIRONMENT,
+                ..Default::default()
             },
             EnvironmentInfo {
                 environment: SKETCH_ENVIRONMENT,
                 name: "Sketch".into(),
-                active: self.active_environment == SKETCH_ENVIRONMENT,
+                active: !parallel_active && self.active_environment == SKETCH_ENVIRONMENT,
+                ..Default::default()
             },
         ];
         for (env, name) in &self.addin_environments {
             envs.push(EnvironmentInfo {
                 environment: *env,
                 name: name.clone(),
-                active: self.active_environment == *env,
+                active: !parallel_active && self.active_environment == *env,
+                ..Default::default()
             });
         }
+        envs.extend(self.parallel_envs.environment_infos());
         encode(&ListEnvironmentsResult {
             environments: Some(envs),
         })
@@ -241,7 +263,34 @@ impl UiCommandsState {
                 args.environment
             )));
         }
+        self.parallel_envs.clear_active_parallel();
         self.active_environment = args.environment;
+        encode(&OKResult { ok: true })
+    }
+
+    fn register_parallel_environment(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: RegisterParallelEnvironmentArgs =
+            decode(METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT, request)?;
+        self.parallel_envs
+            .register(args.environment, is_valid_ribbon_key)?;
+        encode(&OKResult { ok: true })
+    }
+
+    fn activate_parallel_environment(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: ActivateParallelEnvironmentArgs =
+            decode(METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT, request)?;
+        self.parallel_envs.activate(&args.id)?;
+        encode(&OKResult { ok: true })
+    }
+
+    fn exit_parallel_environment(&mut self) -> Result<Vec<u8>, Error> {
+        self.parallel_envs.exit();
+        encode(&OKResult { ok: true })
+    }
+
+    fn set_workspace_layout(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: SetWorkspaceLayoutArgs = decode(METHOD_UI_SET_WORKSPACE_LAYOUT, request)?;
+        self.parallel_envs.set_workspace_layout(&args.layout);
         encode(&OKResult { ok: true })
     }
 
@@ -269,6 +318,22 @@ impl UiCommandsState {
                 args.icon_svg.len()
             )));
         }
+        if args.icon_small_svg.len() > MAX_INLINE_ICON_SVG_BYTES {
+            return Err(Error(format!(
+                "commands.create: iconSmallSvg is {} bytes, over the {MAX_INLINE_ICON_SVG_BYTES}-byte limit",
+                args.icon_small_svg.len()
+            )));
+        }
+        if let Some(ribbons) = &args.ribbons {
+            for key in ribbons {
+                if !is_valid_ribbon_key(key) {
+                    return Err(Error(format!(
+                        "commands.create: unknown ribbon {:?}",
+                        key.0
+                    )));
+                }
+            }
+        }
         if self
             .all_commands(files)?
             .iter()
@@ -293,7 +358,11 @@ impl UiCommandsState {
                 tooltip_expanded: args.tooltip_expanded,
                 icon: args.icon,
                 icon_svg: args.icon_svg,
+                icon_small_svg: args.icon_small_svg,
                 button_style: args.button_style,
+                placement: args.placement,
+                ribbons: args.ribbons,
+                environment_id: args.environment_id,
                 enabled: true,
             },
             active: false,

@@ -3,8 +3,9 @@
 use super::{
     AuthoredFeature, FeatureId, FeatureReplayRange, FeatureSequence, FeatureSequenceError,
 };
+use std::sync::Arc;
 
-impl<Definition> FeatureSequence<Definition> {
+impl<Definition: Clone> FeatureSequence<Definition> {
     /// Append after validated drivers; example: `sequence.append(AuthoredFeature::new(id, "Plane", plane, reads))?`.
     pub fn append(
         &mut self,
@@ -12,22 +13,24 @@ impl<Definition> FeatureSequence<Definition> {
     ) -> Result<FeatureReplayRange, FeatureSequenceError> {
         let dependencies = self.graph_with(&feature, true)?;
         let start = self.features.len();
-        self.dependencies = dependencies;
-        self.features.push(feature);
+        self.dependencies = Arc::new(dependencies);
+        Arc::make_mut(&mut self.features).push(feature);
         Ok(self.replay_from(start))
     }
 
     /// Remove only an unused identity, preserving the dirty tail; example: `sequence.remove(id)?`.
     pub fn remove(&mut self, id: FeatureId) -> Result<FeatureReplayRange, FeatureSequenceError> {
         let start = self.position(id)?;
-        self.dependencies.remove(id).map_err(|mut error| {
+        let mut dependencies = (*self.dependencies).clone();
+        dependencies.remove(id).map_err(|mut error| {
             // Stable ID order keeps refusal diagnostics unchanged after recipe restore (#3728).
             if let crate::dependency::DependencyError::InUse { readers, .. } = &mut error {
                 readers.sort_unstable();
             }
             FeatureSequenceError::Dependency(error)
         })?;
-        self.features.remove(start);
+        self.dependencies = Arc::new(dependencies);
+        Arc::make_mut(&mut self.features).remove(start);
         Ok(self.replay_from(start))
     }
 
@@ -46,15 +49,16 @@ impl<Definition> FeatureSequence<Definition> {
         let feature = order.remove(old);
         order.insert(index, feature);
         Self::validate_order(&order)?;
-        let feature = self.features.remove(old);
-        self.features.insert(index, feature);
+        let features = Arc::make_mut(&mut self.features);
+        let feature = features.remove(old);
+        features.insert(index, feature);
         Ok(Some(self.replay_from(old.min(index))))
     }
 
     /// Edit only the display label, leaving identity and replay inputs intact; example: `sequence.rename(id, "Base")?`.
     pub fn rename(&mut self, id: FeatureId, name: &str) -> Result<(), FeatureSequenceError> {
         let index = self.position(id)?;
-        self.features[index].name = name.into();
+        Arc::make_mut(&mut self.features)[index].name = name.into();
         Ok(())
     }
 
@@ -68,7 +72,7 @@ impl<Definition> FeatureSequence<Definition> {
         if self.features[index].suppressed == suppressed {
             return Ok(None);
         }
-        self.features[index].suppressed = suppressed;
+        Arc::make_mut(&mut self.features)[index].suppressed = suppressed;
         Ok(Some(self.replay_from(index)))
     }
 
@@ -81,9 +85,7 @@ impl<Definition> FeatureSequence<Definition> {
         }
         Ok(())
     }
-}
 
-impl<Definition: Clone> FeatureSequence<Definition> {
     /// Bind a declared scalar read to its feature; example: `sequence.assign_scalar_owner(id, "offset", parameter)?`.
     pub fn assign_scalar_owner(
         &mut self,
@@ -98,9 +100,7 @@ impl<Definition: Clone> FeatureSequence<Definition> {
             .map_err(FeatureSequenceError::ScalarOwnership)?;
         self.install_replacement(index, replacement)
     }
-}
 
-impl<Definition> FeatureSequence<Definition> {
     /// Replace a typed definition and reads atomically; example: `sequence.replace(id, revised_plane, reads)?`.
     pub fn replace(
         &mut self,
@@ -131,8 +131,8 @@ impl<Definition> FeatureSequence<Definition> {
         let mut order: Vec<&AuthoredFeature<Definition>> = self.features.iter().collect();
         order[index] = &replacement;
         Self::validate_order(&order)?;
-        self.features[index] = replacement;
-        self.dependencies = dependencies;
+        Arc::make_mut(&mut self.features)[index] = replacement;
+        self.dependencies = Arc::new(dependencies);
         Ok(self.replay_from(index))
     }
 }

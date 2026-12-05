@@ -4,7 +4,7 @@ use super::{
     TransientBrepRegistry,
     definition_validate::validate_definition,
     nurbs::{
-        build_bspline_surface, build_nurbs_edge, build_pcurve_edge, certify_face,
+        build_bspline_surface, build_nurbs_edge, build_pcurve_edge, certify_shape,
         make_trimmed_nurbs_face, make_untrimmed_nurbs_face,
     },
 };
@@ -54,6 +54,9 @@ impl TransientBrepRegistry {
         }
 
         let (shape, face_keys, _) = build_model_definition_shape(def)?;
+        if def.faces.iter().any(|f| f.surface.kind == "bspline") {
+            certify_shape(&shape, "definition")?;
+        }
         let adopted = self.adopt_with_definition(shape, face_keys, Some(def.clone()))?;
         Ok(BrepCreateFromDefinitionResult {
             handle: adopted.handle,
@@ -74,6 +77,9 @@ pub(crate) fn build_model_definition_shape(
             "invalid B-Rep definition at {}: {}",
             first.path, first.problem
         ));
+    }
+    if let Some((shape, face_keys)) = super::bspline_shell::try_build_bspline_patch_shell(def)? {
+        return Ok((shape, face_keys, true));
     }
     let verts = build_vertices(def)?;
     let edges = build_edges(def, &verts)?;
@@ -171,9 +177,6 @@ fn build_faces(def: &BrepBodyModel, edges: &[Edge]) -> Result<BuiltFaces, String
             face = martensite_tkbrep::topods::face(&s)
                 .map(|fv| fv.to_face())
                 .map_err(|cause| cause.to_string())?;
-        }
-        if f.surface.kind == "bspline" {
-            certify_face(&face, &format!("definition face[{idx}]"))?;
         }
         faces.push(face);
         let key = if f.associative_id != 0 {
@@ -346,6 +349,26 @@ fn assemble_lumps(
             .wire()
             .map(Shape::from)
             .map_err(|cause| format!("definition wire: {cause}"));
+    }
+
+    // Single-shell lump with no free wires or COS edges returns the shell/solid directly
+    // instead of wrapping in a single-child Compound (#4253, #4261).
+    if def.lumps.len() == 1
+        && def.lumps[0].shells.len() == 1
+        && def.lumps[0].wires.is_empty()
+        && cos_edges.is_empty()
+    {
+        let subset: Vec<Face> = def.lumps[0].shells[0]
+            .faces
+            .iter()
+            .map(|&fi| faces[fi as usize].clone())
+            .collect();
+        let sewn = sew_faces(&subset)?;
+        return if def.solid {
+            promote_solid_or_keep(sewn)
+        } else {
+            Ok(sewn)
+        };
     }
 
     for lump in &def.lumps {

@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Concrete Part-document operations for Advanced Surfacing Symmetry, Construction, and Transform
+//! controls (M49 Section 5r; #4248, #4249).
+
+use crate::DesktopCommandNotice;
+use oblikovati_gui::GuiSymmetryPlanePreset;
+use oblikovati_model::feature::part::PartFeatureDefinition;
+use oblikovati_model::feature::surfacing_feature::{
+    SurfacingFeatureDefinition, SurfacingOperation,
+};
+use oblikovati_model::feature::work_axis::WorkAxisLine;
+use oblikovati_model::feature::work_geometry::DatumLength;
+use oblikovati_model::feature::{AuthoredFeature, FeatureId};
+use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
+use oblikovati_model::surfacing::{
+    ConstructionPlaneAid, ConstructionPointAid, ConstructionVectorAid, ObjectPivot, SymmetryPlane,
+};
+
+impl_desktop_owner! {
+    pub(in crate::owner) fn set_studio_status(&mut self, message: impl Into<String>) {
+        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
+            message: message.into(),
+        });
+    }
+
+    pub(super) fn append_construction_plane_datum(
+        &mut self,
+        plane: &ConstructionPlaneAid,
+    ) -> Result<FeatureId, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "create construction plane: no active document".to_string())?;
+        let definition = plane.to_work_plane_definition();
+        let plane_name = plane.name.clone();
+        let id = self
+            .files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Create Construction Plane", |snapshot, ids| {
+                let id = ids
+                    .allocate_feature()
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                let feature = AuthoredFeature::datum(id, &plane_name, definition);
+                snapshot
+                    .work_geometry
+                    .append(feature)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                snapshot
+                    .work_geometry
+                    .set_datum_visible(id, true)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                Ok::<_, oblikovati_api::Error>(id)
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.surfacing_studio.active_cplane_feature_id = Some(id);
+        self.part_scenes.invalidate_presentation();
+        Ok(id)
+    }
+
+    pub(super) fn promote_active_construction_plane(&mut self) -> Result<bool, String> {
+        let plane = self
+            .construction_aids
+            .active_plane()
+            .cloned()
+            .ok_or_else(|| "promote construction plane: no active construction plane".to_string())?;
+        self.append_construction_plane_datum(&plane)?;
+        self.set_studio_status(format!("Promoted construction plane '{}'.", plane.name));
+        Ok(true)
+    }
+
+    pub(super) fn set_symmetry_plane(
+        &mut self,
+        preset: GuiSymmetryPlanePreset,
+    ) -> Result<bool, String> {
+        let plane = match preset {
+            GuiSymmetryPlanePreset::Xz => SymmetryPlane::world_xz(),
+            GuiSymmetryPlanePreset::Yz => SymmetryPlane::world_yz(),
+            GuiSymmetryPlanePreset::Xy => SymmetryPlane::world_xy(),
+            GuiSymmetryPlanePreset::ActiveConstructionPlane => {
+                let cplane = self.construction_aids.active_plane().ok_or_else(|| {
+                    "align symmetry plane: no active construction plane".to_string()
+                })?;
+                let wp = cplane.to_work_plane_definition();
+                SymmetryPlane::from_work_plane_definition(&wp)
+                    .ok_or_else(|| "align symmetry plane: expected a fixed plane frame".to_string())?
+                    .with_name(cplane.name.clone())
+            }
+        };
+        let label = plane
+            .name
+            .clone()
+            .unwrap_or_else(|| "Symmetry Plane".to_string());
+        self.surfacing_studio.symmetry.set_plane(plane.clone());
+        self.surfacing_studio
+            .studio_shell
+            .layers
+            .set_symmetry_plane(plane);
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(format!("Symmetry plane set to {label}."));
+        Ok(true)
+    }
+
+    pub(super) fn create_construction_point(&mut self) -> Result<bool, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "create construction point: no active document".to_string())?;
+        let idx = self.construction_aids.points().len() + 1;
+        let name = format!("CPoint{idx}");
+        let pivot = self.surfacing_studio.pivot.origin;
+        let offset = (idx.saturating_sub(1)) as f64 * 1.0;
+        let position = [pivot[0] + offset, pivot[1], pivot[2]];
+        self.construction_aids.add_point(ConstructionPointAid {
+            name: name.clone(),
+            position,
+        });
+        let coords = position.map(DatumLength::Constant);
+        let point_name = name.clone();
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Create Construction Point", |snapshot, ids| {
+                let id = ids
+                    .allocate_feature()
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                let feature = AuthoredFeature::datum(id, &point_name, PartFeatureDefinition::Point(coords));
+                snapshot
+                    .work_geometry
+                    .append(feature)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                snapshot
+                    .work_geometry
+                    .set_datum_visible(id, true)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                Ok::<_, oblikovati_api::Error>(id)
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(format!(
+            "Created construction point {name} at ({:.2}, {:.2}, {:.2}).",
+            position[0], position[1], position[2]
+        ));
+        Ok(true)
+    }
+
+    pub(super) fn create_construction_vector(&mut self) -> Result<bool, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "create construction vector: no active document".to_string())?;
+        let idx = self.construction_aids.vectors().len() + 1;
+        let name = format!("CVector{idx}");
+        let pivot = self.surfacing_studio.pivot;
+        let dir = pivot.z_axis;
+        let end = [
+            pivot.origin[0] + dir[0] * 5.0,
+            pivot.origin[1] + dir[1] * 5.0,
+            pivot.origin[2] + dir[2] * 5.0,
+        ];
+        let vector = ConstructionVectorAid::from_points(name.clone(), pivot.origin, end)?;
+        self.construction_aids.add_vector(vector);
+        let axis = WorkAxisLine::new(pivot.origin, dir).map_err(|cause| cause.to_string())?;
+        let vec_name = name.clone();
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Create Construction Vector", |snapshot, ids| {
+                let id = ids
+                    .allocate_feature()
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                let feature =
+                    AuthoredFeature::datum(id, &vec_name, PartFeatureDefinition::Axis(axis));
+                snapshot
+                    .work_geometry
+                    .append(feature)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                snapshot
+                    .work_geometry
+                    .set_datum_visible(id, true)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
+                Ok::<_, oblikovati_api::Error>(id)
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(format!("Created construction vector {name}."));
+        Ok(true)
+    }
+
+    pub(super) fn toggle_construction_plane_visibility(&mut self) -> Result<bool, String> {
+        self.construction_aids.toggle_active_plane();
+        let active_name = self
+            .construction_aids
+            .active_plane()
+            .map(|plane| plane.name.clone());
+        let visible = active_name.is_some();
+        if let (Some(document), Some(id)) = (
+            self.files.workspace().active_document(),
+            self.surfacing_studio.active_cplane_feature_id,
+        ) {
+            let _ = self
+                .files
+                .commands(document)
+                .map_err(|cause| cause.to_string())?
+                .run("Toggle Construction Plane", |snapshot, _| {
+                    let _ = snapshot.work_geometry.set_datum_visible(id, visible);
+                    Ok::<_, oblikovati_api::Error>(())
+                });
+        }
+        self.part_scenes.invalidate_presentation();
+        match active_name {
+            Some(name) => self.set_studio_status(format!("Construction plane '{name}' active.")),
+            None => self.set_studio_status("Construction plane deactivated."),
+        }
+        Ok(true)
+    }
+
+    pub(super) fn set_surfacing_pivot(&mut self, origin: [f64; 3]) -> Result<bool, String> {
+        if !origin.iter().all(|v| v.is_finite()) {
+            return Err("set pivot: coordinates must be finite".to_string());
+        }
+        self.surfacing_studio.pivot = ObjectPivot::at(origin);
+        self.surfacing_studio.show_pivot_marker = true;
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(format!(
+            "Pivot set to ({:.2}, {:.2}, {:.2}).",
+            origin[0], origin[1], origin[2]
+        ));
+        Ok(true)
+    }
+
+    pub(super) fn toggle_local_axes(&mut self) -> Result<bool, String> {
+        let next = !self.surfacing_studio.local_axes_active;
+        self.surfacing_studio.local_axes_active = next;
+        self.surfacing_studio.show_pivot_marker = true;
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(if next {
+            "Local transform axes enabled."
+        } else {
+            "World transform axes active."
+        });
+        Ok(true)
+    }
+
+    pub(super) fn realize_symmetric_geometry(&mut self) -> Result<bool, String> {
+        if !self.surfacing_studio.symmetry.enabled {
+            return Err(
+                "create symmetric geometry: enable Symmetric Modeling before realizing mirrored geometry"
+                    .to_string(),
+            );
+        }
+        let plane = SymmetryPlane::new(
+            self.surfacing_studio.symmetry.plane.origin,
+            self.surfacing_studio.symmetry.plane.normal,
+        )?;
+        let mut mirrored_name: Option<String> = None;
+        if let Some(document) = self.files.workspace().active_document() {
+            let mirror_candidate = {
+                let session = self
+                    .files
+                    .workspace()
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?;
+                find_mirrorable_surfacing_op(session.snapshot(), &plane)
+            };
+            if let Some((source_name, op)) = mirror_candidate {
+                let definition = SurfacingFeatureDefinition::new(op)?;
+                let feat_name = format!("Symmetric_{source_name}");
+                self.files
+                    .commands(document)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Create Symmetric Geometry", |snapshot, ids| {
+                        snapshot
+                            .create_surfacing_feature(&feat_name, definition, ids)
+                            .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                mirrored_name = Some(feat_name);
+            }
+        }
+        self.surfacing_studio.symmetric_geometry_count += 1;
+        self.part_scenes.invalidate_presentation();
+        match mirrored_name {
+            Some(name) => self.set_studio_status(format!(
+                "Created mirrored symmetric feature '{name}' across {}.",
+                self.surfacing_studio
+                    .symmetry
+                    .plane
+                    .name
+                    .as_deref()
+                    .unwrap_or("symmetry plane")
+            )),
+            None => self.set_studio_status(format!(
+                "Symmetric geometry realized ({} total).",
+                self.surfacing_studio.symmetric_geometry_count
+            )),
+        }
+        Ok(true)
+    }
+}
+
+fn find_mirrorable_surfacing_op(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    plane: &SymmetryPlane,
+) -> Option<(String, SurfacingOperation)> {
+    let feature = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .rev()
+        .find(|f| !f.suppressed() && matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))?;
+    let PartFeatureDefinition::Surfacing(def) = feature.definition() else {
+        return None;
+    };
+    let mirrored = match def.operation() {
+        SurfacingOperation::Curve3D { kind, curve } => {
+            let mut mirrored_curve = curve.clone();
+            for pt in &mut mirrored_curve.control_points {
+                *pt = plane.mirror_point(*pt);
+            }
+            SurfacingOperation::Curve3D {
+                kind: *kind,
+                curve: mirrored_curve,
+            }
+        }
+        op => {
+            let patch = op.build_patch().ok()?;
+            let mirrored_pts: Vec<Vec<[f64; 3]>> = patch
+                .cv_grid
+                .iter()
+                .map(|row| row.iter().map(|p| plane.mirror_point(*p)).collect())
+                .collect();
+            let mirrored_patch = NurbsSurfacePatch::new(
+                patch.u_degree,
+                patch.v_degree,
+                patch.u_knots.clone(),
+                patch.v_knots.clone(),
+                mirrored_pts,
+                patch.weights.clone(),
+            )
+            .ok()?;
+            let u_spans = (mirrored_patch.u_knots.len().saturating_sub(2 * mirrored_patch.u_degree + 1)).max(1);
+            let v_spans = (mirrored_patch.v_knots.len().saturating_sub(2 * mirrored_patch.v_degree + 1)).max(1);
+            SurfacingOperation::RebuildSurface {
+                base_surface: mirrored_patch,
+                u_degree: patch.u_degree,
+                v_degree: patch.v_degree,
+                u_spans,
+                v_spans,
+                non_rational: false,
+                max_deviation: None,
+            }
+        }
+    };
+    Some((feature.name().to_string(), mirrored))
+}

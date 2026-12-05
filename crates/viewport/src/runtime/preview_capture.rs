@@ -17,6 +17,27 @@ impl Viewport {
         if !self.draw_current_frame()? {
             return Ok(false);
         }
+        self.read_completed_preview(receive)
+    }
+
+    /// Borrow packed RGB preview pixels from the already-presented current frame without redrawing.
+    /// Example: `view.capture_preview_pixels(|extent, generations, pixels| sample(extent, generations, pixels))?`.
+    pub fn capture_preview_pixels(
+        &mut self,
+        receive: impl FnOnce([u32; 2], [u64; 4], ViewportPreviewPixels<'_>),
+    ) -> Result<bool, String> {
+        self.live()?;
+        if self.observe_draw_extent()?.is_some() {
+            return Ok(false);
+        }
+        self.require_current_frame()?;
+        self.read_completed_preview(receive)
+    }
+
+    fn read_completed_preview(
+        &mut self,
+        receive: impl FnOnce([u32; 2], [u64; 4], ViewportPreviewPixels<'_>),
+    ) -> Result<bool, String> {
         if !self.read_preview_rgb()? {
             return self.present_preview_fallback(receive);
         }

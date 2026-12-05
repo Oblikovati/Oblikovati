@@ -304,6 +304,16 @@ impl_desktop_owner! {
         self.create_features.assembly_constraint.dialog =
             Some(ActiveConstraintDraft::from_recipe(&recipe));
         self.create_features.assembly_constraint.conflict = None;
+        for occ in self.cloned_assembly_rows(document)? {
+            if occ.transform.len() == 16 {
+                let mut m = [0.0; 16];
+                m.copy_from_slice(&occ.transform);
+                self.create_features
+                    .assembly_constraint
+                    .preview_transforms
+                    .insert(occ.name, m);
+            }
+        }
         Ok(false)
     }
 

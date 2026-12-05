@@ -85,24 +85,54 @@ macro_rules! desktop_part_view_work {
         ) -> Result<bool, String> {
             self.view_visibility_command(action)
         }
+        fn cancel_spatial_pointer(
+            &mut self,
+            window: &mut dyn crate::HeadWindow,
+        ) -> Result<bool, String> {
+            self.drop_spatial_pointer(window)
+        }
         fn process_live_window_inputs(
             &mut self,
             inputs: &[oblikovati_viewport::ViewportEvent],
             window: &mut dyn crate::HeadWindow,
         ) -> Result<bool, String> {
-            let cue_changed = self.update_model_pick_cue(inputs, window);
-            let ucs_changed = self.process_ucs_inputs(inputs);
-            let wp_cancelled = self.handle_work_point_escape(inputs);
-            let copy_changed = self.process_copy_components_inputs(inputs, window)?;
-            let free_move_changed = self.process_assembly_free_move_inputs(inputs);
-            let spatial_line_changed = self.process_spatial_line_inputs(inputs, window)?;
-            Ok(self.process_live_placement_inputs(inputs, window)?
-                || cue_changed
-                || ucs_changed
-                || wp_cancelled
-                || copy_changed
-                || free_move_changed
-                || spatial_line_changed)
+            if !self.spatial_direct_drag_eligible() {
+                let cue_changed = self.update_model_pick_cue(inputs, window);
+                let ucs_changed = self.process_ucs_inputs(inputs);
+                let wp_cancelled = self.handle_work_point_escape(inputs);
+                let copy_changed = self.process_copy_components_inputs(inputs, window)?;
+                let free_move_changed = self.process_assembly_free_move_inputs(inputs);
+                let spatial_line_changed = self.process_spatial_line_inputs(inputs, window)?;
+                let placement = self.process_live_placement_inputs(inputs, window)?;
+                return Ok(self.drop_spatial_pointer(window)?
+                    || placement
+                    || cue_changed
+                    || ucs_changed
+                    || wp_cancelled
+                    || copy_changed
+                    || free_move_changed
+                    || spatial_line_changed);
+            }
+            let mut changed = false;
+            for input in inputs {
+                let (pointer_changed, consumed) =
+                    self.process_spatial_pointer(Some(*input), window)?;
+                changed |= pointer_changed;
+                if !consumed {
+                    changed |= self.update_model_pick_cue(&[*input], window);
+                    changed |= self.process_ucs_inputs(&[*input]);
+                    changed |= self.handle_work_point_escape(&[*input]);
+                    changed |= self.process_copy_components_inputs(&[*input], window)?;
+                    changed |= self.process_assembly_free_move_inputs(&[*input]);
+                    changed |= self.process_spatial_line_inputs(&[*input], window)?;
+                    changed |= self.process_live_placement_inputs(&[*input], window)?;
+                }
+            }
+            if inputs.is_empty() {
+                changed |= self.process_spatial_line_inputs(inputs, window)?;
+                changed |= self.process_live_placement_inputs(inputs, window)?;
+            }
+            Ok(self.process_spatial_pointer(None, window)?.0 || changed)
         }
         fn poll_window(
             &mut self,
@@ -114,7 +144,9 @@ macro_rules! desktop_part_view_work {
             }
             let mut display = crate::part_view_display::WindowPartViewDisplay(window);
             let serviced = self.drain_calls(budget, Some(&mut display))?;
-            self.finish_owner_poll(serviced)
+            let mut status = self.finish_owner_poll(serviced)?;
+            status.changed |= self.process_spatial_pointer(None, window)?.0;
+            Ok(status)
         }
     };
 }

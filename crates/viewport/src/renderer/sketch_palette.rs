@@ -15,10 +15,19 @@ impl RenderView {
         let sketches = self.restyle_committed(palette, deflection, &self.sketch_selection)?;
         let preview = self.restyle_preview(palette, deflection)?;
         let hover = self.sketch_hover_for_palette(palette)?;
+        let spatial_preview = self
+            .spatial_preview
+            .as_ref()
+            .map(|preview| preview.restyled(&self.viewer, &palette.preview))
+            .transpose()?;
         // Build both replacements before publishing either, so a declined preview keeps both old overlays.
         sketches.show();
         preview.show();
         self.sketches = sketches;
+        if let Some(preview) = &spatial_preview {
+            preview.show();
+        }
+        self.spatial_preview = spatial_preview;
         self.preview = preview;
         self.replace_sketch_hover(hover);
         self.sketch_palette = palette.clone();

@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner orchestration for Assembly Create In-Place Component, virtual occurrences,
 //! occurrence BOM structure overrides, Occurrence Properties, and in-place editing / Return.
+#[path = "owner_assembly_in_place_return.rs"]
+mod return_stack;
 use super::*;
 use oblikovati_api::types::{Matrix, NewFileMetadata, SUB_TYPE_SHEET_METAL_PART};
 use oblikovati_gui::{
-    GuiAssemblyInPlaceAction, GuiAssemblyInPlaceState, GuiInPlaceEditState, GuiOccurrencePath,
+    GuiAssemblyInPlaceAction, GuiAssemblyInPlaceState, GuiOccurrencePath,
     GuiOccurrencePropertiesSnapshot,
 };
 use oblikovati_model::assembly::{
     AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
 };
 use oblikovati_model::assembly_in_place::{
-    BomStructure, InPlaceComponentKind, SELECT_BASE_PLANE_PROMPT, build_virtual_occurrence,
-    next_occurrence_name, occurrence_bom_display, validate_component_name,
+    BomStructure, InPlaceComponentKind, InPlaceEditHistory, InPlaceReturnTarget,
+    SELECT_BASE_PLANE_PROMPT, build_virtual_occurrence, next_occurrence_name,
+    occurrence_bom_display, validate_component_name,
 };
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
@@ -30,7 +34,7 @@ struct PendingFileBacked {
 #[derive(Default)]
 pub(in crate::owner) struct AssemblyInPlaceOwnerState {
     pending: Option<PendingFileBacked>,
-    editing: Option<(u64, GuiInPlaceEditState)>,
+    edit_stacks: BTreeMap<u64, InPlaceEditHistory>,
     expanded_occurrences: Vec<(u64, String)>,
     properties_target: Option<(u64, GuiOccurrencePath)>,
 }
@@ -42,11 +46,8 @@ impl_desktop_owner! {
     ) -> Option<GuiAssemblyInPlaceState> {
         let state = &self.create_features.assembly_in_place;
         let picking_base_plane = state.pending.as_ref().is_some_and(|p| p.assembly == doc);
-        let editing_occurrence = state
-            .editing
-            .as_ref()
-            .filter(|(owner, _)| *owner == doc)
-            .map(|(_, edit)| edit.clone());
+        let edit_stack = self.project_edit_stack(doc);
+        let editing_occurrence = edit_stack.last().cloned();
         let expanded_occurrences: Vec<String> = state
             .expanded_occurrences
             .iter()
@@ -68,6 +69,7 @@ impl_desktop_owner! {
         Some(GuiAssemblyInPlaceState {
             picking_base_plane,
             editing_occurrence,
+            edit_stack,
             expanded_occurrences,
             occurrence_properties,
         })
@@ -117,10 +119,9 @@ impl_desktop_owner! {
             }
             GuiAssemblyInPlaceAction::EnterInPlaceEdit { path } => self.enter_in_place_edit(&path),
             GuiAssemblyInPlaceAction::ReturnToParent => {
-                self.create_features.assembly_in_place.editing = None;
-                self.command_notice = Some(DesktopCommandNotice::Ready);
-                Ok(true)
+                self.return_in_place(InPlaceReturnTarget::Parent)
             }
+            GuiAssemblyInPlaceAction::ReturnToTop => self.return_in_place(InPlaceReturnTarget::Top),
             GuiAssemblyInPlaceAction::SetOccurrenceBomStructure { path, structure } => {
                 self.set_occurrence_bom_structure(&path, &structure)
             }
@@ -275,13 +276,6 @@ impl_desktop_owner! {
                 .map_err(|cause| cause.to_string())?;
         }
 
-        let generation = self
-            .files
-            .workspace()
-            .session(assembly)
-            .map(|s| s.generation())
-            .unwrap_or(0);
-        let path = vec![(assembly, generation, occ_index)];
         let state = &mut self.create_features.assembly_in_place;
         if !state
             .expanded_occurrences
@@ -292,47 +286,14 @@ impl_desktop_owner! {
                 .expanded_occurrences
                 .push((assembly, occ_name.clone()));
         }
-        state.editing = Some((
+        self.record_created_in_place_level(
             assembly,
-            GuiInPlaceEditState {
-                path,
-                occurrence_name: occ_name,
-                kind: pending.template_kind,
-            },
-        ));
+            occ_index,
+            occ_name,
+            created.session_id,
+            pending.template_kind,
+        )?;
         self.command_notice = Some(DesktopCommandNotice::Ready);
-        Ok(true)
-    }
-
-    fn enter_in_place_edit(&mut self, path: &GuiOccurrencePath) -> Result<bool, String> {
-        let assembly = self.active_assembly_document()?;
-        let Some(&(_, _, index)) = path.first() else {
-            return Ok(false);
-        };
-        let (occ_name, kind) = {
-            let session = self.workspace_session(assembly)?;
-            let records = session
-                .snapshot()
-                .assembly
-                .as_ref()
-                .ok_or_else(|| format!("document {assembly}: expected an assembly"))?;
-            let Some(rec) = records.get(index) else {
-                return Ok(false);
-            };
-            if rec.virtual_ {
-                return Ok(false);
-            }
-            let kind = resolve_occurrence_kind(&self.files, assembly, rec);
-            (rec.name.clone(), kind)
-        };
-        self.create_features.assembly_in_place.editing = Some((
-            assembly,
-            GuiInPlaceEditState {
-                path: path.clone(),
-                occurrence_name: occ_name,
-                kind,
-            },
-        ));
         Ok(true)
     }
 

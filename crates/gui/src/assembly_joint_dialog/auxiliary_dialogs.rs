@@ -39,13 +39,13 @@ impl JointDriveDialog {
     ) {
         let mut open = true;
         let size = if drive.expanded {
-            [380.0, 340.0]
+            [420.0, 440.0]
         } else {
-            [380.0, 210.0]
+            [420.0, 290.0]
         };
         Self::dockable_window(ui, DRIVE_TITLE, &mut open)
             .position([area.left + 80.0, area.top + 80.0], Condition::FirstUseEver)
-            .size(size, Condition::FirstUseEver)
+            .size(size, Condition::Always)
             .build(|| draw_drive_body(ui, drive, actions));
         if !open {
             push(actions, GuiAssemblyJointAction::DriveCancel);

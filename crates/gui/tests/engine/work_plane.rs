@@ -14,6 +14,7 @@ fn support_preselection_accepts_only_the_selected_work_plane() {
                 suppressed: false,
                 extended: None,
                 kind: "Extrusion",
+                perf_summary: None,
             },
             crate::GuiBrowserFeature {
                 id: FeatureId(2),
@@ -21,6 +22,7 @@ fn support_preselection_accepts_only_the_selected_work_plane() {
                 suppressed: false,
                 extended: None,
                 kind: "Work Plane",
+                perf_summary: None,
             },
         ],
         selected_feature: Some(FeatureId(1)),

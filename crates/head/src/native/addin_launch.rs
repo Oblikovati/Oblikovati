@@ -96,4 +96,32 @@ mod tests {
         expected.dedup();
         assert_eq!(super::native_catalog_methods(), expected);
     }
+
+    #[test]
+    fn native_console_inventory_exposes_all_v0_168_addin_ui_methods() {
+        use oblikovati_api::wire::*;
+        let methods = super::native_catalog_methods();
+        for method in [
+            METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT,
+            METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT,
+            METHOD_UI_EXIT_PARALLEL_ENVIRONMENT,
+            METHOD_UI_SET_WORKSPACE_LAYOUT,
+            METHOD_UI_GET_WORKSPACE_LAYOUT,
+            METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS,
+            METHOD_DOCKABLE_WINDOWS_APPEND_LOG,
+            METHOD_TASK_PANEL_UPDATE,
+            METHOD_DIALOGS_SHOW_MODAL,
+            METHOD_DIALOGS_UPDATE_MODAL,
+            METHOD_DIALOGS_CLOSE_MODAL,
+            METHOD_CLIENT_GRAPHICS_SET_LEGEND,
+            METHOD_CLIENT_GRAPHICS_DELETE_LEGEND,
+            METHOD_CLIENT_GRAPHICS_LIST_LEGENDS,
+            METHOD_CLIENT_GRAPHICS_UPDATE_SCALARS,
+        ] {
+            assert!(
+                methods.iter().any(|entry| entry == method),
+                "native_catalog_methods missing {method}"
+            );
+        }
+    }
 }

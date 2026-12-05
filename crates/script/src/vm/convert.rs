@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Number, Value as JsonValue};
 const MAX_DEPTH: usize = 64;
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
@@ -11,8 +12,12 @@ pub(super) fn reply(lua: &Lua, bytes: &[u8]) -> mlua::Result<Value> {
     if bytes.is_empty() {
         return lua.create_table().map(Value::Table);
     }
-    let parsed: JsonValue = serde_json::from_slice(bytes).map_err(failure)?;
-    from_json(lua, parsed, 0)
+    let mut de = serde_json::Deserializer::from_slice(bytes);
+    let value = LuaJsonSeed { lua, depth: 0 }
+        .deserialize(&mut de)
+        .map_err(failure)?;
+    de.end().map_err(failure)?;
+    Ok(value)
 }
 fn require_depth(depth: usize) -> mlua::Result<()> {
     if depth > MAX_DEPTH {
@@ -102,40 +107,131 @@ fn object_key(key: Value) -> mlua::Result<String> {
         ))),
     }
 }
-fn from_json(lua: &Lua, value: JsonValue, depth: usize) -> mlua::Result<Value> {
-    require_depth(depth)?;
-    match value {
-        JsonValue::Null => Ok(Value::Nil),
-        JsonValue::Bool(boolean) => Ok(Value::Boolean(boolean)),
-        JsonValue::String(text) => lua.create_string(text).map(Value::String),
-        JsonValue::Number(number) => json_number(number),
-        JsonValue::Array(values) => json_array(lua, values, depth),
-        JsonValue::Object(fields) => json_object(lua, fields, depth),
+struct LuaJsonSeed<'a> {
+    lua: &'a Lua,
+    depth: usize,
+}
+
+impl<'de> DeserializeSeed<'de> for LuaJsonSeed<'_> {
+    type Value = Value;
+
+    fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
+        require_depth(self.depth).map_err(de::Error::custom)?;
+        deserializer.deserialize_any(self)
     }
 }
-fn json_number(number: Number) -> mlua::Result<Value> {
-    let floating = number
-        .as_f64()
-        .ok_or_else(|| failure(format!("JSON number {number}: expected finite Lua number")))?;
-    // #3563: typed API doubles can be whole-valued (for example resistivity 1e16); only integer JSON tokens carry exact IDs.
-    if !number.is_f64() && floating.abs() > MAX_SAFE_INTEGER as f64 {
-        return Err(failure(format!(
-            "JSON integer {number}: expected exact Lua identifier within ±{MAX_SAFE_INTEGER}"
-        )));
+
+impl<'de> Visitor<'de> for LuaJsonSeed<'_> {
+    type Value = Value;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a canonical JSON value")
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
+        Ok(Value::Nil)
+    }
+
+    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
+        Ok(Value::Boolean(v))
+    }
+
+    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Value, E> {
+        if v.unsigned_abs() > MAX_SAFE_INTEGER as u64 {
+            return Err(E::custom(format!(
+                "JSON integer {v}: expected exact Lua identifier within ±{MAX_SAFE_INTEGER}"
+            )));
+        }
+        Ok(Value::Number(v as f64))
+    }
+
+    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Value, E> {
+        if v > MAX_SAFE_INTEGER as u64 {
+            return Err(E::custom(format!(
+                "JSON integer {v}: expected exact Lua identifier within ±{MAX_SAFE_INTEGER}"
+            )));
+        }
+        Ok(Value::Number(v as f64))
+    }
+
+    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Value, E> {
+        if !v.is_finite() {
+            return Err(E::custom(format!(
+                "JSON number {v}: expected finite Lua number"
+            )));
+        }
+        Ok(Value::Number(v))
+    }
+
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Value, E> {
+        self.lua
+            .create_string(v)
+            .map(Value::String)
+            .map_err(E::custom)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        let table = self
+            .lua
+            .create_table_with_capacity(seq.size_hint().unwrap_or(0), 0)
+            .map_err(de::Error::custom)?;
+        let mut index = 1usize;
+        while let Some(elem) = seq.next_element_seed(LuaJsonSeed {
+            lua: self.lua,
+            depth: self.depth + 1,
+        })? {
+            table.raw_set(index, elem).map_err(de::Error::custom)?;
+            index += 1;
+        }
+        Ok(Value::Table(table))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let Some(first_key) = map.next_key::<String>()? else {
+            return self
+                .lua
+                .create_table()
+                .map(Value::Table)
+                .map_err(de::Error::custom);
+        };
+        if first_key == "$serde_json::private::Number" {
+            let token: String = map.next_value()?;
+            return parse_json_number_token(&token).map_err(de::Error::custom);
+        }
+        let table = self
+            .lua
+            .create_table_with_capacity(0, map.size_hint().unwrap_or(0).saturating_add(1))
+            .map_err(de::Error::custom)?;
+        let first_value = map.next_value_seed(LuaJsonSeed {
+            lua: self.lua,
+            depth: self.depth + 1,
+        })?;
+        table
+            .raw_set(first_key, first_value)
+            .map_err(de::Error::custom)?;
+        while let Some(key) = map.next_key::<String>()? {
+            let value = map.next_value_seed(LuaJsonSeed {
+                lua: self.lua,
+                depth: self.depth + 1,
+            })?;
+            table.raw_set(key, value).map_err(de::Error::custom)?;
+        }
+        Ok(Value::Table(table))
+    }
+}
+
+fn parse_json_number_token(token: &str) -> Result<Value, String> {
+    let is_float_token = token.contains(['.', 'e', 'E']);
+    let floating: f64 = token
+        .parse()
+        .map_err(|_| format!("JSON number {token}: expected finite Lua number"))?;
+    if !floating.is_finite() {
+        return Err(format!("JSON number {token}: expected finite Lua number"));
+    }
+    if !is_float_token && floating.abs() > MAX_SAFE_INTEGER as f64 {
+        return Err(format!(
+            "JSON integer {token}: expected exact Lua identifier within ±{MAX_SAFE_INTEGER}"
+        ));
     }
     Ok(Value::Number(floating))
-}
-fn json_array(lua: &Lua, values: Vec<JsonValue>, depth: usize) -> mlua::Result<Value> {
-    let table = lua.create_table()?;
-    for (index, value) in values.into_iter().enumerate() {
-        table.raw_set(index + 1, from_json(lua, value, depth + 1)?)?;
-    }
-    Ok(Value::Table(table))
-}
-fn json_object(lua: &Lua, fields: Map<String, JsonValue>, depth: usize) -> mlua::Result<Value> {
-    let table = lua.create_table()?;
-    for (key, value) in fields {
-        table.raw_set(key, from_json(lua, value, depth + 1)?)?;
-    }
-    Ok(Value::Table(table))
 }

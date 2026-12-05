@@ -1,8 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{Viewport, ViewportScene, next_generation};
-use crate::scene::MeshDebug;
+use crate::{ViewportDiagnosticShader, scene::MeshDebug};
 
 impl Viewport {
+    /// Activate or clear calibrated diagnostic shading on the viewport;
+    /// example: `viewport.set_diagnostic_shader(Some(&scene), Some(shader))?`.
+    pub fn set_diagnostic_shader(
+        &mut self,
+        scene: Option<&ViewportScene>,
+        shader: Option<ViewportDiagnosticShader>,
+    ) -> Result<bool, String> {
+        if self.live()?.diagnostic_shader == shader {
+            return Ok(false);
+        }
+        if let Some(scene) = scene {
+            scene.validate()?;
+        }
+        let next = next_generation(self.scene)?;
+        self.render
+            .as_mut()
+            .expect("live view")
+            .set_diagnostic_shader(scene, shader)?;
+        self.scene = next;
+        self.completed = None;
+        Ok(true)
+    }
+
     /// Color the displayed model by face winding; example: `viewport.set_normal_debug(Some(&scene), true)?`.
     pub fn set_normal_debug(
         &mut self,

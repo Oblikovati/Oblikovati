@@ -129,7 +129,10 @@ fn assert_section_depth_is_full(world: &mut ApplicationWorld) {
 
 #[then("the section distance field is disabled")]
 fn verify_distance_field_disabled(world: &mut ApplicationWorld) {
-    world.expect_text("Distance");
+    assert!(
+        !world.run_is_enabled("Distance"),
+        "expected section Distance field to be disabled when Section Depth is Full"
+    );
     world.expect_text("Full");
 }
 
@@ -152,7 +155,10 @@ fn choose_distance_depth(world: &mut ApplicationWorld) {
 
 #[then("the section distance field becomes enabled")]
 fn verify_distance_field_enabled(world: &mut ApplicationWorld) {
-    world.expect_text("Distance");
+    assert!(
+        world.run_is_enabled("Distance"),
+        "expected section Distance field to be enabled when Section Depth is Distance"
+    );
     world.expect_text("10.0");
 }
 

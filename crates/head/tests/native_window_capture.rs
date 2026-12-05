@@ -189,3 +189,71 @@ fn a_second_or_oversized_batch_cannot_replace_accepted_capture_work() {
     assert_eq!(record.borrow().attempts, [PathBuf::from("accepted.png")]);
     window.finish().unwrap();
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn pointer_motion_presents_lazily_while_queued_capture_returns_current_frame() {
+    let case = "native::capture::tests::pointer_motion_presents_lazily_while_queued_capture_returns_current_frame";
+    if isolation::case("OBLIKOVATI_CAPTURE_LAZY_POINTER", case) {
+        return;
+    }
+    let (mut window, record) = recorded_window(false);
+    let mut owner = native_owner(window.wake.clone()).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("lazy-part.opd");
+    super::scene_tests::open_native_part(&mut owner, &path);
+    crate::frames::run_frames(
+        &mut window,
+        crate::HeadOptions { frames: Some(3) },
+        &mut owner,
+    )
+    .unwrap();
+    let state = owner.gui_command_state().unwrap();
+    let before = window.view.completed_generations().unwrap();
+    let motion =
+        oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion {
+            position: [420, 320],
+            modifiers: Default::default(),
+        });
+    window.gui_frame(Some(&motion), &state).unwrap();
+    assert!(
+        !window
+            .gui
+            .as_ref()
+            .unwrap()
+            .needs_immediate_preview_capture(window.view.completed_generations())
+    );
+    assert_eq!(
+        window.present().unwrap(),
+        crate::HeadPresentation::Completed
+    );
+    let after = window.view.completed_generations().unwrap();
+    assert!(after[3] >= before[3]);
+    let extent = window.window_capture_extent().unwrap().unwrap();
+    window
+        .request_window_captures(vec![crate::WindowCaptureJob {
+            path: PathBuf::from("after-lazy-motion.png"),
+            extent,
+        }])
+        .unwrap();
+    assert_eq!(
+        window.present().unwrap(),
+        crate::HeadPresentation::Completed
+    );
+    let recorded = record.borrow();
+    assert_eq!(recorded.attempts, [PathBuf::from("after-lazy-motion.png")]);
+    assert_eq!(recorded.images.len(), 1);
+    assert_eq!(recorded.images[0].extent, extent);
+    assert_eq!(
+        [
+            recorded.images[0].scene_generation,
+            recorded.images[0].camera_generation,
+            recorded.images[0].surface_generation,
+            recorded.images[0].overlay_generation,
+        ],
+        window.view.completed_generations().unwrap()
+    );
+    drop(recorded);
+    owner.finish().unwrap();
+    window.finish().unwrap();
+}

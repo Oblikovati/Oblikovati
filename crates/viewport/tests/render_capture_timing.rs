@@ -51,6 +51,7 @@ fn sketch_display() -> crate::ViewportSketchDisplay {
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }
 }
 fn measure_frames(view: &mut Viewport) -> Vec<(Duration, Duration)> {

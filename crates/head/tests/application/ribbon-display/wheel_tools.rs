@@ -59,7 +59,7 @@ fn mouse_wheel_selects_adjacent_ribbon_tabs() {
     world.expect_text("Finish Sketch");
     world.expect_no_text("Extrude");
     scroll_tab(&mut world, "Sketch", -1);
-    world.expect_text("Zebra");
+    world.expect_text("Shading");
     scroll_tab(&mut world, "Inspect", -1);
     world.expect_text("Application Options");
     scroll_tab(&mut world, "Tools", -1);
@@ -67,7 +67,7 @@ fn mouse_wheel_selects_adjacent_ribbon_tabs() {
     scroll_tab(&mut world, "Manage", 1);
     world.expect_text("Application Options");
     scroll_tab(&mut world, "Tools", 1);
-    world.expect_text("Zebra");
+    world.expect_text("Shading");
     scroll_tab(&mut world, "Inspect", 1);
     world.expect_text("Finish Sketch");
     scroll_tab(&mut world, "Sketch", 1);

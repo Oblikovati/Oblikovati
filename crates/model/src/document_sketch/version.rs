@@ -2,7 +2,55 @@
 //! Keep persisted sketch recipe versions tied to authored data.
 use super::*;
 impl PlacedSketch {
+    pub(super) fn recipe(&self) -> PlacedSketchRecipe {
+        let (plane, plane_options, plane_feature, plane_face, plane_origin, wrapped_cylinder) =
+            match &self.placement {
+                SketchPlacement::Fixed(frame) => (
+                    Some(frame.recipe()),
+                    Some(frame.options()),
+                    None,
+                    None,
+                    None,
+                    None,
+                ),
+                SketchPlacement::WorkPlane(id) => (None, None, Some(*id), None, None, None),
+                SketchPlacement::Face(reference) => {
+                    (None, None, None, Some(reference.clone()), None, None)
+                }
+                SketchPlacement::OriginPlane(origin) => {
+                    (None, None, None, None, Some(*origin), None)
+                }
+                SketchPlacement::WrappedCylinder(wrapped) => {
+                    (None, None, None, None, None, Some(wrapped.clone()))
+                }
+            };
+        PlacedSketchRecipe {
+            id: self.id,
+            name: self.name.clone(),
+            visible: (!self.visible).then_some(false),
+            constraints_shown: self.constraints_shown.then_some(true),
+            hidden_constraint_glyphs: self.hidden_constraint_glyphs.iter().copied().collect(),
+            line_style: (self.line_style != SketchLineStyle::default())
+                .then(|| self.line_style.clone()),
+            plane,
+            plane_options,
+            plane_feature,
+            plane_face,
+            wrapped_cylinder,
+            plane_origin,
+            orientation: self.orientation,
+            frame_edit: self.frame_edit.clone(),
+            point_projections: self.point_projections.clone(),
+            geometry_projections: self.geometry_projections.clone(),
+            block_instances: self.block_instances.clone(),
+            images: self.images.clone(),
+            geometry: self.geometry.recipe(),
+        }
+    }
     pub(super) fn recipe_version(&self) -> u32 {
+        if matches!(self.placement, SketchPlacement::WrappedCylinder(_)) {
+            return 21;
+        }
         if !self.geometry_projections.is_empty() {
             return 19;
         }
@@ -47,6 +95,13 @@ impl PlacedSketch {
 }
 impl DocumentSketches {
     pub(super) fn placement_recipe_version(&self) -> u32 {
+        if self
+            .sketches
+            .iter()
+            .any(|sketch| matches!(sketch.placement, SketchPlacement::WrappedCylinder(_)))
+        {
+            return 21;
+        }
         if self.block_definitions.iter().any(|block| {
             block.line_type().is_some()
                 || block.line_weight().is_some()

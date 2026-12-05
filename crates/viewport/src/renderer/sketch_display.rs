@@ -350,26 +350,62 @@ fn build_entity_styled(
             let cross = sketch.geometry.is_center_point(entity.entity)
                 || sketch.geometry.is_implicit_circular_center(entity.entity);
             let glyph = super::sketch_marker::SketchPointGlyph::from_center_role(cross);
-            sketch_structure::point(viewer, sketch.plane, *point, glyph, color, transient)
+            if let Some(cyl) = sketch.wrapped_cylinder {
+                sketch_structure::point_3d(
+                    viewer,
+                    super::sketch_vertices::wrapped_display_point(cyl, *point),
+                    glyph,
+                    color,
+                    transient,
+                )
+            } else {
+                sketch_structure::point(viewer, sketch.plane, *point, glyph, color, transient)
+            }
         }
-        SketchDisplayPrimitive::Curve(points) => sketch_structure::curve_styled(
-            viewer,
-            sketch.plane,
-            points,
-            color,
-            kind,
-            width,
-            transient,
-        ),
-        SketchDisplayPrimitive::GlyphEdges(edges) => sketch_structure::curve_paths_styled(
-            viewer,
-            sketch.plane,
-            edges,
-            color,
-            kind,
-            width,
-            transient,
-        ),
+        SketchDisplayPrimitive::Curve(points) => {
+            if let Some(cyl) = sketch.wrapped_cylinder {
+                let wrapped = super::sketch_vertices::wrapped_display_polyline(cyl, points);
+                sketch_structure::curve_paths_3d_styled(
+                    viewer,
+                    &[wrapped],
+                    color,
+                    kind,
+                    width,
+                    transient,
+                )
+            } else {
+                sketch_structure::curve_styled(
+                    viewer,
+                    sketch.plane,
+                    points,
+                    color,
+                    kind,
+                    width,
+                    transient,
+                )
+            }
+        }
+        SketchDisplayPrimitive::GlyphEdges(edges) => {
+            if let Some(cyl) = sketch.wrapped_cylinder {
+                let wrapped: Vec<Vec<[f64; 3]>> = edges
+                    .iter()
+                    .map(|edge| super::sketch_vertices::wrapped_display_polyline(cyl, edge))
+                    .collect();
+                sketch_structure::curve_paths_3d_styled(
+                    viewer, &wrapped, color, kind, width, transient,
+                )
+            } else {
+                sketch_structure::curve_paths_styled(
+                    viewer,
+                    sketch.plane,
+                    edges,
+                    color,
+                    kind,
+                    width,
+                    transient,
+                )
+            }
+        }
     }
 }
 impl super::RenderView {

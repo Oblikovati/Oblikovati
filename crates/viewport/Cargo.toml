@@ -10,21 +10,21 @@ publish.workspace = true
 [package.metadata.oblikovati]
 requires-display = true
 [dependencies]
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "609c679a880b991b165c2fbc6e2cc020d511cdd4", version = "=0.167.0" }
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "a24b70d5c5381c90ca95e7b41d3a04b3cc9271ca", version = "=0.168.0" }
 oblikovati-solve = { path = "../solve" }
 oblikovati-model = { path = "../model" }
 oblikovati-martensite = { path = "../martensite" }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.9.1" }
+martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.1" }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))'.dependencies]
-martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.1.2" }
-martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.2.1" }
-martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.5.5" }
-martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.4.3" }
-martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.6.2" }
-martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2", version = "=0.8.2" }
+martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.1.2" }
+martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.2.1" }
+martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.5" }
+martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.6.2" }
+martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.8.2" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "=0.3.107", features = ["HtmlCanvasElement", "OffscreenCanvas"] }

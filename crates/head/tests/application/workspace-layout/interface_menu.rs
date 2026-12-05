@@ -88,28 +88,83 @@ fn part_visible_behind_menu(world: &mut ApplicationWorld) {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn native_rule_panel_choices_are_visible_and_disabled() {
+fn native_rule_panel_choices_open_and_close_independently() {
     let mut world = ApplicationWorld::new();
     browser_feature::open_visible_extruded_part(&mut world);
     click_visible(&mut world, "View");
     click_visible(&mut world, "User Interface");
-    assert_disabled_rule_choices(&mut world);
+    assert_enabled_independent_rule_panels(&mut world);
     world.close();
 }
 
 #[cfg(target_os = "linux")]
-fn assert_disabled_rule_choices(world: &mut ApplicationWorld) {
+fn assert_enabled_independent_rule_panels(world: &mut ApplicationWorld) {
     let available = world.run("Log Panel").alpha;
     for label in ["Rule Log", "Rule Automation"] {
         assert!(
-            world.run(label).alpha < available,
-            "{label}: expected a disabled option"
+            world.run(label).alpha >= available,
+            "{label}: expected an enabled option"
         );
-        click_visible(world, label);
         assert!(!world.checked(label));
-        assert!(super::window_geometry("Log").is_none());
         assert!(super::window_geometry(label).is_none());
     }
+    click_visible(world, "Rule Automation");
+    assert!(world.checked("Rule Automation"));
+    assert!(!world.checked("Rule Log"));
+    assert!(super::window_geometry("Rule Automation").is_some());
+    assert!(super::window_geometry("Rule Log").is_none());
+
+    click_visible(world, "Rule Log");
+    assert!(world.checked("Rule Automation"));
+    assert!(world.checked("Rule Log"));
+    assert!(super::window_geometry("Rule Automation").is_some());
+    assert!(super::window_geometry("Rule Log").is_some());
+
+    click_visible(world, "Rule Automation");
+    assert!(!world.checked("Rule Automation"));
+    assert!(world.checked("Rule Log"));
+    assert!(super::window_geometry("Rule Automation").is_none());
+    assert!(super::window_geometry("Rule Log").is_some());
+
+    click_visible(world, "Rule Log");
+    assert!(!world.checked("Rule Log"));
+    assert!(super::window_geometry("Rule Log").is_none());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn native_rule_automation_creates_rule_and_rule_log_stays_distinct_from_app_log() {
+    let mut world = ApplicationWorld::new();
+    browser_feature::open_visible_extruded_part(&mut world);
+    click_visible(&mut world, "View");
+    click_visible(&mut world, "User Interface");
+    click_visible(&mut world, "Rule Automation");
+    super::super::x11_input::press_escape();
+    world.pump(Vec::new());
+    click_visible(&mut world, "Rule Automation");
+
+    world.expect_text("New Rule");
+    world.expect_text("No rules in this document yet.");
+    click_visible(&mut world, "New Rule");
+    world.expect_text("Rule 1");
+    world.expect_text("Rule Source (Lua)");
+
+    click_visible(&mut world, "User Interface");
+    click_visible(&mut world, "Rule Log");
+    super::super::x11_input::press_escape();
+    world.pump(Vec::new());
+    click_visible(&mut world, "Rule Log");
+    world.expect_text("Rule execution log");
+    world.expect_text("Rule log: no executions yet");
+
+    click_visible(&mut world, "User Interface");
+    click_visible(&mut world, "Log Panel");
+    super::super::x11_input::press_escape();
+    world.pump(Vec::new());
+    assert!(super::window_geometry("Log").is_some());
+    assert!(super::window_geometry("Rule Log").is_some());
+    assert!(super::window_geometry("Rule Automation").is_some());
+    world.close();
 }
 
 #[cfg(target_os = "linux")]

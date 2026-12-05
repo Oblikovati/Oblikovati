@@ -59,6 +59,8 @@ pub(crate) struct TabPreviews {
     deferred_preview: bool,
     // #3989: multiple draws can precede presentation; only a captured frame clears the guard.
     captured_front: Option<PreviewKey>,
+    // #4032: interactive frames present without readback; mark the front preview stale until sampled.
+    front_preview_stale: bool,
     last_sample: Option<PreviewSample>,
 }
 impl TabPreviews {
@@ -76,6 +78,29 @@ impl TabPreviews {
                             region,
                         })
                 })
+    }
+    /// Read pixels during present only for a newly front tab or a deferred hover preview (#4032).
+    pub(crate) fn needs_immediate_capture(&self, generations: Option<[u64; 4]>) -> bool {
+        let Some((key, _)) = self.showing else {
+            return false;
+        };
+        self.needs_frame_pixels_at(generations)
+            && (self.deferred_preview || self.captured_front != Some(key))
+    }
+    /// Record that the front frame presented without readback so tab hover/switch refreshes it lazily.
+    pub(crate) fn note_presented_without_preview(&mut self, generations: Option<[u64; 4]>) {
+        if self.needs_frame_pixels_at(generations) {
+            self.front_preview_stale = true;
+        }
+    }
+    /// Report whether the incoming command state switches away from the currently shown preview key.
+    pub(crate) fn front_changes_for(
+        &self,
+        state: &crate::GuiCommandState,
+        home_active: bool,
+    ) -> bool {
+        self.showing
+            .is_some_and(|(key, _)| Some(key) != front_key(state, home_active))
     }
 
     pub(crate) fn note_frame(&mut self, extent: [u32; 2], rgba: &[u8]) {
@@ -110,6 +135,7 @@ impl TabPreviews {
         };
         if let Some(image) = cropped_picture(extent, pixels, minimum, maximum) {
             self.captured_front = Some(key);
+            self.front_preview_stale = false;
             self.last_sample = generations.map(|generations| PreviewSample {
                 generations,
                 region,
@@ -162,6 +188,7 @@ impl TabPreviews {
         if matches!(self.captured_front, Some(PreviewKey::Window(id)) if !has_window(&current, id))
         {
             self.captured_front = None;
+            self.front_preview_stale = false;
             self.last_sample = None;
         }
         self.forget_closed_picture(&current);
@@ -234,7 +261,7 @@ impl TabPreviews {
             });
     }
     fn needs_clean_front_capture(&self, front: Option<PreviewKey>) -> bool {
-        front.is_some() && self.captured_front != front
+        front.is_some() && (self.captured_front != front || self.front_preview_stale)
     }
     /// Request the deferred preview frame after the clean capture.
     /// Example: `previews.needs_frame()` after drawing a changed front.
@@ -384,6 +411,9 @@ fn cropped_picture(
     })
 }
 
+#[cfg(test)]
+#[path = "../../../tests/application/document-tabs/previews_lazy.rs"]
+mod lazy_tests;
 #[cfg(test)]
 #[path = "../../../tests/application/document-tabs/previews.rs"]
 mod tests;

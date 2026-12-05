@@ -16,7 +16,7 @@ pub type CheckpointedPart<Body, Failure> = (
 
 /// Complete prefix states from one replay; the owner must guard document and policy freshness.
 pub struct PartReplayCheckpoints<Body, Failure> {
-    pub(super) states: Vec<PartFeatureEvaluation<Body, Failure>>,
+    pub(super) states: Vec<Arc<PartFeatureEvaluation<Body, Failure>>>,
 }
 impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
     /// Borrow the final state; example: `checkpoints.result()` after a complete replay.
@@ -42,12 +42,10 @@ impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
         if next.health().len() != self.states.len() {
             return None;
         }
-        let source = Arc::clone(next.source.as_ref()?);
-        let mut states = self.states.clone();
-        for state in &mut states {
-            state.source = Some(Arc::clone(&source));
-        }
-        states.push(next);
+        next.source.as_ref()?;
+        let mut states = Vec::with_capacity(self.states.len() + 1);
+        states.extend(self.states.iter().cloned());
+        states.push(Arc::new(next));
         Some(Self { states })
     }
 }
@@ -61,7 +59,7 @@ impl<Body, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
         let states = self
             .states
             .iter()
-            .map(|state| state.try_map_bodies(&mut capture))
+            .map(|state| state.try_map_bodies(&mut capture).map(Arc::new))
             .collect::<Result<_, _>>()?;
         Ok(PartReplayCheckpoints { states })
     }
@@ -82,7 +80,63 @@ impl<Body, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
                 change.start
             )
         })?;
-        checkpoint.replay_candidate_tail(candidate, backend)
+        let range = candidate
+            .part_replay_range()
+            .map_err(|error| error.to_string())?;
+        if change.start > range.end {
+            return Err(format!(
+                "part checkpoint {}, end {}: expected a valid replay range",
+                change.start, range.end
+            ));
+        }
+        checkpoint.replay_tail(
+            candidate,
+            backend,
+            crate::feature::FeatureReplayRange {
+                start: change.start,
+                end: range.end,
+            },
+        )
+    }
+    /// Replay from the earliest changed boundary after rebinding only that boundary's bodies.
+    pub fn replay_candidate_tail_rebound<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &self,
+        candidate: &DocumentSnapshot,
+        backend: &mut B,
+        mut rebind: impl FnMut(&Body) -> Result<Body, String>,
+    ) -> Result<PartFeatureEvaluation<Body, Failure>, String>
+    where
+        Body: Clone,
+    {
+        let change = self
+            .result()
+            .replay_change(candidate)
+            .ok_or("part checkpoint: expected changed evaluated inputs")?;
+        let checkpoint = self.states.get(change.start).ok_or_else(|| {
+            format!(
+                "part checkpoint {}: expected a retained prefix boundary",
+                change.start
+            )
+        })?;
+        let rebound = checkpoint.try_map_bodies(|_, body| rebind(body))?;
+        let range = candidate
+            .part_replay_range()
+            .map_err(|error| error.to_string())?;
+        if change.start > range.end {
+            return Err(format!(
+                "part checkpoint {}, end {}: expected a valid replay range",
+                change.start, range.end
+            ));
+        }
+        let borrowed = rebound.replay_tail(
+            candidate,
+            backend,
+            crate::feature::FeatureReplayRange {
+                start: change.start,
+                end: range.end,
+            },
+        )?;
+        borrowed.try_map_bodies(|_, body| Ok::<_, String>(body.clone()))
     }
 }
 impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
@@ -95,7 +149,12 @@ impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
         let states = self
             .states
             .into_iter()
-            .map(|state| state.try_map_owned_bodies(&mut restore))
+            .map(|state| {
+                Arc::into_inner(state)
+                    .expect("captured checkpoint state must be uniquely owned")
+                    .try_map_owned_bodies(&mut restore)
+                    .map(Arc::new)
+            })
             .collect::<Result<_, _>>()?;
         Ok(PartReplayCheckpoints { states })
     }
@@ -187,26 +246,19 @@ impl DocumentSnapshot {
     {
         let empty = PartFeatureEvaluation::empty();
         let source = Arc::new(self.clone());
-        let mut states = vec![copy_state(&empty, &[], &source)];
+        let mut states = vec![Arc::new(copy_state(&empty, &[], &source))];
         let (evaluation, candidate) = self.replay_part_with_sketches_observed(
             backend,
             options,
             &mut cancelled,
-            &mut |state, health| states.push(copy_state(state, health, &source)),
+            &mut |state, health| states.push(Arc::new(copy_state(state, health, &source))),
         )?;
         if cancelled() {
             return Err(PartFeatureProgramError::Cancelled {
                 completed: evaluation.health().len(),
             });
         }
-        let source = evaluation
-            .source
-            .as_ref()
-            .expect("completed replay has its source");
-        for state in &mut states {
-            state.source = Some(Arc::clone(source));
-        }
-        *states.last_mut().expect("empty prefix exists") = evaluation;
+        *states.last_mut().expect("empty prefix exists") = Arc::new(evaluation);
         Ok((
             PartReplayCheckpoints { states },
             candidate.into_owned().sketches,
@@ -224,6 +276,7 @@ pub(super) fn copy_state<Body: Clone, Failure: Clone>(
         body_lineage: state.body_lineage.clone(),
         deleted: state.deleted.clone(),
         health: health.to_vec(),
+        perf: state.perf.clone(),
         source: Some(Arc::clone(source)),
     }
 }

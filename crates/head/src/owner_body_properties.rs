@@ -10,24 +10,32 @@ use oblikovati_model::assets::{AppearanceAsset, AssignmentReference};
 use oblikovati_session::selection::SelectionClickMode;
 
 impl_desktop_owner! {
-    /// Each part body's browser row, grouped into the solid and surface folders.
+    /// Each part body's browser row, grouped into solid, surface, and curve folders.
     pub(super) fn gui_browser_bodies(
         &self,
         document: u64,
-    ) -> (Vec<GuiBrowserBody>, Vec<GuiBrowserBody>) {
+    ) -> (
+        Vec<GuiBrowserBody>,
+        Vec<GuiBrowserBody>,
+        Vec<GuiBrowserBody>,
+    ) {
         // A part that cannot evaluate says so on the scene; its folder just stays empty.
         let rows = self.part_scenes.body_rows(&self.files, document);
         let mut solids = Vec::new();
         let mut surfaces = Vec::new();
+        let mut curves = Vec::new();
         for row in rows.unwrap_or_default() {
-            let target = if row.surface {
+            let is_solid = !row.surface && !row.curve;
+            let target = if row.curve {
+                &mut curves
+            } else if row.surface {
                 &mut surfaces
             } else {
                 &mut solids
             };
             target.push(GuiBrowserBody {
                 appearance: self.body_appearance(document, &row.key),
-                physical: (!row.surface)
+                physical: is_solid
                     .then(|| self.calculated_physical(document, &row.key))
                     .flatten(),
                 visible: self.session_shows_body(document, &row.key),
@@ -38,7 +46,7 @@ impl_desktop_owner! {
                 index: row.index,
             });
         }
-        (solids, surfaces)
+        (solids, surfaces, curves)
     }
     fn session_shows_body(&self, document: u64, key: &str) -> bool {
         let session = self.files.workspace().session(document);

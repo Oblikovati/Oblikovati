@@ -44,6 +44,8 @@ impl NativeHeadWindow {
             .unwrap_or_else(|| super::SavedWindowView::initial(slot));
         self.view.set_camera(next.camera)?;
         self.orientation_transition = None;
+        self.view.set_spatial_preview(None)?;
+        self.presented_spatial_source = None;
         self.saved_views.insert(self.view_slot, current);
         self.saved_views.remove(&slot);
         self.view_projection = next.projection;

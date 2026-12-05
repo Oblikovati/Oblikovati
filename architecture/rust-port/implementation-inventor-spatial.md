@@ -12,12 +12,18 @@ are used only as entity identities within that projected sketch. Coordinates are
 converted from Inventor centimetres to the caller's document working scale.
 Points and lines retain their source order and shared endpoint references.
 
-The reader does not claim to decode every spatial entity type. The projection
-is not proof that a complete sketch has been imported. It does not create a
-document, display geometry, edit an Inventor file, or save one. The source bytes
-remain unchanged. Native document opening, solid conversion,
-3D-sketch ownership, selection, and save/reopen remain part of #4092.
+The reader does not claim to decode every spatial entity type. Native `.ipt`
+part opening now routes OLE compound files through `DocumentPackage::decode`
+into `oblikovati_persistence::inventor_part::decode_inventor_part_package`,
+projecting 2D planar sketches, closed-loop distance extrusions, and 3D spatial
+sketches into a validated schema-3 package while preserving the raw `.ipt`
+bytes in `resources["inventor/source"]` and recording unprojected segments,
+features, and sketch entities explicitly in `resources["inventor/unsupported"]`
+(#4092).
 
 The regression fixture is the generated Inventor part supplied for viewport
-entity selection. Tests check its two populated sketches, five points, two
-lines, source names, coordinates, endpoint references, and malformed inputs.
+entity selection. Tests check its two populated 3D sketches, five points, two
+lines, source names, coordinates, endpoint references, malformed inputs,
+first-class `DocumentPackage::decode` / save-reopen round-trip, and native
+viewport solid-face and 3D-sketch selection with real mouse input and visual
+feedback.

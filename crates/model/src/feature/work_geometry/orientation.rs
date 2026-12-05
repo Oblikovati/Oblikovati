@@ -48,8 +48,8 @@ impl FeatureSequence<WorkGeometryDefinition> {
                 expected: "placed plane",
             })?;
         self.features[position].definition.require_plane()?;
-        self.features[position].plane_normal_flipped =
-            !self.features[position].plane_normal_flipped;
+        let feature = &mut std::sync::Arc::make_mut(&mut self.features)[position];
+        feature.plane_normal_flipped = !feature.plane_normal_flipped;
         Ok(self.replay_from(position))
     }
 }

@@ -55,6 +55,12 @@ where
 {
     type Body = PrefixBody<'a, Backend::Body>;
     type Failure = Backend::Failure;
+    fn body_face_count(&self, body: &Self::Body) -> usize {
+        self.0.body_face_count(body.get())
+    }
+    fn body_facet_count(&self, body: &Self::Body) -> usize {
+        self.0.body_facet_count(body.get())
+    }
     fn verify_body_reference(&self, body: &Self::Body, key: &[u8]) -> Result<(), String> {
         self.0.verify_body_reference(body.get(), key)
     }
@@ -266,6 +272,7 @@ where
         evaluate_derived_part: crate::feature::derived_part::ResolvedDerivedPart,
         evaluate_imported_model: crate::feature::imported_model::ResolvedImportedModel,
         evaluate_non_parametric_base: crate::feature::non_parametric_base::ResolvedNonParametricBase,
+        evaluate_surfacing_feature: crate::feature::surfacing_feature::ResolvedSurfacingFeature,
         evaluate_sweep: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
         evaluate_boundary_patch: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
     );
@@ -387,6 +394,7 @@ where
             .evaluate_prism_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
+    forward_body_eval!(evaluate_wrapped_cylinder_prism: crate::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>);
     fn evaluate_extrusion_pattern(
         &mut self,
         feature: FeatureId,

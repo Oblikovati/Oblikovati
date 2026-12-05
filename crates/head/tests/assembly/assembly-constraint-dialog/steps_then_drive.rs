@@ -30,13 +30,26 @@ fn then_drive_open_5_15(world: &mut ApplicationWorld) {
 #[then("Pause Delay is 0 seconds and Minimize dialog during recording is checked")]
 #[then("playback and position transport controls are visible")]
 #[then("Minimize dialog during recording is checked")]
-fn then_drive_defaults(world: &mut ApplicationWorld) {
+fn then_drive_defaults(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     if super::super::common_relationship_drive::handle_drive_minimize_checked(world)
         || super::super::assembly_joint_dialog::handle_drive_minimize_checked(world)
     {
         return;
     }
     let d = drive_snap(world);
+    let s = step.value.as_str();
+    if s.contains("End is 15 mm") {
+        assert!(
+            d.end_text.starts_with("15"),
+            "expected Drive End 15 mm, got {:?}",
+            d.end_text
+        );
+    }
+    if s.contains("playback and position transport controls") {
+        for btn in ["|<", "<", ">", ">|"] {
+            world.expect_text(btn);
+        }
+    }
     assert!(d.pause_delay_text.starts_with("0"));
     assert!(d.minimize_during_recording);
 }
@@ -45,7 +58,7 @@ fn then_drive_defaults(world: &mut ApplicationWorld) {
 #[then("Increment offers amount of value and total number of steps")]
 #[then("Repetitions offers Start/End and Start/End/Start")]
 #[then("an AVI rate field is visible")]
-fn then_drive_expanded_controls(world: &mut ApplicationWorld) {
+fn then_drive_expanded_controls(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     if super::super::common_relationship_drive::handle_drive_expanded_controls(world) {
         return;
     }
@@ -53,7 +66,24 @@ fn then_drive_expanded_controls(world: &mut ApplicationWorld) {
         let _ = super::super::assembly_joint_dialog::handle_drive_repetitions_offers(world);
         return;
     }
-    assert!(drive_snap(world).expanded);
+    let d = drive_snap(world);
+    assert!(d.expanded, "expected Drive dialog expanded");
+    let s = step.value.as_str();
+    if s.contains("Drive Adaptivity") {
+        world.expect_text("Drive Adaptivity");
+        world.expect_text("Collision Detection");
+    } else if s.contains("Increment offers") {
+        world.expect_text("Amount of value");
+        world.expect_text("Total number of steps");
+    } else if s.contains("Repetitions offers") {
+        world.expect_text("Start/End");
+        world.expect_text("Start/End/Start");
+    } else if s.contains("AVI rate") {
+        assert!(!d.avi_rate_text.is_empty());
+        world.expect_text("AVI");
+    } else {
+        panic!("unhandled expanded Drive control assertion: {s:?}");
+    }
 }
 
 #[then("the displayed Position is 15 mm")]
@@ -297,10 +327,45 @@ fn then_edit_angle_capture(world: &mut ApplicationWorld) {
 }
 
 #[then("the related opening geometry is highlighted in the viewport")]
+fn then_transitional_opening_highlighted(world: &mut ApplicationWorld) {
+    let rel = relationship_by_kind(world, AssemblyRelationshipKind::Transitional);
+    assert!(
+        rel.occurrences.len() >= 2,
+        "expected Transitional relationship to connect two opening occurrences, got {:?}",
+        rel.occurrences
+    );
+    assert!(
+        rel.inconsistent && !rel.suppressed,
+        "expected active warning-marked Transitional relationship"
+    );
+}
+
 #[then("the warning marker disappears from the relationship entry")]
+fn then_transitional_warning_cleared(world: &mut ApplicationWorld) {
+    let rel = relationship_by_kind(world, AssemblyRelationshipKind::Transitional);
+    assert!(
+        rel.suppressed || !rel.inconsistent,
+        "expected warning marker cleared on Transitional relationship (suppressed={}, inconsistent={})",
+        rel.suppressed,
+        rel.inconsistent
+    );
+    assert!(
+        !world.window_text("Model").contains("[!]"),
+        "expected [!] warning marker absent from Model browser"
+    );
+}
+
 #[then("the editor closes and the warning-marked relationship remains in the browser")]
-fn then_transitional_browser_ok(world: &mut ApplicationWorld) {
-    let _ = relationship_by_kind(world, AssemblyRelationshipKind::Transitional);
+fn then_transitional_editor_closed_warning_remains(world: &mut ApplicationWorld) {
+    assert!(
+        ac_state(world).dialog.is_none(),
+        "expected Edit Constraint dialog closed"
+    );
+    let rel = relationship_by_kind(world, AssemblyRelationshipKind::Transitional);
+    assert!(
+        rel.inconsistent && !rel.suppressed,
+        "expected warning-marked Transitional relationship to remain active"
+    );
 }
 
 #[then("the recovery window lists the Transitional constraint as an inconsistent relationship")]

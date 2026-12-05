@@ -238,9 +238,10 @@ fn detail<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         .map_err(api_error)?
         .snapshot();
     let (feature, index) = locate(&snapshot.work_geometry, id)?;
-    encode(&FeatureDetailResult {
+    let encoded = encode(&FeatureDetailResult {
         feature: feature_detail(feature, index, &errors, snapshot)?,
-    })
+    })?;
+    crate::feature_perf::attach_perf_to_response(files, encoded)
 }
 
 fn locate(

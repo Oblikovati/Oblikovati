@@ -33,7 +33,8 @@ impl NamedSolid {
             curve.first_parameter().map_err(|cause| cause.to_string())?,
             curve.last_parameter().map_err(|cause| cause.to_string())?,
         ];
-        let parameters = super::discretize::curve_parameters(shape, range, deflection)?;
+        let effective = super::super::mesh::effective_chord_error(shape, deflection);
+        let parameters = super::discretize::curve_parameters(shape, range, effective)?;
         let points = parameters
             .into_iter()
             .map(|parameter| {

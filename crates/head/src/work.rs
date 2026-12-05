@@ -12,6 +12,7 @@ pub trait HeadWork: HeadSketchWork {
     crate::work_shell_feature::shell_work_methods!();
     crate::work_sweep::sweep_work_methods!();
     crate::work_move_body::move_body_work_methods!();
+    crate::work_rules::rule_work_methods!();
     /// Move the transaction cursor. Example: `work.jump_history_from_gui(document, 0)?`.
     fn jump_history_from_gui(&mut self, document: u64, position: i64) -> Result<bool, String> {
         Err(format!(

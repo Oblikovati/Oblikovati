@@ -285,17 +285,45 @@ impl_desktop_owner! {
             .is_some_and(|entry| entry.analyses.iter().any(|item| item.visible))
     }
 
-    /// Take the current scene and apply active Zebra analysis bands when displayed.
+    /// Active viewport diagnostic shader for the current document (explicit shader or Zebra analysis).
+    pub(crate) fn active_diagnostic_shader(
+        &self,
+    ) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
+        let mode = if let Some(mode) = self.diagnostic_shader {
+            Some(mode)
+        } else if self.zebra_analysis_active() {
+            Some(oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::Zebra)
+        } else {
+            None
+        };
+        let params = self.surfacing_studio.diagnostic_shader_params.sanitized();
+        mode.map(|mode| {
+            let mut shader = oblikovati_viewport::ViewportDiagnosticShader::from_mode(mode);
+            shader.zebra.repeats = params.zebra_repeats;
+            shader.zebra.direction = if params.zebra_horizontal {
+                oblikovati_model::surfacing::diagnostics::ZebraDirection::Horizontal
+            } else {
+                oblikovati_model::surfacing::diagnostics::ZebraDirection::Vertical
+            };
+            shader.zebra.thickness = params.zebra_thickness;
+            shader.isophote.count = params.isophote_count;
+            shader.draft.positive_threshold_deg = params.draft_pos_deg;
+            shader.draft.negative_threshold_deg = params.draft_neg_deg;
+            shader.curvature.color_scale = params.curvature_scale;
+            shader.curvature.use_bands = params.use_bands;
+            shader
+        })
+    }
+
+    /// Take the current scene with extrusion preview and surfacing isoparm/CV/hull overlays.
     pub(crate) fn take_scene_with_view_visibility(
         &mut self,
     ) -> Result<Option<crate::HeadSceneUpdate>, String> {
-        let mut update = self.take_scene_with_extrusion_preview()?;
-        if let Some(scene) = update.as_mut()
-            && self.zebra_analysis_active()
-        {
-            crate::zebra_bands::apply_zebra_bands(&mut scene.scene);
-        }
-        Ok(update)
+        let Some(mut update) = self.take_scene_with_extrusion_preview()? else {
+            return Ok(None);
+        };
+        self.append_surfacing_viewport_overlays(&mut update.scene);
+        Ok(Some(update))
     }
 
     fn count_document_imates(&self, document: u64) -> usize {

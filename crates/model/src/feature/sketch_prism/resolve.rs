@@ -267,7 +267,7 @@ impl SketchPrismDefinition {
         SketchPlane::from_recipe(start, plane.options())
             .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause)))
     }
-    fn resolve_displacement(
+    pub(super) fn resolve_displacement(
         &self,
         snapshot: &DocumentSnapshot,
     ) -> Result<[f64; 3], SketchPrismError> {

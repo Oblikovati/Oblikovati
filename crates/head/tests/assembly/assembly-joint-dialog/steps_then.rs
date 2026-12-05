@@ -3,10 +3,7 @@
 use super::super::*;
 use super::setup::{aj_state, assert_value_eq, dialog_snap};
 use cucumber::then;
-use oblikovati_gui::{
-    GuiJointMode, JOINT_TOOLTIP_BODY_1, JOINT_TOOLTIP_BODY_2, JOINT_TOOLTIP_BODY_3,
-    JOINT_TOOLTIP_FOOTER, JOINT_TOOLTIP_ILLUSTRATION, JOINT_TOOLTIP_TITLE,
-};
+use oblikovati_gui::GuiJointMode;
 use oblikovati_model::assembly_joint::{AssemblyJointType, JointDialogTab};
 
 #[then(
@@ -34,6 +31,19 @@ fn then_joint_dialog_closed(world: &mut ApplicationWorld) {
     let aj = aj_state(world);
     assert!(aj.dialog.is_none(), "expected Joint dialog closed");
     assert!(aj.conflict.is_none(), "expected conflict dialog closed");
+    if let Some(browser) = world.state().browser {
+        for occ in &browser.occurrences {
+            assert!(
+                world
+                    .app()
+                    .owner
+                    .assembly_joint_preview_transform(&occ.name)
+                    .is_none(),
+                "expected joint preview transform cleared for {}",
+                occ.name
+            );
+        }
+    }
 }
 
 #[then("the Joint and Limits tabs are shown")]
@@ -152,25 +162,37 @@ fn then_status_guidance_ctrl(world: &mut ApplicationWorld) {
 )]
 fn then_available_type_choices(world: &mut ApplicationWorld) {
     assert!(dialog_snap(world).type_dropdown_open);
-    let labels: Vec<&str> = AssemblyJointType::ALL.iter().map(|t| t.label()).collect();
-    assert_eq!(
-        labels,
-        vec![
-            "Automatic",
-            "Rigid",
-            "Rotational",
-            "Slider",
-            "Cylindrical",
-            "Planar",
-            "Ball"
-        ]
-    );
+    let txt = world.window_text("Place Joint");
+    for label in [
+        "Automatic",
+        "Rigid",
+        "Rotational",
+        "Slider",
+        "Cylindrical",
+        "Planar",
+        "Ball",
+    ] {
+        assert!(
+            txt.contains(label),
+            "expected joint type choice {label:?} rendered in Place Joint: {txt:?}"
+        );
+    }
 }
 
 #[then("each listed type has a small associated icon")]
-fn then_each_type_has_icon(_world: &mut ApplicationWorld) {
+fn then_each_type_has_icon(world: &mut ApplicationWorld) {
+    assert!(dialog_snap(world).type_dropdown_open);
+    let compact: String = world
+        .window_text("Place Joint")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
     for jt in AssemblyJointType::ALL {
-        assert!(!jt.icon_name().is_empty());
+        let entry = format!("[{}]{}", jt.icon_name(), jt.label());
+        assert!(
+            compact.contains(&entry),
+            "expected rendered icon+label {entry:?} in Place Joint: {compact:?}"
+        );
     }
 }
 
@@ -200,14 +222,22 @@ fn then_controls_active_and_preview(world: &mut ApplicationWorld, step: &cucumbe
 #[then(
     regex = r#"^(?:the tooltip says joints determine component placement and motion|the tooltip says a joint fully defines component range of motion, placement, and behavior|the tooltip says all joint types except Rigid can be animated|the tooltip contains an illustration of two components joining)$"#
 )]
-fn then_ribbon_tooltip(world: &mut ApplicationWorld) {
+fn then_ribbon_tooltip(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     assert!(aj_state(world).tooltip_hovered);
-    assert_eq!(JOINT_TOOLTIP_TITLE, "Joint");
-    assert!(JOINT_TOOLTIP_BODY_1.contains("placement and motion"));
-    assert!(JOINT_TOOLTIP_BODY_2.contains("range of motion"));
-    assert!(JOINT_TOOLTIP_BODY_3.contains("except Rigid"));
-    assert!(!JOINT_TOOLTIP_ILLUSTRATION.is_empty());
-    assert_eq!(JOINT_TOOLTIP_FOOTER, "Press F1 for more help");
+    let s = step.value.as_str();
+    if s.contains("placement and motion") {
+        world.expect_text("Joints determine component placement and motion.");
+    } else if s.contains("range of motion") {
+        world.expect_text(
+            "A joint fully defines component range of motion, placement, and behavior.",
+        );
+    } else if s.contains("except Rigid") {
+        world.expect_text("All joint types except Rigid can be animated.");
+    } else if s.contains("illustration of two components joining") {
+        world.expect_text("[Illustration: two components joining]");
+    } else {
+        panic!("unhandled ribbon tooltip assertion phrasing: {s:?}");
+    }
 }
 
 #[then(
@@ -298,9 +328,33 @@ fn then_limits_tab_assertions(world: &mut ApplicationWorld, step: &cucumber::ghe
         assert_value_eq(&d.linear_start_text, 15.0);
         assert_value_eq(&d.linear_current_text, 10.0);
         assert_value_eq(&d.linear_end_text, 5.0);
+    } else if s.contains("unchecked Start and End limit value fields appear inactive") {
+        assert!(!d.angular_start_checked && !d.angular_end_checked);
+        assert!(!d.linear_start_checked && !d.linear_end_checked);
+    } else if s.contains("each section displays an information icon beside Current") {
+        assert_eq!(d.tab, JointDialogTab::Limits);
+        assert!(!d.angular_current_text.is_empty() && !d.linear_current_text.is_empty());
+    } else if s.contains("Angular and Linear Start and End") {
+        assert!(
+            !d.angular_start_checked
+                && !d.angular_end_checked
+                && !d.linear_start_checked
+                && !d.linear_end_checked
+        );
+    } else if s.contains("both angular limit value fields are enabled") {
+        assert!(d.angular_active && d.angular_start_checked && d.angular_end_checked);
+    } else if s.contains("linear controls are disabled while showing the previous values") {
+        assert!(!d.linear_active);
+        assert!(!d.linear_current_text.is_empty());
+    } else if s
+        .contains("its value field is enabled while Linear End remains unchecked and disabled")
+    {
+        assert!(d.linear_active && d.linear_start_checked && !d.linear_end_checked);
     } else if s.contains("Current minus 25 degrees") {
         assert_value_eq(&d.angular_current_text, -25.0);
         assert!(!d.angular_start_checked && !d.angular_end_checked);
+    } else {
+        panic!("unhandled limits tab assertion phrasing: {s:?}");
     }
 }
 

@@ -30,6 +30,12 @@ impl_desktop_owner! {
         if let Some(changed) = self.pick_helical_curve_point(document, line)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_surfacing_curve_point(document, line)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_surfacing_tool_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_spatial_line_viewport(document, line, depth_window)? {
             return Ok(changed);
         }
@@ -229,6 +235,7 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         if !preserve_on_miss {
             self.model_pick_cue = None;
+            self.create_features.spatial_sketch.part_overlap.clear();
         }
         let Some(allowed) = self.part_pick_filter(document, depth_window.is_some()) else {
             return Ok(false);
@@ -302,8 +309,15 @@ impl_desktop_owner! {
     ) -> Option<oblikovati_session::selection::SelectionFilter> {
         use oblikovati_session::selection::{SelectionFilter, SelectionKind};
         let measure = self.measuring_part(document);
-        if !measure && !has_window && !self.ambient_selection.filter().accepts(SelectionKind::Face)
-        {
+        let base_filter = if measure {
+            self.ambient_selection.filter()
+        } else {
+            super::surfacing_viewport::viewport_pick::intersect_selection_filter(
+                self.ambient_selection.filter(),
+                self.surface_pick_filter.selection_filter(),
+            )
+        };
+        if !measure && !has_window && !base_filter.accepts(SelectionKind::Face) {
             return None;
         }
         let allowed = if measure && has_window {
@@ -311,7 +325,7 @@ impl_desktop_owner! {
         } else if measure || !has_window {
             SelectionFilter::only([SelectionKind::Face])
         } else {
-            self.ambient_selection.filter()
+            base_filter
         };
         (allowed.accepts(SelectionKind::Face)
             || allowed.accepts(SelectionKind::Edge)

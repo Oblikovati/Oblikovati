@@ -3,7 +3,7 @@
 use super::super::*;
 use super::setup::{
     ac_state, aj_state, assert_value_eq, conflict_snap, diagnose_snap, dialog_snap, drive_snap,
-    last_joint, modify_snap, prompt_snap,
+    last_joint, modify_snap, parse_signed_number, prompt_snap,
 };
 use cucumber::then;
 use oblikovati_gui::{GuiJointConflictKind, GuiJointPromptKind};
@@ -105,13 +105,38 @@ fn then_drive_dialog_state(world: &mut ApplicationWorld, step: &cucumber::gherki
         assert_value_eq(&d.position_text, 0.0);
         assert_value_eq(&d.start_text, 0.0);
         assert_value_eq(&d.end_text, -30.0);
-    } else if s.contains("End is 10") || s.contains("End 10 mm") {
+    } else if s.contains("angular parameter, current Position, Start, End and Pause Delay") {
+        assert_eq!(d.selected_parameter, JointDriveParameter::Angular);
+        assert!(!d.position_text.is_empty());
+        assert!(!d.start_text.is_empty());
+        assert!(!d.end_text.is_empty());
+        assert!(!d.pause_delay_text.is_empty());
+    } else if s.contains("playback, stepping, recording, OK, Cancel and an expander") {
+        for label in ["Play Reverse", "Play Forward", "OK", "Cancel"] {
+            world.expect_text(label);
+        }
+    } else if s.contains("linear parameter with Start 0 mm and End 10 mm") {
+        assert_eq!(d.selected_parameter, JointDriveParameter::Linear);
+        assert_value_eq(&d.start_text, 0.0);
         assert_value_eq(&d.end_text, 10.0);
+    } else if s.contains(
+        "Angular is selected and its Position and Start are 0 degrees and End is 10 degrees",
+    ) {
+        assert_eq!(d.selected_parameter, JointDriveParameter::Angular);
+        assert_value_eq(&d.position_text, 0.0);
+        assert_value_eq(&d.start_text, 0.0);
+        assert_value_eq(&d.end_text, 10.0);
+    } else if s.contains("End is 10") || s.contains("End 10 mm") {
+        assert_value_eq(&d.position_text, 0.0);
+        assert_value_eq(&d.start_text, 0.0);
+        assert_value_eq(&d.end_text, 10.0);
+    } else {
+        panic!("unhandled drive dialog assertion phrasing: {s:?}");
     }
 }
 
 #[then(
-    regex = r#"^(?:Position reaches .*|Position returns to Start and the solid returns to its prior visible pose|the linked solid moves and the captured Position reaches the End value|the linked solid visibly translates and Position reaches 10 mm|the displayed (?:Drive )?Position (?:reaches|returns to) .*|Drive displays Position 20 mm and the ungrounded component visibly shifts)$"#
+    regex = r#"^(?:Position reaches (?:End and the linked solid visibly rotates|the angular End and the linked solid visibly rotates|10 mm and the linked solid visibly translates|minus 30 degrees and the ungrounded solid visibly rotates|minus 60 degrees and the (?:solid rotates further|ungrounded solid visibly rotates))|Position returns to Start and the solid returns to its prior visible pose|the linked solid moves and the captured Position reaches the End value|the linked solid visibly translates and Position reaches 10 mm|the displayed (?:Drive )?Position (?:reaches (?:10 degrees|10 mm|5 mm|25 mm(?: and the ungrounded component visibly shifts)?)|returns to (?:0 degrees|0 mm|10 mm))|Drive displays Position 20 mm and the ungrounded component visibly shifts)$"#
 )]
 fn then_drive_position(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
@@ -136,7 +161,31 @@ fn then_drive_position(world: &mut ApplicationWorld, step: &cucumber::gherkin::S
             return;
         }
     }
-    let _ = d.position_value;
+    if s.contains("reaches the angular End") {
+        assert_eq!(d.selected_parameter, JointDriveParameter::Angular);
+        let end = parse_signed_number(&d.end_text);
+        assert!(
+            (d.position_value - end).abs() < 1e-2,
+            "expected Position to reach angular End {end}, got {}",
+            d.position_value
+        );
+    } else if s.contains("reaches End") || s.contains("reaches the End value") {
+        let end = parse_signed_number(&d.end_text);
+        assert!(
+            (d.position_value - end).abs() < 1e-2,
+            "expected Position to reach End {end}, got {}",
+            d.position_value
+        );
+    } else if s.contains("returns to Start") {
+        let start = parse_signed_number(&d.start_text);
+        assert!(
+            (d.position_value - start).abs() < 1e-2,
+            "expected Position to return to Start {start}, got {}",
+            d.position_value
+        );
+    } else {
+        panic!("unhandled drive position assertion phrasing: {s:?}");
+    }
 }
 
 #[then(
@@ -156,6 +205,9 @@ fn then_modify_toolbar_state(world: &mut ApplicationWorld, step: &cucumber::gher
         assert!(m.show_angular && m.show_linear);
         assert_value_eq(&m.angular_text, 0.0);
         assert_value_eq(&m.linear_text, 10.0);
+    } else if s.contains("toolbar offers accept and cancel controls") {
+        assert!(m.relationship_id != 0);
+        assert!(m.show_gap || m.show_angular || m.show_linear);
     } else if s.contains("Pin Mini-Toolbar Position") {
         assert!(m.options_menu_open);
     } else if s.contains("gap value of 0 mm") {
@@ -166,10 +218,19 @@ fn then_modify_toolbar_state(world: &mut ApplicationWorld, step: &cucumber::gher
         assert_value_eq(&m.linear_text, 10.0);
     } else if s.contains("Angular") && s.contains("is red") {
         assert!(m.angular_invalid && !m.accept_enabled);
+    } else if s.contains("Angular value is no longer red") {
+        assert!(!m.angular_invalid && m.accept_enabled);
+    } else if s.contains("Linear input remains in its normal color") {
+        assert!(!m.linear_invalid && m.accept_enabled);
     } else if s.contains("Linear text is red") {
         assert!(m.linear_invalid && !m.accept_enabled);
+    } else if s.contains("viewport annotation shows minus 15 degrees") {
+        assert!(m.accept_enabled);
+        assert_eq!(m.viewport_angular_annotation.as_deref(), Some("-15.00 deg"));
     } else if s.contains("accept") && s.contains("enabled") {
         assert!(m.accept_enabled);
+    } else {
+        panic!("unhandled modify toolbar assertion phrasing: {s:?}");
     }
 }
 
@@ -188,11 +249,18 @@ fn then_confirmation_prompt_state(world: &mut ApplicationWorld, step: &cucumber:
         assert_eq!(p.kind, GuiJointPromptKind::GroundedFirstComponent);
     } else if s.contains("already have a joint") || s.contains("create a conflict") {
         assert_eq!(p.kind, GuiJointPromptKind::AlreadyConnected);
+    } else if s == "it offers Yes and No" {
+        assert!(
+            !p.message.is_empty(),
+            "expected active Yes/No confirmation prompt"
+        );
+    } else {
+        panic!("unhandled confirmation prompt assertion phrasing: {s:?}");
     }
 }
 
 #[then(
-    regex = r#"^(?:a (?:solver )?warning says (?:that )?the (?:assembly cannot be solved|new relationship conflicts).*|a solve conflict dialog reports that the assembly cannot be solved|(?:it offers Edit the relationship, .*|the warning offers Edit the relationship, (?:Cancel the operation, Accept the relationship, and Diagnose the relationship|Undo this operation, Continue and Diagnose the relationship))|the warning closes and Place Joint remains open with Type (?:Rotational and its preview|Planar)|the warning closes and the Ball joint remains in the browser|the conflict dialog closes and the joint remains in the browser)$"#
+    regex = r#"^(?:a (?:solver )?warning says (?:that the assembly cannot be solved.*|the (?:assembly cannot be solved because the (?:joint|locked)|new relationship conflicts).*)|a warning says the assembly cannot be solved because the relationship conflicts with existing relationships|a solve conflict dialog reports that the assembly cannot be solved|(?:it offers Edit the relationship, .*|the warning offers Edit the relationship, (?:Cancel the operation, Accept the relationship, and Diagnose the relationship|Undo this operation, Continue and Diagnose the relationship))|the warning closes and Place Joint remains open with Type (?:Rotational and its preview|Planar)|the warning closes and the Ball joint remains in the browser|the conflict dialog closes and the joint remains in the browser)$"#
 )]
 fn then_conflict_dialog_state(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
@@ -221,6 +289,13 @@ fn then_conflict_dialog_state(world: &mut ApplicationWorld, step: &cucumber::ghe
         assert_eq!(c.kind, GuiJointConflictKind::UnsuppressConflicting);
     } else if s.contains("Cancel the operation") {
         assert_eq!(c.kind, GuiJointConflictKind::PlaceOrEdit);
+    } else if s.contains("cannot be solved") || s.contains("new relationship conflicts") {
+        assert!(
+            !c.message.is_empty(),
+            "expected solver conflict message on joint warning"
+        );
+    } else {
+        panic!("unhandled conflict dialog assertion phrasing: {s:?}");
     }
 }
 
@@ -243,57 +318,5 @@ fn then_diagnose_window_state(world: &mut ApplicationWorld, step: &cucumber::ghe
     } else if s.starts_with("the tree") {
         assert!(diag.display_only_conflicting);
         assert!(!diag.tree_entries.is_empty());
-    }
-}
-
-#[then(
-    regex = r#"^(?:the software (?:shows|displays|previews|retains) .*|a (?:changed|different translucent|translucent)(?: translucent)? (?:component )?(?:preview|pose).*|the translucent preview changes to a different pose|the preview (?:returns to the previous pose|disappears and the components? return.*)|an angular (?:joint )?manipulator (?:is visible at the joint origin|appears in the viewport)|the viewport (?:shows (?:an updated component preview|a linear joint manipulator|angular and axial joint manipulators|a 10 mm limit annotation|a 4 mm linear annotation while editing Linear|a 30 degree angular annotation while editing Angular|a changed component preview and OK is enabled)|displays (?:a 5 mm limit annotation|the corresponding angular limit annotation while each value is edited|a [234] mm annotation(?: at the joint)?|a 6 mm linear annotation|a translucent component preview in a changed position)|dimension preview displays 10 mm)|an angle annotation and arc appear near the joint origin|the joint preview shows an angular ring and a linear arrow|the field displays (?:10 mm|45 degrees) and the viewport shows a (?:10 mm|45 degree) annotation|the viewport (?:angular )?annotation remains at (?:0 degrees|minus 15 degrees)|the (?:solid (?:arrangement changes to the solved position|retains the (?:previewed|driven) pose.*|returns to its pre-Drive pose)|component (?:arrangement|returns)|movable|ungrounded|original visible (?:component )?arrangement|accepted component|solids).*)$"#
-)]
-fn then_viewport_preview_and_annotations(
-    world: &mut ApplicationWorld,
-    step: &cucumber::gherkin::Step,
-) {
-    if super::super::assembly_in_place_component::handle_joint_catchall(world, step.value.as_str())
-        || super::super::common_relationship_edit::handle_joint_preview_catchall(
-            world,
-            step.value.as_str(),
-        )
-        || world.state().assembly_joint.is_none()
-    {
-        return;
-    }
-    let s = step.value.as_str();
-    let aj = aj_state(world);
-    if s.contains("angular manipulator") || s.contains("angular joint manipulator") {
-        assert!(dialog_snap(world).angular_manipulator_visible);
-    } else if s.contains("linear joint manipulator") {
-        assert!(dialog_snap(world).linear_manipulator_visible);
-    } else if s.contains("angular and axial joint manipulators")
-        || s.contains("angular ring and a linear arrow")
-        || s.contains("angular and linear manipulators")
-    {
-        let d = dialog_snap(world);
-        assert!(d.angular_manipulator_visible && d.linear_manipulator_visible);
-    } else if s.contains("annotation remains at 0 degrees") {
-        assert_eq!(
-            modify_snap(world).viewport_angular_annotation.as_deref(),
-            Some("0.00 deg")
-        );
-    } else if s.contains("annotation remains at minus 15 degrees") {
-        assert_eq!(
-            modify_snap(world).viewport_angular_annotation.as_deref(),
-            Some("-15.00 deg")
-        );
-    } else if s.contains("dimension preview displays 10 mm") {
-        assert_eq!(
-            modify_snap(world).viewport_linear_annotation.as_deref(),
-            Some("10.000 mm")
-        );
-    } else if s.contains("Lock remains checked") {
-        assert!(last_joint(world).locked, "expected Lock remains checked");
-    } else if s.contains("solid retains the driven pose") {
-        assert_value_eq(&dialog_snap(world).angular_current_text, -60.0);
-    } else if s.contains("no solve conflict is shown") {
-        assert!(aj.conflict.is_none());
     }
 }

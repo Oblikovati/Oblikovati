@@ -9,6 +9,9 @@ impl DocumentSnapshot {
         &self,
     ) -> crate::feature::FeatureSequence<crate::feature::work_geometry::WorkGeometryDefinition>
     {
+        if self.model_states.is_none() && self.ipart_factory.is_none() {
+            return self.work_geometry.clone();
+        }
         self.work_geometry
             .with_effective_suppression(|id, authored| {
                 let state = self

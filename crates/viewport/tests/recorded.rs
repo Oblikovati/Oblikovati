@@ -7,6 +7,8 @@ use martensite_tkservice::aspect::AspectNeutralWindow;
 
 #[path = "recorded_device.rs"]
 mod recorded_device;
+#[path = "scene_order_recorded.rs"]
+mod scene_order;
 use recorded_device::{RecordingDevice, ResizeDuringDraw, runtime};
 fn scene() -> ViewportScene {
     ViewportScene {

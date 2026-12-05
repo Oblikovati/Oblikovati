@@ -52,23 +52,156 @@ pub(super) fn draw_visibility_panel(
     draw_sketch_visibility(ui, state, icons, size6, actions);
 }
 
-/// Draw the Inspect > Analysis panel (Zebra Analysis command).
+const DIAGNOSTIC_SHADER_POPUP: &str = "##inspect-diagnostic-shader-popup";
+
+/// Draw the unified Inspect > Analysis Diagnostic Shading selector, presets, and parameters (G2/G3).
 pub(super) fn draw_inspect_analysis_panel(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let disabled_flag = state.document.is_none() || state.transaction_open;
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    let active_mode = state.advanced_surfacing.active_diagnostic_shader;
+    let shader_label = active_mode.map_or("Shading", crate::GuiDiagnosticShaderMode::label);
+    let button_label = format!("{shader_label}##inspect-diagnostic-shading");
+    let glyph = if active_mode == Some(crate::GuiDiagnosticShaderMode::Zebra) {
+        IconGlyph::Zebra
+    } else {
+        IconGlyph::SurfaceAnalysis
+    };
+    let lit = active_mode.is_some().then(|| {
+        ui.push_style_color(
+            imgui::StyleColor::Button,
+            ui.style_color(imgui::StyleColor::ButtonActive),
+        )
+    });
+    let disabled = ui.begin_disabled(disabled_flag);
+    let clicked = icons.button(ui, &button_label, glyph, size0);
+    #[cfg(test)]
+    test_probe::record_button_rect(ui.item_rect_min(), ui.item_rect_max());
+    if clicked {
+        ui.open_popup(DIAGNOSTIC_SHADER_POPUP);
+        crate::widget_abi::next_window_position(ui, [ui.item_rect_min()[0], ui.item_rect_max()[1]]);
+        owners.workspace.pending_layout = true;
+    }
+    drop(disabled);
+    drop(lit);
+
+    owners.workspace.pending_layout |= draw_diagnostic_shader_popup(ui, state, owners, actions);
+}
+
+fn draw_diagnostic_shader_popup(
     ui: &Ui,
     state: &GuiCommandState,
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-) {
-    let icons = owners.icons;
-    let disabled = ui.begin_disabled(state.document.is_none() || state.transaction_open);
-    if icons.button(
-        ui,
-        "Zebra",
-        IconGlyph::Zebra,
-        icons.appearance.single_cell(),
-    ) {
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    let Some(_popup) = ui.begin_popup(DIAGNOSTIC_SHADER_POPUP) else {
+        #[cfg(test)]
+        test_probe::record_popup_open(false);
+        return false;
+    };
+    #[cfg(test)]
+    test_probe::record_popup_open(true);
+    let active_mode = state.advanced_surfacing.active_diagnostic_shader;
+    if ui
+        .menu_item_config("Off (Clear Shader)")
+        .selected(active_mode.is_none())
+        .build()
+    {
+        actions.push(GuiShellAction::AdvancedSurfacing(
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(None),
+        ));
+    }
+    ui.separator();
+    for mode in crate::GuiDiagnosticShaderMode::ALL {
+        if ui
+            .menu_item_config(mode.label())
+            .selected(active_mode == Some(mode))
+            .build()
+        {
+            actions.push(GuiShellAction::AdvancedSurfacing(
+                crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(mode)),
+            ));
+        }
+    }
+    ui.separator();
+    if let Some(_presets) = ui.begin_menu("Presets") {
+        for preset in crate::GuiDiagnosticShaderPreset::ALL {
+            if ui.menu_item(preset.label()) {
+                actions.push(GuiShellAction::AdvancedSurfacing(
+                    crate::GuiAdvancedSurfacingAction::ApplyDiagnosticShaderPreset(preset),
+                ));
+            }
+        }
+    }
+    if let Some(_params_menu) = ui.begin_menu("Parameters") {
+        draw_diagnostic_shader_params_controls(
+            ui,
+            state.advanced_surfacing.diagnostic_shader_params,
+            actions,
+        );
+    }
+    ui.separator();
+    if ui.menu_item("Zebra Analysis...") {
         owners.workspace.view_visibility.open_zebra_dialog();
     }
-    drop(disabled);
+    true
+}
+
+fn draw_diagnostic_shader_params_controls(
+    ui: &Ui,
+    current: crate::DiagnosticShaderParams,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let mut next = current;
+    let mut changed = false;
+    let mut repeats = next.zebra_repeats as f32;
+    if ui.slider("Zebra Repeats", 0.25, 8.0, &mut repeats) {
+        next.zebra_repeats = f64::from(repeats);
+        changed = true;
+    }
+    if ui.checkbox("Horizontal Zebra", &mut next.zebra_horizontal) {
+        changed = true;
+    }
+    let mut thickness = next.zebra_thickness as f32;
+    if ui.slider("Zebra Thickness", 0.1, 0.9, &mut thickness) {
+        next.zebra_thickness = f64::from(thickness);
+        changed = true;
+    }
+    let mut isophotes = next.isophote_count as i32;
+    if ui.slider("Isophote Count", 1, 32, &mut isophotes) {
+        next.isophote_count = isophotes.max(1) as usize;
+        changed = true;
+    }
+    let mut draft_pos = next.draft_pos_deg as f32;
+    if ui.slider("Draft +Deg", 0.0, 30.0, &mut draft_pos) {
+        next.draft_pos_deg = f64::from(draft_pos);
+        changed = true;
+    }
+    let mut draft_neg = next.draft_neg_deg as f32;
+    if ui.slider("Draft -Deg", -30.0, 0.0, &mut draft_neg) {
+        next.draft_neg_deg = f64::from(draft_neg);
+        changed = true;
+    }
+    let mut curv_scale = next.curvature_scale as f32;
+    if ui.slider("Curvature Scale", 0.1, 10.0, &mut curv_scale) {
+        next.curvature_scale = f64::from(curv_scale);
+        changed = true;
+    }
+    if ui.checkbox("Quantize Curvature Bands", &mut next.use_bands) {
+        changed = true;
+    }
+    if changed {
+        actions.push(GuiShellAction::AdvancedSurfacing(
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(next.sanitized()),
+        ));
+    }
 }
 
 fn visibility_cell(icons: &GuiRibbonIcons, index: usize) -> ([f32; 2], [f32; 2]) {
@@ -232,4 +365,45 @@ fn draw_sketch_visibility(
                 visible: !hide,
             }),
     );
+}
+
+pub(super) fn appearance_controls(
+    ui: &Ui,
+    state: &GuiCommandState,
+    editor: &mut crate::theme_editor::GuiThemeEditor,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    if let Some(theme) = &state.theme {
+        theme.controls(ui, actions);
+    }
+    if let Some(palette) = &state.color_scheme {
+        palette.controls(ui, actions);
+    }
+    state.theme.is_some() && crate::theme_editor::launcher(ui, editor, icons)
+}
+
+#[cfg(test)]
+pub(crate) mod test_probe {
+    use std::cell::Cell;
+    thread_local! {
+        static BUTTON_CENTER: Cell<Option<[f32; 2]>> = const { Cell::new(None) };
+        static POPUP_OPEN: Cell<bool> = const { Cell::new(false) };
+    }
+    pub(super) fn record_button_rect(min: [f32; 2], max: [f32; 2]) {
+        BUTTON_CENTER.set(Some([(min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5]));
+    }
+    pub(super) fn record_popup_open(open: bool) {
+        POPUP_OPEN.set(open);
+    }
+    pub(crate) fn reset() {
+        BUTTON_CENTER.set(None);
+        POPUP_OPEN.set(false);
+    }
+    pub(crate) fn button_center() -> Option<[f32; 2]> {
+        BUTTON_CENTER.get()
+    }
+    pub(crate) fn popup_open() -> bool {
+        POPUP_OPEN.get()
+    }
 }

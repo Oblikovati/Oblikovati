@@ -13,13 +13,13 @@ pub struct ScriptLimits {
 impl Default for ScriptLimits {
     fn default() -> Self {
         Self {
-            wall_millis: 30_000,
+            wall_millis: 120_000,
             memory_bytes: 256 << 20,
             instructions: 20_000_000,
             stack_frames: 256,
             output_bytes: 1 << 20,
             host_calls: 100_000,
-            source_bytes: 1 << 20,
+            source_bytes: 16 << 20,
         }
     }
 }

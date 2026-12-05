@@ -148,12 +148,42 @@ fn then_context_edit3d_show_constraints(world: &mut ApplicationWorld) {
     assert_menu_has(world, "Show Constraints");
 }
 
-#[then("both sketches remain visible in place")]
 #[then("the planar edge and spatial segment appear in their unselected color")]
+fn then_planar_and_spatial_unselected(world: &mut ApplicationWorld) {
+    let st = spatial_state(world);
+    assert!(
+        !matches!(
+            st.planar_selection,
+            Some((_, _, GuiSpatialPlanarSelectionKind::Line))
+        ),
+        "expected planar edge unselected, saw {:?}",
+        st.planar_selection
+    );
+    assert!(
+        st.selected_line.is_none(),
+        "expected spatial segment unselected"
+    );
+}
+
+#[then("both sketches remain visible in place")]
 #[then("the 2D rectangle and 3D line remain visible and the 3D sketch remains active")]
 #[then("the planar circle remains visible and the spatial sketch remains active")]
 fn then_both_sketches_in_place(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+    let sp = active_spatial(world);
+    assert!(sp.visible(), "expected active 3D sketch visible");
+    assert!(
+        !sp.lines().is_empty() || !sp.arcs().is_empty(),
+        "expected 3D sketch geometry to remain in place"
+    );
+    let visible_sketches = world
+        .state()
+        .browser
+        .as_ref()
+        .map_or(0, |b| b.sketches.iter().filter(|s| s.visible).count());
+    assert!(
+        visible_sketches >= 2,
+        "expected both planar and 3D sketches visible, saw {visible_sketches}"
+    );
 }
 
 #[then("the context menu includes Dimension Properties and Edit Sketch")]

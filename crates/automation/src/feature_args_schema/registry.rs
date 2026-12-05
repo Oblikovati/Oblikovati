@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canonical feature-kind schema registry for `features.list` and `features.add` (#4213, #4218).
-use super::{KindSchema, keys::*};
+use super::{KindSchema, keys::*, surfacing_keys::*};
 use oblikovati_api::wire::featureargs;
 
 pub(super) const SCHEMAS: &[KindSchema] = &[
@@ -123,5 +123,137 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         summary: "Promote a transient B-Rep body or inline BrepBodyDefinition (including explicit NURBS surfaces and curves) into a persistent Part base feature.",
         accepted: NON_PARAMETRIC_BASE_KEYS,
         fields: NON_PARAMETRIC_BASE_FIELDS,
+    },
+    KindSchema {
+        kind: featureargs::KIND_STITCH,
+        summary: "Stitch two or more surface bodies (including NURBS and analytic surfaces) into a single shell or watertight solid within tolerance.",
+        accepted: STITCH_KEYS,
+        fields: STITCH_FIELDS,
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SKIN,
+        summary: "Create a first-class Class-A Skin (lofted NURBS) surface feature from ordered section curves.",
+        accepted: SURFACING_SKIN_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_RAIL,
+        summary: "Create a first-class Class-A Rail (monorail or birail) surface feature from a profile and rail curve(s).",
+        accepted: SURFACING_RAIL_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SQUARE,
+        summary: "Create a first-class Class-A Square (Coons patch) surface feature from four boundary curves.",
+        accepted: SURFACING_SQUARE_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_REVOLVE,
+        summary: "Create a first-class exact rational NURBS surface of revolution feature.",
+        accepted: SURFACING_REVOLVE_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_PRIMITIVE,
+        summary: "Create a first-class exact NURBS surface primitive feature (plane, cylinder, sphere, cone, or torus).",
+        accepted: SURFACING_PRIMITIVE_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SET_PLANAR,
+        summary: "Create a first-class trimmed planar surface feature from curveRefs/sketchCurveRefs, a boundary NurbsCurve3D, feature name, or closed 3D point loop [[x, y, z], ...].",
+        accepted: SURFACING_SET_PLANAR_KEYS,
+        fields: SURFACING_SET_PLANAR_FIELDS,
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_OFFSET,
+        summary: "Create a first-class constant normal offset NURBS surface feature.",
+        accepted: SURFACING_OFFSET_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_FREEFORM_BLEND,
+        summary: "Create a first-class Class-A freeform blend surface feature between two surface edges via bodyRefs/faceRefs, inline surfaceA/surfaceB, or spec.",
+        accepted: SURFACING_BLEND_KEYS,
+        fields: SURFACING_BLEND_FIELDS,
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_FLANGE,
+        summary: "Create a first-class automotive draft/pull flange surface feature along a surface boundary edge via bodyRefs/faceRefs, inline baseSurface, or spec.",
+        accepted: SURFACING_FLANGE_KEYS,
+        fields: SURFACING_FLANGE_FIELDS,
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_FILLET,
+        summary: "Create a first-class Class-A surface fillet feature (Circular, G1Tangent, Chordal, or G2Curvature) with optional Automatic/Manual support trimming.",
+        accepted: SURFACING_FILLET_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_TRIM_SURFACE,
+        summary: "Create a first-class trimmed surface feature by UV loop, projected 3D NURBS curve, or intersecting plane (keepInside retains dot(p-origin,normal)<=0 / UV interior; keepOutside retains dot(p-origin,normal)>=0 / UV exterior).",
+        accepted: SURFACING_TRIM_KEYS,
+        fields: SURFACING_TRIM_FIELDS,
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_UNTRIM_SURFACE,
+        summary: "Restore a trimmed NURBS surface body face back to its full untrimmed natural domain.",
+        accepted: SURFACING_UNTRIM_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_EXTEND_SURFACE,
+        summary: "Extend a NURBS surface boundary edge by distance or percentage using Linear, Extrapolate, or Merge mode.",
+        accepted: SURFACING_EXTEND_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_ALIGN_SURFACE,
+        summary: "Align a NURBS surface boundary edge to a master surface edge with G0, G1, G2, or G3 continuity.",
+        accepted: SURFACING_ALIGN_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_REBUILD_SURFACE,
+        summary: "Rebuild a NURBS surface to target U/V degrees and span counts.",
+        accepted: SURFACING_REBUILD_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_FAIR_SURFACE,
+        summary: "Fair (smooth) a NURBS surface control net with configurable smoothing factor and boundary locking.",
+        accepted: SURFACING_FAIR_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SUBD_SURFACE,
+        summary: "Create a first-class multi-patch NURBS surface body from a SubD control cage via Catmull-Clark subdivision.",
+        accepted: SURFACING_SUBD_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_CURVE_3D,
+        summary: "Create a first-class 3D NURBS curve feature (CV curve, point-interpolated edit-point curve, or planar surface section curve).",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_CV_CURVE,
+        summary: "Create a first-class 3D CV NURBS curve feature from control points and degree.",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_EDIT_POINT_CURVE,
+        summary: "Create a first-class 3D point-interpolated (Edit-Point) NURBS curve feature passing through hardpoints.",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SECTION_CURVE,
+        summary: "Create a first-class 3D planar section NURBS curve by intersecting a surface body with a plane.",
+        accepted: SURFACING_CURVE3D_KEYS,
+        fields: &[],
     },
 ];

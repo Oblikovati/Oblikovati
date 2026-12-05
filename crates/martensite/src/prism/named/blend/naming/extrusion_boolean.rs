@@ -8,19 +8,19 @@ impl BlendNamedTopology {
         &self.thread_overlays
     }
     pub(crate) fn set_thread_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
-        self.thread_overlays = overlays;
+        std::sync::Arc::make_mut(&mut self.data).thread_overlays = overlays;
     }
     pub(crate) fn mark_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
         &self.mark_overlays
     }
     pub(crate) fn set_mark_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
-        self.mark_overlays = overlays;
+        std::sync::Arc::make_mut(&mut self.data).mark_overlays = overlays;
     }
     pub(crate) fn finish_face_colors(&self) -> &BTreeMap<Vec<u8>, [f32; 4]> {
         &self.finish_face_colors
     }
     pub(crate) fn set_finish_face_colors(&mut self, colors: BTreeMap<Vec<u8>, [f32; 4]>) {
-        self.finish_face_colors = colors;
+        std::sync::Arc::make_mut(&mut self.data).finish_face_colors = colors;
     }
     pub(in crate::prism::named) fn cached_properties(
         &self,
@@ -31,7 +31,7 @@ impl BlendNamedTopology {
         &mut self,
         properties: crate::ReleaseProbeProperties,
     ) {
-        self.cached_properties = Some(properties);
+        std::sync::Arc::make_mut(&mut self.data).cached_properties = Some(properties);
     }
     pub(in crate::prism::named::blend) fn boolean_tools(
         &self,

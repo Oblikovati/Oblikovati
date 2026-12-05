@@ -198,6 +198,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .prism
             .as_ref()
             .map(|p| policy_resolution(p.resolution_policy()));
+        if body.is_surface() {
+            return self.apply_surface_body_pattern(
+                feature,
+                body,
+                base_shape,
+                solid_source,
+                occurrences,
+                body_parent,
+                resolution,
+            );
+        }
         let mut tools = Vec::with_capacity(occurrences.len());
         for &occurrence in occurrences {
             let marker = occurrence_name(self.document, feature, solid_source, occurrence)
@@ -215,6 +226,80 @@ impl CertifiedNamedSolidEvaluator<'_> {
             tools.push(tool);
         }
         self.apply_pattern_tools(feature, body, tools, PrismBoolean::Join, body_parent)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn apply_surface_body_pattern(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        base_shape: &Shape,
+        solid_source: FeatureId,
+        occurrences: &[ExtrusionPatternOccurrence],
+        body_parent: &[u8],
+        resolution: Option<PrismResolution>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        use martensite_tkbrep::{
+            topexp::Explorer,
+            topods::{Builder, Shell},
+        };
+        use martensite_tkg3d::top_abs::ShapeEnum;
+
+        let failure = |cause| pattern_failure(feature, cause);
+        let builder = Builder;
+        let mut shell = Shell::default();
+        builder.make_shell(&mut shell);
+        let mut combined = shell.into_shape();
+
+        let add_faces = |src: &Shape, dst: &mut Shape| -> Result<(), String> {
+            let mut exp = Explorer::new(src, ShapeEnum::Face, ShapeEnum::Shape)
+                .map_err(|e| format!("surface pattern face explorer: {e}"))?;
+            for face in &mut exp {
+                builder
+                    .add(dst, &face)
+                    .map_err(|e| format!("surface pattern add face: {e}"))?;
+            }
+            Ok(())
+        };
+
+        let mut base_copy = crate::checked_shape::copy_shape(base_shape, "surface pattern seed")
+            .map_err(|e| failure(e.to_string()))?;
+        add_faces(
+            base_copy.shape().map_err(|e| failure(e.to_string()))?,
+            &mut combined,
+        )
+        .map_err(failure)?;
+
+        for &occurrence in occurrences {
+            let marker = occurrence_name(self.document, feature, solid_source, occurrence)
+                .map_err(failure)?;
+            let tool = transform_shape_to_tool(
+                self.document,
+                feature,
+                base_shape,
+                &occurrence.motion,
+                &marker,
+                0,
+                resolution,
+            )
+            .map_err(failure)?;
+            add_faces(&tool.shape, &mut combined).map_err(failure)?;
+        }
+
+        let deleted = body
+            .prior_non_body_keys(self.history, self.document, body_parent)
+            .map_err(failure)?;
+        let topology = BlendNamedTopology::from_trimmed_shell_preserving_body(
+            self.history,
+            self.document,
+            feature,
+            body_parent.to_vec(),
+            deleted,
+            combined,
+            resolution,
+        )
+        .map_err(failure)?;
+        Ok(NamedSolid::Derived(Box::new(topology)))
     }
 
     fn pattern_seed_centroid(

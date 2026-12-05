@@ -183,6 +183,25 @@ impl HeadWindow for ScriptedGuiWindow {
     fn tick_orientation_transition(&mut self) -> Result<(bool, Option<Duration>), String> {
         self.native.tick_orientation_transition()
     }
+    fn spatial_pointer_scope(&self, document: u64, generation: u64) -> Option<[u64; 3]> {
+        self.native.spatial_pointer_scope(document, generation)
+    }
+    fn spatial_point_at(
+        &self,
+        document: u64,
+        generation: u64,
+        points: &[oblikovati_model::spatial_sketch::SpatialSketchPoint],
+        pixel: [i32; 2],
+    ) -> Result<Option<oblikovati_model::spatial_sketch::SpatialSketchPoint>, String> {
+        self.native
+            .spatial_point_at(document, generation, points, pixel)
+    }
+    fn set_spatial_drag_preview(
+        &mut self,
+        preview: Option<(u64, u64, &oblikovati_viewport::ViewportSpatialPreview)>,
+    ) -> Result<bool, String> {
+        self.native.set_spatial_drag_preview(preview)
+    }
     fn navigation_active(&self) -> bool {
         self.native.navigation_active()
     }

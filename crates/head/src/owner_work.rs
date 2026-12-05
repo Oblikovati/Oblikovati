@@ -54,6 +54,12 @@ impl<
     fn reset_selection_filter_from_gui(&mut self) -> Result<bool, String> {
         self.reset_selection_filter()
     }
+    fn advanced_surfacing_action_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiAdvancedSurfacingAction,
+    ) -> Result<bool, String> {
+        self.advanced_surfacing_action(action)
+    }
     fn jump_history_from_gui(&mut self, document: u64, position: i64) -> Result<bool, String> {
         self.jump_history_action(document, position)
     }
@@ -470,6 +476,7 @@ impl<
         self.finish_owner_poll(serviced)
     }
     crate::work_datum::datum_view_owner_methods!();
+    crate::work_rules::rule_owner_methods!();
     fn take_scene(&mut self) -> Result<Option<crate::HeadSceneUpdate>, String> {
         self.take_scene_with_view_visibility()
     }

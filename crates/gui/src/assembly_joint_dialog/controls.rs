@@ -50,6 +50,14 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
                 push(actions, GuiAssemblyJointAction::SelectType(jt));
             }
         }
+    } else if dialog.type_dropdown_open {
+        for jt in AssemblyJointType::ALL {
+            let selected = jt == dialog.joint_type;
+            let label = format!("[{}] {}", jt.icon_name(), jt.label());
+            if ui.selectable_config(label).selected(selected).build() {
+                push(actions, GuiAssemblyJointAction::SelectType(jt));
+            }
+        }
     }
 
     ui.text("Connect:");

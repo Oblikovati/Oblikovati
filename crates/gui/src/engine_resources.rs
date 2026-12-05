@@ -30,6 +30,30 @@ impl GuiFrameEngine {
         self.document_tabs.previews.needs_frame_pixels_at(completed)
     }
 
+    /// Report whether presentation must read preview pixels immediately on this frame.
+    /// Example: `engine.needs_immediate_preview_capture(view.completed_generations())`.
+    pub fn needs_immediate_preview_capture(&self, completed: Option<[u64; 4]>) -> bool {
+        self.document_tabs
+            .previews
+            .needs_immediate_capture(completed)
+    }
+
+    /// Record that the current frame presented lazily without reading back preview pixels.
+    /// Example: `engine.note_presented_without_preview(view.completed_generations())`.
+    pub fn note_presented_without_preview(&mut self, completed: Option<[u64; 4]>) {
+        self.document_tabs
+            .previews
+            .note_presented_without_preview(completed);
+    }
+
+    /// Report whether `state` switches away from the currently shown front preview key.
+    /// Example: `engine.front_preview_changes(&commands)` before stepping the GUI.
+    pub fn front_preview_changes(&self, state: &GuiCommandState) -> bool {
+        self.document_tabs
+            .previews
+            .front_changes_for(state, self.home_in_front())
+    }
+
     /// Publish preview pixels with their native frame identity.
     /// Example: `engine.note_presented_window_capture(&capture)` after presenting.
     pub fn note_presented_window_capture(

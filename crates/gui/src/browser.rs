@@ -140,7 +140,18 @@ impl BrowserTree<'_> {
     ) {
         self.representations(view, actions);
         self.bodies(view, actions);
-        self.surface_bodies(view, actions);
+        for (title, bodies) in [
+            ("Surface Bodies", &self.browser.surface_bodies),
+            ("Curves", &self.browser.curve_bodies),
+        ] {
+            if !bodies.is_empty()
+                && let Some(_folder) = self.branch(&format!("{title} ({})", bodies.len()), true)
+            {
+                for body in bodies {
+                    self.body(body, self.expansion, view, actions);
+                }
+            }
+        }
         crate::application::view_visibility::browser_analysis_folder(
             self.ui,
             &self.browser.analyses,
@@ -398,17 +409,6 @@ impl BrowserTree<'_> {
         };
         for body in &self.browser.bodies {
             self.body(body, children.or(self.expansion), view, actions);
-        }
-    }
-    fn surface_bodies(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
-        let bodies = &self.browser.surface_bodies;
-        if bodies.is_empty() {
-            return;
-        }
-        if let Some(_folder) = self.branch(&format!("Surface Bodies ({})", bodies.len()), true) {
-            for body in bodies {
-                self.body(body, self.expansion, view, actions);
-            }
         }
     }
     fn body(

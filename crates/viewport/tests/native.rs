@@ -134,6 +134,46 @@ fn native_present_can_defer_capture_without_losing_current_pixels() {
 }
 
 #[test]
+fn lazy_preview_capture_reads_presented_frame_and_refuses_stale_state() {
+    use oblikovati_viewport::ViewportPreviewPixels;
+
+    let runtime = ViewportRuntime::new(ViewportOptions::default()).unwrap();
+    let mut view = open_fixture(&runtime, "Oblikovati lazy preview");
+    let expected = verify_native(&mut view);
+    assert!(view.present_without_capture().unwrap());
+    let mut sampled = false;
+    assert!(
+        view.capture_preview_pixels(|size, generations, pixels| {
+            sampled = true;
+            assert_eq!(size, expected.extent);
+            assert_eq!(
+                generations,
+                [
+                    expected.scene_generation,
+                    expected.camera_generation,
+                    expected.surface_generation,
+                    expected.overlay_generation
+                ]
+            );
+            let ViewportPreviewPixels::Rgb(rgb) = pixels else {
+                panic!("expected packed RGB lazy preview readback");
+            };
+            assert!(
+                rgb.iter()
+                    .zip(expected.rgba.as_chunks::<4>().0)
+                    .all(|(rgb, rgba)| rgb.as_slice() == &rgba[..3])
+            );
+        })
+        .unwrap()
+    );
+    assert!(sampled);
+    view.set_camera(ViewportCamera::default()).unwrap();
+    assert!(view.capture_preview_pixels(|_, _, _| {}).is_err());
+    view.close();
+    assert!(runtime.validation_errors().unwrap().is_empty());
+}
+
+#[test]
 fn packed_native_preview_matches_full_capture_after_resize() {
     use oblikovati_viewport::ViewportPreviewPixels;
 

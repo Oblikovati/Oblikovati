@@ -83,6 +83,7 @@ fn committed_point(
         curvature: Vec::new(),
         line_color: None,
         entity_states: Default::default(),
+        wrapped_cylinder: None,
     }
 }
 fn marker_pixels(capture: &ViewportCapture, baseline: &ViewportCapture) -> Vec<bool> {

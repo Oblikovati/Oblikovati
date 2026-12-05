@@ -35,8 +35,36 @@ mod body_queries;
 mod brep_advanced;
 #[path = "body_brep/brep_ops.rs"]
 mod brep_ops;
+#[path = "body_brep/car_c2_uvloop_reports.rs"]
+mod car_c2_uvloop_reports;
+#[path = "body_brep/car_c3_stitch_mirror_fillet.rs"]
+mod car_c3_stitch_mirror_fillet;
+#[path = "body_brep/car_d3_blend_flange_reports.rs"]
+mod car_d3_blend_flange_reports;
+#[path = "body_brep/car_w1_mirror_trim_range.rs"]
+mod car_w1_mirror_trim_range;
 #[path = "body_brep/nurbs_base_feature.rs"]
 mod nurbs_base_feature;
+#[path = "body_brep/surface_continuity_world2uv.rs"]
+mod surface_continuity_world2uv;
+#[path = "body_brep/surface_probes_p1_p4.rs"]
+mod surface_probes_p1_p4;
+#[path = "body_brep/surface_probes_p5_p12.rs"]
+mod surface_probes_p5_p12;
+#[path = "body_brep/surface_silhouette.rs"]
+mod surface_silhouette;
+#[path = "body_brep/surfacing_add_subd_perf.rs"]
+mod surfacing_add_subd_perf;
+#[path = "body_brep/surfacing_car05_car06.rs"]
+mod surfacing_car05_car06;
+#[path = "body_brep/surfacing_features.rs"]
+mod surfacing_features;
+#[path = "body_brep/surfacing_perf.rs"]
+mod surfacing_perf;
+#[path = "body_brep/surfacing_s1_s28.rs"]
+mod surfacing_s1_s28;
+#[path = "body_brep/surfacing_step7b.rs"]
+mod surfacing_step7b;
 
 #[derive(Default)]
 pub(crate) struct SilentObserver;

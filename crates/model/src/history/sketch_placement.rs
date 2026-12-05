@@ -211,6 +211,29 @@ impl DocumentSnapshot {
             .map_err(DocumentSketchPlacementError::Sketch)?;
         self.verified_sketch(id, plane, points, RequiredSolve::Converged)
     }
+    /// Verify a wrapped cylindrical sketch has converged geometry without resolving a planar frame.
+    /// Example: `let (sketch, verification) = snapshot.require_converged_wrapped_sketch(id)?;`.
+    pub fn require_converged_wrapped_sketch(
+        &self,
+        id: DocumentSketchId,
+    ) -> Result<(&PlacedSketch, &SketchSolveDiagnostics), DocumentSketchPlacementError> {
+        let sketch = self
+            .sketches
+            .get(id)
+            .map_err(DocumentSketchPlacementError::Sketch)?;
+        if !sketch.is_wrapped_cylinder() {
+            return Err(DocumentSketchPlacementError::Sketch(
+                SketchError::Definition(format!(
+                    "sketch {id:?}: expected wrapped cylindrical placement"
+                )),
+            ));
+        }
+        let projections = Ok(Vec::new());
+        let verification = sketch
+            .require_converged_with_projection_inputs(&self.parameters, &projections)
+            .map_err(DocumentSketchPlacementError::Verification)?;
+        Ok((sketch, verification))
+    }
     fn verified_sketch(
         &self,
         id: DocumentSketchId,

@@ -210,6 +210,30 @@ fn when_right_click_one_baseline_annotation(world: &mut ApplicationWorld) {
 #[then("that annotation is highlighted with grips")]
 fn then_annotation_highlighted_with_grips(world: &mut ApplicationWorld) {
     world.expect_text("Edit");
+    let first = active_dimensions(world)
+        .into_iter()
+        .next()
+        .expect("selected baseline dimension");
+    let grip_points = [
+        first.anchor_start_mm,
+        first.anchor_end_mm,
+        first.text_position_mm,
+    ];
+    let has_green_grip = grip_points.iter().any(|&mm| {
+        let [cx, cy] = sheet_mm_to_pixels(world, mm);
+        (-3..=3).any(|dy| {
+            (-3..=3).any(|dx| {
+                let x = (cx + dx).max(0) as usize;
+                let y = (cy + dy).max(0) as usize;
+                let [r, g, b, _] = world.pixel_at([x, y]);
+                g > r.saturating_add(40) && g > b.saturating_add(40)
+            })
+        })
+    });
+    assert!(
+        has_green_grip,
+        "expected green selection highlight and grips on selected baseline dimension"
+    );
 }
 
 #[then("its context menu offers Edit, Text, Options, Precision and Move Dimension")]

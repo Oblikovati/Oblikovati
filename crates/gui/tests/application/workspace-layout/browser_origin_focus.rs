@@ -32,6 +32,7 @@ fn datum_hover_tracks_work_planes_axes_points_and_deduplicates_actions() {
         suppressed: false,
         extended: None,
         kind: "Work Plane",
+        perf_summary: None,
     };
     let extrude = GuiBrowserFeature {
         id: FeatureId(12),
@@ -39,6 +40,7 @@ fn datum_hover_tracks_work_planes_axes_points_and_deduplicates_actions() {
         suppressed: false,
         extended: None,
         kind: "Extrusion",
+        perf_summary: None,
     };
 
     view.begin_frame_hover();

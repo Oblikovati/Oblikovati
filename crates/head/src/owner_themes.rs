@@ -111,6 +111,19 @@ impl_desktop_owner! {
         }
         Ok(library.set_active(name))
     }
+    /// Build a `ThemeChangedEvent` snapshot for the active application theme (`v0.168.0`).
+    /// Example: `let event = owner.active_theme_changed_event();`.
+    pub fn active_theme_changed_event(&self) -> Option<oblikovati_api::wire::ThemeChangedEvent> {
+        let active = self.themes.as_ref()?.active();
+        Some(oblikovati_api::wire::ThemeChangedEvent {
+            type_: oblikovati_api::wire::EVENT_THEME_CHANGED.into(),
+            theme: oblikovati_api::wire::ThemeView {
+                name: active.name().into(),
+                kind: active.kind().0.to_string(),
+                colors: Some(active.hex_colors()),
+            },
+        })
+    }
 }
 
 fn selected_theme<'a>(

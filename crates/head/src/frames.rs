@@ -272,6 +272,7 @@ fn process_frame_inputs(
         let event = inputs[index];
         index += 1;
         if event == ViewportEvent::CloseRequested {
+            changed |= owner.cancel_spatial_pointer(window)?;
             motion_only = false;
             continue;
         }
@@ -317,6 +318,9 @@ fn process_frame_inputs(
         if gui.consumed_input {
             changed |= window.set_tool_feedback(None)?;
             changed |= owner.clear_extrude_profile_hover();
+            if matches!(event, ViewportEvent::Input(_) | ViewportEvent::Focus(false)) {
+                changed |= owner.cancel_spatial_pointer(window)?;
+            }
         }
         if window.extrude_profile_target().is_none() {
             changed |= owner.clear_extrude_profile_hover();
@@ -386,8 +390,9 @@ fn publish_owner_scene(
     window: &mut dyn HeadWindow,
     owner: &mut dyn HeadWork,
 ) -> Result<bool, String> {
+    let shader_changed = window.set_diagnostic_shader(owner.diagnostic_shader())?;
     let Some(update) = owner.take_scene()? else {
-        return Ok(false);
+        return Ok(shader_changed);
     };
     window.submit_scene(update)?;
     Ok(true)

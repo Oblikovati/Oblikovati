@@ -157,3 +157,4 @@ mod work_plane_display;
 mod work_plane_extended;
 mod work_plane_flip;
 mod work_planes;
+mod wrapped_cylinder_sketch;

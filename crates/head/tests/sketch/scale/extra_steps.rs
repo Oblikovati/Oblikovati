@@ -96,16 +96,26 @@ fn apply_enabled_ellipse_retains_size(world: &mut ApplicationWorld) {
     "an error says the selected geometry could not be scaled and refers to Constraint Settings for Sketch Edit Tools"
 )]
 fn error_could_not_be_scaled(world: &mut ApplicationWorld) {
-    if let Some(status) = world.state().sketch_scale {
-        assert!(
-            matches!(
-                status.stage,
-                GuiSketchScaleStage::ConstrainedRejection | GuiSketchScaleStage::Geometry
-            ),
-            "unexpected stage {:?}",
-            status.stage
-        );
-    }
+    let status = world
+        .state()
+        .sketch_scale
+        .expect("Scale should remain open on constrained rejection");
+    assert_eq!(
+        status.stage,
+        GuiSketchScaleStage::ConstrainedRejection,
+        "expected ConstrainedRejection stage, got {:?}",
+        status.stage
+    );
+    let compact: String = world
+        .window_text("Scale could not be completed")
+        .chars()
+        .filter(|ch| !ch.is_whitespace())
+        .collect();
+    assert!(
+        compact.contains("couldnotbescaled")
+            && compact.contains("ConstraintSettingsforSketchEditTools"),
+        "expected constrained rejection message in dialog, got {compact:?}"
+    );
 }
 
 #[when("the user cancel the error")]

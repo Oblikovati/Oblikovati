@@ -11,6 +11,13 @@ pub struct NamedFaceMesh {
     pub normals: Vec<[[f64; 3]; 3]>,
 }
 
+impl NamedFaceMesh {
+    /// Display boundary segments (facet sides shared by only one triangle in this face).
+    pub fn boundary_segments(&self) -> Vec<[[f64; 3]; 2]> {
+        super::super::mesh::boundary_segments(&self.triangles)
+    }
+}
+
 impl NamedSolid {
     /// Mesh a copied body with one complete, uniquely named group per face.
     /// Example: `solid.named_face_meshes(&history, document, options)?`.

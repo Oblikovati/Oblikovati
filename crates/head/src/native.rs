@@ -44,6 +44,7 @@ pub struct NativeHeadWindow {
         Vec<oblikovati_gui::GuiConstraintCandidate>,
     )>,
     tool_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
+    presented_spatial_source: Option<((u64, u64), [u64; 3])>,
     datum_declines: Vec<(oblikovati_model::feature::FeatureId, String)>,
     navigation: crate::navigation::DesktopNavigation,
     sketch_view: Option<SketchCameraState>,
@@ -140,6 +141,9 @@ mod gui_composition;
 #[cfg(test)]
 #[path = "../tests/native_sketch_display.rs"]
 mod sketch_display_tests;
+#[cfg(all(test, target_os = "linux"))]
+#[path = "../tests/native_spatial_sketch_drag.rs"]
+mod spatial_sketch_drag_tests;
 
 mod accessibility;
 #[cfg(test)]

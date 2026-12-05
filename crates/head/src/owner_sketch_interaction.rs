@@ -8,6 +8,8 @@ pub(crate) mod sketch_circular_pattern;
 pub(crate) mod sketch_copy;
 #[path = "owner_sketch_doctor.rs"]
 pub(crate) mod sketch_doctor;
+#[path = "owner_sketch_drag.rs"]
+pub(crate) mod sketch_drag;
 #[path = "owner_sketch_extend.rs"]
 pub(crate) mod sketch_extend;
 #[path = "owner_sketch_mirror.rs"]
@@ -137,6 +139,7 @@ impl_desktop_owner! {
             && preview_only_tool
             && self.extrusion_profile_hover.is_none()
             && self.sketch_memory.window_select.is_none()
+            && self.sketch_memory.point_drag.is_none()
             && self.sketch_pick_cue.is_none()
             && self.command_notice.is_none();
         (allow_coalesce, skip_post_gui)
@@ -185,6 +188,16 @@ impl_desktop_owner! {
         );
         if (!keep_cue && self.sketch_tool.is_some()) || window.navigation_active() {
             self.sketch_pick_cue = None;
+        }
+        if self.sketch_tool.is_none() {
+            match self.handle_wrapped_cylinder_drag_event(event, window) {
+                Ok(true) => return true,
+                Ok(false) => {}
+                Err(cause) => {
+                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                    return true;
+                }
+            }
         }
         // #3816: one press belongs to one tool, including the press that completes it.
         match self.sketch_tool.take() {
@@ -263,6 +276,13 @@ impl_desktop_owner! {
                 match self
                     .note_sketch_context(event, window)
                     .and_then(|()| self.sketch_clipboard_event(event, window))
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.process_sketch_point_drag(event, window)
+                        }
+                    })
                     .and_then(|handled| {
                         if handled {
                             Ok(true)

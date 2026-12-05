@@ -1,5 +1,62 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::NativeHeadWindow;
+use oblikovati_model::spatial_sketch::SpatialSketchPoint;
+use oblikovati_viewport::ViewportSpatialPreview;
+
+impl NativeHeadWindow {
+    fn spatial_projection_scope(&self) -> [u64; 3] {
+        let [camera, surface] = self.view.projection_generations();
+        [self.view_slot, camera, surface]
+    }
+
+    fn spatial_scene_source(&self) -> Option<(u64, u64)> {
+        self.sketch_scene.as_ref()?.source
+    }
+
+    pub(super) fn note_spatial_source_presented(&mut self) {
+        self.presented_spatial_source = self
+            .spatial_scene_source()
+            .map(|source| (source, self.spatial_projection_scope()));
+    }
+
+    pub(super) fn displayed_spatial_scope(
+        &self,
+        document: u64,
+        generation: u64,
+    ) -> Option<[u64; 3]> {
+        let source = (document, generation);
+        let projection = self.spatial_projection_scope();
+        (self.spatial_scene_source() == Some(source)
+            && self.presented_spatial_source == Some((source, projection)))
+        .then_some(projection)
+    }
+
+    pub(super) fn displayed_spatial_point(
+        &self,
+        document: u64,
+        generation: u64,
+        points: &[SpatialSketchPoint],
+        pixel: [i32; 2],
+    ) -> Result<Option<SpatialSketchPoint>, String> {
+        if self.displayed_spatial_scope(document, generation).is_none() {
+            return Ok(None);
+        }
+        self.view.spatial_point_hit(points, pixel)
+    }
+
+    pub(super) fn set_displayed_spatial_preview(
+        &mut self,
+        update: Option<(u64, u64, &ViewportSpatialPreview)>,
+    ) -> Result<bool, String> {
+        let preview = update
+            .filter(|(document, generation, _)| {
+                self.displayed_spatial_scope(*document, *generation)
+                    .is_some()
+            })
+            .map(|(_, _, preview)| preview);
+        self.view.set_spatial_preview(preview)
+    }
+}
 impl NativeHeadWindow {
     pub(super) fn update_tool_hover(
         &mut self,
@@ -30,6 +87,8 @@ impl NativeHeadWindow {
             .as_ref()
             .is_none_or(|scene| scene.source != update.source || scene.sketches != update.sketches);
         if changed {
+            self.view.set_spatial_preview(None)?;
+            self.presented_spatial_source = None;
             self.view.set_sketch_feedback(None)?;
             self.glyph_hover = None;
             self.glyph_target = None;

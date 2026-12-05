@@ -136,7 +136,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "revolve Boolean: expected a named Revolve tool".into(),
             ));
         };
-        self.apply_derived_tool_boolean(feature, body, tool, operation, "revolve")
+        self.apply_derived_tool_boolean(feature, body, &tool, operation, "revolve")
     }
     fn evaluate_coil(
         &mut self,
@@ -181,7 +181,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "coil Boolean: expected a named Coil tool".into(),
             ));
         };
-        self.apply_derived_tool_boolean(feature, body, tool, operation, "coil")
+        self.apply_derived_tool_boolean(feature, body, &tool, operation, "coil")
     }
     fn evaluate_sweep(
         &mut self,
@@ -235,7 +235,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "sweep Boolean: expected a named Sweep tool".into(),
             ));
         };
-        self.evaluate_named_sweep_boolean(feature, body, tool, operation)
+        self.evaluate_named_sweep_boolean(feature, body, &tool, operation)
     }
     fn evaluate_prism_outputs(
         &mut self,
@@ -307,6 +307,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_prism_boolean(feature, body, input, kind)
     }
+    delegate_named_body_eval!(evaluate_wrapped_cylinder_prism(oblikovati_model::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>) => evaluate_named_wrapped_cylinder;);
     fn evaluate_extrusion_pattern(
         &mut self,
         feature: FeatureId,
@@ -438,6 +439,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         evaluate_boundary_patch(oblikovati_model::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
         evaluate_freeform(oblikovati_model::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
         evaluate_non_parametric_base(oblikovati_model::feature::non_parametric_base::ResolvedNonParametricBase) => evaluate_named_non_parametric_base;
+        evaluate_surfacing_feature(oblikovati_model::feature::surfacing_feature::ResolvedSurfacingFeature) => evaluate_named_surfacing_feature;
     }
     fn evaluate_stitch(
         &mut self,
@@ -473,25 +475,16 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<Option<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_sculpt(feature, target, surfaces, input)
     }
-    fn evaluate_shell(
-        &mut self,
-        f: FeatureId,
-        b: &NamedSolid,
-        openings: &[Vec<u8>],
-        i: oblikovati_model::feature::shell::ResolvedShell,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    fn evaluate_shell(&mut self, f: FeatureId, b: &NamedSolid, openings: &[Vec<u8>], i: oblikovati_model::feature::shell::ResolvedShell) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_shell(f, b, openings, i)
     }
     fn body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
         self.named_body_bounding_diagonal(body)
     }
-    fn evaluate_simplify_envelope(
-        &mut self,
-        f: FeatureId,
-        b: &[&NamedSolid],
-        o: u32,
-        t: oblikovati_model::feature::simplify::SimplifyEnvelopeType,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    fn body_face_count(&self, body: &NamedSolid) -> usize {
+        body.face_reference_keys(self.history, self.document).map_or(0, |keys| keys.len())
+    }
+    fn evaluate_simplify_envelope(&mut self, f: FeatureId, b: &[&NamedSolid], o: u32, t: oblikovati_model::feature::simplify::SimplifyEnvelopeType) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_simplify_envelope(f, b, o, t)
     }
 }

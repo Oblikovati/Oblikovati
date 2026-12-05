@@ -40,6 +40,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             surfaces.push(body);
         }
         let result = backend.evaluate_stitch(feature, &surfaces, definition.resolve())?;
+        for slot in slots {
+            self.bodies.remove(&slot);
+            self.body_lineage.retire(slot);
+        }
         self.body_lineage
             .register(feature)
             .map_err(PartFeatureFailure::BodyReference)?;

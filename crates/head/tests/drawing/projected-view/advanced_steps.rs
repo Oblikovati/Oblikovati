@@ -74,12 +74,22 @@ fn clear_align_to_base(world: &mut ApplicationWorld) {
 
 #[then("Definition in Base View becomes enabled and checked")]
 fn verify_definition_enabled_and_checked(world: &mut ApplicationWorld) {
-    world.expect_text("Definition in Base View");
+    assert!(
+        world.run_is_enabled("Definition in Base View"),
+        "expected Definition in Base View to be enabled"
+    );
+    assert!(
+        world.checked("Definition in Base View"),
+        "expected Definition in Base View to be checked"
+    );
 }
 
 #[then("View Justification becomes enabled")]
 fn verify_view_justification_enabled(world: &mut ApplicationWorld) {
-    world.expect_text("View Justification");
+    assert!(
+        world.run_is_enabled("View Justification"),
+        "expected View Justification to be enabled"
+    );
 }
 
 #[then("View Justification offers Centered and Fixed")]

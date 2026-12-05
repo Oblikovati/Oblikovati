@@ -26,29 +26,114 @@ impl BodySlot {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+enum OutputSlots {
+    Empty,
+    Single(BodySlot),
+    Multiple(BTreeSet<BodySlot>),
+}
+impl OutputSlots {
+    fn from_set(slots: BTreeSet<BodySlot>) -> Self {
+        match slots.len() {
+            0 => Self::Empty,
+            1 => Self::Single(slots.into_iter().next().expect("single slot")),
+            _ => Self::Multiple(slots),
+        }
+    }
+    fn contains(&self, slot: &BodySlot) -> bool {
+        match self {
+            Self::Empty => false,
+            Self::Single(only) => only == slot,
+            Self::Multiple(set) => set.contains(slot),
+        }
+    }
+    fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty)
+    }
+    fn len(&self) -> usize {
+        match self {
+            Self::Empty => 0,
+            Self::Single(_) => 1,
+            Self::Multiple(set) => set.len(),
+        }
+    }
+    fn insert(&mut self, slot: BodySlot) {
+        match self {
+            Self::Empty => *self = Self::Single(slot),
+            Self::Single(only) if *only == slot => {}
+            Self::Single(only) => {
+                let mut set = BTreeSet::new();
+                set.insert(*only);
+                set.insert(slot);
+                *self = Self::Multiple(set);
+            }
+            Self::Multiple(set) => {
+                set.insert(slot);
+            }
+        }
+    }
+    fn remove(&mut self, slot: &BodySlot) -> bool {
+        match self {
+            Self::Empty => false,
+            Self::Single(only) if only == slot => {
+                *self = Self::Empty;
+                true
+            }
+            Self::Single(_) => false,
+            Self::Multiple(set) => {
+                let removed = set.remove(slot);
+                if set.is_empty() {
+                    *self = Self::Empty;
+                } else if set.len() == 1 {
+                    let only = *set.iter().next().expect("single slot");
+                    *self = Self::Single(only);
+                }
+                removed
+            }
+        }
+    }
+    fn extend_from_set(&mut self, slots: &BTreeSet<BodySlot>) {
+        for &slot in slots {
+            self.insert(slot);
+        }
+    }
+}
+
 #[derive(Clone)]
 struct ProducerOutputs {
-    slots: BTreeSet<BodySlot>,
+    slots: OutputSlots,
     grouped: bool,
 }
 
 #[derive(Clone, Default)]
 pub(super) struct BodyLineageIndex {
-    owners: BTreeMap<FeatureId, ProducerOutputs>,
+    owners: std::sync::Arc<BTreeMap<FeatureId, ProducerOutputs>>,
 }
 impl BodyLineageIndex {
     #[cfg(test)]
     pub(super) fn insert_test_owners(&mut self, source: FeatureId, owners: &[FeatureId]) {
-        self.owners.insert(
+        std::sync::Arc::make_mut(&mut self.owners).insert(
             source,
             ProducerOutputs {
-                slots: owners.iter().copied().map(BodySlot::from).collect(),
+                slots: OutputSlots::from_set(owners.iter().copied().map(BodySlot::from).collect()),
                 grouped: false,
             },
         );
     }
     pub(super) fn register(&mut self, feature: FeatureId) -> Result<(), String> {
-        self.register_outputs(feature, BTreeSet::from([BodySlot::from(feature)]))
+        if self.owners.contains_key(&feature) {
+            return Err(format!(
+                "body feature {feature:?}: expected an unused producer"
+            ));
+        }
+        std::sync::Arc::make_mut(&mut self.owners).insert(
+            feature,
+            ProducerOutputs {
+                slots: OutputSlots::Single(BodySlot::from(feature)),
+                grouped: false,
+            },
+        );
+        Ok(())
     }
     pub(super) fn register_outputs(
         &mut self,
@@ -63,11 +148,12 @@ impl BodyLineageIndex {
                 "body feature {feature:?}, slots {slots:?}: expected an unused producer and its own output slots"
             ));
         }
-        self.owners.insert(
+        let grouped = slots.len() > 1;
+        std::sync::Arc::make_mut(&mut self.owners).insert(
             feature,
             ProducerOutputs {
-                grouped: slots.len() > 1,
-                slots,
+                grouped,
+                slots: OutputSlots::from_set(slots),
             },
         );
         Ok(())
@@ -78,21 +164,23 @@ impl BodyLineageIndex {
             .is_some_and(|outputs| outputs.grouped)
     }
     pub(super) fn carry_forward_delta(&mut self, before: &Self, after: &Self) {
-        for (producer, outputs) in &after.owners {
+        for (producer, outputs) in after.owners.iter() {
             let changed = before
                 .owners
                 .get(producer)
                 .is_none_or(|prev| prev.grouped != outputs.grouped || prev.slots != outputs.slots);
             if changed {
-                self.owners.insert(*producer, outputs.clone());
+                std::sync::Arc::make_mut(&mut self.owners).insert(*producer, outputs.clone());
             }
         }
     }
     pub(super) fn candidates(&self, source: FeatureId) -> impl Iterator<Item = BodySlot> + '_ {
-        self.owners
-            .get(&source)
-            .into_iter()
-            .flat_map(|owners| owners.slots.iter().copied())
+        let (single, multi) = match self.owners.get(&source).map(|o| &o.slots) {
+            Some(OutputSlots::Single(slot)) => (Some(*slot), None),
+            Some(OutputSlots::Multiple(set)) => (None, Some(set.iter().copied())),
+            _ => (None, None),
+        };
+        single.into_iter().chain(multi.into_iter().flatten())
     }
     pub(super) fn replace(&mut self, current: BodySlot, next: FeatureId) -> Result<(), String> {
         if self.owners.contains_key(&next)
@@ -106,7 +194,7 @@ impl BodyLineageIndex {
             ));
         }
         self.register(next)?;
-        for owners in self.owners.values_mut() {
+        for owners in std::sync::Arc::make_mut(&mut self.owners).values_mut() {
             if owners.slots.remove(&current) {
                 owners.slots.insert(BodySlot::from(next));
             }
@@ -133,16 +221,16 @@ impl BodyLineageIndex {
         }
         self.register_outputs(next, slots.clone())?;
         let grouped = slots.len() > 1;
-        for (owner, outputs) in &mut self.owners {
+        for (owner, outputs) in std::sync::Arc::make_mut(&mut self.owners) {
             if *owner != next && outputs.slots.remove(&current) {
-                outputs.slots.extend(slots.iter().copied());
+                outputs.slots.extend_from_set(&slots);
                 outputs.grouped |= grouped || outputs.slots.len() > 1;
             }
         }
         Ok(())
     }
     pub(super) fn retire(&mut self, current: BodySlot) {
-        self.owners.retain(|_, owners| {
+        std::sync::Arc::make_mut(&mut self.owners).retain(|_, owners| {
             owners.slots.remove(&current);
             !owners.slots.is_empty()
         });
@@ -154,8 +242,9 @@ impl BodyLineageIndex {
         new_slots: BTreeSet<BodySlot>,
     ) -> Result<(), String> {
         self.register_outputs(next, new_slots)?;
+        let owners = std::sync::Arc::make_mut(&mut self.owners);
         for &(current, replacement) in replacements {
-            for (owner, outputs) in &mut self.owners {
+            for (owner, outputs) in owners.iter_mut() {
                 if *owner != next && outputs.slots.remove(&current) {
                     outputs.slots.insert(replacement);
                 }

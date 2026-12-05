@@ -38,6 +38,18 @@ impl DocumentRibbon {
         );
     }
 
+    pub(crate) fn draw_aux_docks(
+        &mut self,
+        ui: &imgui::Ui,
+        request: &crate::GuiFrameRequest,
+        top_y: f32,
+        actions: &mut Vec<crate::GuiShellAction>,
+    ) {
+        self.team_web.draw(ui, actions);
+        self.surfacing_control_panel
+            .draw(ui, &request.commands, top_y, actions);
+    }
+
     pub(crate) fn apply_context_actions(&mut self, tab: RibbonTab) {
         if let Some((owner, panel)) = self.display.take_context_relocated() {
             self.panels.close_additional(owner, panel);
@@ -66,6 +78,7 @@ pub(crate) enum RibbonTab {
     Sketch3D,
     Inspect,
     Freeform,
+    AdvancedSurfaces,
     Repair,
     Analysis,
     Tools,
@@ -86,6 +99,7 @@ impl RibbonTab {
             Self::Sketch3D => "3D Sketch",
             Self::Inspect => "Inspect",
             Self::Freeform => "Freeform",
+            Self::AdvancedSurfaces => "Advanced Surfaces",
             Self::Repair => "Repair",
             Self::Analysis => "Analysis",
             Self::Tools => "Tools",
@@ -106,6 +120,7 @@ pub(crate) struct DocumentRibbon {
     pub display: crate::application::ribbon_display::RibbonDisplayState,
     pub customization: crate::application::ribbon_customization::RibbonCustomization,
     pub team_web: team_web::TeamWebWindow,
+    pub surfacing_control_panel: crate::surfacing_pick_filter::control_panel::SurfacingControlPanel,
     settling_frames: u8,
     pending_tab: Option<RibbonTab>,
     pub double_click_tab: Option<RibbonTab>,
@@ -197,7 +212,8 @@ impl DocumentRibbon {
         let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
         let sheet_metal = active_sheet_metal(state);
         let repair = state.repair_environment.is_some();
-        let tabs = document_tabs(
+        let surfacing = state.advanced_surfacing.workspace_enabled;
+        let mut tabs = document_tabs(
             &key,
             sketch,
             sketch3d,
@@ -206,6 +222,14 @@ impl DocumentRibbon {
             sheet_metal,
             repair,
         );
+        if surfacing && key == PART_RIBBON {
+            let insert_at = tabs
+                .iter()
+                .position(|tab| *tab == RibbonTab::Freeform)
+                .map(|idx| idx + 1)
+                .unwrap_or(tabs.len());
+            tabs.insert(insert_at, RibbonTab::AdvancedSurfaces);
+        }
         let identity = (
             key,
             sketch,

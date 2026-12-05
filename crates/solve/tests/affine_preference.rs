@@ -199,3 +199,52 @@ fn malformed_rows_and_hard_limits_are_refused() {
         Err(AffinePreferenceError::Input(_))
     ));
 }
+
+#[test]
+fn non_dyadic_rounded_error_and_residual_are_bounded_against_tolerance() {
+    let rows = vec![vec![3., 1.]];
+    let cert = solve(&rows, &[0.], &[0., 0.], &[(0, 1.), (1, 0.)]).unwrap();
+    assert_eq!(cert.coordinates()[0].rounded(), 0.1);
+    assert_eq!(cert.coordinates()[1].rounded(), -0.3);
+    assert!(cert.coordinate_error_upper() > 0.0);
+    assert!(cert.residual_upper() > 0.0);
+    assert!(cert.coordinate_error_upper() < 1e-15);
+    assert!(cert.residual_upper() < 1e-15);
+    assert_eq!(
+        cert.verify_rounded_tolerance(1e-10).unwrap(),
+        vec![0.1, -0.3]
+    );
+    assert!(matches!(
+        cert.verify_rounded_tolerance(0.0),
+        Err(AffinePreferenceError::Verification(_))
+    ));
+    assert!(matches!(
+        cert.verify_rounded_tolerance(-1.0),
+        Err(AffinePreferenceError::Input(_))
+    ));
+    assert!(matches!(
+        cert.verify_rounded_tolerance(f64::NAN),
+        Err(AffinePreferenceError::Input(_))
+    ));
+}
+
+#[test]
+fn exact_dyadic_optimum_has_zero_rounding_error_and_residual() {
+    let rows = vec![vec![1., 0.], vec![0., 1.]];
+    let cert = solve(&rows, &[2., -4.], &[0., 0.], &[(0, 5.), (1, 9.)]).unwrap();
+    assert_eq!(cert.coordinate_error_upper(), 0.0);
+    assert_eq!(cert.residual_upper(), 0.0);
+    assert_eq!(cert.verify_rounded_tolerance(0.0).unwrap(), vec![2., -4.]);
+}
+
+#[test]
+fn large_scale_non_dyadic_residual_exceeding_tolerance_is_declined() {
+    // 3x = 1e20 -> exact x = 1e20 / 3; 1 ULP near 3.33e19 is ~4096, so |3*rounded - 1e20| >> 1e-10.
+    let cert = solve(&[vec![3.]], &[1e20], &[0.], &[(0, 0.)]).unwrap();
+    assert!(cert.coordinate_error_upper() > 1.0);
+    assert!(cert.residual_upper() > 1.0);
+    assert!(matches!(
+        cert.verify_rounded_tolerance(1e-10),
+        Err(AffinePreferenceError::Verification(_))
+    ));
+}

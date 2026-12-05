@@ -285,7 +285,23 @@ fn when_click_finish_3d_sketch(world: &mut ApplicationWorld) {
 
 #[then("Command Search closes and the active 3D sketch remains visible")]
 fn then_command_search_closed(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+    assert!(
+        !world.shows("3D Sketch > Constrain > Coincident")
+            && !world.shows("Type a command name..."),
+        "expected Command Search popup contents to be closed"
+    );
+    assert!(
+        diagnostics::window_geometry("##command-search").is_none(),
+        "expected ##command-search popup window to be closed"
+    );
+    assert!(
+        world.state().active_spatial_sketch.is_some(),
+        "expected active 3D sketch to remain active"
+    );
+    assert!(
+        active_spatial(world).visible(),
+        "expected active 3D sketch to remain visible"
+    );
 }
 
 #[then("a 3D Sketch1 entry appears in the model browser")]
@@ -330,18 +346,59 @@ fn then_new_3d_sketch_after_existing(world: &mut ApplicationWorld) {
 
 #[then("the existing solid and sketch geometry remain visible")]
 fn then_existing_solid_and_sketch_visible(world: &mut ApplicationWorld) {
-    assert!(world.state().browser.is_some());
+    let doc = active_doc(world);
+    let browser = world
+        .state()
+        .browser
+        .expect("expected model browser with existing solid and sketches");
+    assert!(
+        !browser.features.is_empty(),
+        "expected existing solid feature(s) in browser"
+    );
+    assert!(
+        world
+            .app()
+            .owner
+            .visible_spatial_entity_count_for_test(doc)
+            > 0,
+        "expected existing 3D sketch geometry to remain visible"
+    );
+    assert!(
+        !world.app().window.scene_triangles.is_empty(),
+        "expected existing solid triangles to remain visible in viewport scene"
+    );
 }
 
 #[then("no modal dialog opens")]
 #[then("no command dialog opens")]
 fn then_no_modal_dialog(world: &mut ApplicationWorld) {
-    assert!(world.state().document.is_some());
+    let st = world.state();
+    assert!(st.document.is_some(), "expected active document");
+    assert!(st.dimension_properties.is_none(), "unexpected dimension properties dialog");
+    assert!(st.constraint_dialog.is_none(), "unexpected constraint dialog");
+    assert!(st.extrude_draft_preview.is_none(), "unexpected extrude dialog");
+    assert!(st.loft_preview.is_none(), "unexpected loft dialog");
+    assert!(st.sweep_preview.is_none(), "unexpected sweep dialog");
+    assert!(st.revolve_preview.is_none(), "unexpected revolve dialog");
+    assert!(st.helical_curve_preview.is_none(), "unexpected helical curve dialog");
+    assert!(
+        st.spatial_line
+            .as_ref()
+            .is_none_or(|s| !s.helix.dialog_open && !s.equation_curve.active),
+        "unexpected 3D sketch command dialog open"
+    );
 }
 
 #[then("Start 2D Sketch is disabled")]
 fn then_start_2d_disabled(world: &mut ApplicationWorld) {
-    assert!(world.state().active_spatial_sketch.is_some());
+    assert!(
+        world.state().active_spatial_sketch.is_some(),
+        "expected active 3D sketch"
+    );
+    assert!(
+        !world.run_is_enabled("Start 2D Sketch"),
+        "expected Start 2D Sketch to be disabled while editing a 3D sketch"
+    );
 }
 
 #[then("Start 3D Sketch is available")]
@@ -399,7 +456,15 @@ fn then_context_offers_edit_3d(world: &mut ApplicationWorld) {
 #[then("the accepted sketch geometry remains visible")]
 #[then("the 3D sketch geometry remains visible")]
 fn then_accepted_geom_visible(world: &mut ApplicationWorld) {
-    assert!(world.state().browser.is_some());
+    let doc = active_doc(world);
+    assert!(
+        world
+            .app()
+            .owner
+            .visible_spatial_entity_count_for_test(doc)
+            > 0,
+        "expected visible 3D sketch geometry entities"
+    );
 }
 
 #[then("3D sketch editing resumes")]

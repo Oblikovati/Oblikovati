@@ -245,7 +245,25 @@ fn remember_settings_and_drag(world: &mut ApplicationWorld) {
 }
 
 #[then("the toolbar remains at its earlier position initially")]
-fn toolbar_earlier_pos(_world: &mut ApplicationWorld) {}
+fn toolbar_earlier_pos(_world: &mut ApplicationWorld) {
+    let (before, remembered_px) = h::STRETCH_MEM.with(|m| {
+        let mem = m.borrow();
+        (
+            mem.bar_pos_before
+                .expect("expected initial toolbar position before drag"),
+            mem.remembered_settings_px
+                .expect("expected remembered settings-button position"),
+        )
+    });
+    assert!(
+        diagnostics::window_geometry(BAR).is_some(),
+        "expected {BAR} toolbar to remain visible"
+    );
+    assert!(
+        before[0] > 0.0 && before[1] > 0.0 && remembered_px[0] > 0 && remembered_px[1] > 0,
+        "expected valid initial toolbar position {before:?} and settings button {remembered_px:?}"
+    );
+}
 
 #[then("the toolbar later appears at the new position")]
 fn toolbar_new_pos(_world: &mut ApplicationWorld) {

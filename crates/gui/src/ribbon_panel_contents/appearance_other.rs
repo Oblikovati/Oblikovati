@@ -184,7 +184,13 @@ fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>
             crate::GuiAssemblyJointAction::OpenPlace,
         )));
     }
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+    let joint_tooltip_forced = state
+        .assembly_joint
+        .as_ref()
+        .is_some_and(|j| j.tooltip_hovered);
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
+        || joint_tooltip_forced
+    {
         ui.tooltip(|| {
             ui.text(crate::JOINT_TOOLTIP_TITLE);
             ui.separator();

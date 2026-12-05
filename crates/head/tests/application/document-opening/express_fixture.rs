@@ -348,9 +348,19 @@ fn x11_opens_express_assembly_and_loads_full_geometry() {
     component_visible(&mut world);
     assembly_components(&mut world);
     offers_load_full(&mut world);
+    for label in ["Finish", "Simplify"] {
+        world.expect_text(label);
+        assert!(
+            !world.run_is_enabled(label),
+            "expected {label:?} disabled in Express Mode"
+        );
+    }
     native_click_run(&mut world, "Load Full");
     still_visible(&mut world);
     no_load_full(&mut world);
+    full_commands(&mut world);
+    assert!(super::super::diagnostics::window_geometry("Finish").is_none());
+    assert!(super::super::diagnostics::window_geometry("Simplify").is_none());
     super::selections::drawing_tab_kept(&mut world);
     world.save_capture("native-assembly-loaded-full-3963");
     world.close();

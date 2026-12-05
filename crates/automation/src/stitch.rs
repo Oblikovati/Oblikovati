@@ -88,3 +88,176 @@ pub fn replace_stitch(
         .edit_stitch(id, definition)
         .map_err(|cause| Error(cause.to_string()))
 }
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum WireTolerance {
+    Number(f64),
+    Expr(String),
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireStitchArgs {
+    #[serde(default)]
+    surface_refs: Vec<String>,
+    #[serde(default)]
+    tolerance: Option<WireTolerance>,
+    #[serde(default)]
+    maximum_tolerance_mm: Option<f64>,
+    #[serde(default = "default_true")]
+    maintain_as_surface: bool,
+    #[serde(default)]
+    show_edge_conditions: bool,
+    #[serde(default)]
+    show_near_tangent: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Wire handler for `features.add` with `kind = "stitch"` (#4253, #4261).
+pub(crate) fn apply<
+    O: oblikovati_session::TransactionObserver,
+    W: oblikovati_session::workspace::WorkspaceObserver,
+    F: oblikovati_persistence::file_access::DocumentFiles,
+>(
+    files: &mut oblikovati_session::files::FileWorkspace<O, W, F>,
+    replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    request: oblikovati_api::wire::AddFeatureArgs,
+) -> Result<Vec<u8>, Error> {
+    let input = serde_json::from_value::<WireStitchArgs>(request.args.0.unwrap_or_default())
+        .map_err(|cause| Error(format!("stitch arguments: {cause}")))?;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(
+            files,
+            replay,
+            oblikovati_api::wire::featureargs::KIND_STITCH,
+        )?;
+    owner.ensure_part(files, document).map_err(Error)?;
+    let (surfaces, maximum_tolerance_mm) = {
+        let workspace = files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|cause| Error(cause.to_string()))?;
+        let snapshot = session.snapshot();
+        let evaluation = owner.current_part(files, document).map_err(Error)?;
+        let surfaces = resolve_wire_surfaces(
+            snapshot,
+            evaluation,
+            session.history(),
+            guid,
+            &input.surface_refs,
+        )?;
+        let tol_mm = resolve_tolerance_mm(snapshot, &input)?;
+        (surfaces, tol_mm)
+    };
+    let inputs = StitchInputs {
+        surfaces,
+        maintain_as_surface: input.maintain_as_surface,
+        maximum_tolerance_mm,
+        show_edge_conditions: input.show_edge_conditions,
+        show_near_tangent: input.show_near_tangent,
+    };
+    let prepared = {
+        let snapshot = files
+            .workspace()
+            .session(document)
+            .map_err(|cause| Error(cause.to_string()))?
+            .snapshot();
+        prepare_stitch_definition(snapshot, &inputs)?
+    };
+    crate::part_feature_transaction::commit_blend_feature(
+        files,
+        owner,
+        document,
+        guid,
+        policy,
+        "Stitch",
+        |snapshot, ids| prepared.create(snapshot, ids),
+    )
+}
+
+fn resolve_tolerance_mm(snapshot: &DocumentSnapshot, input: &WireStitchArgs) -> Result<f64, Error> {
+    if let Some(mm) = input.maximum_tolerance_mm {
+        return Ok(mm);
+    }
+    match &input.tolerance {
+        Some(WireTolerance::Number(mm)) => {
+            if !mm.is_finite() || *mm <= 0.0 {
+                return Err(Error(format!(
+                    "stitch tolerance {mm}: expected a finite positive number in mm"
+                )));
+            }
+            return Ok(*mm);
+        }
+        Some(WireTolerance::Expr(raw)) => {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                let cm = snapshot
+                    .parameters
+                    .evaluate_scalar_expression(
+                        trimmed,
+                        oblikovati_model::quantity::Dimension::Length,
+                    )
+                    .map(|q| q.value)
+                    .map_err(|cause| Error(format!("stitch tolerance {trimmed:?}: {cause}")))?;
+                return Ok(cm * 10.0);
+            }
+        }
+        None => {}
+    }
+    Ok(0.01)
+}
+
+fn resolve_wire_surfaces(
+    snapshot: &DocumentSnapshot,
+    evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    history: &oblikovati_model::history::DocumentEditHistory,
+    guid: oblikovati_model::identity::DocumentGuid,
+    refs: &[String],
+) -> Result<Vec<Vec<u8>>, Error> {
+    if refs.is_empty() {
+        let mut keys = Vec::new();
+        for (_, body) in evaluation.ordered_body_outputs() {
+            if body.is_surface() {
+                keys.push(
+                    body.body_reference_key(history, guid)
+                        .map_err(Error)?
+                        .to_vec(),
+                );
+            }
+        }
+        return Ok(keys);
+    }
+    let name_to_id: std::collections::HashMap<&str, u64> = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .map(|f| (f.name(), f.id().0))
+        .collect();
+    let id_to_body: std::collections::HashMap<u64, &oblikovati_martensite::NamedSolid> = evaluation
+        .ordered_body_outputs()
+        .map(|(fid, body)| (fid.0, body))
+        .collect();
+    let mut keys = Vec::with_capacity(refs.len());
+    for raw in refs {
+        let trimmed = raw.trim();
+        if let Some(&fid) = name_to_id.get(trimmed)
+            && let Some(body) = id_to_body.get(&fid)
+        {
+            keys.push(
+                body.body_reference_key(history, guid)
+                    .map_err(Error)?
+                    .to_vec(),
+            );
+        } else {
+            keys.push(crate::reference_bytes::hex_bytes(trimmed)?);
+        }
+    }
+    Ok(keys)
+}

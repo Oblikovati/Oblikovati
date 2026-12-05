@@ -87,6 +87,12 @@ mod validity_errors;
 
 mod planar_spline;
 pub use planar_spline::{PlanarSplineDefinition, PlanarSplineSample, evaluate_planar_spline};
+pub mod wrapped_cylinder;
+pub use wrapped_cylinder::{
+    WrappedCylinderSupportInfo, capture_cylinder_attachment, develop_cylinder_uv,
+    evaluate_wrapped_cylinder_extrusion, inspect_named_cylinder_face,
+    inspect_named_cylinder_face_with_policy, preview_wrapped_cylinder_extrusion,
+};
 
 mod evaluation_failure;
 pub use evaluation_failure::{
@@ -174,7 +180,7 @@ pub mod sketch_region;
 
 mod body_queries;
 mod transient_brep;
-pub use transient_brep::TransientBrepRegistry;
+pub use transient_brep::{SurfacingBodyMetrics, TransientBrepRegistry};
 
 mod sketch_projection;
 pub use sketch_projection::{SKETCH_PROJECTION_MIN_NORMAL_COSINE, sketch_projection};

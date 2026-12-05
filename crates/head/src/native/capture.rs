@@ -22,13 +22,17 @@ impl NativeHeadWindow {
         #[cfg(target_os = "linux")]
         if self.capture_requests.is_empty() {
             let last = self.view.completed_generations();
-            let completed = match self.gui.as_mut().filter(|gui| gui.needs_frame_pixels(last)) {
+            let completed = match self
+                .gui
+                .as_mut()
+                .filter(|gui| gui.needs_immediate_preview_capture(last))
+            {
                 Some(gui) => self
                     .view
                     .present_with_preview(|extent, generations, pixels| {
                         gui.note_window_preview_pixels(extent, generations, pixels);
                     }),
-                None => self.view.present_without_capture(),
+                None => self.present_without_preview_capture(),
             }?;
             return self.finish_native_presentation(completed);
         }
@@ -46,10 +50,20 @@ impl NativeHeadWindow {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    fn present_without_preview_capture(&mut self) -> Result<bool, String> {
+        let completed = self.view.present_without_capture()?;
+        if completed && let Some(gui) = &mut self.gui {
+            gui.note_presented_without_preview(self.view.completed_generations());
+        }
+        Ok(completed)
+    }
+
     fn finish_native_presentation(&mut self, completed: bool) -> Result<HeadPresentation, String> {
         self.refresh_title()?;
         if completed {
             self.note_orientation_presented();
+            self.note_spatial_source_presented();
             return Ok(HeadPresentation::Completed);
         }
         if let Some(gui) = &mut self.gui {

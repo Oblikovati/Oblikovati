@@ -91,6 +91,22 @@ pub(crate) fn reference_label_suffix(
     }
 }
 
+impl GuiBrowserFeature {
+    /// Return the formatted tooltip text for this feature row, if any telemetry is present.
+    pub fn tooltip_text(&self) -> Option<&str> {
+        self.perf_summary
+            .as_deref()
+            .filter(|summary| !summary.is_empty() && !summary.contains('\0'))
+    }
+}
+
+/// Draw a hover tooltip for a browser feature row when runtime perf telemetry is available.
+pub(crate) fn feature_perf_tooltip(ui: &Ui, feature: &GuiBrowserFeature, hovered: bool) {
+    if hovered && let Some(tooltip) = feature.tooltip_text() {
+        ui.tooltip_text(tooltip);
+    }
+}
+
 /// Draw the reference-model context menu (`Edit Import`, `Suppress/Unsuppress Link`, `Break Link`).
 pub(crate) fn reference_menu(
     ui: &Ui,

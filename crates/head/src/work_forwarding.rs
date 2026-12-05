@@ -32,6 +32,12 @@ macro_rules! forward_owner_view_work {
         fn reset_selection_filter_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.reset_selection_filter_from_gui()
         }
+        fn advanced_surfacing_action_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAdvancedSurfacingAction,
+        ) -> Result<bool, String> {
+            self.$owner.advanced_surfacing_action_from_gui(action)
+        }
         fn jump_history_from_gui(&mut self, document: u64, position: i64) -> Result<bool, String> {
             self.$owner.jump_history_from_gui(document, position)
         }
@@ -447,8 +453,17 @@ macro_rules! forward_owner_view_work {
             self.$owner.select_block_geometry_from_gui(active)
         }
         $crate::work_datum::forward_datum_work_methods!($owner);
+        fn cancel_spatial_pointer(
+            &mut self,
+            window: &mut dyn $crate::HeadWindow,
+        ) -> Result<bool, String> {
+            self.$owner.cancel_spatial_pointer(window)
+        }
         fn take_scene(&mut self) -> Result<Option<$crate::HeadSceneUpdate>, String> {
             self.$owner.take_scene()
+        }
+        fn diagnostic_shader(&self) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
+            self.$owner.diagnostic_shader()
         }
     };
 }

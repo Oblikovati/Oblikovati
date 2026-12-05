@@ -13,6 +13,10 @@ fn register_application_windows(engine: &mut GuiFrameEngine) -> Result<(), Strin
     engine.parameter_editor.register_dockables(registry)?;
     engine.ribbon.customization.register_dockable(registry)?;
     engine.ribbon.team_web.register_dockable(registry)?;
+    engine
+        .ribbon
+        .surfacing_control_panel
+        .register_dockable(registry)?;
     engine.create_block.register_dockable(registry)?;
     engine.sketch_text.register_dockable(registry)?;
     engine.curvature_settings.register_dockable(registry)?;
@@ -106,6 +110,9 @@ impl GuiFrameEngine {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.ribbon.customization.sync_before_docking(state);
+        self.ribbon
+            .surfacing_control_panel
+            .sync_before_docking(state);
         self.create_block.sync_before_docking(state, actions);
         self.sketch_text.synchronize(state);
         self.workspace.sync_before_docking(state, self.home.active);

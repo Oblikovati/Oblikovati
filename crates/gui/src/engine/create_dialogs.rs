@@ -233,6 +233,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.assembly_joint.status_prompt(state))
             .or_else(|| self.assembly_mirror.status_prompt())
             .or_else(|| self.assembly_pattern.status_prompt())
+            .or_else(|| crate::surfacing_pick_filter::tool_dialog::status_prompt(state))
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| state.sketch_coordinate_system.status_prompt())
             .or_else(|| state.section_view.status_prompt())

@@ -25,6 +25,8 @@ pub(in crate::owner) mod coincident;
 pub(in crate::owner) mod colinear;
 #[path = "owner_spatial_sketch_dimension.rs"]
 pub(in crate::owner) mod dimension;
+#[path = "owner_spatial_sketch_drag.rs"]
+pub(in crate::owner) mod drag;
 #[path = "owner_spatial_sketch_equal.rs"]
 pub(in crate::owner) mod equal;
 #[path = "owner_spatial_sketch_extend.rs"]
@@ -89,6 +91,7 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) planar_inspection_cache: model_browser::PlanarInspectionSlot,
     pub(in crate::owner) line: line::SpatialLineToolState,
     pub(in crate::owner) part_overlap: part_overlap::PartOverlapChooserState,
+    pub(in crate::owner) drag: Option<drag::SpatialPointDrag>,
 }
 
 impl_desktop_owner! {

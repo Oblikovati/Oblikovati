@@ -251,3 +251,49 @@ fn sketch_tab_restoration_does_not_cross_documents() {
     state.authoring = GuiAuthoringContext::Part;
     assert_eq!(ribbon.prepare(&state).select, Some(RibbonTab::Model));
 }
+
+#[test]
+fn advanced_surfaces_tab_is_gated_to_part_documents_with_key_tip_u() {
+    let mut ribbon = DocumentRibbon::default();
+    let mut state = part_state();
+    // G1: Part documents expose Advanced Surfaces by default.
+    let tabs = ribbon.prepare(&state).tabs;
+    assert!(tabs.contains(&RibbonTab::AdvancedSurfaces));
+    assert_eq!(RibbonTab::AdvancedSurfaces.label(), "Advanced Surfaces");
+    assert_eq!(
+        crate::ribbon_key_tips::tab_tip(RibbonTab::AdvancedSurfaces),
+        'U'
+    );
+
+    // Explicitly disabling workspace_enabled hides the tab on Part documents.
+    state.advanced_surfacing.workspace_enabled = false;
+    assert!(
+        !ribbon
+            .prepare(&state)
+            .tabs
+            .contains(&RibbonTab::AdvancedSurfaces)
+    );
+
+    // Re-enabling shows it again on Part, while Assemblies and Drawings never expose it.
+    state.advanced_surfacing.workspace_enabled = true;
+    assert!(
+        ribbon
+            .prepare(&state)
+            .tabs
+            .contains(&RibbonTab::AdvancedSurfaces)
+    );
+    state.document_type = Some(DOCUMENT_ASSEMBLY);
+    assert!(
+        !ribbon
+            .prepare(&state)
+            .tabs
+            .contains(&RibbonTab::AdvancedSurfaces)
+    );
+    state.document_type = Some(DOCUMENT_DRAWING);
+    assert!(
+        !ribbon
+            .prepare(&state)
+            .tabs
+            .contains(&RibbonTab::AdvancedSurfaces)
+    );
+}

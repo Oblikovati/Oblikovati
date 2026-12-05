@@ -102,6 +102,7 @@ pub(crate) enum RibbonPanel {
     Sketch3DInsert,
     Sketch3DFormat,
     Sketch3DExit,
+    AdvancedSurfacing(crate::ribbon_advanced_surfacing::SurfacingRibbonPanel),
 }
 impl RibbonPanel {
     pub(crate) fn label(self) -> &'static str {
@@ -198,6 +199,7 @@ impl RibbonPanel {
             Self::Sketch3DInsert => "Insert",
             Self::Sketch3DFormat => "Format",
             Self::Sketch3DExit => "Exit",
+            Self::AdvancedSurfacing(panel) => panel.label(),
         }
     }
     pub(crate) fn command(self) -> Option<(&'static str, GuiShellAction)> {
@@ -385,6 +387,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             FreeformTools,
             FreeformExit,
         ],
+        RibbonTab::AdvancedSurfaces => crate::ribbon_advanced_surfacing::all_panels(),
         RibbonTab::Analysis => vec![
             AnalysisManage,
             AnalysisGeometry,

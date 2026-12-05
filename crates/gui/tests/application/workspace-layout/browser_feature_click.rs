@@ -35,6 +35,7 @@ impl FeatureRowFixture {
                 suppressed: false,
                 extended: None,
                 kind: "Extrusion",
+                perf_summary: None,
             },
             button: [0.; 2],
             popup_open: false,

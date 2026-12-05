@@ -36,6 +36,17 @@ pub(crate) struct PartOverlapChooserState {
 }
 
 impl PartOverlapChooserState {
+    pub(in crate::owner) fn is_active(&self) -> bool {
+        self.cue.is_some()
+            || self.dropdown_open
+            || !self.candidates.is_empty()
+            || self.selected_curve.is_some()
+            || self.selected_point.is_some()
+            || self.hovered_face.is_some()
+            || self.selected_edge_flag
+            || self.selected_vertex.is_some()
+    }
+
     pub(in crate::owner) fn clear(&mut self) {
         self.cue = None;
         self.dropdown_open = false;

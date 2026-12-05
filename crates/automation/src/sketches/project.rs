@@ -71,8 +71,185 @@ pub(super) fn project_cut_edges<O: TransactionObserver, W: WorkspaceObserver, F:
 ) -> Result<Vec<u8>, Error> {
     let _ = active_sketch(files, request.sketch_index)?;
     Err(Error(
-        "sketch.projectCutEdges: the sketch plane cuts no solid body".into(),
+        "sketch.projectCutEdges: the sketch plane cuts no solid or surface body".into(),
     ))
+}
+
+/// Project exact plane-body section curves (solid and surface bodies) into the sketch (#4253, #4261).
+pub(crate) fn project_cut_edges_with_owner<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    owner: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    request: ProjectCutEdgesArgs,
+) -> Result<Vec<u8>, Error> {
+    let (document, sketch) = active_sketch(files, request.sketch_index)?;
+    let Some(owner) = owner else {
+        return Err(Error(
+            "sketch.projectCutEdges: the sketch plane cuts no solid or surface body".into(),
+        ));
+    };
+    owner.ensure_part(files, document).map_err(Error)?;
+    let curves = collect_cut_edges_for_sketch(files, owner, document, sketch)?;
+    if curves.is_empty() {
+        return Err(Error(
+            "sketch.projectCutEdges: the sketch plane cuts no solid or surface body".into(),
+        ));
+    }
+    files
+        .commands(document)
+        .map_err(api_error)?
+        .run_projected(
+            "Project Cut Edges",
+            |snapshot, ids| {
+                snapshot
+                    .project_cut_edges_into_sketch(sketch, &curves, ids)
+                    .map_err(api_error)
+            },
+            |_, created| {
+                encode(&ProjectGeometryResult {
+                    created: Some(created.into_iter().map(|id| id.0).collect()),
+                    healthy: true,
+                })
+            },
+        )
+        .map_err(api_error)
+}
+
+/// Synchronize all associative `CutEdge` projections in `document` against current evaluated bodies.
+pub(crate) fn sync_document_cut_edges<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
+    document: u64,
+) -> Result<bool, Error> {
+    let has_cut_edges = files
+        .workspace()
+        .session(document)
+        .map_err(api_error)?
+        .snapshot()
+        .has_cut_edge_projections();
+    if !has_cut_edges {
+        return Ok(false);
+    }
+    owner.ensure_part(files, document).map_err(Error)?;
+    let (datums, curves_by_sketch) = {
+        let workspace = files.workspace();
+        let session = workspace.session(document).map_err(api_error)?;
+        let guid = workspace
+            .identity(document)
+            .map_err(api_error)?
+            .internal_name;
+        let evaluation = owner.current_part(files, document).map_err(Error)?;
+        let datums = evaluation.datum_evaluation();
+        let snapshot = session.snapshot();
+        let mut by_sketch = std::collections::BTreeMap::new();
+        for sk in snapshot.sketches.sketches() {
+            let has_cut = sk.geometry_projections().iter().any(|p| {
+                matches!(
+                    p.source,
+                    oblikovati_model::document_sketch::SketchProjectionSource::CutEdge { .. }
+                )
+            });
+            if !has_cut {
+                continue;
+            }
+            let Ok(plane) = snapshot
+                .resolve_sketch_plane_with_datums(sk.id(), &datums)
+                .or_else(|_| snapshot.resolve_sketch_plane(sk.id()))
+            else {
+                continue;
+            };
+            let mut out = Vec::new();
+            for (feature, body) in evaluation.ordered_body_outputs() {
+                let Ok(raw) = body.body_reference_key(session.history(), guid) else {
+                    continue;
+                };
+                if !session.body_visible(&encode_hex(raw)) {
+                    continue;
+                }
+                for curve in body
+                    .section_curves_on_plane(session.history(), guid, plane)
+                    .map_err(Error)?
+                {
+                    out.push((feature, curve));
+                }
+            }
+            by_sketch.insert(sk.id().0, out);
+        }
+        (datums, by_sketch)
+    };
+    let changed = files
+        .commands(document)
+        .map_err(api_error)?
+        .run("Sync Cut Edges", |snapshot, ids| {
+            snapshot
+                .sync_cut_edge_projections_with_ids(Some(&datums), ids, |_, sketch_id, _| {
+                    Ok(curves_by_sketch
+                        .get(&sketch_id.0)
+                        .cloned()
+                        .unwrap_or_default())
+                })
+                .map_err(api_error)
+        })
+        .map_err(api_error)?;
+    if changed {
+        owner.ensure_part(files, document).map_err(Error)?;
+    }
+    Ok(changed)
+}
+
+fn collect_cut_edges_for_sketch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    owner: &dyn crate::PartUpdateAccess<O, W, F>,
+    document: u64,
+    sketch: DocumentSketchId,
+) -> Result<
+    Vec<(
+        oblikovati_model::feature::FeatureId,
+        oblikovati_model::document_sketch::CutEdgeCurve2D,
+    )>,
+    Error,
+> {
+    let workspace = files.workspace();
+    let session = workspace.session(document).map_err(api_error)?;
+    let guid = workspace
+        .identity(document)
+        .map_err(api_error)?
+        .internal_name;
+    let evaluation = owner.current_part(files, document).map_err(Error)?;
+    let datums = evaluation.datum_evaluation();
+    let plane = session
+        .snapshot()
+        .resolve_sketch_plane_with_datums(sketch, &datums)
+        .or_else(|_| session.snapshot().resolve_sketch_plane(sketch))
+        .map_err(api_error)?;
+    let mut curves = Vec::new();
+    for (feature, body) in evaluation.ordered_body_outputs() {
+        let raw_key = body
+            .body_reference_key(session.history(), guid)
+            .map_err(Error)?;
+        let body_key = encode_hex(raw_key);
+        if !session.body_visible(&body_key) {
+            continue;
+        }
+        for curve in body
+            .section_curves_on_plane(session.history(), guid, plane)
+            .map_err(Error)?
+        {
+            curves.push((feature, curve));
+        }
+    }
+    Ok(curves)
+}
+
+pub(super) fn encode_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub(super) fn project_silhouette<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -100,7 +277,7 @@ enum ProjectedTarget {
     Segment([f64; 2], [f64; 2]),
 }
 
-fn project_3d_point(plane: SketchPlane, pt: [f64; 3]) -> [f64; 2] {
+pub(super) fn project_3d_point(plane: SketchPlane, pt: [f64; 3]) -> [f64; 2] {
     let r = plane.recipe();
     let d = [
         pt[0] - r.origin[0],

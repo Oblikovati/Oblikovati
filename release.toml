@@ -10,13 +10,13 @@ c-abi = "pending"
 
 [api]
 repository = "Oblikovati/Oblikovati.API"
-version = "0.167.0"
-revision = "609c679a880b991b165c2fbc6e2cc020d511cdd4"
+version = "0.168.0"
+revision = "a24b70d5c5381c90ca95e7b41d3a04b3cc9271ca"
 
 [kernel]
 repository = "Oblikovati/Martensite"
-version = "0.18.1"
-revision = "1c5f3191c9fd0d1b8a366a6b0613966413e9dba2"
+version = "0.18.2"
+revision = "41069b3048d21bd7b475658d15d41b259b849725"
 
 [linuxdeploy]
 url = ""

@@ -6,11 +6,13 @@ use serde_json::{Map, Value, json};
 mod geom;
 mod keys;
 mod registry;
+mod surfacing_keys;
 
 pub(super) struct FieldSpec {
     pub(super) name: &'static str,
     pub(super) ty: &'static str,
     pub(super) allowed: &'static [&'static str],
+    pub(super) description: &'static str,
 }
 
 pub(super) struct KindSchema {
@@ -25,6 +27,20 @@ pub(super) const fn field(name: &'static str, ty: &'static str) -> FieldSpec {
         name,
         ty,
         allowed: &[],
+        description: "",
+    }
+}
+
+pub(super) const fn described_field(
+    name: &'static str,
+    ty: &'static str,
+    description: &'static str,
+) -> FieldSpec {
+    FieldSpec {
+        name,
+        ty,
+        allowed: &[],
+        description,
     }
 }
 
@@ -33,7 +49,26 @@ pub(super) const fn enum_field(
     ty: &'static str,
     allowed: &'static [&'static str],
 ) -> FieldSpec {
-    FieldSpec { name, ty, allowed }
+    FieldSpec {
+        name,
+        ty,
+        allowed,
+        description: "",
+    }
+}
+
+pub(super) const fn described_enum_field(
+    name: &'static str,
+    ty: &'static str,
+    allowed: &'static [&'static str],
+    description: &'static str,
+) -> FieldSpec {
+    FieldSpec {
+        name,
+        ty,
+        allowed,
+        description,
+    }
 }
 
 /// Return the canonical list of supported feature kinds with JSON argument schemas.
@@ -85,10 +120,6 @@ fn schema_object(entry: &KindSchema) -> Value {
     for &key in entry.accepted {
         let spec = entry.fields.iter().find(|field| field.name == key);
         let prop = match spec {
-            Some(field) if !field.allowed.is_empty() => json!({
-                "type": field.ty,
-                "enum": field.allowed,
-            }),
             Some(field)
                 if matches!(
                     key,
@@ -97,7 +128,19 @@ fn schema_object(entry: &KindSchema) -> Value {
             {
                 geom::face_selector_schema()
             }
-            Some(field) => json!({ "type": field.ty }),
+            Some(field) => {
+                let mut obj = Map::new();
+                if !field.ty.is_empty() {
+                    obj.insert("type".into(), json!(field.ty));
+                }
+                if !field.allowed.is_empty() {
+                    obj.insert("enum".into(), json!(field.allowed));
+                }
+                if !field.description.is_empty() {
+                    obj.insert("description".into(), json!(field.description));
+                }
+                Value::Object(obj)
+            }
             None => json!({}),
         };
         properties.insert(key.into(), prop);

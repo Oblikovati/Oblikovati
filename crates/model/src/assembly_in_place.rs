@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pure domain rules for Assembly Create In-Place Component, virtual occurrences, and BOM overrides.
+//! Pure domain rules for Assembly Create In-Place Component, virtual occurrences, BOM overrides,
+//! and nested in-place edit Return stacks.
+#[path = "assembly_in_place_return.rs"]
+mod return_stack;
 use crate::assembly::{
     AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
+};
+pub use return_stack::{
+    InPlaceEditHistory, InPlaceEditLevel, InPlaceReturnAvailability, InPlaceReturnTarget,
+    InPlaceTransitionEntry,
 };
 
 /// Canonical error message shown when the component name field is empty.

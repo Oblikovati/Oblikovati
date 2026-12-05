@@ -39,11 +39,13 @@ mod error;
 pub use delete::DeleteBodyDefinition;
 mod evaluate;
 mod evaluator;
+mod perf;
 pub use evaluate::{
     PartBlendKind, PartFeatureEvaluation, PartFeatureFailure, RecomputedPart,
     unavailable_planar_face,
 };
 pub use evaluator::PartFeatureEvaluator;
+pub use perf::{FeaturePerfRecord, definition_input_cv_count, surfacing_input_cv_count};
 mod extrusion_pattern;
 mod prefix_replay;
 mod prefix_replay_backend;
@@ -57,6 +59,7 @@ mod transfer;
 pub use prefix_replay::BorrowedPartReplay;
 pub use transfer::{CapturedPartTransfer, CompletedPartTransfer};
 mod checkpoint_suffix;
+mod mirror_surfacing;
 mod non_parametric_base_evaluation;
 mod replay_boundary;
 mod replay_observer;
@@ -68,6 +71,7 @@ mod sketch_body_evaluation;
 mod sketch_driven_pattern_evaluation;
 mod sketch_recompute;
 mod surface_trim_evaluation;
+mod surfacing_evaluation;
 mod thicken_offset_evaluation;
 mod work_plane_evaluation;
 pub use super::work_plane::{
@@ -105,6 +109,7 @@ pub enum PartFeatureDefinition {
     BendPart(Box<super::bend_part::BendPartDefinition>),
     Freeform(Box<super::freeform::FreeformDefinition>),
     NonParametricBase(Box<super::non_parametric_base::NonParametricBaseDefinition>),
+    Surfacing(Box<super::surfacing_feature::SurfacingFeatureDefinition>),
     RepairBodies(Box<super::repair_bodies::RepairBodiesDefinition>),
     Simplify(Box<super::simplify::SimplifyDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
@@ -185,6 +190,7 @@ impl PartFeatureDefinition {
             Self::BendPart(_) => "bend-part",
             Self::Freeform(_) => "freeform",
             Self::NonParametricBase(_) => "non-parametric-base",
+            Self::Surfacing(_) => "surfacing",
             Self::RepairBodies(_) => "repair-bodies",
             Self::Simplify(_) => "simplify",
             Self::MoveBody(_) => "move-body",
@@ -242,6 +248,7 @@ impl PartFeatureDefinition {
                 | Self::BendPart(_)
                 | Self::Freeform(_)
                 | Self::NonParametricBase(_)
+                | Self::Surfacing(_)
                 | Self::RepairBodies(_)
                 | Self::Simplify(_)
                 | Self::Shell(_)

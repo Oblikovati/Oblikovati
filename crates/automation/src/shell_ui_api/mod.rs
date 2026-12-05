@@ -4,8 +4,10 @@
 pub mod host_services;
 pub mod messaging;
 pub mod options_ext;
+pub mod parallel_envs;
 pub mod scene_gizmos;
 pub mod surfaces;
+mod surfaces_ext;
 pub mod ui_commands;
 
 use crate::brep_host::TransientBrepStore;

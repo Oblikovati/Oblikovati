@@ -218,3 +218,90 @@ fn fixture_spatial_records_survive_document_save_and_reopen() {
     assert_eq!(restored.sketch_ids.allocate().unwrap(), 13);
     assert_eq!(restored.entity_ids.allocate().unwrap(), 108);
 }
+
+#[test]
+fn decodes_inventor_ipt_fixture_through_first_class_document_package() {
+    use oblikovati_model::feature::work_plane::WorkPlaneDefinition;
+    use oblikovati_persistence::{
+        inventor_part::{INVENTOR_SOURCE_RESOURCE, INVENTOR_UNSUPPORTED_RESOURCE},
+        package::{DocumentPackage, ResourceContents},
+    };
+
+    let package = DocumentPackage::decode(FIXTURE).unwrap();
+    assert_eq!(package.manifest().schema_version, 3);
+    assert_eq!(package.manifest().document_type, 1);
+
+    let sketches = package.restore_sketches().unwrap();
+    assert_eq!(sketches.sketches.sketches().len(), 2);
+    assert!(
+        sketches
+            .sketches
+            .sketches()
+            .iter()
+            .any(|sketch| sketch.name() == "Sketch1" && sketch.geometry().lines().len() == 4)
+    );
+    let spatial = sketches.sketches.spatial_sketches();
+    assert_eq!(spatial.len(), 2);
+    assert_eq!(spatial[0].name(), Some("3D Sketch1"));
+    assert_eq!(spatial[1].name(), Some("3D Sketch6"));
+    assert_eq!(spatial[0].points()[0].position, [0.0, 0.0, 2.0]);
+    assert_eq!(spatial[0].points()[1].position, [1.5, 0.0, 2.0]);
+
+    let work = package.restore_work_geometry().unwrap();
+    assert_eq!(work.program.features().len(), 1);
+    let extrude = &work.program.features()[0];
+    assert_eq!(extrude.name(), "Extrusion1");
+    assert!(matches!(
+        extrude.definition(),
+        WorkPlaneDefinition::SketchPrism(_)
+    ));
+
+    let source_res = package
+        .resources()
+        .get(INVENTOR_SOURCE_RESOURCE)
+        .expect("raw .ipt source preserved");
+    assert_eq!(
+        source_res.contents,
+        ResourceContents::Binary(FIXTURE.to_vec())
+    );
+
+    let unsupported_res = package
+        .resources()
+        .get(INVENTOR_UNSUPPORTED_RESOURCE)
+        .expect("unsupported report preserved");
+    let ResourceContents::Utf8(report) = &unsupported_res.contents else {
+        panic!("expected UTF-8 unsupported report");
+    };
+    assert!(report.contains("segment: PmBRepSegment"), "{report}");
+    assert!(report.contains("constraints"), "{report}");
+
+    let round_tripped = DocumentPackage::decode(&package.encode().unwrap()).unwrap();
+    assert_eq!(
+        round_tripped
+            .restore_work_geometry()
+            .unwrap()
+            .program
+            .features()
+            .len(),
+        1
+    );
+    assert_eq!(
+        round_tripped
+            .restore_sketches()
+            .unwrap()
+            .sketches
+            .spatial_sketches()
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn rejects_corrupted_ole_inventor_bytes_with_diagnostic() {
+    use oblikovati_persistence::package::DocumentPackage;
+
+    let mut bogus = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".to_vec();
+    bogus.extend_from_slice(b"corrupted compound payload");
+    let error = DocumentPackage::decode(&bogus).unwrap_err().to_string();
+    assert!(error.contains("Inventor compound file"), "{error}");
+}

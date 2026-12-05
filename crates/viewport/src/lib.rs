@@ -32,11 +32,13 @@ pub use section_clip::{
 };
 mod datum_axis;
 mod datum_plane;
+mod diagnostic_shader;
 mod extrude_arrow;
 #[path = "scene/normal.rs"]
 mod render_normal;
 pub use datum_axis::ViewportDatumAxis;
 pub use datum_plane::ViewportDatumPlane;
+pub use diagnostic_shader::ViewportDiagnosticShader;
 pub use extrude_arrow::{EXTRUDE_ARROW_COLOR, extrude_direction_arrow_triangles};
 mod types;
 pub use types::{
@@ -110,6 +112,8 @@ pub use gui_render::{GuiFrameCompiler, compile_gui_frame};
 
 mod sketch_preview;
 pub use sketch_preview::ViewportSketchPreview;
+mod spatial_preview;
+pub use spatial_preview::ViewportSpatialPreview;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod camera_transition;

@@ -3,7 +3,6 @@
 #[allow(dead_code)]
 #[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
 mod compiler;
-#[cfg(target_os = "linux")]
 #[allow(dead_code)]
 #[path = "owner/files.rs"]
 mod files;
@@ -14,6 +13,45 @@ mod resources;
 
 #[cfg(target_os = "linux")]
 mod addin_startup;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing;
+mod advanced_surfacing_bdd_root;
+mod advanced_surfacing_cross_platform;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_curves;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_curves_ext;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_eval;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_eval_ext1;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_eval_ext2;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_menu_studio1;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_menu_studio2;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_menu_ws1;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_menu_ws2;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_nav_pick;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_ops;
+mod advanced_surfacing_parity_gate;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_primary;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_studio;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_subd_mesh;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_subd_mesh_ext;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_surfaces_ext;
+#[cfg(target_os = "linux")]
+mod advanced_surfacing_transform;
 mod arguments;
 #[cfg(target_os = "linux")]
 mod history_browser;
@@ -21,6 +59,8 @@ mod history_browser;
 mod native;
 #[cfg(target_os = "linux")]
 mod piston_frame_perf;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod rule_panels_native;
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
 mod scripts;

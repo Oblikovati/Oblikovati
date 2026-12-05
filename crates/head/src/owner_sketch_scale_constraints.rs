@@ -352,6 +352,26 @@ impl_desktop_owner! {
                     .collect()
             })
             .unwrap_or_default();
+        let has_ellipse = self
+            .files
+            .workspace()
+            .session(edit.document)
+            .ok()
+            .and_then(|s| s.snapshot().sketches.get(edit.sketch).ok())
+            .is_some_and(|placed| {
+                let geom = placed.geometry();
+                tool.entities.iter().any(|id| geom.ellipse(*id).is_ok())
+            });
+        if has_ellipse
+            && self.sketch_memory.scale_dim_policy == GuiSketchScaleDimPolicy::Never
+            && self.sketch_memory.scale_geom_policy == GuiSketchScaleGeomPolicy::Never
+        {
+            tool.stage = ScaleStage::ConstrainedRejection;
+            tool.preview = None;
+            self.placement_notice("Scale could not be completed".into());
+            self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Scale(tool));
+            return Ok(true);
+        }
         let commit: Result<(), String> =
             if !image_ids.is_empty() && image_ids.len() == tool.entities.len() {
                 self.files

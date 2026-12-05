@@ -37,6 +37,21 @@ impl Viewport {
         Ok(true)
     }
 
+    /// Lazily capture the already-presented current frame, distinguishing a resize from a fault.
+    /// Example: `view.present_frame()?; view.capture_checked()?`.
+    pub fn capture_checked(&mut self) -> Result<ViewportPresentation, String> {
+        self.live()?;
+        let Some(target) = self.target.as_ref() else {
+            return Err(format!("viewport {}: expected a live target", self.id));
+        };
+        target.require_presentation()?;
+        if let Some(extent) = self.observe_draw_extent()? {
+            return Ok(ViewportPresentation::SurfaceChanged(extent));
+        }
+        self.require_current_frame()?;
+        self.capture_completed_surface()
+    }
+
     /// Present once and asynchronously read back the WebGPU surface without blocking the event loop.
     /// Example: `let presented = view.present_async().await?;`.
     pub async fn present_async(&mut self) -> Result<ViewportPresentation, String> {

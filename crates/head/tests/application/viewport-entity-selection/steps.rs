@@ -286,3 +286,114 @@ fn open_viewport_selection_fixture(world: &mut ApplicationWorld) {
         "fixture {path:?}: expected an active part"
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn inventor_fixture_opens_solid_and_3d_sketches_for_viewport_selection() {
+    use oblikovati_gui::GuiSpatialSketchAction;
+
+    let mut world = ApplicationWorld::new();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../persistence/tests/fixtures/viewport-selection-solid.ipt");
+    let request = OpenDocumentArgs {
+        full_document_name: fixture.to_string_lossy().into_owned(),
+        visible: true,
+        ..Default::default()
+    };
+    Client::new(world.app().owner.document_host())
+        .documents()
+        .open(&request)
+        .unwrap_or_else(|error| panic!("open {fixture:?}: {error}"));
+    world.pump(Vec::new());
+    world.pump(Vec::new());
+    assert!(world.state().document.is_some());
+
+    // 1. Solid face selection with real mouse input and visual feedback.
+    click_visible_face(&mut world);
+    assert!(world.state().model_face_chosen);
+    face_pick_cue_visible(&mut world);
+    face_has_selection_colors(&mut world);
+    face_toolbar_beside_pointer(&mut world);
+
+    // 2. Solid face standard and radial context menus.
+    right_click_selected_face(&mut world);
+    standard_face_context_menu(&mut world);
+    radial_face_context_menu(&mut world);
+    radial_face_commands(&mut world);
+    standard_face_commands(&mut world);
+
+    // 3. Clear selection by left-clicking empty viewport space.
+    click_empty_viewport_space(&mut world);
+    selection_and_cue_are_cleared(&mut world);
+
+    // 4. 3D Sketch1 endpoint and curve picking.
+    let doc = world.active_id();
+    let s1 = world
+        .app()
+        .owner
+        .find_spatial_sketch_by_name_for_test(doc, "3D Sketch1")
+        .expect("expected 3D Sketch1 from .ipt");
+    let s6 = world
+        .app()
+        .owner
+        .find_spatial_sketch_by_name_for_test(doc, "3D Sketch6")
+        .expect("expected 3D Sketch6 from .ipt");
+
+    let pick_point = |world: &mut ApplicationWorld, target: [f64; 3]| {
+        let px = HeadWindow::model_pixel(&world.app().window, target).unwrap();
+        let ray = HeadWindow::view_line(&world.app().window.native, px).unwrap();
+        world
+            .app()
+            .owner
+            .pick_part_overlap_for_test(doc, target, ray, 0.5, false)
+            .unwrap();
+        world.pump(Vec::new());
+    };
+    pick_point(&mut world, [0.0, 0.0, 2.0]);
+    assert_eq!(
+        world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .cue
+            .as_deref(),
+        Some("1. Point (3D Sketch1)")
+    );
+    pick_point(&mut world, [0.75, 0.0, 2.0]);
+    assert!(
+        world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .cue
+            .is_some(),
+        "expected 3D Sketch1 curve selection cue"
+    );
+
+    // 5. Edit 3D Sketch6 and pick its exposed point.
+    world
+        .app()
+        .owner
+        .dispatch_spatial_action_for_test(GuiSpatialSketchAction::Edit(s6));
+    world.pump(Vec::new());
+    pick_point(&mut world, [-1.0, -0.5, 2.5]);
+    assert_eq!(
+        world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .cue
+            .as_deref(),
+        Some("1. Point (3D Sketch6)")
+    );
+
+    // 6. Edit 3D Sketch1 cleanly.
+    world
+        .app()
+        .owner
+        .dispatch_spatial_action_for_test(GuiSpatialSketchAction::Edit(s1));
+    world.pump(Vec::new());
+    assert!(world.state().active_spatial_sketch.is_some());
+
+    world.close();
+}

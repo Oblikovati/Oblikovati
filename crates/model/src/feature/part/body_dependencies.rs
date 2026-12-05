@@ -2,31 +2,32 @@
 //! Add ordered body-replacement dependencies to a transient replay program.
 use super::{PartFeatureDefinition, PartFeatureProgramError};
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey, FeatureSequence};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn with_replacement_reads(
     mut sequence: FeatureSequence<PartFeatureDefinition>,
 ) -> Result<FeatureSequence<PartFeatureDefinition>, PartFeatureProgramError> {
-    let entries: Vec<_> = sequence
-        .features()
-        .iter()
-        .map(|feature| {
-            (
-                feature.id(),
-                feature.definition().clone(),
-                feature.reads().clone(),
-            )
-        })
-        .collect();
     let mut owners = BTreeMap::new();
-    for (id, definition, reads) in entries {
-        let extended = replacement_footprint(&reads, &owners);
-        if extended != reads {
-            sequence
-                .replace(id, definition.clone(), extended)
-                .map_err(PartFeatureProgramError::Sequence)?;
+    let mut names = BTreeMap::new();
+    let mut surfacing_ids = BTreeSet::new();
+    let mut updates = Vec::new();
+    for feature in sequence.features() {
+        let id = feature.id();
+        let reads = feature.reads();
+        let extended = replacement_footprint(reads, &owners);
+        if extended != *reads {
+            updates.push((id, feature.definition().clone(), extended));
         }
-        track_replacement(&mut owners, id, &definition);
+        if matches!(feature.definition(), PartFeatureDefinition::Surfacing(_)) {
+            surfacing_ids.insert(id);
+        }
+        track_replacement(&mut owners, &names, &surfacing_ids, id, feature.definition());
+        names.insert(feature.name(), id);
+    }
+    for (id, definition, extended) in updates {
+        sequence
+            .replace(id, definition, extended)
+            .map_err(PartFeatureProgramError::Sequence)?;
     }
     Ok(sequence)
 }
@@ -35,6 +36,12 @@ fn replacement_footprint(
     reads: &FeatureReadFootprint,
     owners: &BTreeMap<FeatureId, FeatureId>,
 ) -> FeatureReadFootprint {
+    let has_replacement = reads.keys().iter().any(|key| {
+        matches!(key, FeatureReadKey::Feature(source) if owners.get(source).is_some_and(|owner| owner != source))
+    });
+    if !has_replacement {
+        return reads.clone();
+    }
     let mut keys = reads.keys().clone();
     for key in reads.keys() {
         if let FeatureReadKey::Feature(source) = key
@@ -48,6 +55,8 @@ fn replacement_footprint(
 
 fn track_replacement(
     owners: &mut BTreeMap<FeatureId, FeatureId>,
+    names: &BTreeMap<&str, FeatureId>,
+    surfacing_ids: &BTreeSet<FeatureId>,
     id: FeatureId,
     definition: &PartFeatureDefinition,
 ) {
@@ -140,12 +149,34 @@ fn track_replacement(
             owners.insert(id, id);
             return;
         }
+        PartFeatureDefinition::Surfacing(def) => {
+            if let Some(target_name) = def.in_place_target_feature_name()
+                && let Some(&target_id) = names.get(target_name)
+            {
+                target_id
+            } else {
+                owners.insert(id, id);
+                return;
+            }
+        }
         PartFeatureDefinition::RepairBodies(repair) => repair.body_source(),
         PartFeatureDefinition::Shell(shell) => shell.body_source(),
         PartFeatureDefinition::BendPart(bend) => bend.body_source(),
         PartFeatureDefinition::MoveBody(motion) => motion.body_source(),
         PartFeatureDefinition::Mirror(mirror) => match mirror.mode() {
-            crate::feature::mirror::MirrorMode::Features => mirror.recipe().sources[0],
+            crate::feature::mirror::MirrorMode::Features => {
+                if !mirror.recipe().sources.is_empty()
+                    && mirror
+                        .recipe()
+                        .sources
+                        .iter()
+                        .all(|src| surfacing_ids.contains(src))
+                {
+                    owners.insert(id, id);
+                    return;
+                }
+                mirror.recipe().sources[0]
+            }
             crate::feature::mirror::MirrorMode::Solid => {
                 if mirror.replaces_target_body()
                     && let Some(source) = mirror.solid_body_source()

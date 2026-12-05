@@ -95,6 +95,35 @@ impl FaceMeshCache {
             bodies,
         }
     }
+
+    pub fn feature_boundary_segments(
+        &self,
+        feature: FeatureId,
+        only: Option<&[u8]>,
+    ) -> Option<Result<Vec<[[f64; 3]; 2]>, String>> {
+        let mut matched = false;
+        let mut segments = Vec::new();
+        for (owner, meshes) in &self.bodies {
+            if *owner != feature {
+                continue;
+            }
+            let Ok(faces) = meshes else {
+                return None;
+            };
+            if let Some(key) = only {
+                if let Some(face) = faces.iter().find(|face| face.key == key) {
+                    matched = true;
+                    segments.extend(face.boundary_segments());
+                }
+            } else {
+                matched = true;
+                for face in faces {
+                    segments.extend(face.boundary_segments());
+                }
+            }
+        }
+        matched.then_some(Ok(segments))
+    }
 }
 
 pub(super) fn selected_face_scene(
@@ -224,6 +253,32 @@ impl DesktopPartScenes {
     #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn face_mesh_builds(&self) -> usize {
         self.face_mesh_builds
+    }
+
+    pub(super) fn feature_edges_from_cache<O: TransactionObserver>(
+        &self,
+        session: &oblikovati_session::DocumentSession<O>,
+        document: DocumentGuid,
+        feature: FeatureId,
+        only: Option<&[u8]>,
+    ) -> Result<Vec<[[f64; 3]; 2]>, String> {
+        if let Some(cache) = self.face_mesh_cache.as_ref()
+            && cache.source == (session.document_id(), session.generation())
+            && let Some(cached) = cache.feature_boundary_segments(feature, only)
+        {
+            return cached;
+        }
+        let evaluation = self.current(session)?;
+        if let Some(key) = only {
+            return evaluation.inspect_body_reference(feature, key, |body| {
+                body.face_outlines(session.history(), document, Some(key), DISPLAY_MESH)
+            });
+        }
+        let mut outline = Vec::new();
+        for body in evaluation.bodies_for_feature(feature) {
+            outline.extend(body.face_outlines(session.history(), document, None, DISPLAY_MESH)?);
+        }
+        Ok(outline)
     }
 
     pub(crate) fn set_selected_faces(&mut self, selection: Option<FaceSelection>) {

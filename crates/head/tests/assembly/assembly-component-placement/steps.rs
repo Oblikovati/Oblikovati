@@ -148,6 +148,10 @@ fn design_view_is_last_active(world: &mut ApplicationWorld) {
 #[then("Associative is unchecked")]
 fn associative_is_unchecked(world: &mut ApplicationWorld) {
     world.expect_text("Associative");
+    assert!(
+        !world.checked("Associative"),
+        "expected Associative checkbox to be unchecked"
+    );
 }
 
 #[when("chooses Open")]

@@ -55,18 +55,6 @@ impl_desktop_owner! {
         });
     }
 
-    pub(crate) fn clear_part_overlap_for_test(&mut self) {
-        self.create_features.spatial_sketch.part_overlap.clear();
-        self.create_features
-            .spatial_sketch
-            .line
-            .clear_all_selections();
-        self.model_face = None;
-        self.face_appearance_picks.clear();
-        self.model_edges.clear();
-        self.model_pick_cue = None;
-    }
-
     pub(crate) fn add_spatial_length_dimension_for_test(
         &mut self,
         document: u64,
@@ -261,5 +249,26 @@ impl_desktop_owner! {
                 Ok::<_, String>(sketch_id)
             })
             .map_err(|e| e.to_string())
+    }
+
+    pub(crate) fn visible_spatial_entity_count_for_test(&self, document: u64) -> usize {
+        let Ok(session) = self.workspace_session(document) else {
+            return 0;
+        };
+        let active = self.active_spatial_sketch_for(document);
+        session
+            .snapshot()
+            .sketches
+            .spatial_sketches()
+            .iter()
+            .filter(|sp| sp.visible() || active == Some(sp.id()))
+            .map(|sp| {
+                sp.points().len()
+                    + sp.lines().len()
+                    + sp.arcs().len()
+                    + sp.splines().len()
+                    + sp.helices().len()
+            })
+            .sum()
     }
 }
