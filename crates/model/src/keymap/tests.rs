@@ -242,3 +242,109 @@ fn free_move_default_shortcut_is_v() {
         Some("Assemble.FreeMove")
     );
 }
+
+#[test]
+fn curated_shift_mnemonic_and_app_shortcuts_resolve_without_conflict() {
+    let map = Keymap::desktop_defaults();
+    assert!(Keymap::new(map.actions.clone()).is_ok());
+    for (chord, expected) in [
+        ("Shift+L", "sketch-line"),
+        ("Shift+C", "sketch-circle"),
+        ("Shift+A", "sketch-three-point-arc"),
+        ("Shift+D", "dimension"),
+        ("Shift+E", "Create.Extrude"),
+        ("Shift+R", "Create.Revolve"),
+        ("Shift+H", "Modify.Hole"),
+        ("Shift+F", "Modify.Fillet"),
+        ("Ctrl+N", "GetStarted.NewPart"),
+        ("Ctrl+W", "View.Close"),
+        ("Ctrl+9", "View.CommandWindow"),
+        ("F1", "Help.CommandManual"),
+    ] {
+        assert_eq!(
+            map.resolve_chord(&parse_chord(chord).unwrap()),
+            Some(expected),
+            "chord {chord}"
+        );
+    }
+}
+
+#[test]
+fn context_scoping_allows_same_chord_in_distinct_contexts_and_prefers_active() {
+    let sketch_action = KeymapAction::command("Sketch.Fillet", "Sketch Fillet", "Ctrl+K")
+        .unwrap()
+        .with_context(super::KeymapContext::Sketch2D);
+    let assembly_action = KeymapAction::command("Assembly.Mate", "Mate", "Ctrl+K")
+        .unwrap()
+        .with_context(super::KeymapContext::Assembly);
+    let drawing_action = KeymapAction::command("Drawing.BaseView", "Base View", "Ctrl+K")
+        .unwrap()
+        .with_context(super::KeymapContext::Drawing);
+    let global_action = KeymapAction::builtin("edit.undo", "Undo", "Ctrl+Z", &[]).unwrap();
+    let map = Keymap::new(vec![
+        sketch_action,
+        assembly_action,
+        drawing_action,
+        global_action,
+    ])
+    .unwrap();
+    let chord = parse_chord("Ctrl+K").unwrap();
+    assert_eq!(
+        map.resolve_chord_in_context(&chord, super::KeymapContext::Sketch2D),
+        Some("Sketch.Fillet")
+    );
+    assert_eq!(
+        map.resolve_chord_in_context(&chord, super::KeymapContext::Assembly),
+        Some("Assembly.Mate")
+    );
+    assert_eq!(
+        map.resolve_chord_in_context(&chord, super::KeymapContext::Drawing),
+        Some("Drawing.BaseView")
+    );
+    assert_eq!(
+        map.resolve_chord_in_context(&parse_chord("Ctrl+Z").unwrap(), super::KeymapContext::Part),
+        Some("edit.undo")
+    );
+}
+
+#[test]
+fn chord_sequence_matcher_buffers_prefixes_matches_and_expires() {
+    use super::{ChordMatchOutcome, ChordSequenceMatcher, KeymapContext};
+    use std::time::{Duration, Instant};
+
+    let mut matcher = ChordSequenceMatcher::new(Duration::from_millis(500));
+    let t0 = Instant::now();
+    assert_eq!(
+        matcher.push_key('c', KeymapContext::Sketch2D, t0),
+        ChordMatchOutcome::Prefix("C".into())
+    );
+    assert_eq!(matcher.prefix(), "C");
+    assert_eq!(
+        matcher.push_key('o', KeymapContext::Sketch2D, t0 + Duration::from_millis(100)),
+        ChordMatchOutcome::Matched {
+            sequence: "CO".into(),
+            action_id: "Sketch.Copy".into(),
+        }
+    );
+    assert_eq!(matcher.prefix(), "");
+
+    // Timeout clears stale prefix cleanly
+    assert_eq!(
+        matcher.push_key('t', KeymapContext::Sketch2D, t0),
+        ChordMatchOutcome::Prefix("T".into())
+    );
+    assert!(matcher.expire_if_needed(t0 + Duration::from_millis(600)));
+    assert_eq!(matcher.prefix(), "");
+}
+
+#[test]
+fn resolve_command_word_prefers_user_aliases_and_rejects_single_letters() {
+    let mut map = Keymap::desktop_defaults();
+    assert_eq!(map.resolve_command_word("L"), None);
+    assert_eq!(map.resolve_command_word("LINE"), Some("Sketch.Line"));
+    assert_eq!(map.resolve_command_word("SURFSKIN"), Some("Surface.Skin"));
+    assert_eq!(map.canonical_word("edit.undo"), "UNDO");
+    assert_eq!(map.canonical_word("sketch-line"), "LINE");
+    map.set_alias("edit.undo", "OOOPS").unwrap();
+    assert_eq!(map.resolve_command_word("ooops"), Some("edit.undo"));
+}
