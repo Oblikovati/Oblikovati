@@ -77,7 +77,7 @@ fn then_four_cvs_picked_and_transformed(world: &mut SurfacingOpsWorld) {
     world.patch_body = Some(body);
 }
 
-#[when("I open the Pick CV option window")]
+#[when("I start Pick CV")]
 fn when_open_pick_cv_option_window(world: &mut SurfacingOpsWorld) {
     world.active_modal = Some(ActiveOptionModal::PickCv(
         PickCvOptionsWindow::open_default(),
