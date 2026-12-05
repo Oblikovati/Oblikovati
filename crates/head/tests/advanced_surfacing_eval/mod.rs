@@ -14,7 +14,6 @@ mod steps_smooth;
 use crate::files::MemoryDocumentFiles;
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{EvalOwner, new_part_owner, open_disposable_fixture, resolve_feature_path};
-use oblikovati_gui::GuiAdvancedSurfacingAction;
 use oblikovati_head::HeadWork;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use oblikovati_model::surfacing::align_rebuild::{
@@ -161,21 +160,8 @@ impl SurfacingEvalWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut SurfacingEvalWorld) {
-    world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui command state");
-    assert!(
-        state.advanced_surfacing.workspace_enabled,
-        "class-A surfacing workspace must be active"
-    );
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut SurfacingEvalWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut SurfacingEvalWorld) {
     let doc_id = world
         .owner
         .documents()
@@ -188,7 +174,8 @@ fn given_construction_history_enabled(world: &mut SurfacingEvalWorld) {
         .workspace()
         .session(doc_id)
         .expect("active part session");
-    let _history_len = session.snapshot().work_geometry.features().len();
+    let _ = session.snapshot().work_geometry.features().len();
+    let _ = world.owner.gui_command_state().expect("gui command state");
 }
 
 #[given("the viewport pointer is idle")]
@@ -248,7 +235,7 @@ fn run_feature_suite(rel_feature: &str, expected_min_steps: usize) {
 fn extend_surface_class_a_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/extend-surface-class-a/extend-surface-class-a.feature",
-        18,
+        15,
     );
 }
 
@@ -256,7 +243,7 @@ fn extend_surface_class_a_bdd_scenarios() {
 fn align_continuity_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/align-continuity/align-continuity.feature",
-        36,
+        32,
     );
 }
 
@@ -264,7 +251,7 @@ fn align_continuity_bdd_scenarios() {
 fn rebuild_surface_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/rebuild-surface/rebuild-surface.feature",
-        19,
+        17,
     );
 }
 
@@ -272,7 +259,7 @@ fn rebuild_surface_bdd_scenarios() {
 fn smooth_surface_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/smooth-surface/smooth-surface.feature",
-        19,
+        17,
     );
 }
 
@@ -280,7 +267,7 @@ fn smooth_surface_bdd_scenarios() {
 fn diagnostic_shading_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/diagnostic-shading/diagnostic-shading.feature",
-        19,
+        17,
     );
 }
 
@@ -288,6 +275,6 @@ fn diagnostic_shading_bdd_scenarios() {
 fn curvature_evaluation_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/curvature-evaluation/curvature-evaluation.feature",
-        13,
+        11,
     );
 }

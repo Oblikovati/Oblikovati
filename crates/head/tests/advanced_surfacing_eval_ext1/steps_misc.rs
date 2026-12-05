@@ -51,7 +51,7 @@ fn then_triangulated_mesh_created(world: &mut EvalExt1World) {
     assert!(!mesh.triangles.is_empty());
 }
 
-#[when("I open the Cloud to Mesh option window")]
+#[when("I start Cloud to Mesh")]
 fn when_open_cloud_to_mesh_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Cloud to Mesh");
 }
@@ -180,7 +180,7 @@ fn then_combined_curve_matches_views(world: &mut EvalExt1World) {
     assert!((pm[2] - pe[2]).abs() < 0.25);
 }
 
-#[when("I open the Combine Curves option window")]
+#[when("I start Combine Curves")]
 fn when_open_combine_curves_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Combine Curves");
 }
@@ -251,7 +251,7 @@ fn then_cos_reproduces_layout(world: &mut EvalExt1World) {
     );
 }
 
-#[when("I open the Geometry Mapping option window")]
+#[when("I start Geometry Mapping")]
 fn when_open_geometry_mapping_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Geometry Mapping");
 }

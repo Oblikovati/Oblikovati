@@ -12,8 +12,48 @@ fn lookup_gui_spec(tool: &str) -> &'static SurfacingOptionWindowSpec {
         .unwrap_or_else(|| panic!("no GUI option-window spec registered for tool '{tool}'"))
 }
 
-#[when(regex = r#"^I open the (.+) option window$"#)]
-fn when_open_option_window(world: &mut EvalExt2World, tool: String) {
+fn assert_unified_controls_docstring(spec: &SurfacingOptionWindowSpec, doc: &str) {
+    assert!(
+        !doc.contains("Create History"),
+        "unified Properties panel docstring for '{}' must not expose Create History",
+        spec.tool_name
+    );
+    assert!(
+        !doc.contains("Use Demo Defaults"),
+        "unified Properties panel docstring for '{}' must not expose Use Demo Defaults",
+        spec.tool_name
+    );
+    for token in spec.controls {
+        if *token == "Reset, Cancel, Go"
+            || token.starts_with("Buttons: Reset, Cancel, Go")
+            || token.starts_with("Buttons: Reset, Update, Undo All, Next")
+        {
+            assert!(
+                doc.contains("Actions: OK, Apply and create new, Cancel, Reset")
+                    || doc.contains(token),
+                "expected unified Actions footer or '{token}' in docstring for {}",
+                spec.tool_name
+            );
+            continue;
+        }
+        for part in token.split(';') {
+            let clause = part.trim();
+            if clause.is_empty() || clause.contains("Create History") {
+                continue;
+            }
+            assert!(
+                doc.contains(clause),
+                "expected GUI control clause '{clause}' in docstring for {}",
+                spec.tool_name
+            );
+        }
+    }
+}
+
+#[when(
+    regex = r#"^I start (Horizon|Markup|Mass Properties|Measure Angle|Min/Max Curvature|Object Editor|Object to Plane|Pedestrian Protection)$"#
+)]
+fn when_start_panel_tool(world: &mut EvalExt2World, tool: String) {
     let spec = lookup_gui_spec(&tool);
     world.active_panel = Some(spec);
     if let Some(prompt) = spec.prompt {
@@ -32,20 +72,20 @@ fn when_double_click_tool_icon(world: &mut EvalExt2World, tool: String) {
     world.prompt_message = spec.prompt.map(ToString::to_string);
 }
 
-#[when(regex = r#"^I locate (.+) in the tool palette$"#)]
-fn when_locate_in_tool_palette(world: &mut EvalExt2World, tool: String) {
+#[when(regex = r#"^I start (.+) from the ribbon$"#)]
+fn when_start_from_ribbon(world: &mut EvalExt2World, tool: String) {
     world.active_panel = Some(lookup_gui_spec(&tool));
 }
 
-#[then(regex = r#"^a modal window titled "([^"]+)" is shown$"#)]
-fn then_modal_titled(world: &mut EvalExt2World, expected: String) {
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
+fn then_properties_panel_shown(world: &mut EvalExt2World, expected: String) {
     let spec = world
         .active_panel
-        .expect("GUI option window should be active");
+        .expect("GUI Properties panel should be active");
     assert_eq!(
         spec.title,
         Some(expected.as_str()),
-        "modal title mismatch for {}",
+        "Properties panel title mismatch for {}",
         spec.tool_name
     );
 }
@@ -75,32 +115,20 @@ fn then_shows_controls_docstring(world: &mut EvalExt2World, step: &Step) {
         .docstring
         .as_deref()
         .expect("controls docstring must be present");
-    for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "expected GUI control token '{token}' in docstring for {}",
-            spec.tool_name
-        );
-    }
+    assert_unified_controls_docstring(spec, doc);
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_entry_matches_capture(world: &mut EvalExt2World, step: &Step) {
     let spec = world.active_panel.expect("active GUI panel");
     let doc = step
         .docstring
         .as_deref()
         .expect("capture docstring must be present");
-    for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "expected GUI capture token '{token}' in docstring for {}",
-            spec.tool_name
-        );
-    }
+    assert_unified_controls_docstring(spec, doc);
 }
 
-#[then(regex = r#"^the window offers settings including (.+)$"#)]
+#[then(regex = r#"^the dockable Properties panel offers settings including (.+)$"#)]
 fn then_window_offers_settings(world: &mut EvalExt2World, settings_list: String) {
     let spec = world.active_panel.expect("active GUI panel");
     for token in spec.controls {

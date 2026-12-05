@@ -151,22 +151,12 @@ pub(super) fn resolve_bdd_root() -> Option<PathBuf> {
     crate::advanced_surfacing_bdd_root::resolve_bdd_root()
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut EvalExt2World) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut EvalExt2World) {
     world
         .owner
         .create_part_document()
         .expect("create active part document");
-    let _ = world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui command state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut EvalExt2World) {
     let doc_id = world
         .owner
         .documents()
@@ -180,6 +170,7 @@ fn given_construction_history_enabled(world: &mut EvalExt2World) {
         .session(doc_id)
         .expect("active part session");
     let _ = session.snapshot().work_geometry.features().len();
+    let _ = world.owner.gui_command_state().expect("gui command state");
 }
 
 #[given("the viewport pointer is idle")]
