@@ -27,7 +27,7 @@ fn given_chain_dependent_surfaces(world: &mut MenuStudio2World) {
     ];
 }
 
-#[when("I open history view")]
+#[when("I inspect feature dependencies in the Model Browser")]
 fn when_open_history_view(world: &mut MenuStudio2World) {
     assert!(
         !world
@@ -39,7 +39,7 @@ fn when_open_history_view(world: &mut MenuStudio2World) {
     );
 }
 
-#[then("a node graph shows the dependency chain")]
+#[then("the Model Browser highlights parent and child feature dependencies")]
 fn then_node_graph_shows_chain(world: &mut MenuStudio2World) {
     let nodes = &world.owner.studio_workspace().windows.history_nodes;
     assert_eq!(nodes.len(), 2);
@@ -164,7 +164,7 @@ fn given_scene_grouped_surfaces(world: &mut MenuStudio2World) {
         .insert("Body/Fender".into(), default_bicubic_patch(0.6));
 }
 
-#[when("I open the object lister")]
+#[when("I open the Model Browser")]
 fn when_open_object_lister(world: &mut MenuStudio2World) {
     let rows: Vec<String> = world.surfaces.keys().cloned().collect();
     if let Some(first) = rows.first().cloned() {

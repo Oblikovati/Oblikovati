@@ -366,7 +366,7 @@ fn then_surface_not_drawn_or_pickable(world: &mut MenuStudio1World) {
     assert!(!obj.picked);
 }
 
-#[given("a surface built with history from a curve")]
+#[given("a surface committed in the Model Browser from a curve")]
 fn given_surface_built_with_history_from_curve(world: &mut MenuStudio1World) {
     let disp = &mut world.owner.studio_workspace_mut().display;
     disp.objects.insert(
