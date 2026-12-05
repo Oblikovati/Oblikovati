@@ -136,7 +136,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "revolve Boolean: expected a named Revolve tool".into(),
             ));
         };
-        self.apply_derived_tool_boolean(feature, body, tool, operation, "revolve")
+        self.apply_derived_tool_boolean(feature, body, &tool, operation, "revolve")
     }
     fn evaluate_coil(
         &mut self,
@@ -181,7 +181,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "coil Boolean: expected a named Coil tool".into(),
             ));
         };
-        self.apply_derived_tool_boolean(feature, body, tool, operation, "coil")
+        self.apply_derived_tool_boolean(feature, body, &tool, operation, "coil")
     }
     fn evaluate_sweep(
         &mut self,
@@ -235,7 +235,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "sweep Boolean: expected a named Sweep tool".into(),
             ));
         };
-        self.evaluate_named_sweep_boolean(feature, body, tool, operation)
+        self.evaluate_named_sweep_boolean(feature, body, &tool, operation)
     }
     fn evaluate_prism_outputs(
         &mut self,

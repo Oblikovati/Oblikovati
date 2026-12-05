@@ -416,9 +416,15 @@ pub struct SurfacingFeatureRecipe {
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct SurfacingFeatureDefinition {
-    recipe: SurfacingFeatureRecipe,
+    recipe: std::sync::Arc<SurfacingFeatureRecipe>,
+}
+
+impl PartialEq for SurfacingFeatureDefinition {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.recipe, &other.recipe) || self.recipe == other.recipe
+    }
 }
 
 /// Resolved surfacing inputs passed to the Martensite evaluator during deterministic part replay.
@@ -429,7 +435,6 @@ pub struct ResolvedSurfacingFeature {
 
 impl SurfacingFeatureDefinition {
     /// Construct a validated surfacing feature definition (`version: 1`).
-    /// Example: `SurfacingFeatureDefinition::new(SurfacingOperation::PrimitiveSphere { center: [0.; 3], radius: 2.0, degree: None, spans: None, sweep: None })?`.
     pub fn new(operation: SurfacingOperation) -> Result<Self, String> {
         Self::new_with_refs(operation, SurfacingInputRefs::default())
     }
@@ -439,35 +444,28 @@ impl SurfacingFeatureDefinition {
         operation: SurfacingOperation,
         input_refs: SurfacingInputRefs,
     ) -> Result<Self, String> {
-        let recipe = SurfacingFeatureRecipe {
-            version: 1,
-            operation,
-            input_refs,
-        };
-        Self::from_recipe(&recipe)
+        operation
+            .build_body_model()
+            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
+        let recipe = SurfacingFeatureRecipe { version: 1, operation, input_refs };
+        Ok(Self { recipe: std::sync::Arc::new(recipe) })
     }
 
     /// Validate and restore a surfacing feature from a persisted `.opd` recipe.
-    /// Example: `SurfacingFeatureDefinition::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &SurfacingFeatureRecipe) -> Result<Self, String> {
         if recipe.version != 1 {
-            return Err(format!(
-                "surfacing feature recipe version {}: expected 1",
-                recipe.version
-            ));
+            return Err(format!("surfacing feature recipe version {}: expected 1", recipe.version));
         }
         recipe
             .operation
             .build_body_model()
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
-        Ok(Self {
-            recipe: recipe.clone(),
-        })
+        Ok(Self { recipe: std::sync::Arc::new(recipe.clone()) })
     }
 
     /// Return the serializable `.opd` recipe.
     pub fn recipe(&self) -> SurfacingFeatureRecipe {
-        self.recipe.clone()
+        (*self.recipe).clone()
     }
 
     /// Return the validated surfacing operation.

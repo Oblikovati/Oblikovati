@@ -7,33 +7,27 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) fn with_replacement_reads(
     mut sequence: FeatureSequence<PartFeatureDefinition>,
 ) -> Result<FeatureSequence<PartFeatureDefinition>, PartFeatureProgramError> {
-    let entries: Vec<_> = sequence
-        .features()
-        .iter()
-        .map(|feature| {
-            (
-                feature.id(),
-                feature.name().to_owned(),
-                feature.definition().clone(),
-                feature.reads().clone(),
-            )
-        })
-        .collect();
     let mut owners = BTreeMap::new();
     let mut names = BTreeMap::new();
     let mut surfacing_ids = BTreeSet::new();
-    for (id, name, definition, reads) in entries {
-        let extended = replacement_footprint(&reads, &owners);
-        if extended != reads {
-            sequence
-                .replace(id, definition.clone(), extended)
-                .map_err(PartFeatureProgramError::Sequence)?;
+    let mut updates = Vec::new();
+    for feature in sequence.features() {
+        let id = feature.id();
+        let reads = feature.reads();
+        let extended = replacement_footprint(reads, &owners);
+        if extended != *reads {
+            updates.push((id, feature.definition().clone(), extended));
         }
-        if matches!(definition, PartFeatureDefinition::Surfacing(_)) {
+        if matches!(feature.definition(), PartFeatureDefinition::Surfacing(_)) {
             surfacing_ids.insert(id);
         }
-        track_replacement(&mut owners, &names, &surfacing_ids, id, &definition);
-        names.insert(name, id);
+        track_replacement(&mut owners, &names, &surfacing_ids, id, feature.definition());
+        names.insert(feature.name(), id);
+    }
+    for (id, definition, extended) in updates {
+        sequence
+            .replace(id, definition, extended)
+            .map_err(PartFeatureProgramError::Sequence)?;
     }
     Ok(sequence)
 }
@@ -42,6 +36,12 @@ fn replacement_footprint(
     reads: &FeatureReadFootprint,
     owners: &BTreeMap<FeatureId, FeatureId>,
 ) -> FeatureReadFootprint {
+    let has_replacement = reads.keys().iter().any(|key| {
+        matches!(key, FeatureReadKey::Feature(source) if owners.get(source).is_some_and(|owner| owner != source))
+    });
+    if !has_replacement {
+        return reads.clone();
+    }
     let mut keys = reads.keys().clone();
     for key in reads.keys() {
         if let FeatureReadKey::Feature(source) = key
@@ -55,7 +55,7 @@ fn replacement_footprint(
 
 fn track_replacement(
     owners: &mut BTreeMap<FeatureId, FeatureId>,
-    names: &BTreeMap<String, FeatureId>,
+    names: &BTreeMap<&str, FeatureId>,
     surfacing_ids: &BTreeSet<FeatureId>,
     id: FeatureId,
     definition: &PartFeatureDefinition,

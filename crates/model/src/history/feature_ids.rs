@@ -27,6 +27,20 @@ impl DocumentEditHistory {
         candidate: &DocumentSnapshot,
         before: u64,
     ) -> Result<(), HistoryError> {
+        let prev = self.current.work_geometry.features();
+        let next = candidate.work_geometry.features();
+        if next.len() == prev.len() + 1
+            && prev
+                .iter()
+                .zip(next.iter())
+                .all(|(a, b)| a.id() == b.id())
+        {
+            let added = next[prev.len()].id().0;
+            if added <= before || added > self.feature_high_water() {
+                return Err(HistoryError::UnreservedFeatureId(added));
+            }
+            return Ok(());
+        }
         sketch_ids::require_reserved(
             datum_feature_ids(candidate),
             datum_feature_ids(&self.current),

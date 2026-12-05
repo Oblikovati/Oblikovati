@@ -9,7 +9,7 @@ impl<Definition> FeatureSequence<Definition> {
         &self,
         parameters: &ParameterCollection<u64>,
     ) -> Result<(), FeatureScalarOwnershipError> {
-        for feature in &self.features {
+        for feature in self.features.iter() {
             for binding in feature.owned_scalars() {
                 require_model_parameter(parameters, feature, binding)?;
             }
