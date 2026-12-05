@@ -134,7 +134,16 @@ fn edit<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         document,
         "Edit Feature",
         |snapshot, _| {
-            apply_feature_distance_edit(snapshot, &request)?;
+            let is_surfacing = snapshot
+                .work_geometry
+                .get(FeatureId(request.id))
+                .ok()
+                .is_some_and(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)));
+            if is_surfacing {
+                crate::surfacing::parse_unified::apply_surfacing_feature_edit(snapshot, &request)?;
+            } else {
+                apply_feature_distance_edit(snapshot, &request)?;
+            }
             Ok::<_, Error>(request.id)
         },
     )?;

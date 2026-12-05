@@ -8,9 +8,7 @@ use super::{
 };
 use crate::feature::{
     FeatureId,
-    mirror::{
-        MirrorDefinition, MirrorRecipe, ResolvedMirrorFeature, ResolvedMirrorFeatureKind,
-    },
+    mirror::{MirrorDefinition, MirrorRecipe, ResolvedMirrorFeature, ResolvedMirrorFeatureKind},
     non_parametric_base::BrepBodyModel,
     part::{PartBlendKind, PartFeatureEvaluator, PartFeatureFailure, unavailable_planar_face},
     sketch_prism::ResolvedSketchPrism,
@@ -125,7 +123,9 @@ fn commit_surfacing(
 ) -> FeatureId {
     let tok = history.begin(&format!("Create {name}")).unwrap();
     let id = history
-        .edit(&tok, |snap, ids| snap.create_surfacing_feature(name, def, ids))
+        .edit(&tok, |snap, ids| {
+            snap.create_surfacing_feature(name, def, ids)
+        })
         .unwrap();
     history.commit(&tok, false).unwrap();
     id
@@ -133,12 +133,8 @@ fn commit_surfacing(
 
 fn body_ref(name: &str) -> SurfacingInputRefs {
     SurfacingInputRefs {
-        sketch_curve_refs: Vec::new(),
-        body_refs: vec![SurfacingGeometryRef::SurfaceBody {
-            feature: name.to_string(),
-            face_index: 0,
-        }],
-        face_refs: Vec::new(),
+        body_refs: vec![SurfacingGeometryRef::surface_body(name, 0)],
+        ..Default::default()
     }
 }
 
@@ -184,10 +180,7 @@ fn car01_mirror_surfacing_feature_preserves_original_and_mirrors_geometry() {
     );
     let (base_patch, _) = resolve_surface_body_ref(
         history.snapshot(),
-        &SurfacingGeometryRef::SurfaceBody {
-            feature: "Skin1".into(),
-            face_index: 0,
-        },
+        &SurfacingGeometryRef::surface_body("Skin1", 0),
     )
     .unwrap();
     let trim_id = commit_surfacing(
@@ -209,9 +202,12 @@ fn car01_mirror_surfacing_feature_preserves_original_and_mirrors_geometry() {
     );
 
     // Mirror across YZ plane (x = 0, normal = [1, 0, 0])
-    let mirror_def =
-        MirrorDefinition::new(MirrorRecipe::v1_features(vec![trim_id], [0.0; 3], [1.0, 0.0, 0.0]))
-            .unwrap();
+    let mirror_def = MirrorDefinition::new(MirrorRecipe::v1_features(
+        vec![trim_id],
+        [0.0; 3],
+        [1.0, 0.0, 0.0],
+    ))
+    .unwrap();
     let tok = history.begin("Mirror Trim1").unwrap();
     let mirror_id = history
         .edit(&tok, |snap, ids| {
@@ -221,7 +217,10 @@ fn car01_mirror_surfacing_feature_preserves_original_and_mirrors_geometry() {
     history.commit(&tok, false).unwrap();
 
     let mut backend = CarW1Backend;
-    let eval = history.snapshot().evaluate_part_features(&mut backend).unwrap();
+    let eval = history
+        .snapshot()
+        .evaluate_part_features(&mut backend)
+        .unwrap();
     assert_eq!(
         eval.ordered_bodies().count(),
         2,
@@ -254,10 +253,7 @@ fn car02_chained_plane_and_hole_trims_accumulate_via_body_refs() {
     );
     let skin_patch = resolve_surface_ref(
         history.snapshot(),
-        &SurfacingGeometryRef::SurfaceBody {
-            feature: "Skin1".into(),
-            face_index: 0,
-        },
+        &SurfacingGeometryRef::surface_body("Skin1", 0),
     )
     .unwrap();
 
@@ -283,13 +279,13 @@ fn car02_chained_plane_and_hole_trims_accumulate_via_body_refs() {
     // Trim 2: reference Trim1 via bodyRefs and keep y <= 5.0
     let (trim1_patch, trim1_body) = resolve_surface_body_ref(
         history.snapshot(),
-        &SurfacingGeometryRef::SurfaceBody {
-            feature: "Trim1".into(),
-            face_index: 0,
-        },
+        &SurfacingGeometryRef::surface_body("Trim1", 0),
     )
     .unwrap();
-    assert!(trim1_body.is_some(), "Trim1 must expose its trimmed BrepBodyModel");
+    assert!(
+        trim1_body.is_some(),
+        "Trim1 must expose its trimmed BrepBodyModel"
+    );
     let trim2_id = commit_surfacing(
         &mut history,
         "Trim2",
@@ -311,10 +307,7 @@ fn car02_chained_plane_and_hole_trims_accumulate_via_body_refs() {
     // Also verify resolving the original feature name ("Skin1") follows the in-place chain to Trim2!
     let (_, latest_body) = resolve_surface_body_ref(
         history.snapshot(),
-        &SurfacingGeometryRef::SurfaceBody {
-            feature: "Skin1".into(),
-            face_index: 0,
-        },
+        &SurfacingGeometryRef::surface_body("Skin1", 0),
     )
     .unwrap();
     let latest_body = latest_body.expect("latest body via Skin1 ref must be trimmed");
@@ -335,10 +328,7 @@ fn car02_chained_plane_and_hole_trims_accumulate_via_body_refs() {
     // Trim 3: punch a UV hole strictly inside the remaining [0, 0.6] x [0, 0.5] domain
     let (trim2_patch, trim2_body) = resolve_surface_body_ref(
         history.snapshot(),
-        &SurfacingGeometryRef::SurfaceBody {
-            feature: "Trim2".into(),
-            face_index: 0,
-        },
+        &SurfacingGeometryRef::surface_body("Trim2", 0),
     )
     .unwrap();
     let trim3_id = commit_surfacing(
@@ -359,7 +349,10 @@ fn car02_chained_plane_and_hole_trims_accumulate_via_body_refs() {
     );
 
     let mut backend = CarW1Backend;
-    let eval = history.snapshot().evaluate_part_features(&mut backend).unwrap();
+    let eval = history
+        .snapshot()
+        .evaluate_part_features(&mut backend)
+        .unwrap();
     assert_eq!(eval.ordered_bodies().count(), 1);
     let final_body = &eval.body(trim3_id).expect("Trim3 live body").1;
     assert_eq!(
@@ -427,10 +420,21 @@ fn car02_chained_trim_without_inline_base_body_resolves_during_replay() {
     );
 
     let mut backend = CarW1Backend;
-    let eval = history.snapshot().evaluate_part_features(&mut backend).unwrap();
+    let eval = history
+        .snapshot()
+        .evaluate_part_features(&mut backend)
+        .unwrap();
     let (_, body) = eval.body(trim2_id).expect("Trim2 body");
     let (min_b, max_b) = outer_loop_3d_bounds(body);
-    assert!((max_b[0] - 5.0).abs() < 1e-2, "expected x_max ~ 5, got {}", max_b[0]);
-    assert!((max_b[1] - 4.0).abs() < 1e-2, "expected y_max ~ 4, got {}", max_b[1]);
+    assert!(
+        (max_b[0] - 5.0).abs() < 1e-2,
+        "expected x_max ~ 5, got {}",
+        max_b[0]
+    );
+    assert!(
+        (max_b[1] - 4.0).abs() < 1e-2,
+        "expected y_max ~ 4, got {}",
+        max_b[1]
+    );
     assert!(min_b[0].abs() < 1e-2 && min_b[1].abs() < 1e-2);
 }

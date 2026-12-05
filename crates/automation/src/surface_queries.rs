@@ -12,8 +12,7 @@ use oblikovati_model::{
     history::DocumentSnapshot,
     surfacing::{
         ClassAContinuityTolerances, SurfaceBoundaryEdge,
-        align_rebuild::measure_surface_edge_continuity,
-        primary_surfaces::NurbsSurfacePatch,
+        align_rebuild::measure_surface_edge_continuity, primary_surfaces::NurbsSurfacePatch,
     },
 };
 use oblikovati_persistence::file_access::DocumentFiles;
@@ -242,29 +241,25 @@ fn resolve_patch_by_name<O: TransactionObserver, W: WorkspaceObserver, F: Docume
         .snapshot()
         .clone();
 
-    let direct_ref = SurfacingGeometryRef::SurfaceBody {
-        feature: trimmed.to_owned(),
-        face_index,
-    };
+    let direct_ref = SurfacingGeometryRef::surface_body(trimmed, face_index);
     if let Ok(patch) = resolve_surface_ref(&snapshot, &direct_ref) {
         return Ok(patch);
     }
 
-    if let Some(feature_name) =
-        resolve_body_name_to_feature(files, part_update, part_topology, document, &snapshot, trimmed)
-    {
-        let body_ref = SurfacingGeometryRef::SurfaceBody {
-            feature: feature_name,
-            face_index,
-        };
+    if let Some(feature_name) = resolve_body_name_to_feature(
+        files,
+        part_update,
+        part_topology,
+        document,
+        &snapshot,
+        trimmed,
+    ) {
+        let body_ref = SurfacingGeometryRef::surface_body(feature_name, face_index);
         return resolve_surface_ref(&snapshot, &body_ref).map_err(Error);
     }
 
     if let Some(feature_name) = resolve_srf_index_to_feature(&snapshot, trimmed) {
-        let body_ref = SurfacingGeometryRef::SurfaceBody {
-            feature: feature_name,
-            face_index,
-        };
+        let body_ref = SurfacingGeometryRef::surface_body(feature_name, face_index);
         return resolve_surface_ref(&snapshot, &body_ref).map_err(Error);
     }
 

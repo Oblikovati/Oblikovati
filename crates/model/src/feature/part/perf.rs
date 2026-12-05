@@ -83,12 +83,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         let outcome = self.evaluate_entry(snapshot, backend, id);
         let wall_ms = started.elapsed().as_secs_f64() * 1000.0;
         let (output_face_count, facet_count) = if outcome.is_ok() {
-            self.bodies_for_feature(id).fold((0usize, 0usize), |(faces, facets), body| {
-                (
-                    faces.saturating_add(backend.body_face_count(body)),
-                    facets.saturating_add(backend.body_facet_count(body)),
-                )
-            })
+            self.bodies_for_feature(id)
+                .fold((0usize, 0usize), |(faces, facets), body| {
+                    (
+                        faces.saturating_add(backend.body_face_count(body)),
+                        facets.saturating_add(backend.body_facet_count(body)),
+                    )
+                })
         } else {
             (0, 0)
         };
@@ -187,6 +188,7 @@ pub fn surfacing_input_cv_count(operation: &SurfacingOperation) -> usize {
         SurfacingOperation::SubdSurface { vertices, .. } => vertices.len(),
         SurfacingOperation::Curve3D { curve, .. } => curve.control_points.len(),
         SurfacingOperation::MeshSurface { mesh, .. } => mesh.vertices.len(),
+        SurfacingOperation::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
     }
 }
 
@@ -264,9 +266,7 @@ mod tests {
     }
 
     fn linear_curve(y: f64, count: usize) -> NurbsCurve3D {
-        let control_points: Vec<[f64; 3]> = (0..count)
-            .map(|i| [i as f64, y, 0.0])
-            .collect();
+        let control_points: Vec<[f64; 3]> = (0..count).map(|i| [i as f64, y, 0.0]).collect();
         let mut knots = vec![0.0, 0.0];
         let interior = count.saturating_sub(2);
         for i in 1..=interior {
@@ -323,7 +323,9 @@ mod tests {
         .expect("valid skin");
         let tok = history.begin("Create Skin1").unwrap();
         let skin_id = history
-            .edit(&tok, |snap, ids| snap.create_surfacing_feature("Skin1", skin, ids))
+            .edit(&tok, |snap, ids| {
+                snap.create_surfacing_feature("Skin1", skin, ids)
+            })
             .expect("create skin");
         history.commit(&tok, false).unwrap();
 

@@ -106,6 +106,9 @@ pub(crate) fn validate_feature_args(kind: &str, args: &Option<Value>) -> Result<
         return Err(Error(format!("{kind} arguments: expected a JSON object")));
     };
     for key in map.keys() {
+        if key == "parameterExpressions" && crate::surfacing::is_surfacing_kind(kind) {
+            continue;
+        }
         if !accepted.contains(&key.as_str()) {
             return Err(Error(format!(
                 "{kind} argument {key:?}: unknown key; accepted keys are {accepted:?}"

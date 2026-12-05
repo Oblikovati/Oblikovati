@@ -6,10 +6,7 @@ use super::{
 use crate::{
     feature::{
         FeatureId,
-        surfacing_feature::{
-            SurfacingFeatureDefinition, SurfacingOperation,
-            inputs::resolve_surface_body_ref_before,
-        },
+        surfacing_feature::{ResolvedSurfacingFeature, SurfacingFeatureDefinition},
     },
     history::DocumentSnapshot,
 };
@@ -24,21 +21,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Result<(), PartFeatureFailure<Failure>> {
-        let mut resolved = definition.resolve();
-        if let SurfacingOperation::TrimSurface {
-            base_body: slot @ None,
-            ..
-        } = &mut resolved.operation
-            && let Some(surf_ref) = definition
-                .input_refs()
-                .body_refs
-                .first()
-                .or_else(|| definition.input_refs().face_refs.first())
-            && let Ok((_, Some(prior_body))) =
-                resolve_surface_body_ref_before(snapshot, surf_ref, Some(feature))
-        {
-            *slot = Some(Box::new(prior_body));
-        }
+        let resolved = match definition.resolve_with_snapshot(snapshot, Some(feature)) {
+            Ok(operation) => ResolvedSurfacingFeature { operation },
+            Err(_) => definition.resolve(),
+        };
         let result = backend.evaluate_surfacing_feature(feature, resolved)?;
         if let Some(target_slot) =
             self.resolve_in_place_surfacing_target(snapshot, feature, definition)
@@ -58,13 +44,17 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Option<BodySlot> {
-        let target_name = definition.in_place_target_feature_name()?;
-        let target_id = snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .find(|record| record.id() != feature && record.name() == target_name)
-            .map(|record| record.id())?;
+        let target_id = if let Some(fid) = definition.in_place_target_feature_id() {
+            (fid != feature).then_some(fid)?
+        } else {
+            let target_name = definition.in_place_target_feature_name()?;
+            snapshot
+                .work_geometry
+                .features()
+                .iter()
+                .find(|record| record.id() != feature && record.name() == target_name)
+                .map(|record| record.id())?
+        };
         let mut live_slots = self
             .body_lineage
             .candidates(target_id)

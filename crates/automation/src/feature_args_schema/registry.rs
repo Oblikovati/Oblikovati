@@ -256,4 +256,22 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         accepted: SURFACING_CURVE3D_KEYS,
         fields: &[],
     },
+    KindSchema {
+        kind: crate::surfacing::KIND_CV_SCULPT,
+        summary: "Non-destructively sculpt control vertices on a NURBS surface in local UVN coordinates (supersedes target surface body in place).",
+        accepted: SURFACING_CV_SCULPT_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_CONVERT_FREEFORM_TO_NURBS,
+        summary: "Convert an existing Freeform feature's subdivision cage into a first-class multi-patch NURBS SurfaceBody.",
+        accepted: SURFACING_CONVERT_FREEFORM_KEYS,
+        fields: &[],
+    },
+    KindSchema {
+        kind: crate::surfacing::KIND_SURFACE_FROM_SUBDIV,
+        summary: "Convert a Freeform feature or SubD control cage into a first-class multi-patch NURBS SurfaceBody.",
+        accepted: SURFACING_CONVERT_FREEFORM_KEYS,
+        fields: &[],
+    },
 ];

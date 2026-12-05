@@ -6,6 +6,7 @@ mod parse;
 mod parse_blend_flange;
 mod parse_curve3d;
 mod parse_refs;
+pub(crate) mod parse_unified;
 mod reports;
 mod wire;
 mod wire_refs;
@@ -38,6 +39,9 @@ pub const KIND_CURVE_3D: &str = "curve3d";
 pub const KIND_CV_CURVE: &str = "cvCurve";
 pub const KIND_EDIT_POINT_CURVE: &str = "editPointCurve";
 pub const KIND_SECTION_CURVE: &str = "sectionCurve";
+pub const KIND_CV_SCULPT: &str = "cvSculpt";
+pub const KIND_CONVERT_FREEFORM_TO_NURBS: &str = "convertFreeformToNurbs";
+pub const KIND_SURFACE_FROM_SUBDIV: &str = "surfaceFromSubdiv";
 
 /// All first-class M49 surfacing `features.add` kinds routed to [`apply`].
 pub const ALL_SURFACING_KINDS: &[&str] = &[
@@ -62,6 +66,9 @@ pub const ALL_SURFACING_KINDS: &[&str] = &[
     KIND_CV_CURVE,
     KIND_EDIT_POINT_CURVE,
     KIND_SECTION_CURVE,
+    KIND_CV_SCULPT,
+    KIND_CONVERT_FREEFORM_TO_NURBS,
+    KIND_SURFACE_FROM_SUBDIV,
 ];
 
 /// Return `true` when `kind` is a first-class M49 surfacing feature kind.

@@ -65,6 +65,21 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 self.sketch_corner_construction,
             );
         }
+        if method == METHOD_SKETCH_PROJECT {
+            let owner: Option<&mut dyn crate::PartUpdateAccess<O, W, F>> =
+                match self.part_update.as_deref_mut() {
+                    Some(owner) => Some(owner),
+                    None => self
+                        .part_topology
+                        .as_deref_mut()
+                        .map(|owner| owner as &mut dyn crate::PartUpdateAccess<O, W, F>),
+                };
+            return crate::sketches::project::project_with_owner(
+                self.files,
+                owner,
+                crate::decode(method, request)?,
+            );
+        }
         if method == METHOD_SKETCH_PROJECT_CUT_EDGES {
             let owner: Option<&mut dyn crate::PartUpdateAccess<O, W, F>> =
                 match self.part_update.as_deref_mut() {
