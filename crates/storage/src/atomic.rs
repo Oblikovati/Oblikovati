@@ -52,9 +52,9 @@ pub struct AtomicWriteError {
 /// Directory metadata durability across power loss is outside this operation.
 ///
 /// ```no_run
-/// use oblikovati_persistence::atomic::{replace_file, NativeAtomicFiles};
+/// use oblikovati_storage::{replace_file, NativeAtomicFiles, AtomicWriteError};
 /// replace_file(std::path::Path::new("part.obk"), b"encoded snapshot", &mut NativeAtomicFiles)?;
-/// # Ok::<(), oblikovati_persistence::atomic::AtomicWriteError>(())
+/// # Ok::<(), AtomicWriteError>(())
 /// ```
 pub fn replace_file<Files: AtomicFiles>(
     destination: &Path,
@@ -72,7 +72,7 @@ pub fn replace_file<Files: AtomicFiles>(
 }
 
 /// Publish complete bytes at a new path, for example `create_file(path, bytes, &mut NativeAtomicFiles)?`.
-pub(crate) fn create_file<Files: AtomicFiles>(
+pub fn create_file<Files: AtomicFiles>(
     destination: &Path,
     contents: &[u8],
     files: &mut Files,

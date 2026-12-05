@@ -2,8 +2,8 @@
 
 use crate::{
     atomic::{AtomicFiles, NativeAtomicFiles},
-    load::{NativePackageReader, PackageFileReader},
-    project::{NativeProjectFileProbe, ProjectFileProbe},
+    probe::{NativeProjectFileProbe, ProjectFileProbe},
+    reader::{NativePackageReader, PackageFileReader},
 };
 use std::{
     io,
@@ -11,6 +11,8 @@ use std::{
 };
 
 mod memory;
+#[cfg(test)]
+mod memory_tests;
 pub use memory::{MemoryDocumentFiles, MemoryStagedFile};
 
 /// Filesystem boundary for canonical-path lookup, reads, and atomic replacement.

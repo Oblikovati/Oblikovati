@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Refuse YAML keys whose original merge semantics were lost during decoding.
-use super::{Mapping, PackageCodecError, Value};
+use crate::raw_package::PackageCodecError;
+use serde_yaml_ng::{Mapping, Value};
 
-pub(crate) fn reject_ambiguous_merge_keys(root: &Mapping) -> Result<(), PackageCodecError> {
+pub fn reject_ambiguous_merge_keys(root: &Mapping) -> Result<(), PackageCodecError> {
     let mut pending = Vec::new();
     collect_mapping(root, &mut pending)?;
     validate_pending(pending)
 }
 
-pub(crate) fn reject_ambiguous_merge_value(value: &Value) -> Result<(), PackageCodecError> {
+pub fn reject_ambiguous_merge_value(value: &Value) -> Result<(), PackageCodecError> {
     validate_pending(vec![value])
 }
 
