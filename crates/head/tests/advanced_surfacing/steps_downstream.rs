@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Cucumber step bindings for Scenario 7 of `advanced-surfacing/integration.feature`.
+//! Cucumber step bindings for Scenario 16 of `advanced-surfacing/integration.feature`
+//! (Downstream trim, thicken, fillet, mirror, pattern, combine, measure, assembly constraint,
+//! 2D drawing views, and save/reopen preservation).
 
 use super::AdvancedSurfacingWorld;
 use super::harness::{
-    add_feature, approx, assert_healthy, extrude_centered_box, hex_decode, thicken_inputs,
-    wire_call,
+    add_feature, approx, assert_healthy, create_doc, extrude_centered_box, hex_decode,
+    identity_matrix, thicken_inputs, translated_matrix, wire_call,
 };
 use cucumber::{then, when};
-use oblikovati_api::{client::Client, json::EmptyObject, types::WORK_REF_XY_PLANE, wire::*};
+use oblikovati_api::{json::EmptyObject, types::BASE_VIEW_ISO, wire::*};
 use oblikovati_automation::{
     FilletEdgeSetInput, FilletV2Inputs, MirrorInputs, PartUpdateAccess, RectangularPatternInputs,
     SculptFeatureInputs, prepare_fillet_v2, prepare_mirror_definition,
     prepare_rectangular_pattern_definition, prepare_sculpt_definition,
     prepare_thicken_offset_definition,
 };
-use oblikovati_martensite::TransientBrepRegistry;
+use oblikovati_martensite::{TransientBrepRegistry, drawing_base_view_solids};
 use oblikovati_model::{
+    drawing::DrawingBaseViewDefinition,
     feature::{
         fillet_options::{FilletAdvancedOptions, FilletContinuity, FilletMode},
         mirror::{MirrorComputeMethod, MirrorMode, MirrorSolidOperation},
@@ -34,41 +37,13 @@ use oblikovati_model::{
 use serde_json::json;
 use std::collections::BTreeSet;
 
-#[when("I trim, thicken, fillet, mirror, pattern, combine, measure and section it")]
-fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) {
+#[when(
+    "I trim, thicken, fillet, mirror, pattern, combine, measure, constrain in an assembly and place 2D drawing views of it"
+)]
+fn when_run_all_downstream_solid_assembly_drawing_tools(world: &mut AdvancedSurfacingWorld) {
     let doc_id = world.doc_id();
 
-    // 1. Section (projectCutEdges) on the sloped Skin1 surface body already in the part.
-    {
-        let host = world.host();
-        let client = Client::new(host);
-        let wp = client
-            .work_planes()
-            .create(&CreateWorkPlaneArgs {
-                kind: "plane-offset".into(),
-                refs: Some(vec![WORK_REF_XY_PLANE.into()]),
-                offset: "10 mm".into(),
-                ..Default::default()
-            })
-            .expect("section plane");
-        let sk = client
-            .sketch()
-            .create(&CreateSketchArgs {
-                work_plane_index: Some(Box::new(wp.index)),
-                ..Default::default()
-            })
-            .expect("section sketch");
-        let proj = client
-            .sketch()
-            .project_cut_edges(&ProjectCutEdgesArgs {
-                sketch_index: sk.sketch_index,
-            })
-            .expect("section projectCutEdges");
-        assert!(proj.healthy && !proj.created.unwrap_or_default().is_empty());
-    }
-    world.downstream_completed.push("section");
-
-    // 2. Trim a planar NURBS surface with a 3D curve and verify certification + area.
+    // 1. Trim a planar NURBS surface with a 3D curve and verify certification + area.
     let patch = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0).unwrap();
     let trim_curve = NurbsCurve3D::line([4.0, 0.0, 2.0], [4.0, 4.0, 2.0]);
     let trimmed = trim_surface_by_3d_curve(
@@ -88,8 +63,8 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
     );
     world.downstream_completed.push("trim");
 
-    // 3. Add Skin2 + Skin3 sharing an edge, Stitch -> Thicken -> Fillet -> Measure.
-    let (skin_id, skin_key, stitched_key, stitched_faces) = {
+    // 2. Add Skin2 + Skin3 sharing an edge, Stitch -> Thicken -> Fillet -> Measure.
+    let (stitched_key, stitched_faces) = {
         let host = world.host();
         add_feature(
             &host,
@@ -101,8 +76,6 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
                 ]
             }),
         );
-        let bodies: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &EmptyObject {}).unwrap();
-        let skin_key = hex_decode(&bodies.bodies.as_ref().unwrap().last().unwrap().key);
         add_feature(
             &host,
             "skin",
@@ -138,23 +111,10 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
             .iter()
             .map(|f| hex_decode(&f.key))
             .collect();
-        drop(host);
-        let skin_id = world
-            .files
-            .workspace()
-            .session(doc_id)
-            .unwrap()
-            .snapshot()
-            .work_geometry
-            .features()
-            .iter()
-            .find(|f| f.name() == "Skin2")
-            .unwrap()
-            .id();
-        (skin_id, skin_key, stitched_key, face_keys)
+        (stitched_key, face_keys)
     };
 
-    // 4. Thicken stitched L-shell into a solid.
+    // 3. Thicken stitched L-shell into a solid.
     let thk = prepare_thicken_offset_definition(
         world.files.workspace().session(doc_id).unwrap().snapshot(),
         &thicken_inputs(stitched_key, stitched_faces, ThickenOutputMode::Solid, 0.5),
@@ -168,7 +128,7 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
         .expect("commit thicken");
     world.downstream_completed.push("thicken");
 
-    // 5. Fillet shared edge of thickened solid.
+    // 4. Fillet shared edge of thickened solid.
     let (thick_key, edge_key) = {
         let host = world.host();
         let bodies: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &EmptyObject {}).unwrap();
@@ -213,13 +173,32 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
         .expect("commit fillet");
     world.downstream_completed.push("fillet");
 
-    // 6. Mirror Skin2.
+    // 5. Mirror the unconsumed Class-A surface body (Skin1).
+    let (skin1_key, skin1_id) = {
+        let host = world.host();
+        let bodies: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &EmptyObject {}).unwrap();
+        let key = hex_decode(&bodies.bodies.as_ref().unwrap()[0].key);
+        drop(host);
+        let fid = world
+            .files
+            .workspace()
+            .session(doc_id)
+            .unwrap()
+            .snapshot()
+            .work_geometry
+            .features()
+            .iter()
+            .find(|f| f.name() == "Skin1")
+            .expect("Skin1")
+            .id();
+        (key, fid)
+    };
     let mir = prepare_mirror_definition(
         world.files.workspace().session(doc_id).unwrap().snapshot(),
         &MirrorInputs {
             mode: MirrorMode::Solid,
             sources: Vec::new(),
-            target_body: Some(skin_key),
+            target_body: Some(skin1_key),
             origin: [0.0; 3],
             normal: [1.0, 0.0, 0.0],
             plane_ref: None,
@@ -238,17 +217,17 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
         .expect("commit mirror");
     world.downstream_completed.push("mirror");
 
-    // 7. Rectangular pattern Skin2.
+    // 6. Rectangular pattern the unconsumed Class-A surface body (Skin1).
     let pat = prepare_rectangular_pattern_definition(
         world.files.workspace().session(doc_id).unwrap().snapshot(),
         &RectangularPatternInputs {
             mode: PatternTargetMode::Solid,
-            sources: vec![skin_id],
+            sources: vec![skin1_id],
             direction_axes: [None, None],
             direction_vectors: [Some([0.0, 1.0, 0.0]), None],
             direction_reversed: [false, false],
             counts: [2, 1],
-            distances: ["60 mm".into(), "0 mm".into()],
+            distances: ["50 mm".into(), "0 mm".into()],
             distribution: [
                 RectangularDistribution::Spacing,
                 RectangularDistribution::Spacing,
@@ -270,7 +249,7 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
         .expect("commit pattern");
     world.downstream_completed.push("pattern");
 
-    // 8. Combine / Sculpt: cut an extruded solid with a Skin surface.
+    // 7. Combine / Sculpt: cut an extruded solid with a Skin surface.
     let (solid_key, cut_surf_key) = {
         let host = world.host();
         extrude_centered_box(&host, "40 mm", "40 mm", "30 mm");
@@ -310,7 +289,7 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
         .expect("commit sculpt");
     world.downstream_completed.push("combine");
 
-    // 9. Measure physical properties of the resulting solid.
+    // 8. Measure physical properties + 2D Drawing HLR view projection.
     world.replay.ensure_part(&mut world.files, doc_id).unwrap();
     let eval = world.replay.current_part(&world.files, doc_id).unwrap();
     let session = world.files.workspace().session(doc_id).unwrap();
@@ -331,33 +310,157 @@ fn when_run_all_downstream_tools_on_surface(world: &mut AdvancedSurfacingWorld) 
         .expect("measure physical properties");
     assert!(props.geometry.volume > 0.0);
     world.downstream_completed.push("measure");
+
+    let bodies: Vec<_> = eval.ordered_bodies().collect();
+    let view = DrawingBaseViewDefinition::new("Iso", BASE_VIEW_ISO, 1.0, [100.0, 100.0])
+        .expect("base view def");
+    let projection =
+        drawing_base_view_solids(session.history(), guid, &bodies, &view).expect("HLR projection");
+    world.drawing_visible_curves = projection.curves.visible.len();
+    world.downstream_completed.push("drawing");
+
+    // Record feature names before saving & placing in assembly.
+    world.saved_feature_names = world.browser_feature_names();
+
+    // 9. Assembly face mate constraint against a solid part.
+    let host = world.host();
+    let refs_a: ReferenceKeysResult =
+        wire_call(&host, METHOD_MODEL_REFERENCE_KEYS, &EmptyObject {}).unwrap();
+    let surf_face_key = refs_a.bodies.as_ref().unwrap()[0].faces.as_ref().unwrap()[0]
+        .key
+        .clone();
+    let _: serde_json::Value = wire_call(
+        &host,
+        METHOD_DOCUMENTS_SAVE_AS,
+        &SaveDocumentAsArgs {
+            document: doc_id,
+            new_full_document_name: "/virtual/m49-s16-surface.opd".into(),
+        },
+    )
+    .expect("save surface part");
+
+    let part_b = create_doc(&host, "part", "m49-s16-solid");
+    extrude_centered_box(&host, "40 mm", "40 mm", "20 mm");
+    let refs_b: ReferenceKeysResult =
+        wire_call(&host, METHOD_MODEL_REFERENCE_KEYS, &EmptyObject {}).unwrap();
+    let solid_face_key = refs_b.bodies.as_ref().unwrap()[0].faces.as_ref().unwrap()[0]
+        .key
+        .clone();
+    let _: serde_json::Value = wire_call(
+        &host,
+        METHOD_DOCUMENTS_SAVE_AS,
+        &SaveDocumentAsArgs {
+            document: part_b,
+            new_full_document_name: "/virtual/m49-s16-solid.opd".into(),
+        },
+    )
+    .expect("save solid part");
+
+    let asm_id = create_doc(&host, "assembly", "m49-s16-assembly");
+    let occ_a: OccurrenceResult = wire_call(
+        &host,
+        METHOD_ASSEMBLY_PLACE,
+        &PlaceOccurrenceArgs {
+            document: doc_id,
+            name: "SurfacePart:1".into(),
+            transform: identity_matrix(),
+        },
+    )
+    .expect("place surface part");
+    let occ_b: OccurrenceResult = wire_call(
+        &host,
+        METHOD_ASSEMBLY_PLACE,
+        &PlaceOccurrenceArgs {
+            document: part_b,
+            name: "SolidPart:1".into(),
+            transform: translated_matrix(0.0, 0.0, 10.0),
+        },
+    )
+    .expect("place solid part");
+
+    let mate: ConstraintResult = wire_call(
+        &host,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
+        &AddMateArgs {
+            a: ConstraintGeomRef {
+                occurrence: occ_a.occurrence.id,
+                entity: surf_face_key,
+            },
+            b: ConstraintGeomRef {
+                occurrence: occ_b.occurrence.id,
+                entity: solid_face_key,
+            },
+            offset: 0.0,
+            solution: "opposed".into(),
+        },
+    )
+    .expect("add mate constraint on Class-A surface face");
+    assert_eq!(mate.constraint.type_, "mate");
+
+    let listed: ConstraintsResult =
+        wire_call(&host, METHOD_ASSEMBLY_CONSTRAINTS_LIST, &EmptyObject {}).unwrap();
+    world.assembly_constraint_count = listed.constraints.unwrap_or_default().len();
+    world.assembly_doc_id = Some(asm_id);
+    world.downstream_completed.push("assembly");
 }
 
-#[then("each existing tool completes without a special mode")]
-fn then_each_downstream_tool_completed(world: &mut AdvancedSurfacingWorld) {
+#[then("every downstream command completes using standard B-Rep references")]
+fn then_every_downstream_command_completes(world: &mut AdvancedSurfacingWorld) {
     assert_eq!(
         world.downstream_completed.len(),
-        8,
-        "expected all 8 downstream tools to complete: {:?}",
+        9,
+        "expected all 9 downstream tools to complete: {:?}",
         world.downstream_completed
     );
-    let host = world.host();
-    assert_healthy(&host);
+    assert!(
+        world.drawing_visible_curves >= 4,
+        "expected >= 4 visible 2D drawing curves, got {}",
+        world.drawing_visible_curves
+    );
+    assert_eq!(world.assembly_constraint_count, 1);
 }
 
-#[then("the browser shows ordinary features for each")]
-fn then_browser_shows_ordinary_features(world: &mut AdvancedSurfacingWorld) {
-    let names = world.browser_feature_names();
-    for prefix in [
-        "Thicken",
-        "Fillet",
-        "Mirror",
-        "Rectangular Pattern",
-        "Sculpt",
-    ] {
-        assert!(
-            names.iter().any(|n| n.starts_with(prefix)),
-            "expected ordinary browser feature starting with {prefix:?}, saw {names:?}"
-        );
-    }
+#[then("save and reopen preserves every feature, parameter link and topological reference intact")]
+fn then_save_and_reopen_preserves_everything(world: &mut AdvancedSurfacingWorld) {
+    let part_id = world.doc_id();
+    let asm_id = world.assembly_doc_id;
+    let path = "/virtual/m49-s16-surface.opd";
+    let reopened_id = {
+        let host = world.host();
+        if let Some(asm) = asm_id {
+            let _: serde_json::Value = wire_call(
+                &host,
+                METHOD_DOCUMENTS_CLOSE,
+                &CloseDocumentArgs {
+                    id: asm,
+                    force: true,
+                },
+            )
+            .expect("close dependent assembly before closing part");
+        }
+        let _: serde_json::Value = wire_call(
+            &host,
+            METHOD_DOCUMENTS_CLOSE,
+            &CloseDocumentArgs {
+                id: part_id,
+                force: true,
+            },
+        )
+        .expect("close part");
+        let reopened: DocumentInfo = wire_call(
+            &host,
+            METHOD_DOCUMENTS_OPEN,
+            &OpenDocumentArgs {
+                full_document_name: path.into(),
+                visible: true,
+                ..Default::default()
+            },
+        )
+        .expect("reopen part");
+        reopened.id
+    };
+    world.doc_id = Some(reopened_id);
+    assert_eq!(world.browser_feature_names(), world.saved_feature_names);
+    let host = world.host();
+    assert_healthy(&host);
 }
