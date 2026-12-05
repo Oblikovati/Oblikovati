@@ -179,6 +179,13 @@ pub mod planar_curve;
 pub mod sketch_region;
 
 mod body_queries;
+pub use body_queries::{
+    BodyEdgeEvaluateOutput, BodyEdgeGeometryOutput, BodyFaceGeometryOutput,
+    EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT, EDGE_EVAL_SECOND_DERIVATIVE,
+    EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE, FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample,
+    FaceDifferentialOutput, FaceSecondDerivativeSample, compute_surface_curvature,
+    curve_curvature_and_normal, shape_to_brep_model,
+};
 mod transient_brep;
 pub use transient_brep::{SurfacingBodyMetrics, TransientBrepRegistry};
 
