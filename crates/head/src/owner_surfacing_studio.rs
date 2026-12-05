@@ -136,6 +136,7 @@ impl_desktop_owner! {
             isoparm_display_spans: studio.isoparm_display_spans,
             show_cvs: studio.studio_shell.show_cvs,
             show_hulls: studio.studio_shell.show_hulls,
+            show_curvature_comb: studio.show_curvature_comb,
             control_panel_open: studio.control_panel_open,
             active_surface_info: self.active_surfacing_surface_info(),
             layer_count: studio.studio_shell.layers.len(),
@@ -350,6 +351,12 @@ impl_desktop_owner! {
                 self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
+            ToggleCurvatureComb => {
+                self.surfacing_studio.show_curvature_comb =
+                    !self.surfacing_studio.show_curvature_comb;
+                self.part_scenes.invalidate_presentation();
+                Ok(true)
+            }
             SetDiagnosticShader(mode) => {
                 let next = mode.map(gui_to_model_shader_mode);
                 if self.diagnostic_shader == next {
@@ -357,6 +364,7 @@ impl_desktop_owner! {
                 }
                 self.diagnostic_shader = next;
                 self.surfacing_studio.studio_shell.diagnostic_shader = next;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             SetDiagnosticShaderParams(params) => {
@@ -365,6 +373,7 @@ impl_desktop_owner! {
                     return Ok(false);
                 }
                 self.surfacing_studio.diagnostic_shader_params = next;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             ApplyDiagnosticShaderPreset(preset) => {
@@ -378,6 +387,7 @@ impl_desktop_owner! {
                 self.diagnostic_shader = next_mode;
                 self.surfacing_studio.studio_shell.diagnostic_shader = next_mode;
                 self.surfacing_studio.diagnostic_shader_params = next_params;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             _ => Ok(false),

@@ -98,6 +98,14 @@ pub(crate) fn draw_viewport_display_bar(
             ui.same_line();
             toggle_chip(
                 ui,
+                "Comb",
+                surf.show_curvature_comb,
+                GuiAdvancedSurfacingAction::ToggleCurvatureComb,
+                actions,
+            );
+            ui.same_line();
+            toggle_chip(
+                ui,
                 "Symmetry",
                 surf.symmetry_active,
                 GuiAdvancedSurfacingAction::ToggleSymmetry,

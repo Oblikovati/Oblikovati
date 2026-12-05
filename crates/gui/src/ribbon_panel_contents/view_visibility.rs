@@ -92,7 +92,45 @@ pub(super) fn draw_inspect_analysis_panel(
     drop(disabled);
     drop(lit);
 
+    draw_inspect_diagnostic_toggles(ui, origin, state, icons, actions);
     owners.workspace.pending_layout |= draw_diagnostic_shader_popup(ui, state, owners, actions);
+}
+
+fn draw_inspect_diagnostic_toggles(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    use crate::{GuiAdvancedSurfacingAction as A, GuiDiagnosticShaderMode as M};
+    let active_mode = state.advanced_surfacing.active_diagnostic_shader;
+    let lit_color = ui.style_color(imgui::StyleColor::ButtonActive);
+    let shader_toggle = |mode: M| {
+        let is_on = active_mode == Some(mode);
+        let next = if is_on { None } else { Some(mode) };
+        (is_on, GuiShellAction::AdvancedSurfacing(A::SetDiagnosticShader(next)))
+    };
+    let entries = [
+        ("Zebra", shader_toggle(M::Zebra)),
+        ("Isophotes", shader_toggle(M::Isophote)),
+        ("Gaussian Curvature", shader_toggle(M::GaussianCurvature)),
+        ("Mean Curvature", shader_toggle(M::MeanCurvature)),
+        ("Draft Angle", shader_toggle(M::DraftAngle)),
+        (
+            "Curvature Comb",
+            (
+                state.advanced_surfacing.show_curvature_comb,
+                GuiShellAction::AdvancedSurfacing(A::ToggleCurvatureComb),
+            ),
+        ),
+    ];
+    for (idx, (label, (is_on, action))) in entries.into_iter().enumerate() {
+        let (position, size) = icons.appearance.cell(idx + 1);
+        icons.cursor(ui, origin, position);
+        let _lit = is_on.then(|| ui.push_style_color(imgui::StyleColor::Button, lit_color));
+        icons.command_button(ui, label, action, state, size, actions);
+    }
 }
 
 fn draw_diagnostic_shader_popup(

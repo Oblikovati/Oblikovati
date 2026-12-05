@@ -126,8 +126,11 @@ fn consolidated_seven_surface_panels_wire_all_live_commands_without_promote_plan
     }
 
     let solidify = solidify_panel_entries();
-    assert_eq!(solidify.len(), 1);
-    assert_eq!(solidify[0].0, "Stitch");
+    let solidify_labels: Vec<&str> = solidify.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        solidify_labels,
+        ["Stitch", "Thicken / Offset", "Sculpt", "Boundary Patch"]
+    );
 
     let work_sym = work_symmetry_panel_entries();
     let ws_labels: Vec<&str> = work_sym.iter().map(|(label, _, _)| *label).collect();

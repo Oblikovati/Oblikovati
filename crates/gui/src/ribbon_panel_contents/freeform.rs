@@ -216,6 +216,11 @@ pub(super) fn freeform_tools_controls(
             GuiShellAction::Freeform(GuiFreeformAction::OpenMakeUniform),
             false,
         ),
+        (
+            "Convert to NURBS",
+            GuiShellAction::Freeform(GuiFreeformAction::ConvertToNurbs),
+            false,
+        ),
     ]
     .into_iter()
     .enumerate()

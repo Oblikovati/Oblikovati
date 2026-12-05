@@ -177,6 +177,8 @@ pub struct GuiAdvancedSurfacingState {
     pub show_cvs: bool,
     /// Whether NURBS control hulls are displayed (#4260).
     pub show_hulls: bool,
+    /// Whether live 3D curvature comb overlays are displayed on curves and surface boundaries (#4255).
+    pub show_curvature_comb: bool,
     /// Whether the dockable Surfacing Control Panel is open (#4255, #4260).
     pub control_panel_open: bool,
     /// Degree/span summary of the active surfacing feature for the Control Panel.
@@ -228,6 +230,7 @@ impl Default for GuiAdvancedSurfacingState {
             isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
             show_cvs: false,
             show_hulls: false,
+            show_curvature_comb: false,
             control_panel_open: false,
             active_surface_info: None,
             layer_count: 0,
@@ -332,6 +335,7 @@ pub enum GuiAdvancedSurfacingAction {
     SetSurfacingControlPanelOpen(bool),
     ToggleCvDisplay,
     ToggleHullDisplay,
+    ToggleCurvatureComb,
     SetDiagnosticShader(Option<GuiDiagnosticShaderMode>),
     SetDiagnosticShaderParams(DiagnosticShaderParams),
     ApplyDiagnosticShaderPreset(GuiDiagnosticShaderPreset),

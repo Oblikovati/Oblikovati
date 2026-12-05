@@ -425,3 +425,54 @@ fn live_preview_emits_shaded_triangles_and_3d_manipulator_cues_and_browser_layer
     let updated = owner.gui_browser_snapshot(doc).unwrap();
     assert!(!updated.layers[0].visible && updated.layers[0].is_reference);
 }
+
+#[test]
+fn freeform_convert_to_nurbs_commits_conformal_bspline_surface_with_undo_redo() {
+    use oblikovati_gui::{GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxRequest};
+    use oblikovati_model::feature::freeform::FreeformBoxDirection;
+    use oblikovati_model::feature::non_parametric_base::NonParametricBaseOutputType;
+    use oblikovati_model::feature::work_plane::{WorkPlaneOrigin, WorkPlaneReference};
+
+    let (mut owner, doc) = new_part_owner();
+    let generation = owner.files.workspace().session(doc).unwrap().generation();
+    owner
+        .freeform_box_command(GuiFreeformBoxAction::Commit(Box::new(GuiFreeformBoxRequest {
+            document: doc,
+            generation,
+            form_id: None,
+            plane: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
+            center_cm: [0.0, 0.0],
+            length_cm: 4.0,
+            width_cm: 4.0,
+            height_cm: 4.0,
+            length_faces: 2,
+            width_faces: 2,
+            height_faces: 2,
+            direction: FreeformBoxDirection::OneSide,
+            symmetry_length: false,
+            symmetry_width: false,
+            symmetry_height: false,
+        })))
+        .unwrap();
+    assert!(owner.active_freeform_for(doc).is_some());
+
+    owner.freeform_command(GuiFreeformAction::ConvertToNurbs).unwrap();
+    assert!(owner.active_freeform_for(doc).is_none());
+    {
+        let s = owner.files.workspace().session(doc).unwrap();
+        let feats = s.snapshot().work_geometry.features();
+        assert_eq!(feats.len(), 2);
+        let PartFeatureDefinition::NonParametricBase(base) = feats[1].definition() else {
+            panic!("expected NonParametricBase NURBS surface feature");
+        };
+        assert_eq!(base.output_type(), NonParametricBaseOutputType::Surface);
+        let body = base.body_definition();
+        assert!(!body.solid);
+        assert!(body.faces.len() >= 6);
+        assert!(body.faces.iter().all(|f| f.surface.bspline.is_some()));
+    }
+    owner.files.commands(doc).unwrap().undo().unwrap();
+    assert_eq!(owner.files.workspace().session(doc).unwrap().snapshot().work_geometry.features().len(), 1);
+    owner.files.commands(doc).unwrap().redo().unwrap();
+    assert_eq!(owner.files.workspace().session(doc).unwrap().snapshot().work_geometry.features().len(), 2);
+}
