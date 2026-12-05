@@ -392,7 +392,7 @@ fn extrude_shortcut_reopens_after_cancel_without_intercepting_text() {
     world.pump(Vec::new());
     world.expect_no_text("Distance A");
     let generation = document_generation(&mut world, document);
-    world.key(oblikovati_viewport::ViewportPhysicalKey::E, false);
+    world.key_shift(oblikovati_viewport::ViewportPhysicalKey::E);
     world.pump(Vec::new());
     world.expect_text("Distance A");
     assert_no_feature(&mut world, document, generation);
@@ -443,7 +443,7 @@ fn extrusion_shortcut_leaves_sketch_alias_input_available() {
 fn extrusion_shortcut_on_empty_part_starts_plane_selection() {
     let mut world = ApplicationWorld::new();
     world.add_template(oblikovati_gui::GuiTemplateKind::Part);
-    world.key(oblikovati_viewport::ViewportPhysicalKey::E, false);
+    world.key_shift(oblikovati_viewport::ViewportPhysicalKey::E);
     world.pump(Vec::new());
     world.expect_text("XY Plane");
     world.click_text("XY Plane");

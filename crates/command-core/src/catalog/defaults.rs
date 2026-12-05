@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
+
+use super::{CommandAvailability, CommandDescriptor};
+use crate::cmdline::{CommandContext, CommandSpec, CommandVocabulary};
+use oblikovati_api::{
+    types::{
+        ASSEMBLY_RIBBON, BASE_ENVIRONMENT, DRAWING_RIBBON, Environment, LARGE_ICON_BUTTON,
+        PART_RIBBON, RibbonKey, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT,
+    },
+    wire::CreateCommandArgs,
+};
+
+const SINGLE_LETTER_ALIASES: &[(&str, &str)] = &[
+    ("Sketch.Line", "L"),
+    ("Sketch.Circle", "C"),
+    ("Create.Extrude", "E"),
+    ("Create.Revolve", "R"),
+    ("Modify.Fillet", "F"),
+    ("edit.undo", "U"),
+];
+
+pub(super) fn canonical_default_descriptors() -> Vec<CommandDescriptor> {
+    CommandVocabulary::default_vocabulary()
+        .entries()
+        .iter()
+        .map(descriptor_from_spec)
+        .collect()
+}
+
+fn descriptor_from_spec(spec: &CommandSpec) -> CommandDescriptor {
+    let (ribbon, environment, availability) = context_mapping(spec.context);
+    let mut desc = CommandDescriptor::builtin(spec.action_id, display_name_for(spec));
+    desc.ribbon = ribbon;
+    desc.tab = spec.context.label().into();
+    desc.category = spec.category.label().into();
+    desc.environment = environment;
+    desc.availability = availability;
+    desc.alias = single_letter_alias(spec.action_id)
+        .unwrap_or(spec.canonical)
+        .into();
+    desc.tooltip = spec.summary.into();
+    desc.tooltip_title = desc.display_name.clone();
+    desc.tooltip_expanded = spec.example.into();
+    desc.keywords = spec_keywords(spec);
+    if matches!(spec.action_id, "Sketch.Line" | "Create.Extrude") {
+        desc.button_style = LARGE_ICON_BUTTON;
+    }
+    desc
+}
+
+fn context_mapping(ctx: CommandContext) -> (RibbonKey, Environment, CommandAvailability) {
+    let (env, avail) = match ctx {
+        CommandContext::Global => (BASE_ENVIRONMENT, CommandAvailability::Always),
+        CommandContext::Sketch2D => (
+            SKETCH_ENVIRONMENT,
+            CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT),
+        ),
+        CommandContext::Sketch3D => (
+            SKETCH3_D_ENVIRONMENT,
+            CommandAvailability::RequiresEnvironment(SKETCH3_D_ENVIRONMENT),
+        ),
+        _ => (
+            BASE_ENVIRONMENT,
+            CommandAvailability::RequiresActiveDocument,
+        ),
+    };
+    (ribbon_for(ctx), env, avail)
+}
+
+fn ribbon_for(ctx: CommandContext) -> RibbonKey {
+    match ctx {
+        CommandContext::Assembly => ASSEMBLY_RIBBON,
+        CommandContext::Drawing => DRAWING_RIBBON,
+        _ => PART_RIBBON,
+    }
+}
+
+fn display_name_for(spec: &CommandSpec) -> String {
+    spec.action_id
+        .rsplit('.')
+        .next()
+        .unwrap_or(spec.canonical)
+        .to_owned()
+}
+
+fn single_letter_alias(action_id: &str) -> Option<&'static str> {
+    SINGLE_LETTER_ALIASES
+        .iter()
+        .find(|&&(id, _)| id == action_id)
+        .map(|&(_, alias)| alias)
+}
+
+fn spec_keywords(spec: &CommandSpec) -> Vec<String> {
+    let mut kw = Vec::with_capacity(1 + spec.aliases.len());
+    kw.push(spec.canonical.to_owned());
+    kw.extend(spec.aliases.iter().map(|alias| (*alias).to_owned()));
+    kw
+}
+
+pub(super) fn descriptor_from_create_args(args: &CreateCommandArgs) -> CommandDescriptor {
+    let mut d = CommandDescriptor::builtin(&args.id, &args.display_name);
+    d.ribbon = args.ribbon.clone();
+    d.ribbons = args.ribbons.clone().unwrap_or_default();
+    d.tab = args.tab.clone();
+    d.category = args.category.clone();
+    d.kind = args.kind;
+    d.button_style = args.button_style;
+    d.placement = args.placement;
+    d.environment = args.environment;
+    d.environment_id = args.environment_id.clone();
+    d.alias = args.alias.clone();
+    d.items = args.items.clone().unwrap_or_default();
+    d.is_addin = true;
+    apply_visual_metadata(&mut d, args);
+    d
+}
+
+fn apply_visual_metadata(d: &mut CommandDescriptor, args: &CreateCommandArgs) {
+    d.icon = args.icon.clone();
+    d.icon_svg = args.icon_svg.clone();
+    d.icon_small_svg = args.icon_small_svg.clone();
+    d.tooltip = args.tooltip.clone();
+    d.tooltip_title = args.tooltip_title.clone();
+    d.tooltip_expanded = args.tooltip_expanded.clone();
+}

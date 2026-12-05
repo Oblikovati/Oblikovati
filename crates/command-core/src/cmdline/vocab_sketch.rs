@@ -2,6 +2,7 @@
 //! Sketch 2D and 3D command vocabulary entries from the Go Command Manual.
 use super::{CommandCategory, CommandContext, CommandSpec};
 
+#[rustfmt::skip]
 pub(super) const SKETCH_2D_COMMANDS: &[CommandSpec] = &[
     // Draw & lifecycle
     CommandSpec::new(
@@ -422,6 +423,7 @@ pub(super) const SKETCH_2D_COMMANDS: &[CommandSpec] = &[
     ),
 ];
 
+#[rustfmt::skip]
 pub(super) const SKETCH_3D_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Sketch3D.Line", "LINE3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Draw a 3D sketch line or polyline.", "LINE3D 0,0,0 10,0,5"),
     CommandSpec::new("Sketch3D.Arc", "ARC3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Draw a 3D sketch arc.", "ARC3D 0,0,0 5,5,0 10,0,0"),

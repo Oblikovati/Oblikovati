@@ -28,6 +28,9 @@ pub(crate) fn canonical_desktop_id(action_id: &str) -> &str {
     }
 }
 
+const LEGACY_VIEW_HOME: &str = "view.home";
+const LEGACY_VIEW_PREVIOUS: &str = "view.previous";
+
 /// Map a desktop keymap action ID back to its Command Vocabulary action ID for canonical echoes.
 pub(crate) fn vocabulary_action_id(desktop_id: &str) -> &str {
     match desktop_id {
@@ -48,8 +51,8 @@ pub(crate) fn vocabulary_action_id(desktop_id: &str) -> &str {
         "constraint-perpendicular" => "Sketch.Perpendicular",
         "constraint-tangent" => "Sketch.Tangent",
         "dimension" => "Sketch.Dimension",
-        "view.home" => "View.Home",
-        "view.previous" => "View.Previous",
+        LEGACY_VIEW_HOME => "View.Home",
+        LEGACY_VIEW_PREVIOUS => "View.Previous",
         other => other,
     }
 }

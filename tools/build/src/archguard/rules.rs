@@ -98,7 +98,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-            40,
+            110,
         ),
     ),
     (
@@ -358,6 +358,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
+                "oblikovati-command-core",
                 "oblikovati-workspace",
                 "oblikovati-viewport",
                 "oblikovati-head",

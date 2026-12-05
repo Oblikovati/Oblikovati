@@ -2,7 +2,7 @@
 macro_rules! owned_keyboard_keys {
     ($($key:ident),+ $(,)?) => {
         /// Named keyboard positions shared by the native and GUI input boundaries.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum PhysicalKey { $($key),+ }
         impl PhysicalKey {
             /// Enumerate the admitted keys; example: `PhysicalKey::ALL.contains(&key)`.

@@ -22,20 +22,6 @@ fn click_window_control(world: &mut ApplicationWorld, window: &str, label: &str)
     world.pump(Vec::new());
 }
 
-fn press_physical_key(world: &mut ApplicationWorld, key: ViewportPhysicalKey) {
-    let event = |pressed| {
-        ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key,
-            layout_key: key,
-            command: None,
-            pressed,
-            modifiers: ViewportModifiers::default(),
-        })
-    };
-    world.pump(vec![event(true), event(false)]);
-    world.pump(Vec::new());
-}
-
 fn first_ungrounded_occurrence(
     world: &mut ApplicationWorld,
 ) -> (String, oblikovati_gui::GuiOccurrencePath) {
@@ -84,7 +70,8 @@ fn no_assembly_geometry_selected(world: &mut ApplicationWorld) {
 
 #[when("the user presses V")]
 fn user_presses_v(world: &mut ApplicationWorld) {
-    press_physical_key(world, ViewportPhysicalKey::V);
+    world.key_shift(ViewportPhysicalKey::V);
+    world.pump(Vec::new());
 }
 
 #[then("the Free Move ribbon command is active")]

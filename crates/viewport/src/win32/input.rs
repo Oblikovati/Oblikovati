@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::{ViewportButton, ViewportInput, ViewportKey, ViewportModifiers, ViewportPhysicalKey};
+use crate::{ViewportButton, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use windows_sys::Win32::{
     Foundation::POINT, Graphics::Gdi::ScreenToClient, UI::Input::KeyboardAndMouse::*,
 };
@@ -127,27 +127,9 @@ fn keyboard(msg: u32, vk: u16, flags: LPARAM) -> Option<ViewportInput> {
     Some(ViewportInput::PhysicalKey {
         key: physical,
         layout_key,
-        command: command(layout_key, modifiers),
+        command: None,
         pressed: matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN),
         modifiers,
-    })
-}
-
-fn command(key: ViewportPhysicalKey, mods: ViewportModifiers) -> Option<ViewportKey> {
-    use ViewportPhysicalKey::*;
-    let ctrl = mods.control && !mods.alt && !mods.super_key;
-    Some(match key {
-        S if ctrl && !mods.shift => ViewportKey::Save,
-        Z if ctrl && !mods.shift => ViewportKey::Undo,
-        Y if ctrl && !mods.shift => ViewportKey::Redo,
-        Z if ctrl && mods.shift => ViewportKey::Redo,
-        F2 => ViewportKey::Pan,
-        F3 => ViewportKey::Zoom,
-        F4 => ViewportKey::Orbit,
-        F5 => ViewportKey::Previous,
-        F6 => ViewportKey::Home,
-        Escape => ViewportKey::Cancel,
-        _ => return None,
     })
 }
 

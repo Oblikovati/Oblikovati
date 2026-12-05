@@ -2,11 +2,23 @@
 use super::*;
 
 #[test]
-fn desktop_starts_with_an_existing_single_key_customization() {
+fn desktop_starts_with_an_existing_shift_e_customization_and_rejects_bare_printable() {
+    let bare_store = FakeKeymapStore::default();
+    bare_store.saved.lock().unwrap().chords = Some(std::collections::BTreeMap::from([(
+        "sketch-line".into(),
+        "E".into(),
+    )]));
+    let (bare_desktop, _) = owner();
+    assert!(
+        bare_desktop
+            .with_keymap_preferences(Box::new(bare_store))
+            .is_err()
+    );
+
     let store = FakeKeymapStore::default();
     store.saved.lock().unwrap().chords = Some(std::collections::BTreeMap::from([(
         "sketch-line".into(),
-        "E".into(),
+        "Shift+E".into(),
     )]));
     let (desktop, _) = owner();
     let mut desktop = desktop
@@ -26,10 +38,10 @@ fn desktop_starts_with_an_existing_single_key_customization() {
             .chord
             .as_str()
     };
-    assert_eq!(chord("sketch-line"), "E");
+    assert_eq!(chord("sketch-line"), "Shift+E");
     assert_eq!(chord("Create.Extrude"), "");
     assert_eq!(
         store.saved.lock().unwrap().chords.as_ref().unwrap()["sketch-line"],
-        "E"
+        "Shift+E"
     );
 }

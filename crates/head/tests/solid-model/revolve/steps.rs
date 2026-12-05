@@ -459,7 +459,7 @@ fn sketch1_remains_without_solid(world: &mut ApplicationWorld) {
 #[when("R is pressed")]
 fn press_r_shortcut(world: &mut ApplicationWorld) {
     world.pump(vec![oblikovati_viewport::ViewportEvent::Focus(true)]);
-    world.key(ViewportPhysicalKey::R, false);
+    world.key_shift(ViewportPhysicalKey::R);
     world.pump(Vec::new());
 }
 #[then("Revolution reopens with 1 Profile and no selected axis")]

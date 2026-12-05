@@ -357,21 +357,7 @@ fn expect_unmodified_source(world: &mut ApplicationWorld) {
 
 #[when("the user presses E")]
 fn press_extrude_key(world: &mut ApplicationWorld) {
-    use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers};
-    let event = |pressed| {
-        ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::E,
-            layout_key: ViewportPhysicalKey::E,
-            pressed,
-            command: None,
-            modifiers: ViewportModifiers::default(),
-        })
-    };
-    world.pump(vec![
-        event(true),
-        ViewportEvent::Input(ViewportInput::Text('e')),
-        event(false),
-    ]);
+    world.key_shift(ViewportPhysicalKey::E);
     world.pump(Vec::new());
 }
 

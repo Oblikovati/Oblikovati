@@ -60,14 +60,6 @@ pub fn format_chord(chord: &KeyChord) -> String {
     result
 }
 
-pub(super) fn reserved_bare(chord: &KeyChord) -> bool {
-    !chord.ctrl
-        && !chord.alt
-        && !chord.shift
-        && chord.key.chars().count() == 1
-        && chord.key.chars().next().is_some_and(char::is_alphanumeric)
-}
-
 pub(super) fn comparison(chord: &str) -> String {
     let (prefix, key) = chord.rsplit_once('+').unwrap_or(("", chord));
     let key = match key {
@@ -89,18 +81,4 @@ pub(super) fn comparison(chord: &str) -> String {
     } else {
         format!("{prefix}+{key}")
     }
-}
-
-pub(super) fn require_supported(chord: &KeyChord) -> Result<(), String> {
-    if chord.key.is_empty()
-        || super::PhysicalKey::ALL
-            .iter()
-            .any(|key| comparison(&key.chord_token()) == comparison(&chord.key))
-    {
-        return Ok(());
-    }
-    Err(format!(
-        "key chord {:?}: expected a key supported by the desktop",
-        format_chord(chord)
-    ))
 }

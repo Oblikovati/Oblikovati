@@ -2612,6 +2612,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-command-core"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-foundation",
+ "serde",
+]
+
+[[package]]
 name = "oblikovati-drawing"
 version = "0.1.0"
 dependencies = [
@@ -2731,6 +2740,7 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "oblikovati-api",
+ "oblikovati-command-core",
  "oblikovati-foundation",
  "oblikovati-solve",
  "serde",
@@ -2834,6 +2844,7 @@ dependencies = [
  "js-sys",
  "oblikovati-api",
  "oblikovati-automation",
+ "oblikovati-command-core",
  "oblikovati-drawing",
  "oblikovati-head",
  "oblikovati-martensite",

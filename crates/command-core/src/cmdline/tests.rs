@@ -91,8 +91,16 @@ fn vocabulary_invariants_hold_with_zero_duplicates_and_complete_coverage() {
     let mut seen_words: BTreeMap<String, &'static str> = BTreeMap::new();
     for spec in vocab.entries() {
         assert!(!spec.action_id.is_empty());
-        assert!(!spec.summary.is_empty(), "missing summary on {}", spec.canonical);
-        assert!(!spec.example.is_empty(), "missing example on {}", spec.canonical);
+        assert!(
+            !spec.summary.is_empty(),
+            "missing summary on {}",
+            spec.canonical
+        );
+        assert!(
+            !spec.example.is_empty(),
+            "missing example on {}",
+            spec.canonical
+        );
         for &word in std::iter::once(&spec.canonical).chain(spec.aliases.iter()) {
             assert!(
                 word.chars().count() >= 2,
@@ -100,7 +108,10 @@ fn vocabulary_invariants_hold_with_zero_duplicates_and_complete_coverage() {
             );
             let upper = word.to_ascii_uppercase();
             if let Some(prev) = seen_words.insert(upper.clone(), spec.action_id) {
-                panic!("duplicate vocabulary word {upper} for {prev} and {}", spec.action_id);
+                panic!(
+                    "duplicate vocabulary word {upper} for {prev} and {}",
+                    spec.action_id
+                );
             }
         }
     }

@@ -36,6 +36,7 @@ pub mod vec3;
 
 pub mod interest;
 pub mod keymap;
+pub use oblikovati_command_core::viewport_keyboard_keys;
 pub mod marking_menu;
 pub mod model_state;
 pub mod named_view;

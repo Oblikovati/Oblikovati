@@ -86,7 +86,7 @@ impl WindowState {
             self.send_input(ViewportInput::PhysicalKey {
                 key,
                 layout_key: crate::x11::layout::named_layout_key(key, symbol.into()),
-                command: crate::x11::input::xkb_command(symbol, modifiers),
+                command: None,
                 pressed,
                 modifiers,
             });

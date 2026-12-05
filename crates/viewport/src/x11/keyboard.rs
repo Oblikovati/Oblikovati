@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::{ViewportInput, ViewportKey, ViewportModifiers, ViewportPhysicalKey};
+use crate::{ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 #[derive(Clone, Copy)]
 struct HeldKeyboardKey {
     key: Option<ViewportPhysicalKey>,
     layout_key: Option<ViewportPhysicalKey>,
-    command: Option<ViewportKey>,
 }
 pub(super) struct NativeKeyboard {
     input: text_channel::NativeTextChannel,
@@ -78,18 +77,13 @@ impl NativeKeyboard {
         let pressed = event.type_ == xlib::KeyPress;
         let retained = self.retain_key(event.keycode, pressed, self.resolve_key(api, event));
         let modifiers = keyboard_modifiers(event.state, retained.key, pressed, &self.held.borrow());
-        match retained.key {
-            Some(key) => Some(ViewportInput::PhysicalKey {
-                key,
-                layout_key: retained.layout_key.unwrap_or(key),
-                command: retained.command,
-                pressed,
-                modifiers,
-            }),
-            None => retained
-                .command
-                .map(|key| ViewportInput::Key { key, pressed }),
-        }
+        retained.key.map(|key| ViewportInput::PhysicalKey {
+            key,
+            layout_key: retained.layout_key.unwrap_or(key),
+            command: None,
+            pressed,
+            modifiers,
+        })
     }
     fn resolve_key(&self, api: &xlib::Xlib, event: xlib::XKeyEvent) -> HeldKeyboardKey {
         let key = self.keymap.borrow().key(event.keycode);
@@ -100,22 +94,15 @@ impl NativeKeyboard {
         HeldKeyboardKey {
             key,
             layout_key: key.map(|key| layout::named_layout_key(key, symbol)),
-            command: input::copied_key(symbol as u32, event.state),
         }
     }
     fn retain_key(&self, code: u32, pressed: bool, current: HeldKeyboardKey) -> HeldKeyboardKey {
         let mut held = self.held.borrow_mut();
         if !pressed {
-            return held.remove(&code).unwrap_or(HeldKeyboardKey {
-                command: None,
-                ..current
-            });
+            return held.remove(&code).unwrap_or(current);
         }
         if let Some(previous) = held.get(&code) {
-            return HeldKeyboardKey {
-                command: None,
-                ..*previous
-            };
+            return *previous;
         }
         held.insert(code, current);
         current

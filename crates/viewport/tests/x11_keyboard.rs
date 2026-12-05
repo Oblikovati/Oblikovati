@@ -146,27 +146,23 @@ fn real_native_queue_delivers_physical_keys_and_committed_text_across_poll_limit
     assert_native_release_without_text(&fixture);
 }
 #[test]
-fn native_shortcut_repeat_is_suppressed_and_release_keeps_its_press_identity() {
+fn native_physical_key_release_keeps_its_press_identity_with_no_hardcoded_command() {
     let fixture = NativeInputFixture::new();
     let mut press = fixture.key(x11_dl::keysym::XK_s, true);
     press.key.state = xlib::ControlMask;
+    let first = fixture.window.copy_event(press).unwrap();
     assert_eq!(
-        copied_command(&fixture.window.copy_event(press).unwrap()),
-        Some((ViewportKey::Save, true))
+        copied_physical(&first),
+        Some((ViewportPhysicalKey::S, true))
     );
-    assert_eq!(
-        copied_command(&fixture.window.copy_event(press).unwrap()),
-        None
-    );
+    assert_eq!(copied_command(&first), None);
     let release = fixture.key(x11_dl::keysym::XK_s, false);
+    let released = fixture.window.copy_event(release).unwrap();
     assert_eq!(
-        copied_command(&fixture.window.copy_event(release).unwrap()),
-        Some((ViewportKey::Save, false))
+        copied_physical(&released),
+        Some((ViewportPhysicalKey::S, false))
     );
-    assert_eq!(
-        copied_command(&fixture.window.copy_event(press).unwrap()),
-        Some((ViewportKey::Save, true))
-    );
+    assert_eq!(copied_command(&released), None);
 }
 #[test]
 fn native_modifier_release_keeps_the_other_side_held() {
@@ -284,7 +280,7 @@ fn assert_group_one_save(events: &[ViewportEvent]) {
         [ViewportEvent::Input(ViewportInput::PhysicalKey {
             key: ViewportPhysicalKey::A,
             layout_key: ViewportPhysicalKey::S,
-            command: Some(ViewportKey::Save),
+            command: None,
             ..
         })]
     ));

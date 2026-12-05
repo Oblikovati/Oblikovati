@@ -115,6 +115,7 @@ pub(super) struct SourceVisitor<'a> {
     pub(super) summary: &'a mut CrateAstSummary,
     pub(super) in_cfg_test: bool,
     pub(super) in_const_item: bool,
+    pub(super) in_pat: bool,
     pub(super) slice_ctx: Option<String>,
     pub(super) surface_ctx: Option<String>,
 }
@@ -138,6 +139,7 @@ impl<'a> SourceVisitor<'a> {
             summary,
             in_cfg_test: crate::coverage::is_test_source(dir, file_path),
             in_const_item: false,
+            in_pat: false,
             slice_ctx: None,
             surface_ctx: None,
         }
@@ -183,7 +185,9 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        self.check_path_not_applicable(path);
+        if !self.in_pat {
+            self.check_path_not_applicable(path);
+        }
         if (path.segments.len() >= 2 || path.leading_colon.is_some())
             && let Some(first) = path.segments.first()
         {
@@ -313,7 +317,17 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
                 self.crate_name
             ));
         }
+        let prev = self.in_pat;
+        self.in_pat = true;
         visit::visit_pat(self, node);
+        self.in_pat = prev;
+    }
+
+    fn visit_expr(&mut self, node: &'ast Expr) {
+        let prev = self.in_pat;
+        self.in_pat = false;
+        visit::visit_expr(self, node);
+        self.in_pat = prev;
     }
 
     fn visit_expr_lit(&mut self, node: &'ast ExprLit) {
