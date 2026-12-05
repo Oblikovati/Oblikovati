@@ -340,6 +340,13 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             float("distance", "Distance", 1.0, 0.25, None, None, false),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
         ],
+        K::EditCvs => fields![
+            integer("u_index", "CV U Index", 1.0, 0, 64, false),
+            integer("v_index", "CV V Index", 1.0, 0, 64, false),
+            float("delta_u", "Delta U", 0.0, 0.1, None, None, false),
+            float("delta_v", "Delta V", 0.0, 0.1, None, None, false),
+            float("delta_n", "Delta Normal", 0.5, 0.1, None, None, false),
+        ],
         K::LatticeFfd => fields![
             float("displacement", "Displacement", 0.8, 0.1, None, None, false),
             dropdown("axis", "Axis", 0.0, DEFORM_AXES),

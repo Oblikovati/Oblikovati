@@ -358,9 +358,16 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::CreateRebuildSurface
             | crate::GuiAdvancedSurfacingAction::CreateFairSurface
             | crate::GuiAdvancedSurfacingAction::CreateSubdSurface
+            | crate::GuiAdvancedSurfacingAction::StartEditCvs
+            | crate::GuiAdvancedSurfacingAction::CommitCvSculpt { .. }
+            | crate::GuiAdvancedSurfacingAction::EditSurfacingFeature(_)
             | crate::GuiAdvancedSurfacingAction::SetSurfacingToolParam { .. }
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingParamExpression { .. }
             | crate::GuiAdvancedSurfacingAction::AcceptSurfacingTool
+            | crate::GuiAdvancedSurfacingAction::ApplyAndNewSurfacingTool
             | crate::GuiAdvancedSurfacingAction::CancelSurfacingTool
+            | crate::GuiAdvancedSurfacingAction::ToggleBrowserLayerVisibility(_)
+            | crate::GuiAdvancedSurfacingAction::CycleBrowserLayerLock(_)
             | crate::GuiAdvancedSurfacingAction::CenterPivot
             | crate::GuiAdvancedSurfacingAction::SetPivot(_)
             | crate::GuiAdvancedSurfacingAction::ToggleLocalAxes => IconGlyph::RuledSurface,

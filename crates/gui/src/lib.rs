@@ -33,7 +33,7 @@ mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
     GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
-    GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
+    GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
     GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
     GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
