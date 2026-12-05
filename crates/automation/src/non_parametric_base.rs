@@ -22,7 +22,7 @@ struct WireNonParametricBaseArgs {
     #[serde(default)]
     body_handle: Option<u64>,
     #[serde(default)]
-    definition: Option<BrepBodyModel>,
+    definition: Option<serde_json::Value>,
     #[serde(default)]
     output_type: Option<String>,
     #[serde(default)]
@@ -87,7 +87,16 @@ fn resolve_body_definition(
             .definition_for_handle(h as i64)
             .cloned()
             .map_err(Error),
-        (None, Some(def)) => Ok(def.clone()),
+        (None, Some(raw)) => {
+            if let Ok(wire_def) =
+                serde_json::from_value::<oblikovati_api::types::BrepBodyDefinition>(raw.clone())
+            {
+                Ok(crate::body_queries::brep_wire::brep_body_from_wire(&wire_def))
+            } else {
+                serde_json::from_value::<BrepBodyModel>(raw.clone())
+                    .map_err(|cause| Error(format!("{KIND_NON_PARAMETRIC_BASE} definition: {cause}")))
+            }
+        }
     }
 }
 

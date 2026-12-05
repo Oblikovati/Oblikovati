@@ -4,15 +4,20 @@
 
 use super::continuity_eval::{eval_curve_endpoint_pair, eval_surface_edge_pair};
 use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
-use oblikovati_api::Error;
+use oblikovati_api::{
+    Error,
+    wire::{
+        AnalysisContinuityArgs, AnalysisContinuityResult, CURVATURE_NORM_MAX,
+        CURVATURE_NORM_RELATIVE, CURVATURE_NORM_SUM, ContinuityTolerances,
+    },
+};
+pub use oblikovati_api::wire::METHOD_ANALYSIS_CONTINUITY;
+pub(super) use oblikovati_api::wire::{ContinuityEntityRef, ContinuitySample};
 use oblikovati_martensite::NamedSolid;
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-use serde::{Deserialize, Serialize};
-
-/// Exact wire method name matching `Oblikovati.API` `bc7cdfc`.
-pub const METHOD_ANALYSIS_CONTINUITY: &str = "analysis.continuity";
+use serde::Deserialize;
 
 const DEFAULT_SAMPLES: usize = 17;
 const DEFAULT_POS_TOL_CM: f64 = 0.001;
@@ -22,79 +27,11 @@ const DEFAULT_RATE_TOL_REL: f64 = 0.10;
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct ContinuityEntityRef {
-    #[serde(default)]
-    pub(super) body_index: i64,
-    #[serde(default)]
-    pub(super) body_key: String,
-    #[serde(default)]
-    pub(super) edge_key: String,
-    #[serde(default)]
-    pub(super) face_key: String,
-    #[serde(default)]
-    pub(super) endpoint: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ContinuityTolerances {
-    #[serde(default)]
-    position: f64,
-    #[serde(default)]
-    tangent_deg: f64,
-    #[serde(default)]
-    curvature_rel: f64,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct AnalysisContinuityArgs {
+struct ContinuityRequest {
     #[serde(default)]
     document: Option<u64>,
-    a: ContinuityEntityRef,
-    b: ContinuityEntityRef,
-    #[serde(default)]
-    samples: usize,
-    #[serde(default)]
-    tolerances: Option<ContinuityTolerances>,
-    #[serde(default)]
-    curvature_normalization: String,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct ContinuitySample {
-    pub(super) t: f64,
-    pub(super) point_a: [f64; 3],
-    pub(super) point_b: [f64; 3],
-    pub(super) g0_gap: f64,
-    pub(super) g1_angle_deg: f64,
-    pub(super) g2_curv_diff: f64,
-    #[serde(skip_serializing_if = "is_zero_f64")]
-    pub(super) g3_rate_diff: f64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct AnalysisContinuityResult {
-    mode: String,
-    curvature_normalization: String,
-    max_g0_gap: f64,
-    max_g1_angle_deg: f64,
-    max_g2_curv_diff: f64,
-    #[serde(skip_serializing_if = "is_zero_f64")]
-    max_g3_rate_diff: f64,
-    pass_g0: bool,
-    pass_g1: bool,
-    pass_g2: bool,
-    pass_g3: bool,
-    achieved: String,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    samples: Vec<ContinuitySample>,
-}
-
-fn is_zero_f64(v: &f64) -> bool {
-    *v == 0.0
+    #[serde(flatten)]
+    args: AnalysisContinuityArgs,
 }
 
 #[derive(Clone, Copy)]
@@ -107,9 +44,9 @@ pub(super) enum CurvatureNorm {
 impl CurvatureNorm {
     fn parse(raw: &str) -> Result<(Self, &'static str), Error> {
         match raw.trim() {
-            "" | "max" => Ok((Self::Max, "max")),
-            "sum" => Ok((Self::Sum, "sum")),
-            "relative" => Ok((Self::Relative, "relative")),
+            "" | CURVATURE_NORM_MAX => Ok((Self::Max, CURVATURE_NORM_MAX)),
+            CURVATURE_NORM_SUM => Ok((Self::Sum, CURVATURE_NORM_SUM)),
+            CURVATURE_NORM_RELATIVE => Ok((Self::Relative, CURVATURE_NORM_RELATIVE)),
             other => Err(Error(format!(
                 "analysis.continuity curvatureNormalization {other:?}: expected \"max\", \"sum\", or \"relative\""
             ))),
@@ -143,10 +80,11 @@ pub(super) fn handle_analysis_continuity<
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let args: AnalysisContinuityArgs = decode(METHOD_ANALYSIS_CONTINUITY, encoded)?;
+    let req: ContinuityRequest = decode(METHOD_ANALYSIS_CONTINUITY, encoded)?;
+    let args = req.args;
     let (norm, norm_label) = CurvatureNorm::parse(&args.curvature_normalization)?;
-    let (pos_tol, tan_tol, curv_tol) = resolve_tolerances(args.tolerances.as_ref());
-    let document = super::resolve_document(files, args.document)?;
+    let (pos_tol, tan_tol, curv_tol) = resolve_tolerances(args.tolerances.as_deref());
+    let document = super::resolve_document(files, req.document)?;
 
     let owner: &mut dyn PartUpdateAccess<O, W, F> = match part_update.as_deref_mut() {
         Some(owner) => owner,
@@ -183,10 +121,10 @@ pub(super) fn handle_analysis_continuity<
             .map_err(Error)?;
         ("curveEndpoint".to_string(), vec![sample])
     } else {
-        let count = if args.samples == 0 {
+        let count = if args.samples <= 0 {
             DEFAULT_SAMPLES
         } else {
-            args.samples.clamp(2, 256)
+            usize::try_from(args.samples).unwrap_or(DEFAULT_SAMPLES).clamp(2, 256)
         };
         let list = eval_surface_edge_pair(
             body_a, &args.a, body_b, &args.b, history, guid, count, norm,
@@ -293,6 +231,6 @@ fn summarize_samples(
         pass_g2,
         pass_g3,
         achieved: achieved.into(),
-        samples,
+        samples: (!samples.is_empty()).then_some(samples),
     }
 }

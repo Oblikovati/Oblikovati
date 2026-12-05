@@ -2,23 +2,26 @@
 //! Wire handlers for ADR-0044 B-Rep/NURBS read-back (`body.edgeGeometry`, `body.faceGeometry`,
 //! `brep.toDefinition`) and curve differential evaluation (`body.edgeEvaluate`) (G1, G2).
 
-use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
-use oblikovati_api::Error;
-use oblikovati_martensite::{EDGE_EVAL_POINT, NamedSolid};
-use oblikovati_model::{
-    feature::non_parametric_base::BrepBodyModel,
-    history::DocumentEditHistory,
-    identity::DocumentGuid,
+use super::brep_wire::{
+    brep_body_to_wire, brep_curve_to_wire, brep_loop_to_wire, brep_surface_to_wire,
 };
+use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
+use oblikovati_api::{
+    Error,
+    wire::{
+        BodyEdgeEvaluateResult, BodyEdgeGeometryResult, BodyFaceGeometryResult, BodyRangeBoxArgs,
+        BrepToDefinitionResult, EDGE_EVAL_POINT, METHOD_BODY_RANGE_BOX,
+    },
+};
+pub use oblikovati_api::wire::{
+    METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BREP_TO_DEFINITION,
+};
+use oblikovati_martensite::NamedSolid;
+use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-use serde::{Deserialize, Serialize};
-
-/// Exact wire method names matching `Oblikovati.API` `bc7cdfc`.
-pub const METHOD_BODY_EDGE_GEOMETRY: &str = "body.edgeGeometry";
-pub const METHOD_BODY_FACE_GEOMETRY: &str = "body.faceGeometry";
-pub const METHOD_BODY_EDGE_EVALUATE: &str = "body.edgeEvaluate";
-pub const METHOD_BREP_TO_DEFINITION: &str = "brep.toDefinition";
+use serde::Deserialize;
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,12 +62,6 @@ pub(crate) struct BrepToDefinitionRequest {
     pub(crate) body_key: Option<String>,
     #[serde(default)]
     pub(crate) as_nurbs: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct BrepToDefinitionResponse {
-    pub(crate) definition: BrepBodyModel,
 }
 
 #[derive(Deserialize)]
@@ -156,69 +153,20 @@ where
     )))
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct WireBodyEdgeGeometryResult {
-    curve: oblikovati_model::feature::non_parametric_base::BrepCurveModel,
-    param_range: [f64; 2],
-    reversed: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    form: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct WireBodyFaceGeometryResult {
-    surface: oblikovati_model::feature::non_parametric_base::BrepSurfaceModel,
-    trimmed: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    loops: Option<Vec<oblikovati_model::feature::non_parametric_base::BrepLoopModel>>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct WireBodyEdgeEvaluateResult {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    points: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    tangents: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    second_derivatives: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    curvatures: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    curvature_normals: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    params: Option<Vec<f64>>,
-    param_range: [f64; 2],
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BodyRangeBoxRequest {
-    #[serde(default)]
-    body_index: i64,
-    #[serde(default)]
-    body_key: Option<String>,
-    #[serde(default)]
-    precise: bool,
-    #[serde(default)]
-    oriented: bool,
-}
-
 pub(super) fn handle_range_box<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let args: BodyRangeBoxRequest = decode(oblikovati_api::wire::METHOD_BODY_RANGE_BOX, encoded)?;
+    let args: BodyRangeBoxArgs = decode(METHOD_BODY_RANGE_BOX, encoded)?;
+    let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let reply = with_active_body_ref(
         files,
         part_update,
         part_topology,
         args.body_index,
-        args.body_key.as_deref(),
+        body_key,
         |session_addr, index, body, history, guid| {
             let key = super::cache_key(session_addr, guid, history, index);
             if let Some(hit) = super::lock_cache().get_range_box(key, args.precise, args.oriented) {
@@ -250,11 +198,11 @@ pub(super) fn handle_edge_geometry<O: TransactionObserver, W: WorkspaceObserver,
             body.body_edge_geometry(history, guid, &edge_key, args.as_nurbs)
         },
     )?;
-    encode(&WireBodyEdgeGeometryResult {
-        curve: reply.curve,
+    encode(&BodyEdgeGeometryResult {
+        curve: brep_curve_to_wire(&reply.curve),
         param_range: reply.param_range,
         reversed: reply.reversed,
-        form: reply.form,
+        form: reply.form.unwrap_or_default(),
     })
 }
 
@@ -276,10 +224,14 @@ pub(super) fn handle_face_geometry<O: TransactionObserver, W: WorkspaceObserver,
             body.body_face_geometry(history, guid, &face_key, args.as_nurbs)
         },
     )?;
-    encode(&WireBodyFaceGeometryResult {
-        surface: reply.surface,
+    let surface = brep_surface_to_wire(&reply.surface);
+    let loops = reply.loops.and_then(|list| {
+        (!list.is_empty()).then(|| list.iter().map(brep_loop_to_wire).collect())
+    });
+    encode(&BodyFaceGeometryResult {
+        surface,
         trimmed: reply.trimmed,
-        loops: reply.loops,
+        loops,
     })
 }
 
@@ -309,7 +261,7 @@ pub(super) fn handle_edge_evaluate<O: TransactionObserver, W: WorkspaceObserver,
             body.body_edge_evaluate(history, guid, &edge_key, &mode, &inputs)
         },
     )?;
-    encode(&WireBodyEdgeEvaluateResult {
+    encode(&BodyEdgeEvaluateResult {
         points: reply.points,
         tangents: reply.tangents,
         second_derivatives: reply.second_derivatives,
@@ -331,7 +283,7 @@ pub(crate) fn handle_brep_to_definition<
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: BrepToDefinitionRequest = decode(METHOD_BREP_TO_DEFINITION, encoded)?;
-    let definition = with_active_body_ref(
+    let model = with_active_body_ref(
         files,
         part_update,
         part_topology,
@@ -339,7 +291,9 @@ pub(crate) fn handle_brep_to_definition<
         args.body_key.as_deref(),
         |_, _, body, history, guid| body.body_to_definition(history, guid, args.as_nurbs),
     )?;
-    encode(&BrepToDefinitionResponse { definition })
+    encode(&BrepToDefinitionResult {
+        definition: brep_body_to_wire(&model),
+    })
 }
 
 fn resolve_edge_inputs(

@@ -4,11 +4,12 @@
 //! shorthand inputs, midpoint evaluation when inputs are omitted, top-level `point`/`normal`,
 //! and differential `curvature` / `secondDerivatives` modes.
 
-use oblikovati_api::wire::{FACE_EVAL_POINT_AT_PARAM, FaceEvaluateResult};
-use oblikovati_martensite::{
-    FACE_EVAL_CURVATURE, FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample,
-    FaceSecondDerivativeSample, NamedSolid,
+use oblikovati_api::wire::{
+    FACE_EVAL_CURVATURE, FACE_EVAL_POINT_AT_PARAM, FACE_EVAL_SECOND_DERIVATIVES,
+    FaceCurvatureSample as WireFaceCurvatureSample, FaceEvaluateResult,
+    FaceSecondDerivativeSample as WireFaceSecondDerivativeSample,
 };
+use oblikovati_martensite::NamedSolid;
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use serde::{Deserialize, Serialize};
 
@@ -39,55 +40,9 @@ pub(super) struct FaceEvaluateRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct WireFaceCurvatureSample {
-    k1: f64,
-    k2: f64,
-    dir1: [f64; 3],
-    dir2: [f64; 3],
-    gaussian: f64,
-    mean: f64,
-}
-
-impl From<FaceCurvatureSample> for WireFaceCurvatureSample {
-    fn from(s: FaceCurvatureSample) -> Self {
-        Self {
-            k1: s.k1,
-            k2: s.k2,
-            dir1: s.dir1,
-            dir2: s.dir2,
-            gaussian: s.gaussian,
-            mean: s.mean,
-        }
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct WireFaceSecondDerivativeSample {
-    duu: [f64; 3],
-    duv: [f64; 3],
-    dvv: [f64; 3],
-}
-
-impl From<FaceSecondDerivativeSample> for WireFaceSecondDerivativeSample {
-    fn from(s: FaceSecondDerivativeSample) -> Self {
-        Self {
-            duu: s.duu,
-            duv: s.duv,
-            dvv: s.dvv,
-        }
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub(super) struct FaceEvaluateResponse {
     #[serde(flatten)]
     result: FaceEvaluateResult,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    curvature: Option<Vec<WireFaceCurvatureSample>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    second_derivatives: Option<Vec<WireFaceSecondDerivativeSample>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     point: Option<[f64; 3]>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -139,14 +94,29 @@ pub(super) fn evaluate_face(
                 u_tangents: diff.u_tangents,
                 v_tangents: diff.v_tangents,
                 u_vs: None,
+                curvature: diff.curvature.map(|v| {
+                    v.into_iter()
+                        .map(|s| WireFaceCurvatureSample {
+                            k1: s.k1,
+                            k2: s.k2,
+                            dir1: s.dir1,
+                            dir2: s.dir2,
+                            gaussian: s.gaussian,
+                            mean: s.mean,
+                        })
+                        .collect()
+                }),
+                second_derivatives: diff.second_derivatives.map(|v| {
+                    v.into_iter()
+                        .map(|s| WireFaceSecondDerivativeSample {
+                            duu: s.duu,
+                            duv: s.duv,
+                            dvv: s.dvv,
+                        })
+                        .collect()
+                }),
                 param_range: Some(diff.param_range),
             },
-            curvature: diff
-                .curvature
-                .map(|v| v.into_iter().map(Into::into).collect()),
-            second_derivatives: diff
-                .second_derivatives
-                .map(|v| v.into_iter().map(Into::into).collect()),
             point,
             normal,
         });
@@ -164,8 +134,6 @@ pub(super) fn evaluate_face(
         .map(|ns| [ns[0], ns[1], ns[2]]);
     Ok(FaceEvaluateResponse {
         result,
-        curvature: None,
-        second_derivatives: None,
         point,
         normal,
     })

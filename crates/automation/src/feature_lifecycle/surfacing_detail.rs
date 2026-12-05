@@ -4,7 +4,13 @@
 //! and `args` merge-patch support for `features.edit` (G4, #4251).
 
 use super::surfacing_scalars::surfacing_scalars;
-use oblikovati_api::wire::{FeatureError, FeatureInfo, FeatureScalar, FeatureSlot};
+use oblikovati_api::{
+    json::JsonValue,
+    wire::{
+        FeatureDetail, FeatureError, FeatureInfo, FeatureInputRef, FeatureOutputs, FeatureScalar,
+        FeatureSlot,
+    },
+};
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
 use oblikovati_model::{
     feature::{
@@ -17,79 +23,6 @@ use oblikovati_model::{
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, ReferenceEnvelope},
 };
-use serde::Serialize;
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RichFeatureScalar {
-    pub(super) index: i64,
-    pub(super) label: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub(super) unit: String,
-    pub(super) value: f64,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub(super) integer: bool,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub(super) expression: String,
-    #[serde(skip_serializing_if = "is_zero_u64")]
-    pub(super) parameter_id: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RichFeatureInputRef {
-    pub(super) slot: String,
-    pub(super) kind: String,
-    #[serde(skip_serializing_if = "is_zero_u64")]
-    pub(super) feature_id: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) sketch_index: Option<i64>,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub(super) reference_key: String,
-    #[serde(skip_serializing_if = "is_zero_u64")]
-    pub(super) parameter_id: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RichFeatureOutputs {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) body_index: Option<i64>,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub(super) body_key: String,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) face_keys: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) edge_keys: Vec<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RichFeatureDetail {
-    #[serde(flatten)]
-    pub(super) feature_info: FeatureInfo,
-    pub(super) index: i64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) scalars: Option<Vec<RichFeatureScalar>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) slots: Option<Vec<FeatureSlot>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) args: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) inputs: Vec<RichFeatureInputRef>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) outputs: Option<RichFeatureOutputs>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RichFeatureDetailResult {
-    pub(super) feature: RichFeatureDetail,
-}
-
-fn is_zero_u64(v: &u64) -> bool {
-    *v == 0
-}
 
 /// Specific camelCase wire kind for a `SurfacingOperation` (G4).
 pub(crate) fn surfacing_operation_kind(op: &SurfacingOperation) -> &'static str {
@@ -123,20 +56,20 @@ pub(crate) fn surfacing_operation_kind(op: &SurfacingOperation) -> &'static str 
     }
 }
 
-pub(super) struct FeatureDetailContext<'a> {
-    pub(super) snapshot: &'a DocumentSnapshot,
-    pub(super) history: &'a DocumentEditHistory,
-    pub(super) guid: DocumentGuid,
-    pub(super) evaluation: Option<&'a PartFeatureEvaluation<NamedSolid, EvaluationFailure>>,
+pub(crate) struct FeatureDetailContext<'a> {
+    pub(crate) snapshot: &'a DocumentSnapshot,
+    pub(crate) history: &'a DocumentEditHistory,
+    pub(crate) guid: DocumentGuid,
+    pub(crate) evaluation: Option<&'a PartFeatureEvaluation<NamedSolid, EvaluationFailure>>,
 }
 
-pub(super) fn build_rich_detail(
+pub(crate) fn build_rich_detail(
     feature: &AuthoredFeature<PartFeatureDefinition>,
     index: i64,
     errors: &[FeatureError],
     ctx: &FeatureDetailContext<'_>,
     base_scalars: Option<Vec<FeatureScalar>>,
-) -> RichFeatureDetail {
+) -> FeatureDetail {
     let id = feature.id().0;
     let health = if feature.suppressed() {
         "suppressed".to_string()
@@ -149,14 +82,15 @@ pub(super) fn build_rich_detail(
     };
     let outputs = ctx
         .evaluation
-        .and_then(|eval| collect_outputs(eval, feature.id(), ctx.history, ctx.guid));
+        .and_then(|eval| collect_outputs(eval, feature.id(), ctx.history, ctx.guid))
+        .map(Box::new);
 
     if let PartFeatureDefinition::Surfacing(def) = feature.definition() {
         let kind = surfacing_operation_kind(def.operation()).to_string();
         let scalars = surfacing_scalars(def, ctx.snapshot);
         let (slots, inputs) = surfacing_slots_and_inputs(def, ctx.snapshot);
-        let args = serde_json::to_value(def.operation()).ok();
-        return RichFeatureDetail {
+        let args = JsonValue(serde_json::to_value(def.operation()).ok());
+        return FeatureDetail {
             feature_info: FeatureInfo {
                 id,
                 name: feature.name().into(),
@@ -168,25 +102,12 @@ pub(super) fn build_rich_detail(
             scalars: (!scalars.is_empty()).then_some(scalars),
             slots: (!slots.is_empty()).then_some(slots),
             args,
-            inputs,
+            inputs: (!inputs.is_empty()).then_some(inputs),
             outputs,
         };
     }
 
-    let scalars = base_scalars.map(|list| {
-        list.into_iter()
-            .map(|s| RichFeatureScalar {
-                index: s.index,
-                label: s.label,
-                unit: s.unit,
-                value: s.value,
-                integer: s.integer,
-                expression: String::new(),
-                parameter_id: 0,
-            })
-            .collect()
-    });
-    RichFeatureDetail {
+    FeatureDetail {
         feature_info: FeatureInfo {
             id,
             name: feature.name().into(),
@@ -195,10 +116,10 @@ pub(super) fn build_rich_detail(
             health,
         },
         index,
-        scalars,
+        scalars: base_scalars,
         slots: None,
-        args: None,
-        inputs: Vec::new(),
+        args: JsonValue::default(),
+        inputs: None,
         outputs,
     }
 }
@@ -206,7 +127,7 @@ pub(super) fn build_rich_detail(
 fn surfacing_slots_and_inputs(
     def: &SurfacingFeatureDefinition,
     snapshot: &DocumentSnapshot,
-) -> (Vec<FeatureSlot>, Vec<RichFeatureInputRef>) {
+) -> (Vec<FeatureSlot>, Vec<FeatureInputRef>) {
     let refs = def.input_refs();
     let mut slots = Vec::new();
     let mut inputs = Vec::new();
@@ -248,7 +169,7 @@ fn surfacing_slots_and_inputs(
         }
     }
     for &pid in &refs.parameter_ids {
-        inputs.push(RichFeatureInputRef {
+        inputs.push(FeatureInputRef {
             slot: "parameters".into(),
             kind: "parameter".into(),
             feature_id: 0,
@@ -264,7 +185,7 @@ fn geo_ref_to_input(
     slot: &str,
     geo: &SurfacingGeometryRef,
     snapshot: &DocumentSnapshot,
-) -> RichFeatureInputRef {
+) -> FeatureInputRef {
     match geo {
         SurfacingGeometryRef::SketchCurve {
             sketch_id,
@@ -277,9 +198,9 @@ fn geo_ref_to_input(
                     .sketches()
                     .iter()
                     .position(|s| s.id() == sid)
-                    .map(|i| i as i64)
+                    .map(|i| Box::new(i as i64))
             });
-            RichFeatureInputRef {
+            FeatureInputRef {
                 slot: slot.into(),
                 kind: "sketchCurve".into(),
                 feature_id: 0,
@@ -292,7 +213,7 @@ fn geo_ref_to_input(
             feature_id,
             reference_key,
             ..
-        } => RichFeatureInputRef {
+        } => FeatureInputRef {
             slot: slot.into(),
             kind: "edge".into(),
             feature_id: feature_id.map(|f| f.0).unwrap_or(0),
@@ -304,7 +225,7 @@ fn geo_ref_to_input(
             feature_id,
             reference_key,
             ..
-        } => RichFeatureInputRef {
+        } => FeatureInputRef {
             slot: slot.into(),
             kind: "face".into(),
             feature_id: feature_id.map(|f| f.0).unwrap_or(0),
@@ -312,7 +233,7 @@ fn geo_ref_to_input(
             reference_key: reference_key.clone().unwrap_or_default(),
             parameter_id: 0,
         },
-        SurfacingGeometryRef::WorkPlane { feature_id, .. } => RichFeatureInputRef {
+        SurfacingGeometryRef::WorkPlane { feature_id, .. } => FeatureInputRef {
             slot: slot.into(),
             kind: "workPlane".into(),
             feature_id: feature_id.map(|f| f.0).unwrap_or(0),
@@ -323,12 +244,12 @@ fn geo_ref_to_input(
     }
 }
 
-fn collect_outputs(
+pub(crate) fn collect_outputs(
     evaluation: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     feature_id: FeatureId,
     history: &DocumentEditHistory,
     guid: DocumentGuid,
-) -> Option<RichFeatureOutputs> {
+) -> Option<FeatureOutputs> {
     for (body_idx, (fid, body)) in evaluation.ordered_body_outputs().enumerate() {
         if fid != feature_id {
             continue;
@@ -337,24 +258,25 @@ fn collect_outputs(
             .body_reference_key(history, guid)
             .map(hex_encode)
             .unwrap_or_default();
-        let face_keys = body
+        let face_keys: Vec<String> = body
             .face_reference_keys(history, guid)
             .unwrap_or_default()
             .iter()
             .map(|k| hex_encode(k))
             .collect();
-        let edge_keys = body
+        let edge_keys: Vec<String> = body
             .subentity_reference_keys(history, guid)
             .unwrap_or_default()
             .into_iter()
             .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2))
             .map(|k| hex_encode(&k))
             .collect();
-        return Some(RichFeatureOutputs {
-            body_index: Some(body_idx as i64),
+        return Some(FeatureOutputs {
+            body_index: Some(Box::new(body_idx as i64)),
             body_key,
-            face_keys,
-            edge_keys,
+            face_keys: (!face_keys.is_empty()).then_some(face_keys),
+            edge_keys: (!edge_keys.is_empty()).then_some(edge_keys),
+            superseded_body_keys: None,
         });
     }
     None

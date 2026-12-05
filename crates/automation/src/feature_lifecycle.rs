@@ -11,7 +11,7 @@ use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::W
 mod blend_edit;
 mod dependencies;
 mod prism_edit;
-mod surfacing_detail;
+pub(crate) mod surfacing_detail;
 mod surfacing_scalars;
 pub use blend_edit::{apply_chamfer_distance_edit, apply_fillet_radius_edit};
 pub use dependencies::METHOD_FEATURES_DEPENDENCIES;
@@ -106,16 +106,9 @@ fn apply_edit<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
 ) -> Result<u64, Error> {
     match method {
         METHOD_FEATURES_EDIT => {
-            #[derive(Default, serde::Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct EditFeatureWithArgs {
-                #[serde(flatten)]
-                base: EditFeatureArgs,
-                #[serde(default)]
-                args: Option<serde_json::Value>,
-            }
-            let req: EditFeatureWithArgs = crate::decode(method, encoded)?;
-            edit(files, access, document, fillet, req.base, req.args)
+            let req: EditFeatureArgs = crate::decode(method, encoded)?;
+            let args_patch = req.args.0.clone();
+            edit(files, access, document, fillet, req, args_patch)
         }
         METHOD_FEATURES_RENAME => rename(files, access, document, crate::decode(method, encoded)?),
         METHOD_FEATURES_REORDER => {
@@ -290,7 +283,7 @@ fn detail<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &detail_ctx,
         base_scalars,
     );
-    let encoded = encode(&surfacing_detail::RichFeatureDetailResult { feature: rich })?;
+    let encoded = encode(&FeatureDetailResult { feature: rich })?;
     crate::feature_perf::attach_perf_to_response(files, encoded)
 }
 
@@ -363,6 +356,8 @@ fn length_scalar(
         unit: units.preferred_name(Dimension::Length).into(),
         value,
         integer: false,
+        expression: String::new(),
+        parameter_id: 0,
     })
 }
 

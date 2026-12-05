@@ -2,8 +2,7 @@
 //! Surfacing scalar extraction (expression-backed `parameter_expressions` + primary scalars)
 //! and `args` JSON merge-patch editing for `features.edit` (G4, #4251).
 
-use super::surfacing_detail::RichFeatureScalar;
-use oblikovati_api::Error;
+use oblikovati_api::{Error, wire::FeatureScalar};
 use oblikovati_model::{
     feature::{
         FeatureId,
@@ -18,7 +17,7 @@ use oblikovati_model::{
 pub(super) fn surfacing_scalars(
     def: &SurfacingFeatureDefinition,
     snapshot: &DocumentSnapshot,
-) -> Vec<RichFeatureScalar> {
+) -> Vec<FeatureScalar> {
     let mut out = Vec::new();
     let unit = snapshot
         .parameters
@@ -35,7 +34,7 @@ pub(super) fn surfacing_scalars(
             .map(|q| q.value * scale)
             .unwrap_or(0.0);
         let param_id = snapshot.parameters.find(expr.trim()).unwrap_or(0);
-        out.push(RichFeatureScalar {
+        out.push(FeatureScalar {
             index: out.len() as i64,
             label: key.clone(),
             unit: unit.clone(),
@@ -46,9 +45,9 @@ pub(super) fn surfacing_scalars(
         });
     }
 
-    let push_if_missing = |out: &mut Vec<RichFeatureScalar>, label: &str, val: f64, u: &str| {
+    let push_if_missing = |out: &mut Vec<FeatureScalar>, label: &str, val: f64, u: &str| {
         if !refs.parameter_expressions.contains_key(label) {
-            out.push(RichFeatureScalar {
+            out.push(FeatureScalar {
                 index: out.len() as i64,
                 label: label.into(),
                 unit: u.into(),
@@ -104,7 +103,7 @@ pub(super) fn surfacing_scalars(
         }
         SurfacingOperation::CvSculpt { offsets, .. } => {
             for (i, off) in offsets.iter().enumerate() {
-                out.push(RichFeatureScalar {
+                out.push(FeatureScalar {
                     index: out.len() as i64,
                     label: format!("offset[{i}].dn"),
                     unit: "cm".into(),

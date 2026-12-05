@@ -43,18 +43,33 @@ impl DesktopPartScenes {
         let (session, guid, evaluated) = self.evaluated_document(files, document)?;
         let mut solid_idx = 0usize;
         let mut surface_idx = 0usize;
+        let mut wire_idx = 0usize;
         evaluated
-            .ordered_bodies()
+            .ordered_body_outputs()
             .enumerate()
-            .map(|(index, body)| {
-                let default_name = if body.is_surface() {
+            .map(|(index, (feature_id, body))| {
+                let encoded = body.body_reference_key(session.history(), guid)?;
+                let topology = body.topology_summary(session.history(), guid, encoded)?;
+                let default_name = if topology.faces == 0 {
+                    wire_idx += 1;
+                    format!("Crv{wire_idx}")
+                } else if body.is_surface() {
                     surface_idx += 1;
                     format!("Srf{surface_idx}")
                 } else {
                     solid_idx += 1;
                     format!("Solid{solid_idx}")
                 };
-                let info = native_body_info(session, guid, index, default_name, body)?;
+                let info = native_body_info(
+                    session,
+                    guid,
+                    index,
+                    feature_id,
+                    default_name,
+                    body,
+                    encoded,
+                    &topology,
+                )?;
                 with_display_metadata(files, document, info)
             })
             .collect()
@@ -198,31 +213,72 @@ impl DesktopPartScenes {
         positive
     }
 }
+#[allow(clippy::too_many_arguments)]
 fn native_body_info<O: TransactionObserver>(
     session: &DocumentSession<O>,
     guid: DocumentGuid,
     index: usize,
+    feature_id: oblikovati_model::feature::FeatureId,
     default_name: String,
     body: &NamedSolid,
+    encoded: &[u8],
+    topology: &oblikovati_martensite::PrismTopologySummary,
 ) -> Result<BodyInfo, String> {
-    let encoded = body.body_reference_key(session.history(), guid)?;
-    let topology = body.topology_summary(session.history(), guid, encoded)?;
+    let history = session.history();
     let key = body_reference_text(encoded);
     let reference = AssignmentReference::new(&key, vec![])?;
-    let material_id = session
-        .snapshot()
+    let snapshot = session.snapshot();
+    let material_id = snapshot
         .assets
         .assignments
         .effective_material_id(&reference)
         .unwrap_or_default()
         .into();
-    let mut info = topology_info(&topology)?;
-    info.solid = !body.is_surface() && topology.solid;
+    let feature_name = snapshot
+        .work_geometry
+        .get(feature_id)
+        .map(|feat| feat.name().to_owned())
+        .unwrap_or_default();
+    let face_keys: Vec<String> = body
+        .face_reference_keys(history, guid)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|k| {
+            oblikovati_model::identity::ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 1)
+        })
+        .map(|k| body_reference_text(&k))
+        .collect();
+    let edge_keys: Vec<String> = body
+        .subentity_reference_keys(history, guid)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|k| {
+            oblikovati_model::identity::ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2)
+        })
+        .map(|k| body_reference_text(&k))
+        .collect();
+    let solid = !body.is_surface() && topology.solid;
+    let kind = if topology.faces == 0 {
+        "wire"
+    } else if solid {
+        "solid"
+    } else if !body.is_surface() && topology.shells > 1 {
+        "composite"
+    } else {
+        "surface"
+    };
+    let mut info = topology_info(topology)?;
+    info.solid = solid;
     info.index = api_count("body index", index)?;
     info.name = default_name;
     info.visible = session.body_visible(&key);
     info.key = key;
     info.material_id = material_id;
+    info.feature_id = feature_id.0;
+    info.feature_name = feature_name;
+    info.kind = kind.into();
+    info.face_keys = (!face_keys.is_empty()).then_some(face_keys);
+    info.edge_keys = (!edge_keys.is_empty()).then_some(edge_keys);
     Ok(info)
 }
 fn topology_info(
