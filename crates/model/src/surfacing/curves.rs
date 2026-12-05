@@ -20,7 +20,7 @@ const GEOM_EPS: f64 = 1e-12;
 
 /// 3D rational or non-rational NURBS curve of degree `1..=7` in database units (`cm`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "super::curves_math::NurbsCurve3DRaw")]
 pub struct NurbsCurve3D {
     pub degree: usize,
     pub control_points: Vec<[f64; 3]>,
