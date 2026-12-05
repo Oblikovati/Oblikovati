@@ -42,12 +42,22 @@ pub enum SkinFlowControl {
     ConnectEnds,
 }
 
+fn default_crown_position() -> f64 {
+    0.5
+}
+
 /// Full option set for `skin_surface_with_options` (Alias Skin parity, #4251).
 /// `Default` preserves the exact behavior of `skin_surface`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkinOptions {
     pub crown: SkinCrownMode,
+    #[serde(default)]
+    pub crown_flip: bool,
+    #[serde(default)]
+    pub crown_shape: f64,
+    #[serde(default = "default_crown_position")]
+    pub crown_position: f64,
     pub topology: SkinTopology,
     pub flow_control: SkinFlowControl,
     #[serde(default)]
@@ -63,6 +73,9 @@ impl Default for SkinOptions {
     fn default() -> Self {
         Self {
             crown: SkinCrownMode::Off,
+            crown_flip: false,
+            crown_shape: 0.0,
+            crown_position: default_crown_position(),
             topology: SkinTopology::Open,
             flow_control: SkinFlowControl::Default,
             explicit_control: false,
@@ -131,7 +144,7 @@ pub fn skin_surface_with_options(
             SkinCrownMode::Proportional(v) | SkinCrownMode::Absolute(v) if v.abs() <= 1e-12 => {
                 build_ruled_two_section(&compat, u_degree, u_knots, v_knots, any_rational)
             }
-            crown => build_crowned_two_section(&compat, u_degree, u_knots, any_rational, crown),
+            crown => build_crowned_two_section(&compat, u_degree, u_knots, any_rational, crown, options),
         };
     }
 
@@ -199,6 +212,18 @@ fn validate_skin_options(count: usize, options: &SkinOptions) -> Result<(), Prim
             ));
         }
         _ => {}
+    }
+    if !options.crown_shape.is_finite() || !(-1.0..=1.0).contains(&options.crown_shape) {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "crown_shape ({}) must be finite and in [-1.0, 1.0]",
+            options.crown_shape
+        )));
+    }
+    if !options.crown_position.is_finite() || !(0.05..=0.95).contains(&options.crown_position) {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "crown_position ({}) must be finite and in [0.05, 0.95]",
+            options.crown_position
+        )));
     }
     if let Some(spans) = options.rebuild_spans
         && spans == 0
@@ -339,6 +364,7 @@ fn build_crowned_two_section(
     u_knots: Vec<f64>,
     any_rational: bool,
     crown: SkinCrownMode,
+    options: &SkinOptions,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let linear_v_knots = vec![0.0, 0.0, 1.0, 1.0];
     let base_ruled = build_ruled_two_section(
@@ -350,9 +376,18 @@ fn build_crowned_two_section(
     )?;
     let poles_u = compat[0].control_points.len();
     let greville_u = greville_abscissae(poles_u, u_degree, &u_knots);
+    let flip_sign = if options.crown_flip { -1.0 } else { 1.0 };
+    let pos = options.crown_position.clamp(0.05, 0.95);
+    let shape = options.crown_shape.clamp(-1.0, 1.0);
+    let use_shape_weight = shape.abs() > 1e-12;
+    let w_mid_factor = (1.0 + 0.75 * shape).clamp(0.2, 3.0);
+    let b0 = (1.0 - pos) * (1.0 - pos);
+    let b1 = 2.0 * pos * (1.0 - pos) * w_mid_factor;
+    let b2 = pos * pos;
+    let height_gain = (b0 + b1 + b2) / b1;
 
     let mut cv_grid = Vec::with_capacity(poles_u);
-    let mut weights_grid = if any_rational {
+    let mut weights_grid = if any_rational || use_shape_weight {
         Some(Vec::with_capacity(poles_u))
     } else {
         None
@@ -361,26 +396,25 @@ fn build_crowned_two_section(
     for (iu, &u_g) in greville_u.iter().enumerate() {
         let p0 = compat[0].control_points[iu];
         let p1 = compat[1].control_points[iu];
-        let mid = vec_scale(vec_add(p0, p1), 0.5);
+        let base = vec_add(vec_scale(p0, 1.0 - pos), vec_scale(p1, pos));
         let chord_len = vec_dist(p1, p0);
-        let height = match crown {
-            SkinCrownMode::Proportional(ratio) => ratio * chord_len,
-            SkinCrownMode::Absolute(dist) => dist,
-            SkinCrownMode::Off => 0.0,
-        };
-        let normal = base_ruled.normal(u_g, 0.5).unwrap_or_else(|| {
+        let height = flip_sign
+            * match crown {
+                SkinCrownMode::Proportional(ratio) => ratio * chord_len,
+                SkinCrownMode::Absolute(dist) => dist,
+                SkinCrownMode::Off => 0.0,
+            };
+        let normal = base_ruled.normal(u_g, pos).unwrap_or_else(|| {
             let dir = vec_normalize(vec_sub(p1, p0)).unwrap_or([0.0, 1.0, 0.0]);
             orthogonal_unit(dir)
         });
-        // Quadratic Bezier midpoint at v=0.5 is 0.25*p0 + 0.5*p_mid + 0.25*p1 = mid + 0.5*offset.
-        // Scaling offset by 2.0 produces exact surface crown `height` at v = 0.5.
-        let p_mid = vec_add(mid, vec_scale(normal, 2.0 * height));
+        let p_mid = vec_add(base, vec_scale(normal, height * height_gain));
         cv_grid.push(vec![p0, p_mid, p1]);
 
         if let Some(ref mut wg) = weights_grid {
             let w0 = compat[0].weights.as_ref().map_or(1.0, |ws| ws[iu]);
             let w1 = compat[1].weights.as_ref().map_or(1.0, |ws| ws[iu]);
-            wg.push(vec![w0, 0.5 * (w0 + w1), w1]);
+            wg.push(vec![w0, 0.5 * (w0 + w1) * w_mid_factor, w1]);
         }
     }
 

@@ -17,6 +17,8 @@ pub mod revolve;
 pub mod skin;
 
 #[cfg(test)]
+mod skin_crown_tests;
+#[cfg(test)]
 mod tests;
 
 pub(crate) use compat::make_curves_compatible;
