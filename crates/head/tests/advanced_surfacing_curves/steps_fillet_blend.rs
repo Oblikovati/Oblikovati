@@ -122,7 +122,7 @@ fn then_lines_trimmed_to_arc_endpoints(world: &mut CurvesCvSymmetryWorld) {
     );
 }
 
-#[when("I locate Curve Fillet in the tool palette")]
+#[when("I start Curve Fillet from the ribbon")]
 fn when_locate_curve_fillet_palette(world: &mut CurvesCvSymmetryWorld) {
     world.start_tool(Act::CreateCurveFillet, GuiSurfacingToolKind::CurveFillet);
     world.active_modal = Some(ActiveCurveModal::CurveFillet(

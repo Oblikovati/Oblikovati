@@ -149,7 +149,7 @@ fn then_barrel_glass_built(world: &mut PrimarySurfacingWorld) {
     );
 }
 
-#[when("I open the Revolve option window")]
+#[when("I start Revolve")]
 fn when_open_revolve_option_window(world: &mut PrimarySurfacingWorld) {
     owner_start_tool(
         &mut world.owner,
@@ -160,7 +160,7 @@ fn when_open_revolve_option_window(world: &mut PrimarySurfacingWorld) {
 }
 
 #[then(
-    r#"the window offers settings including "Axis Options", "Local + X, Y or Z", "Global + X, Y or Z", "Surface Type : Freeform, Non-Periodic", "Sweep Angle", "Per Segment", "Segments", "Degree""#
+    r#"the dockable Properties panel offers settings including "Axis Options", "Local + X, Y or Z", "Global + X, Y or Z", "Surface Type : Freeform, Non-Periodic", "Sweep Angle", "Per Segment", "Segments", "Degree""#
 )]
 fn then_revolve_window_offers_settings(world: &mut PrimarySurfacingWorld) {
     assert_eq!(

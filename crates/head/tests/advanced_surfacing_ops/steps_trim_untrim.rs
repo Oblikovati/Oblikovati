@@ -125,7 +125,7 @@ fn then_two_trimmed_surfaces_created(world: &mut SurfacingOpsWorld) {
     assert!(!divided.faces[1].loops.is_empty());
 }
 
-#[when("I open the Trim Surface option window")]
+#[when("I start Trim Surface")]
 fn when_open_trim_surface_option_window(world: &mut SurfacingOpsWorld) {
     world.active_modal = Some(ActiveOptionModal::TrimSurface(
         TrimSurfaceOptionsWindow::open_default(),
@@ -133,22 +133,25 @@ fn when_open_trim_surface_option_window(world: &mut SurfacingOpsWorld) {
 }
 
 #[then(
-    r#"the window offers settings including "3D Trimming", "Method", "Project", "Intersect", "Create History", "Extend", "Auto", "Selected""#
+    r#"the dockable Properties panel offers settings including "3D Trimming", "Method", "Project", "Intersect", "Extend", "Auto", "Selected""#
 )]
 fn then_trim_window_offers_settings(world: &mut SurfacingOpsWorld) {
     let ActiveOptionModal::TrimSurface(win) =
-        world.active_modal.as_ref().expect("Trim Surface modal")
+        world.active_modal.as_ref().expect("Trim Surface panel")
     else {
-        panic!("expected Trim Surface option window");
+        panic!("expected Trim Surface Properties panel");
     };
     assert!(win.open);
     let settings = win.exposed_settings();
+    assert!(
+        !settings.contains(&"Create History"),
+        "detached Create History must be absent in unified parametric history"
+    );
     for expected in [
         "3D Trimming",
         "Method",
         "Project",
         "Intersect",
-        "Create History",
         "Extend",
         "Auto",
         "Selected",
@@ -239,7 +242,7 @@ fn then_full_untrimmed_patch_restored(world: &mut SurfacingOpsWorld) {
     assert!(restored.faces[0].surface.bspline.is_some());
 }
 
-#[when("I open the Untrim option window")]
+#[when("I start Untrim")]
 fn when_open_untrim_option_window(world: &mut SurfacingOpsWorld) {
     world.active_modal = Some(ActiveOptionModal::Untrim(
         UntrimOptionsWindow::open_default(),

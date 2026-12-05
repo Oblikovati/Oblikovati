@@ -100,7 +100,7 @@ fn then_strip_follows_curve_shape(world: &mut SurfacingStudioWorld) {
     );
 }
 
-#[when("I open the Bend Rig option window")]
+#[when("I start Bend Rig")]
 fn when_open_bend_rig_option_window(world: &mut SurfacingStudioWorld) {
     let toolbox = BendRigToolbox::open_default();
     world.open_rig_toolboxes.push(toolbox.title().to_string());

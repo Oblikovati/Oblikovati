@@ -106,7 +106,7 @@ fn then_each_cv_moves_2mm_along_local_normal(world: &mut CurvesCvSymmetryWorld) 
     }
 }
 
-#[when("I open the Transform CV option window")]
+#[when("I start Transform CV")]
 fn when_open_transform_cv_option_window(world: &mut CurvesCvSymmetryWorld) {
     world.ensure_owner_part();
     world
@@ -118,7 +118,7 @@ fn when_open_transform_cv_option_window(world: &mut CurvesCvSymmetryWorld) {
     ));
 }
 
-#[then("a window titled \"Transform-CV\" is shown")]
+#[then("the dockable Properties panel for \"Transform-CV\" is shown")]
 fn then_window_titled_transform_cv(world: &mut CurvesCvSymmetryWorld) {
     assert_eq!(
         world.surfacing_state().pick_filter,
@@ -252,7 +252,7 @@ fn then_surface_bulges_and_trim_follows(world: &mut CurvesCvSymmetryWorld) {
     );
 }
 
-#[when("I open the Move CV Normal option window")]
+#[when("I start Move CV Normal")]
 fn when_open_move_cv_normal_option_window(world: &mut CurvesCvSymmetryWorld) {
     world.ensure_owner_part();
     world
@@ -264,7 +264,7 @@ fn when_open_move_cv_normal_option_window(world: &mut CurvesCvSymmetryWorld) {
     ));
 }
 
-#[then("a modal window titled \"Move CV Normal Options\" is shown")]
+#[then("the dockable Properties panel for \"Move CV Normal Options\" is shown")]
 fn then_modal_titled_move_cv_normal(world: &mut CurvesCvSymmetryWorld) {
     assert_eq!(
         world.surfacing_state().pick_filter,

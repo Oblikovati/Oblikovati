@@ -67,7 +67,10 @@ fn place_curve_points(world: &mut CurvesCvSymmetryWorld, pts: &[[f64; 3]]) {
             .owner
             .click_model_with_modifiers(doc_id, [[x, y, 10.0], [0.0, 0.0, -1.0]], None, false)
             .expect("place curve point via viewport click");
-        assert!(placed, "expected active curve tool to consume viewport click");
+        assert!(
+            placed,
+            "expected active curve tool to consume viewport click"
+        );
     }
 }
 
@@ -147,15 +150,14 @@ fn then_degree3_one_span_four_cvs_created(world: &mut CurvesCvSymmetryWorld) {
     assert_eq!(body.edges.len(), 1);
 }
 
-#[then("the control panel reports degree 3 and 1 span")]
-fn then_control_panel_reports_deg3_1_span(world: &mut CurvesCvSymmetryWorld) {
-    if !world.surfacing_state().control_panel_open {
-        world
-            .owner
-            .advanced_surfacing_action_from_gui(Act::ToggleSurfacingControlPanel)
-            .expect("open control panel");
-    }
-    assert!(world.surfacing_state().control_panel_open);
+#[then("the Viewport Display Overlay Bar reports degree 3 and 1 span")]
+fn then_viewport_display_bar_reports_deg3_1_span(world: &mut CurvesCvSymmetryWorld) {
+    let cmd_state = world.owner.gui_command_state().expect("gui command state");
+    let summary = oblikovati_gui::viewport_display_bar_summary(&cmd_state);
+    assert!(
+        summary.starts_with("Deg "),
+        "Viewport Display Overlay Bar must render Deg/Spans HUD, got {summary:?}"
+    );
     let curve = last_committed_curve(world, SurfacingCurveKind::CvCurve);
     assert_eq!(curve.degree, 3);
     assert_eq!(curve_span_count(&curve), 1);
@@ -201,7 +203,10 @@ fn when_reactivate_new_cv_curve_type_first(world: &mut CurvesCvSymmetryWorld) {
 #[then("a new curve is started instead of extending the previous curve")]
 fn then_new_curve_started_not_extending(world: &mut CurvesCvSymmetryWorld) {
     let state = world.surfacing_state();
-    assert_eq!(state.active_surfacing_tool, Some(GuiSurfacingToolKind::CvCurve));
+    assert_eq!(
+        state.active_surfacing_tool,
+        Some(GuiSurfacingToolKind::CvCurve)
+    );
     assert!(
         !state.active_tool_can_accept,
         "new curve with only 1 placed CV must not yet be acceptable"
@@ -212,7 +217,7 @@ fn then_new_curve_started_not_extending(world: &mut CurvesCvSymmetryWorld) {
     assert_eq!(world.cv_curve_placed_cvs, vec![[0.0, 5.0, 0.0]]);
 }
 
-#[when("I open the New CV Curve option window")]
+#[when("I start New CV Curve")]
 fn when_open_new_cv_curve_option_window(world: &mut CurvesCvSymmetryWorld) {
     world.start_tool(Act::CreateCvCurve, GuiSurfacingToolKind::CvCurve);
     world.active_modal = Some(ActiveCurveModal::NewCvCurve(
@@ -221,7 +226,7 @@ fn when_open_new_cv_curve_option_window(world: &mut CurvesCvSymmetryWorld) {
 }
 
 #[then(
-    "the window offers settings including \"Knot Spacing\", \"Chord\", \"Uniform\", \"Curve Degree\", \"Progressive Degree\", \"Pivot Position\", \"Origin\", \"First CV\""
+    "the dockable Properties panel offers settings including \"Knot Spacing\", \"Chord\", \"Uniform\", \"Curve Degree\", \"Progressive Degree\", \"Pivot Position\", \"Origin\", \"First CV\""
 )]
 fn then_new_cv_curve_window_settings(world: &mut CurvesCvSymmetryWorld) {
     let Some(ActiveCurveModal::NewCvCurve(win)) = world.active_modal.as_ref() else {
@@ -354,7 +359,7 @@ fn then_curve_passes_through_all_five_points(world: &mut CurvesCvSymmetryWorld) 
     }
 }
 
-#[when("I open the New Edit Point Curve option window")]
+#[when("I start New Edit Point Curve")]
 fn when_open_new_edit_point_option_window(world: &mut CurvesCvSymmetryWorld) {
     world.start_tool(
         Act::CreateEditPointCurve,
@@ -365,7 +370,7 @@ fn when_open_new_edit_point_option_window(world: &mut CurvesCvSymmetryWorld) {
     ));
 }
 
-#[then("a modal window titled \"New Edit Point Curve Options\" is shown")]
+#[then("the dockable Properties panel for \"New Edit Point Curve Options\" is shown")]
 fn then_new_edit_point_modal_titled(world: &mut CurvesCvSymmetryWorld) {
     let Some(ActiveCurveModal::NewEditPointCurve(win)) = world.active_modal.as_ref() else {
         panic!("expected New Edit Point Curve Options modal");

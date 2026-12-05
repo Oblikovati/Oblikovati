@@ -83,7 +83,7 @@ fn then_moving_one_point_updates_value(world: &mut SurfacingStudioWorld) {
     );
 }
 
-#[when("I open the Measure Distance option window")]
+#[when("I start Measure Distance")]
 fn when_open_measure_distance_option_window(world: &mut SurfacingStudioWorld) {
     world.active_window = Some(ActiveStudioWindow::DistanceOptions(
         DistanceOptionsWindow::open_default(),

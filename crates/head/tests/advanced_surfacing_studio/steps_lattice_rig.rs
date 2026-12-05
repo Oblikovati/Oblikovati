@@ -85,7 +85,7 @@ fn then_surface_deforms_smoothly_following_lattice(world: &mut SurfacingStudioWo
     }
 }
 
-#[when("I open the Lattice Rig option window")]
+#[when("I start Lattice Rig")]
 fn when_open_lattice_rig_option_window(world: &mut SurfacingStudioWorld) {
     let toolbox = LatticeRigToolbox::open_default();
     world.open_rig_toolboxes.push(toolbox.title().to_string());

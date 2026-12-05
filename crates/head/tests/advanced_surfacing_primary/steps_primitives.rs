@@ -147,7 +147,7 @@ fn then_closed_no_pole_sphere_created(world: &mut PrimarySurfacingWorld) {
     }
 }
 
-#[when("I open the Primitives (NURBS) option window")]
+#[when("I start Primitives (NURBS)")]
 fn when_open_primitives_option_window(world: &mut PrimarySurfacingWorld) {
     owner_start_tool(
         &mut world.owner,
@@ -158,7 +158,7 @@ fn when_open_primitives_option_window(world: &mut PrimarySurfacingWorld) {
 }
 
 #[then(
-    r#"the window offers settings including "Working with the manipulator", "Sphere Type", "Surface", "Self Inflated Cube", "Shell Tennis Ball", "Shell No-Pole", "Object Degree", "Sweep""#
+    r#"the dockable Properties panel offers settings including "Working with the manipulator", "Sphere Type", "Surface", "Self Inflated Cube", "Shell Tennis Ball", "Shell No-Pole", "Object Degree", "Sweep""#
 )]
 fn then_primitives_window_offers_settings(world: &mut PrimarySurfacingWorld) {
     assert_eq!(

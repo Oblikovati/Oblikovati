@@ -18,7 +18,8 @@ use cucumber::{
 use harness::{StudioOwner, new_part_owner, open_disposable_fixture, resolve_feature_path};
 use oblikovati_gui::{
     BendRigToolbox, CurveToCurveDeviationWindow, DistanceOptionsWindow, GuiAdvancedSurfacingAction,
-    GuiMeasureLengthMode, LatticeRigToolbox,
+    GuiMeasureLengthMode, LatticeRigToolbox, SURFACING_OPTION_BUTTONS,
+    advanced_surfacing_ribbon_panels,
 };
 use oblikovati_head::HeadWork;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
@@ -165,34 +166,18 @@ impl SurfacingStudioWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut SurfacingStudioWorld) {
-    world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut SurfacingStudioWorld) {
     let state = world.owner.gui_command_state().expect("gui command state");
     assert!(
-        state.advanced_surfacing.workspace_enabled,
-        "class-A surfacing workspace must be active"
+        state.document.is_some(),
+        "part document must be active in DesktopOwner"
     );
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut SurfacingStudioWorld) {
-    let doc_id = world
-        .owner
-        .documents()
-        .workspace()
-        .active_document()
-        .expect("active part document");
-    let session = world
-        .owner
-        .documents()
-        .workspace()
-        .session(doc_id)
-        .expect("active part session");
-    let _history_len = session.snapshot().work_geometry.features().len();
+    assert_eq!(
+        advanced_surfacing_ribbon_panels().len(),
+        7,
+        "Surface ribbon tab must be available directly on Part documents"
+    );
 }
 
 #[given("the viewport pointer is idle")]
@@ -217,9 +202,13 @@ fn given_disposable_fixture_open(world: &mut SurfacingStudioWorld, fixture_rel: 
     world.load_fixture(&fixture_rel);
 }
 
-#[then(regex = r#"^a (?:modal )?window titled "([^"]+)" is shown$"#)]
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
 fn then_window_titled_is_shown(world: &mut SurfacingStudioWorld, title: String) {
-    let actual = match world.active_window.as_ref().expect("window must be open") {
+    let actual = match world
+        .active_window
+        .as_ref()
+        .expect("Properties panel must be open")
+    {
         ActiveStudioWindow::DistanceOptions(w) => {
             assert!(w.open);
             w.title()
@@ -239,14 +228,18 @@ fn then_window_titled_is_shown(world: &mut SurfacingStudioWorld, title: String) 
 #[then("it shows these controls with these defaults:")]
 fn then_window_shows_controls(world: &mut SurfacingStudioWorld, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
-    match world.active_window.as_ref().expect("window must be open") {
+    match world
+        .active_window
+        .as_ref()
+        .expect("Properties panel must be open")
+    {
         ActiveStudioWindow::DistanceOptions(w) => {
             assert_eq!(w.length_mode, GuiMeasureLengthMode::True);
             assert!(doc.contains("Length: True (default) or Projected"));
             assert!(!w.show_prefix, "Show Prefix must default to off");
             assert!(doc.contains("Show Prefix: off"));
-            assert_eq!(w.buttons(), &["Reset", "Cancel", "Go"]);
-            assert!(doc.contains("Buttons: Reset, Cancel, Go"));
+            assert_eq!(w.buttons(), &SURFACING_OPTION_BUTTONS);
+            assert!(doc.contains("Actions: OK, Apply and create new, Cancel, Reset"));
         }
         ActiveStudioWindow::LatticeRig(w) => {
             assert_eq!(
@@ -323,7 +316,7 @@ fn run_feature_suite(rel_feature: &str, expected_min_steps: usize) {
 fn measure_distance_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/measure-distance/measure-distance.feature",
-        20,
+        17,
     );
 }
 
@@ -331,7 +324,7 @@ fn measure_distance_bdd_scenarios() {
 fn curve_to_curve_deviation_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/curve-to-curve-deviation/curve-to-curve-deviation.feature",
-        16,
+        13,
     );
 }
 
@@ -339,7 +332,7 @@ fn curve_to_curve_deviation_bdd_scenarios() {
 fn dynamic_section_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/dynamic-section/dynamic-section.feature",
-        18,
+        15,
     );
 }
 
@@ -347,19 +340,19 @@ fn dynamic_section_bdd_scenarios() {
 fn lattice_rig_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/lattice-rig/lattice-rig.feature",
-        19,
+        16,
     );
 }
 
 #[test]
 fn bend_rig_bdd_scenarios() {
-    run_feature_suite("features/advanced-surfacing/bend-rig/bend-rig.feature", 19);
+    run_feature_suite("features/advanced-surfacing/bend-rig/bend-rig.feature", 16);
 }
 
 #[test]
 fn menu_anim_turntable_bdd_scenarios() {
     run_feature_suite(
         "features/advanced-surfacing/menu-anim-turntable/menu-anim-turntable.feature",
-        12,
+        10,
     );
 }
