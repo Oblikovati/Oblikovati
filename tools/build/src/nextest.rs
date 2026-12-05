@@ -62,18 +62,34 @@ pub(crate) fn run_gate_coverage(
     runner: &dyn Runner,
     workspace: &Path,
     report: &Path,
+    exclude_bdd: bool,
 ) -> BuildResult<()> {
     let partition = configured_partition();
-    run_gate_coverage_with_options(runner, workspace, report, partition.as_deref(), false)
+    run_gate_coverage_with_options(
+        runner,
+        workspace,
+        report,
+        partition.as_deref(),
+        false,
+        exclude_bdd,
+    )
 }
 
 pub(crate) fn run_gate_coverage_lcov(
     runner: &dyn Runner,
     workspace: &Path,
     report: &Path,
+    exclude_bdd: bool,
 ) -> BuildResult<()> {
     let partition = configured_partition();
-    run_gate_coverage_with_options(runner, workspace, report, partition.as_deref(), true)
+    run_gate_coverage_with_options(
+        runner,
+        workspace,
+        report,
+        partition.as_deref(),
+        true,
+        exclude_bdd,
+    )
 }
 
 fn run_gate_coverage_with_options(
@@ -82,41 +98,10 @@ fn run_gate_coverage_with_options(
     report: &Path,
     partition: Option<&str>,
     lcov: bool,
+    exclude_bdd: bool,
 ) -> BuildResult<()> {
-    let output = report.to_string_lossy().into_owned();
-    let format_flag = if lcov { "--lcov" } else { "--json" };
-    let owned: Vec<String> = if available(runner, workspace) {
-        let mut args = vec![
-            "llvm-cov".to_owned(),
-            "nextest".to_owned(),
-            "--locked".to_owned(),
-            "--workspace".to_owned(),
-            "--all-targets".to_owned(),
-            "--all-features".to_owned(),
-            "--no-fail-fast".to_owned(),
-            format_flag.to_owned(),
-            "--output-path".to_owned(),
-            output,
-        ];
-        if let Some(spec) = partition {
-            args.push(format!("--partition={spec}"));
-        }
-        args
-    } else {
-        vec![
-            "llvm-cov".to_owned(),
-            "--locked".to_owned(),
-            "--workspace".to_owned(),
-            "--all-targets".to_owned(),
-            "--all-features".to_owned(),
-            "--no-fail-fast".to_owned(),
-            format_flag.to_owned(),
-            "--output-path".to_owned(),
-            output,
-            "--".to_owned(),
-            "--test-threads=1".to_owned(),
-        ]
-    };
+    let use_nextest = available(runner, workspace);
+    let owned = build_coverage_args(report, partition, lcov, exclude_bdd, use_nextest);
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     println!("+ cargo {}", args.join(" "));
     runner.stream_env(
@@ -125,6 +110,50 @@ fn run_gate_coverage_with_options(
         &args,
         &[("OBK_BDD_REQUIRE_PINNED", "1")],
     )
+}
+
+fn build_coverage_args(
+    report: &Path,
+    partition: Option<&str>,
+    lcov: bool,
+    exclude_bdd: bool,
+    use_nextest: bool,
+) -> Vec<String> {
+    let mut args = vec!["llvm-cov".to_owned()];
+    if use_nextest {
+        args.push("nextest".to_owned());
+    }
+    args.extend(["--locked".to_owned(), "--workspace".to_owned()]);
+    if exclude_bdd {
+        args.extend(["--exclude".to_owned(), "oblikovati-bdd".to_owned()]);
+    }
+    append_coverage_tail(&mut args, report, partition, lcov, use_nextest);
+    args
+}
+
+fn append_coverage_tail(
+    args: &mut Vec<String>,
+    report: &Path,
+    partition: Option<&str>,
+    lcov: bool,
+    use_nextest: bool,
+) {
+    let format_flag = if lcov { "--lcov" } else { "--json" };
+    let tail = [
+        "--all-targets",
+        "--all-features",
+        "--no-fail-fast",
+        format_flag,
+        "--output-path",
+    ];
+    args.extend(tail.into_iter().map(str::to_owned));
+    args.push(report.to_string_lossy().into_owned());
+    if use_nextest && let Some(spec) = partition {
+        args.push(format!("--partition={spec}"));
+    }
+    if !use_nextest {
+        args.extend(["--".to_owned(), "--test-threads=1".to_owned()]);
+    }
 }
 
 #[cfg(test)]
@@ -182,6 +211,7 @@ mod tests {
             Path::new("cov.json"),
             None,
             false,
+            false,
         )
         .unwrap();
         let calls = with_nextest.calls.borrow();
@@ -199,10 +229,16 @@ mod tests {
             Path::new("cov.json"),
             None,
             false,
+            true,
         )
         .unwrap();
         let fallback = without_nextest.calls.borrow();
         assert!(fallback[0].ends_with(&["--".into(), "--test-threads=1".into()]));
+        assert!(
+            fallback[0]
+                .windows(2)
+                .any(|w| w == ["--exclude", "oblikovati-bdd"])
+        );
     }
 
     #[test]
@@ -218,12 +254,18 @@ mod tests {
             Path::new("shard-2.lcov"),
             Some("hash:2/4"),
             true,
+            true,
         )
         .unwrap();
         let calls = with_nextest.calls.borrow();
         assert!(calls[0].contains(&"--partition=hash:2/4".to_owned()));
         assert!(calls[1].contains(&"--lcov".to_owned()));
         assert!(calls[1].contains(&"--partition=hash:2/4".to_owned()));
+        assert!(
+            calls[1]
+                .windows(2)
+                .any(|w| w == ["--exclude", "oblikovati-bdd"])
+        );
         assert!(!is_secondary_partition(None));
         assert!(!is_secondary_partition(Some("hash:1/4")));
         assert!(is_secondary_partition(Some("hash:2/4")));

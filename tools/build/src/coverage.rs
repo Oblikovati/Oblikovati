@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Per-crate production line-coverage verification excluding test sources and BDD crates.
+
+use crate::{cargo_tree::Metadata, process::BuildResult};
+use serde::Deserialize;
+use std::{collections::BTreeMap, path::Path};
+
+#[derive(Deserialize)]
+struct CoverageReport {
+    data: Vec<CoverageUnit>,
+}
+
+#[derive(Deserialize)]
+struct CoverageUnit {
+    files: Vec<CoverageFile>,
+}
+
+#[derive(Deserialize)]
+struct CoverageFile {
+    filename: String,
+    summary: CoverageSummary,
+}
+
+#[derive(Deserialize)]
+struct CoverageSummary {
+    lines: LineCount,
+}
+
+#[derive(Deserialize)]
+struct LineCount {
+    count: u64,
+    covered: u64,
+}
+
+/// Returns `true` when `path` is a test source or test-helper file that must not
+/// inflate production library line coverage.
+pub(crate) fn is_test_source(package_dir: &Path, path: &Path) -> bool {
+    let relative = path.strip_prefix(package_dir).unwrap_or(path);
+    let in_test_dir = relative
+        .components()
+        .any(|component| matches!(component.as_os_str().to_str(), Some("tests" | "unit_tests")));
+    in_test_dir || has_test_filename(relative)
+}
+
+fn has_test_filename(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name == "tests.rs"
+                || name.ends_with("_tests.rs")
+                || name.ends_with("_test.rs")
+                || name.starts_with("test_")
+        })
+}
+
+pub(crate) fn has_bdd_package(workspace: &Metadata) -> bool {
+    workspace
+        .packages
+        .iter()
+        .any(|package| package.name == "oblikovati-bdd")
+}
+
+pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()> {
+    let report: CoverageReport =
+        serde_json::from_str(json).map_err(|error| format!("coverage JSON: {error}"))?;
+    let mut totals = BTreeMap::<String, (u64, u64)>::new();
+    for file in report.data.iter().flat_map(|unit| &unit.files) {
+        add_coverage(file, workspace, &mut totals);
+    }
+    for package in workspace
+        .packages
+        .iter()
+        .filter(|pkg| pkg.name != "oblikovati-bdd")
+    {
+        verify_package_coverage(&package.name, &totals)?;
+    }
+    Ok(())
+}
+
+fn verify_package_coverage(name: &str, totals: &BTreeMap<String, (u64, u64)>) -> BuildResult<()> {
+    let (covered, count) = totals.get(name).copied().unwrap_or_default();
+    if count == 0 || (covered as f64 / count as f64) <= 0.80 {
+        return Err(format!(
+            "{name} line coverage {covered}/{count}: expected strictly greater than 80%"
+        ));
+    }
+    println!(
+        "{name} line coverage: {:.2}% ({covered}/{count})",
+        100.0 * covered as f64 / count as f64
+    );
+    Ok(())
+}
+
+fn add_coverage(
+    file: &CoverageFile,
+    workspace: &Metadata,
+    totals: &mut BTreeMap<String, (u64, u64)>,
+) {
+    let path = Path::new(&file.filename);
+    for package in workspace
+        .packages
+        .iter()
+        .filter(|pkg| pkg.name != "oblikovati-bdd")
+    {
+        let directory = package.manifest_path.parent().unwrap_or(Path::new("."));
+        if !path.starts_with(directory) || is_test_source(directory, path) {
+            continue;
+        }
+        let total = totals.entry(package.name.clone()).or_default();
+        total.0 += file.summary.lines.covered;
+        total.1 += file.summary.lines.count;
+    }
+}

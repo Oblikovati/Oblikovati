@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Strict 4-tuple allowlist for `Surface::NotApplicable("...")` exemptions.
+# Every exemption MUST match all four fields:
+#   - crate_name: Cargo package name (e.g. "oblikovati-part")
+#   - slice:      FeatureSlice / CommandSlice type or slice id (e.g. "ExtrudeSlice")
+#   - surface:    One of "command_descriptor" | "bindable_operations" | "command_bar_grammar"
+#                 | "ui_panel_spec" | "start_tool" | "wire_handler" | "codec" | "evaluate"
+#   - reason:     Exact inline string literal passed to `Surface::NotApplicable("...")`
+#
+# Cross-slice reason laundering, non-literal arguments, `use ...::NotApplicable` aliases,
+# macro-hidden calls, and bare function-item paths are rejected by `xtask archguard`.
+# Populate entries only as vertical slices are registered in T03-T10 with review justification.
+
+entries = []

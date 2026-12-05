@@ -79,6 +79,7 @@ fn dependency_boundaries_and_head_display_are_required() {
         name: "martensite-tkbrep".into(),
         source: Some("git+https://example.test/kernel".into()),
         path: None,
+        kind: None,
     });
     assert!(
         validate_package(tree.root(), &member)
@@ -112,6 +113,7 @@ fn retired_kernel_names_are_refused_at_the_adapter_boundary() {
         name: "rustycad-tkbrep".into(),
         source: Some("git+https://github.com/Oblikovati/RustyCADKernel".into()),
         path: None,
+        kind: None,
     });
     assert!(
         validate_package(tree.root(), &member)

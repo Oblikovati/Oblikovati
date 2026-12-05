@@ -167,6 +167,7 @@ impl Runner for GateRunner {
 fn full_gate_schedules_coverage_docs_workflow_lint_and_duplication_without_skips() {
     let runner = gate_fixture();
     gate(runner.tree.root(), &runner).unwrap();
+    run(runner.tree.root(), &runner, "lint").unwrap();
     run(runner.tree.root(), &runner, "test").unwrap();
     let calls = runner.calls.borrow();
     let coverage = calls
@@ -187,6 +188,7 @@ fn full_gate_schedules_coverage_docs_workflow_lint_and_duplication_without_skips
             .any(|env| env.contains(&("OBK_BDD_REQUIRE_PINNED".into(), "1".into())))
     );
     for fragment in [
+        "archguard",
         "llvm-cov --locked",
         "behavior_cli.py check",
         "required Python 3.11",
