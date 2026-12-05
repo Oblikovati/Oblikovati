@@ -2623,6 +2623,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-foundation"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "serde",
+ "uuid",
+]
+
+[[package]]
 name = "oblikovati-gui"
 version = "0.1.0"
 dependencies = [
@@ -2719,6 +2728,7 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "oblikovati-api",
+ "oblikovati-foundation",
  "oblikovati-solve",
  "serde",
  "serde_json",
@@ -2735,6 +2745,7 @@ dependencies = [
  "corliss",
  "oblikovati-api",
  "oblikovati-model",
+ "oblikovati-storage",
  "serde",
  "serde_yaml_ng",
  "tempfile",
@@ -2773,6 +2784,19 @@ version = "0.1.0"
 dependencies = [
  "num-rational",
  "num-traits",
+]
+
+[[package]]
+name = "oblikovati-storage"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "corliss",
+ "oblikovati-api",
+ "oblikovati-foundation",
+ "serde",
+ "serde_yaml_ng",
+ "tempfile",
 ]
 
 [[package]]

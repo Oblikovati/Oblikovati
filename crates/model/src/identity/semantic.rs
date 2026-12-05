@@ -35,7 +35,7 @@ impl SemanticReferenceName {
     }
     /// Serialize scheme 2 with fixed little-endian counts and IDs; example: `name.encode()?`.
     pub fn encode(&self) -> Result<Vec<u8>, String> {
-        let mut payload = self.document.0.as_bytes().to_vec();
+        let mut payload = self.document.as_bytes().to_vec();
         append_tag(&mut payload, &self.operation);
         append_tag(&mut payload, &self.role);
         payload.extend_from_slice(&(self.sources.len() as u16).to_le_bytes());

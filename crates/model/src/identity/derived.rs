@@ -61,7 +61,7 @@ impl DerivedReferenceName {
 
     /// Encode a canonical versioned name; example: `name.encode()?`.
     pub fn encode(&self) -> Result<Vec<u8>, String> {
-        let mut payload = self.document.0.as_bytes().to_vec();
+        let mut payload = self.document.as_bytes().to_vec();
         payload.push(self.role.len() as u8);
         payload.extend_from_slice(self.role.as_bytes());
         payload.push(self.parents.len() as u8);
@@ -241,7 +241,7 @@ fn decode_at_with_depth(
     }
     let mut reader = Reader(envelope.payload);
     let guid: [u8; 16] = reader.take(16)?.try_into().expect("validated GUID length");
-    let document = DocumentGuid(uuid::Uuid::from_bytes(guid));
+    let document = DocumentGuid::from_bytes(guid);
     let role_len = reader.byte()? as usize;
     let role = std::str::from_utf8(reader.take(role_len)?).map_err(|cause| cause.to_string())?;
     let parents = reader.parents()?;
