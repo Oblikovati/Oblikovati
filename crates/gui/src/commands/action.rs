@@ -474,18 +474,9 @@ pub enum GuiShellAction {
     SetSelectionMode(GuiSelectionMode),
     OpenSelectionFilter,
     OpenHistoryBrowser,
-    JumpHistoryTo {
-        document: u64,
-        position: i64,
-    },
-    SetSelectionEnabled {
-        kind: crate::GuiSelectionKind,
-        enabled: bool,
-    },
-    MoveSelectionKind {
-        from: usize,
-        to: usize,
-    },
+    JumpHistoryTo { document: u64, position: i64 },
+    SetSelectionEnabled { kind: crate::GuiSelectionKind, enabled: bool },
+    MoveSelectionKind { from: usize, to: usize },
     ResetSelectionFilter,
     Undo,
     Redo,
@@ -496,4 +487,5 @@ pub enum GuiShellAction {
     SketchAcadImport(crate::GuiSketchAcadImportAction),
     Rule(crate::GuiRuleAction),
     AdvancedSurfacing(crate::GuiAdvancedSurfacingAction),
+    CommandBar(crate::GuiCommandBarAction),
 }
