@@ -264,7 +264,7 @@ fn verify_invalid_native_sources() {
     verify_source_decline(&path);
     std::fs::write(&path, [0xff]).unwrap();
     verify_source_decline(&path);
-    std::fs::write(&path, vec![b' '; (1 << 20) + 1]).unwrap();
+    std::fs::write(&path, vec![b' '; (16 << 20) + 1]).unwrap();
     verify_source_decline(&path);
 }
 

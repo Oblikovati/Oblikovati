@@ -170,3 +170,22 @@ fn physical_scalar_arguments_round_trip_while_typed_integer_fields_refuse_large_
     let (output, _) = run(source, ScriptLimits::default()).unwrap();
     assert_eq!(output, "scalar-write\n");
 }
+
+#[test]
+fn default_limits_accept_scripts_larger_than_one_mib_with_generous_wall_timeout() {
+    let defaults = ScriptLimits::default();
+    assert_eq!(defaults.source_bytes, 16 << 20);
+    assert_eq!(defaults.wall_millis, 120_000);
+
+    // 1.2 MiB Lua script (> 1 MiB old cap) must validate and execute cleanly under defaults.
+    let mut source = String::with_capacity(1_260_000);
+    source.push_str("-- ");
+    source.extend(std::iter::repeat_n('x', 1_258_291));
+    source.push_str("\nprint('large-script-ok')\n");
+    assert!(source.len() > (1 << 20));
+    defaults
+        .validate(&source)
+        .expect("1.2 MiB script must pass validate");
+    let (output, _) = run(&source, defaults).expect("1.2 MiB script must execute cleanly");
+    assert_eq!(output, "large-script-ok\n");
+}
