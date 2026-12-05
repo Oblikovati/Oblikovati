@@ -87,7 +87,7 @@ fn then_noise_visibly_reduced(world: &mut SubdMeshWorld) {
     assert_eq!(smoothed.vertices[8], initial.vertices[8]);
 }
 
-#[when("I locate Mesh Smooth in the tool palette")]
+#[when("I start Mesh Smooth from the ribbon")]
 fn when_locate_mesh_smooth(world: &mut SubdMeshWorld) {
     owner_start_tool(
         &mut world.owner,

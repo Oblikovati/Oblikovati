@@ -170,7 +170,7 @@ fn then_box_protrusion_10_mm_created(world: &mut SubdMeshWorld) {
     }
 }
 
-#[when("I open the Subdiv Extrude option window")]
+#[when("I start Subdiv Extrude")]
 fn when_open_subdiv_extrude_options(world: &mut SubdMeshWorld) {
     owner_start_tool(
         &mut world.owner,

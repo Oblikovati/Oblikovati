@@ -81,7 +81,7 @@ fn then_mesh_about_100k_and_shape_preserved(world: &mut SubdMeshWorld) {
     );
 }
 
-#[when("I locate Mesh Reduce in the tool palette")]
+#[when("I start Mesh Reduce from the ribbon")]
 fn when_locate_mesh_reduce(world: &mut SubdMeshWorld) {
     owner_start_tool(
         &mut world.owner,
