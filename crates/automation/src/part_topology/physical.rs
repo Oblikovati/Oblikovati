@@ -74,8 +74,11 @@ fn part_density<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     let Some(id) = session.snapshot().assets.assignments.part_material_id() else {
         return Ok(1.);
     };
-    crate::assets::with_scoped_assets(files, |materials, _| {
-        Ok(materials.resolve(id).map_err(Error)?.density())
+    crate::assets::with_asset_scopes(files, |assets, project, catalog| {
+        Ok(assets
+            .resolve_material(project, catalog, id)
+            .map_err(Error)?
+            .density())
     })
 }
 

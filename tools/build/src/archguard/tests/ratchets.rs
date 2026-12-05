@@ -17,6 +17,19 @@ fn exploit_6_raw_wire_method_literals_including_macros_are_rejected() {
         "fn run(bus: &Bus) { bus.dispatch(\"documents.create\"); }\n",
         "fn m(method: &str) -> bool { matches!(method, \"camera.get\") }\n",
         "impl FeatureSlice for S { fn wire_handler(&self) { let _ = \"sketch.addLine\"; } }\n",
+        "fn handle(m: &str) { match m { \"appearances.list\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"colorSchemes.setActive\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"units.convert\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"model.assignAppearance\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"modelStates.list\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"partDesignViews.list\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"attributes.get\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"transaction.state\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"clientApps.list\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"commands.list\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"ribbon.list\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"ui.search\" => {}, _ => {} } }\n",
+        "fn handle(m: &str) { match m { \"commandLine.submit\" => {}, _ => {} } }\n",
     ] {
         let tree = FixtureTree::new();
         empty_allowlist(&tree);

@@ -11,13 +11,13 @@ fn part_package(assets: &DocumentAssets) -> DocumentPackage {
 }
 #[test]
 fn recipe_material_preserves_unassigned_and_unresolved_intent() {
-    let empty = AssetCollection::default();
+    let empty = ProjectAssetLibrary::default();
     let mut assets = DocumentAssets::default();
     assert_eq!(
         recipe_material(
             &part_package(&assets).restore_assets().unwrap(),
             &empty,
-            &empty
+            None
         ),
         GuiTemplateMaterial::Unassigned
     );
@@ -29,7 +29,7 @@ fn recipe_material_preserves_unassigned_and_unresolved_intent() {
         recipe_material(
             &part_package(&assets).restore_assets().unwrap(),
             &empty,
-            &empty
+            None
         ),
         GuiTemplateMaterial::Unresolved {
             id: "missing-steel".into()
@@ -52,12 +52,13 @@ fn recipe_material_resolves_the_embedded_definition_before_project_and_builtin()
     let project_steel = steel
         .duplicate("fixture-steel", "Project steel", ASSET_PROJECT)
         .unwrap();
-    let mut project = AssetCollection::default();
-    project.insert(project_steel);
+    let project = ProjectAssetLibrary::default()
+        .with_material(project_steel)
+        .unwrap();
     let actual = recipe_material(
         &part_package(&assets).restore_assets().unwrap(),
         &project,
-        catalog.materials(),
+        Some(&catalog),
     );
     assert_eq!(
         actual,
@@ -75,21 +76,22 @@ fn recipe_material_resolves_project_then_builtin_definitions() {
     let project_steel = steel
         .duplicate("steel", "Project steel", ASSET_PROJECT)
         .unwrap();
-    let mut project = AssetCollection::default();
-    project.insert(project_steel);
+    let project = ProjectAssetLibrary::default()
+        .with_material(project_steel)
+        .unwrap();
     let mut assets = DocumentAssets::default();
     assets.assignments.set_part_material("steel").unwrap();
     let restored = part_package(&assets).restore_assets().unwrap();
     assert_eq!(
-        recipe_material(&restored, &project, catalog.materials()),
+        recipe_material(&restored, &project, Some(&catalog)),
         GuiTemplateMaterial::Assigned {
             id: "steel".into(),
             name: "Project steel".into()
         }
     );
-    let empty = AssetCollection::default();
+    let empty = ProjectAssetLibrary::default();
     assert_eq!(
-        recipe_material(&restored, &empty, catalog.materials()),
+        recipe_material(&restored, &empty, Some(&catalog)),
         GuiTemplateMaterial::Assigned {
             id: "steel".into(),
             name: steel.display_name()

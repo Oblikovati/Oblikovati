@@ -6,7 +6,7 @@ use crate::GuiAssetChoice;
 use crate::appearance_editor::CheckerSampler;
 use imgui::DrawListMut;
 use oblikovati_model::assets::{
-    AppearanceHeightMap, AppearanceReflectivity, ConcreteAppearance, GenericAppearanceEffects,
+    AppearanceHeightMap, ConcreteAppearance, GenericAppearanceEffects,
 };
 
 pub(super) fn paint(
@@ -34,7 +34,7 @@ pub(super) struct PreviewSurface<'a> {
     base: [f32; 3],
     transmission: f32,
     scatter: f32,
-    reflectivity: Option<AppearanceReflectivity>,
+    reflectivity: Option<(u8, u8)>,
     bend: f32,
     checker: Option<(CheckerSampler, f32)>,
     effects: Option<&'a GenericAppearanceEffects>,
@@ -63,7 +63,8 @@ impl<'a> PreviewSurface<'a> {
         });
         let reflectivity = metadata
             .and_then(|metadata| metadata.reflectivity)
-            .filter(|effect| effect.enabled);
+            .filter(|effect| effect.enabled)
+            .map(|effect| (effect.direct, effect.oblique));
         let effects = metadata.and_then(|metadata| metadata.generic_effects.as_ref());
         let concrete =
             concrete.or_else(|| effects.and_then(|effect| effect.concrete_surface.as_deref()));
@@ -91,7 +92,10 @@ impl<'a> PreviewSurface<'a> {
             height_shading: metal_surface.map_or_else(
                 || HeightShading::new(ceramic, effects),
                 |(metal, relief, _)| {
-                    HeightShading::metal_relief(metal.relief_image.as_ref(), relief)
+                    HeightShading::metal_relief(
+                        metal.relief_image.as_ref(),
+                        (relief.enabled, relief.amount),
+                    )
                 },
             ),
             cutout: metal_surface

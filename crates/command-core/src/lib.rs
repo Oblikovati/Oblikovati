@@ -42,6 +42,6 @@ pub use router::{
 };
 pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
-    WireDispatchFn, WireEndpoint,
+    WireDispatchFn, WireEndpoint, WireHandler,
 };
 pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};

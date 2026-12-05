@@ -217,7 +217,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             let registry = context.color_schemes.as_deref_mut().ok_or_else(|| Error(format!(
                 "color scheme call {method:?}: expected an injected application palette registry"
             )))?;
-            return crate::color_schemes::apply(registry, method, request);
+            return oblikovati_assets::AssetWireService::apply_color_scheme(registry, method, request);
         }
         if crate::THEME_QUERY_METHODS.contains(&method) {
             let library = context.themes.ok_or_else(|| {

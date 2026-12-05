@@ -105,6 +105,13 @@ impl DocumentPackage {
         &self.raw
     }
 
+    pub(super) fn with_raw(&self, raw: RawDocumentPackage) -> Self {
+        Self {
+            raw,
+            resources: self.resources.clone(),
+        }
+    }
+
     /// Inspect metadata without bypassing package validation.
     /// Example: `let name = &package.manifest().display_name;`.
     pub fn manifest(&self) -> &PackageManifest {

@@ -4,8 +4,8 @@ use oblikovati_api::{
     contract::{Appearance, Material},
     types::ASSET_DOCUMENT,
 };
-use oblikovati_model::assets::{AssetCollection, ScopedAssets};
-use oblikovati_persistence::package::DocumentPackage;
+use oblikovati_model::assets::ProjectAssetLibrary;
+use oblikovati_persistence::{assets::load_builtin_catalog, package::DocumentPackage};
 #[test]
 fn owned_definition_groups_and_assignment_intent_survive_without_the_project() {
     let assets = owned_assets();
@@ -23,22 +23,11 @@ fn owned_definition_groups_and_assignment_intent_survive_without_the_project() {
         restored.appearances().get("custom-look").unwrap().source(),
         ASSET_DOCUMENT
     );
-    let empty_physics = AssetCollection::default();
-    let empty_visuals = AssetCollection::default();
-    let materials = ScopedAssets {
-        document: restored.materials(),
-        project: &empty_physics,
-        builtin: &empty_physics,
-    };
-    let visuals = ScopedAssets {
-        document: restored.appearances(),
-        project: &empty_visuals,
-        builtin: &empty_visuals,
-    };
+    let empty_project = ProjectAssetLibrary::default();
+    let catalog = load_builtin_catalog().unwrap();
     assert_eq!(
         restored
-            .assignments
-            .resolve_appearance(&visuals, &materials, &target("body", ""), None)
+            .resolve_entity_appearance(&empty_project, &catalog, &target("body", ""), None)
             .unwrap()
             .id(),
         "custom-look"
@@ -131,7 +120,15 @@ fn document_appearance_information_round_trips_and_clears() {
 
     let mut assets = owned_assets();
     let appearance = "custom-look";
-    let information = AppearanceMetadata {
+    let mut effects = oblikovati_model::assets::GenericAppearanceEffects {
+        cutouts_enabled: true,
+        ..Default::default()
+    };
+    effects.bump.enabled = true;
+    effects.bump.amount = 42;
+    effects.tint.enabled = true;
+    effects.tint.color = [32, 128, 192];
+    let mut information = AppearanceMetadata {
         description: "Metallic finish\nFinish per drawing".into(),
         keywords: "metal, finition".into(),
         ceramic: None,
@@ -146,31 +143,20 @@ fn document_appearance_information_round_trips_and_clears() {
             ],
             ..Default::default()
         }),
-        generic_effects: Some(oblikovati_model::assets::GenericAppearanceEffects {
-            cutouts_enabled: true,
-            bump: oblikovati_model::assets::AppearanceBump {
-                enabled: true,
-                amount: 42,
-            },
-            tint: oblikovati_model::assets::AppearanceTint {
-                enabled: true,
-                color: [32, 128, 192],
-            },
-            ..Default::default()
-        }),
-        transparency: Some(oblikovati_model::assets::AppearanceTransparency {
-            enabled: true,
-            amount: 40,
-            translucency: 25,
-            refraction: oblikovati_model::assets::RefractionPreset::Custom,
-            custom_index_milli: 1800,
-        }),
-        reflectivity: Some(oblikovati_model::assets::AppearanceReflectivity {
-            enabled: false,
-            direct: 28,
-            oblique: 72,
-        }),
+        generic_effects: Some(effects),
+        transparency: Some(Default::default()),
+        reflectivity: Some(Default::default()),
     };
+    let transparency = information.transparency.as_mut().unwrap();
+    transparency.enabled = true;
+    transparency.amount = 40;
+    transparency.translucency = 25;
+    transparency.refraction = oblikovati_model::assets::RefractionPreset::Custom;
+    transparency.custom_index_milli = 1800;
+    let reflectivity = information.reflectivity.as_mut().unwrap();
+    reflectivity.enabled = false;
+    reflectivity.direct = 28;
+    reflectivity.oblique = 72;
     assets
         .set_appearance_metadata(appearance, information.clone())
         .unwrap();

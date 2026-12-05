@@ -66,26 +66,90 @@ pub struct CommandBarGrammar {
 /// Executable wire-endpoint dispatch callback accepting a serialized request payload.
 pub type WireDispatchFn = fn(&str) -> Result<String, DomainError>;
 
-/// One executable wire endpoint bound to a canonical `oblikovati_api::wire::METHOD_*` constant.
+/// Execution mode for a slice-owned [`WireEndpoint`].
+#[derive(Clone, Copy)]
+pub enum WireHandler {
+    /// Pure stateless helper executable without workspace or document state.
+    Stateless(WireDispatchFn),
+    /// Host-stateful read query routed through the owning BC's wire service.
+    HostQuery,
+    /// Host-stateful mutation command routed through the owning BC's wire service.
+    HostCommand,
+}
+
+/// One wire endpoint bound to a canonical `oblikovati_api::wire::METHOD_*` constant.
 #[derive(Clone, Copy)]
 pub struct WireEndpoint {
     pub method: &'static str,
     pub description: &'static str,
-    pub handler: WireDispatchFn,
+    pub handler: WireHandler,
 }
 
 impl WireEndpoint {
-    /// Execute this endpoint's handler against a serialized request payload.
+    /// Construct a pure stateless wire endpoint executable without active host state.
+    pub const fn stateless(
+        method: &'static str,
+        description: &'static str,
+        handler: WireDispatchFn,
+    ) -> Self {
+        Self {
+            method,
+            description,
+            handler: WireHandler::Stateless(handler),
+        }
+    }
+
+    /// Construct a host-stateful read-only query route backed by the BC's wire service.
+    pub const fn host_query(method: &'static str, description: &'static str) -> Self {
+        Self {
+            method,
+            description,
+            handler: WireHandler::HostQuery,
+        }
+    }
+
+    /// Construct a host-stateful mutation route backed by the BC's wire service.
+    pub const fn host_command(method: &'static str, description: &'static str) -> Self {
+        Self {
+            method,
+            description,
+            handler: WireHandler::HostCommand,
+        }
+    }
+
+    /// Report whether this endpoint can execute without active host state.
+    pub const fn is_stateless(&self) -> bool {
+        matches!(self.handler, WireHandler::Stateless(_))
+    }
+
+    /// Report whether this endpoint mutates host/document state.
+    pub const fn is_mutating(&self) -> bool {
+        matches!(self.handler, WireHandler::HostCommand)
+    }
+
+    /// Execute a stateless endpoint directly; host-stateful routes explicitly fail without a host.
     pub fn invoke(&self, request: &str) -> Result<String, DomainError> {
-        (self.handler)(request)
+        match self.handler {
+            WireHandler::Stateless(handler) => handler(request),
+            WireHandler::HostQuery | WireHandler::HostCommand => Err(DomainError::Validation {
+                subject: self.method.into(),
+                expected: "active workspace/document host context".into(),
+            }),
+        }
     }
 }
 
 impl fmt::Debug for WireEndpoint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mode = match self.handler {
+            WireHandler::Stateless(_) => "stateless",
+            WireHandler::HostQuery => "host_query",
+            WireHandler::HostCommand => "host_command",
+        };
         f.debug_struct("WireEndpoint")
             .field("method", &self.method)
             .field("description", &self.description)
+            .field("mode", &mode)
             .finish()
     }
 }

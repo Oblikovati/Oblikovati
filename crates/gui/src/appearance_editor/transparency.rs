@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use imgui::Ui;
-use oblikovati_model::assets::{AppearanceMetadata, AppearanceTransparency, RefractionPreset};
+use oblikovati_model::assets::{AppearanceMetadata, RefractionPreset};
 
 const PRESETS: [(RefractionPreset, &str); 7] = [
     (RefractionPreset::Air, "Air"),
@@ -29,33 +29,43 @@ pub(super) fn draw(ui: &Ui, metadata: &mut AppearanceMetadata) {
         ui.slider_config("Translucency", 0, 100)
             .display_format("%d%%")
             .build(&mut effect.translucency);
-        draw_refraction(ui, &mut effect);
+        let index = effect.index_of_refraction();
+        draw_refraction(
+            ui,
+            &mut effect.refraction,
+            index,
+            &mut effect.custom_index_milli,
+        );
     }
     if effect != original {
         metadata.transparency = (effect != Default::default()).then_some(effect);
     }
 }
 
-fn draw_refraction(ui: &Ui, effect: &mut AppearanceTransparency) {
+fn draw_refraction(
+    ui: &Ui,
+    refraction: &mut RefractionPreset,
+    mut index: f32,
+    custom_index_milli: &mut u16,
+) {
     let mut selected = PRESETS
         .iter()
-        .position(|(preset, _)| *preset == effect.refraction)
+        .position(|(preset, _)| preset == refraction)
         .unwrap_or(4);
     if ui.combo_simple_string(
         "Refraction",
         &mut selected,
         &PRESETS.map(|(_, label)| label),
     ) {
-        effect.refraction = PRESETS[selected].0;
+        *refraction = PRESETS[selected].0;
     }
-    let mut index = effect.index_of_refraction();
-    let _preset = ui.begin_disabled(effect.refraction != RefractionPreset::Custom);
+    let _preset = ui.begin_disabled(*refraction != RefractionPreset::Custom);
     if ui
         .input_float("Index of refraction", &mut index)
         .display_format("%.3f")
         .build()
         && index.is_finite()
     {
-        effect.custom_index_milli = (index.clamp(0.001, 5.) * 1000.).round() as u16;
+        *custom_index_milli = (index.clamp(0.001, 5.) * 1000.).round() as u16;
     }
 }

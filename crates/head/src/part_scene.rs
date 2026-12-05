@@ -439,20 +439,8 @@ fn resolved_body_color(
     reference: &oblikovati_model::assets::AssignmentReference,
 ) -> Result<[f32; 4], String> {
     use oblikovati_api::contract::Appearance;
-    use oblikovati_model::assets::ScopedAssets;
-    let appearances = ScopedAssets {
-        document: assets.appearances(),
-        project: project.appearances(),
-        builtin: catalog.appearances(),
-    };
-    let materials = ScopedAssets {
-        document: assets.materials(),
-        project: project.materials(),
-        builtin: catalog.materials(),
-    };
     let color = assets
-        .assignments
-        .resolve_appearance(&appearances, &materials, reference, None)?
+        .resolve_entity_appearance(project, catalog, reference, None)?
         .base()
         .color;
     Ok([color.r, color.g, color.b, 1.])

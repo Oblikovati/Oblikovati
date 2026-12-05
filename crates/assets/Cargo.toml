@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-assets"
+description = "Materials, appearances, color schemes, embedded catalog, .opd/project YAML codec, and asset command slices for Oblikovati"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-storage = { path = "../storage" }
+oblikovati-command-core = { path = "../command-core" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "=0.10.0"
