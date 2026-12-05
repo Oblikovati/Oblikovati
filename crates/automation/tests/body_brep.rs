@@ -71,6 +71,8 @@ mod unified_w1_interop;
 mod unified_w2a_api;
 #[path = "body_brep/unified_w2a_curves.rs"]
 mod unified_w2a_curves;
+#[path = "body_brep/unified_w4a_api.rs"]
+mod unified_w4a_api;
 
 #[derive(Default)]
 pub(crate) struct SilentObserver;
