@@ -196,7 +196,10 @@ fn diagnostic_shader_preserves_unshaded_overlay_colors() {
         );
         // Surface face triangles must still be shaded by the diagnostic shader.
         let face_tris: Vec<_> = out.iter().filter(|t| t.face_index == Some(0)).collect();
-        assert!(!face_tris.is_empty(), "{mode:?} must keep surface triangles");
+        assert!(
+            !face_tris.is_empty(),
+            "{mode:?} must keep surface triangles"
+        );
         if mode == DiagnosticShaderMode::Zebra {
             assert!(
                 face_tris.len() >= 4,

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Portable browser DOM event translation into Oblikovati viewport events.
-use crate::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
-};
+use crate::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 
 /// Browser pointer event kind translated from W3C Pointer Events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

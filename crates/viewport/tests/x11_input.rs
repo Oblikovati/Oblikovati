@@ -209,11 +209,46 @@ fn native_chord_keys_preserve_modifiers_and_leave_command_routing_to_command_cor
     use x11_dl::keysym::{XK_s, XK_y, XK_z};
     let fixture = NativeInputFixture::new();
     for (symbol, expected_key, state, ctrl, shift, alt) in [
-        (XK_s, ViewportPhysicalKey::S, xlib::ControlMask, true, false, false),
-        (XK_z, ViewportPhysicalKey::Z, xlib::ControlMask, true, false, false),
-        (XK_y, ViewportPhysicalKey::Y, xlib::ControlMask, true, false, false),
-        (XK_z, ViewportPhysicalKey::Z, xlib::ControlMask | xlib::ShiftMask, true, true, false),
-        (XK_s, ViewportPhysicalKey::S, xlib::ControlMask | xlib::Mod1Mask, true, false, true),
+        (
+            XK_s,
+            ViewportPhysicalKey::S,
+            xlib::ControlMask,
+            true,
+            false,
+            false,
+        ),
+        (
+            XK_z,
+            ViewportPhysicalKey::Z,
+            xlib::ControlMask,
+            true,
+            false,
+            false,
+        ),
+        (
+            XK_y,
+            ViewportPhysicalKey::Y,
+            xlib::ControlMask,
+            true,
+            false,
+            false,
+        ),
+        (
+            XK_z,
+            ViewportPhysicalKey::Z,
+            xlib::ControlMask | xlib::ShiftMask,
+            true,
+            true,
+            false,
+        ),
+        (
+            XK_s,
+            ViewportPhysicalKey::S,
+            xlib::ControlMask | xlib::Mod1Mask,
+            true,
+            false,
+            true,
+        ),
     ] {
         for pressed in [true, false] {
             let mut event = fixture.key(symbol, pressed);

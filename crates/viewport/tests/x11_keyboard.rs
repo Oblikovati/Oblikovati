@@ -151,11 +151,17 @@ fn native_physical_key_release_keeps_its_press_identity_with_no_hardcoded_comman
     let mut press = fixture.key(x11_dl::keysym::XK_s, true);
     press.key.state = xlib::ControlMask;
     let first = fixture.window.copy_event(press).unwrap();
-    assert_eq!(copied_physical(&first), Some((ViewportPhysicalKey::S, true)));
+    assert_eq!(
+        copied_physical(&first),
+        Some((ViewportPhysicalKey::S, true))
+    );
     assert_eq!(copied_command(&first), None);
     let release = fixture.key(x11_dl::keysym::XK_s, false);
     let released = fixture.window.copy_event(release).unwrap();
-    assert_eq!(copied_physical(&released), Some((ViewportPhysicalKey::S, false)));
+    assert_eq!(
+        copied_physical(&released),
+        Some((ViewportPhysicalKey::S, false))
+    );
     assert_eq!(copied_command(&released), None);
 }
 #[test]

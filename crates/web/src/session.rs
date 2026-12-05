@@ -34,6 +34,7 @@ pub struct WebSession {
     runtime: ViewportRuntime,
     viewport: Viewport,
     navigation: WebNavigationController,
+    keyboard_router: oblikovati_command_core::KeyboardRouter,
     theme: WebTheme,
     normal_debug: bool,
     current_scene: Option<ViewportScene>,
@@ -77,6 +78,7 @@ impl WebSession {
             runtime,
             viewport,
             navigation: WebNavigationController::default(),
+            keyboard_router: oblikovati_command_core::KeyboardRouter::with_canonical_defaults(),
             theme,
             normal_debug: false,
             current_scene: None,
@@ -315,7 +317,6 @@ impl WebSession {
     /// Handle a browser keyboard event routed through `oblikovati-command-core::KeyboardRouter`.
     /// Example: `let dirty = session.handle_key(&event)?;`.
     pub fn handle_key(&mut self, event: &WebKeyEvent) -> Result<bool, String> {
-        let router = oblikovati_command_core::KeyboardRouter::with_canonical_defaults();
         let ctx = oblikovati_command_core::RouterContext::default();
         let mut changed = false;
         for translated in translate_web_key(event) {
@@ -340,7 +341,7 @@ impl WebSession {
                 };
                 if let oblikovati_command_core::RouteDecision::InvokeOperation {
                     command_id, ..
-                } = router.route(&key_event, &ctx)
+                } = self.keyboard_router.route(&key_event, &ctx)
                 {
                     match command_id.as_str() {
                         "Edit.Undo" => {
