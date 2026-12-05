@@ -19,6 +19,8 @@ pub use option_schema::{
     tool_option_schema, tool_requires_picks,
 };
 
+#[path = "surfacing_curve_coord_input.rs"]
+mod curve_coord_input;
 #[path = "surfacing_tool_dialog_sections.rs"]
 mod sections;
 pub use sections::{SurfacingFieldGroup, field_group};
@@ -178,6 +180,7 @@ pub(crate) struct SurfacingPropertiesPanel {
     active_slot: usize,
     last_tool: Option<GuiSurfacingToolKind>,
     expr_drafts: BTreeMap<String, String>,
+    curve_coord_entry: curve_coord_input::CurveCoordinateEntryState,
 }
 
 impl DockableWindow for SurfacingPropertiesPanel {}
@@ -196,6 +199,7 @@ impl SurfacingPropertiesPanel {
             self.last_tool = state.advanced_surfacing.active_surfacing_tool;
             self.active_slot = 0;
             self.expr_drafts.clear();
+            self.curve_coord_entry.reset();
         }
     }
 
@@ -203,6 +207,7 @@ impl SurfacingPropertiesPanel {
         if self.open.is_open() {
             self.open.set_open(false);
             self.expr_drafts.clear();
+            self.curve_coord_entry.reset();
             actions.push(GuiShellAction::AdvancedSurfacing(
                 GuiAdvancedSurfacingAction::CancelSurfacingTool,
             ));
@@ -248,6 +253,12 @@ impl SurfacingPropertiesPanel {
             if show_inputs {
                 ui.separator();
                 sections::draw_inputs_section(ui, state, &mut self.active_slot, actions);
+                curve_coord_input::draw_curve_coordinate_entry(
+                    ui,
+                    state,
+                    &mut self.curve_coord_entry,
+                    actions,
+                );
             }
             ui.separator();
             sections::draw_grouped_params(

@@ -133,3 +133,44 @@ fn viewport_display_bar_and_browser_collections_layers_render_cleanly() {
     let output = engine.frame(&request).unwrap();
     assert!(!output.draws.batches.is_empty());
 }
+
+#[test]
+fn properties_panel_renders_typed_curve_coords_and_unbounded_skin_and_blend_fields() {
+    let skin_labels = crate::tool_option_field_labels(GuiSurfacingToolKind::Skin, true);
+    assert!(skin_labels.contains(&"Crown Flip"));
+    assert!(skin_labels.contains(&"Crown Shape"));
+    assert!(skin_labels.contains(&"Crown Position"));
+
+    let blend_labels = crate::tool_option_field_labels(GuiSurfacingToolKind::BlendCurve, true);
+    assert!(blend_labels.contains(&"Start Continuity"));
+    assert!(blend_labels.contains(&"End Continuity"));
+    assert!(blend_labels.contains(&"Start Scale"));
+    assert!(blend_labels.contains(&"End Scale"));
+    assert!(blend_labels.contains(&"Flip Start"));
+    assert!(blend_labels.contains(&"Flip End"));
+
+    let mut state = GuiCommandState {
+        document: Some(1),
+        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+        authoring: GuiAuthoringContext::Part,
+        ..Default::default()
+    };
+    state.advanced_surfacing.active_surfacing_tool = Some(GuiSurfacingToolKind::EditPointCurve);
+    state.advanced_surfacing.active_tool_pick_mode = true;
+    state.advanced_surfacing.active_tool_required_picks = 2;
+    state.advanced_surfacing.active_tool_max_picks = None;
+    state.advanced_surfacing.active_tool_required_label = "edit points".into();
+    state.advanced_surfacing.active_tool_picked_labels = vec!["Point 1: (0.00, 0.00, 0.00)".into()];
+
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let request = GuiFrameRequest {
+        extent: [1280, 800],
+        events: Vec::new(),
+        commands: state,
+        status: None,
+        delta_seconds: 1.0 / 60.0,
+        framebuffer_scale: [1.0, 1.0],
+    };
+    let output = engine.frame(&request).unwrap();
+    assert!(!output.draws.batches.is_empty());
+}
