@@ -2812,6 +2812,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-sketch"
+version = "0.1.0"
+dependencies = [
+ "martensite-tkbo",
+ "martensite-tkbrep",
+ "martensite-tkg2d",
+ "martensite-tkg3d",
+ "martensite-tkgeomalgo",
+ "martensite-tkgeombase",
+ "martensite-tkmath",
+ "martensite-tktopalgo",
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-solve"
 version = "0.1.0"
 dependencies = [
