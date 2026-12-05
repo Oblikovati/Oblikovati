@@ -167,6 +167,7 @@ impl Runner for GateRunner {
 fn full_gate_schedules_coverage_docs_workflow_lint_and_duplication_without_skips() {
     let runner = gate_fixture();
     gate(runner.tree.root(), &runner).unwrap();
+    run(runner.tree.root(), &runner, "lint").unwrap();
     run(runner.tree.root(), &runner, "test").unwrap();
     let calls = runner.calls.borrow();
     let coverage = calls

@@ -29,47 +29,49 @@ struct NotApplicableFile {
 
 pub(crate) fn load_not_applicable(root: &Path) -> BuildResult<BTreeSet<NotApplicableEntry>> {
     let path = root.join("architecture/allowed-not-applicable.toml");
-    let raw = read_text(&path)?;
-    let parsed: NotApplicableFile =
-        toml::from_str(&raw).map_err(|error| format!("{}: {error}", path.display()))?;
+    let parsed: NotApplicableFile = toml::from_str(&read_text(&path)?)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
     let mut set = BTreeSet::new();
     for entry in parsed.entries {
-        if entry.crate_name.trim().is_empty()
-            || entry.slice.trim().is_empty()
-            || entry.reason.trim().is_empty()
-        {
-            return Err(format!(
-                "{}: allowlist entry must specify non-empty crate_name, slice, surface, and reason",
-                path.display()
-            ));
-        }
-        if crate_rule(&entry.crate_name).is_none() {
-            return Err(format!(
-                "{}: unknown crate_name {:?} in allowlist",
-                path.display(),
-                entry.crate_name
-            ));
-        }
-        if !VALID_SURFACES.contains(&entry.surface.as_str()) {
-            return Err(format!(
-                "{}: invalid surface {:?}; expected one of {:?}",
-                path.display(),
-                entry.surface,
-                VALID_SURFACES
-            ));
-        }
-        if !set.insert(entry.clone()) {
-            return Err(format!(
-                "{}: duplicate 4-tuple allowlist entry ({}, {}, {}, {})",
-                path.display(),
-                entry.crate_name,
-                entry.slice,
-                entry.surface,
-                entry.reason
-            ));
-        }
+        validate_allowlist_entry(&path, &entry)?;
+        insert_unique_entry(&path, entry, &mut set)?;
     }
     Ok(set)
+}
+
+fn insert_unique_entry(
+    path: &Path,
+    entry: NotApplicableEntry,
+    set: &mut BTreeSet<NotApplicableEntry>,
+) -> BuildResult<()> {
+    if set.insert(entry.clone()) {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: duplicate 4-tuple ({}, {}, {}, {})",
+        path.display(),
+        entry.crate_name,
+        entry.slice,
+        entry.surface,
+        entry.reason
+    ))
+}
+
+fn validate_allowlist_entry(path: &Path, entry: &NotApplicableEntry) -> BuildResult<()> {
+    let p = path.display();
+    let empty = entry.crate_name.trim().is_empty()
+        || entry.slice.trim().is_empty()
+        || entry.reason.trim().is_empty();
+    if empty {
+        return Err(format!("{p}: entry has empty field"));
+    }
+    if crate_rule(&entry.crate_name).is_none() {
+        return Err(format!("{p}: unknown crate_name {:?}", entry.crate_name));
+    }
+    if !VALID_SURFACES.contains(&entry.surface.as_str()) {
+        return Err(format!("{p}: invalid surface {:?}", entry.surface));
+    }
+    Ok(())
 }
 
 pub(crate) fn check_dependency_dag(workspace: &Metadata) -> BuildResult<Vec<String>> {
@@ -79,73 +81,96 @@ pub(crate) fn check_dependency_dag(workspace: &Metadata) -> BuildResult<Vec<Stri
         .map(String::as_str)
         .collect();
     let mut violations = Vec::new();
-    let mut member_edges: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for package in workspace
+    let mut edges: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for pkg in workspace
         .packages
         .iter()
         .filter(|pkg| members.contains(pkg.id.as_str()))
     {
-        let Some(rule) = crate_rule(&package.name) else {
-            violations.push(format!(
-                "DAG: workspace crate {:?} is missing from archguard fail-closed allowlist",
-                package.name
-            ));
-            continue;
-        };
-        let entry = member_edges.entry(package.name.as_str()).or_default();
-        for dep in &package.dependencies {
-            check_package_dep(package, dep, &rule, &mut violations);
-            if dep.kind.is_none() && dep.name.starts_with("oblikovati-") {
-                entry.insert(dep.name.as_str());
-            }
-        }
+        check_member_package(pkg, &mut edges, &mut violations);
     }
-    check_acyclic(&member_edges, &mut violations);
+    check_acyclic(&edges, &mut violations);
     Ok(violations)
 }
 
+fn check_member_package<'a>(
+    package: &'a Package,
+    edges: &mut BTreeMap<&'a str, BTreeSet<&'a str>>,
+    violations: &mut Vec<String>,
+) {
+    let Some(rule) = crate_rule(&package.name) else {
+        violations.push(format!(
+            "DAG: workspace crate {:?} is missing from archguard fail-closed allowlist",
+            package.name
+        ));
+        return;
+    };
+    let entry = edges.entry(package.name.as_str()).or_default();
+    for dep in &package.dependencies {
+        check_package_dep(package, dep, &rule, violations);
+        if dep.kind.is_none() && dep.name.starts_with("oblikovati-") {
+            entry.insert(dep.name.as_str());
+        }
+    }
+}
+
 fn check_package_dep(
-    package: &Package,
+    pkg: &Package,
     dep: &Dependency,
     rule: &CrateRule,
     violations: &mut Vec<String>,
 ) {
-    let kind_label = dep.kind.as_deref().unwrap_or("normal");
+    let kind = dep.kind.as_deref().unwrap_or("normal");
     if dep.name.starts_with("martensite-") && !rule.allows_martensite {
         violations.push(format!(
-            "DAG: {} ({kind_label}) depends on forbidden kernel crate {}",
-            package.name, dep.name
+            "DAG: {} ({kind}) forbidden kernel {}",
+            pkg.name, dep.name
         ));
     }
-    if (dep.name == "imgui" || dep.name == "imgui-sys") && rule.forbids_imgui {
+    if is_forbidden_ui_dep(&dep.name, rule) {
         violations.push(format!(
-            "DAG: {} ({kind_label}) depends on forbidden UI crate {}",
-            package.name, dep.name
+            "DAG: {} ({kind}) forbidden UI {}",
+            pkg.name, dep.name
         ));
     }
-    if !dep.name.starts_with("oblikovati-") {
-        return;
+    if dep.name.starts_with("oblikovati-") {
+        check_internal_dep(pkg, dep, rule, violations);
     }
-    let allowed = match dep.kind.as_deref() {
-        None => rule.normal_deps.contains(&dep.name.as_str()),
-        Some("dev") => {
-            rule.dev_deps.contains(&dep.name.as_str())
-                || rule.normal_deps.contains(&dep.name.as_str())
-        }
-        Some("build") => rule.build_deps.contains(&dep.name.as_str()),
-        Some(other) => {
-            violations.push(format!(
-                "DAG: {} has unsupported dependency kind {other:?} on {}",
-                package.name, dep.name
-            ));
-            return;
-        }
+}
+
+fn is_forbidden_ui_dep(name: &str, rule: &CrateRule) -> bool {
+    rule.forbids_imgui && matches!(name, "imgui" | "imgui-sys" | "oblikovati-gui")
+}
+
+fn check_internal_dep(
+    pkg: &Package,
+    dep: &Dependency,
+    rule: &CrateRule,
+    violations: &mut Vec<String>,
+) {
+    let Some(allowed) = is_internal_dep_allowed(dep, rule) else {
+        violations.push(format!(
+            "DAG: {} bad kind {:?} on {}",
+            pkg.name, dep.kind, dep.name
+        ));
+        return;
     };
     if !allowed {
+        let kind = dep.kind.as_deref().unwrap_or("normal");
         violations.push(format!(
-            "DAG: {} ({kind_label}) has unauthorized internal dependency on {}",
-            package.name, dep.name
+            "DAG: {} ({kind}) unauthorized dep {}",
+            pkg.name, dep.name
         ));
+    }
+}
+
+fn is_internal_dep_allowed(dep: &Dependency, rule: &CrateRule) -> Option<bool> {
+    let name = dep.name.as_str();
+    match dep.kind.as_deref() {
+        None => Some(rule.normal_deps.contains(&name)),
+        Some("dev") => Some(rule.dev_deps.contains(&name) || rule.normal_deps.contains(&name)),
+        Some("build") => Some(rule.build_deps.contains(&name)),
+        Some(_) => None,
     }
 }
 
@@ -165,13 +190,15 @@ fn dfs_cycle<'a>(
     violations: &mut Vec<String>,
 ) {
     state.insert(node, 1);
-    if let Some(neighbors) = graph.get(node) {
-        for &next in neighbors {
-            match state.get(next).copied().unwrap_or(0) {
-                1 => violations.push(format!("DAG: cycle detected between {node} and {next}")),
-                0 if graph.contains_key(next) => dfs_cycle(next, graph, state, violations),
-                _ => {}
-            }
+    let Some(neighbors) = graph.get(node) else {
+        state.insert(node, 2);
+        return;
+    };
+    for &next in neighbors {
+        match state.get(next).copied().unwrap_or(0) {
+            1 => violations.push(format!("DAG: cycle detected between {node} and {next}")),
+            0 if graph.contains_key(next) => dfs_cycle(next, graph, state, violations),
+            _ => {}
         }
     }
     state.insert(node, 2);

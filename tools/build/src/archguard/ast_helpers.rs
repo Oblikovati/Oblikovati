@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure `syn` AST helpers and identifier/namespace tables for `archguard::ast`.
 
-use crate::archguard::rules::VALID_SURFACES;
-use syn::{Attribute, Expr, ExprLit, ExprStruct, Lit, Member, UseTree};
+use syn::{Attribute, Expr, ExprLit, ExprStruct, Lit, Member, Path, Type, UseTree};
 
 pub(crate) const WIRE_DISPATCH_FNS: &[&str] = &[
     "dispatch",
@@ -73,57 +72,85 @@ pub(crate) fn collect_use_leaves(tree: &UseTree, cb: &mut impl FnMut(&str)) {
     }
 }
 
+pub(crate) fn imports_not_applicable(tree: &UseTree) -> bool {
+    match tree {
+        UseTree::Path(p) => p.ident == "NotApplicable" || imports_not_applicable(&p.tree),
+        UseTree::Name(n) => n.ident == "NotApplicable",
+        UseTree::Rename(r) => r.ident == "NotApplicable",
+        UseTree::Group(g) => g.items.iter().any(imports_not_applicable),
+        UseTree::Glob(_) => false,
+    }
+}
+
 pub(crate) fn has_cfg_test(attrs: &[Attribute]) -> bool {
-    attrs.iter().any(|attr| {
-        if !attr.path().is_ident("cfg") {
-            return false;
+    attrs.iter().any(is_cfg_test_attr)
+}
+
+fn is_cfg_test_attr(attr: &Attribute) -> bool {
+    if !attr.path().is_ident("cfg") {
+        return false;
+    }
+    let mut found = false;
+    let _ = attr.parse_nested_meta(|meta| {
+        if meta.path.is_ident("test") {
+            found = true;
         }
-        let mut found = false;
-        let _ = attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("test") {
-                found = true;
-            }
-            Ok(())
-        });
-        found
-    })
+        Ok(())
+    });
+    found
+}
+
+pub(crate) fn is_slice_trait(path: &Path) -> bool {
+    path.segments
+        .last()
+        .is_some_and(|seg| seg.ident == "FeatureSlice" || seg.ident == "CommandSlice")
+}
+
+pub(crate) fn extract_type_ident(ty: &Type) -> Option<String> {
+    let Type::Path(type_path) = ty else {
+        return None;
+    };
+    type_path
+        .path
+        .segments
+        .last()
+        .map(|seg| seg.ident.to_string())
 }
 
 pub(crate) fn extract_slice_id(node: &ExprStruct) -> Option<String> {
-    node.fields.iter().find_map(|field| {
-        let Member::Named(ident) = &field.member else {
-            return None;
-        };
-        if ident != "id" && ident != "slice_id" {
-            return None;
-        }
-        match &field.expr {
-            Expr::Lit(ExprLit {
-                lit: Lit::Str(lit), ..
-            }) => Some(lit.value()),
-            _ => None,
-        }
-    })
+    node.fields.iter().find_map(slice_id_from_field)
 }
 
-pub(crate) fn is_not_applicable_callee(func: &Expr, surface_ctx: Option<&str>) -> bool {
+fn slice_id_from_field(field: &syn::FieldValue) -> Option<String> {
+    let Member::Named(ident) = &field.member else {
+        return None;
+    };
+    if ident != "id" && ident != "slice_id" {
+        return None;
+    }
+    let Expr::Lit(ExprLit {
+        lit: Lit::Str(lit), ..
+    }) = &field.expr
+    else {
+        return None;
+    };
+    Some(lit.value())
+}
+
+pub(crate) fn is_not_applicable_callee(func: &Expr) -> bool {
     let Expr::Path(expr_path) = func else {
         return false;
     };
-    let segs: Vec<String> = expr_path
+    expr_path
         .path
         .segments
-        .iter()
-        .map(|seg| seg.ident.to_string())
-        .collect();
-    if segs.len() >= 2
-        && segs[segs.len() - 2] == "Surface"
-        && segs[segs.len() - 1] == "NotApplicable"
-    {
-        return true;
-    }
-    segs.last().is_some_and(|s| s == "NotApplicable")
-        && surface_ctx.is_some_and(|surf| VALID_SURFACES.contains(&surf))
+        .last()
+        .is_some_and(|seg| seg.ident == "NotApplicable")
+}
+
+pub(crate) fn is_bare_epsilon(lit: &syn::LitFloat) -> bool {
+    lit.base10_parse::<f64>()
+        .is_ok_and(|val| val > 0.0 && val <= 1e-5)
 }
 
 pub(crate) fn escapes_src(raw: &str) -> bool {

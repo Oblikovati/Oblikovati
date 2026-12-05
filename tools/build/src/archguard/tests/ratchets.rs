@@ -11,11 +11,12 @@ use crate::{
 use std::path::Path;
 
 #[test]
-fn exploit_6_raw_wire_method_literals_are_rejected_in_bounded_contexts() {
+fn exploit_6_raw_wire_method_literals_including_macros_are_rejected() {
     for bad in [
         "fn handle(m: &str) { match m { \"camera.get\" => {}, _ => {} } }\n",
         "fn run(bus: &Bus) { bus.dispatch(\"documents.create\"); }\n",
-        "fn slice() { let _ = FeatureSlice { id: \"s\", api_wire: Surface::Provided(\"sketch.addLine\") }; }\n",
+        "fn m(method: &str) -> bool { matches!(method, \"camera.get\") }\n",
+        "impl FeatureSlice for S { fn wire_handler(&self) { let _ = \"sketch.addLine\"; } }\n",
     ] {
         let tree = FixtureTree::new();
         empty_allowlist(&tree);
@@ -145,7 +146,7 @@ fn exploit_8_dead_renderer_imgui_and_missing_unused_dep_lint_fail() {
 }
 
 #[test]
-fn exploit_9_and_10_bare_epsilons_and_global_capability_ratchets_fail_when_dropped() {
+fn exploit_9_and_10_epsilons_macro_epsilons_syn_steps_and_global_ratchets() {
     let tree = FixtureTree::new();
     empty_allowlist(&tree);
     let pkg = make_pkg(
@@ -157,33 +158,45 @@ fn exploit_9_and_10_bare_epsilons_and_global_capability_ratchets_fail_when_dropp
     );
     let ws = single_pkg_workspace(&tree, pkg);
 
-    tree.put(
-        "crates/part/src/lib.rs",
+    for bad in [
         "pub fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }\n",
-    );
-    assert!(
-        check_workspace(tree.root(), &ws, false)
-            .unwrap_err()
-            .contains("bare floating-point epsilon")
-    );
+        "pub fn close(a: f64) { dbg!(a < 1e-9); }\n",
+    ] {
+        tree.put("crates/part/src/lib.rs", bad);
+        assert!(
+            check_workspace(tree.root(), &ws, false)
+                .unwrap_err()
+                .contains("Precision")
+        );
+    }
 
     tree.put(
         "crates/part/src/lib.rs",
-        "const NAMED_TOL: f64 = 1e-9;\npub fn close(a: f64, b: f64) -> bool { (a - b).abs() < NAMED_TOL }\n#[cfg(test)]\nmod t { fn ok() { let _ = 1e-12; } }\n",
+        "const NAMED_TOL: f64 = 1e-9;\npub fn close(a: f64, b: f64) -> bool { (a - b).abs() < NAMED_TOL }\n",
     );
     check_workspace(tree.root(), &ws, false).unwrap();
 
+    // Global ratchets catch dropped METHOD_*, Cucumber steps, and .opd/.obk fixtures.
     let err = check_workspace(tree.root(), &ws, true).unwrap_err();
     assert!(
         err.contains("wired METHOD_* count dropped")
             && err.contains("Cucumber step-binding count dropped")
+            && err.contains(".opd/.obk CAD fixture count dropped"),
+        "{err}"
     );
-    assert_eq!(
-        ratchets::count_step_attrs_in_source(
-            "#[given(\"a\")]\n#[cucumber::when(expr = \"b\")]\n#[then(\"c\")]\n"
-        ),
-        3
-    );
+
+    // syn step parser ignores comments and string literals.
+    let src = r##"
+        // #[given("commented out")]
+        const FAKE: &str = "#[when(\"inside string\")]";
+        #[given("a")]
+        fn step_a() {}
+        #[cucumber::when(expr = "b")]
+        fn step_b() {}
+        #[then("c")]
+        fn step_c() {}
+    "##;
+    assert_eq!(ratchets::count_step_attrs_in_source(src).unwrap(), 3);
 }
 
 #[test]
@@ -218,10 +231,10 @@ fn dag_cycle_and_malformed_allowlist_fail_cleanly() {
     );
 
     for bad_toml in [
-        "[[entries]]\ncrate_name = \"\"\nslice = \"s\"\nsurface = \"ribbon\"\nreason = \"r\"\n",
-        "[[entries]]\ncrate_name = \"oblikovati-unknown\"\nslice = \"s\"\nsurface = \"ribbon\"\nreason = \"r\"\n",
+        "[[entries]]\ncrate_name = \"\"\nslice = \"s\"\nsurface = \"ui_panel_spec\"\nreason = \"r\"\n",
+        "[[entries]]\ncrate_name = \"oblikovati-unknown\"\nslice = \"s\"\nsurface = \"ui_panel_spec\"\nreason = \"r\"\n",
         "[[entries]]\ncrate_name = \"oblikovati-part\"\nslice = \"s\"\nsurface = \"bogus\"\nreason = \"r\"\n",
-        "[[entries]]\ncrate_name = \"oblikovati-part\"\nslice = \"s\"\nsurface = \"ribbon\"\nreason = \"r\"\n[[entries]]\ncrate_name = \"oblikovati-part\"\nslice = \"s\"\nsurface = \"ribbon\"\nreason = \"r\"\n",
+        "[[entries]]\ncrate_name = \"oblikovati-part\"\nslice = \"s\"\nsurface = \"ui_panel_spec\"\nreason = \"r\"\n[[entries]]\ncrate_name = \"oblikovati-part\"\nslice = \"s\"\nsurface = \"ui_panel_spec\"\nreason = \"r\"\n",
     ] {
         let t = FixtureTree::new();
         t.put("architecture/allowed-not-applicable.toml", bad_toml);

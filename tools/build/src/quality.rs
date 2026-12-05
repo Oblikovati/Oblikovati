@@ -215,6 +215,7 @@ fn workspace_tests(runner: &dyn Runner, workspace: &Metadata) -> BuildResult<()>
 pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<()> {
     if task == "lint" {
         docs::check_rust_sources(root)?;
+        gate_archguard(root, runner)?;
     }
     let workspaces = inventory(root, runner)?;
     if task == "test" {

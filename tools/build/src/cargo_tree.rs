@@ -142,7 +142,6 @@ fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResul
             "oblikovati-part",
             "oblikovati-assembly",
             "oblikovati-drawing",
-            "oblikovati-exchange",
         ]
         .contains(&package.name.as_str())
     {

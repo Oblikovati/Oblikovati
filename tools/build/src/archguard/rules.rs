@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive fail-closed crate rules for M50 Strangler-Fig migration.
 
-pub(crate) const MAX_FACADE_ITEMS: usize = 40;
 pub(crate) const VALID_SURFACES: &[&str] = &[
-    "ribbon",
-    "command_bar",
-    "shortcut",
-    "context_menu",
-    "scripting",
-    "api_wire",
+    "command_descriptor",
+    "bindable_operations",
+    "command_bar_grammar",
+    "ui_panel_spec",
+    "start_tool",
+    "wire_handler",
+    "codec",
+    "evaluate",
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -19,14 +20,27 @@ pub(crate) struct CrateRule {
     pub(crate) allows_martensite: bool,
     pub(crate) is_bounded_context: bool,
     pub(crate) is_cad_bounded_context: bool,
+    pub(crate) transitional_strangler: bool,
     pub(crate) forbids_imgui: bool,
+    pub(crate) max_facade_items: usize,
     pub(crate) max_path_escapes: usize,
+}
+
+impl CrateRule {
+    pub(crate) const fn enforces_bc_strict(&self) -> bool {
+        self.is_bounded_context && !self.transitional_strangler
+    }
+
+    pub(crate) const fn enforces_cad_precision(&self) -> bool {
+        self.is_cad_bounded_context && !self.transitional_strangler
+    }
 }
 
 const fn bc_rule(
     normal_deps: &'static [&'static str],
     allows_martensite: bool,
     is_cad_bounded_context: bool,
+    max_facade_items: usize,
 ) -> CrateRule {
     CrateRule {
         normal_deps,
@@ -35,7 +49,9 @@ const fn bc_rule(
         allows_martensite,
         is_bounded_context: true,
         is_cad_bounded_context,
+        transitional_strangler: false,
         forbids_imgui: true,
+        max_facade_items,
         max_path_escapes: 0,
     }
 }
@@ -54,47 +70,88 @@ const fn host_rule(
         allows_martensite,
         is_bounded_context: false,
         is_cad_bounded_context: false,
+        transitional_strangler: false,
         forbids_imgui,
+        max_facade_items: 0,
         max_path_escapes,
     }
 }
 
-/// Fail-closed rule table covering every existing and target M50 workspace crate.
-/// Unknown workspace crates return `None` and fail `archguard`.
-pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
-    match name {
-        // --- Target M50 Bounded Contexts (strict from day 1, zero path escapes) ---
-        "oblikovati-foundation" => Some(bc_rule(&["oblikovati-api"], false, false)),
-        "oblikovati-assets" => Some(bc_rule(
+const CRATE_RULES: &[(&str, CrateRule)] = &[
+    // --- Target M50 Bounded Contexts (strict from day 1, zero path escapes) ---
+    (
+        "oblikovati-foundation",
+        bc_rule(&["oblikovati-api", "oblikovati-solve"], false, false, 40),
+    ),
+    (
+        "oblikovati-storage",
+        bc_rule(
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-        )),
-        "oblikovati-parameters" => Some(bc_rule(
+            40,
+        ),
+    ),
+    (
+        "oblikovati-command-core",
+        bc_rule(
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-        )),
-        "oblikovati-command-core" => Some(bc_rule(
-            &["oblikovati-api", "oblikovati-foundation"],
-            false,
-            false,
-        )),
-        "oblikovati-sketch" => Some(bc_rule(
+            40,
+        ),
+    ),
+    (
+        "oblikovati-parameters",
+        bc_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
+                "oblikovati-storage",
+                "oblikovati-command-core",
+            ],
+            false,
+            false,
+            30,
+        ),
+    ),
+    (
+        "oblikovati-assets",
+        bc_rule(
+            &[
+                "oblikovati-api",
+                "oblikovati-foundation",
+                "oblikovati-storage",
+                "oblikovati-command-core",
+            ],
+            false,
+            false,
+            30,
+        ),
+    ),
+    (
+        "oblikovati-sketch",
+        bc_rule(
+            &[
+                "oblikovati-api",
+                "oblikovati-foundation",
+                "oblikovati-storage",
                 "oblikovati-parameters",
                 "oblikovati-command-core",
                 "oblikovati-solve",
             ],
             true,
             true,
-        )),
-        "oblikovati-part" => Some(bc_rule(
+            40,
+        ),
+    ),
+    (
+        "oblikovati-part",
+        bc_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
+                "oblikovati-storage",
                 "oblikovati-assets",
                 "oblikovati-parameters",
                 "oblikovati-command-core",
@@ -102,11 +159,16 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             ],
             true,
             true,
-        )),
-        "oblikovati-assembly" => Some(bc_rule(
+            40,
+        ),
+    ),
+    (
+        "oblikovati-assembly",
+        bc_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
+                "oblikovati-storage",
                 "oblikovati-assets",
                 "oblikovati-parameters",
                 "oblikovati-command-core",
@@ -115,50 +177,84 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             ],
             true,
             true,
-        )),
-        "oblikovati-exchange" => Some(bc_rule(
+            40,
+        ),
+    ),
+    // CAD Bounded Context with explicit transitional strangler flag retired in T07 (#4270).
+    (
+        "oblikovati-drawing",
+        CrateRule {
+            normal_deps: &[
+                "oblikovati-api",
+                "oblikovati-foundation",
+                "oblikovati-storage",
+                "oblikovati-assets",
+                "oblikovati-parameters",
+                "oblikovati-command-core",
+                "oblikovati-sketch",
+                "oblikovati-part",
+                "oblikovati-assembly",
+                "oblikovati-automation",
+                "oblikovati-martensite",
+                "oblikovati-model",
+                "oblikovati-persistence",
+            ],
+            dev_deps: &[],
+            build_deps: &[],
+            allows_martensite: true,
+            is_bounded_context: true,
+            is_cad_bounded_context: true,
+            transitional_strangler: true,
+            forbids_imgui: true,
+            max_facade_items: 40,
+            max_path_escapes: 0,
+        },
+    ),
+    (
+        "oblikovati-workspace",
+        bc_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
+                "oblikovati-storage",
                 "oblikovati-assets",
                 "oblikovati-parameters",
+                "oblikovati-command-core",
                 "oblikovati-sketch",
                 "oblikovati-part",
                 "oblikovati-assembly",
                 "oblikovati-drawing",
             ],
-            true,
-            false,
-        )),
-        "oblikovati-workspace" => Some(bc_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-foundation",
-                "oblikovati-assets",
-                "oblikovati-parameters",
-                "oblikovati-command-core",
-                "oblikovati-sketch",
-                "oblikovati-part",
-                "oblikovati-assembly",
-                "oblikovati-drawing",
-                "oblikovati-exchange",
-            ],
             false,
             false,
-        )),
-
-        // --- Existing non-legacy crates (strangler ratchets shrink per PR T02-T12) ---
-        "oblikovati-solve" => Some(host_rule(&[], &[], false, true, 0)),
-        "oblikovati-script" => Some(host_rule(
+            40,
+        ),
+    ),
+    // --- Tier-3 Black-Box BDD Runner (#4274 / T11): zero white-box crate deps ---
+    (
+        "oblikovati-bdd",
+        host_rule(&["oblikovati-api"], &[], false, true, 0),
+    ),
+    // --- Existing non-legacy crates (strangler ratchets shrink per PR T02-T12) ---
+    ("oblikovati-solve", host_rule(&[], &[], false, true, 0)),
+    (
+        "oblikovati-script",
+        host_rule(
             &["oblikovati-api", "oblikovati-foundation"],
             &[],
             false,
             true,
             0,
-        )),
-        "oblikovati-build" => Some(host_rule(&["oblikovati-script"], &[], false, true, 29)),
-        // Legacy martensite/model/solve retired in T10; CAD domain crates forbidden.
-        "oblikovati-viewport" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-build",
+        host_rule(&["oblikovati-script"], &[], false, true, 29),
+    ),
+    // Legacy martensite/model/solve retired in T10; CAD domain crates forbidden.
+    (
+        "oblikovati-viewport",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
@@ -170,9 +266,12 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             true,
             true,
             26,
-        )),
-        // Legacy model retired in T10; assets/sketch/part/assembly/drawing/workspace forbidden.
-        "oblikovati-gui" => Some(host_rule(
+        ),
+    ),
+    // Legacy model retired in T10; domain crates forbidden in normal + dev.
+    (
+        "oblikovati-gui",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
@@ -184,9 +283,12 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             false,
             70,
-        )),
-        // sketch/part/assembly/exchange forbidden directly; legacy crates retired in T10-T12.
-        "oblikovati-head" => Some(host_rule(
+        ),
+    ),
+    // sketch/part/assembly/storage forbidden directly; legacy crates retired in T10-T12.
+    (
+        "oblikovati-head",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
@@ -208,29 +310,11 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             false,
             55,
-        )),
-        // Legacy automation/martensite/model/persistence retired in T08.
-        "oblikovati-drawing" => Some(host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-foundation",
-                "oblikovati-assets",
-                "oblikovati-parameters",
-                "oblikovati-command-core",
-                "oblikovati-sketch",
-                "oblikovati-part",
-                "oblikovati-assembly",
-                "oblikovati-automation",
-                "oblikovati-martensite",
-                "oblikovati-model",
-                "oblikovati-persistence",
-            ],
-            &[],
-            true,
-            true,
-            0,
-        )),
-        "oblikovati-cli" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-cli",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
@@ -247,8 +331,11 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             true,
             1,
-        )),
-        "oblikovati-addin-host" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-addin-host",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
@@ -263,8 +350,11 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             true,
             1,
-        )),
-        "oblikovati-web" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-web",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
@@ -282,41 +372,12 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             true,
             0,
-        )),
-        "oblikovati-bdd" => Some(host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-foundation",
-                "oblikovati-assets",
-                "oblikovati-parameters",
-                "oblikovati-command-core",
-                "oblikovati-sketch",
-                "oblikovati-part",
-                "oblikovati-assembly",
-                "oblikovati-drawing",
-                "oblikovati-exchange",
-                "oblikovati-workspace",
-                "oblikovati-viewport",
-                "oblikovati-gui",
-                "oblikovati-head",
-                "oblikovati-cli",
-                "oblikovati-script",
-                "oblikovati-addin-host",
-                "oblikovati-solve",
-                "oblikovati-model",
-                "oblikovati-persistence",
-                "oblikovati-martensite",
-                "oblikovati-session",
-                "oblikovati-automation",
-            ],
-            &[],
-            false,
-            true,
-            0,
-        )),
-
-        // --- Legacy Strangler Crates (deleted only in T12 after full git-mv migration) ---
-        "oblikovati-model" => Some(host_rule(
+        ),
+    ),
+    // --- Legacy Strangler Crates (deleted only in T12 after full git-mv migration) ---
+    (
+        "oblikovati-model",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-solve",
@@ -329,19 +390,26 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             true,
             21,
-        )),
-        "oblikovati-persistence" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-persistence",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-model",
                 "oblikovati-foundation",
+                "oblikovati-storage",
             ],
             &[],
             false,
             true,
             1,
-        )),
-        "oblikovati-martensite" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-martensite",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-model",
@@ -352,8 +420,11 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             true,
             true,
             26,
-        )),
-        "oblikovati-session" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-session",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-martensite",
@@ -367,8 +438,11 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             true,
             2,
-        )),
-        "oblikovati-automation" => Some(host_rule(
+        ),
+    ),
+    (
+        "oblikovati-automation",
+        host_rule(
             &[
                 "oblikovati-api",
                 "oblikovati-martensite",
@@ -383,7 +457,14 @@ pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
             false,
             true,
             7,
-        )),
-        _ => None,
-    }
+        ),
+    ),
+];
+
+/// Fail-closed rule lookup covering every existing and target M50 workspace crate.
+pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
+    CRATE_RULES
+        .iter()
+        .find(|(crate_name, _)| *crate_name == name)
+        .map(|(_, rule)| *rule)
 }

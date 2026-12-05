@@ -2579,6 +2579,7 @@ dependencies = [
  "flate2",
  "gherkin",
  "oblikovati-script",
+ "proc-macro2",
  "regex",
  "serde",
  "serde_json",

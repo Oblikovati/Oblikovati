@@ -2,14 +2,17 @@
 //! Hardened AST architectural guardrail (`xtask archguard`) for M50 Strangler-Fig migration.
 
 pub(crate) mod ast;
+pub(crate) mod ast_checks;
 pub(crate) mod ast_helpers;
+pub(crate) mod ast_macro;
 pub(crate) mod dag;
 pub(crate) mod facade;
 pub(crate) mod ratchets;
 pub(crate) mod rules;
 
 use crate::{
-    cargo_tree::{Metadata, inventory},
+    archguard::ast::CrateAstSummary,
+    cargo_tree::{Metadata, Package, inventory},
     process::{BuildResult, Runner},
 };
 use std::{
@@ -19,6 +22,10 @@ use std::{
 
 pub(crate) fn check(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     let workspaces = inventory(root, runner)?;
+    check_workspaces(root, &workspaces)
+}
+
+pub(crate) fn check_workspaces(root: &Path, workspaces: &[Metadata]) -> BuildResult<()> {
     let root_workspace = workspaces
         .iter()
         .find(|ws| ws.workspace_root == root)
@@ -34,42 +41,71 @@ pub(crate) fn check_workspace(
 ) -> BuildResult<()> {
     let allowlist = dag::load_not_applicable(root)?;
     let mut violations = dag::check_dependency_dag(workspace)?;
+    let summaries = inspect_members(root, workspace, &allowlist, &mut violations)?;
+    if enforce_global_ratchets {
+        ratchets::check_global_ratchets(root, workspace, &summaries, &mut violations)?;
+    }
+    format_result(violations)
+}
+
+fn inspect_members(
+    root: &Path,
+    workspace: &Metadata,
+    allowlist: &BTreeSet<dag::NotApplicableEntry>,
+    violations: &mut Vec<String>,
+) -> BuildResult<BTreeMap<String, CrateAstSummary>> {
     let members: BTreeSet<&str> = workspace
         .workspace_members
         .iter()
         .map(String::as_str)
         .collect();
     let mut summaries = BTreeMap::new();
-
-    for package in workspace
+    for pkg in workspace
         .packages
         .iter()
-        .filter(|pkg| members.contains(pkg.id.as_str()))
+        .filter(|p| members.contains(p.id.as_str()))
     {
-        let Some(rule) = rules::crate_rule(&package.name) else {
-            continue;
-        };
-        let pkg_dir = package.manifest_path.parent().unwrap_or(root);
-        let src_dir = pkg_dir.join("src");
-        let summary = ast::inspect_crate_sources(&package.name, &src_dir, &rule, &allowlist)?;
-        violations.extend(summary.violations.iter().cloned());
-        if summary.path_escapes.len() > rule.max_path_escapes {
-            violations.push(format!(
-                "PathEscape {}: found {} #[path]/include! escapes from src/ (ratchet limit is {}): {}",
-                package.name,
-                summary.path_escapes.len(),
-                rule.max_path_escapes,
-                summary.path_escapes.join("; ")
-            ));
+        if let Some(summary) = inspect_member(root, pkg, allowlist, violations)? {
+            summaries.insert(pkg.name.clone(), summary);
         }
-        ratchets::check_crate_hygiene(package, &rule, &summary, &mut violations)?;
-        summaries.insert(package.name.clone(), summary);
     }
+    Ok(summaries)
+}
 
-    if enforce_global_ratchets {
-        ratchets::check_global_ratchets(root, workspace, &summaries, &mut violations)?;
+fn inspect_member(
+    root: &Path,
+    package: &Package,
+    allowlist: &BTreeSet<dag::NotApplicableEntry>,
+    violations: &mut Vec<String>,
+) -> BuildResult<Option<CrateAstSummary>> {
+    let Some(rule) = rules::crate_rule(&package.name) else {
+        return Ok(None);
+    };
+    let src_dir = package.manifest_path.parent().unwrap_or(root).join("src");
+    let summary = ast::inspect_crate_sources(&package.name, &src_dir, &rule, allowlist)?;
+    violations.extend(summary.violations.iter().cloned());
+    record_path_escape_violation(&package.name, &rule, &summary, violations);
+    ratchets::check_crate_hygiene(package, &rule, &summary, violations)?;
+    Ok(Some(summary))
+}
+
+fn record_path_escape_violation(
+    name: &str,
+    rule: &rules::CrateRule,
+    summary: &CrateAstSummary,
+    violations: &mut Vec<String>,
+) {
+    if summary.path_escapes.len() > rule.max_path_escapes {
+        violations.push(format!(
+            "PathEscape {name}: found {} #[path]/include! escapes (limit {}): {}",
+            summary.path_escapes.len(),
+            rule.max_path_escapes,
+            summary.path_escapes.join("; ")
+        ));
     }
+}
 
+fn format_result(violations: Vec<String>) -> BuildResult<()> {
     if violations.is_empty() {
         return Ok(());
     }

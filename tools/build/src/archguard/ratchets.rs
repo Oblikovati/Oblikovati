@@ -5,19 +5,26 @@ use crate::{
     archguard::{ast::CrateAstSummary, rules::CrateRule},
     cargo_tree::{Metadata, Package},
     process::BuildResult,
-    tree::read_text,
+    tree::{read_text, source_files},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
+use syn::{
+    Attribute, Meta,
+    visit::{self, Visit},
+};
 use walkdir::WalkDir;
 
-/// Exact 8fdd9b04d AST baseline of distinct `METHOD_*` constants wired across `crates/*/src/`.
-pub(crate) const MIN_WIRED_METHODS: usize = 689;
+/// Exact 8fdd9b04d non-test AST baseline of distinct `METHOD_*` constants wired in `crates/*/src/`.
+pub(crate) const MIN_WIRED_METHODS: usize = 685;
 
-/// Exact 8fdd9b04d baseline of Cucumber `#[given]`/`#[when]`/`#[then]` bindings.
+/// Exact 8fdd9b04d `syn`-parsed baseline of Cucumber `#[given]`/`#[when]`/`#[then]` bindings.
 pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
+
+/// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.
+pub(crate) const MIN_CAD_FIXTURES: usize = 44;
 
 /// Checks per-crate dead-dependency spoofing and `unused_crate_dependencies = "deny"` hygiene.
 pub(crate) fn check_crate_hygiene(
@@ -27,65 +34,80 @@ pub(crate) fn check_crate_hygiene(
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
     if package.name == "oblikovati-viewport" {
-        for (dep_name, crate_ident) in [
-            ("martensite-vulkan", "martensite_vulkan"),
-            ("martensite-tkv3d", "martensite_tkv3d"),
-        ] {
-            let declared = package.dependencies.iter().any(|d| d.name == dep_name);
-            if !declared || !summary.referenced_crates.contains(crate_ident) {
-                violations.push(format!(
-                    "Ratchet: oblikovati-viewport must declare and actively reference `{crate_ident}` in src/ (prevents dead-dependency spoofing)"
-                ));
-            }
-        }
-        if !summary.has_native_windowing {
-            violations.push(
-                "Ratchet: oblikovati-viewport/src must retain live native OS windowing symbols (X11/Wayland/Win32/WasmWindow)".into(),
-            );
-        }
+        check_viewport_hygiene(package, summary, violations);
     }
     if package.name == "oblikovati-gui" {
-        let declared = package.dependencies.iter().any(|d| d.name == "imgui");
-        if !declared || !summary.referenced_crates.contains("imgui") {
-            violations.push(
-                "Ratchet: oblikovati-gui must declare and actively reference `imgui` in src/ (prevents silent Dear ImGui deletion)".into(),
-            );
-        }
+        check_gui_hygiene(package, summary, violations);
     }
-    if rule.is_bounded_context {
+    if rule.enforces_bc_strict() {
         check_unused_crate_deps_lint(package, violations)?;
     }
     Ok(())
+}
+
+fn check_viewport_hygiene(
+    package: &Package,
+    summary: &CrateAstSummary,
+    violations: &mut Vec<String>,
+) {
+    for (dep_name, ident) in [
+        ("martensite-vulkan", "martensite_vulkan"),
+        ("martensite-tkv3d", "martensite_tkv3d"),
+    ] {
+        require_live_dep(package, summary, dep_name, ident, violations);
+    }
+    if !summary.has_native_windowing {
+        violations.push("Ratchet: oblikovati-viewport/src must retain native OS windowing".into());
+    }
+}
+
+fn require_live_dep(
+    package: &Package,
+    summary: &CrateAstSummary,
+    dep_name: &str,
+    ident: &str,
+    violations: &mut Vec<String>,
+) {
+    let declared = package.dependencies.iter().any(|d| d.name == dep_name);
+    if !declared || !summary.referenced_crates.contains(ident) {
+        violations.push(format!(
+            "Ratchet: {} must declare and reference `{ident}` in src/",
+            package.name
+        ));
+    }
+}
+
+fn check_gui_hygiene(package: &Package, summary: &CrateAstSummary, violations: &mut Vec<String>) {
+    require_live_dep(package, summary, "imgui", "imgui", violations);
 }
 
 fn check_unused_crate_deps_lint(
     package: &Package,
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
-    let manifest_text = read_text(&package.manifest_path)?;
-    let manifest: toml::Value = toml::from_str(&manifest_text)
+    let manifest: toml::Value = toml::from_str(&read_text(&package.manifest_path)?)
         .map_err(|error| format!("{}: {error}", package.manifest_path.display()))?;
-    let denied = manifest
-        .get("lints")
-        .and_then(|l| l.get("rust"))
-        .and_then(|r| r.get("unused_crate_dependencies"))
-        .and_then(|v| {
-            v.as_str()
-                .map(|s| s == "deny" || s == "forbid")
-                .or_else(|| {
-                    v.get("level")
-                        .and_then(toml::Value::as_str)
-                        .map(|s| s == "deny" || s == "forbid")
-                })
-        })
-        .unwrap_or(false);
-    if !denied {
+    if !manifest_denies_unused_deps(&manifest) {
         violations.push(format!(
-            "Hygiene: Bounded-Context crate {} must set `unused_crate_dependencies = \"deny\"` in [lints.rust]",
+            "Hygiene: Bounded Context {} must set `unused_crate_dependencies = \"deny\"` in [lints.rust]",
             package.name
         ));
     }
     Ok(())
+}
+
+fn manifest_denies_unused_deps(manifest: &toml::Value) -> bool {
+    let Some(entry) = manifest
+        .get("lints")
+        .and_then(|l| l.get("rust"))
+        .and_then(|r| r.get("unused_crate_dependencies"))
+    else {
+        return false;
+    };
+    let level = entry
+        .as_str()
+        .or_else(|| entry.get("level").and_then(toml::Value::as_str));
+    matches!(level, Some("deny" | "forbid"))
 }
 
 /// Checks repository-wide anti-deletion capability ratchets across the real Oblikovati workspace.
@@ -95,41 +117,74 @@ pub(crate) fn check_global_ratchets(
     summaries: &BTreeMap<String, CrateAstSummary>,
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
-    // 1. Require core presentation crates to remain present (cannot delete crate to bypass hygiene).
+    check_required_crates(workspace, violations);
+    check_method_ratchet(summaries, violations);
+    check_bdd_binding_ratchet(root, violations)?;
+    check_fixture_ratchet(root, violations)
+}
+
+fn check_required_crates(workspace: &Metadata, violations: &mut Vec<String>) {
     for required in ["oblikovati-gui", "oblikovati-viewport", "oblikovati-head"] {
         if !workspace.packages.iter().any(|pkg| pkg.name == required) {
             violations.push(format!(
-                "Ratchet: required presentation/host crate {required} is missing from workspace"
+                "Ratchet: required presentation/host crate {required} is missing"
             ));
         }
     }
+}
 
-    // 2. Distinct wired `METHOD_*` constants across crates/*/src/.
-    let mut wired_methods = BTreeSet::new();
+fn check_method_ratchet(
+    summaries: &BTreeMap<String, CrateAstSummary>,
+    violations: &mut Vec<String>,
+) {
+    let mut wired = BTreeSet::new();
     for (crate_name, summary) in summaries {
         if crate_name != "oblikovati-build" {
-            wired_methods.extend(summary.referenced_methods.iter().cloned());
+            wired.extend(summary.referenced_methods.iter().cloned());
         }
     }
-    if wired_methods.len() < MIN_WIRED_METHODS {
+    if wired.len() < MIN_WIRED_METHODS {
         violations.push(format!(
             "Ratchet: wired METHOD_* count dropped to {} (minimum baseline is {MIN_WIRED_METHODS})",
-            wired_methods.len()
+            wired.len()
         ));
     }
+}
 
-    // 3. Cucumber BDD step-binding count ratchet across crates/**/tests and crates/bdd.
-    let bdd_bindings = count_cucumber_step_bindings(root)?;
-    if bdd_bindings < MIN_BDD_STEP_BINDINGS {
+fn check_bdd_binding_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
+    let bindings = count_cucumber_step_bindings(root)?;
+    if bindings < MIN_BDD_STEP_BINDINGS {
         violations.push(format!(
-            "Ratchet: Cucumber step-binding count dropped to {bdd_bindings} (minimum baseline is {MIN_BDD_STEP_BINDINGS})"
+            "Ratchet: Cucumber step-binding count dropped to {bindings} (minimum is {MIN_BDD_STEP_BINDINGS})"
         ));
     }
-
     Ok(())
 }
 
-/// Counts `#[given(...)]`, `#[when(...)]`, and `#[then(...)]` attributes across test suites.
+fn check_fixture_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
+    let fixtures = count_cad_fixtures(root)?;
+    if fixtures < MIN_CAD_FIXTURES {
+        violations.push(format!(
+            "Ratchet: .opd/.obk CAD fixture count dropped to {fixtures} (minimum is {MIN_CAD_FIXTURES})"
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn count_cad_fixtures(root: &Path) -> BuildResult<usize> {
+    let files = source_files(root)?;
+    let count = files
+        .iter()
+        .filter(|path| {
+            path.extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| matches!(ext, "opd" | "obk"))
+        })
+        .count();
+    Ok(count)
+}
+
+/// Counts `#[given(...)]`, `#[when(...)]`, and `#[then(...)]` attributes via `syn`.
 pub(crate) fn count_cucumber_step_bindings(root: &Path) -> BuildResult<usize> {
     let crates_dir = root.join("crates");
     if !crates_dir.is_dir() {
@@ -138,46 +193,52 @@ pub(crate) fn count_cucumber_step_bindings(root: &Path) -> BuildResult<usize> {
     let mut total = 0usize;
     for entry in WalkDir::new(&crates_dir) {
         let entry = entry.map_err(|error| format!("walk {}: {error}", crates_dir.display()))?;
-        if !entry.file_type().is_file() {
-            continue;
+        if is_bdd_rust_file(entry.path(), entry.file_type().is_file()) {
+            total += count_step_attrs_in_source(&read_text(entry.path())?)?;
         }
-        let path = entry.path();
-        if path.extension().is_none_or(|ext| ext != "rs") {
-            continue;
-        }
-        let in_tests_or_bdd = path
-            .components()
-            .any(|c| matches!(c.as_os_str().to_str(), Some("tests" | "bdd")));
-        if !in_tests_or_bdd {
-            continue;
-        }
-        let source = read_text(path)?;
-        total += count_step_attrs_in_source(&source);
     }
     Ok(total)
 }
 
-pub(crate) fn count_step_attrs_in_source(source: &str) -> usize {
-    let mut count = 0usize;
-    let bytes = source.as_bytes();
-    let mut i = 0usize;
-    while i + 2 < bytes.len() {
-        if bytes[i] == b'#' && bytes[i + 1] == b'[' {
-            let start = i + 2;
-            let rest = &source[start..];
-            let trimmed = rest.trim_start();
-            let step = trimmed.strip_prefix("cucumber::").unwrap_or(trimmed);
-            for kw in ["given", "when", "then"] {
-                if let Some(after) = step.strip_prefix(kw) {
-                    let after = after.trim_start();
-                    if after.starts_with('(') {
-                        count += 1;
-                        break;
-                    }
-                }
-            }
+fn is_bdd_rust_file(path: &Path, is_file: bool) -> bool {
+    is_file
+        && path.extension().is_some_and(|ext| ext == "rs")
+        && path
+            .components()
+            .any(|c| matches!(c.as_os_str().to_str(), Some("tests" | "bdd")))
+}
+
+pub(crate) fn count_step_attrs_in_source(source: &str) -> BuildResult<usize> {
+    let parsed = syn::parse_file(source).map_err(|error| format!("syn step parse: {error}"))?;
+    let mut counter = StepAttrCounter { count: 0 };
+    counter.visit_file(&parsed);
+    Ok(counter.count)
+}
+
+struct StepAttrCounter {
+    count: usize,
+}
+
+impl<'ast> Visit<'ast> for StepAttrCounter {
+    fn visit_attribute(&mut self, attr: &'ast Attribute) {
+        if is_cucumber_step_attr(attr) {
+            self.count += 1;
         }
-        i += 1;
+        visit::visit_attribute(self, attr);
     }
-    count
+}
+
+fn is_cucumber_step_attr(attr: &Attribute) -> bool {
+    if !matches!(attr.meta, Meta::List(_)) {
+        return false;
+    }
+    let segs: Vec<String> = attr
+        .path()
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect();
+    let last = segs.last().map(String::as_str);
+    let is_kw = matches!(last, Some("given" | "when" | "then"));
+    is_kw && (segs.len() == 1 || (segs.len() == 2 && segs[0] == "cucumber"))
 }
