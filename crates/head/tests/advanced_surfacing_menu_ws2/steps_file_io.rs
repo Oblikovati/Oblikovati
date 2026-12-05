@@ -211,7 +211,7 @@ fn when_file_new_keep_stage(world: &mut MenuWs2World) {
         .add_stage_tab_keep_existing();
 }
 
-#[when("I open the File New option window")]
+#[when("I start File New")]
 fn when_open_file_new_options(world: &mut MenuWs2World) {
     world.owner.surfacing_stages_mut().open_file_new_options();
 }
@@ -247,7 +247,7 @@ fn then_new_stage_created_and_prev_kept(world: &mut MenuWs2World) {
     assert!(!stages[0].surface_ids.is_empty());
 }
 
-#[then(regex = r#"^the window offers settings including "([^"]+)", "([^"]+)"$"#)]
+#[then(regex = r#"^the dockable Properties panel offers settings including "([^"]+)", "([^"]+)"$"#)]
 fn then_window_offers_settings(world: &mut MenuWs2World, s1: String, s2: String) {
     let opts = &world.owner.surfacing_stages().option_window_settings;
     assert!(opts.contains(&s1));

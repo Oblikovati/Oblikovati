@@ -174,7 +174,7 @@ fn then_new_faces_connect_into_one_body(world: &mut SubdMeshWorld) {
     );
 }
 
-#[when("I open the Subdiv Bridge option window")]
+#[when("I start Subdiv Bridge")]
 fn when_open_subdiv_bridge_options(world: &mut SubdMeshWorld) {
     owner_start_tool(
         &mut world.owner,

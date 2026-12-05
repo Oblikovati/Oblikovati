@@ -89,7 +89,7 @@ fn then_offset_curve_created(world: &mut EvalExt1World) {
     assert!((dist - 2.5).abs() < 0.2, "expected offset ~2.5, got {dist}");
 }
 
-#[when("I open the Dynamo Player option window")]
+#[when("I start Dynamo Player")]
 fn when_open_dynamo_player_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Dynamo Script");
 }
@@ -250,7 +250,7 @@ fn then_deformed_copy_created(world: &mut EvalExt1World) {
     );
 }
 
-#[when("I open the Feature Modifier option window")]
+#[when("I start Feature Modifier")]
 fn when_open_feature_modifier_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Feature Modifier");
 }

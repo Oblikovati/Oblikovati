@@ -13,25 +13,11 @@ mod world;
 
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::resolve_feature_path;
-use oblikovati_gui::GuiAdvancedSurfacingAction;
 use oblikovati_head::HeadWork;
 use world::MenuStudio1World;
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut MenuStudio1World) {
-    let _ = world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui command state");
-    assert!(
-        state.advanced_surfacing.workspace_enabled,
-        "class-A surfacing workspace must be active"
-    );
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut MenuStudio1World) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut MenuStudio1World) {
     let doc_id = world
         .owner
         .documents()
@@ -44,7 +30,8 @@ fn given_construction_history_enabled(world: &mut MenuStudio1World) {
         .workspace()
         .session(doc_id)
         .expect("active part session");
-    let _history_len = session.snapshot().work_geometry.features().len();
+    let _ = session.snapshot().work_geometry.features().len();
+    let _ = world.owner.gui_command_state().expect("gui command state");
 }
 
 #[given("the viewport pointer is idle")]
@@ -100,96 +87,96 @@ macro_rules! menu_studio1_bdd_test {
 }
 
 // Animation menu (7 features, 14 scenarios)
-menu_studio1_bdd_test!(menu_anim_auto_keyframe_bdd, "menu-anim-auto-keyframe", 12);
-menu_studio1_bdd_test!(menu_anim_editor_bdd, "menu-anim-editor", 12);
-menu_studio1_bdd_test!(menu_anim_motion_path_bdd, "menu-anim-motion-path", 12);
+menu_studio1_bdd_test!(menu_anim_auto_keyframe_bdd, "menu-anim-auto-keyframe", 10);
+menu_studio1_bdd_test!(menu_anim_editor_bdd, "menu-anim-editor", 10);
+menu_studio1_bdd_test!(menu_anim_motion_path_bdd, "menu-anim-motion-path", 10);
 menu_studio1_bdd_test!(
     menu_anim_parameter_control_bdd,
     "menu-anim-parameter-control",
-    12
+    10
 );
 menu_studio1_bdd_test!(
     menu_anim_playback_options_bdd,
     "menu-anim-playback-options",
-    11
+    9
 );
 menu_studio1_bdd_test!(
     menu_anim_set_keyframe_at_bdd,
     "menu-anim-set-keyframe-at",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_anim_set_keyframe_bdd, "menu-anim-set-keyframe", 12);
+menu_studio1_bdd_test!(menu_anim_set_keyframe_bdd, "menu-anim-set-keyframe", 10);
 
 // Display menu (15 features, 30 scenarios)
 menu_studio1_bdd_test!(
     menu_display_bounding_box_bdd,
     "menu-display-bounding-box",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_control_bdd, "menu-display-control", 12);
+menu_studio1_bdd_test!(menu_display_control_bdd, "menu-display-control", 10);
 menu_studio1_bdd_test!(
     menu_display_draw_precision_bdd,
     "menu-display-draw-precision",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_draw_style_bdd, "menu-display-draw-style", 12);
+menu_studio1_bdd_test!(menu_display_draw_style_bdd, "menu-display-draw-style", 10);
 menu_studio1_bdd_test!(
     menu_display_hide_unselected_bdd,
     "menu-display-hide-unselected",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_invisible_bdd, "menu-display-invisible", 12);
+menu_studio1_bdd_test!(menu_display_invisible_bdd, "menu-display-invisible", 10);
 menu_studio1_bdd_test!(
     menu_display_shaded_antialias_bdd,
     "menu-display-shaded-antialias",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_show_bdd, "menu-display-show", 12);
-menu_studio1_bdd_test!(menu_display_template_bdd, "menu-display-template", 12);
+menu_studio1_bdd_test!(menu_display_show_bdd, "menu-display-show", 10);
+menu_studio1_bdd_test!(menu_display_template_bdd, "menu-display-template", 10);
 menu_studio1_bdd_test!(
     menu_display_toggle_visibility_bdd,
     "menu-display-toggle-visibility",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_toggles_bdd, "menu-display-toggles", 12);
+menu_studio1_bdd_test!(menu_display_toggles_bdd, "menu-display-toggles", 10);
 menu_studio1_bdd_test!(
     menu_display_transparency_bdd,
     "menu-display-transparency",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_visible_bdd, "menu-display-visible", 12);
+menu_studio1_bdd_test!(menu_display_visible_bdd, "menu-display-visible", 10);
 menu_studio1_bdd_test!(
     menu_display_wireframe_antialias_bdd,
     "menu-display-wireframe-antialias",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_display_xray_bdd, "menu-display-xray", 12);
+menu_studio1_bdd_test!(menu_display_xray_bdd, "menu-display-xray", 10);
 
 // Help, Layouts & Preferences menus (13 features, 26 scenarios)
-menu_studio1_bdd_test!(menu_help_bdd, "menu-help", 12);
-menu_studio1_bdd_test!(menu_layouts_bdd, "menu-layouts", 11);
-menu_studio1_bdd_test!(menu_pref_clutch_keys_bdd, "menu-pref-clutch-keys", 12);
-menu_studio1_bdd_test!(menu_pref_color_themes_bdd, "menu-pref-color-themes", 12);
-menu_studio1_bdd_test!(menu_pref_construction_bdd, "menu-pref-construction", 12);
-menu_studio1_bdd_test!(menu_pref_general_bdd, "menu-pref-general", 12);
-menu_studio1_bdd_test!(menu_pref_hotkeys_bdd, "menu-pref-hotkeys", 12);
-menu_studio1_bdd_test!(menu_pref_marking_menus_bdd, "menu-pref-marking-menus", 12);
-menu_studio1_bdd_test!(menu_pref_menus_bdd, "menu-pref-menus", 12);
-menu_studio1_bdd_test!(menu_pref_performance_bdd, "menu-pref-performance", 12);
+menu_studio1_bdd_test!(menu_help_bdd, "menu-help", 10);
+menu_studio1_bdd_test!(menu_layouts_bdd, "menu-layouts", 9);
+menu_studio1_bdd_test!(menu_pref_clutch_keys_bdd, "menu-pref-clutch-keys", 10);
+menu_studio1_bdd_test!(menu_pref_color_themes_bdd, "menu-pref-color-themes", 10);
+menu_studio1_bdd_test!(menu_pref_construction_bdd, "menu-pref-construction", 10);
+menu_studio1_bdd_test!(menu_pref_general_bdd, "menu-pref-general", 10);
+menu_studio1_bdd_test!(menu_pref_hotkeys_bdd, "menu-pref-hotkeys", 10);
+menu_studio1_bdd_test!(menu_pref_marking_menus_bdd, "menu-pref-marking-menus", 10);
+menu_studio1_bdd_test!(menu_pref_menus_bdd, "menu-pref-menus", 10);
+menu_studio1_bdd_test!(menu_pref_performance_bdd, "menu-pref-performance", 10);
 menu_studio1_bdd_test!(
     menu_pref_selection_options_bdd,
     "menu-pref-selection-options",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_pref_user_bdd, "menu-pref-user", 12);
-menu_studio1_bdd_test!(menu_pref_workspaces_bdd, "menu-pref-workspaces", 12);
+menu_studio1_bdd_test!(menu_pref_user_bdd, "menu-pref-user", 10);
+menu_studio1_bdd_test!(menu_pref_workspaces_bdd, "menu-pref-workspaces", 10);
 
 // Utilities menu (4 features, 8 scenarios)
-menu_studio1_bdd_test!(menu_util_app_manager_bdd, "menu-util-app-manager", 12);
-menu_studio1_bdd_test!(menu_util_errlog_bdd, "menu-util-errlog", 12);
+menu_studio1_bdd_test!(menu_util_app_manager_bdd, "menu-util-app-manager", 10);
+menu_studio1_bdd_test!(menu_util_errlog_bdd, "menu-util-errlog", 10);
 menu_studio1_bdd_test!(
     menu_util_export_construction_presets_bdd,
     "menu-util-export-construction-presets",
-    12
+    10
 );
-menu_studio1_bdd_test!(menu_util_plugin_manager_bdd, "menu-util-plugin-manager", 12);
+menu_studio1_bdd_test!(menu_util_plugin_manager_bdd, "menu-util-plugin-manager", 10);

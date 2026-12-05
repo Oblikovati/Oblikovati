@@ -171,7 +171,7 @@ fn then_u_degree_mixed(world: &mut MenuStudio2World) {
 
 // --- Layer Bar ---
 
-#[given("the layer bar is shown")]
+#[given("the Collections / Layers branch is shown")]
 fn given_layer_bar_shown(world: &mut MenuStudio2World) {
     world.owner.studio_workspace_mut().windows.layer_bar_visible = true;
 }
@@ -182,7 +182,7 @@ fn when_toggle_layer_bar(world: &mut MenuStudio2World) {
     win.layer_bar_visible = !win.layer_bar_visible;
 }
 
-#[then("the layer bar is hidden")]
+#[then("the Collections / Layers branch is hidden")]
 fn then_layer_bar_hidden(world: &mut MenuStudio2World) {
     assert!(!world.owner.studio_workspace().windows.layer_bar_visible);
 }
@@ -197,7 +197,7 @@ fn given_50_layers(world: &mut MenuStudio2World) {
     }
 }
 
-#[when("the layer bar is shown")]
+#[when("the Collections / Layers branch is shown")]
 fn when_layer_bar_is_shown(world: &mut MenuStudio2World) {
     let layer_count = world.owner.studio_shell().layers.len();
     world

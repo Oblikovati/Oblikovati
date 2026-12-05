@@ -153,18 +153,14 @@ impl SubdMeshWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut SubdMeshWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut SubdMeshWorld) {
     ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "class-a-subd-mesh")
     };
     world.doc_id = Some(id);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut SubdMeshWorld) {
     world.history_enabled = true;
 }
 
@@ -182,7 +178,7 @@ fn given_no_geometry_selected(world: &mut SubdMeshWorld) {
     world.selected_count = 0;
 }
 
-#[then(expr = "a modal window titled {string} is shown")]
+#[then(expr = "the dockable Properties panel for {string} is shown")]
 fn then_modal_window_titled(world: &mut SubdMeshWorld, expected_title: String) {
     assert_eq!(
         owner_surfacing_state(&mut world.owner).active_surfacing_tool,
@@ -235,7 +231,7 @@ fn then_modal_shows_controls(world: &mut SubdMeshWorld, step: &cucumber::gherkin
     }
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_mesh_palette_entry_matches(world: &mut SubdMeshWorld, step: &cucumber::gherkin::Step) {
     let doc = step.docstring.as_deref().expect("capture docstring");
     match world
@@ -327,7 +323,7 @@ fn run_subd_mesh_feature(rel_feature: &str, min_steps: usize) {
 fn subdiv_extrude_feature_bdd() {
     run_subd_mesh_feature(
         "features/advanced-surfacing/subdiv-extrude/subdiv-extrude.feature",
-        18,
+        16,
     );
 }
 
@@ -335,7 +331,7 @@ fn subdiv_extrude_feature_bdd() {
 fn subdiv_bridge_feature_bdd() {
     run_subd_mesh_feature(
         "features/advanced-surfacing/subdiv-bridge/subdiv-bridge.feature",
-        18,
+        16,
     );
 }
 
@@ -343,7 +339,7 @@ fn subdiv_bridge_feature_bdd() {
 fn mesh_hole_fill_feature_bdd() {
     run_subd_mesh_feature(
         "features/advanced-surfacing/mesh-hole-fill/mesh-hole-fill.feature",
-        17,
+        14,
     );
 }
 
@@ -351,7 +347,7 @@ fn mesh_hole_fill_feature_bdd() {
 fn mesh_smooth_feature_bdd() {
     run_subd_mesh_feature(
         "features/advanced-surfacing/mesh-smooth/mesh-smooth.feature",
-        17,
+        14,
     );
 }
 
@@ -359,6 +355,6 @@ fn mesh_smooth_feature_bdd() {
 fn mesh_reduce_feature_bdd() {
     run_subd_mesh_feature(
         "features/advanced-surfacing/mesh-reduce/mesh-reduce.feature",
-        17,
+        14,
     );
 }

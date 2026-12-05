@@ -117,7 +117,7 @@ fn then_only_two_move_to_new_layer(world: &mut MenuWs2World) {
     assert!(!l.members.contains("other_on_a"));
 }
 
-#[then("a new layer tab appears and becomes current")]
+#[then("a new collection layer appears under Collections / Layers in the Model Browser and becomes active")]
 fn then_new_layer_tab_current(world: &mut MenuWs2World) {
     let layers = &world.owner.studio_shell().layers;
     assert!(layers.len() >= 2);

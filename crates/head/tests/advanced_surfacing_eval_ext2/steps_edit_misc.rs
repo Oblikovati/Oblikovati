@@ -190,7 +190,7 @@ fn then_surface_shows_n_isoparms(world: &mut EvalExt2World, expected: u8) {
 
 // --- Query Edit ---
 
-#[given("a skin surface created with history")]
+#[given("a skin surface committed in the Model Browser")]
 fn given_skin_with_history(world: &mut EvalExt2World) {
     let (patch, record) = build_skin_with_history();
     world.patches = vec![patch];

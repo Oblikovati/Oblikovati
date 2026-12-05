@@ -38,18 +38,60 @@ fn activate_gui_subd_mesh_tool(
     spec
 }
 
-#[when(regex = r"^I open the (.+) option window$")]
-fn when_open_option_window(world: &mut SubdMeshExtWorld, tool_name: String) {
-    let spec = activate_gui_subd_mesh_tool(world, &tool_name);
+fn assert_unified_controls_docstring(spec: &SurfacingOptionWindowSpec, doc: &str) {
     assert!(
-        !spec.direct_start,
-        "GUI tool '{tool_name}' is direct-start, not an option window"
+        !doc.contains("Create History"),
+        "unified Properties panel docstring for '{}' must not expose Create History",
+        spec.tool_name
     );
+    assert!(
+        !doc.contains("Use Demo Defaults"),
+        "unified Properties panel docstring for '{}' must not expose Use Demo Defaults",
+        spec.tool_name
+    );
+    for token in spec.controls {
+        if *token == "Reset, Cancel, Go"
+            || token.starts_with("Buttons: Reset, Cancel, Go")
+            || token.starts_with("Buttons: Reset, Update, Undo All, Next")
+        {
+            assert!(
+                doc.contains("Actions: OK, Apply and create new, Cancel, Reset")
+                    || doc.contains(token),
+                "GUI panel {} docstring missing unified Actions footer or `{token}`",
+                spec.tool_name
+            );
+            continue;
+        }
+        for part in token.split(';') {
+            let clause = part.trim();
+            if clause.is_empty() || clause.contains("Create History") {
+                continue;
+            }
+            assert!(
+                doc.contains(clause),
+                "GUI panel {} docstring missing clause `{clause}`",
+                spec.tool_name
+            );
+        }
+    }
+    if let Some(prompt) = spec.prompt {
+        assert!(
+            doc.contains(prompt),
+            "GUI panel {} docstring missing prompt `{prompt}`",
+            spec.tool_name
+        );
+    }
 }
 
-#[when(regex = r"^I locate (.+) in the tool palette$")]
-fn when_locate_in_palette(world: &mut SubdMeshExtWorld, tool_name: String) {
-    let _ = activate_gui_subd_mesh_tool(world, &tool_name);
+#[when(regex = r"^I start (.+?)( from the ribbon)?$")]
+fn when_start_tool(world: &mut SubdMeshExtWorld, tool_name: String, from_ribbon: String) {
+    let spec = activate_gui_subd_mesh_tool(world, &tool_name);
+    if from_ribbon.is_empty() {
+        assert!(
+            !spec.direct_start,
+            "GUI tool '{tool_name}' is direct-start, not a Properties panel"
+        );
+    }
 }
 
 #[when(regex = r"^I double-click the (.+) tool icon$")]
@@ -61,7 +103,7 @@ fn when_double_click_tool_icon(world: &mut SubdMeshExtWorld, tool_name: String) 
     );
 }
 
-#[then(expr = "a modal window titled {string} is shown")]
+#[then(expr = "the dockable Properties panel for {string} is shown")]
 fn then_modal_titled(world: &mut SubdMeshExtWorld, expected: String) {
     assert!(
         owner_surfacing_state(&mut world.owner)
@@ -72,7 +114,7 @@ fn then_modal_titled(world: &mut SubdMeshExtWorld, expected: String) {
     let spec = world.active_tool_spec.expect("active GUI option spec");
     assert!(
         !spec.direct_start,
-        "expected modal window, not direct start"
+        "expected Properties panel, not direct start"
     );
     assert_eq!(spec.title, Some(expected.as_str()));
 }
@@ -81,23 +123,10 @@ fn then_modal_titled(world: &mut SubdMeshExtWorld, expected: String) {
 fn then_modal_controls(world: &mut SubdMeshExtWorld, step: &cucumber::gherkin::Step) {
     let doc = step.docstring.as_deref().expect("controls docstring");
     let spec = world.active_tool_spec.expect("active GUI option spec");
-    for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "GUI modal {} docstring missing token `{token}`",
-            spec.tool_name
-        );
-    }
-    if let Some(prompt) = spec.prompt {
-        assert!(
-            doc.contains(prompt),
-            "GUI modal {} docstring missing prompt `{prompt}`",
-            spec.tool_name
-        );
-    }
+    assert_unified_controls_docstring(spec, doc);
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_palette_capture(world: &mut SubdMeshExtWorld, step: &cucumber::gherkin::Step) {
     assert!(
         owner_surfacing_state(&mut world.owner)
@@ -106,21 +135,8 @@ fn then_palette_capture(world: &mut SubdMeshExtWorld, step: &cucumber::gherkin::
         "DesktopOwner must have an active surfacing tool session"
     );
     let doc = step.docstring.as_deref().expect("capture docstring");
-    let spec = world.active_tool_spec.expect("active GUI palette spec");
-    for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "GUI palette {} capture missing token `{token}`",
-            spec.tool_name
-        );
-    }
-    if let Some(prompt) = spec.prompt {
-        assert!(
-            doc.contains(prompt),
-            "GUI palette {} capture missing prompt `{prompt}`",
-            spec.tool_name
-        );
-    }
+    let spec = world.active_tool_spec.expect("active GUI ribbon spec");
+    assert_unified_controls_docstring(spec, doc);
 }
 
 #[then("no option window opens and the tool starts directly")]

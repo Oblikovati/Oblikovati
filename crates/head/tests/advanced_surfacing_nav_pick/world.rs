@@ -185,19 +185,9 @@ impl NavPickWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut NavPickWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut NavPickWorld) {
     world.owner.create_part_document().expect("create part");
-    world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut NavPickWorld) {
     let doc_id = world
         .owner
         .documents()
@@ -209,7 +199,8 @@ fn given_construction_history_enabled(world: &mut NavPickWorld) {
         .documents()
         .workspace()
         .session(doc_id)
-        .expect("active part session has construction history");
+        .expect("active part session");
+    let _ = world.owner.gui_command_state().expect("gui state");
 }
 
 #[given("the viewport pointer is idle")]

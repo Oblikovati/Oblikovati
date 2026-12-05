@@ -90,7 +90,7 @@ fn then_hole_closed_by_new_triangles(world: &mut SubdMeshWorld) {
     );
 }
 
-#[when("I locate Mesh Hole Fill in the tool palette")]
+#[when("I start Mesh Hole Fill from the ribbon")]
 fn when_locate_mesh_hole_fill(world: &mut SubdMeshWorld) {
     owner_start_tool(
         &mut world.owner,
