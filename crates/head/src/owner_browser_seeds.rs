@@ -53,6 +53,19 @@ impl_desktop_owner! {
         browser.move_body_edits =
             owner_blend::owner_move_body::edit_seeds(snapshot, current_eval, history, name);
         browser.freeform_features = owner_blend::owner_freeform::freeform_feature_ids(snapshot);
+        browser.surfacing_edits = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f.definition(),
+                    oblikovati_model::feature::part::PartFeatureDefinition::Surfacing(_)
+                )
+            })
+            .map(|f| f.id())
+            .collect();
+        browser.layers = browser_layers(&self.surfacing_studio.studio_shell.layers);
         browser.part_rectangular_pattern_edits =
             owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
         browser.split_edits =
@@ -120,4 +133,28 @@ pub(crate) fn populate_feature_perf<O: oblikovati_session::TransactionObserver>(
             .current_feature_perf(feature.id)
             .map(|perf| perf.format_tooltip());
     }
+}
+
+fn browser_layers(
+    manager: &oblikovati_model::surfacing::studio::DisplayLayerManager,
+) -> Vec<oblikovati_gui::GuiBrowserLayer> {
+    use oblikovati_model::surfacing::studio::LayerPickState;
+    let active_id = manager.active_layer_id();
+    manager
+        .layers()
+        .map(|layer| oblikovati_gui::GuiBrowserLayer {
+            id: layer.id,
+            name: layer.name.clone(),
+            visible: layer.visible,
+            pick_state_label: match layer.pick_state {
+                LayerPickState::Pickable => "Pickable".into(),
+                LayerPickState::Reference => "Reference".into(),
+                LayerPickState::Inactive => "Locked".into(),
+            },
+            is_reference: layer.pick_state == LayerPickState::Reference,
+            is_locked: layer.pick_state == LayerPickState::Inactive,
+            active: layer.id == active_id,
+            member_count: layer.members.len(),
+        })
+        .collect()
 }

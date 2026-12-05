@@ -3,12 +3,17 @@
 
 #[path = "owner_surfacing_nav_eval.rs"]
 mod nav_eval;
+#[path = "owner_surfacing_session_ops.rs"]
+mod session_ops;
 #[path = "owner_surfacing_studio_ops.rs"]
 mod ops;
 #[path = "owner_surfacing_tools.rs"]
 mod tools;
 #[path = "owner_surfacing_workspace.rs"]
 mod workspace;
+#[cfg(test)]
+#[path = "owner_surfacing_unified_tests.rs"]
+mod unified_tests;
 
 use oblikovati_gui::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
@@ -21,8 +26,7 @@ use oblikovati_model::surfacing::{
 pub(super) use tools::{DesktopSurfacingStudioState, SurfacingToolSession};
 use tools::{
     apply_pick_action, gui_surface_pick_filter, gui_to_model_shader_mode,
-    model_to_gui_shader_mode, next_surfacing_feature_name, pick_ui_snapshot,
-    session_surface_pick_filter, tool_kind_for_action,
+    model_to_gui_shader_mode, pick_ui_snapshot, session_surface_pick_filter, tool_kind_for_action,
 };
 
 impl_desktop_owner! {
@@ -137,6 +141,15 @@ impl_desktop_owner! {
                 .as_ref()
                 .map(|s| s.params.clone())
                 .unwrap_or_default(),
+            active_tool_param_expressions: studio
+                .active_session
+                .as_ref()
+                .map(|s| s.param_expressions.clone())
+                .unwrap_or_default(),
+            active_tool_editing_feature: studio
+                .active_session
+                .as_ref()
+                .and_then(|s| s.editing_feature),
             active_tool_pick_mode: picks.pick_mode,
             active_tool_picked_labels: picks.picked_labels,
             active_tool_required_picks: picks.required_picks,
@@ -194,7 +207,16 @@ impl_desktop_owner! {
             CreateConstructionVector => self.create_construction_vector(),
             ToggleConstructionPlane => self.toggle_construction_plane_visibility(),
             PromoteConstructionPlane => self.promote_active_construction_plane(),
+            EditSurfacingFeature(feature_id) => self.open_edit_surfacing_feature(feature_id),
+            CommitCvSculpt {
+                u_index,
+                v_index,
+                delta_uvn,
+            } => self.commit_cv_sculpt(u_index, v_index, delta_uvn),
             SetSurfacingToolParam { key, value } => self.set_surfacing_tool_param(&key, value),
+            SetSurfacingParamExpression { key, expression } => {
+                self.set_surfacing_param_expression(&key, expression)
+            }
             SetSurfacingPickMode(_) | AddSurfacingPickCandidate(_) | ClearSurfacingPicks => {
                 let snapshot = self
                     .files
@@ -221,7 +243,8 @@ impl_desktop_owner! {
                 }
                 Ok(changed)
             }
-            AcceptSurfacingTool => self.accept_surfacing_tool(),
+            AcceptSurfacingTool => self.commit_active_surfacing_tool(false),
+            ApplyAndNewSurfacingTool => self.commit_active_surfacing_tool(true),
             CancelSurfacingTool => {
                 if self.surfacing_studio.active_session.take().is_some() {
                     self.part_scenes.invalidate_presentation();
@@ -230,6 +253,8 @@ impl_desktop_owner! {
                     Ok(false)
                 }
             }
+            ToggleBrowserLayerVisibility(id) => self.toggle_browser_layer_visibility(id),
+            CycleBrowserLayerLock(id) => self.cycle_browser_layer_lock(id),
             CenterPivot => self.center_surfacing_pivot(),
             SetPivot(origin) => self.set_surfacing_pivot(origin),
             ToggleLocalAxes => self.toggle_local_axes(),
@@ -419,7 +444,7 @@ impl_desktop_owner! {
             .surfacing_studio
             .active_session
             .as_ref()
-            .is_some_and(|session| session.tool == tool)
+            .is_some_and(|session| session.tool == tool && session.editing_feature.is_none())
         {
             return Ok(false);
         }
@@ -430,8 +455,13 @@ impl_desktop_owner! {
                 self.seed_preselected_surfacing_picks(doc, &mut session);
             }
         }
+        if tool == GuiSurfacingToolKind::EditCvs {
+            self.surfacing_studio.studio_shell.show_cvs = true;
+            self.surfacing_studio.studio_shell.show_hulls = true;
+        }
         self.surfacing_studio.active_session = Some(session);
         self.command_notice = Some(crate::DesktopCommandNotice::Ready);
+        self.part_scenes.invalidate_presentation();
         Ok(true)
     }
 
@@ -443,52 +473,6 @@ impl_desktop_owner! {
             .ok_or_else(|| "set surfacing tool param: no active surfacing tool session".to_string())?;
         session.set_param(key, value)?;
         self.part_scenes.invalidate_presentation();
-        Ok(true)
-    }
-
-    fn accept_surfacing_tool(&mut self) -> Result<bool, String> {
-        let session = self
-            .surfacing_studio
-            .active_session
-            .as_ref()
-            .ok_or_else(|| "accept surfacing tool: no active surfacing tool session".to_string())?;
-        if !session.can_accept() {
-            let (required, label) = session.required_picks();
-            return Err(format!(
-                "surfacing tool {:?}: requires at least {required} picked {label} before Accept",
-                session.tool
-            ));
-        }
-        let origin = self.surfacing_studio.pivot.origin;
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| "accept surfacing tool: no active document".to_string())?;
-        let (definition, name, label) = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
-            let definition = session.build_definition_from_snapshot(snapshot, origin)?;
-            let prefix = definition.operation().default_feature_prefix();
-            let label = format!("Create {}", definition.operation().browser_kind_name());
-            let name = next_surfacing_feature_name(snapshot, prefix);
-            (definition, name, label)
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run(&label, |snapshot, ids| {
-                snapshot
-                    .create_surfacing_feature(&name, definition, ids)
-                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.surfacing_studio.active_session = None;
-        self.command_notice = Some(crate::DesktopCommandNotice::Ready);
         Ok(true)
     }
 }

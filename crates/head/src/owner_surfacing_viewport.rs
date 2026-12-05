@@ -4,10 +4,17 @@
 
 #[path = "owner_surfacing_curve_viewport.rs"]
 mod curve_viewport;
+#[path = "owner_surfacing_preview.rs"]
+mod preview;
 #[path = "owner_surfacing_viewport_pick.rs"]
 pub(super) mod viewport_pick;
 
 pub use curve_viewport::{SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR};
+#[cfg(test)]
+pub(crate) use preview::{
+    SURFACING_EXTEND_ARROW_COLOR, SURFACING_FILLET_ARROW_COLOR, SURFACING_PREVIEW_SHADED_COLOR,
+    SURFACING_TRIM_KEEP_COLOR, SURFACING_TRIM_REMOVE_COLOR,
+};
 
 use oblikovati_gui::GuiActiveSurfaceInfo;
 use oblikovati_model::{
@@ -381,6 +388,17 @@ impl_desktop_owner! {
         }
         if let Some(active) = self.surfacing_studio.active_session.as_ref() {
             curve_viewport::append_active_curve_preview(&mut scene.triangles, active);
+            if let Some(document) = self.files.workspace().active_document()
+                && let Ok(session) = self.files.workspace().session(document)
+            {
+                preview::append_active_tool_preview(
+                    &mut scene.triangles,
+                    active,
+                    session.snapshot(),
+                    self.surfacing_studio.pivot.origin,
+                    cfg,
+                );
+            }
         }
         if self.surfacing_studio.symmetry.enabled
             && !self.surfacing_studio.symmetry.display_suspended

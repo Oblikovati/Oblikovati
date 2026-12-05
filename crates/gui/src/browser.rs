@@ -51,6 +51,8 @@ mod browser_direct_edit;
 pub(crate) mod browser_finish;
 #[path = "browser_import.rs"]
 pub(crate) mod browser_import;
+#[path = "browser_layers.rs"]
+mod browser_layers;
 #[path = "browser_occurrence_suppression.rs"]
 pub(crate) mod browser_occurrence_suppression;
 #[path = "browser_occurrences.rs"]
@@ -168,6 +170,7 @@ impl BrowserTree<'_> {
         );
         self.origin(view, actions);
         browser_import::third_party_folder(self.ui, self.browser, self.expansion);
+        browser_layers::layers_folder(self.ui, &self.browser.layers, self.expansion, actions);
         self.parameters();
         self.blocks(view, actions);
         self.sketches(view, actions);

@@ -4,14 +4,21 @@
 #[path = "surfacing_diagnostics.rs"]
 mod diagnostics;
 pub use diagnostics::{DiagnosticShaderParams, GuiDiagnosticShaderMode, GuiDiagnosticShaderPreset};
+#[path = "surfacing_tool_kind.rs"]
+mod tool_kind;
+pub use tool_kind::GuiSurfacingToolKind;
 #[path = "surfacing_tool_dialog.rs"]
 pub(crate) mod tool_dialog;
 pub use tool_dialog::{
-    GuiSurfacePrimitiveKind, SurfacingOptionField, SurfacingOptionWidget,
-    command_prompt as surfacing_tool_command_prompt, tool_option_field_labels,
-    tool_option_field_labels_for_params, tool_option_fields, tool_option_fields_for_params,
-    tool_option_schema, tool_requires_picks, window_title as surfacing_tool_window_title,
+    GuiSurfacePrimitiveKind, SurfacingFieldGroup, SurfacingOptionField, SurfacingOptionWidget,
+    command_prompt as surfacing_tool_command_prompt, field_group as surfacing_field_group,
+    tool_option_field_labels, tool_option_field_labels_for_params, tool_option_fields,
+    tool_option_fields_for_params, tool_option_schema, tool_requires_picks,
+    window_title as surfacing_tool_window_title,
 };
+#[path = "surfacing_viewport_bar.rs"]
+pub(crate) mod viewport_bar;
+pub use viewport_bar::viewport_display_bar_summary;
 
 use crate::GuiCommandState;
 
@@ -127,146 +134,6 @@ impl GuiSymmetryPlanePreset {
     }
 }
 
-/// Interactive Class-A surfacing tool on the active Part document (#4250-#4254, #4257-#4259).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum GuiSurfacingToolKind {
-    // Surface
-    Skin,
-    Rail,
-    Square,
-    SurfaceRevolve,
-    SurfacePrimitive,
-    // Blend & Fillet
-    SurfaceFillet,
-    // Surface Edit
-    TrimSurface,
-    UntrimSurface,
-    ExtendSurface,
-    AlignSurface,
-    RebuildSurface,
-    FairSurface,
-    // Subdivision
-    SubdSurface,
-    // Curve
-    CvCurve,
-    EditPointCurve,
-    BlendCurve,
-    KeypointCurve,
-    CurveFillet,
-    // Curve Edit
-    ReverseCurve,
-    RebuildCurve,
-    FairCurve,
-    PlanarizeCurve,
-    ProjectCos,
-    OffsetCurve,
-    // Deform
-    LatticeFfd,
-    BendDeform,
-    TwistDeform,
-    TaperDeform,
-    StretchDeform,
-    // Mesh
-    NurbsToMesh,
-    MeshSmooth,
-    MeshReduce,
-    MeshHoleFill,
-    MeshOffset,
-    FitNurbsFromMesh,
-}
-
-impl GuiSurfacingToolKind {
-    /// All interactive Class-A surfacing tools exposed on the Advanced Surfaces ribbon.
-    pub const ALL: [Self; 35] = [
-        Self::Skin,
-        Self::Rail,
-        Self::Square,
-        Self::SurfaceRevolve,
-        Self::SurfacePrimitive,
-        Self::SurfaceFillet,
-        Self::TrimSurface,
-        Self::UntrimSurface,
-        Self::ExtendSurface,
-        Self::AlignSurface,
-        Self::RebuildSurface,
-        Self::FairSurface,
-        Self::SubdSurface,
-        Self::CvCurve,
-        Self::EditPointCurve,
-        Self::BlendCurve,
-        Self::KeypointCurve,
-        Self::CurveFillet,
-        Self::ReverseCurve,
-        Self::RebuildCurve,
-        Self::FairCurve,
-        Self::PlanarizeCurve,
-        Self::ProjectCos,
-        Self::OffsetCurve,
-        Self::LatticeFfd,
-        Self::BendDeform,
-        Self::TwistDeform,
-        Self::TaperDeform,
-        Self::StretchDeform,
-        Self::NurbsToMesh,
-        Self::MeshSmooth,
-        Self::MeshReduce,
-        Self::MeshHoleFill,
-        Self::MeshOffset,
-        Self::FitNurbsFromMesh,
-    ];
-
-    /// Visible label for the interactive surfacing command.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Skin => "Skin",
-            Self::Rail => "Rail",
-            Self::Square => "Square",
-            Self::SurfaceRevolve => "Revolve",
-            Self::SurfacePrimitive => "Primitives",
-            Self::SurfaceFillet => "Round / Fillet",
-            Self::TrimSurface => "Trim",
-            Self::UntrimSurface => "Untrim",
-            Self::ExtendSurface => "Extend",
-            Self::AlignSurface => "Align",
-            Self::RebuildSurface => "Rebuild",
-            Self::FairSurface => "Fair",
-            Self::SubdSurface => "SubD",
-            Self::CvCurve => "CV Curve",
-            Self::EditPointCurve => "Edit-Point Curve",
-            Self::BlendCurve => "Blend Curve",
-            Self::KeypointCurve => "Keypoint Line/Arc/Circle",
-            Self::CurveFillet => "Curve Fillet",
-            Self::ReverseCurve => "Reverse",
-            Self::RebuildCurve => "Rebuild Curve",
-            Self::FairCurve => "Fair Curve",
-            Self::PlanarizeCurve => "Planarize",
-            Self::ProjectCos => "Project COS",
-            Self::OffsetCurve => "Offset Curve",
-            Self::LatticeFfd => "Lattice FFD",
-            Self::BendDeform => "Bend",
-            Self::TwistDeform => "Twist",
-            Self::TaperDeform => "Taper",
-            Self::StretchDeform => "Stretch",
-            Self::NurbsToMesh => "NURBS to Mesh",
-            Self::MeshSmooth => "Mesh Smooth",
-            Self::MeshReduce => "Mesh Reduce",
-            Self::MeshHoleFill => "Hole Fill",
-            Self::MeshOffset => "Mesh Offset",
-            Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
-        }
-    }
-
-    /// Floating option-window title exposed by the surfacing tool dialog.
-    pub fn option_window_title(self) -> &'static str {
-        tool_dialog::window_title(self)
-    }
-
-    /// Interactive command prompt exposed by the surfacing tool dialog and status bar.
-    pub fn command_prompt(self) -> &'static str {
-        tool_dialog::command_prompt(self)
-    }
-}
-
 #[path = "surfacing_control_panel.rs"]
 pub(crate) mod control_panel;
 pub use crate::ribbon_advanced_surfacing::advanced_surfacing_ribbon_panels;
@@ -322,6 +189,10 @@ pub struct GuiAdvancedSurfacingState {
     pub active_surfacing_tool: Option<GuiSurfacingToolKind>,
     /// Editable scalar parameters of the active surfacing tool session.
     pub active_tool_params: std::collections::BTreeMap<String, f64>,
+    /// Parametric scalar expressions attached to parameters on the active tool session.
+    pub active_tool_param_expressions: std::collections::BTreeMap<String, String>,
+    /// Existing feature ID being edited in place when opened from Model Browser `Edit Feature`.
+    pub active_tool_editing_feature: Option<oblikovati_model::feature::FeatureId>,
     /// Whether the active surfacing tool session requires picked document inputs before Accept.
     pub active_tool_pick_mode: bool,
     /// Display labels of currently picked document geometry inputs on the active tool session.
@@ -363,6 +234,8 @@ impl Default for GuiAdvancedSurfacingState {
             active_pivot_origin: [0.0; 3],
             active_surfacing_tool: None,
             active_tool_params: std::collections::BTreeMap::new(),
+            active_tool_param_expressions: std::collections::BTreeMap::new(),
+            active_tool_editing_feature: None,
             active_tool_pick_mode: false,
             active_tool_picked_labels: Vec::new(),
             active_tool_required_picks: 0,
@@ -421,12 +294,23 @@ pub enum GuiAdvancedSurfacingAction {
     MeshHoleFill,
     MeshOffset,
     FitNurbsFromMesh,
+    StartEditCvs,
+    CommitCvSculpt {
+        u_index: usize,
+        v_index: usize,
+        delta_uvn: [f64; 3],
+    },
+    EditSurfacingFeature(oblikovati_model::feature::FeatureId),
     SetSurfacingToolParam { key: String, value: f64 },
+    SetSurfacingParamExpression { key: String, expression: String },
     SetSurfacingPickMode(bool),
     AddSurfacingPickCandidate(String),
     ClearSurfacingPicks,
     AcceptSurfacingTool,
+    ApplyAndNewSurfacingTool,
     CancelSurfacingTool,
+    ToggleBrowserLayerVisibility(u32),
+    CycleBrowserLayerLock(u32),
     CenterPivot,
     SetPivot([f64; 3]),
     ToggleLocalAxes,
@@ -468,3 +352,6 @@ impl GuiAdvancedSurfacingAction {
 #[cfg(test)]
 #[path = "surfacing_pick_filter_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "surfacing_unified_ux_tests.rs"]
+mod unified_ux_tests;

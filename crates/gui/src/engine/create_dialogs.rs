@@ -28,6 +28,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) stitch: crate::stitch_dialog::StitchDialog,
     pub(super) sculpt: crate::sculpt_dialog::SculptDialog,
     pub(super) surface_trim: crate::surface_trim_dialog::SurfaceTrimDialog,
+    pub(super) surfacing_properties: crate::surfacing_pick_filter::tool_dialog::SurfacingPropertiesPanel,
     pub(super) grounded_point: crate::work_point::overlay::GroundedPointHud,
     pub(super) work_plane: crate::work_plane_dialog::WorkPlaneDialog,
     pub(super) extend_surface: crate::extend_surface_dialog::ExtendSurfaceDialog,
@@ -112,6 +113,7 @@ impl CreateFeatureDialogs {
         self.stitch.register_dockable(registry)?;
         self.sculpt.register_dockable(registry)?;
         self.surface_trim.register_dockable(registry)?;
+        self.surfacing_properties.register_dockable(registry)?;
         self.grounded_point.register_dockable(registry)?;
         self.extend_surface.register_dockable(registry)?;
         self.boundary_patch.register_dockable(registry)?;
@@ -191,6 +193,7 @@ impl CreateFeatureDialogs {
         self.stitch.synchronize(state, actions);
         self.sculpt.synchronize(state, actions);
         self.surface_trim.synchronize(state, actions);
+        self.surfacing_properties.synchronize(state);
         self.mirror.synchronize(state, actions);
         self.fit_mesh_face.synchronize(state, actions);
         self.simplify.synchronize(state, actions);
@@ -287,6 +290,7 @@ impl CreateFeatureDialogs {
         self.stitch.close(actions);
         self.sculpt.close(actions);
         self.surface_trim.close(actions);
+        self.surfacing_properties.close(actions);
         self.mirror.close(actions);
         self.assembly_mirror.close(actions);
         self.assembly_pattern.close(actions);

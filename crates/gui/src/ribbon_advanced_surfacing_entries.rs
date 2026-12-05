@@ -1,383 +1,184 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Panel command tables for the `Advanced Surfaces` Part ribbon tab (#4248, #4250, #4258, #4259).
+//! Panel command tables for the unified 7-panel `Surface` Part ribbon tab
+//! (#4248, #4250, #4258, #4259).
 
 use crate::{
     GuiAdvancedSurfacingAction, GuiConstructionPlaneMode, GuiShellAction, GuiSurfacePrimitiveKind,
     GuiSurfacingToolKind, GuiSymmetryPlanePreset,
 };
 
-pub(super) fn curve_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 5] {
-    [
-        (
-            "CV Curve",
-            GuiSurfacingToolKind::CvCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateCvCurve),
-        ),
-        (
-            "Edit-Point Curve",
-            GuiSurfacingToolKind::EditPointCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateEditPointCurve),
-        ),
-        (
-            "Blend Curve",
-            GuiSurfacingToolKind::BlendCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateBlendCurve),
-        ),
-        (
+pub(super) type SurfacingRibbonEntry = (&'static str, Option<GuiSurfacingToolKind>, GuiShellAction);
+
+fn tool_entry(
+    label: &'static str,
+    kind: GuiSurfacingToolKind,
+    action: GuiAdvancedSurfacingAction,
+) -> SurfacingRibbonEntry {
+    (label, Some(kind), GuiShellAction::AdvancedSurfacing(action))
+}
+
+fn action_entry(label: &'static str, action: GuiShellAction) -> SurfacingRibbonEntry {
+    (label, None, action)
+}
+
+pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    use GuiAdvancedSurfacingAction as A;
+    use GuiSurfacingToolKind as K;
+    vec![
+        tool_entry("CV Curve", K::CvCurve, A::CreateCvCurve),
+        tool_entry("Edit-Point Curve", K::EditPointCurve, A::CreateEditPointCurve),
+        tool_entry("Blend Curve", K::BlendCurve, A::CreateBlendCurve),
+        tool_entry(
             "Keypoint Line/Arc/Circle",
-            GuiSurfacingToolKind::KeypointCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateKeypointCurve),
+            K::KeypointCurve,
+            A::CreateKeypointCurve,
         ),
-        (
-            "Curve Fillet",
-            GuiSurfacingToolKind::CurveFillet,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateCurveFillet),
-        ),
+        tool_entry("Curve Fillet", K::CurveFillet, A::CreateCurveFillet),
+        tool_entry("Reverse", K::ReverseCurve, A::ReverseCurve),
+        tool_entry("Rebuild Curve", K::RebuildCurve, A::RebuildCurve),
+        tool_entry("Fair Curve", K::FairCurve, A::FairCurve),
+        tool_entry("Planarize", K::PlanarizeCurve, A::PlanarizeCurve),
+        tool_entry("Project COS", K::ProjectCos, A::ProjectCos),
+        tool_entry("Offset Curve", K::OffsetCurve, A::OffsetCurve),
     ]
 }
 
-pub(super) fn curve_edit_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 6]
-{
-    [
-        (
-            "Reverse",
-            GuiSurfacingToolKind::ReverseCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ReverseCurve),
-        ),
-        (
-            "Rebuild",
-            GuiSurfacingToolKind::RebuildCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::RebuildCurve),
-        ),
-        (
-            "Fair",
-            GuiSurfacingToolKind::FairCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::FairCurve),
-        ),
-        (
-            "Planarize",
-            GuiSurfacingToolKind::PlanarizeCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::PlanarizeCurve),
-        ),
-        (
-            "Project COS",
-            GuiSurfacingToolKind::ProjectCos,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ProjectCos),
-        ),
-        (
-            "Offset Curve",
-            GuiSurfacingToolKind::OffsetCurve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::OffsetCurve),
-        ),
-    ]
-}
-
-pub(super) fn deform_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 5] {
-    [
-        (
-            "Lattice FFD",
-            GuiSurfacingToolKind::LatticeFfd,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::DeformLatticeFfd),
-        ),
-        (
-            "Bend",
-            GuiSurfacingToolKind::BendDeform,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::DeformBend),
-        ),
-        (
-            "Twist",
-            GuiSurfacingToolKind::TwistDeform,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::DeformTwist),
-        ),
-        (
-            "Taper",
-            GuiSurfacingToolKind::TaperDeform,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::DeformTaper),
-        ),
-        (
-            "Stretch",
-            GuiSurfacingToolKind::StretchDeform,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::DeformStretch),
-        ),
-    ]
-}
-
-pub(super) fn mesh_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 6] {
-    [
-        (
-            "NURBS to Mesh",
-            GuiSurfacingToolKind::NurbsToMesh,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::NurbsToMesh),
-        ),
-        (
-            "Mesh Smooth",
-            GuiSurfacingToolKind::MeshSmooth,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::MeshSmooth),
-        ),
-        (
-            "Mesh Reduce",
-            GuiSurfacingToolKind::MeshReduce,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::MeshReduce),
-        ),
-        (
-            "Hole Fill",
-            GuiSurfacingToolKind::MeshHoleFill,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::MeshHoleFill),
-        ),
-        (
-            "Mesh Offset",
-            GuiSurfacingToolKind::MeshOffset,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::MeshOffset),
-        ),
-        (
-            "Fit NURBS from Mesh",
-            GuiSurfacingToolKind::FitNurbsFromMesh,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::FitNurbsFromMesh),
-        ),
-    ]
-}
-
-pub(super) fn surface_panel_entries() -> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 10]
-{
-    [
-        (
-            "Skin",
-            GuiSurfacingToolKind::Skin,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSkin),
-        ),
-        (
-            "Rail",
-            GuiSurfacingToolKind::Rail,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateRail),
-        ),
-        (
-            "Square",
-            GuiSurfacingToolKind::Square,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSquare),
-        ),
-        (
-            "Revolve",
-            GuiSurfacingToolKind::SurfaceRevolve,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfaceRevolve),
-        ),
-        (
-            "Plane",
-            GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
-                    GuiSurfacePrimitiveKind::Plane,
-                ),
-            ),
-        ),
-        (
+pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    use GuiAdvancedSurfacingAction as A;
+    use GuiSurfacePrimitiveKind as P;
+    use GuiSurfacingToolKind as K;
+    vec![
+        tool_entry("Skin", K::Skin, A::CreateSkin),
+        tool_entry("Rail", K::Rail, A::CreateRail),
+        tool_entry("Square", K::Square, A::CreateSquare),
+        tool_entry("Revolve", K::SurfaceRevolve, A::CreateSurfaceRevolve),
+        tool_entry("Plane", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Plane)),
+        tool_entry(
             "Cylinder",
-            GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
-                    GuiSurfacePrimitiveKind::Cylinder,
-                ),
-            ),
+            K::SurfacePrimitive,
+            A::CreateSurfacePrimitiveKind(P::Cylinder),
         ),
-        (
-            "Sphere",
-            GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
-                    GuiSurfacePrimitiveKind::Sphere,
-                ),
-            ),
-        ),
-        (
-            "Cone",
-            GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
-                    GuiSurfacePrimitiveKind::Cone,
-                ),
-            ),
-        ),
-        (
-            "Torus",
-            GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
-                    GuiSurfacePrimitiveKind::Torus,
-                ),
-            ),
-        ),
-        (
-            "Cube",
-            GuiSurfacingToolKind::SurfacePrimitive,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
-                    GuiSurfacePrimitiveKind::Cube,
-                ),
-            ),
-        ),
+        tool_entry("Sphere", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Sphere)),
+        tool_entry("Cone", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Cone)),
+        tool_entry("Torus", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Torus)),
+        tool_entry("Cube", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Cube)),
+        tool_entry("SubD", K::SubdSurface, A::CreateSubdSurface),
     ]
 }
 
-pub(super) fn blend_fillet_panel_entries()
--> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 1] {
-    [(
+pub(super) fn blend_fillet_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![tool_entry(
         "Round / Fillet",
         GuiSurfacingToolKind::SurfaceFillet,
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSurfaceFillet),
+        GuiAdvancedSurfacingAction::CreateSurfaceFillet,
     )]
 }
 
-pub(super) fn surface_edit_panel_entries()
--> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 6] {
-    [
-        (
-            "Trim",
-            GuiSurfacingToolKind::TrimSurface,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateTrimSurface),
+pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    use GuiAdvancedSurfacingAction as A;
+    use GuiSurfacingToolKind as K;
+    vec![
+        tool_entry("Trim", K::TrimSurface, A::CreateTrimSurface),
+        tool_entry("Untrim", K::UntrimSurface, A::CreateUntrimSurface),
+        tool_entry("Extend", K::ExtendSurface, A::CreateExtendSurface),
+        tool_entry("Align", K::AlignSurface, A::CreateAlignSurface),
+        tool_entry("Rebuild", K::RebuildSurface, A::CreateRebuildSurface),
+        tool_entry("Fair", K::FairSurface, A::CreateFairSurface),
+    ]
+}
+
+pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    use GuiAdvancedSurfacingAction as A;
+    use GuiSurfacingToolKind as K;
+    vec![
+        tool_entry("Edit CVs", K::EditCvs, A::StartEditCvs),
+        tool_entry("Lattice FFD", K::LatticeFfd, A::DeformLatticeFfd),
+        tool_entry("Bend", K::BendDeform, A::DeformBend),
+        tool_entry("Twist", K::TwistDeform, A::DeformTwist),
+        tool_entry("Taper", K::TaperDeform, A::DeformTaper),
+        tool_entry("Stretch", K::StretchDeform, A::DeformStretch),
+        tool_entry("NURBS to Mesh", K::NurbsToMesh, A::NurbsToMesh),
+        tool_entry("Mesh Smooth", K::MeshSmooth, A::MeshSmooth),
+        tool_entry("Mesh Reduce", K::MeshReduce, A::MeshReduce),
+        tool_entry("Hole Fill", K::MeshHoleFill, A::MeshHoleFill),
+        tool_entry("Mesh Offset", K::MeshOffset, A::MeshOffset),
+        tool_entry("Fit NURBS from Mesh", K::FitNurbsFromMesh, A::FitNurbsFromMesh),
+        action_entry("Center Pivot", GuiShellAction::AdvancedSurfacing(A::CenterPivot)),
+        action_entry(
+            "Set Pivot",
+            GuiShellAction::AdvancedSurfacing(A::SetPivot([0.0; 3])),
         ),
-        (
-            "Untrim",
-            GuiSurfacingToolKind::UntrimSurface,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateUntrimSurface),
-        ),
-        (
-            "Extend",
-            GuiSurfacingToolKind::ExtendSurface,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateExtendSurface),
-        ),
-        (
-            "Align",
-            GuiSurfacingToolKind::AlignSurface,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateAlignSurface),
-        ),
-        (
-            "Rebuild",
-            GuiSurfacingToolKind::RebuildSurface,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateRebuildSurface),
-        ),
-        (
-            "Fair",
-            GuiSurfacingToolKind::FairSurface,
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateFairSurface),
+        action_entry(
+            "Local Axes",
+            GuiShellAction::AdvancedSurfacing(A::ToggleLocalAxes),
         ),
     ]
 }
 
-pub(super) fn subdivision_panel_entries()
--> [(&'static str, GuiSurfacingToolKind, GuiShellAction); 1] {
-    [(
-        "SubD",
-        GuiSurfacingToolKind::SubdSurface,
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSubdSurface),
-    )]
-}
-
-pub(super) fn shell_panel_entries() -> [(&'static str, GuiShellAction); 1] {
-    [(
+pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![action_entry(
         "Stitch",
         GuiShellAction::Stitch(crate::GuiStitchAction::Open),
     )]
 }
 
-pub(super) fn construction_panel_entries() -> Vec<(&'static str, GuiShellAction)> {
-    let mut entries: Vec<(&'static str, GuiShellAction)> = GuiConstructionPlaneMode::ALL
-        .into_iter()
-        .map(|mode| {
-            (
-                mode.label(),
-                GuiShellAction::AdvancedSurfacing(
-                    GuiAdvancedSurfacingAction::CreateConstructionPlane(mode),
-                ),
-            )
-        })
-        .collect();
-    entries.push((
-        "Construction Point",
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateConstructionPoint),
-    ));
-    entries.push((
-        "Construction Vector",
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateConstructionVector),
-    ));
-    entries.push((
-        "Toggle Plane",
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleConstructionPlane),
-    ));
-    entries.push((
-        "Promote Plane",
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::PromoteConstructionPlane),
-    ));
-    entries
-}
-
-pub(super) fn transform_panel_entries() -> [(&'static str, GuiShellAction); 3] {
-    [
-        (
-            "Center Pivot",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CenterPivot),
+pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    use GuiAdvancedSurfacingAction as A;
+    use GuiConstructionPlaneMode as M;
+    vec![
+        action_entry(
+            "Work Plane",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionPlane(M::World)),
         ),
-        (
-            "Set Pivot",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetPivot([0.0; 3])),
+        action_entry(
+            "View Plane",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionPlane(M::View)),
         ),
-        (
-            "Local Axes",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleLocalAxes),
+        action_entry(
+            "Slice Plane",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionPlane(M::Slice)),
         ),
-    ]
-}
-
-pub(super) fn symmetry_panel_entries() -> [(&'static str, GuiShellAction); 5] {
-    [
-        (
+        action_entry(
+            "3-Point Plane",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionPlane(M::ThreePoint)),
+        ),
+        action_entry(
+            "Geom Plane",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionPlane(M::Geom)),
+        ),
+        action_entry(
+            "Work Point",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionPoint),
+        ),
+        action_entry(
+            "Work Axis",
+            GuiShellAction::AdvancedSurfacing(A::CreateConstructionVector),
+        ),
+        action_entry(
+            "Toggle Plane",
+            GuiShellAction::AdvancedSurfacing(A::ToggleConstructionPlane),
+        ),
+        action_entry(
             "Symmetric Modeling",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleSymmetry),
+            GuiShellAction::AdvancedSurfacing(A::ToggleSymmetry),
         ),
-        (
+        action_entry(
             "Symmetry Plane",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetSymmetryPlane(
-                GuiSymmetryPlanePreset::Xz,
-            )),
+            GuiShellAction::AdvancedSurfacing(A::SetSymmetryPlane(GuiSymmetryPlanePreset::Xz)),
         ),
-        (
+        action_entry(
             "Align to C-Plane",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+            GuiShellAction::AdvancedSurfacing(A::SetSymmetryPlane(
                 GuiSymmetryPlanePreset::ActiveConstructionPlane,
             )),
         ),
-        (
+        action_entry(
             "Suspend",
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::ToggleSuspendSymmetryDisplay,
-            ),
+            GuiShellAction::AdvancedSurfacing(A::ToggleSuspendSymmetryDisplay),
         ),
-        (
-            "Create Symmetric",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CreateSymmetricGeometry),
-        ),
-    ]
-}
-
-pub(super) fn evaluate_panel_entries() -> [(&'static str, GuiShellAction); 4] {
-    // Diagnostic shading (Zebra, Curvature, Draft, Isophotes, Clay AO) lives on Inspect > Analysis
-    // per RIBBON-DESIGN.md; Advanced Surfaces > Evaluate keeps Isoparm, CV/Hull & Control Panel toggles.
-    [
-        (
-            "Isoparms",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleIsoparmDisplay),
-        ),
-        (
-            "CVs",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleCvDisplay),
-        ),
-        (
-            "Hulls",
-            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::ToggleHullDisplay),
-        ),
-        (
-            "Control Panel",
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::ToggleSurfacingControlPanel,
-            ),
+        action_entry(
+            "Realize Mirror",
+            GuiShellAction::AdvancedSurfacing(A::CreateSymmetricGeometry),
         ),
     ]
 }

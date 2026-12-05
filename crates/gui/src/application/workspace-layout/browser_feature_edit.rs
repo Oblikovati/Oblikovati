@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
-pub(super) fn feature_edit_action(
+pub(crate) fn feature_edit_action(
     browser: &GuiModelBrowser,
     feature: &GuiBrowserFeature,
 ) -> GuiShellAction {
@@ -96,6 +96,11 @@ pub(super) fn feature_edit_action(
     }
     if browser.freeform_features.contains(&feature.id) {
         return GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEdit(feature.id));
+    }
+    if browser.surfacing_edits.contains(&feature.id) {
+        return GuiShellAction::AdvancedSurfacing(
+            crate::GuiAdvancedSurfacingAction::EditSurfacingFeature(feature.id),
+        );
     }
     if browser.simplify_edits.contains_key(&feature.id) {
         return GuiShellAction::Simplify(crate::GuiSimplifyAction::OpenEdit(feature.id));

@@ -17,8 +17,8 @@ pub use option_catalog::{
 mod studio_options;
 pub use studio_options::*;
 
-/// Shared footer buttons for Class-A surfacing option windows.
-pub const SURFACING_OPTION_BUTTONS: [&str; 3] = ["Reset", "Cancel", "Go"];
+/// Shared footer buttons for unified Class-A surfacing Properties panels.
+pub const SURFACING_OPTION_BUTTONS: [&str; 4] = ["OK", "Apply and create new", "Cancel", "Reset"];
 
 /// Observed picking prompt for Pick CV (`pick-cv-02`).
 pub const PICK_CV_PROMPT: &str =
@@ -144,12 +144,11 @@ impl Default for TrimSurfaceOptionsWindow {
 
 impl TrimSurfaceOptionsWindow {
     pub const TITLE: &'static str = "Trim Surface Options";
-    pub const SETTINGS: [&'static str; 8] = [
+    pub const SETTINGS: [&'static str; 7] = [
         "3D Trimming",
         "Method",
         "Project",
         "Intersect",
-        "Create History",
         "Extend",
         "Auto",
         "Selected",
