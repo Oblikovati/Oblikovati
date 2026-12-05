@@ -47,11 +47,12 @@ pub(super) fn append_active_tool_preview(
         return;
     };
     let op = def.operation();
+    let edit_cvs = session.tool == oblikovati_gui::GuiSurfacingToolKind::EditCvs;
     let preview_cfg = SurfacingViewportDisplayConfig {
         show_isoparms: true,
         isoparm_display_spans: cfg.isoparm_display_spans.max(2),
-        show_cvs: cfg.show_cvs,
-        show_hulls: cfg.show_hulls,
+        show_cvs: cfg.show_cvs || edit_cvs,
+        show_hulls: cfg.show_hulls || edit_cvs,
     };
 
     if let SurfacingOperation::Curve3D { curve, .. } = op {

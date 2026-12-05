@@ -357,11 +357,16 @@ impl_desktop_owner! {
     /// interactive curve previews for surfacing features.
     pub(super) fn append_surfacing_viewport_overlays(&self, scene: &mut ViewportScene) {
         let (show_cvs, show_hulls) = self.surfacing_overlay_flags();
+        let edit_cvs_active = self
+            .surfacing_studio
+            .active_session
+            .as_ref()
+            .is_some_and(|s| s.tool == oblikovati_gui::GuiSurfacingToolKind::EditCvs);
         let cfg = SurfacingViewportDisplayConfig {
             show_isoparms: self.surfacing_studio.show_isoparms,
             isoparm_display_spans: self.surfacing_studio.isoparm_display_spans,
-            show_cvs,
-            show_hulls,
+            show_cvs: show_cvs || edit_cvs_active,
+            show_hulls: show_hulls || edit_cvs_active,
         };
         if let Some(document) = self.files.workspace().active_document()
             && let Ok(session) = self.files.workspace().session(document)

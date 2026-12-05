@@ -3,6 +3,9 @@
 //! `+ Apply and create new`, interactive `Edit CVs` (`CvSculpt`), and browser layer toggles
 //! (#4248, #4249, #4251, #4253, #4260, #4261).
 
+use super::curve_cv_edit::{
+    build_edited_curve_definition, find_curve3d_edit_target, resolve_picked_curve3d_target,
+};
 use super::tools::{SurfacingToolSession, next_surfacing_feature_name};
 use oblikovati_model::feature::FeatureId;
 use oblikovati_model::feature::part::PartFeatureDefinition;
@@ -97,6 +100,40 @@ impl_desktop_owner! {
         Ok(true)
     }
 
+    /// Append a typed `X, Y, Z` (`ABS`/`REL`) point to an active curve tool and refresh live preview.
+    pub(super) fn add_curve_point_coordinate(
+        &mut self,
+        x: f64,
+        y: f64,
+        z: f64,
+        relative: bool,
+    ) -> Result<bool, String> {
+        let session = self
+            .surfacing_studio
+            .active_session
+            .as_mut()
+            .ok_or_else(|| {
+                "add curve point coordinate: no active surfacing tool session".to_string()
+            })?;
+        session.add_curve_point_coordinate(x, y, z, relative)?;
+        self.part_scenes.invalidate_presentation();
+        Ok(true)
+    }
+
+    /// Undo the last placed point on an active curve tool and refresh live preview.
+    pub(super) fn undo_last_curve_point(&mut self) -> Result<bool, String> {
+        let session = self
+            .surfacing_studio
+            .active_session
+            .as_mut()
+            .ok_or_else(|| "undo last curve point: no active surfacing tool session".to_string())?;
+        let changed = session.undo_last_curve_point()?;
+        if changed {
+            self.part_scenes.invalidate_presentation();
+        }
+        Ok(changed)
+    }
+
     /// Commit the active surfacing tool session (`OK` when `keep_open == false`,
     /// `+ Apply and create new` when `keep_open == true`).
     pub(super) fn commit_active_surfacing_tool(&mut self, keep_open: bool) -> Result<bool, String> {
@@ -119,24 +156,49 @@ impl_desktop_owner! {
             .workspace()
             .active_document()
             .ok_or_else(|| "accept surfacing tool: no active document".to_string())?;
-        let (definition, name, label) = {
+        let (definition, name, label, in_place_edit_id) = {
             let snapshot = self
                 .files
                 .workspace()
                 .session(document)
                 .map_err(|cause| cause.to_string())?
                 .snapshot();
-            let definition = session.build_definition_from_snapshot(snapshot, origin)?;
-            let kind_name = definition.operation().browser_kind_name();
-            if editing_feature.is_some() {
-                (definition, String::new(), format!("Edit {kind_name}"))
+            // Direct single-CV move for authored Curve3D features via Edit CVs (UI-COMPARE §2).
+            if editing_feature.is_none()
+                && session.tool == oblikovati_gui::GuiSurfacingToolKind::EditCvs
+                && let Some(curve_target) =
+                    resolve_picked_curve3d_target(snapshot, &session.picked_inputs)
+            {
+                let offset = session.edit_cvs_offset()?;
+                let definition = build_edited_curve_definition(
+                    &curve_target,
+                    offset.u_index,
+                    offset.delta_uvn,
+                )?;
+                (
+                    definition,
+                    String::new(),
+                    "Edit Curve CV".to_string(),
+                    Some(curve_target.feature_id),
+                )
             } else {
-                let prefix = definition.operation().default_feature_prefix();
-                let name = next_surfacing_feature_name(snapshot, prefix);
-                (definition, name, format!("Create {kind_name}"))
+                let definition = session.build_definition_from_snapshot(snapshot, origin)?;
+                let kind_name = definition.operation().browser_kind_name();
+                if editing_feature.is_some() {
+                    (
+                        definition,
+                        String::new(),
+                        format!("Edit {kind_name}"),
+                        editing_feature,
+                    )
+                } else {
+                    let prefix = definition.operation().default_feature_prefix();
+                    let name = next_surfacing_feature_name(snapshot, prefix);
+                    (definition, name, format!("Create {kind_name}"), None)
+                }
             }
         };
-        if let Some(edit_id) = editing_feature {
+        if let Some(edit_id) = in_place_edit_id {
             self.files
                 .commands(document)
                 .map_err(|cause| cause.to_string())?
@@ -182,16 +244,62 @@ impl_desktop_owner! {
             .workspace()
             .active_document()
             .ok_or_else(|| "commit cv sculpt: no active document".to_string())?;
-        let picked_target = self
+        let picked_inputs = self
             .surfacing_studio
             .active_session
             .as_ref()
-            .and_then(|s| {
-                s.picked_inputs
-                    .iter()
-                    .find(|p| matches!(p, SurfacingGeometryRef::SurfaceBody { .. }))
-                    .cloned()
-            });
+            .map(|s| s.picked_inputs.clone())
+            .unwrap_or_default();
+        let picked_surface = picked_inputs
+            .iter()
+            .find(|p| matches!(p, SurfacingGeometryRef::SurfaceBody { .. }))
+            .cloned();
+        let curve_edit = if picked_surface.is_none() {
+            let doc_session = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|cause| cause.to_string())?;
+            let snapshot = doc_session.snapshot();
+            let has_surface =
+                find_cv_sculpt_target_ref(snapshot, doc_session.selected_browser_feature())
+                    .is_some();
+            if let Some(target) = find_curve3d_edit_target(
+                snapshot,
+                &picked_inputs,
+                doc_session.selected_browser_feature(),
+                !has_surface,
+            ) {
+                let def = build_edited_curve_definition(&target, u_index, delta_uvn)?;
+                Some((target.feature_id, target.feature_name, def))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some((target_id, feat_name, definition)) = curve_edit {
+            self.files
+                .commands(document)
+                .map_err(|cause| cause.to_string())?
+                .run("Edit Curve CV", |snapshot, _| {
+                    snapshot
+                        .edit_surfacing_feature(target_id, definition)
+                        .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+                })
+                .map_err(|cause| cause.to_string())?;
+            if self
+                .surfacing_studio
+                .active_session
+                .as_ref()
+                .is_some_and(|s| s.tool == oblikovati_gui::GuiSurfacingToolKind::EditCvs)
+            {
+                self.surfacing_studio.active_session = None;
+            }
+            self.part_scenes.invalidate_presentation();
+            self.set_studio_status(format!("Moved CV {u_index} on curve '{feat_name}'."));
+            return Ok(true);
+        }
         let (definition, feat_name) = {
             let doc_session = self
                 .files
@@ -199,11 +307,12 @@ impl_desktop_owner! {
                 .session(document)
                 .map_err(|cause| cause.to_string())?;
             let snapshot = doc_session.snapshot();
-            let target_ref = match picked_target {
+            let target_ref = match picked_surface {
                 Some(r) => r,
                 None => find_cv_sculpt_target_ref(snapshot, doc_session.selected_browser_feature())
                     .ok_or_else(|| {
-                        "commit cv sculpt: expected a picked or existing surface feature".to_string()
+                        "commit cv sculpt: expected a picked or existing surface or curve feature"
+                            .to_string()
                     })?,
             };
             let base_surface = resolve_surface_ref(snapshot, &target_ref)?;
