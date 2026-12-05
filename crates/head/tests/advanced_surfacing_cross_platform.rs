@@ -13,7 +13,7 @@ use oblikovati_gui::{
 #[test]
 fn automation_advanced_surfaces_ribbon_matches_gui_ribbon_panels_and_items() {
     let auto_tab = oblikovati_automation::ribbon::advanced_surfaces_tab();
-    assert_eq!(auto_tab.name, "Advanced Surfaces");
+    assert_eq!(auto_tab.name, "Surface");
     let auto_panels = auto_tab.panels.expect("automation ribbon panels");
     let gui_panels = advanced_surfacing_ribbon_panels();
 
@@ -57,8 +57,8 @@ fn automation_advanced_surfaces_ribbon_matches_gui_ribbon_panels_and_items() {
 fn pick_mode_option_windows_never_leak_demo_geometry_fields() {
     assert_eq!(
         GuiSurfacingToolKind::ALL.len(),
-        35,
-        "expected all 35 GuiSurfacingToolKind variants"
+        36,
+        "expected all 36 GuiSurfacingToolKind variants"
     );
     for kind in GuiSurfacingToolKind::ALL {
         if !tool_requires_picks(kind) {

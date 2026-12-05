@@ -57,6 +57,7 @@ pub(super) fn assert_expected_operation(kind: GuiSurfacingToolKind, op: &Surfaci
         K::MeshHoleFill => matches!(op, Op::MeshSurface { kind: Mk::MeshHoleFill, .. }),
         K::MeshOffset => matches!(op, Op::MeshSurface { kind: Mk::MeshOffset, .. }),
         K::FitNurbsFromMesh => matches!(op, Op::MeshSurface { kind: Mk::FitNurbsFromMesh, .. }),
+        K::EditCvs => matches!(op, Op::CvSculpt { .. }),
     };
     assert!(
         matched,
@@ -71,10 +72,10 @@ type ToolParitySpec = (
     &'static [(&'static str, &'static str)],
 );
 
-/// Complete 35-tool mapping from spec short ID, `FUNCTIONAL.md` folder, `GuiSurfacingToolKind`,
+/// Complete 36-tool mapping from spec short ID, `FUNCTIONAL.md` folder, `GuiSurfacingToolKind`,
 /// and key `(functional_md_needle, gui_label_needle)` pairs verified against
 /// `tool_option_field_labels(kind, true)`.
-const CORE_TOOL_SPECS: [ToolParitySpec; 35] = [
+const CORE_TOOL_SPECS: [ToolParitySpec; 36] = [
     ("srf-skin", "skin-surface", GuiSurfacingToolKind::Skin, &[("crown", "Crown"), ("rebuild", "Rebuild"), ("topology", "Topology")]),
     ("srf-rail", "rail-surface", GuiSurfacingToolKind::Rail, &[("rail", "Crown")]),
     ("srf-square", "square-surface", GuiSurfacingToolKind::Square, &[("boundary", "Crown")]),
@@ -110,6 +111,7 @@ const CORE_TOOL_SPECS: [ToolParitySpec; 35] = [
     ("msh-hole-fill", "mesh-hole-fill", GuiSurfacingToolKind::MeshHoleFill, &[("fill", "Fill Mode"), ("boundary", "Max Boundary Edges")]),
     ("msh-offset", "mesh-offset", GuiSurfacingToolKind::MeshOffset, &[("distance", "Distance")]),
     ("msh-fit-nurbs", "surface-from-mesh", GuiSurfacingToolKind::FitNurbsFromMesh, &[("degree", "U Degree")]),
+    ("srf-edit-cvs", "transform-cv", GuiSurfacingToolKind::EditCvs, &[("normal", "Delta Normal")]),
 ];
 
 const FORBIDDEN_PICK_DEMO_LABELS: [&str; 3] = ["Width", "Height", "Length"];
@@ -274,8 +276,8 @@ fn control_panel_dismissal_and_studio_symmetry_construction_transform_work_visib
         "enabling Symmetry must add visible symmetry plane overlay triangles ({sym_tris} vs {base_tris})"
     );
 
-    // Symmetry > Create Symmetric commits a real mirrored surfacing feature into PartDocument.
-    let before_surfacing = owner
+    // Symmetry > Realize Mirror commits a real undoable associative Mirror feature into PartDocument.
+    let before_mirrors = owner
         .documents()
         .workspace()
         .session(doc)
@@ -284,7 +286,7 @@ fn control_panel_dismissal_and_studio_symmetry_construction_transform_work_visib
         .work_geometry
         .features()
         .iter()
-        .filter(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))
+        .filter(|f| matches!(f.definition(), PartFeatureDefinition::Mirror(_)))
         .count();
     owner
         .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSymmetryPlane(
@@ -294,7 +296,7 @@ fn control_panel_dismissal_and_studio_symmetry_construction_transform_work_visib
     owner
         .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateSymmetricGeometry)
         .unwrap();
-    let after_surfacing = owner
+    let after_mirrors = owner
         .documents()
         .workspace()
         .session(doc)
@@ -303,12 +305,12 @@ fn control_panel_dismissal_and_studio_symmetry_construction_transform_work_visib
         .work_geometry
         .features()
         .iter()
-        .filter(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))
+        .filter(|f| matches!(f.definition(), PartFeatureDefinition::Mirror(_)))
         .count();
     assert_eq!(
-        after_surfacing,
-        before_surfacing + 1,
-        "Create Symmetric must commit a mirrored surfacing feature"
+        after_mirrors,
+        before_mirrors + 1,
+        "Realize Mirror (Create Symmetric) must commit an associative Mirror feature"
     );
 
     // Construction > World Plane, Point, Vector create real visible datums in PartDocument.
