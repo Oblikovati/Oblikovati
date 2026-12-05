@@ -2610,6 +2610,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-command-core"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-foundation",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "oblikovati-drawing"
 version = "0.1.0"
 dependencies = [
