@@ -90,6 +90,7 @@ impl_desktop_owner! {
             template_materials,
             document_loading: self.gui_document_loading(),
             rules: self.rules.snapshot(None),
+            command_bar: self.gui_command_bar_state(),
             ..Default::default()
         }
     }

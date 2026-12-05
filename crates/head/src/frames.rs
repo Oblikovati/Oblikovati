@@ -335,7 +335,7 @@ fn process_frame_inputs(
                 changed |= gui::dispatch_shortcut_action(window, owner, &action)?;
                 motion_only = false;
             } else {
-                let (consumed, action) = owner.accept_sketch_alias(event);
+                let (consumed, action) = owner.funnel_command_typing(event);
                 if let Some(action) = action {
                     changed |= gui::dispatch_gui_action(window, owner, &action)?;
                     motion_only = false;
