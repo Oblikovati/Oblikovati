@@ -34,7 +34,7 @@ mod wasm;
 mod windows;
 
 #[cfg(test)]
-#[path = "../tests/release_fixture.rs"]
+#[path = "unit_tests/release_fixture.rs"]
 mod release_fixture;
 
 use process::{BuildResult, Runner, SystemRunner};
@@ -166,5 +166,5 @@ fn native(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
 }
 
 #[cfg(test)]
-#[path = "../tests/lib.rs"]
+#[path = "unit_tests/lib.rs"]
 mod tests;

@@ -10,7 +10,7 @@ fn command_interface_rejects_ambiguous_input_and_prints_versions() {
     assert!(dispatch(&[], tree.root(), &runner).is_err());
     assert!(dispatch(&["preflight", "skip"], tree.root(), &runner).is_err());
     dispatch(&["matrix"], tree.root(), &runner).unwrap();
-    tree.put("release.toml", include_str!("../../../release.toml"));
+    tree.put("release.toml", include_str!("../../../../release.toml"));
     dispatch(&["version", "stable"], tree.root(), &runner).unwrap();
     assert!(dispatch(&["version", "invalid"], tree.root(), &runner).is_err());
     assert!(dispatch(&["preflight", "publish"], tree.root(), &runner).is_err());

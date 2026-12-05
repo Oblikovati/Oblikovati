@@ -165,5 +165,5 @@ fn unique_catalog_package<'a>(
 }
 
 #[cfg(test)]
-#[path = "../tests/martensite_release.rs"]
+#[path = "unit_tests/martensite_release.rs"]
 mod tests;

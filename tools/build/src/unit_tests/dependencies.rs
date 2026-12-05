@@ -25,7 +25,7 @@ fn renderer_pin_rejects_local_and_changed_sources() {
     package.source = Some("git+https://github.com/Oblikovati/Martensite#changed".into());
     assert!(verify_renderer_package(&package).is_err());
     let tree = FixtureTree::new();
-    tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+    tree.put("Cargo.lock", include_str!("../../../../Cargo.lock"));
     check_renderer_pin(tree.root()).unwrap();
     tree.put("Cargo.lock", "package = []");
     assert!(check_renderer_pin(tree.root()).is_err());
@@ -51,8 +51,8 @@ fn previous_martensite_release_is_refused_for_renderer_and_sketch_packages() {
 #[test]
 fn application_lock_consumes_the_pinned_kernel_modeling_release() {
     let tree = FixtureTree::new();
-    tree.put("release.toml", include_str!("../../../release.toml"));
-    tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+    tree.put("release.toml", include_str!("../../../../release.toml"));
+    tree.put("Cargo.lock", include_str!("../../../../Cargo.lock"));
     let pin = crate::release_config::load(tree.root()).unwrap().kernel;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
     assert_eq!(pin.version, "0.18.2");
@@ -161,8 +161,8 @@ fn lockfile_cannot_substitute_a_local_or_different_dependency() {
 #[test]
 fn application_lock_consumes_the_api_release_named_by_packaging() {
     let tree = FixtureTree::new();
-    tree.put("release.toml", include_str!("../../../release.toml"));
-    tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+    tree.put("release.toml", include_str!("../../../../release.toml"));
+    tree.put("Cargo.lock", include_str!("../../../../Cargo.lock"));
     let pin = crate::release_config::load(tree.root()).unwrap().api;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
     assert_eq!(names, ["oblikovati-api"]);

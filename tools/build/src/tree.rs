@@ -80,5 +80,5 @@ pub(crate) fn relative_name(root: &Path, path: &Path) -> BuildResult<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/tree.rs"]
+#[path = "unit_tests/tree.rs"]
 pub(crate) mod tests;

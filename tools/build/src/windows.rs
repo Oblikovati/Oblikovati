@@ -95,5 +95,5 @@ pub(crate) fn bundle(
 }
 
 #[cfg(test)]
-#[path = "../tests/windows.rs"]
+#[path = "unit_tests/windows.rs"]
 mod tests;

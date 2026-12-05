@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-bdd"
+description = "Dedicated strict black-box Cucumber BDD runner (Tier 3) driving Oblikovati strictly through OS/CLI/public oblikovati-api boundaries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.oblikovati]
+requires-display = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
+futures = "=0.3.32"
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"
+tempfile = "=3.27.0"

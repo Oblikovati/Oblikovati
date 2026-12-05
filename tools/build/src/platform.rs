@@ -137,5 +137,5 @@ pub(crate) fn artifact_names(version: &str) -> BuildResult<Vec<String>> {
 }
 
 #[cfg(test)]
-#[path = "../tests/platform.rs"]
+#[path = "unit_tests/platform.rs"]
 mod tests;

@@ -48,5 +48,5 @@ fn installer_from_manifest(manifest: &Path) -> BuildResult<PathBuf> {
 }
 
 #[cfg(test)]
-#[path = "../tests/native_validation.rs"]
+#[path = "unit_tests/native_validation.rs"]
 mod tests;

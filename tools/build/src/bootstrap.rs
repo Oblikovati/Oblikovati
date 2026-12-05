@@ -91,5 +91,5 @@ pub(crate) fn download(
 }
 
 #[cfg(test)]
-#[path = "../tests/bootstrap.rs"]
+#[path = "unit_tests/bootstrap.rs"]
 mod tests;

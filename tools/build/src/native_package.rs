@@ -193,5 +193,5 @@ fn linuxdeploy_arguments(appdir: &Path, desktop: &Path) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/native_package.rs"]
+#[path = "unit_tests/native_package.rs"]
 mod tests;

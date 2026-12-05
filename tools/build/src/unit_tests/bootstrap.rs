@@ -57,7 +57,8 @@ struct CargoAliases {
 
 #[test]
 fn xtask_output_is_separate_from_the_workspace_it_builds() {
-    let config: CargoAliases = toml::from_str(include_str!("../../../.cargo/config.toml")).unwrap();
+    let config: CargoAliases =
+        toml::from_str(include_str!("../../../../.cargo/config.toml")).unwrap();
     let arguments: Vec<&str> = config.alias["xtask"].split_whitespace().collect();
     let output = arguments
         .windows(2)

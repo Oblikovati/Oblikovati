@@ -252,7 +252,7 @@ fn gate_reports_ledger_and_workspace_failures_and_still_checks_repository() {
 #[test]
 fn local_gate_refuses_stale_api_and_kernel_pins_before_external_checks() {
     let tree = FixtureTree::new();
-    tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+    tree.put("Cargo.lock", include_str!("../../../../Cargo.lock"));
     let runner = FakeRunner::default();
     for owner in ["api", "kernel"] {
         write_stale_pin(&tree, owner);
@@ -284,16 +284,16 @@ fn gate_fixture() -> GateRunner {
     runner.tree.put("Cargo.toml", "[package]\nname = 'fixture'");
     runner
         .tree
-        .put("release.toml", include_str!("../../../release.toml"));
+        .put("release.toml", include_str!("../../../../release.toml"));
     runner
         .tree
-        .put("Cargo.lock", include_str!("../../../Cargo.lock"));
+        .put("Cargo.lock", include_str!("../../../../Cargo.lock"));
     runner
 }
 
 fn write_stale_pin(tree: &FixtureTree, owner: &str) {
     let mut config = toml::from_str::<crate::release_config::ReleaseConfig>(include_str!(
-        "../../../release.toml"
+        "../../../../release.toml"
     ))
     .unwrap();
     let pin = if owner == "api" {

@@ -86,5 +86,5 @@ pub(crate) fn execute(runner: &dyn Runner, root: &Path, command: &[&str]) -> Bui
 }
 
 #[cfg(test)]
-#[path = "../tests/process.rs"]
+#[path = "unit_tests/process.rs"]
 pub(crate) mod tests;

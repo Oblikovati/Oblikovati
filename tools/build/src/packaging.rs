@@ -202,5 +202,5 @@ pub(crate) fn smoke(
 }
 
 #[cfg(test)]
-#[path = "../tests/packaging.rs"]
+#[path = "unit_tests/packaging.rs"]
 pub(crate) mod tests;

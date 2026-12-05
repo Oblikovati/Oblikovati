@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-build"
-autotests = false
 description = "Build, validation, and distribution tools for the Oblikovati Rust port"
 version.workspace = true
 edition.workspace = true
@@ -31,11 +30,3 @@ tempfile = "3"
 
 [lints]
 workspace = true
-
-[[test]]
-name = "cli_contract"
-path = "tests/cli_contract.rs"
-
-[[test]]
-name = "archguard"
-path = "tests/archguard.rs"

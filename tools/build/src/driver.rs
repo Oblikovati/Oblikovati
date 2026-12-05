@@ -149,5 +149,5 @@ pub(crate) fn release_request(root: &Path, runner: &dyn Runner, channel: &str) -
 }
 
 #[cfg(test)]
-#[path = "../tests/driver.rs"]
+#[path = "unit_tests/driver.rs"]
 mod tests;

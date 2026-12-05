@@ -165,5 +165,5 @@ pub(crate) fn sign_app(
 }
 
 #[cfg(test)]
-#[path = "../tests/signing.rs"]
+#[path = "unit_tests/signing.rs"]
 mod tests;

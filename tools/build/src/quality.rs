@@ -436,5 +436,5 @@ fn gate_workspace(
 }
 
 #[cfg(test)]
-#[path = "../tests/quality.rs"]
+#[path = "unit_tests/quality.rs"]
 mod tests;

@@ -141,5 +141,5 @@ pub(crate) fn compute(
 }
 
 #[cfg(test)]
-#[path = "../tests/version.rs"]
+#[path = "unit_tests/version.rs"]
 mod tests;

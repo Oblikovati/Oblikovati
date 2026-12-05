@@ -8,7 +8,7 @@ pub(crate) fn config() -> ReleaseConfig {
 
 #[test]
 fn repository_state_cannot_publish_an_empty_port() {
-    let config: ReleaseConfig = toml::from_str(include_str!("../../../release.toml")).unwrap();
+    let config: ReleaseConfig = toml::from_str(include_str!("../../../../release.toml")).unwrap();
     assert!(publication_ready(&config).unwrap_err().contains("R9"));
 }
 
@@ -63,7 +63,7 @@ fn application_requires_both_named_binary_targets() {
         workspace.packages.push(member);
     }
     assert!(require_application(&[workspace]).is_ok());
-    tree.put("release.toml", include_str!("../../../release.toml"));
+    tree.put("release.toml", include_str!("../../../../release.toml"));
     assert!(load(tree.root()).is_ok());
     tree.put("release.toml", "invalid");
     assert!(load(tree.root()).is_err());

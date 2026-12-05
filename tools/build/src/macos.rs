@@ -268,5 +268,5 @@ fn plist(version: &str, epoch: &str) -> BuildResult<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/macos.rs"]
+#[path = "unit_tests/macos.rs"]
 mod tests;

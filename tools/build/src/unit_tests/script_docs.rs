@@ -24,7 +24,7 @@ impl HelpSourceFixture {
         };
         fixture.api.put("go/wire/args.go", WIRE);
         fixture.api.put("go/client/client.go", CLIENT);
-        root.put("release.toml", include_str!("../../../release.toml"));
+        root.put("release.toml", include_str!("../../../../release.toml"));
         let pin = release_config::load(root.root()).unwrap().api;
         let snapshot = collect(&fixture.api.root().join("go"), &pin).unwrap();
         root.put(CATALOG, &(serde_json::to_string(&snapshot).unwrap() + "\n"));

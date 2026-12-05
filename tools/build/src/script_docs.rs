@@ -139,5 +139,5 @@ fn merge_parameter(previous: &mut MethodHelp, parameter: MethodParameter) -> Bui
     Ok(())
 }
 #[cfg(test)]
-#[path = "../tests/script_docs.rs"]
+#[path = "unit_tests/script_docs.rs"]
 pub(crate) mod tests;

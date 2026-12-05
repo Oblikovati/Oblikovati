@@ -252,5 +252,5 @@ fn verify_locked(package: &LockedPackage, dependency: &ReleasedDependency) -> Bu
 }
 
 #[cfg(test)]
-#[path = "../tests/dependencies.rs"]
+#[path = "unit_tests/dependencies.rs"]
 mod tests;

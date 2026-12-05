@@ -80,5 +80,5 @@ fn zip(stage: &Path, output: &Path, files: &[std::path::PathBuf]) -> Result<(), 
 }
 
 #[cfg(test)]
-#[path = "../tests/archive.rs"]
+#[path = "unit_tests/archive.rs"]
 mod tests;

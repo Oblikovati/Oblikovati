@@ -17,7 +17,7 @@ impl FakeCacheCargo {
         let tree = FixtureTree::new();
         tree.put(
             "source with spaces/Makefile",
-            include_str!("../../../../Makefile"),
+            include_str!("../../../../../Makefile"),
         );
         write_fake_cargo(&tree);
         let root = tree.root().join("source with spaces");

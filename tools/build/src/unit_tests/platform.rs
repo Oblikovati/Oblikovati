@@ -44,7 +44,7 @@ fn macos_platforms_decline_the_retired_sonoma_runner() {
 }
 #[test]
 fn universal_package_declines_the_retired_sonoma_runner() {
-    let workflow = include_str!("../../../.github/workflows/build.yml");
+    let workflow = include_str!("../../../../.github/workflows/build.yml");
     assert!(
         !workflow.contains("runs-on: macos-14"),
         "universal package workflow: expected a supported GitHub runner after 2026-11-02"
@@ -53,7 +53,7 @@ fn universal_package_declines_the_retired_sonoma_runner() {
 
 #[test]
 fn rust_ci_runs_for_the_working_branch() {
-    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    let workflow = include_str!("../../../../.github/workflows/ci.yml");
     assert!(workflow.contains("branches: [rust, rust-work]"));
     assert!(workflow.contains("cargo xtask native"));
     assert!(workflow.contains("cargo xtask gate-shard"));
@@ -72,13 +72,13 @@ fn rust_ci_runs_for_the_working_branch() {
 
 #[test]
 fn rust_ci_only_supersedes_runs_for_the_same_branch_or_pull_request() {
-    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    let workflow = include_str!("../../../../.github/workflows/ci.yml");
     assert!(
         workflow
             .contains("group: rust-ci-${{ inputs.revision != '' && github.run_id || github.ref }}")
     );
     assert!(workflow.contains("cancel-in-progress: ${{ inputs.revision == '' }}"));
-    let package = include_str!("../../../.github/workflows/build.yml");
+    let package = include_str!("../../../../.github/workflows/build.yml");
     assert!(package.contains("revision: ${{ inputs.revision }}"));
 }
 
@@ -90,13 +90,13 @@ fn linux_validation_uses_the_compatible_ubuntu_release() {
     {
         assert!(entry.runner.starts_with("ubuntu-24.04"));
     }
-    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    let workflow = include_str!("../../../../.github/workflows/ci.yml");
     assert!(workflow.contains("runs-on: ubuntu-24.04"));
 }
 
 #[test]
 fn development_package_accepts_the_working_branch() {
-    let workflow = include_str!("../../../.github/workflows/build.yml");
+    let workflow = include_str!("../../../../.github/workflows/build.yml");
     assert!(workflow.contains("git merge-base --is-ancestor HEAD origin/rust-work"));
     assert!(workflow.contains("cargo xtask preflight \"$mode\""));
     assert!(workflow.contains("cargo xtask \"${args[@]}\""));

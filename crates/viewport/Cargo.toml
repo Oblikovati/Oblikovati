@@ -22,3 +22,10 @@ oblikovati-foundation = { path = "../foundation" }
 oblikovati-part = { path = "../part" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
+
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.1" }
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))'.dependencies]
+martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.8.2" }
+martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.2.1" }

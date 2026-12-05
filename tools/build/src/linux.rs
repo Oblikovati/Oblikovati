@@ -66,5 +66,5 @@ pub(crate) fn bundle(root: &Path, runner: &dyn Runner, stage: &Path) -> BuildRes
 }
 
 #[cfg(test)]
-#[path = "../tests/linux.rs"]
+#[path = "unit_tests/linux.rs"]
 mod tests;

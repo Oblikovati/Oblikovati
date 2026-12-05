@@ -9,10 +9,10 @@ struct NativeRuntimeFixture {
 impl NativeRuntimeFixture {
     fn new() -> Self {
         let files = FixtureTree::new();
-        files.put("release.toml", include_str!("../../../release.toml"));
-        files.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+        files.put("release.toml", include_str!("../../../../release.toml"));
+        files.put("Cargo.lock", include_str!("../../../../Cargo.lock"));
         files.put("sdk/scripts/install/vulkan-validation.sh", "");
-        let lock: toml::Value = toml::from_str(include_str!("../../../Cargo.lock")).unwrap();
+        let lock: toml::Value = toml::from_str(include_str!("../../../../Cargo.lock")).unwrap();
         let pin = lock["package"]
             .as_array()
             .unwrap()
@@ -83,7 +83,7 @@ fn a_changed_or_local_sdk_cannot_execute_its_installer() {
 #[test]
 fn a_changed_renderer_pin_is_rejected_before_fetching_the_installer() {
     let fixture = NativeRuntimeFixture::new();
-    let lock = include_str!("../../../Cargo.lock")
+    let lock = include_str!("../../../../Cargo.lock")
         .replace("41069b3048d21bd7b475658d15d41b259b849725", &"0".repeat(40));
     fixture.files.put("Cargo.lock", &lock);
     let runner = fixture.runner();

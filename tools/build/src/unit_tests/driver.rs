@@ -6,7 +6,7 @@ use crate::{process::tests::FakeRunner, tree::tests::FixtureTree};
 #[test]
 fn publication_is_blocked_before_build_or_network_activity() {
     let tree = FixtureTree::new();
-    tree.put("release.toml", include_str!("../../../release.toml"));
+    tree.put("release.toml", include_str!("../../../../release.toml"));
     let runner = FakeRunner::default();
     assert!(
         preflight(tree.root(), &runner, true)
