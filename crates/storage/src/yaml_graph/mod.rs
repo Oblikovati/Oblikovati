@@ -11,7 +11,8 @@ mod parser;
 mod resolve;
 mod scalar;
 
-use super::{Mapping, PackageCodecError};
+use crate::raw_package::PackageCodecError;
+use serde_yaml_ng::Mapping;
 
 /// Resource limits enforced during parsing, alias expansion, and merge resolution.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -72,7 +73,7 @@ pub(super) struct YamlGraph {
 }
 
 /// Parse one YAML document into a merge-resolved root mapping with default limits.
-pub(crate) fn parse_package_root(encoded: &[u8]) -> Result<Mapping, PackageCodecError> {
+pub fn parse_package_root(encoded: &[u8]) -> Result<Mapping, PackageCodecError> {
     parse_package_root_with_limits(encoded, YamlLimits::default())
 }
 
@@ -101,62 +102,4 @@ pub(crate) fn parse_package_root_with_limits(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn enforces_input_byte_node_depth_and_expansion_limits() {
-        let tiny_bytes = YamlLimits {
-            max_input_bytes: 16,
-            ..YamlLimits::default()
-        };
-        let err =
-            parse_package_root_with_limits(b"schemaVersion: 2\ndocumentType: 1\n", tiny_bytes)
-                .unwrap_err();
-        assert!(err.to_string().contains("exceeds limit"));
-
-        let tiny_nodes = YamlLimits {
-            max_nodes: 3,
-            ..YamlLimits::default()
-        };
-        let err = parse_package_root_with_limits(
-            b"schemaVersion: 2\ndocumentType: 1\nmodel: {a: 1, b: 2}\n",
-            tiny_nodes,
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("node count"));
-
-        let tiny_depth = YamlLimits {
-            max_depth: 3,
-            ..YamlLimits::default()
-        };
-        let err = parse_package_root_with_limits(
-            b"schemaVersion: 2\nmodel: {a: {b: {c: {d: 1}}}}\n",
-            tiny_depth,
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("depth"));
-
-        let tiny_aliases = YamlLimits {
-            max_alias_expansions: 2,
-            ..YamlLimits::default()
-        };
-        let err = parse_package_root_with_limits(
-            b"schemaVersion: 2\nmodel: {a: &x {k: 1}, b: *x, c: *x, d: *x}\n",
-            tiny_aliases,
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("alias expansion"));
-
-        let tiny_resolved = YamlLimits {
-            max_resolved_nodes: 10,
-            ..YamlLimits::default()
-        };
-        let err = parse_package_root_with_limits(
-            b"schemaVersion: 2\nmodel: {a: &x [1, 2, 3, 4], b: *x, c: *x}\n",
-            tiny_resolved,
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("expanded node count"));
-    }
-}
+mod tests;

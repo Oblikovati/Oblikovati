@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use serde::Deserialize;
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::BTreeMap;
-use std::{error::Error, fmt};
 
 mod assembly_support;
 mod attachments;
@@ -61,19 +59,8 @@ mod validation;
 pub(crate) mod yaml_graph;
 pub(crate) mod yaml_write_guard;
 pub use oblikovati_model::resource::{DocumentResource as PackageResource, ResourceContents};
+pub use oblikovati_storage::{PackageCodecError, PackageManifest};
 pub use save::{PackageSaveError, PackageSaveTarget};
-
-/// File-level metadata. Document kind remains a numeric wire value until host validation.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct PackageManifest {
-    pub schema_version: u32,
-    pub document_type: u32,
-    #[serde(default)]
-    pub sub_type: String,
-    #[serde(default)]
-    pub display_name: String,
-}
 
 /// A versioned YAML package with native YAML sections retained behind this boundary.
 /// Reading an envelope does not authorize executing or editing its recipe.
@@ -83,16 +70,6 @@ pub struct DocumentPackage {
     root: Mapping,
     streams: BTreeMap<String, Vec<u8>>,
     resources: BTreeMap<String, PackageResource>,
-}
-
-/// A refused package with an input-specific diagnostic.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PackageCodecError(String);
-
-impl PackageCodecError {
-    pub(crate) fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
-    }
 }
 
 impl DocumentPackage {
@@ -191,14 +168,6 @@ fn codec_error(error: serde_yaml_ng::Error) -> PackageCodecError {
         "YAML input: expected one valid schema-2 mapping: {error}"
     ))
 }
-
-impl fmt::Display for PackageCodecError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
-
-impl Error for PackageCodecError {}
 
 pub(crate) mod assets;
 

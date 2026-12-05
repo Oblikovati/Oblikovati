@@ -11,7 +11,7 @@ pub(super) fn payload(envelope: ReferenceEnvelope<'_>) -> Result<SemanticReferen
         .take(16)?
         .try_into()
         .expect("sixteen validated UUID bytes");
-    let document = DocumentGuid(uuid::Uuid::from_bytes(guid));
+    let document = DocumentGuid::from_bytes(guid);
     let operation = reader.tag()?;
     let role = reader.tag()?;
     let sources = reader.sources()?;

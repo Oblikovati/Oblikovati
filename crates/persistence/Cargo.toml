@@ -18,6 +18,7 @@ workspace = true
 
 [dependencies]
 oblikovati-model = { path = "../model" }
+oblikovati-storage = { path = "../storage" }
 oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
 base64 = "=0.22.1"
 serde = { version = "1.0.229", features = ["derive"] }

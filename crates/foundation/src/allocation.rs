@@ -35,10 +35,10 @@ impl RecipeIdAllocator {
     /// A legacy file without a mark can reserve only the IDs still present.
     ///
     /// ```
-    /// use oblikovati_model::identity::RecipeIdAllocator;
+    /// use oblikovati_foundation::{RecipeIdAllocator, RecipeIdError};
     /// let mut ids = RecipeIdAllocator::restore(Some(10), &[2, 7])?;
     /// assert_eq!(ids.allocate()?, 11);
-    /// # Ok::<(), oblikovati_model::identity::RecipeIdError>(())
+    /// # Ok::<(), RecipeIdError>(())
     /// ```
     pub fn restore(saved_high_water: Option<u64>, live_ids: &[u64]) -> Result<Self, RecipeIdError> {
         let mut seen = BTreeSet::new();
@@ -55,10 +55,10 @@ impl RecipeIdAllocator {
     /// Reserve the next ID permanently, including when a later edit fails.
     ///
     /// ```
-    /// use oblikovati_model::identity::RecipeIdAllocator;
+    /// use oblikovati_foundation::{RecipeIdAllocator, RecipeIdError};
     /// let mut ids = RecipeIdAllocator::default();
     /// assert_eq!(ids.allocate()?, 1);
-    /// # Ok::<(), oblikovati_model::identity::RecipeIdError>(())
+    /// # Ok::<(), RecipeIdError>(())
     /// ```
     pub fn allocate(&mut self) -> Result<u64, RecipeIdError> {
         let next = self
@@ -72,7 +72,7 @@ impl RecipeIdAllocator {
     /// Return the reservation mark that storage must persist with the recipe.
     ///
     /// ```
-    /// use oblikovati_model::identity::RecipeIdAllocator;
+    /// use oblikovati_foundation::RecipeIdAllocator;
     /// assert_eq!(RecipeIdAllocator::default().high_water(), 0);
     /// ```
     pub fn high_water(&self) -> u64 {

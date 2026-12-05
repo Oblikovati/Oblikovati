@@ -24,9 +24,7 @@ impl GuidSource for SystemGuidSource {
         let mut bytes = [0_u8; 16];
         getrandom::fill(&mut bytes)
             .map_err(|error| IdentityTransitionError::Randomness(error.to_string()))?;
-        Ok(DocumentGuid(
-            uuid::Builder::from_random_bytes(bytes).into_uuid(),
-        ))
+        Ok(DocumentGuid::from_random_bytes(bytes))
     }
 }
 

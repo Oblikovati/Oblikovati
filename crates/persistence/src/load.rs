@@ -17,20 +17,7 @@ pub use parameters::{
     read_parameter_package,
 };
 
-/// Injected whole-file input; the package codec owns validation after reading.
-pub trait PackageFileReader {
-    /// Read a snapshot without retaining a file handle. Example: `reader.read(path)?`.
-    fn read(&mut self, path: &Path) -> io::Result<Vec<u8>>;
-}
-
-/// Native buffered package reads.
-pub struct NativePackageReader;
-
-impl PackageFileReader for NativePackageReader {
-    fn read(&mut self, path: &Path) -> io::Result<Vec<u8>> {
-        std::fs::read(path)
-    }
-}
+pub use oblikovati_storage::{NativePackageReader, PackageFileReader};
 
 /// A loaded snapshot and the identity outcome the host must process.
 #[must_use]

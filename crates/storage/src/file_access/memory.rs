@@ -4,8 +4,8 @@
 use super::DocumentFiles;
 use crate::{
     atomic::{AtomicFiles, StagedFile},
-    load::PackageFileReader,
-    project::ProjectFileProbe,
+    probe::ProjectFileProbe,
+    reader::PackageFileReader,
 };
 use std::{
     cell::RefCell,
@@ -18,7 +18,7 @@ use std::{
 /// In-memory document store implementing [`DocumentFiles`] with atomic staging semantics.
 ///
 /// ```
-/// use oblikovati_persistence::file_access::MemoryDocumentFiles;
+/// use oblikovati_storage::MemoryDocumentFiles;
 /// let mut files = MemoryDocumentFiles::default();
 /// files.insert("/web/Part1.opd", b"demo".to_vec()).unwrap();
 /// assert!(files.contains("/web/Part1.opd"));
@@ -195,45 +195,4 @@ fn normalize_virtual_path(path: &Path) -> io::Result<PathBuf> {
         ));
     }
     Ok(normalized)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::atomic::{create_file, replace_file};
-
-    #[test]
-    fn memory_files_round_trip_atomic_replace_and_noclobber() {
-        let mut files = MemoryDocumentFiles::default();
-        let path = Path::new("/web/sub/../Part1.opd");
-        let saved = files.save_path(path).unwrap();
-        assert_eq!(saved, virtual_root().join("web").join("Part1.opd"));
-        #[cfg(not(target_arch = "wasm32"))]
-        assert!(saved.is_absolute(), "expected absolute path, got {saved:?}");
-        assert!(files.canonical_path(&saved).is_err());
-
-        create_file(path, b"first", &mut files).unwrap();
-        assert!(files.is_regular_file(&saved).unwrap());
-        assert_eq!(files.canonical_path(path).unwrap(), saved);
-        assert_eq!(files.read(&saved).unwrap(), b"first");
-        assert_eq!(files.get(&saved).unwrap(), b"first");
-        assert_eq!(files.paths(), vec![saved.clone()]);
-
-        let err = create_file(&saved, b"second", &mut files).unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
-
-        replace_file(&saved, b"updated", &mut files).unwrap();
-        assert_eq!(files.read(&saved).unwrap(), b"updated");
-        assert_eq!(files.remove(&saved).unwrap(), b"updated");
-        assert!(!files.contains(&saved));
-        assert!(files.read(&saved).is_err());
-    }
-
-    #[test]
-    fn memory_files_reject_empty_and_root_paths() {
-        let mut files = MemoryDocumentFiles::default();
-        assert!(files.insert("", vec![]).is_err());
-        assert!(files.insert("/", vec![]).is_err());
-        assert!(files.stage(Path::new("/")).is_err());
-    }
 }
