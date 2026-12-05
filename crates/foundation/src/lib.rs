@@ -5,8 +5,10 @@
 mod allocation;
 mod attachment;
 mod attribute;
+mod dependency;
 mod diagnostics;
 mod document;
+mod enclosure;
 mod guid;
 mod identity;
 mod ids;
@@ -32,10 +34,12 @@ pub use attribute::{
     AttributeAnchor, AttributeError, AttributeMatch, AttributeTarget, DocumentAttributes,
     ObjectAttribute, ObjectAttributeSet,
 };
+pub use dependency::{DependencyError, DependencyGraph};
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
 pub use document::{
     CheckpointId, Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory,
 };
+pub use enclosure::Enclosure;
 pub use guid::{DocumentGuid, DocumentGuidError, SketchReferenceUuid};
 pub use identity::{
     DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,

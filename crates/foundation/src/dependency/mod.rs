@@ -35,7 +35,7 @@ impl<Id: Copy + Ord> Default for DependencyGraph<Id> {
 impl<Id: Copy + Ord> DependencyGraph<Id> {
     /// Register an isolated node; existing IDs must not be reused.
     /// ```
-    /// use oblikovati_model::dependency::DependencyGraph;
+    /// use oblikovati_foundation::DependencyGraph;
     /// let mut graph = DependencyGraph::default();
     /// graph.insert(42).unwrap();
     /// ```
@@ -56,7 +56,7 @@ impl<Id: Copy + Ord> DependencyGraph<Id> {
 
     /// Replace all drivers after validation, leaving the graph intact on error.
     /// ```
-    /// use oblikovati_model::dependency::DependencyGraph;
+    /// use oblikovati_foundation::DependencyGraph;
     /// let mut graph = DependencyGraph::default();
     /// graph.insert(1).unwrap(); graph.insert(2).unwrap();
     /// graph.replace_drivers(2, &[1]).unwrap();

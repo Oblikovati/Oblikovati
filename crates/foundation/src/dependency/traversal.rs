@@ -7,7 +7,7 @@ impl<Id: Copy + Ord> DependencyGraph<Id> {
     /// Order the changed node and all its readers, with each driver first.
     /// Insertion order breaks ties. Independent branches are excluded (#1414).
     /// ```
-    /// use oblikovati_model::dependency::DependencyGraph;
+    /// use oblikovati_foundation::DependencyGraph;
     /// let mut graph = DependencyGraph::default();
     /// graph.insert(1).unwrap(); graph.insert(2).unwrap();
     /// graph.replace_drivers(2, &[1]).unwrap();
