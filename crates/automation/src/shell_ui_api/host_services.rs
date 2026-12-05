@@ -2,12 +2,14 @@
 //! Headless session state and wire handlers for `addins.*`, `help.*`, `language.*`,
 //! `commandLine.*`, `logs.*`, `scripts.*`, and `wire.*` (#4217).
 
+use super::command_line::CommandLineState;
 use crate::{brep_host::TransientBrepStore, decode, encode};
 use oblikovati_api::{
     Error,
     types::{LOAD_DISABLED, LOAD_ON_DEMAND, LOAD_ON_STARTUP},
     wire::*,
 };
+use oblikovati_model::keymap::Keymap;
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::{
@@ -49,7 +51,7 @@ pub(crate) struct HostServicesState {
     addins: Vec<AddInInfo>,
     help_contexts: BTreeMap<String, String>,
     last_help_topic: Option<(String, String)>,
-    command_scrollback: Vec<String>,
+    command_line: CommandLineState,
     logs: Vec<LogRecord>,
     next_log_seq: u64,
     dropped_logs: u64,
@@ -63,7 +65,7 @@ impl Default for HostServicesState {
             addins: Vec::new(),
             help_contexts,
             last_help_topic: None,
-            command_scrollback: Vec::new(),
+            command_line: CommandLineState::default(),
             logs: Vec::new(),
             next_log_seq: 1,
             dropped_logs: 0,
@@ -102,8 +104,9 @@ impl HostServicesState {
 
     pub(crate) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        files: &mut FileWorkspace<O, W, F>,
         transient_brep: &mut TransientBrepStore<'_>,
+        keymap: Option<&Keymap>,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
@@ -122,7 +125,7 @@ impl HostServicesState {
             METHOD_LANGUAGE_INFO => Some(encode(&LanguageInfoResult {
                 locale: current_locale(),
             })),
-            METHOD_COMMAND_LINE_SUBMIT => Some(self.submit_command_line(request)),
+            METHOD_COMMAND_LINE_SUBMIT => Some(self.submit_command_line(files, keymap, request)),
             METHOD_LOGS_TAIL => Some(self.tail_logs(request)),
             METHOD_SCRIPT_RUN => Some(run_script(request)),
             METHOD_WIRE_OFFSET_PLANAR => Some(offset_planar_wire(files, transient_brep, request)),
@@ -247,35 +250,15 @@ impl HostServicesState {
         })
     }
 
-    fn submit_command_line(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+    fn submit_command_line<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        keymap: Option<&Keymap>,
+        request: &[u8],
+    ) -> Result<Vec<u8>, Error> {
         let args: SubmitCommandLineArgs = decode(METHOD_COMMAND_LINE_SUBMIT, request)?;
-        let trimmed = args.line.trim();
-        if trimmed.is_empty() {
-            return encode(&CommandLineResult {
-                output: None,
-                prompt: "Command:".into(),
-                awaiting: false,
-                error: String::new(),
-            });
-        }
-        self.command_scrollback.push(trimmed.into());
-        let (output, error) = if trimmed.eq_ignore_ascii_case("help") {
-            (
-                vec!["Available commands: help, clear, status".into()],
-                String::new(),
-            )
-        } else if trimmed.eq_ignore_ascii_case("clear") {
-            self.command_scrollback.clear();
-            (Vec::new(), String::new())
-        } else {
-            (Vec::new(), format!("unknown command {trimmed:?}"))
-        };
-        encode(&CommandLineResult {
-            output: (!output.is_empty()).then_some(output),
-            prompt: "Command:".into(),
-            awaiting: false,
-            error,
-        })
+        let result = self.command_line.submit(files, keymap, &args.line);
+        encode(&result)
     }
 
     fn tail_logs(&self, request: &[u8]) -> Result<Vec<u8>, Error> {

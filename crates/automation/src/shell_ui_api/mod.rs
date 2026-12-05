@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wave 3D UI/host/shell `Oblikovati.API` namespaces backed by headless session state (#4217).
 
+pub mod command_line;
 pub mod host_services;
 pub mod messaging;
 pub mod options_ext;
@@ -12,7 +13,7 @@ pub mod ui_commands;
 
 use crate::brep_host::TransientBrepStore;
 use oblikovati_api::Error;
-use oblikovati_model::identity::GuidSource;
+use oblikovati_model::{identity::GuidSource, keymap::Keymap};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
@@ -35,6 +36,7 @@ impl ShellUiState {
         source: &mut dyn GuidSource,
         version: &str,
         transient_brep: &mut TransientBrepStore<'_>,
+        keymap: Option<&Keymap>,
         has_injected_sketch_prefs: bool,
         has_injected_part_prefs: bool,
         method: &str,
@@ -51,7 +53,7 @@ impl ShellUiState {
             })
             .or_else(|| {
                 self.host_services
-                    .dispatch(files, transient_brep, method, request)
+                    .dispatch(files, transient_brep, keymap, method, request)
             })
             .or_else(|| {
                 self.options.dispatch(
