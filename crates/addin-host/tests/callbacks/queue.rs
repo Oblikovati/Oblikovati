@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_automation::dispatch::{DispatchWakeup, owner_dispatch};
+use oblikovati_workspace::dispatch::{DispatchWakeup, owner_dispatch};
 use std::{
     sync::mpsc::{self, Sender},
     thread,
@@ -42,7 +42,7 @@ fn activation_libraries(compiler: &compiler::FixtureCompiler) -> [std::path::Pat
 fn verify_activation(
     path: &std::path::Path,
     binding: &HostCallbackBinding,
-    owner: &mut oblikovati_automation::dispatch::OwnerDispatch<QueueWakeSignal>,
+    owner: &mut oblikovati_workspace::dispatch::OwnerDispatch<QueueWakeSignal>,
     awake: &mpsc::Receiver<()>,
 ) {
     // SAFETY: fixed ABI fixtures support this worker and matching allocator lifetimes.
@@ -94,7 +94,7 @@ impl Caller for RetainedCaller {
 fn verify_late_result(
     worker: thread::JoinHandle<(i32, Vec<u8>)>,
     binding: &HostCallbackBinding,
-    owner: &mut oblikovati_automation::dispatch::OwnerDispatch<QueueWakeSignal>,
+    owner: &mut oblikovati_workspace::dispatch::OwnerDispatch<QueueWakeSignal>,
 ) {
     let (status, error) = worker.join().unwrap();
     assert_eq!(status, ffi::OBK_ERR);

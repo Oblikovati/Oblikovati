@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-workspace"
+description = "Unified headless Workspace coordinator, cross-document propagation, DomainEvent bus, WorkspaceHost Caller, and OwnerDispatch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+oblikovati-assembly = { path = "../assembly" }
+oblikovati-assets = { path = "../assets" }
+oblikovati-command-core = { path = "../command-core" }
+oblikovati-drawing = { path = "../drawing" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-parameters = { path = "../parameters" }
+oblikovati-part = { path = "../part" }
+oblikovati-sketch = { path = "../sketch" }
+oblikovati-storage = { path = "../storage" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_yaml_ng = "=0.10.0"
+
+[dev-dependencies]
+tempfile = "=3.27.0"

@@ -11,10 +11,6 @@ mod isolation;
 #[allow(dead_code)]
 #[path = "support/resources.rs"]
 mod resources;
-#[cfg(target_os = "linux")]
-#[allow(dead_code)]
-#[path = "typed_workflow/compiler.rs"]
-mod workflow_compiler;
 
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]

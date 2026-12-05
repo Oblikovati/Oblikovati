@@ -2,7 +2,7 @@
 use crate::{compiler, isolation};
 use oblikovati_addin_host::{AddInState, HostCallbackBinding, NativeAddInRegistry};
 use oblikovati_api::{Error, client::Caller, contract::AddInRegistry, ffi, types::*};
-use oblikovati_automation::dispatch::{DispatchWakeup, OwnerDispatch, owner_dispatch};
+use oblikovati_workspace::dispatch::{DispatchWakeup, OwnerDispatch, owner_dispatch};
 use std::{
     path::{Path, PathBuf},
     sync::{
