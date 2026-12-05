@@ -38,6 +38,9 @@ impl SurfacingToolSession {
             GuiSurfacingToolKind::PlanarizeCurve => self.build_planarize_curve(origin),
             GuiSurfacingToolKind::ProjectCos => self.build_project_cos(origin),
             GuiSurfacingToolKind::OffsetCurve => self.build_offset_curve(origin),
+            GuiSurfacingToolKind::EditCvs => {
+                Err("EditCvs requires a picked target surface".to_string())
+            }
             GuiSurfacingToolKind::LatticeFfd => self.build_lattice_ffd(origin),
             GuiSurfacingToolKind::BendDeform => self.build_bend_deform(origin),
             GuiSurfacingToolKind::TwistDeform => self.build_twist_deform(origin),

@@ -41,6 +41,7 @@ impl SurfacingToolSession {
             sketch_curve_refs: curve_refs.clone(),
             body_refs: body_refs.clone(),
             face_refs: Vec::new(),
+            parameter_expressions: self.param_expressions.clone(),
             ..Default::default()
         };
         refs.bind_ids(snapshot);
@@ -375,6 +376,17 @@ impl SurfacingToolSession {
                     }
                 } else {
                     self.build_operation(origin)?
+                }
+            }
+            GuiSurfacingToolKind::EditCvs => {
+                let surf_ref = body_refs
+                    .first()
+                    .ok_or_else(|| "EditCvs requires a picked target surface".to_string())?;
+                let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                let offset = self.edit_cvs_offset()?;
+                SurfacingOperation::CvSculpt {
+                    base_surface,
+                    offsets: vec![offset],
                 }
             }
             GuiSurfacingToolKind::NurbsToMesh => {

@@ -6,25 +6,34 @@
 mod builders;
 #[path = "owner_surfacing_builders_ext.rs"]
 mod builders_ext;
+#[path = "owner_surfacing_conversions.rs"]
+mod conversions;
+#[path = "owner_surfacing_edit.rs"]
+mod edit;
 #[path = "owner_surfacing_pick_candidates.rs"]
 mod pick_candidates;
 #[path = "owner_surfacing_picks.rs"]
 mod picks;
 
+pub(super) use conversions::{
+    gui_surface_pick_filter, gui_to_model_shader_mode, model_to_gui_shader_mode,
+    next_surfacing_feature_name, session_surface_pick_filter, tool_kind_for_action,
+};
 pub(super) use pick_candidates::{apply_pick_action, pick_ui_snapshot};
 pub use picks::{PickedSurfacingInput, SurfacingCandidateKind};
 
 use oblikovati_gui::{
-    DEFAULT_ISOPARM_DISPLAY_SPANS, DiagnosticShaderParams, GuiAdvancedSurfacingAction,
-    GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind,
+    DEFAULT_ISOPARM_DISPLAY_SPANS, DiagnosticShaderParams, GuiSurfacingToolKind,
+    tool_requires_picks,
 };
 use oblikovati_model::{
-    feature::surfacing_feature::SurfacingFeatureDefinition,
-    history::DocumentSnapshot,
+    feature::{
+        FeatureId,
+        surfacing_feature::{CvSculptOffset, SurfacingFeatureDefinition},
+    },
     surfacing::{
         ContinuityOrder, ObjectPivot, SurfaceStructureMode, SymmetryLayerState, SymmetryPlane,
         align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
-        diagnostics::DiagnosticShaderMode,
         fillets_blends::SurfaceFilletMode,
         primary_surfaces::{SkinCrownMode, SkinOptions},
         studio::{DEFAULT_LAYER_NAME, StudioShellState, StudioWorkspaceState},
@@ -78,26 +87,29 @@ impl Default for DesktopSurfacingStudioState {
     }
 }
 
-/// Active interactive Class-A surfacing tool session with editable parameters and optional
-/// picked document geometry inputs (Section 1 / S14).
+/// Active interactive Class-A surfacing tool session with editable parameters,
+/// parametric expressions, optional in-place edit target, and picked document geometry inputs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfacingToolSession {
     pub tool: GuiSurfacingToolKind,
     pub params: BTreeMap<String, f64>,
+    pub param_expressions: BTreeMap<String, String>,
+    pub editing_feature: Option<FeatureId>,
     pub picked_inputs: Vec<PickedSurfacingInput>,
     pub placed_points: Vec<[f64; 3]>,
     pub pick_mode: bool,
 }
 
 impl SurfacingToolSession {
-    /// Start a new interactive session in pick mode (requiring picked inputs before Accept).
+    /// Start a new interactive session in pick mode (requiring picked inputs before OK).
     #[allow(dead_code)]
     pub fn new_pick_mode(tool: GuiSurfacingToolKind) -> Self {
         let mut session = Self::new(tool);
         session.pick_mode = true;
         session
     }
-    /// Start a new interactive session populated with sensible Class-A defaults.
+
+    /// Start a new interactive session populated with Class-A defaults and strict pick gating.
     pub fn new(tool: GuiSurfacingToolKind) -> Self {
         let mut params = BTreeMap::new();
         for field in oblikovati_gui::tool_option_schema(tool) {
@@ -106,9 +118,11 @@ impl SurfacingToolSession {
         Self {
             tool,
             params,
+            param_expressions: BTreeMap::new(),
+            editing_feature: None,
             picked_inputs: Vec::new(),
             placed_points: Vec::new(),
-            pick_mode: false,
+            pick_mode: tool_requires_picks(tool),
         }
     }
 
@@ -365,130 +379,17 @@ impl SurfacingToolSession {
             _ => [0.0, 0.0, 1.0],
         }
     }
-}
 
-/// Map any tool-staging `GuiAdvancedSurfacingAction` to its `GuiSurfacingToolKind`.
-pub(super) fn tool_kind_for_action(
-    action: &GuiAdvancedSurfacingAction,
-) -> Option<GuiSurfacingToolKind> {
-    use GuiAdvancedSurfacingAction as A;
-    use GuiSurfacingToolKind as K;
-    Some(match action {
-        A::CreateSkin => K::Skin,
-        A::CreateRail => K::Rail,
-        A::CreateSquare => K::Square,
-        A::CreateSurfaceRevolve => K::SurfaceRevolve,
-        A::CreateSurfacePrimitive => K::SurfacePrimitive,
-        A::CreateSurfaceFillet => K::SurfaceFillet,
-        A::CreateTrimSurface => K::TrimSurface,
-        A::CreateUntrimSurface => K::UntrimSurface,
-        A::CreateExtendSurface => K::ExtendSurface,
-        A::CreateAlignSurface => K::AlignSurface,
-        A::CreateRebuildSurface => K::RebuildSurface,
-        A::CreateFairSurface => K::FairSurface,
-        A::CreateSubdSurface => K::SubdSurface,
-        A::CreateCvCurve => K::CvCurve,
-        A::CreateEditPointCurve => K::EditPointCurve,
-        A::CreateBlendCurve => K::BlendCurve,
-        A::CreateKeypointCurve => K::KeypointCurve,
-        A::CreateCurveFillet => K::CurveFillet,
-        A::ReverseCurve => K::ReverseCurve,
-        A::RebuildCurve => K::RebuildCurve,
-        A::FairCurve => K::FairCurve,
-        A::PlanarizeCurve => K::PlanarizeCurve,
-        A::ProjectCos => K::ProjectCos,
-        A::OffsetCurve => K::OffsetCurve,
-        A::DeformLatticeFfd => K::LatticeFfd,
-        A::DeformBend => K::BendDeform,
-        A::DeformTwist => K::TwistDeform,
-        A::DeformTaper => K::TaperDeform,
-        A::DeformStretch => K::StretchDeform,
-        A::NurbsToMesh => K::NurbsToMesh,
-        A::MeshSmooth => K::MeshSmooth,
-        A::MeshReduce => K::MeshReduce,
-        A::MeshHoleFill => K::MeshHoleFill,
-        A::MeshOffset => K::MeshOffset,
-        A::FitNurbsFromMesh => K::FitNurbsFromMesh,
-        _ => return None,
-    })
-}
-
-/// Allocate the next unique browser name (`Skin1`, `SurfaceFillet1`, `SubdSurface1`, etc.).
-pub(super) fn next_surfacing_feature_name(snapshot: &DocumentSnapshot, prefix: &str) -> String {
-    for idx in 1usize.. {
-        let candidate = format!("{prefix}{idx}");
-        let taken = snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .any(|feature| feature.name() == candidate);
-        if !taken {
-            return candidate;
-        }
-    }
-    format!("{prefix}1")
-}
-
-pub(super) fn gui_to_model_shader_mode(mode: GuiDiagnosticShaderMode) -> DiagnosticShaderMode {
-    match mode {
-        GuiDiagnosticShaderMode::Zebra => DiagnosticShaderMode::Zebra,
-        GuiDiagnosticShaderMode::HighlightLines => DiagnosticShaderMode::HighlightLines,
-        GuiDiagnosticShaderMode::LightTunnel => DiagnosticShaderMode::LightTunnel,
-        GuiDiagnosticShaderMode::Isophote => DiagnosticShaderMode::Isophote,
-        GuiDiagnosticShaderMode::GaussianCurvature => DiagnosticShaderMode::GaussianCurvature,
-        GuiDiagnosticShaderMode::MeanCurvature => DiagnosticShaderMode::MeanCurvature,
-        GuiDiagnosticShaderMode::MinCurvature => DiagnosticShaderMode::MinCurvature,
-        GuiDiagnosticShaderMode::MaxCurvature => DiagnosticShaderMode::MaxCurvature,
-        GuiDiagnosticShaderMode::DraftAngle => DiagnosticShaderMode::DraftAngle,
-        GuiDiagnosticShaderMode::Orientation => DiagnosticShaderMode::Orientation,
-        GuiDiagnosticShaderMode::ClayAo => DiagnosticShaderMode::ClayAo,
-    }
-}
-
-pub(super) fn model_to_gui_shader_mode(mode: DiagnosticShaderMode) -> GuiDiagnosticShaderMode {
-    match mode {
-        DiagnosticShaderMode::Zebra => GuiDiagnosticShaderMode::Zebra,
-        DiagnosticShaderMode::HighlightLines => GuiDiagnosticShaderMode::HighlightLines,
-        DiagnosticShaderMode::LightTunnel => GuiDiagnosticShaderMode::LightTunnel,
-        DiagnosticShaderMode::Isophote => GuiDiagnosticShaderMode::Isophote,
-        DiagnosticShaderMode::GaussianCurvature => GuiDiagnosticShaderMode::GaussianCurvature,
-        DiagnosticShaderMode::MeanCurvature => GuiDiagnosticShaderMode::MeanCurvature,
-        DiagnosticShaderMode::MinCurvature => GuiDiagnosticShaderMode::MinCurvature,
-        DiagnosticShaderMode::MaxCurvature => GuiDiagnosticShaderMode::MaxCurvature,
-        DiagnosticShaderMode::DraftAngle => GuiDiagnosticShaderMode::DraftAngle,
-        DiagnosticShaderMode::Orientation => GuiDiagnosticShaderMode::Orientation,
-        DiagnosticShaderMode::ClayAo => GuiDiagnosticShaderMode::ClayAo,
-    }
-}
-
-pub(super) fn session_surface_pick_filter(
-    mode: GuiSurfacePickFilter,
-) -> oblikovati_session::selection::SurfacePickFilter {
-    use GuiSurfacePickFilter as Gui;
-    use oblikovati_session::selection::SurfacePickFilter as Session;
-    match mode {
-        Gui::All => Session::All,
-        Gui::Curve => Session::Curve,
-        Gui::Surface => Session::Surface,
-        Gui::Cv => Session::Cv,
-        Gui::Hull => Session::Hull,
-        Gui::TrimEdge => Session::TrimEdge,
-        Gui::Construction => Session::Construction,
-    }
-}
-
-pub(super) fn gui_surface_pick_filter(
-    filter: &oblikovati_session::selection::SurfacePickFilter,
-) -> GuiSurfacePickFilter {
-    use GuiSurfacePickFilter as Gui;
-    use oblikovati_session::selection::SurfacePickFilter as Session;
-    match filter {
-        Session::All | Session::Custom(_) => Gui::All,
-        Session::Curve => Gui::Curve,
-        Session::Surface => Gui::Surface,
-        Session::Cv => Gui::Cv,
-        Session::Hull => Gui::Hull,
-        Session::TrimEdge => Gui::TrimEdge,
-        Session::Construction => Gui::Construction,
+    pub(super) fn edit_cvs_offset(&self) -> Result<CvSculptOffset, String> {
+        let u_index = self.usize_param("u_index", 0, 64)?;
+        let v_index = self.usize_param("v_index", 0, 64)?;
+        let du = self.param("delta_u")?;
+        let dv = self.param("delta_v")?;
+        let dn = self.param("delta_n")?;
+        Ok(CvSculptOffset {
+            u_index,
+            v_index,
+            delta_uvn: [du, dv, dn],
+        })
     }
 }
