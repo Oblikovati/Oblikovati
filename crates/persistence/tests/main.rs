@@ -84,6 +84,7 @@ mod scalar_expression_context;
 mod stream_file;
 mod streams;
 mod surfacing_feature_roundtrip;
+mod surfacing_large_reload;
 mod theme_file_preferences;
 mod theme_files;
 mod theme_lifecycle;

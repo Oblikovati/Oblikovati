@@ -26,11 +26,11 @@ pub(crate) struct YamlLimits {
 impl Default for YamlLimits {
     fn default() -> Self {
         Self {
-            max_input_bytes: 16 * 1024 * 1024,
+            max_input_bytes: 64 * 1024 * 1024,
             max_depth: 64,
-            max_nodes: 100_000,
+            max_nodes: 5_000_000,
             max_alias_expansions: 4_096,
-            max_resolved_nodes: 100_000,
+            max_resolved_nodes: 5_000_000,
         }
     }
 }
