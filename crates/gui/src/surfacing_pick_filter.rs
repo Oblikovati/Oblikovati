@@ -209,6 +209,8 @@ pub struct GuiAdvancedSurfacingState {
     pub active_tool_can_accept: bool,
     /// Available pick candidates `(id_key, display_label)` from existing sketches and surfaces.
     pub available_pick_candidates: Vec<(String, String)>,
+    /// Human-readable feedback for the most recent curve endpoint snap, if any (#4250, #4255).
+    pub last_snap_label: Option<String>,
 }
 
 impl Default for GuiAdvancedSurfacingState {
@@ -246,6 +248,7 @@ impl Default for GuiAdvancedSurfacingState {
             active_tool_required_label: String::new(),
             active_tool_can_accept: true,
             available_pick_candidates: Vec::new(),
+            last_snap_label: None,
         }
     }
 }
@@ -302,6 +305,10 @@ pub enum GuiAdvancedSurfacingAction {
         u_index: usize,
         v_index: usize,
         delta_uvn: [f64; 3],
+    },
+    DragSelectedCv {
+        delta_world: [f64; 3],
+        axis_lock: Option<u8>,
     },
     EditSurfacingFeature(oblikovati_model::feature::FeatureId),
     SetSurfacingToolParam { key: String, value: f64 },

@@ -78,7 +78,7 @@ fn greville_abscissa(knots: &[f64], degree: usize, index: usize, domain: (f64, f
 
 /// Compute the normalized `(e_u, e_v, e_n)` frame at the Greville abscissa of CV `(iu, iv)`,
 /// falling back smoothly toward patch interior and control hull at degenerate poles.
-pub(crate) fn local_cv_uvn_frame(
+pub fn local_cv_uvn_frame(
     patch: &NurbsSurfacePatch,
     iu: usize,
     iv: usize,

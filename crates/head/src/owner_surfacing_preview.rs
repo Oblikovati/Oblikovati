@@ -31,15 +31,26 @@ pub const SURFACING_EXTEND_ARROW_COLOR: [f32; 4] = [0.12, 0.96, 0.82, 1.0];
 
 const PREVIEW_GRID_STEPS: usize = 8;
 
-/// Build and append live shaded preview triangles, isoparms, and 3D manipulator cues
-/// for `session` when `session.can_accept()` is true.
+/// Build and append live shaded preview triangles, isoparms, 3D CV Micro-Triad, and manipulator
+/// cues for `session`.
 pub(super) fn append_active_tool_preview(
     out: &mut Vec<ViewportTriangle>,
     session: &SurfacingToolSession,
     snapshot: &DocumentSnapshot,
+    selected_feature: Option<oblikovati_model::feature::FeatureId>,
+    local_axes_active: bool,
     origin: [f64; 3],
     cfg: SurfacingViewportDisplayConfig,
 ) {
+    if session.tool == oblikovati_gui::GuiSurfacingToolKind::EditCvs {
+        crate::owner::surfacing_studio::cv_triad::append_cv_micro_triad(
+            out,
+            snapshot,
+            session,
+            selected_feature,
+            local_axes_active,
+        );
+    }
     if !session.can_accept() || session.is_point_placement_curve_tool() {
         return;
     }
@@ -250,7 +261,7 @@ fn emit_extend_edge_arrow(
     );
 }
 
-fn emit_3d_arrow(
+pub(in crate::owner) fn emit_3d_arrow(
     out: &mut Vec<ViewportTriangle>,
     start: [f64; 3],
     dir: [f64; 3],
@@ -299,4 +310,30 @@ fn emit_3d_arrow(
     ];
     push_ribbon_segment(out, tip, left, half_w * 0.9, color);
     push_ribbon_segment(out, tip, right, half_w * 0.9, color);
+}
+
+const PIVOT_AXIS_COLORS: [[f32; 4]; 3] = [
+    [0.95, 0.25, 0.22, 1.0],
+    [0.22, 0.88, 0.32, 1.0],
+    [0.24, 0.52, 0.96, 1.0],
+];
+
+pub(super) fn append_pivot_marker_overlay(
+    out: &mut Vec<ViewportTriangle>,
+    pivot: oblikovati_model::surfacing::ObjectPivot,
+) {
+    let o = pivot.origin;
+    let len = 1.8;
+    let w = 0.07;
+    for (axis, color) in [pivot.x_axis, pivot.y_axis, pivot.z_axis]
+        .into_iter()
+        .zip(PIVOT_AXIS_COLORS)
+    {
+        let end = [
+            o[0] + axis[0] * len,
+            o[1] + axis[1] * len,
+            o[2] + axis[2] * len,
+        ];
+        push_ribbon_segment(out, o, end, w, color);
+    }
 }

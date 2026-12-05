@@ -367,6 +367,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::CreateSubdSurface
             | crate::GuiAdvancedSurfacingAction::StartEditCvs
             | crate::GuiAdvancedSurfacingAction::CommitCvSculpt { .. }
+            | crate::GuiAdvancedSurfacingAction::DragSelectedCv { .. }
             | crate::GuiAdvancedSurfacingAction::EditSurfacingFeature(_)
             | crate::GuiAdvancedSurfacingAction::SetSurfacingToolParam { .. }
             | crate::GuiAdvancedSurfacingAction::SetSurfacingParamExpression { .. }

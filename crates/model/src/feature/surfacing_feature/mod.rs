@@ -28,7 +28,7 @@ mod tests_unified_w1;
 #[cfg(test)]
 mod tests_unified_w1_sculpt;
 
-pub use cv_sculpt::CvSculptOffset;
+pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
 pub use freeform_promote::freeform_to_subd_cage;
 pub use inputs::{
     ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,

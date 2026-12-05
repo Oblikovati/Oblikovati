@@ -93,6 +93,7 @@ pub struct SurfacingToolSession {
     pub editing_feature: Option<FeatureId>,
     pub picked_inputs: Vec<PickedSurfacingInput>,
     pub placed_points: Vec<[f64; 3]>,
+    pub last_snap_label: Option<String>,
     pub pick_mode: bool,
 }
 
@@ -118,6 +119,7 @@ impl SurfacingToolSession {
             editing_feature: None,
             picked_inputs: Vec::new(),
             placed_points: Vec::new(),
+            last_snap_label: None,
             pick_mode: tool_requires_picks(tool),
         }
     }
@@ -187,6 +189,7 @@ impl SurfacingToolSession {
                 self.tool
             ));
         }
+        self.last_snap_label = None;
         Ok(self.placed_points.pop().is_some())
     }
 
