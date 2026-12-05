@@ -228,3 +228,187 @@ fn p1_subd_refinement_scaling_profile() {
         level_ms[2]
     );
 }
+
+fn grid_patch_sections(ix: usize, iy: usize) -> serde_json::Value {
+    let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
+    let sections: Vec<serde_json::Value> = (0..4)
+        .map(|s| {
+            let y = (iy as f64 + s as f64 / 3.0) * 10.0;
+            let pts: Vec<[f64; 3]> = (0..4)
+                .map(|j| {
+                    let x = (ix as f64 + j as f64 / 3.0) * 10.0;
+                    let z = 5.0 * (x * 0.05).sin() + 3.0 * (y * 0.05).cos();
+                    [x, y, z]
+                })
+                .collect();
+            json!({ "degree": 3, "controlPoints": pts, "knots": knots })
+        })
+        .collect();
+    json!({ "sections": sections })
+}
+
+fn run_with_part<T>(
+    seed: u64,
+    name: &str,
+    f: impl FnOnce(&FileHost<'_, SilentObserver, SilentObserver, MemoryDocumentFiles>) -> T,
+) -> T {
+    let mut files: FileWorkspace<SilentObserver, SilentObserver, MemoryDocumentFiles> =
+        FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
+    let mut guids = TestGuids(seed);
+    let policy = test_policy();
+    let mut replay = PartReplayService::with_policy(policy).unwrap();
+    let extrude = TestExtrudeAccess(policy);
+    let mut registry = TransientBrepRegistry::new();
+    let mut factory = SilentFactory;
+    let host = FileHost::new(&mut files, &mut guids, "test")
+        .with_observer_factory(&mut factory)
+        .with_part_topology(&mut replay)
+        .with_extrusion(&extrude)
+        .with_transient_brep(&mut registry);
+    let _doc: DocumentInfo = wire_call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        &CreateDocumentArgs {
+            type_: "part".into(),
+            name: name.into(),
+            ..Default::default()
+        },
+    )
+    .expect("create part");
+    f(&host)
+}
+
+#[test]
+fn g30_incremental_skin_add_800_plus_linear_scaling() {
+    run_with_part(4263, "g30-800-skins", |host| {
+        let count = if cfg!(debug_assertions) { 200 } else { 800 };
+        let half = count / 2;
+        let t_total = Instant::now();
+        let mut half_ms = 0.0f64;
+        for i in 1..=count {
+            let info: FeatureInfo = wire_call(
+                host,
+                METHOD_FEATURES_ADD,
+                &AddFeatureArgs {
+                    kind: "skin".into(),
+                    args: JsonValue(Some(patch_sections(i))),
+                },
+            )
+            .unwrap_or_else(|e| panic!("skin {i} failed: {e}"));
+            assert_eq!(info.name, format!("Skin{i}"));
+            if i == half {
+                half_ms = t_total.elapsed().as_secs_f64() * 1000.0;
+            }
+        }
+        let total_ms = t_total.elapsed().as_secs_f64() * 1000.0;
+        let bodies: BodyListResult = wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
+        assert_eq!(bodies.bodies.as_deref().unwrap_or(&[]).len(), count);
+        let ratio = total_ms / half_ms.max(1.0);
+        eprintln!("[G30] N={half} -> {half_ms:.1} ms | N={count} -> {total_ms:.1} ms | ratio={ratio:.2}x");
+        let budget_ms = if cfg!(debug_assertions) { 20_000.0 } else { 1_500.0 };
+        assert!(total_ms < budget_ms, "G30 regression: {count} skins took {total_ms:.1} ms (budget {budget_ms:.0} ms)");
+        assert!(ratio < 3.2, "G30 regression: N={count}/N={half} ratio {ratio:.2}x is super-linear");
+    });
+}
+
+#[test]
+fn g34_multi_patch_stitch_10x10_grid_scaling() {
+    run_with_part(4264, "g34-stitch-10x10", |host| {
+        let grid = 10usize;
+        let mut refs = Vec::with_capacity(grid * grid);
+        for iy in 0..grid {
+            for ix in 0..grid {
+                let info: FeatureInfo = wire_call(
+                    host,
+                    METHOD_FEATURES_ADD,
+                    &AddFeatureArgs {
+                        kind: "skin".into(),
+                        args: JsonValue(Some(grid_patch_sections(ix, iy))),
+                    },
+                )
+                .expect("grid skin");
+                refs.push(info.name);
+            }
+        }
+        let t_stitch = Instant::now();
+        let _stitched: FeatureInfo = wire_call(
+            host,
+            METHOD_FEATURES_ADD,
+            &AddFeatureArgs {
+                kind: "stitch".into(),
+                args: JsonValue(Some(json!({
+                    "surfaceRefs": refs,
+                    "tolerance": 0.01,
+                    "maintainAsSurface": true,
+                }))),
+            },
+        )
+        .expect("stitch 100 skins");
+        let stitch_ms = t_stitch.elapsed().as_secs_f64() * 1000.0;
+        let bodies: BodyListResult = wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
+        let body_list = bodies.bodies.as_deref().unwrap_or(&[]);
+        assert_eq!(body_list.len(), 1);
+        assert_eq!(body_list[0].faces, 100);
+        eprintln!("[G34] 10x10 (100 skins) stitch={stitch_ms:.2} ms | bodies=1 | faces=100");
+        let budget_ms = if cfg!(debug_assertions) { 10_000.0 } else { 500.0 };
+        assert!(stitch_ms < budget_ms, "G34 regression: stitching 100 skins took {stitch_ms:.1} ms (budget {budget_ms:.0} ms)");
+    });
+}
+
+#[test]
+#[ignore = "car-scale 1915-skin and 400-patch stitch benchmark"]
+fn g30_car_scale_1915_skins_and_400_patch_stitch_profile() {
+    run_with_part(4265, "g30-1915", |host| {
+        let t_total = Instant::now();
+        for i in 1..=1915usize {
+            let t_one = Instant::now();
+            let _info: FeatureInfo = wire_call(
+                host,
+                METHOD_FEATURES_ADD,
+                &AddFeatureArgs {
+                    kind: "skin".into(),
+                    args: JsonValue(Some(patch_sections(i))),
+                },
+            )
+            .unwrap_or_else(|e| panic!("skin {i} failed: {e}"));
+            if matches!(i, 400 | 800 | 1200 | 1915) {
+                let one_ms = t_one.elapsed().as_secs_f64() * 1000.0;
+                let cum_ms = t_total.elapsed().as_secs_f64() * 1000.0;
+                eprintln!("[G30-1915] N={i:4} | last={one_ms:7.2} ms | cumulative={cum_ms:9.2} ms");
+            }
+        }
+    });
+    for &grid in &[10usize, 14, 20] {
+        run_with_part(4266 + grid as u64, &format!("g34-{grid}x{grid}"), |host| {
+            for iy in 0..grid {
+                for ix in 0..grid {
+                    let _info: FeatureInfo = wire_call(
+                        host,
+                        METHOD_FEATURES_ADD,
+                        &AddFeatureArgs {
+                            kind: "skin".into(),
+                            args: JsonValue(Some(grid_patch_sections(ix, iy))),
+                        },
+                    )
+                    .expect("grid skin");
+                }
+            }
+            let t_stitch = Instant::now();
+            let _stitched: FeatureInfo = wire_call(
+                host,
+                METHOD_FEATURES_ADD,
+                &AddFeatureArgs {
+                    kind: "stitch".into(),
+                    args: JsonValue(Some(json!({ "tolerance": 0.01, "maintainAsSurface": true }))),
+                },
+            )
+            .expect("stitch grid");
+            let stitch_ms = t_stitch.elapsed().as_secs_f64() * 1000.0;
+            let bodies: BodyListResult = wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
+            let body_list = bodies.bodies.as_deref().unwrap_or(&[]);
+            assert_eq!(body_list.len(), 1);
+            assert_eq!(body_list[0].faces as usize, grid * grid);
+            eprintln!("[G34-NOW] {grid}x{grid} ({:3} skins) | stitch={stitch_ms:8.2} ms | bodies=1 | faces={}", grid * grid, body_list[0].faces);
+        });
+    }
+}

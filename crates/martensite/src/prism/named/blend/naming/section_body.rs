@@ -75,22 +75,24 @@ pub(super) fn bind_section_body(
         .map(<[u8]>::to_vec)
         .collect();
     Ok(BlendNamedTopology {
-        resolution: Some(resolution),
-        achieved_tolerance,
-        live,
-        deleted: Vec::new(),
-        splits: BTreeMap::new(),
+        data: std::sync::Arc::new(BlendNamedData {
+            resolution: Some(resolution),
+            achieved_tolerance,
+            live,
+            deleted: Vec::new(),
+            splits: BTreeMap::new(),
+            active_body: body.clone(),
+            primary_body: body,
+            shape,
+            thread_overlays: Vec::new(),
+            mark_overlays: Vec::new(),
+            finish_face_colors: BTreeMap::new(),
+            cached_properties: None,
+            cached_face_volumes: None,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
+        }),
         bindings,
-        active_body: body.clone(),
-        primary_body: body,
-        shape,
-        thread_overlays: Vec::new(),
-        mark_overlays: Vec::new(),
-        finish_face_colors: BTreeMap::new(),
-        cached_properties: None,
-        cached_face_volumes: None,
-        cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-        cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
     })
 }
 

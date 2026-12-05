@@ -13,7 +13,7 @@ pub struct CapturedNamedSolid {
     body: CapturedBody,
 }
 enum CapturedBody {
-    Prism(CapturedPrism),
+    Prism(Box<CapturedPrism>),
     Derived(blend::CapturedBlendTopology),
 }
 struct CapturedPrism {
@@ -32,7 +32,7 @@ impl NamedSolid {
     ) -> Result<CapturedNamedSolid, String> {
         let body = match self {
             Self::Prism(body) => {
-                CapturedBody::Prism(CapturedPrism::capture(body, history, document)?)
+                CapturedBody::Prism(Box::new(CapturedPrism::capture(body, history, document)?))
             }
             Self::Derived(body) => CapturedBody::Derived(body.capture_detached(history, document)?),
         };

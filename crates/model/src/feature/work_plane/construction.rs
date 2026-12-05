@@ -16,7 +16,7 @@ impl FeatureSequence<WorkPlaneDefinition> {
         construction: bool,
     ) -> Result<(), FeatureSequenceError> {
         let position = self.position(id)?;
-        self.features[position].construction_datum = construction;
+        std::sync::Arc::make_mut(&mut self.features)[position].construction_datum = construction;
         Ok(())
     }
 }

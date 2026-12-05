@@ -16,7 +16,7 @@ impl FeatureSequence<WorkGeometryDefinition> {
         visible: bool,
     ) -> Result<(), FeatureSequenceError> {
         let position = self.position(id)?;
-        self.features[position].datum_visible = visible;
+        std::sync::Arc::make_mut(&mut self.features)[position].datum_visible = visible;
         Ok(())
     }
 }

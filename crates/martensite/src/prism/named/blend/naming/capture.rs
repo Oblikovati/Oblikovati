@@ -3,19 +3,8 @@
 use super::*;
 
 pub(in crate::prism::named) struct CapturedBlendTopology {
-    resolution: Option<PrismResolution>,
-    achieved_tolerance: Option<PrismAchievedTolerance>,
-    live: Vec<Vec<u8>>,
-    deleted: Vec<Vec<u8>>,
-    splits: SplitTopologyNames,
+    data: std::sync::Arc<BlendNamedData>,
     entries: std::sync::Arc<BTreeMap<Vec<u8>, Shape>>,
-    active_body: Vec<u8>,
-    primary_body: Vec<u8>,
-    shape: Shape,
-    thread_overlays: Vec<crate::DisplayTriangle>,
-    mark_overlays: Vec<crate::DisplayTriangle>,
-    finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
-    cached_properties: Option<crate::ReleaseProbeProperties>,
 }
 
 impl CapturedBlendTopology {
@@ -49,22 +38,8 @@ impl CapturedBlendTopology {
         bindings: ExactReferenceBindings<Shape>,
     ) -> BlendNamedTopology {
         BlendNamedTopology {
-            resolution: self.resolution,
-            achieved_tolerance: self.achieved_tolerance,
-            live: self.live,
-            deleted: self.deleted,
-            splits: self.splits,
+            data: self.data,
             bindings,
-            active_body: self.active_body,
-            primary_body: self.primary_body,
-            shape: self.shape,
-            thread_overlays: self.thread_overlays,
-            mark_overlays: self.mark_overlays,
-            finish_face_colors: self.finish_face_colors,
-            cached_properties: self.cached_properties,
-            cached_face_volumes: None,
-            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
     }
 
@@ -89,19 +64,8 @@ impl BlendNamedTopology {
         document: DocumentGuid,
     ) -> Result<CapturedBlendTopology, String> {
         Ok(CapturedBlendTopology {
-            resolution: self.resolution,
-            achieved_tolerance: self.achieved_tolerance,
-            live: self.live.clone(),
-            deleted: self.deleted.clone(),
-            splits: self.splits.clone(),
+            data: std::sync::Arc::clone(&self.data),
             entries: self.bindings.capture_shared(history, document)?,
-            active_body: self.active_body.clone(),
-            primary_body: self.primary_body.clone(),
-            shape: self.shape.clone(),
-            thread_overlays: self.thread_overlays.clone(),
-            mark_overlays: self.mark_overlays.clone(),
-            finish_face_colors: self.finish_face_colors.clone(),
-            cached_properties: self.cached_properties.clone(),
         })
     }
 }

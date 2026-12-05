@@ -134,7 +134,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
-        tool: Box<BlendNamedTopology>,
+        tool: &BlendNamedTopology,
         operation: oblikovati_model::feature::sketch_prism::PrismBoolean,
         label: &str,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {

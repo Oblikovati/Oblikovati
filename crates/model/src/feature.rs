@@ -107,16 +107,16 @@ pub struct AuthoredFeature<Definition> {
 /// Recipe order shared by future concrete feature definitions and the evaluator.
 #[derive(Clone, Debug)]
 pub struct FeatureSequence<Definition> {
-    features: Vec<AuthoredFeature<Definition>>,
-    dependencies: DependencyGraph<FeatureId>,
+    features: std::sync::Arc<Vec<AuthoredFeature<Definition>>>,
+    dependencies: std::sync::Arc<DependencyGraph<FeatureId>>,
     end_of_part: Option<usize>,
 }
 
 impl<Definition> Default for FeatureSequence<Definition> {
     fn default() -> Self {
         Self {
-            features: Vec::new(),
-            dependencies: DependencyGraph::default(),
+            features: std::sync::Arc::new(Vec::new()),
+            dependencies: std::sync::Arc::new(DependencyGraph::default()),
             end_of_part: None,
         }
     }
@@ -206,8 +206,15 @@ impl<Definition: Clone> FeatureSequence<Definition> {
         &self,
         resolve: impl Fn(FeatureId, bool) -> bool,
     ) -> Self {
+        if self
+            .features
+            .iter()
+            .all(|feature| resolve(feature.id, feature.suppressed) == feature.suppressed)
+        {
+            return self.clone();
+        }
         let mut sequence = self.clone();
-        for feature in &mut sequence.features {
+        for feature in std::sync::Arc::make_mut(&mut sequence.features) {
             feature.suppressed = resolve(feature.id, feature.suppressed);
         }
         sequence

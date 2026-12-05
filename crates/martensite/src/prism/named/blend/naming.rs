@@ -6,25 +6,41 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use oblikovati_model::identity::{DerivedReferenceName, ExactReferenceBindings};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Immutable shared payload of a validated blend/derived body (#4260).
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct BlendNamedData {
+    pub(super) resolution: Option<PrismResolution>,
+    pub(super) achieved_tolerance: Option<PrismAchievedTolerance>,
+    pub(super) live: Vec<Vec<u8>>,
+    pub(super) deleted: Vec<Vec<u8>>,
+    pub(super) splits: SplitTopologyNames,
+    pub(super) active_body: Vec<u8>,
+    pub(super) primary_body: Vec<u8>,
+    pub(super) shape: Shape,
+    pub(super) thread_overlays: Vec<crate::DisplayTriangle>,
+    pub(super) mark_overlays: Vec<crate::DisplayTriangle>,
+    pub(super) finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
+    pub(super) cached_properties: Option<crate::ReleaseProbeProperties>,
+    pub(super) cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
+    pub(super) cached_body_properties:
+        std::sync::Arc<std::sync::OnceLock<crate::AnalyticBodyProperties>>,
+    pub(super) cached_topology_summary:
+        std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
+}
+
 /// Exact live, split and deleted names for a validated candidate result.
 #[derive(Clone)]
 pub struct BlendNamedTopology {
-    resolution: Option<PrismResolution>,
-    achieved_tolerance: Option<PrismAchievedTolerance>,
-    live: Vec<Vec<u8>>,
-    deleted: Vec<Vec<u8>>,
-    splits: SplitTopologyNames,
+    data: std::sync::Arc<BlendNamedData>,
     pub(in crate::prism::named) bindings: ExactReferenceBindings<Shape>,
-    active_body: Vec<u8>,
-    primary_body: Vec<u8>,
-    pub(super) shape: Shape,
-    thread_overlays: Vec<crate::DisplayTriangle>,
-    mark_overlays: Vec<crate::DisplayTriangle>,
-    finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
-    cached_properties: Option<crate::ReleaseProbeProperties>,
-    cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
-    cached_body_properties: std::sync::Arc<std::sync::OnceLock<crate::AnalyticBodyProperties>>,
-    pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
+}
+
+impl std::ops::Deref for BlendNamedTopology {
+    type Target = BlendNamedData;
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
 }
 
 mod capture;
@@ -55,22 +71,24 @@ impl BlendNamedTopology {
         shape: Shape,
     ) -> Self {
         Self {
-            resolution,
-            achieved_tolerance: None,
-            live,
-            deleted,
-            splits: BTreeMap::new(),
+            data: std::sync::Arc::new(BlendNamedData {
+                resolution,
+                achieved_tolerance: None,
+                live,
+                deleted,
+                splits: BTreeMap::new(),
+                active_body,
+                primary_body,
+                shape,
+                thread_overlays: Vec::new(),
+                mark_overlays: Vec::new(),
+                finish_face_colors: BTreeMap::new(),
+                cached_properties: None,
+                cached_face_volumes: None,
+                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
+            }),
             bindings,
-            active_body,
-            primary_body,
-            shape,
-            thread_overlays: Vec::new(),
-            mark_overlays: Vec::new(),
-            finish_face_colors: BTreeMap::new(),
-            cached_properties: None,
-            cached_face_volumes: None,
-            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
     }
     pub(in crate::prism::named) fn is_surface(&self) -> bool {
@@ -97,22 +115,8 @@ impl BlendNamedTopology {
         document: DocumentGuid,
     ) -> Result<Self, String> {
         Ok(Self {
-            resolution: self.resolution,
-            achieved_tolerance: self.achieved_tolerance,
-            live: self.live.clone(),
-            deleted: self.deleted.clone(),
-            splits: self.splits.clone(),
+            data: std::sync::Arc::clone(&self.data),
             bindings: self.bindings.clone_current(history, document)?,
-            active_body: self.active_body.clone(),
-            primary_body: self.primary_body.clone(),
-            shape: self.shape.clone(),
-            thread_overlays: self.thread_overlays.clone(),
-            mark_overlays: self.mark_overlays.clone(),
-            finish_face_colors: self.finish_face_colors.clone(),
-            cached_properties: self.cached_properties.clone(),
-            cached_face_volumes: self.cached_face_volumes.clone(),
-            cached_body_properties: std::sync::Arc::clone(&self.cached_body_properties),
-            cached_topology_summary: std::sync::Arc::clone(&self.cached_topology_summary),
         })
     }
     pub(in crate::prism::named) fn native_edge<'a>(
@@ -393,28 +397,30 @@ impl BlendCandidate {
             self.primary_body.clone()
         };
         Ok(BlendNamedTopology {
-            resolution: self.resolution,
-            achieved_tolerance: self.achieved_tolerance,
-            live,
-            deleted,
-            splits,
+            data: std::sync::Arc::new(BlendNamedData {
+                resolution: self.resolution,
+                achieved_tolerance: self.achieved_tolerance,
+                live,
+                deleted,
+                splits,
+                active_body: body,
+                primary_body,
+                shape: self.shape.clone(),
+                thread_overlays: Vec::new(),
+                mark_overlays: Vec::new(),
+                finish_face_colors: BTreeMap::new(),
+                cached_properties: self
+                    .cached_properties
+                    .as_ref()
+                    .map(|cached| cached.properties.clone()),
+                cached_face_volumes: self
+                    .cached_properties
+                    .as_ref()
+                    .and_then(|cached| cached.face_volumes.clone()),
+                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
+            }),
             bindings,
-            active_body: body,
-            primary_body,
-            shape: self.shape.clone(),
-            thread_overlays: Vec::new(),
-            mark_overlays: Vec::new(),
-            finish_face_colors: BTreeMap::new(),
-            cached_properties: self
-                .cached_properties
-                .as_ref()
-                .map(|cached| cached.properties.clone()),
-            cached_face_volumes: self
-                .cached_properties
-                .as_ref()
-                .and_then(|cached| cached.face_volumes.clone()),
-            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         })
     }
 

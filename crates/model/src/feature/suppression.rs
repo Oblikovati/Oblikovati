@@ -115,7 +115,7 @@ impl<Definition> AuthoredFeature<Definition> {
     }
 }
 
-impl<Definition> FeatureSequence<Definition> {
+impl<Definition: Clone> FeatureSequence<Definition> {
     /// Set or clear a condition without losing definition reads; example: `sequence.set_suppression_condition(id, Some(condition))?`.
     pub fn set_suppression_condition(
         &mut self,
@@ -131,7 +131,7 @@ impl<Definition> FeatureSequence<Definition> {
         if unchanged {
             return Ok(None);
         }
-        self.features[index].store_condition(condition);
+        std::sync::Arc::make_mut(&mut self.features)[index].store_condition(condition);
         Ok(Some(self.replay_from(index)))
     }
 }
