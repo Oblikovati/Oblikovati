@@ -4,6 +4,8 @@
 
 #[path = "owner_surfacing_curve_viewport.rs"]
 mod curve_viewport;
+#[path = "owner_surfacing_diagnostics.rs"]
+pub(super) mod diagnostics;
 #[path = "owner_surfacing_preview.rs"]
 mod preview;
 #[path = "owner_surfacing_viewport_pick.rs"]
@@ -389,6 +391,13 @@ impl_desktop_owner! {
                     }
                     _ => {}
                 }
+            }
+            if self.surfacing_studio.show_curvature_comb {
+                diagnostics::append_curvature_comb_overlays(
+                    &mut scene.triangles,
+                    session.snapshot(),
+                    self.surfacing_studio.diagnostic_shader_params.curvature_scale,
+                );
             }
         }
         if let Some(active) = self.surfacing_studio.active_session.as_ref() {
