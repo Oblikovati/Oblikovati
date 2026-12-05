@@ -3,7 +3,8 @@
 //! (e.g. SubD-to-NURBS bicubic patch meshes) using `BRepBuilderAPIFastSewing` (#4257).
 
 use super::nurbs::build_bspline_surface;
-use martensite_tkbrep::topods::Shape;
+use martensite_tkbrep::{topexp::Explorer, topods::Shape};
+use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIFastSewing;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 
@@ -46,7 +47,34 @@ pub(crate) fn try_build_bspline_patch_shell(
     if status != 0 || result.is_null() {
         return Ok(None);
     }
-    Ok(Some((result.clone(), keys)))
+    let Some(shell) = unwrap_single_shell(result)? else {
+        return Ok(None);
+    };
+    Ok(Some((shell, keys)))
+}
+
+fn unwrap_single_shell(shape: &Shape) -> Result<Option<Shape>, String> {
+    match shape
+        .shape_type()
+        .map_err(|cause| format!("fast sewing shape_type: {cause}"))?
+    {
+        ShapeEnum::Shell => return Ok(Some(shape.clone())),
+        ShapeEnum::Compound => {}
+        _ => return Ok(None),
+    }
+    let mut explorer = Explorer::new(shape, ShapeEnum::Shell, ShapeEnum::Shape)
+        .map_err(|cause| format!("fast sewing shell explorer: {cause}"))?;
+    let mut single: Option<Shape> = None;
+    while explorer.more() {
+        if single.is_some() {
+            return Ok(None);
+        }
+        single = Some(explorer.current().clone());
+        explorer
+            .next()
+            .map_err(|cause| format!("fast sewing shell explorer next: {cause}"))?;
+    }
+    Ok(single)
 }
 
 fn is_eligible(def: &BrepBodyModel) -> bool {
