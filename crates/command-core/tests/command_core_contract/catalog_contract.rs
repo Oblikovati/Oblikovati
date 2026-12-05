@@ -55,7 +55,12 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         .unwrap();
     assert!(edit_tool.prompt().contains("Edit line"));
     let endpoints = feat.wire_handler().into_option().unwrap();
+    assert!(endpoints[0].is_stateless());
+    assert!(!endpoints[0].is_mutating());
     assert_eq!(endpoints[0].invoke("ping").unwrap(), "loft-ok:ping");
+    assert!(!endpoints[1].is_stateless());
+    assert!(endpoints[1].is_mutating());
+    assert!(endpoints[1].invoke("{}").is_err());
     let codec = feat.codec().into_option().unwrap();
     let recipe = SampleLoftRecipe { sections: 3 };
     let encoded = codec.encode_recipe(&recipe).unwrap();

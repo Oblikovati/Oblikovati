@@ -3,7 +3,7 @@
 
 use oblikovati_api::{
     types::BASE_ENVIRONMENT,
-    wire::{METHOD_COMMANDS_EXECUTE, METHOD_UI_SEARCH},
+    wire::{METHOD_COMMANDS_EXECUTE, METHOD_FEATURES_GET, METHOD_UI_SEARCH},
 };
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
@@ -244,11 +244,14 @@ impl CommandSlice for SampleFeatureSlice {
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
-        Surface::Provided(vec![WireEndpoint {
-            method: METHOD_COMMANDS_EXECUTE,
-            description: "Execute Custom Loft command",
-            handler: handle_loft_wire,
-        }])
+        Surface::Provided(vec![
+            WireEndpoint::stateless(
+                METHOD_COMMANDS_EXECUTE,
+                "Execute Custom Loft command",
+                handle_loft_wire,
+            ),
+            WireEndpoint::host_command(METHOD_FEATURES_GET, "Inspect Custom Loft feature"),
+        ])
     }
 }
 
@@ -320,10 +323,10 @@ impl CommandSlice for SampleCommandSlice {
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
-        Surface::Provided(vec![WireEndpoint {
-            method: METHOD_UI_SEARCH,
-            description: "Zoom all command",
-            handler: handle_zoom_wire,
-        }])
+        Surface::Provided(vec![WireEndpoint::stateless(
+            METHOD_UI_SEARCH,
+            "Zoom all command",
+            handle_zoom_wire,
+        )])
     }
 }
