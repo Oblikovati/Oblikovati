@@ -263,15 +263,23 @@ fn exploit_5_feature_slice_trait_not_applicable_and_alias_bypasses() {
     );
     let ws = single_pkg_workspace(&tree, pkg);
 
-    // Valid FeatureSlice trait impl passes.
+    // Valid FeatureSlice trait impl and pattern match on Surface::NotApplicable pass.
     tree.put(
         "crates/part/src/lib.rs",
-        "impl FeatureSlice for ExtrudeSlice { fn ui_panel_spec(&self) { let _ = Surface::NotApplicable(\"headless only\"); } }\n",
+        "impl FeatureSlice for ExtrudeSlice { fn ui_panel_spec(&self) { let s = Surface::NotApplicable(\"headless only\"); match s { Surface::NotApplicable(_) => {}, _ => {} } } }\n",
     );
     check_workspace(tree.root(), &ws, false).unwrap();
 
-    // Every bypass attempt fails.
+    // Every bypass attempt fails (including Pat::Const expressions nested inside a pattern).
     for (bad, expected) in [
+        (
+            "fn sneaky(x: Surface<()>) { match x { const { Surface::NotApplicable(\"todo\") } => {}, _ => {} } }\n",
+            "requires explicit FeatureSlice/CommandSlice context",
+        ),
+        (
+            "fn sneaky(x: Option<&str>) { match x { const { Some(Surface::NotApplicable) } => {}, _ => {} } }\n",
+            "unvalidated NotApplicable path",
+        ),
         (
             "const R: &str = \"headless only\";\nimpl FeatureSlice for ExtrudeSlice { fn ui_panel_spec(&self) { let _ = Surface::NotApplicable(R); } }\n",
             "non-literal",

@@ -323,6 +323,13 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         self.in_pat = prev;
     }
 
+    fn visit_expr(&mut self, node: &'ast Expr) {
+        let prev = self.in_pat;
+        self.in_pat = false;
+        visit::visit_expr(self, node);
+        self.in_pat = prev;
+    }
+
     fn visit_expr_lit(&mut self, node: &'ast ExprLit) {
         self.check_wire_surface_lit(node);
         self.check_bare_epsilon_lit(node);
