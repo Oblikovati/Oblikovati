@@ -114,6 +114,8 @@ mod sketch_relation_delete;
 mod surfacing_studio;
 #[path = "owner_surfacing_viewport.rs"]
 pub(crate) mod surfacing_viewport;
+#[path = "owner_command_line.rs"]
+pub(crate) mod command_line;
 #[path = "owner_windows.rs"]
 mod windows;
 #[path = "owner_work.rs"]
@@ -135,6 +137,10 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     keymap: oblikovati_model::keymap::Keymap,
     keymap_store: Option<Box<dyn oblikovati_model::keymap::KeymapPreferenceAccess>>,
     shortcut_keys: owner_shortcuts::ShortcutKeys,
+    chord_matcher: oblikovati_model::keymap::ChordSequenceMatcher,
+    command_window: oblikovati_model::cmdline::CommandWindowState,
+    pending_command_action_seq: u64,
+    pending_command_action: Option<(u64, oblikovati_gui::GuiShellAction)>,
     ambient_selection: oblikovati_session::selection::AmbientSelectionFilter,
     surface_pick_filter: oblikovati_session::selection::SurfacePickFilter,
     advanced_surfacing_enabled: bool,
@@ -280,6 +286,10 @@ impl<
             keymap: oblikovati_model::keymap::Keymap::desktop_defaults(),
             keymap_store: None,
             shortcut_keys: Default::default(),
+            chord_matcher: Default::default(),
+            command_window: Default::default(),
+            pending_command_action_seq: 0,
+            pending_command_action: None,
             ambient_selection: Default::default(),
             surface_pick_filter: Default::default(),
             advanced_surfacing_enabled: true,

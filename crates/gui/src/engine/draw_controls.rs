@@ -71,6 +71,9 @@ impl GuiFrameEngine {
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);
+        self.command_bar.set_open(visibility.command_bar);
+        self.command_bar
+            .consume_pending_action(&request.commands, &mut selected);
         let focus = self.accessible_focus.take();
         if let Some(crate::GuiAccessibleFocus::ClosePrompt(choice)) = focus {
             self.document_files.focus_close_prompt(choice);
@@ -158,12 +161,10 @@ impl GuiFrameEngine {
             open_inference_scope,
         );
         self.metadata.panel(ui, &request.commands, &mut selected);
-        self.clear_appearance
-            .panel(ui, &request.commands, &mut selected);
-        self.selection_filter
-            .draw(ui, &request.commands, &mut selected);
-        self.history_browser
-            .draw(ui, &request.commands, &mut selected);
+        self.clear_appearance.panel(ui, &request.commands, &mut selected);
+        self.selection_filter.draw(ui, &request.commands, &mut selected);
+        self.history_browser.draw(ui, &request.commands, &mut selected);
+        self.command_bar.draw(ui, &request.commands, &mut selected);
         self.ribbon.draw_aux_docks(ui, request, (band_height, (!self.home.active).then_some(area)), &mut selected);
         let parameter_actions = self.parameter_editor.panel(ui);
         self.workspace
@@ -325,10 +326,8 @@ impl GuiFrameEngine {
         if let Some(path) = apply_home_requests(&mut self.home, &mut self.document_files) {
             self.document_tabs.menu.properties.request_file(&path);
         }
-        self.document_files
-            .panel(ui, commands, &mut selected, icons);
-        self.preferences
-            .panel(ui, commands, &mut selected, self.home.active, icons);
+        self.document_files.panel(ui, commands, &mut selected, icons);
+        self.preferences.panel(ui, commands, &mut selected, self.home.active, icons);
         Self::draw_asset_docks(
             (&mut self.material_browser, &mut self.appearance_browser),
             ui,

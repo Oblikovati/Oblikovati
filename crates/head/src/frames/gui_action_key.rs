@@ -287,6 +287,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Extrude { .. }
         | GuiShellAction::DismissSketchPlacementFailure
         | GuiShellAction::SelectSketchHudField(_)
+        | GuiShellAction::CommandBar(_)
         | GuiShellAction::Rule(_) => {
             return None;
         }

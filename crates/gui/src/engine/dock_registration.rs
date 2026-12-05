@@ -60,7 +60,8 @@ fn register_model_windows(engine: &mut GuiFrameEngine) -> Result<(), String> {
     engine.create_dialogs.register_dockables(registry)?;
     engine.move_body_dialog.register_dockable(registry)?;
     engine.history_browser.register_dockable(registry)?;
-    engine.selection_filter.register_dockable(registry)
+    engine.selection_filter.register_dockable(registry)?;
+    engine.command_bar.register_dockable(registry)
 }
 
 #[cfg(test)]
@@ -94,6 +95,7 @@ impl GuiFrameEngine {
         self.sketch_text.escape_consumed()
             || self.dimension_value_editor.had_keyboard()
             || self.dimension_properties.had_keyboard()
+            || self.command_bar.had_keyboard()
     }
 
     pub(super) fn prepare_dock_owners(

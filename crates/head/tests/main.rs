@@ -53,6 +53,7 @@ mod advanced_surfacing_surfaces_ext;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_transform;
 mod arguments;
+mod command_bar_and_shortcuts;
 #[cfg(target_os = "linux")]
 mod history_browser;
 #[cfg(target_os = "linux")]

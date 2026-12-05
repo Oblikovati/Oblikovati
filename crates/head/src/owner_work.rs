@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-#[macro_use]
-#[path = "owner_work_part_view.rs"]
-mod part_view_work;
-#[macro_use]
-#[path = "owner_work_extrusion.rs"]
-mod extrusion_work;
-#[macro_use]
-#[path = "owner_work_document.rs"]
-mod document_work;
-#[macro_use]
-#[path = "owner_work_selection.rs"]
-mod selection_work;
-#[macro_use]
-#[path = "owner_work_model_state.rs"]
-mod model_state_work;
+#[macro_use] #[path = "owner_work_part_view.rs"] mod part_view_work;
+#[macro_use] #[path = "owner_work_extrusion.rs"] mod extrusion_work;
+#[macro_use] #[path = "owner_work_document.rs"] mod document_work;
+#[macro_use] #[path = "owner_work_selection.rs"] mod selection_work;
+#[macro_use] #[path = "owner_work_model_state.rs"] mod model_state_work;
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -90,7 +80,7 @@ impl<
         &mut self,
         event: oblikovati_viewport::ViewportEvent,
     ) -> oblikovati_viewport::ViewportEvent {
-        self.shortcut_keys.resolve(&self.keymap, event)
+        self.resolve_desktop_shortcut(event)
     }
     fn set_document_units_from_gui(
         &mut self,
@@ -466,7 +456,9 @@ impl<
             || free_move_changed)
     }
     fn take_command_notice(&mut self) -> Option<DesktopCommandNotice> {
-        self.command_notice.take()
+        let notice = self.command_notice.take()?;
+        self.record_notice_in_command_bar(&notice);
+        Some(notice)
     }
     fn poll(&mut self, budget: usize) -> Result<HeadWorkStatus, String> {
         if budget == 0 {
@@ -477,6 +469,7 @@ impl<
     }
     crate::work_datum::datum_view_owner_methods!();
     crate::work_rules::rule_owner_methods!();
+    crate::work_command_bar::command_bar_owner_methods!();
     fn take_scene(&mut self) -> Result<Option<crate::HeadSceneUpdate>, String> {
         self.take_scene_with_view_visibility()
     }

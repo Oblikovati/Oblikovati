@@ -219,18 +219,25 @@ pub(super) fn dispatch_shortcut_action(
     action: &GuiShellAction,
 ) -> Result<bool, String> {
     let revol = *action == GuiShellAction::Revolve(oblikovati_gui::GuiRevolveAction::Open);
-    if *action != GuiShellAction::OpenExtrude && !revol {
-        return dispatch_gui_action(window, owner, action);
+    if *action == GuiShellAction::OpenExtrude || revol {
+        if !action.dispatchable(&owner.gui_command_state()?) {
+            return Ok(false);
+        }
+        if revol {
+            window.request_revolve();
+        } else {
+            window.request_extrusion();
+        }
+        return Ok(true);
     }
-    if !action.dispatchable(&owner.gui_command_state()?) {
-        return Ok(false);
+    if crate::owner::command_line::is_gui_dialog_action(action) {
+        if !action.dispatchable(&owner.gui_command_state()?) {
+            return Ok(false);
+        }
+        owner.queue_gui_command_action(action.clone());
+        return Ok(true);
     }
-    if revol {
-        window.request_revolve();
-    } else {
-        window.request_extrusion();
-    }
-    Ok(true)
+    dispatch_gui_action(window, owner, action)
 }
 pub(super) fn dispatch_gui_action(
     window: &mut dyn HeadWindow,
@@ -268,6 +275,13 @@ pub(super) fn dispatch_action(
             return authoring::dispatch_constraint_settings(
                 window, owner, action, *document, expected, settings,
             );
+        }
+        GuiShellAction::CommandBar(cmd_action) => {
+            let follow_up = owner.command_bar_action_from_gui(cmd_action)?;
+            if let Some(next) = follow_up {
+                return dispatch_action(window, owner, &next, report);
+            }
+            return Ok(true);
         }
         GuiShellAction::JumpHistoryTo { document, position } => {
             return owner.jump_history_with_window(*document, *position, window);

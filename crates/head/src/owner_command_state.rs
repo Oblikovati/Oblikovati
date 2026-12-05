@@ -483,6 +483,7 @@ impl_desktop_owner! {
             sketch_acad_import: self.gui_sketch_acad_import_state(),
             rules: self.rules.snapshot(Some(document)),
             advanced_surfacing: self.gui_advanced_surfacing_state(),
+            command_bar: self.gui_command_bar_state(),
         })
     }
 }

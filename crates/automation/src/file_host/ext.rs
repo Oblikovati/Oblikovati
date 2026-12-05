@@ -215,6 +215,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                         self.source,
                         self.version,
                         &mut self.transient_brep,
+                        self.keymap.as_deref(),
                         self.sketch_preferences.is_some(),
                         self.part_preferences.is_some(),
                         method,

@@ -29,6 +29,7 @@ pub(crate) struct ToolVisibility {
     pub parameters: bool,
     pub selection_filter: bool,
     pub history: bool,
+    pub command_bar: bool,
 }
 
 #[derive(Debug)]
@@ -473,6 +474,7 @@ impl WorkspaceLayout {
                 ("Parameters", &mut tv.parameters),
                 ("Selection Filter", &mut tv.selection_filter),
                 ("History Browser", &mut tv.history),
+                ("Command Bar", &mut tv.command_bar),
             ] {
                 ui.checkbox(label, flag);
             }

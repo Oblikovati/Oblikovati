@@ -24,6 +24,21 @@ macro_rules! forward_owner_core_work {
         ) -> oblikovati_viewport::ViewportEvent {
             self.$owner.resolve_shortcut(event)
         }
+        fn command_bar_action_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiCommandBarAction,
+        ) -> Result<Option<oblikovati_gui::GuiShellAction>, String> {
+            self.$owner.command_bar_action_from_gui(action)
+        }
+        fn funnel_command_typing(
+            &mut self,
+            event: oblikovati_viewport::ViewportEvent,
+        ) -> (bool, Option<oblikovati_gui::GuiShellAction>) {
+            self.$owner.funnel_command_typing(event)
+        }
+        fn queue_gui_command_action(&mut self, action: oblikovati_gui::GuiShellAction) {
+            self.$owner.queue_gui_command_action(action);
+        }
         fn saved_document_path(&self, document: u64) -> Result<&std::path::Path, String> {
             self.$owner.saved_document_path(document)
         }
