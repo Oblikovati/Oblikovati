@@ -389,3 +389,107 @@ fn b6_surfacing_schemas_document_set_planar_flange_blend_and_trim_keep() {
     assert!(blend.contains_key("bodyRefs"));
     assert!(blend["bodyRefs"]["description"].as_str().is_some());
 }
+
+#[test]
+fn g33_skin_without_knots_and_partial_spec_with_body_refs_on_flange_and_blend() {
+    let mut files = FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
+    let mut guids = TestGuids(3301);
+    let policy = test_policy();
+    let mut replay = PartReplayService::with_policy(policy).unwrap();
+    let extrude = TestExtrudeAccess(policy);
+    let mut registry = TransientBrepRegistry::new();
+    let mut factory = SilentFactory;
+    let host = make_part_host(
+        &mut files,
+        &mut guids,
+        &mut factory,
+        &mut replay,
+        &extrude,
+        &mut registry,
+        "e2-g33-partial-spec",
+    );
+
+    // G33: Create two cubic skins with `knots` (and `weights`) omitted on all sections.
+    for (name, x0, x1) in [("SkinA", 0.0, 4.0), ("SkinB", 8.0, 12.0)] {
+        let dx = (x1 - x0) / 3.0;
+        let _: FeatureInfo = wire_call(
+            &host,
+            METHOD_FEATURES_ADD,
+            &AddFeatureArgs {
+                kind: "skin".into(),
+                args: JsonValue(Some(json!({
+                    "sections": [
+                        {
+                            "degree": 3,
+                            "controlPoints": [
+                                [x0, 0.0, 0.0],
+                                [x0 + dx, 0.0, 0.2],
+                                [x0 + 2.0 * dx, 0.0, 0.2],
+                                [x1, 0.0, 0.0]
+                            ]
+                        },
+                        {
+                            "degree": 3,
+                            "controlPoints": [
+                                [x0, 6.0, 0.0],
+                                [x0 + dx, 6.0, 0.2],
+                                [x0 + 2.0 * dx, 6.0, 0.2],
+                                [x1, 6.0, 0.0]
+                            ]
+                        }
+                    ],
+                    "name": name
+                }))),
+            },
+        )
+        .unwrap_or_else(|e| panic!("add cubic skin {name} without knots: {e}"));
+    }
+
+    // IMPLEMENTATION-GAPS.md:516: flange with bodyRefs + partial spec = { length: 10 }.
+    let flange_partial: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "flange".into(),
+            args: JsonValue(Some(json!({
+                "bodyRefs": ["SkinA"],
+                "spec": { "length": 10.0 },
+                "name": "FlangePartialSpec"
+            }))),
+        },
+    )
+    .expect("flange with bodyRefs + partial spec must succeed");
+    assert_eq!(flange_partial.name, "FlangePartialSpec");
+
+    // flange with bodyRefs + empty spec = {}.
+    let flange_empty: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "flange".into(),
+            args: JsonValue(Some(json!({
+                "bodyRefs": ["SkinA"],
+                "spec": {},
+                "name": "FlangeEmptySpec"
+            }))),
+        },
+    )
+    .expect("flange with bodyRefs + empty spec must succeed");
+    assert_eq!(flange_empty.name, "FlangeEmptySpec");
+
+    // freeformBlend with bodyRefs + partial spec holding only edge fields.
+    let blend_partial: FeatureInfo = wire_call(
+        &host,
+        METHOD_FEATURES_ADD,
+        &AddFeatureArgs {
+            kind: "freeformBlend".into(),
+            args: JsonValue(Some(json!({
+                "bodyRefs": ["SkinA", "SkinB"],
+                "spec": { "edgeA": "uMax", "edgeB": "uMin" },
+                "name": "BlendPartialSpec"
+            }))),
+        },
+    )
+    .expect("freeformBlend with bodyRefs + partial edge spec must succeed");
+    assert_eq!(blend_partial.name, "BlendPartialSpec");
+}
