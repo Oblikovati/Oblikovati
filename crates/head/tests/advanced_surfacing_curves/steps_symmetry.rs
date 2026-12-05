@@ -5,10 +5,12 @@
 use super::{ActiveCurveModal, CurvesCvSymmetryWorld};
 use cucumber::{given, then, when};
 use oblikovati_gui::{
-    GuiAdvancedSurfacingAction, GuiSymmetryPlanePreset, SymmetricModelingOptionsWindow,
+    GuiAdvancedSurfacingAction, GuiSurfacePrimitiveKind, GuiSymmetryPlanePreset,
+    SymmetricModelingOptionsWindow,
 };
 use oblikovati_head::HeadWork;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
+use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_model::surfacing::ContinuityOrder;
 use oblikovati_model::surfacing::cv_edit::{CvMoveMode, move_surface_cv};
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
@@ -132,7 +134,7 @@ fn then_mirrored_cv_moves_mirrored_5mm(world: &mut CurvesCvSymmetryWorld) {
     );
 }
 
-#[when("I locate Symmetric Modeling in the tool palette")]
+#[when("I start Symmetric Modeling from the ribbon")]
 fn when_locate_symmetric_modeling_palette(world: &mut CurvesCvSymmetryWorld) {
     world.ensure_owner_part();
     world
@@ -200,4 +202,102 @@ fn then_centerline_cv_moves_only_within_plane(world: &mut CurvesCvSymmetryWorld)
     assert!((delta[0] - world.sym_move_delta_cm[0]).abs() < 1e-9);
     assert!(delta[1].abs() < 1e-9);
     assert!((delta[2] - world.sym_move_delta_cm[2]).abs() < 1e-9);
+}
+
+// --- Realize Mirror creates an undoable associative Mirror feature (symmetric-modeling-21) ---
+
+#[given("a half-body surface with Symmetric Modeling enabled across the XZ Origin Plane")]
+fn given_half_body_with_symmetry_xz(world: &mut CurvesCvSymmetryWorld) {
+    world.ensure_owner_part();
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateSurfacePrimitiveKind(
+            GuiSurfacePrimitiveKind::Plane,
+        ))
+        .expect("stage plane");
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::AcceptSurfacingTool)
+        .expect("commit half-body surface");
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetSymmetryPlane(
+            GuiSymmetryPlanePreset::Xz,
+        ))
+        .expect("set XZ symmetry plane");
+    if !world.owner.surfacing_symmetry().enabled {
+        world
+            .owner
+            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::ToggleSymmetry)
+            .expect("enable Symmetric Modeling");
+    }
+    assert!(world.owner.surfacing_symmetry().enabled);
+}
+
+#[when("I invoke Realize Mirror")]
+fn when_invoke_realize_mirror(world: &mut CurvesCvSymmetryWorld) {
+    world
+        .owner
+        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateSymmetricGeometry)
+        .expect("Realize Mirror across XZ Plane");
+}
+
+#[then("an associative Mirror feature is committed in the Model Browser")]
+fn then_associative_mirror_committed_in_browser(world: &mut CurvesCvSymmetryWorld) {
+    let doc_id = world.active_doc_id();
+    let features = world
+        .owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features();
+    assert_eq!(features.len(), 2, "expected base surface + Mirror feature");
+    let PartFeatureDefinition::Mirror(mirror) = features[1].definition() else {
+        panic!("expected associative PartFeatureDefinition::Mirror");
+    };
+    assert_eq!(mirror.recipe().normal, [0.0, 1.0, 0.0]);
+    let browser = world
+        .owner
+        .gui_command_state()
+        .expect("gui state")
+        .browser
+        .expect("Model Browser");
+    assert_eq!(browser.features.len(), 2);
+}
+
+#[then("Undo cleanly removes the realized Mirror feature")]
+fn then_undo_cleanly_removes_realized_mirror(world: &mut CurvesCvSymmetryWorld) {
+    let doc_id = world.active_doc_id();
+    // Jump transaction cursor back by 1 (undoing the Realize Mirror transaction).
+    let tx_pos = world
+        .owner
+        .gui_command_state()
+        .expect("gui state")
+        .histories
+        .iter()
+        .find(|h| h.document == doc_id)
+        .map(|h| h.position)
+        .expect("history position");
+    assert!(tx_pos >= 1, "expected undoable transaction cursor");
+    world
+        .owner
+        .jump_history_from_gui(doc_id, tx_pos - 1)
+        .expect("undo Realize Mirror");
+    let features = world
+        .owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .unwrap()
+        .snapshot()
+        .work_geometry
+        .features();
+    assert_eq!(
+        features.len(),
+        1,
+        "Undo must cleanly remove the realized Mirror feature"
+    );
 }
