@@ -66,10 +66,10 @@ pub(in crate::prism::named) fn evaluate_stitch_result(
     }
     let resolution = surfaces.first().and_then(|s| body_resolution(s));
     let shapes = collect_input_shapes(surfaces, history, document)?;
-    let (sewed, report) = sew_surface_shapes(&shapes, input.maximum_tolerance_cm)?;
+    let (sewed, _) = perform_sewing(&shapes, input.maximum_tolerance_cm)?;
 
     if !input.maintain_as_surface
-        && report.closed_shell
+        && is_closed_shell(&sewed)?
         && let Some(solid) = try_make_closed_solid(&sewed)
     {
         let topology =
@@ -113,6 +113,15 @@ pub(crate) fn sew_surface_shapes(
     shapes: &[Shape],
     tolerance_cm: f64,
 ) -> Result<(Shape, StitchAnalysisReport), String> {
+    let (sewed, sewing) = perform_sewing(shapes, tolerance_cm)?;
+    let report = classify_sewed_edges(&sewing, &sewed)?;
+    Ok((sewed, report))
+}
+
+fn perform_sewing(
+    shapes: &[Shape],
+    tolerance_cm: f64,
+) -> Result<(Shape, BRepBuilderAPISewing), String> {
     if !tolerance_cm.is_finite() || tolerance_cm <= 0.0 {
         return Err(format!(
             "stitch tolerance {tolerance_cm}: expected a finite positive tolerance in cm"
@@ -135,8 +144,41 @@ pub(crate) fn sew_surface_shapes(
     if faces.is_empty() {
         return Err("stitch sewing produced zero faces".into());
     }
-    let report = classify_sewed_edges(&sewing, &sewed)?;
-    Ok((sewed, report))
+    Ok((sewed, sewing))
+}
+
+fn is_closed_shell(sewed: &Shape) -> Result<bool, String> {
+    if !matches!(sewed.shape_type(), Ok(ShapeEnum::Shell | ShapeEnum::Solid)) {
+        return Ok(false);
+    }
+    let mut edge_faces = IndexedDataMapOfShapeListOfShape::default();
+    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut edge_faces)
+        .map_err(|cause| cause.to_string())?;
+    for i in 1..=edge_faces.extent() {
+        let Ok(edge_shape) = edge_faces.find_key(i) else {
+            continue;
+        };
+        let Ok(edge) = martensite_tkbrep::topods::edge(edge_shape) else {
+            continue;
+        };
+        if BRepTool::degenerated(&edge).unwrap_or(true) {
+            continue;
+        }
+        let Ok(faces) = edge_faces.find_from_index(i) else {
+            continue;
+        };
+        if count_distinct_shapes(faces) == 1 {
+            let is_seam = faces
+                .first()
+                .and_then(|f| face(f).ok())
+                .and_then(|f| BRepTool::is_closed_on_face(&edge, &f).ok())
+                .unwrap_or(false);
+            if !is_seam {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
 }
 
 fn classify_sewed_edges(

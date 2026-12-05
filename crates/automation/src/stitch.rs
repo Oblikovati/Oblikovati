@@ -234,44 +234,30 @@ fn resolve_wire_surfaces(
         }
         return Ok(keys);
     }
+    let name_to_id: std::collections::HashMap<&str, u64> = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .map(|f| (f.name(), f.id().0))
+        .collect();
+    let id_to_body: std::collections::HashMap<u64, &oblikovati_martensite::NamedSolid> = evaluation
+        .ordered_body_outputs()
+        .map(|(fid, body)| (fid.0, body))
+        .collect();
     let mut keys = Vec::with_capacity(refs.len());
     for raw in refs {
         let trimmed = raw.trim();
-        if let Some(key) = resolve_feature_body_key(snapshot, evaluation, history, guid, trimmed)? {
-            keys.push(key);
+        if let Some(&fid) = name_to_id.get(trimmed)
+            && let Some(body) = id_to_body.get(&fid)
+        {
+            keys.push(
+                body.body_reference_key(history, guid)
+                    .map_err(Error)?
+                    .to_vec(),
+            );
         } else {
             keys.push(crate::reference_bytes::hex_bytes(trimmed)?);
         }
     }
     Ok(keys)
-}
-
-fn resolve_feature_body_key(
-    snapshot: &DocumentSnapshot,
-    evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
-        oblikovati_martensite::NamedSolid,
-        oblikovati_martensite::EvaluationFailure,
-    >,
-    history: &oblikovati_model::history::DocumentEditHistory,
-    guid: oblikovati_model::identity::DocumentGuid,
-    name: &str,
-) -> Result<Option<Vec<u8>>, Error> {
-    let Some(feat) = snapshot
-        .work_geometry
-        .features()
-        .iter()
-        .find(|f| f.name() == name)
-    else {
-        return Ok(None);
-    };
-    for (fid, body) in evaluation.ordered_body_outputs() {
-        if fid == feat.id() {
-            return Ok(Some(
-                body.body_reference_key(history, guid)
-                    .map_err(Error)?
-                    .to_vec(),
-            ));
-        }
-    }
-    Ok(None)
 }
