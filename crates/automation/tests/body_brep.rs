@@ -67,6 +67,10 @@ mod surfacing_s1_s28;
 mod surfacing_step7b;
 #[path = "body_brep/unified_w1_interop.rs"]
 mod unified_w1_interop;
+#[path = "body_brep/unified_w2a_api.rs"]
+mod unified_w2a_api;
+#[path = "body_brep/unified_w2a_curves.rs"]
+mod unified_w2a_curves;
 
 #[derive(Default)]
 pub(crate) struct SilentObserver;
