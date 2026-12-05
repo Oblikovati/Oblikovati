@@ -278,6 +278,7 @@ fn surfacing_car_workload_profile_and_perf_guard() {
                 body_index: idx as i64,
                 precise: false,
                 oriented: false,
+                ..Default::default()
             },
         )
         .unwrap();

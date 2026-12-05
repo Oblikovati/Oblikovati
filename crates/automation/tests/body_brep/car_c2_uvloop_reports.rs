@@ -135,6 +135,7 @@ fn gap15_gap16_gap25_uv_loop_overshoot_and_wheel_arch_notch_with_trim_report() {
             body_index: 0,
             precise: false,
             oriented: false,
+            ..Default::default()
         },
     )
     .expect("rangeBox");

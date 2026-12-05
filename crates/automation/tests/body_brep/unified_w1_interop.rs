@@ -246,6 +246,7 @@ fn w1_parameter_expression_drives_skin_crown_and_cv_sculpt_supersedes_with_renam
                     face_key,
                     mode: FACE_EVAL_POINT_AT_PARAM.into(),
                     inputs: Some(vec![0.5, 0.5]),
+                    ..Default::default()
                 })
                 .expect("body.faceEvaluate on Skin1");
             eval.points.unwrap()[2]

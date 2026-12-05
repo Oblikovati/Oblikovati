@@ -8,6 +8,7 @@ use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
+pub(crate) mod brep_wire;
 mod cache;
 mod face_eval;
 pub(crate) mod geometry;

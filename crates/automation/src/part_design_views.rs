@@ -87,6 +87,8 @@ pub(crate) fn info(view: &PartDesignView) -> PartDesignViewInfo {
         standard_orientation: view.standard_orientation(),
         camera: view.camera().cloned().map(Box::new),
         hidden_body_keys: Some(view.hidden_body_keys().iter().cloned().collect()),
+        hidden_collection_i_ds: (!view.hidden_collection_ids().is_empty())
+            .then(|| view.hidden_collection_ids().iter().cloned().collect()),
     }
 }
 pub(super) fn list<O: TransactionObserver, W: WorkspaceObserver>(

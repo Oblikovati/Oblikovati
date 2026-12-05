@@ -4,40 +4,12 @@
 //! dependent feature/sketch IDs across `work_geometry` and `sketches`.
 
 use crate::{Error, decode, encode, part_owner::active_part};
+pub use oblikovati_api::wire::METHOD_FEATURES_DEPENDENCIES;
+use oblikovati_api::wire::{FeatureDependenciesArgs, FeatureDependenciesResult};
 use oblikovati_model::feature::{FeatureId, FeatureReadKey};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-
-/// Exact wire method name matching `Oblikovati.API` `bc7cdfc`.
-pub const METHOD_FEATURES_DEPENDENCIES: &str = "features.dependencies";
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FeatureDependenciesArgs {
-    #[serde(default)]
-    document: u64,
-    id: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FeatureDependenciesResult {
-    id: u64,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    feature_ids: Vec<u64>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    sketch_ids: Vec<u64>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    parameter_ids: Vec<u64>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    work_plane_ids: Vec<u64>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    dependent_feature_ids: Vec<u64>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    dependent_sketch_ids: Vec<u64>,
-}
 
 pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
@@ -105,13 +77,14 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         }
     }
 
+    let non_empty = |set: BTreeSet<u64>| (!set.is_empty()).then(|| set.into_iter().collect());
     encode(&FeatureDependenciesResult {
         id: args.id,
-        feature_ids: feature_ids.into_iter().collect(),
-        sketch_ids: sketch_ids.into_iter().collect(),
-        parameter_ids: parameter_ids.into_iter().collect(),
-        work_plane_ids: work_plane_ids.into_iter().collect(),
-        dependent_feature_ids: dependent_feature_ids.into_iter().collect(),
-        dependent_sketch_ids: dependent_sketch_ids.into_iter().collect(),
+        feature_i_ds: non_empty(feature_ids),
+        sketch_i_ds: non_empty(sketch_ids),
+        parameter_i_ds: non_empty(parameter_ids),
+        work_plane_i_ds: non_empty(work_plane_ids),
+        dependent_feature_i_ds: non_empty(dependent_feature_ids),
+        dependent_sketch_i_ds: non_empty(dependent_sketch_ids),
     })
 }

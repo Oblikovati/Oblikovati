@@ -44,6 +44,7 @@ pub(super) struct FileHostExtState {
     views_styles: crate::views_styles_api::ViewsStylesState,
     pub(super) shell_ui: crate::shell_ui_api::ShellUiState,
     pub(super) w3a: crate::w3a::Wave3aState,
+    pub(super) unified_ux: crate::unified_ux::UnifiedUxState,
     sub_types: Vec<DocumentSubTypeInfo>,
     browser_panes: Vec<BrowserPaneSpec>,
     replaced_refs: BTreeMap<(String, String), String>,
@@ -57,6 +58,7 @@ impl Default for FileHostExtState {
             views_styles: Default::default(),
             shell_ui: Default::default(),
             w3a: Default::default(),
+            unified_ux: Default::default(),
             sub_types: documents_ext::default_sub_types(),
             browser_panes: Vec::new(),
             replaced_refs: BTreeMap::new(),
@@ -66,6 +68,28 @@ impl Default for FileHostExtState {
 }
 
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
+    pub(super) fn activate_part_design_view(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let reply = crate::part_view_display::activate(
+            self.files,
+            &mut self.part_topology,
+            &mut self.part_view_display,
+            decode(METHOD_PART_DESIGN_VIEWS_ACTIVATE, request)?,
+        )?;
+        if let Ok(doc_id) = crate::part_owner::active_part(self.files)
+            && let Ok(session) = self.files.workspace().session(doc_id)
+            && let Some(active) = session
+                .snapshot()
+                .part_design_views
+                .as_ref()
+                .and_then(|v| v.active())
+        {
+            self.ext
+                .unified_ux
+                .sync_active_view_collections(doc_id, active.hidden_collection_ids());
+        }
+        Ok(reply)
+    }
+
     pub(super) fn ext_dispatch(
         &mut self,
         method: &str,
@@ -167,8 +191,23 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             }
             _ => self
                 .ext
-                .w3a
-                .dispatch(self.files, method, request)
+                .unified_ux
+                .dispatch(
+                    self.files,
+                    &mut self.part_update,
+                    &mut self.part_topology,
+                    method,
+                    request,
+                )
+                .or_else(|| {
+                    self.ext.w3a.dispatch(
+                        self.files,
+                        &mut self.part_update,
+                        &mut self.part_topology,
+                        method,
+                        request,
+                    )
+                })
                 .or_else(|| self.ext.views_styles.dispatch(self.files, method, request))
                 .or_else(|| {
                     self.ext.shell_ui.dispatch(

@@ -32,6 +32,7 @@ fn body_query_caches_persist_across_file_hosts_and_invalidate_on_edit() {
                 body_index: 0,
                 precise: false,
                 oriented: false,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -251,6 +252,7 @@ fn body_strokes_face_evaluate_convexity_and_transient_key_end_to_end() {
             face_key: top_face_key.clone(),
             mode: FACE_EVAL_CLOSEST_POINT.into(),
             inputs: Some(vec![2.0, 1.0, 5.0]),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -270,6 +272,7 @@ fn body_strokes_face_evaluate_convexity_and_transient_key_end_to_end() {
             face_key: top_face_key.clone(),
             mode: FACE_EVAL_POINT_AT_PARAM.into(),
             inputs: Some(uvs.clone()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -283,6 +286,7 @@ fn body_strokes_face_evaluate_convexity_and_transient_key_end_to_end() {
             face_key: top_face_key.clone(),
             mode: FACE_EVAL_NORMAL_AT_PARAM.into(),
             inputs: Some(uvs.clone()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -297,6 +301,7 @@ fn body_strokes_face_evaluate_convexity_and_transient_key_end_to_end() {
             face_key: top_face_key,
             mode: FACE_EVAL_TANGENTS.into(),
             inputs: Some(uvs.clone()),
+            ..Default::default()
         },
     )
     .unwrap();

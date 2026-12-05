@@ -55,17 +55,33 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         let evaluation = self.current_part(files, document)?;
         let mut solid_idx = 0usize;
         let mut surface_idx = 0usize;
+        let mut wire_idx = 0usize;
         let mut out = Vec::new();
-        for (index, body) in evaluation.ordered_bodies().enumerate() {
-            let surface = body.is_surface();
-            let default_name = if surface {
+        for (index, (feature_id, body)) in evaluation.ordered_body_outputs().enumerate() {
+            let encoded = body.body_reference_key(session.history(), guid)?;
+            let topology = body.topology_summary(session.history(), guid, encoded)?;
+            let default_name = if topology.faces == 0 {
+                wire_idx += 1;
+                format!("Crv{wire_idx}")
+            } else if body.is_surface() {
                 surface_idx += 1;
                 format!("Srf{surface_idx}")
             } else {
                 solid_idx += 1;
                 format!("Solid{solid_idx}")
             };
-            let info = build_body_info(files, session, guid, document, index, default_name, body)?;
+            let info = build_body_info(
+                files,
+                session,
+                guid,
+                document,
+                index,
+                feature_id,
+                default_name,
+                body,
+                encoded,
+                &topology,
+            )?;
             out.push(info);
         }
         Ok(out)
@@ -251,33 +267,65 @@ impl PartReplayService {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_body_info<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
     session: &DocumentSession<O>,
     guid: DocumentGuid,
     document: u64,
     index: usize,
+    feature_id: FeatureId,
     default_name: String,
     body: &NamedSolid,
+    encoded: &[u8],
+    topology: &oblikovati_martensite::PrismTopologySummary,
 ) -> Result<BodyInfo, String> {
-    let encoded = body.body_reference_key(session.history(), guid)?;
-    let topology = body.topology_summary(session.history(), guid, encoded)?;
+    let history = session.history();
     let key = hex_encode(encoded);
     let reference = AssignmentReference::new(&key, vec![])?;
-    let material_id = session
-        .snapshot()
+    let snapshot = session.snapshot();
+    let material_id = snapshot
         .assets
         .assignments
         .effective_material_id(&reference)
         .unwrap_or_default()
         .into();
+    let feature_name = snapshot
+        .work_geometry
+        .get(feature_id)
+        .map(|feat| feat.name().to_owned())
+        .unwrap_or_default();
+    let face_keys: Vec<String> = body
+        .face_reference_keys(history, guid)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 1))
+        .map(|k| hex_encode(&k))
+        .collect();
+    let edge_keys: Vec<String> = body
+        .subentity_reference_keys(history, guid)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2))
+        .map(|k| hex_encode(&k))
+        .collect();
+    let solid = !body.is_surface() && topology.solid;
+    let kind = if topology.faces == 0 {
+        "wire"
+    } else if solid {
+        "solid"
+    } else if !body.is_surface() && topology.shells > 1 {
+        "composite"
+    } else {
+        "surface"
+    };
     let (custom_name, style) = files
         .body_display_metadata(document, &key)
         .map_err(|cause| cause.to_string())?;
     Ok(BodyInfo {
         index: api_count("body index", index)?,
         name: custom_name.map(Into::into).unwrap_or(default_name),
-        solid: !body.is_surface() && topology.solid,
+        solid,
         visible: session.body_visible(&key),
         faces: api_count("faces", topology.faces)?,
         edges: api_count("edges", topology.edges)?,
@@ -287,6 +335,12 @@ fn build_body_info<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFile
         key,
         style: style.unwrap_or_default().into(),
         material_id,
+        feature_id: feature_id.0,
+        feature_name,
+        kind: kind.into(),
+        face_keys: (!face_keys.is_empty()).then_some(face_keys),
+        edge_keys: (!edge_keys.is_empty()).then_some(edge_keys),
+        collection_id: String::new(),
     })
 }
 

@@ -68,6 +68,8 @@ impl StoredScalar {
             unit: self.unit.clone(),
             value: self.value,
             integer: self.integer,
+            expression: String::new(),
+            parameter_id: 0,
         }
     }
 }
