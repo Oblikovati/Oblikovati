@@ -30,6 +30,7 @@ pub(crate) mod owner;
 mod pattern;
 pub(crate) mod profiles;
 pub(crate) mod project;
+mod project_body;
 pub(crate) mod project_silhouette;
 mod properties;
 mod references;
