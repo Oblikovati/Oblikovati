@@ -4,6 +4,8 @@
 mod exchange_api;
 mod flat_pattern;
 mod freeform_api;
+mod freeform_cage;
+mod freeform_nurbs;
 mod interference_api;
 mod point_cloud_math;
 mod point_clouds;
@@ -18,6 +20,7 @@ pub use point_clouds::POINT_CLOUD_METHODS;
 pub use sheet_metal::SHEET_METAL_METHODS;
 pub use threads_api::THREAD_API_METHODS;
 
+use crate::{PartTopologyAccess, PartUpdateAccess};
 use oblikovati_api::Error;
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -35,6 +38,8 @@ impl Wave3aState {
     pub(crate) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
         files: &mut FileWorkspace<O, W, F>,
+        part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
+        part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
@@ -66,6 +71,8 @@ impl Wave3aState {
         if FREEFORM_METHODS.contains(&method) {
             return Some(freeform_api::dispatch(
                 files,
+                part_update,
+                part_topology,
                 &mut self.freeform_cages,
                 method,
                 request,

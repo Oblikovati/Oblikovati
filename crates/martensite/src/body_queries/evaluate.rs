@@ -163,6 +163,8 @@ impl NamedSolid {
             u_tangents: (!u_tangents.is_empty()).then_some(u_tangents),
             v_tangents: (!v_tangents.is_empty()).then_some(v_tangents),
             u_vs: (!uvs.is_empty()).then_some(uvs),
+            curvature: None,
+            second_derivatives: None,
             param_range: Some(vec![u_min, v_min, u_max, v_max]),
         })
     }

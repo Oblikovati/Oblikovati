@@ -128,16 +128,21 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             if encoded != b"{}" {
                 let _: EmptyObject = crate::decode(method, encoded)?;
             }
-            let bodies = owner.list_bodies(files, document).map_err(Error)?;
-            let mut face_keys_by_body = body_face_keys_map(files, owner, document);
-            let enriched: Vec<BodyListEntry> = bodies
-                .into_iter()
-                .map(|info| {
-                    let face_keys = face_keys_by_body.remove(&info.key).unwrap_or_default();
-                    BodyListEntry { info, face_keys }
-                })
-                .collect();
-            crate::encode(&EnrichedBodyListResult { bodies: enriched })
+            let mut bodies = owner.list_bodies(files, document).map_err(Error)?;
+            if bodies.iter().any(|b| b.face_keys.is_none() && b.faces > 0) {
+                let mut face_keys_by_body = body_face_keys_map(files, owner, document);
+                for info in &mut bodies {
+                    if info.face_keys.is_none()
+                        && let Some(keys) = face_keys_by_body.remove(&info.key)
+                        && !keys.is_empty()
+                    {
+                        info.face_keys = Some(keys);
+                    }
+                }
+            }
+            crate::encode(&BodyListResult {
+                bodies: Some(bodies),
+            })
         }
         METHOD_BODY_PHYSICAL_PROPS => {
             let request = physical::request(files, encoded)?;
@@ -172,20 +177,6 @@ pub(super) fn no_arguments(method: &str, encoded: &[u8]) -> Result<(), Error> {
         let _: EmptyObject = crate::decode(method, encoded)?;
     }
     Ok(())
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct BodyListEntry {
-    #[serde(flatten)]
-    info: BodyInfo,
-    face_keys: Vec<String>,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct EnrichedBodyListResult {
-    bodies: Vec<BodyListEntry>,
 }
 
 fn body_face_keys_map<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

@@ -222,6 +222,7 @@ fn open_action_for(kind: GuiSurfacingToolKind) -> Act {
         K::MeshHoleFill => Act::MeshHoleFill,
         K::MeshOffset => Act::MeshOffset,
         K::FitNurbsFromMesh => Act::FitNurbsFromMesh,
+        K::EditCvs => Act::StartEditCvs,
     }
 }
 
@@ -251,7 +252,8 @@ fn picks_for_tool(kind: GuiSurfacingToolKind) -> &'static [&'static str] {
         | K::TwistDeform
         | K::TaperDeform
         | K::StretchDeform
-        | K::NurbsToMesh => &["surface:FloorPlane"],
+        | K::NurbsToMesh
+        | K::EditCvs => &["surface:FloorPlane"],
         K::MeshSmooth
         | K::MeshReduce
         | K::MeshHoleFill
@@ -274,8 +276,8 @@ fn picks_for_tool(kind: GuiSurfacingToolKind) -> &'static [&'static str] {
 fn all_35_surfacing_tools_end_to_end_gui_pick_gating_operation_and_viewport_smoke() {
     assert_eq!(
         GuiSurfacingToolKind::ALL.len(),
-        35,
-        "expected all 35 GuiSurfacingToolKind variants"
+        36,
+        "expected all 36 GuiSurfacingToolKind variants"
     );
 
     for kind in GuiSurfacingToolKind::ALL {

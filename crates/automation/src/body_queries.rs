@@ -8,11 +8,18 @@ use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
+pub(crate) mod brep_wire;
 mod cache;
 mod face_eval;
+pub(crate) mod geometry;
+
+pub use geometry::{
+    METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BREP_TO_DEFINITION,
+};
 
 /// Extended body and face queries resolved against the current Martensite part evaluation.
-pub const BODY_EXTENDED_QUERY_METHODS: [&str; 19] = [
+pub const BODY_EXTENDED_QUERY_METHODS: [&str; 22] = [
     METHOD_BODY_RANGE_BOX,
     METHOD_BODY_IS_POINT_INSIDE,
     METHOD_BODY_VALIDATE,
@@ -25,6 +32,9 @@ pub const BODY_EXTENDED_QUERY_METHODS: [&str; 19] = [
     METHOD_FACE_CALCULATE_FACETS,
     METHOD_FACE_CALCULATE_STROKES,
     METHOD_BODY_FACE_EVALUATE,
+    METHOD_BODY_EDGE_EVALUATE,
+    METHOD_BODY_EDGE_GEOMETRY,
+    METHOD_BODY_FACE_GEOMETRY,
     METHOD_BODY_CONVEXITY_EDGES,
     METHOD_BODY_BIND_TRANSIENT_KEY,
     METHOD_BODY_SHELLS,
@@ -96,30 +106,7 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
 ) -> Result<Vec<u8>, Error> {
     match method {
         METHOD_BODY_RANGE_BOX => {
-            let args: BodyRangeBoxArgs = decode(method, encoded)?;
-            let reply = with_active_body(
-                files,
-                part_update,
-                part_topology,
-                args.body_index,
-                |session_addr, index, body, history, guid| {
-                    let key = cache_key(session_addr, guid, history, index);
-                    if let Some(hit) = lock_cache().get_range_box(key, args.precise, args.oriented)
-                    {
-                        return Ok(hit);
-                    }
-                    let computed =
-                        body.body_range_box(history, guid, args.precise, args.oriented)?;
-                    lock_cache().insert_range_box(
-                        key,
-                        args.precise,
-                        args.oriented,
-                        computed.clone(),
-                    );
-                    Ok(computed)
-                },
-            )?;
-            encode(&reply)
+            geometry::handle_range_box(files, part_update, part_topology, encoded)
         }
         METHOD_BODY_IS_POINT_INSIDE => {
             let args: IsPointInsideArgs = decode(method, encoded)?;
@@ -330,14 +317,24 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         }
         METHOD_BODY_FACE_EVALUATE => {
             let args: face_eval::FaceEvaluateRequest = decode(method, encoded)?;
-            let reply = with_active_body(
+            let reply = geometry::with_active_body_ref(
                 files,
                 part_update,
                 part_topology,
                 args.body_index,
+                args.body_key.as_deref(),
                 |_, _, body, history, guid| face_eval::evaluate_face(body, history, guid, &args),
             )?;
             encode(&reply)
+        }
+        METHOD_BODY_EDGE_EVALUATE => {
+            geometry::handle_edge_evaluate(files, part_update, part_topology, encoded)
+        }
+        METHOD_BODY_EDGE_GEOMETRY => {
+            geometry::handle_edge_geometry(files, part_update, part_topology, encoded)
+        }
+        METHOD_BODY_FACE_GEOMETRY => {
+            geometry::handle_face_geometry(files, part_update, part_topology, encoded)
         }
         METHOD_BODY_CONVEXITY_EDGES => {
             let args: ConvexityEdgesArgs = decode(method, encoded)?;

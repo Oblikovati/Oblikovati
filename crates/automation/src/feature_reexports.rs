@@ -8,7 +8,10 @@ pub use super::bend_part::{
     replace_bend_part,
 };
 pub use super::body_commands::BODY_COMMAND_METHODS;
-pub use super::body_queries::BODY_EXTENDED_QUERY_METHODS;
+pub use super::body_queries::{
+    BODY_EXTENDED_QUERY_METHODS, METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY,
+    METHOD_BODY_FACE_GEOMETRY, METHOD_BREP_TO_DEFINITION,
+};
 pub use super::boundary_patch::{
     BoundaryPatchInputs, PreparedBoundaryPatch, build_boundary_patch_definition,
     prepare_boundary_patch_definition, replace_boundary_patch,
@@ -70,8 +73,8 @@ pub use super::extrusion::{
     prepare_owned_extrusion_args, prepare_owned_extrusion_profiles, validate_extrude_distance,
 };
 pub use super::feature_lifecycle::{
-    FEATURE_LIFECYCLE_METHODS, apply_chamfer_distance_edit, apply_feature_distance_edit,
-    apply_feature_extrusion_edit, apply_fillet_radius_edit,
+    FEATURE_LIFECYCLE_METHODS, METHOD_FEATURES_DEPENDENCIES, apply_chamfer_distance_edit,
+    apply_feature_distance_edit, apply_feature_extrusion_edit, apply_fillet_radius_edit,
 };
 pub use super::file_host::{
     BROWSER_METHODS, DOCUMENTS_EXT_METHODS, FILES_METHODS, WORK_SURFACE_METHODS,
@@ -130,7 +133,9 @@ pub use super::sketch_driven_pattern::{
 };
 pub use super::sketch3d::{SKETCH3D_COMMAND_METHODS, SKETCH3D_QUERY_METHODS};
 pub use super::surface_queries::{
-    METHOD_SURFACE_CONTINUITY, METHOD_SURFACE_WORLD_TO_UV, SURFACE_QUERY_METHODS,
+    METHOD_ANALYSIS_CONTINUITY, METHOD_SURFACE_CONTINUITY, METHOD_SURFACE_WORLD_TO_UV,
+    SURFACE_QUERY_METHODS,
 };
 pub use super::themes::{THEME_QUERY_METHODS, ThemeQueryHost};
+pub use super::unified_ux::{COLLECTIONS_METHODS, INSPECT_METHODS, SYMMETRY_METHODS};
 pub use super::wire_json::{decode_wire_arguments, encode_wire_reply};

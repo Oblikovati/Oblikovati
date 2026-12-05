@@ -1,21 +1,78 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `sketch.project`, `sketch.projectCutEdges`, and `sketch.projectSilhouette`.
+use super::project_body::{ProjectedCurve2D, resolve_body_projection_curves};
 use super::*;
-use oblikovati_model::sketch::SketchPlane;
+use oblikovati_api::types::SPLINE_FIT_SMOOTH;
+use oblikovati_model::sketch::{SketchPlane, SketchSpline2D, SketchSplineKind};
 
 pub(super) fn project<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     request: ProjectGeometryArgs,
 ) -> Result<Vec<u8>, Error> {
+    project_with_owner(files, None, request)
+}
+
+/// Project origin references, model edges, surface body boundaries, faces, or curves-on-surface
+/// onto the active 2D sketch plane, creating associative sketch points, lines, or splines (#4248, #4261).
+pub(crate) fn project_with_owner<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    mut owner: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    request: ProjectGeometryArgs,
+) -> Result<Vec<u8>, Error> {
     let (document, sketch) = active_sketch(files, request.sketch_index)?;
     let refs = request.refs.unwrap_or_default();
+    let plane = {
+        if let Some(owner) = owner.as_deref_mut() {
+            let _ = owner.ensure_part(files, document);
+            let eval = owner.current_part(files, document).ok();
+            let datums = eval.as_ref().map(|e| e.datum_evaluation());
+            let snap = files
+                .workspace()
+                .session(document)
+                .map_err(api_error)?
+                .snapshot();
+            match datums {
+                Some(ref d) => snap
+                    .resolve_sketch_plane_with_datums(sketch, d)
+                    .or_else(|_| snap.resolve_sketch_plane(sketch))
+                    .map_err(api_error)?,
+                None => snap.resolve_sketch_plane(sketch).map_err(api_error)?,
+            }
+        } else {
+            files
+                .workspace()
+                .session(document)
+                .map_err(api_error)?
+                .snapshot()
+                .resolve_sketch_plane(sketch)
+                .map_err(api_error)?
+        }
+    };
+    let owner_ref: Option<&dyn crate::PartUpdateAccess<O, W, F>> =
+        owner.map(|o| &*o as &dyn crate::PartUpdateAccess<O, W, F>);
+    let mut resolved_targets = Vec::with_capacity(refs.len());
+    for reference in &refs {
+        if let Some(origin_target) = resolve_projection_target(reference, plane) {
+            resolved_targets.push(vec![origin_target]);
+        } else {
+            let curves =
+                resolve_body_projection_curves(files, owner_ref, document, plane, reference)?;
+            let mapped: Vec<ProjectedTarget> = curves
+                .into_iter()
+                .map(|c| match c {
+                    ProjectedCurve2D::Segment(a, b) => ProjectedTarget::Segment(a, b),
+                    ProjectedCurve2D::Spline(pts) => ProjectedTarget::Spline(pts),
+                })
+                .collect();
+            resolved_targets.push(mapped);
+        }
+    }
     files
         .commands(document)
         .map_err(api_error)?
         .run_projected(
             "Project Geometry",
             |snapshot, ids| {
-                let plane = snapshot.resolve_sketch_plane(sketch).map_err(api_error)?;
                 let mut geometry = snapshot
                     .sketches
                     .get(sketch)
@@ -25,25 +82,49 @@ pub(super) fn project<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
                 let mut created = Vec::new();
                 let mut healthy = true;
 
-                for reference in &refs {
-                    match resolve_projection_target(reference, plane) {
-                        Some(ProjectedTarget::Point(pt)) => {
-                            let id = ids.allocate_sketch_entity().map_err(api_error)?;
-                            geometry.add_point(id, pt).map_err(api_error)?;
-                            created.push(id.0);
-                        }
-                        Some(ProjectedTarget::Segment(a, b)) => {
-                            let p0 = ids.allocate_sketch_entity().map_err(api_error)?;
-                            let p1 = ids.allocate_sketch_entity().map_err(api_error)?;
-                            let line = ids.allocate_sketch_entity().map_err(api_error)?;
-                            geometry.add_point(p0, a).map_err(api_error)?;
-                            geometry.add_point(p1, b).map_err(api_error)?;
-                            geometry.add_line(line, [p0, p1]).map_err(api_error)?;
-                            let _ = geometry.set_curve_construction(&[line], true);
-                            created.push(line.0);
-                        }
-                        None => {
-                            healthy = false;
+                for targets in &resolved_targets {
+                    if targets.is_empty() {
+                        healthy = false;
+                        continue;
+                    }
+                    for target in targets {
+                        match target {
+                            ProjectedTarget::Point(pt) => {
+                                let id = ids.allocate_sketch_entity().map_err(api_error)?;
+                                geometry.add_point(id, *pt).map_err(api_error)?;
+                                created.push(id.0);
+                            }
+                            ProjectedTarget::Segment(a, b) => {
+                                let p0 = ids.allocate_sketch_entity().map_err(api_error)?;
+                                let p1 = ids.allocate_sketch_entity().map_err(api_error)?;
+                                let line = ids.allocate_sketch_entity().map_err(api_error)?;
+                                geometry.add_point(p0, *a).map_err(api_error)?;
+                                geometry.add_point(p1, *b).map_err(api_error)?;
+                                geometry.add_line(line, [p0, p1]).map_err(api_error)?;
+                                let _ = geometry.set_curve_construction(&[line], true);
+                                created.push(line.0);
+                            }
+                            ProjectedTarget::Spline(pts) => {
+                                let mut pids = Vec::with_capacity(pts.len());
+                                for &pt in pts {
+                                    let pid = ids.allocate_sketch_entity().map_err(api_error)?;
+                                    geometry.add_point(pid, pt).map_err(api_error)?;
+                                    pids.push(pid);
+                                }
+                                let spline_id = ids.allocate_sketch_entity().map_err(api_error)?;
+                                let spline = SketchSpline2D::new(
+                                    spline_id,
+                                    pids,
+                                    false,
+                                    SketchSplineKind::Fit {
+                                        method: SPLINE_FIT_SMOOTH,
+                                    },
+                                )
+                                .map_err(api_error)?;
+                                geometry.add_spline(spline).map_err(api_error)?;
+                                let _ = geometry.set_curve_construction(&[spline_id], true);
+                                created.push(spline_id.0);
+                            }
                         }
                     }
                 }
@@ -275,6 +356,7 @@ pub(super) fn project_silhouette<O: TransactionObserver, W: WorkspaceObserver, F
 enum ProjectedTarget {
     Point([f64; 2]),
     Segment([f64; 2], [f64; 2]),
+    Spline(Vec<[f64; 2]>),
 }
 
 pub(super) fn project_3d_point(plane: SketchPlane, pt: [f64; 3]) -> [f64; 2] {

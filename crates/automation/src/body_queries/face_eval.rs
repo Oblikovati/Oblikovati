@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Flexible request/response handling for `body.faceEvaluate` (B5, #4256):
-//! supports `faceIndex` fallback, default `"pointAtParam"` mode, `u`/`v`/`uv`/`point`
-//! shorthand inputs, midpoint evaluation when inputs are omitted, and top-level `point`/`normal`.
+//! Flexible request/response handling for `body.faceEvaluate` (B5, G2, #4249, #4256):
+//! supports `bodyKey`, `faceIndex` fallback, default `"pointAtParam"` mode, `u`/`v`/`uv`/`point`
+//! shorthand inputs, midpoint evaluation when inputs are omitted, top-level `point`/`normal`,
+//! and differential `curvature` / `secondDerivatives` modes.
 
-use oblikovati_api::wire::{FACE_EVAL_POINT_AT_PARAM, FaceEvaluateResult};
+use oblikovati_api::wire::{
+    FACE_EVAL_CURVATURE, FACE_EVAL_POINT_AT_PARAM, FACE_EVAL_SECOND_DERIVATIVES,
+    FaceCurvatureSample as WireFaceCurvatureSample, FaceEvaluateResult,
+    FaceSecondDerivativeSample as WireFaceSecondDerivativeSample,
+};
 use oblikovati_martensite::NamedSolid;
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use serde::{Deserialize, Serialize};
@@ -13,6 +18,8 @@ use serde::{Deserialize, Serialize};
 pub(super) struct FaceEvaluateRequest {
     #[serde(default)]
     pub(super) body_index: i64,
+    #[serde(default)]
+    pub(super) body_key: Option<String>,
     #[serde(default)]
     face_key: String,
     #[serde(default)]
@@ -62,6 +69,58 @@ pub(super) fn evaluate_face(
         .filter(|m| !m.is_empty())
         .unwrap_or(FACE_EVAL_POINT_AT_PARAM);
     let inputs = resolve_inputs(args);
+    if matches!(mode, FACE_EVAL_CURVATURE | FACE_EVAL_SECOND_DERIVATIVES) {
+        let diff = body.body_face_evaluate_differential(
+            history,
+            guid,
+            &resolved_key,
+            mode,
+            &inputs,
+        )?;
+        let point = diff
+            .points
+            .as_deref()
+            .filter(|pts| pts.len() >= 3)
+            .map(|pts| [pts[0], pts[1], pts[2]]);
+        let normal = diff
+            .normals
+            .as_deref()
+            .filter(|ns| ns.len() >= 3)
+            .map(|ns| [ns[0], ns[1], ns[2]]);
+        return Ok(FaceEvaluateResponse {
+            result: FaceEvaluateResult {
+                points: diff.points,
+                normals: diff.normals,
+                u_tangents: diff.u_tangents,
+                v_tangents: diff.v_tangents,
+                u_vs: None,
+                curvature: diff.curvature.map(|v| {
+                    v.into_iter()
+                        .map(|s| WireFaceCurvatureSample {
+                            k1: s.k1,
+                            k2: s.k2,
+                            dir1: s.dir1,
+                            dir2: s.dir2,
+                            gaussian: s.gaussian,
+                            mean: s.mean,
+                        })
+                        .collect()
+                }),
+                second_derivatives: diff.second_derivatives.map(|v| {
+                    v.into_iter()
+                        .map(|s| WireFaceSecondDerivativeSample {
+                            duu: s.duu,
+                            duv: s.duv,
+                            dvv: s.dvv,
+                        })
+                        .collect()
+                }),
+                param_range: Some(diff.param_range),
+            },
+            point,
+            normal,
+        });
+    }
     let result = body.body_face_evaluate(history, guid, &resolved_key, mode, &inputs)?;
     let point = result
         .points

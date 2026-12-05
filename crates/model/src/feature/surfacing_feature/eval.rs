@@ -2,12 +2,10 @@
 //! Geometric evaluation of first-class `SurfacingOperation` variants into `NurbsSurfacePatch`
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
+use super::cv_sculpt::eval_cv_sculpt;
 use super::eval_ext::{eval_curve_3d_body, eval_deform_surface, eval_mesh_surface};
 use super::eval_helpers::{apply_crown_and_mode, build_subd_body_model, resolve_extend_distance};
-use super::{
-    SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingGeometryRef,
-    SurfacingMeshKind, SurfacingOperation,
-};
+use super::{SurfaceTrimTool, SurfacingCurveKind, SurfacingMeshKind, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::{offset_surface, set_planar};
 use crate::surfacing::align_rebuild::{
@@ -299,6 +297,10 @@ impl SurfacingOperation {
                 iterations,
                 factor,
             } => eval_mesh_surface(*kind, mesh, *iterations, *factor),
+            Self::CvSculpt {
+                base_surface,
+                offsets,
+            } => eval_cv_sculpt(base_surface, offsets),
         }
     }
 
@@ -428,7 +430,8 @@ impl SurfacingOperation {
             | Self::AlignSurface { .. }
             | Self::RebuildSurface { .. }
             | Self::FairSurface { .. }
-            | Self::DeformSurface { .. } => true,
+            | Self::DeformSurface { .. }
+            | Self::CvSculpt { .. } => true,
             Self::Curve3D { kind, .. } => matches!(
                 kind,
                 SurfacingCurveKind::ReverseCurve
@@ -445,37 +448,5 @@ impl SurfacingOperation {
             ),
             _ => false,
         }
-    }
-}
-
-impl SurfacingFeatureDefinition {
-    /// Return the referenced upstream feature name whose body this feature replaces in place,
-    /// or `None` for creation operations and unreferenced standalone operations.
-    pub fn in_place_target_feature_name(&self) -> Option<&str> {
-        if !self.operation().is_in_place_edit() {
-            return None;
-        }
-        fn ref_feature_name(r: &SurfacingGeometryRef) -> Option<&str> {
-            match r {
-                SurfacingGeometryRef::SurfaceBody { feature, .. }
-                | SurfacingGeometryRef::ModelEdge { feature, .. } => Some(feature.as_str()),
-                SurfacingGeometryRef::SketchCurve { .. }
-                | SurfacingGeometryRef::WorkPlane { .. } => None,
-            }
-        }
-        let refs = self.input_refs();
-        if matches!(self.operation(), SurfacingOperation::AlignSurface { .. }) {
-            return refs
-                .body_refs
-                .iter()
-                .chain(&refs.face_refs)
-                .nth(1)
-                .and_then(ref_feature_name);
-        }
-        refs.body_refs
-            .iter()
-            .chain(&refs.face_refs)
-            .chain(&refs.sketch_curve_refs)
-            .find_map(ref_feature_name)
     }
 }

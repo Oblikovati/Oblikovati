@@ -9,29 +9,38 @@ use oblikovati_model::{
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 mod blend_edit;
+mod dependencies;
 mod prism_edit;
+pub(crate) mod surfacing_detail;
+mod surfacing_scalars;
 pub use blend_edit::{apply_chamfer_distance_edit, apply_fillet_radius_edit};
+pub use dependencies::METHOD_FEATURES_DEPENDENCIES;
 pub use prism_edit::{apply_feature_distance_edit, apply_feature_extrusion_edit};
 
 /// Native feature lifecycle calls that operate on the active part history.
-pub const FEATURE_LIFECYCLE_METHODS: [&str; 5] = [
+pub const FEATURE_LIFECYCLE_METHODS: [&str; 6] = [
     METHOD_FEATURES_DELETE,
+    METHOD_FEATURES_DEPENDENCIES,
     METHOD_FEATURES_EDIT,
     METHOD_FEATURES_GET,
     METHOD_FEATURES_RENAME,
     METHOD_FEATURES_REORDER,
 ];
 
-/// Read one native feature after refreshing its current evaluation.
+/// Read one native feature (or its dependency graph) after refreshing its current evaluation.
 pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     access: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
+    method: &str,
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if method == METHOD_FEATURES_DEPENDENCIES {
+        return dependencies::query(files, encoded);
+    }
     let document = active_part(files)?;
     let request: FeatureRefArgs = crate::decode(METHOD_FEATURES_GET, encoded)?;
     let errors = refresh(access, files, document)?;
-    detail(files, document, request.id, errors)
+    detail(files, access, document, request.id, errors)
 }
 
 /// Apply one native feature lifecycle edit, refresh its evaluation, then return its detail.
@@ -46,7 +55,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     require_owner(access, document)?;
     let id = apply_edit(files, access, document, fillet, method, encoded)?;
     let errors = refresh(access, files, document)?;
-    detail(files, document, id, errors)
+    detail(files, access, document, id, errors)
 }
 
 /// Delete one unreferenced native feature and refresh the retained native evaluation.
@@ -96,13 +105,11 @@ fn apply_edit<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     encoded: &[u8],
 ) -> Result<u64, Error> {
     match method {
-        METHOD_FEATURES_EDIT => edit(
-            files,
-            access,
-            document,
-            fillet,
-            crate::decode(method, encoded)?,
-        ),
+        METHOD_FEATURES_EDIT => {
+            let req: EditFeatureArgs = crate::decode(method, encoded)?;
+            let args_patch = req.args.0.clone();
+            edit(files, access, document, fillet, req, args_patch)
+        }
         METHOD_FEATURES_RENAME => rename(files, access, document, crate::decode(method, encoded)?),
         METHOD_FEATURES_REORDER => {
             reorder(files, access, document, crate::decode(method, encoded)?)
@@ -119,6 +126,7 @@ fn edit<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     document: u64,
     fillet: Option<&dyn crate::FilletAccess>,
     request: EditFeatureArgs,
+    args_patch: Option<serde_json::Value>,
 ) -> Result<u64, Error> {
     if let Some(kind) = blend_edit::kind(files, document, request.id)? {
         return blend_edit::edit(files, access, document, fillet, &request, kind);
@@ -134,7 +142,27 @@ fn edit<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         document,
         "Edit Feature",
         |snapshot, _| {
-            apply_feature_distance_edit(snapshot, &request)?;
+            let is_surfacing = snapshot
+                .work_geometry
+                .get(FeatureId(request.id))
+                .ok()
+                .is_some_and(|f| matches!(f.definition(), PartFeatureDefinition::Surfacing(_)));
+            if is_surfacing {
+                if let Some(ref patch) = args_patch
+                    && !patch.is_null()
+                {
+                    surfacing_scalars::apply_surfacing_args_patch(snapshot, request.id, patch)?;
+                }
+                if !request.scalars.as_deref().unwrap_or_default().is_empty()
+                    || args_patch.as_ref().is_none_or(serde_json::Value::is_null)
+                {
+                    crate::surfacing::parse_unified::apply_surfacing_feature_edit(
+                        snapshot, &request,
+                    )?;
+                }
+            } else {
+                apply_feature_distance_edit(snapshot, &request)?;
+            }
             Ok::<_, Error>(request.id)
         },
     )?;
@@ -228,19 +256,34 @@ fn history_index(index: i64) -> Result<usize, Error> {
 
 fn detail<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
+    access: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     document: u64,
     id: u64,
     errors: Vec<FeatureError>,
 ) -> Result<Vec<u8>, Error> {
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
+    let workspace = files.workspace();
+    let session = workspace.session(document).map_err(api_error)?;
+    let guid = workspace.identity(document).map_err(api_error)?.internal_name;
+    let snapshot = session.snapshot();
     let (feature, index) = locate(&snapshot.work_geometry, id)?;
-    let encoded = encode(&FeatureDetailResult {
-        feature: feature_detail(feature, index, &errors, snapshot)?,
-    })?;
+    let base_scalars = feature_scalars(feature, snapshot)?;
+    let evaluation = access
+        .as_deref()
+        .and_then(|owner| owner.current_part(files, document).ok());
+    let detail_ctx = surfacing_detail::FeatureDetailContext {
+        snapshot,
+        history: session.history(),
+        guid,
+        evaluation,
+    };
+    let rich = surfacing_detail::build_rich_detail(
+        feature,
+        checked_index(id, index)?,
+        &errors,
+        &detail_ctx,
+        base_scalars,
+    );
+    let encoded = encode(&FeatureDetailResult { feature: rich })?;
     crate::feature_perf::attach_perf_to_response(files, encoded)
 }
 
@@ -258,27 +301,6 @@ fn locate(
             ))
         })?;
     Ok((features.get(FeatureId(id)).map_err(api_error)?, index))
-}
-
-fn feature_detail(
-    feature: &AuthoredFeature<PartFeatureDefinition>,
-    index: usize,
-    errors: &[FeatureError],
-    snapshot: &DocumentSnapshot,
-) -> Result<FeatureDetail, Error> {
-    let id = feature.id().0;
-    Ok(FeatureDetail {
-        feature_info: FeatureInfo {
-            id,
-            name: feature.name().into(),
-            kind: feature.definition().kind().into(),
-            suppressed: feature.suppressed(),
-            health: health(feature.suppressed(), id, errors),
-        },
-        index: checked_index(id, index)?,
-        scalars: feature_scalars(feature, snapshot)?,
-        slots: None,
-    })
 }
 
 pub(crate) fn feature_scalars(
@@ -334,6 +356,8 @@ fn length_scalar(
         unit: units.preferred_name(Dimension::Length).into(),
         value,
         integer: false,
+        expression: String::new(),
+        parameter_id: 0,
     })
 }
 
@@ -366,17 +390,6 @@ fn require_rename(
         )));
     }
     Ok(())
-}
-
-fn health(suppressed: bool, id: u64, errors: &[FeatureError]) -> String {
-    if suppressed {
-        return "suppressed".into();
-    }
-    errors
-        .iter()
-        .find(|error| error.id == id)
-        .map(|error| error.message.clone())
-        .unwrap_or_default()
 }
 
 fn refresh<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

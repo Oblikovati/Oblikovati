@@ -2,8 +2,10 @@
 //! Concrete Part-document operations for Advanced Surfacing Symmetry, Construction, and Transform
 //! controls (M49 Section 5r; #4248, #4249).
 
+use super::tools::next_surfacing_feature_name;
 use crate::DesktopCommandNotice;
-use oblikovati_gui::GuiSymmetryPlanePreset;
+use oblikovati_gui::{GuiConstructionPlaneMode, GuiSymmetryPlanePreset};
+use oblikovati_model::feature::mirror::{MirrorDefinition, MirrorRecipe};
 use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_model::feature::surfacing_feature::{
     SurfacingFeatureDefinition, SurfacingOperation,
@@ -11,9 +13,9 @@ use oblikovati_model::feature::surfacing_feature::{
 use oblikovati_model::feature::work_axis::WorkAxisLine;
 use oblikovati_model::feature::work_geometry::DatumLength;
 use oblikovati_model::feature::{AuthoredFeature, FeatureId};
-use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use oblikovati_model::surfacing::{
-    ConstructionPlaneAid, ConstructionPointAid, ConstructionVectorAid, ObjectPivot, SymmetryPlane,
+    ConstructionPlaneAid, ConstructionPlaneMode, ConstructionPointAid, ConstructionVectorAid,
+    ObjectPivot, SymmetryPlane,
 };
 
 impl_desktop_owner! {
@@ -57,6 +59,73 @@ impl_desktop_owner! {
         self.surfacing_studio.active_cplane_feature_id = Some(id);
         self.part_scenes.invalidate_presentation();
         Ok(id)
+    }
+
+    pub(super) fn create_construction_plane(
+        &mut self,
+        mode: GuiConstructionPlaneMode,
+    ) -> Result<bool, String> {
+        let name = self.construction_aids.next_plane_name();
+        let pivot = self.surfacing_studio.pivot;
+        let plane = match mode {
+            GuiConstructionPlaneMode::World => ConstructionPlaneAid::world(name),
+            GuiConstructionPlaneMode::View => {
+                ConstructionPlaneAid::from_view(name, pivot.origin, pivot.x_axis, pivot.y_axis)?
+            }
+            GuiConstructionPlaneMode::Slice => {
+                let end = [
+                    pivot.origin[0] + pivot.x_axis[0],
+                    pivot.origin[1] + pivot.x_axis[1],
+                    pivot.origin[2] + pivot.x_axis[2],
+                ];
+                ConstructionPlaneAid::from_slice(
+                    name,
+                    pivot.origin,
+                    end,
+                    pivot.z_axis,
+                    pivot.x_axis,
+                )?
+            }
+            GuiConstructionPlaneMode::ThreePoint => {
+                let pts = self.construction_aids.points();
+                let (p1, p2, p3) = if pts.len() >= 3 {
+                    let n = pts.len();
+                    (pts[n - 3].position, pts[n - 2].position, pts[n - 1].position)
+                } else {
+                    (
+                        pivot.origin,
+                        [
+                            pivot.origin[0] + pivot.x_axis[0],
+                            pivot.origin[1] + pivot.x_axis[1],
+                            pivot.origin[2] + pivot.x_axis[2],
+                        ],
+                        [
+                            pivot.origin[0] + pivot.y_axis[0],
+                            pivot.origin[1] + pivot.y_axis[1],
+                            pivot.origin[2] + pivot.y_axis[2],
+                        ],
+                    )
+                };
+                ConstructionPlaneAid::from_three_points(name, p1, p2, p3)?
+            }
+            GuiConstructionPlaneMode::Geom => {
+                let frame = self
+                    .construction_aids
+                    .active_plane()
+                    .map(|p| p.frame)
+                    .unwrap_or_else(oblikovati_model::sketch::SketchPlane::xy);
+                ConstructionPlaneAid::from_sketch_plane(name, frame, ConstructionPlaneMode::Geom)
+            }
+        };
+        let plane_name = plane.name.clone();
+        let idx = self.construction_aids.add_plane(plane.clone());
+        self.construction_aids.set_active_plane(Some(idx))?;
+        self.append_construction_plane_datum(&plane)?;
+        self.set_studio_status(format!(
+            "Created construction plane '{plane_name}' ({}).",
+            mode.label()
+        ));
+        Ok(true)
     }
 
     pub(super) fn promote_active_construction_plane(&mut self) -> Result<bool, String> {
@@ -248,7 +317,7 @@ impl_desktop_owner! {
     pub(super) fn realize_symmetric_geometry(&mut self) -> Result<bool, String> {
         if !self.surfacing_studio.symmetry.enabled {
             return Err(
-                "create symmetric geometry: enable Symmetric Modeling before realizing mirrored geometry"
+                "realize mirror: enable Symmetric Modeling before realizing mirrored geometry"
                     .to_string(),
             );
         }
@@ -258,40 +327,64 @@ impl_desktop_owner! {
         )?;
         let mut mirrored_name: Option<String> = None;
         if let Some(document) = self.files.workspace().active_document() {
-            let mirror_candidate = {
+            let target = {
                 let session = self
                     .files
                     .workspace()
                     .session(document)
                     .map_err(|cause| cause.to_string())?;
-                find_mirrorable_surfacing_op(session.snapshot(), &plane)
+                find_mirrorable_feature(
+                    session.snapshot(),
+                    session.selected_browser_feature(),
+                    &plane,
+                )
             };
-            if let Some((source_name, op)) = mirror_candidate {
-                let definition = SurfacingFeatureDefinition::new(op)?;
-                let feat_name = format!("Symmetric_{source_name}");
-                self.files
-                    .commands(document)
-                    .map_err(|cause| cause.to_string())?
-                    .run("Create Symmetric Geometry", |snapshot, ids| {
-                        snapshot
-                            .create_surfacing_feature(&feat_name, definition, ids)
-                            .map_err(|cause| oblikovati_api::Error(cause.to_string()))
-                    })
+            match target {
+                Some(MirrorTarget::AssociativeFeature { id, mirror_name }) => {
+                    let mirror_def = MirrorDefinition::new(MirrorRecipe::v1_features(
+                        vec![id],
+                        plane.origin,
+                        plane.normal,
+                    ))
                     .map_err(|cause| cause.to_string())?;
-                mirrored_name = Some(feat_name);
+                    self.files
+                        .commands(document)
+                        .map_err(|cause| cause.to_string())?
+                        .run("Realize Mirror", |snapshot, ids| {
+                            snapshot
+                                .create_mirrored_features(&mirror_name, mirror_def, ids)
+                                .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+                        })
+                        .map_err(|cause| cause.to_string())?;
+                    mirrored_name = Some(mirror_name);
+                }
+                Some(MirrorTarget::MirroredCurve { name, op }) => {
+                    let definition = SurfacingFeatureDefinition::new(*op)?;
+                    self.files
+                        .commands(document)
+                        .map_err(|cause| cause.to_string())?
+                        .run("Realize Mirror", |snapshot, ids| {
+                            snapshot
+                                .create_surfacing_feature(&name, definition, ids)
+                                .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+                        })
+                        .map_err(|cause| cause.to_string())?;
+                    mirrored_name = Some(name);
+                }
+                None => {}
             }
         }
         self.surfacing_studio.symmetric_geometry_count += 1;
         self.part_scenes.invalidate_presentation();
         match mirrored_name {
             Some(name) => self.set_studio_status(format!(
-                "Created mirrored symmetric feature '{name}' across {}.",
+                "Committed associative Mirror feature '{name}' across {}.",
                 self.surfacing_studio
                     .symmetry
                     .plane
                     .name
                     .as_deref()
-                    .unwrap_or("symmetry plane")
+                    .unwrap_or("XZ Plane")
             )),
             None => self.set_studio_status(format!(
                 "Symmetric geometry realized ({} total).",
@@ -302,58 +395,72 @@ impl_desktop_owner! {
     }
 }
 
-fn find_mirrorable_surfacing_op(
+enum MirrorTarget {
+    AssociativeFeature { id: FeatureId, mirror_name: String },
+    MirroredCurve { name: String, op: Box<SurfacingOperation> },
+}
+
+fn is_associative_mirror_source(
+    feature: &AuthoredFeature<PartFeatureDefinition>,
+) -> bool {
+    if feature.suppressed() {
+        return false;
+    }
+    match feature.definition() {
+        PartFeatureDefinition::Surfacing(def) => {
+            !matches!(def.operation(), SurfacingOperation::Curve3D { .. })
+        }
+        PartFeatureDefinition::SketchPrism(_)
+        | PartFeatureDefinition::SketchRevolve(_)
+        | PartFeatureDefinition::SketchLoft(_)
+        | PartFeatureDefinition::SketchSweep(_)
+        | PartFeatureDefinition::Freeform(_)
+        | PartFeatureDefinition::Stitch(_)
+        | PartFeatureDefinition::BoundaryPatch(_)
+        | PartFeatureDefinition::RuledSurface(_)
+        | PartFeatureDefinition::NonParametricBase(_) => true,
+        _ => false,
+    }
+}
+
+fn find_mirrorable_feature(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
+    selected: Option<FeatureId>,
     plane: &SymmetryPlane,
-) -> Option<(String, SurfacingOperation)> {
-    let feature = snapshot
-        .work_geometry
-        .features()
-        .iter()
-        .rev()
-        .find(|f| !f.suppressed() && matches!(f.definition(), PartFeatureDefinition::Surfacing(_)))?;
-    let PartFeatureDefinition::Surfacing(def) = feature.definition() else {
+) -> Option<MirrorTarget> {
+    let features = snapshot.work_geometry.features();
+    if let Some(chosen) = selected
+        .and_then(|id| features.iter().find(|f| f.id() == id && is_associative_mirror_source(f)))
+        .or_else(|| features.iter().rev().find(|f| is_associative_mirror_source(f)))
+    {
+        return Some(MirrorTarget::AssociativeFeature {
+            id: chosen.id(),
+            mirror_name: next_surfacing_feature_name(snapshot, "Mirror"),
+        });
+    }
+    let curve_feat = features.iter().rev().find(|f| {
+        !f.suppressed()
+            && matches!(
+                f.definition(),
+                PartFeatureDefinition::Surfacing(def)
+                    if matches!(def.operation(), SurfacingOperation::Curve3D { .. })
+            )
+    })?;
+    let PartFeatureDefinition::Surfacing(def) = curve_feat.definition() else {
         return None;
     };
-    let mirrored = match def.operation() {
-        SurfacingOperation::Curve3D { kind, curve } => {
-            let mut mirrored_curve = curve.clone();
-            for pt in &mut mirrored_curve.control_points {
-                *pt = plane.mirror_point(*pt);
-            }
-            SurfacingOperation::Curve3D {
-                kind: *kind,
-                curve: mirrored_curve,
-            }
-        }
-        op => {
-            let patch = op.build_patch().ok()?;
-            let mirrored_pts: Vec<Vec<[f64; 3]>> = patch
-                .cv_grid
-                .iter()
-                .map(|row| row.iter().map(|p| plane.mirror_point(*p)).collect())
-                .collect();
-            let mirrored_patch = NurbsSurfacePatch::new(
-                patch.u_degree,
-                patch.v_degree,
-                patch.u_knots.clone(),
-                patch.v_knots.clone(),
-                mirrored_pts,
-                patch.weights.clone(),
-            )
-            .ok()?;
-            let u_spans = (mirrored_patch.u_knots.len().saturating_sub(2 * mirrored_patch.u_degree + 1)).max(1);
-            let v_spans = (mirrored_patch.v_knots.len().saturating_sub(2 * mirrored_patch.v_degree + 1)).max(1);
-            SurfacingOperation::RebuildSurface {
-                base_surface: mirrored_patch,
-                u_degree: patch.u_degree,
-                v_degree: patch.v_degree,
-                u_spans,
-                v_spans,
-                non_rational: false,
-                max_deviation: None,
-            }
-        }
+    let SurfacingOperation::Curve3D { kind, curve } = def.operation() else {
+        return None;
     };
-    Some((feature.name().to_string(), mirrored))
+    let mut mirrored_curve = curve.clone();
+    for pt in &mut mirrored_curve.control_points {
+        *pt = plane.mirror_point(*pt);
+    }
+    Some(MirrorTarget::MirroredCurve {
+        name: next_surfacing_feature_name(snapshot, "MirrorCurve"),
+        op: Box::new(SurfacingOperation::Curve3D {
+            kind: *kind,
+            curve: mirrored_curve,
+        }),
+    })
 }

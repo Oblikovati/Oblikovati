@@ -2,11 +2,17 @@
 //! First-class Part `SurfacingFeature` definition, strict `.opd` recipe, and evaluation inputs
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
+pub mod analytic_promote;
+pub mod cv_sculpt;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
+mod freeform_promote;
 pub mod inputs;
+mod inputs_resolve;
 pub mod kinds;
+mod resolve;
+mod sketch_curves;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -17,14 +23,21 @@ mod tests_ext;
 mod tests_inplace_validation;
 #[cfg(test)]
 mod tests_s1_s28;
+#[cfg(test)]
+mod tests_unified_w1;
+#[cfg(test)]
+mod tests_unified_w1_sculpt;
 
+pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
+pub use freeform_promote::freeform_to_subd_cage;
 pub use inputs::{
-    SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_body_ref,
-    resolve_surface_ref, resolve_work_plane_ref,
+    ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,
+    resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
 };
 pub use kinds::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
+pub use resolve::apply_parameter_expressions;
 
-use crate::feature::{FeatureReadFootprint, non_parametric_base::BrepBodyModel};
+use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::mesh::TriangleMesh;
@@ -339,70 +352,11 @@ pub enum SurfacingOperation {
         #[serde(default)]
         factor: f64,
     },
-}
-
-impl SurfacingOperation {
-    /// Default Model Browser feature name prefix (e.g. `Skin1`, `SurfaceFillet1`, `SubdSurface1`).
-    pub fn default_feature_prefix(&self) -> &'static str {
-        match self {
-            Self::Skin { .. } => "Skin",
-            Self::Rail { .. } => "Rail",
-            Self::Square { .. } => "Square",
-            Self::Revolve { .. } => "Revolve",
-            Self::PrimitivePlane { .. }
-            | Self::PrimitiveCylinder { .. }
-            | Self::PrimitiveSphere { .. }
-            | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. }
-            | Self::PrimitiveCube { .. } => "SurfacePrimitive",
-            Self::SetPlanar { .. } => "SetPlanar",
-            Self::SurfaceOffset { .. } => "SurfaceOffset",
-            Self::FreeformBlend { .. } => "FreeformBlend",
-            Self::Flange { .. } => "Flange",
-            Self::SurfaceFillet { .. } => "SurfaceFillet",
-            Self::TrimSurface { .. } => "TrimSurface",
-            Self::UntrimSurface { .. } => "UntrimSurface",
-            Self::ExtendSurface { .. } => "ExtendSurface",
-            Self::AlignSurface { .. } => "AlignSurface",
-            Self::RebuildSurface { .. } => "RebuildSurface",
-            Self::FairSurface { .. } => "FairSurface",
-            Self::SubdSurface { .. } => "SubdSurface",
-            Self::Curve3D { kind, .. } => kind.default_feature_prefix(),
-            Self::DeformSurface { kind, .. } => kind.default_feature_prefix(),
-            Self::MeshSurface { kind, .. } => kind.default_feature_prefix(),
-        }
-    }
-
-    /// Model Browser display kind label for this surfacing operation.
-    pub fn browser_kind_name(&self) -> &'static str {
-        match self {
-            Self::Skin { .. } => "Skin",
-            Self::Rail { .. } => "Rail",
-            Self::Square { .. } => "Square",
-            Self::Revolve { .. } => "Surface Revolve",
-            Self::PrimitivePlane { .. }
-            | Self::PrimitiveCylinder { .. }
-            | Self::PrimitiveSphere { .. }
-            | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. }
-            | Self::PrimitiveCube { .. } => "Surface Primitive",
-            Self::SetPlanar { .. } => "Set Planar",
-            Self::SurfaceOffset { .. } => "Surface Offset",
-            Self::FreeformBlend { .. } => "Freeform Blend",
-            Self::Flange { .. } => "Flange",
-            Self::SurfaceFillet { .. } => "Surface Fillet",
-            Self::TrimSurface { .. } => "Trim Surface",
-            Self::UntrimSurface { .. } => "Untrim Surface",
-            Self::ExtendSurface { .. } => "Extend Surface",
-            Self::AlignSurface { .. } => "Align Surface",
-            Self::RebuildSurface { .. } => "Rebuild Surface",
-            Self::FairSurface { .. } => "Fair Surface",
-            Self::SubdSurface { .. } => "SubD Surface",
-            Self::Curve3D { kind, .. } => kind.browser_kind_name(),
-            Self::DeformSurface { kind, .. } => kind.browser_kind_name(),
-            Self::MeshSurface { kind, .. } => kind.browser_kind_name(),
-        }
-    }
+    CvSculpt {
+        base_surface: NurbsSurfacePatch,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        offsets: Vec<CvSculptOffset>,
+    },
 }
 
 /// Strict versioned `.opd` persistence recipe for a first-class `Surfacing` part feature.
@@ -447,20 +401,31 @@ impl SurfacingFeatureDefinition {
         operation
             .build_body_model()
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
-        let recipe = SurfacingFeatureRecipe { version: 1, operation, input_refs };
-        Ok(Self { recipe: std::sync::Arc::new(recipe) })
+        let recipe = SurfacingFeatureRecipe {
+            version: 1,
+            operation,
+            input_refs,
+        };
+        Ok(Self {
+            recipe: std::sync::Arc::new(recipe),
+        })
     }
 
     /// Validate and restore a surfacing feature from a persisted `.opd` recipe.
     pub fn from_recipe(recipe: &SurfacingFeatureRecipe) -> Result<Self, String> {
         if recipe.version != 1 {
-            return Err(format!("surfacing feature recipe version {}: expected 1", recipe.version));
+            return Err(format!(
+                "surfacing feature recipe version {}: expected 1",
+                recipe.version
+            ));
         }
         recipe
             .operation
             .build_body_model()
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
-        Ok(Self { recipe: std::sync::Arc::new(recipe.clone()) })
+        Ok(Self {
+            recipe: std::sync::Arc::new(recipe.clone()),
+        })
     }
 
     /// Return the serializable `.opd` recipe.
@@ -476,11 +441,6 @@ impl SurfacingFeatureDefinition {
     /// Return any associative document geometry references recorded on this feature.
     pub fn input_refs(&self) -> &SurfacingInputRefs {
         &self.recipe.input_refs
-    }
-
-    /// Upstream dependency footprint read by this surfacing feature.
-    pub fn reads(&self) -> FeatureReadFootprint {
-        FeatureReadFootprint::default()
     }
 
     /// Resolve this definition for deterministic kernel evaluation.

@@ -220,7 +220,7 @@ fn then_shelf_item_greyed(world: &mut MenuStudio2World) {
 
 // --- Stage Editor ---
 
-#[given("two open stages")]
+#[given("two open Design View Representations")]
 fn given_two_open_stages(world: &mut MenuStudio2World) {
     let win = &mut world.owner.studio_workspace_mut().windows;
     win.stages.insert("StageA".into(), vec!["A_Hood".into()]);
@@ -228,12 +228,12 @@ fn given_two_open_stages(world: &mut MenuStudio2World) {
     win.current_stage = "StageA".into();
 }
 
-#[when("I make the second stage current")]
+#[when("I make the second Design View current")]
 fn when_make_second_stage_current(world: &mut MenuStudio2World) {
     world.owner.studio_workspace_mut().windows.current_stage = "StageB".into();
 }
 
-#[then("the windows show the second stage's content")]
+#[then("the windows show the second Design View's content")]
 fn then_windows_show_second_stage(world: &mut MenuStudio2World) {
     let win = &world.owner.studio_workspace().windows;
     assert_eq!(win.current_stage, "StageB");
@@ -243,13 +243,13 @@ fn then_windows_show_second_stage(world: &mut MenuStudio2World) {
     );
 }
 
-#[given("two visible stages with stage A current")]
+#[given("two visible Design View Representations with Design View A current")]
 fn given_two_visible_stages_a_current(world: &mut MenuStudio2World) {
     given_two_open_stages(world);
     world.picked_objects.clear();
 }
 
-#[when("I click geometry from stage B")]
+#[when("I click geometry from Design View B")]
 fn when_click_geometry_stage_b(world: &mut MenuStudio2World) {
     let target = "B_Roof";
     if world

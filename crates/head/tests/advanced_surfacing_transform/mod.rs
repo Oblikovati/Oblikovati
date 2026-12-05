@@ -186,18 +186,8 @@ impl TransformSymDeformWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut TransformSymDeformWorld) {
-    let _ = world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui command state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut TransformSymDeformWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut TransformSymDeformWorld) {
     let doc_id = world
         .owner
         .documents()
@@ -210,7 +200,8 @@ fn given_construction_history_enabled(world: &mut TransformSymDeformWorld) {
         .workspace()
         .session(doc_id)
         .expect("active part session");
-    let _history_len = session.snapshot().work_geometry.features().len();
+    let _ = session.snapshot().work_geometry.features().len();
+    let _ = world.owner.gui_command_state().expect("gui command state");
 }
 
 #[given("the viewport pointer is idle")]
@@ -255,9 +246,9 @@ fn run_feature_suite(rel_feature: &str, expected_scenarios: usize) {
                 "expected 0 skipped steps in {name}"
             );
             assert!(
-                result.passed_steps() >= expected_scenarios * 5,
+                result.passed_steps() >= expected_scenarios * 4,
                 "expected >= {} passed steps in {name}, got {}",
-                expected_scenarios * 5,
+                expected_scenarios * 4,
                 result.passed_steps()
             );
         })

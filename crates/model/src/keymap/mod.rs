@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ordered command bindings and validated customization overlays.
 mod chord;
+mod context;
 mod default_aliases;
+mod defaults;
 mod keyboard;
+mod overlay;
 pub use chord::{format_chord, parse_chord};
+pub use context::{
+    ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, KeymapContext,
+};
 pub use keyboard::PhysicalKey;
+use crate::cmdline::CommandVocabulary;
 use oblikovati_api::{
     types::KeyChord,
     wire::{BindingInfo, KeymapExport},
@@ -45,6 +52,7 @@ pub struct KeymapAction {
     kind: String,
     default: String,
     extra: Vec<String>,
+    context: KeymapContext,
 }
 impl KeymapAction {
     /// Define a built-in action with optional alternate default chords.
@@ -55,6 +63,32 @@ impl KeymapAction {
     /// Define a registered command; example: `KeymapAction::command("draw.line", "Line", "")?`.
     pub fn command(id: &str, name: &str, default: &str) -> Result<Self, String> {
         Self::new(id, name, "command", default, &[])
+    }
+    /// Scope this action to a specific authoring context; example: `action.with_context(KeymapContext::Sketch2D)`.
+    pub fn with_context(mut self, context: KeymapContext) -> Self {
+        self.context = context;
+        self
+    }
+    /// Read the authoring context of this action.
+    pub fn context(&self) -> KeymapContext {
+        self.context
+    }
+    pub(super) fn unchecked(
+        id: &str,
+        name: &str,
+        kind: &str,
+        default: &str,
+        extra: &[&str],
+        context: KeymapContext,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            kind: kind.into(),
+            default: default.into(),
+            extra: extra.iter().map(|value| (*value).into()).collect(),
+            context,
+        }
     }
     fn new(
         id: &str,
@@ -79,6 +113,7 @@ impl KeymapAction {
             kind: kind.into(),
             default,
             extra,
+            context: KeymapContext::Global,
         })
     }
 }
@@ -94,73 +129,8 @@ pub struct Keymap {
 impl Keymap {
     /// Create the desktop shortcuts; example: `Keymap::desktop_defaults()`.
     pub fn desktop_defaults() -> Self {
-        let sketch_commands = [
-            ("sketch-line", "Line"),
-            ("sketch-rectangle", "Rectangle"),
-            ("sketch-circle", "Circle"),
-            ("sketch-point", "Point"),
-            ("sketch-center-arc", "Center Point Arc"),
-            ("sketch-ellipse", "Ellipse"),
-            ("sketch-center-rectangle", "Center Rectangle"),
-            ("sketch-three-point-rectangle", "Three Point Rectangle"),
-            (
-                "sketch-three-point-center-rectangle",
-                "Three Point Center Rectangle",
-            ),
-            ("sketch-three-point-circle", "Three Point Circle"),
-            ("sketch-three-point-arc", "Three Point Arc"),
-            ("constraint-horizontal", "Horizontal"),
-            ("constraint-vertical", "Vertical"),
-            ("constraint-coincident", "Coincident"),
-            ("constraint-fix", "Fix"),
-            ("constraint-parallel", "Parallel"),
-            ("constraint-perpendicular", "Perpendicular"),
-            ("constraint-collinear", "Collinear"),
-            ("constraint-equal", "Equal"),
-            ("constraint-concentric", "Concentric"),
-            ("constraint-tangent", "Tangent"),
-            ("dimension", "Dimension"),
-        ];
-        let actions = [
-            ("Create.Extrude", "Extrude", "E", &[][..]),
-            ("Create.Revolve", "Revolve", "R", &[][..]),
-            ("Assemble.FreeMove", "Free Move", "V", &[][..]),
-            ("edit.undo", "Undo", "Ctrl+Z", &[][..]),
-            ("edit.redo", "Redo", "Ctrl+Y", &["Ctrl+Shift+Z"][..]),
-            ("file.save", "Save", "Ctrl+S", &[][..]),
-            ("tool.cancel", "Cancel", "Escape", &[][..]),
-            ("view.pan", "Pan", "F2", &[][..]),
-            ("view.zoom", "Zoom", "F3", &[][..]),
-            ("view.orbit", "Orbit", "F4", &[][..]),
-            ("view.previous", "Previous View", "F5", &[][..]),
-            ("view.home", "Home View", "F6", &[][..]),
-        ];
         Self {
-            actions: sketch_commands
-                .into_iter()
-                .map(|(id, name)| KeymapAction {
-                    id: id.into(),
-                    name: name.into(),
-                    kind: "command".into(),
-                    default: if id == "constraint-horizontal" {
-                        "-".into()
-                    } else {
-                        String::new()
-                    },
-                    extra: Vec::new(),
-                })
-                .chain(
-                    actions
-                        .into_iter()
-                        .map(|(id, name, default, extra)| KeymapAction {
-                            id: id.into(),
-                            name: name.into(),
-                            kind: "builtin".into(),
-                            default: default.into(),
-                            extra: extra.iter().map(|value| (*value).into()).collect(),
-                        }),
-                )
-                .collect(),
+            actions: defaults::desktop_default_actions(),
             chords: BTreeMap::new(),
             aliases: BTreeMap::new(),
             default_aliases: false,
@@ -208,25 +178,63 @@ impl Keymap {
             .get(&action.id)
             .map_or(action.default.as_str(), String::as_str)
     }
+    fn matches_chord(&self, action: &KeymapAction, normalized: &str) -> bool {
+        if chord::comparison(self.effective(action)) == normalized {
+            return true;
+        }
+        !self.chords.contains_key(&action.id)
+            && action
+                .extra
+                .iter()
+                .any(|extra| chord::comparison(extra) == normalized)
+    }
     /// Resolve a canonical key chord to its action; example: `keymap.resolve_chord(&parse_chord("Ctrl+Z")?)`.
     pub fn resolve_chord(&self, chord: &KeyChord) -> Option<&str> {
-        let chord = chord::comparison(&format_chord(chord));
-        if chord.is_empty() {
+        let normalized = chord::comparison(&format_chord(chord));
+        if normalized.is_empty() {
             return None;
         }
         self.actions
             .iter()
-            .find(|action| chord::comparison(self.effective(action)) == chord)
+            .find(|action| chord::comparison(self.effective(action)) == normalized)
             .or_else(|| {
                 self.actions.iter().find(|action| {
                     !self.chords.contains_key(&action.id)
                         && action
                             .extra
                             .iter()
-                            .any(|extra| chord::comparison(extra) == chord)
+                            .any(|extra| chord::comparison(extra) == normalized)
                 })
             })
             .map(|action| action.id.as_str())
+    }
+    /// Resolve a key chord with context-aware precedence: active context first, then Global.
+    /// Example: `keymap.resolve_chord_in_context(&parse_chord("Shift+L")?, KeymapContext::Sketch2D)`.
+    pub fn resolve_chord_in_context(
+        &self,
+        chord: &KeyChord,
+        context: KeymapContext,
+    ) -> Option<&str> {
+        let normalized = chord::comparison(&format_chord(chord));
+        if normalized.is_empty() {
+            return None;
+        }
+        if context != KeymapContext::Global
+            && let Some(action) = self
+                .actions
+                .iter()
+                .find(|a| a.context == context && self.matches_chord(a, &normalized))
+        {
+            return Some(action.id.as_str());
+        }
+        if let Some(action) = self
+            .actions
+            .iter()
+            .find(|a| a.context == KeymapContext::Global && self.matches_chord(a, &normalized))
+        {
+            return Some(action.id.as_str());
+        }
+        self.resolve_chord(chord)
     }
     /// Resolve a user alias without case sensitivity; example: `keymap.resolve_alias("LINE")`.
     pub fn resolve_alias(&self, alias: &str) -> Option<&str> {
@@ -244,6 +252,36 @@ impl Keymap {
                     None
                 }
             })
+    }
+    /// Resolve a typed Command Bar word: user aliases first, then the full built-in Command Vocabulary.
+    /// Single-letter bare words return `None` per ADR-0037.
+    /// Example: `keymap.resolve_command_word("SURFSKIN")`.
+    pub fn resolve_command_word(&self, word: &str) -> Option<&str> {
+        let trimmed = word.trim();
+        if trimmed.chars().count() < 2 {
+            return None;
+        }
+        if let Some((id, _)) = self
+            .aliases
+            .iter()
+            .find(|(id, value)| self.has_action(id) && value.eq_ignore_ascii_case(trimmed))
+        {
+            return Some(id.as_str());
+        }
+        CommandVocabulary::default_vocabulary()
+            .resolve(trimmed)
+            .map(|spec| spec.action_id)
+    }
+    /// Return the canonical Command Bar echo word for an action ID; example: `keymap.canonical_word("edit.undo")`.
+    pub fn canonical_word(&self, action_id: &str) -> String {
+        let vocab_id = default_aliases::vocabulary_action_id(action_id);
+        if let Some(word) = CommandVocabulary::default_vocabulary().canonical_word(vocab_id) {
+            return word.to_owned();
+        }
+        if let Some(action) = self.actions.iter().find(|a| a.id == action_id) {
+            return action.name.to_ascii_uppercase();
+        }
+        action_id.to_ascii_uppercase()
     }
     /// Check whether an alias can run at sketch Ready; example: `keymap.supports_sketch_alias("edit.undo")`.
     pub fn supports_sketch_alias(&self, id: &str) -> bool {
@@ -335,106 +373,10 @@ impl Keymap {
     pub fn enable_default_aliases(&mut self, enabled: bool) {
         self.default_aliases = enabled;
     }
-    /// Replace the complete delta atomically; example: `keymap.import(&saved)?`.
-    pub fn import(&mut self, delta: &KeymapExport) -> Result<(), String> {
-        let mut candidate = Self::new(self.actions.clone())?;
-        candidate.default_aliases = self.default_aliases;
-        for (id, chord) in delta.chords.iter().flatten() {
-            candidate.require_action(id)?;
-            let chord = parse_chord(chord)?;
-            chord::require_supported(&chord)?;
-            if chord::reserved_bare(&chord) {
-                return Err(format!(
-                    "key chord {:?}: expected a modifier on an alphanumeric key",
-                    format_chord(&chord)
-                ));
-            }
-            candidate.chords.insert(id.clone(), format_chord(&chord));
-        }
-        candidate.check_conflicts()?;
-        for (id, alias) in delta.aliases.iter().flatten() {
-            candidate.set_alias(id, alias)?;
-        }
-        *self = candidate;
-        Ok(())
-    }
-    /// Restore known bindings while retaining other versions' entries.
-    /// Example: `keymap.restore_saved(&store.keymap())?`.
-    pub fn restore_saved(&mut self, delta: &KeymapExport) -> Result<(), String> {
-        let known = KeymapExport {
-            chords: delta.chords.as_ref().map(|entries| {
-                entries
-                    .iter()
-                    .filter(|(id, _)| self.has_action(id))
-                    .map(|(id, value)| (id.clone(), value.clone()))
-                    .collect()
-            }),
-            aliases: delta.aliases.as_ref().map(|entries| {
-                entries
-                    .iter()
-                    .filter(|(id, _)| self.has_action(id))
-                    .map(|(id, value)| (id.clone(), value.clone()))
-                    .collect()
-            }),
-        };
-        let mut candidate = Self::new(self.actions.clone())?;
-        candidate.restore_known(&known)?;
-        for (id, value) in delta
-            .chords
-            .iter()
-            .flatten()
-            .filter(|(id, _)| !self.has_action(id))
-        {
-            candidate.chords.insert(id.clone(), value.clone());
-        }
-        for (id, value) in delta
-            .aliases
-            .iter()
-            .flatten()
-            .filter(|(id, _)| !self.has_action(id))
-        {
-            candidate.aliases.insert(id.clone(), value.clone());
-        }
-        *self = candidate;
-        Ok(())
-    }
-    fn restore_known(&mut self, known: &KeymapExport) -> Result<(), String> {
-        for (id, value) in known.chords.iter().flatten() {
-            let chord = parse_chord(value)?;
-            chord::require_supported(&chord)?;
-            self.chords.insert(id.clone(), format_chord(&chord));
-        }
-        self.disable_defaults_owned_by_saved_chords();
-        self.check_conflicts()?;
-        for (id, alias) in known.aliases.iter().flatten() {
-            self.set_alias(id, alias)?;
-        }
-        Ok(())
-    }
-    fn disable_defaults_owned_by_saved_chords(&mut self) {
-        let owned: BTreeSet<_> = self
-            .chords
-            .values()
-            .filter(|chord| !chord.is_empty())
-            .map(|chord| chord::comparison(chord))
-            .collect();
-        for action in &self.actions {
-            if self.chords.contains_key(&action.id) {
-                continue;
-            }
-            let defaults = std::iter::once(&action.default).chain(&action.extra);
-            if defaults
-                .filter(|chord| !chord.is_empty())
-                .any(|chord| owned.contains(&chord::comparison(chord)))
-            {
-                self.chords.insert(action.id.clone(), String::new());
-            }
-        }
-    }
-    fn has_action(&self, id: &str) -> bool {
+    pub(super) fn has_action(&self, id: &str) -> bool {
         self.actions.iter().any(|action| action.id == id)
     }
-    fn require_action(&self, id: &str) -> Result<(), String> {
+    pub(super) fn require_action(&self, id: &str) -> Result<(), String> {
         if self.has_action(id) {
             Ok(())
         } else {
@@ -442,28 +384,6 @@ impl Keymap {
                 "keymap action {id:?}: expected a registered action"
             ))
         }
-    }
-    fn check_conflicts(&self) -> Result<(), String> {
-        let mut seen = BTreeMap::new();
-        for action in &self.actions {
-            let chords = std::iter::once(self.effective(action)).chain(
-                action
-                    .extra
-                    .iter()
-                    .filter(|_| !self.chords.contains_key(&action.id))
-                    .map(String::as_str),
-            );
-            for chord in chords.filter(|chord| !chord.is_empty()) {
-                if let Some(previous) = seen.insert(chord::comparison(chord), action.id.as_str())
-                    && previous != action.id
-                {
-                    return Err(format!(
-                        "key chord {chord:?}: expected no conflict with action {previous:?}"
-                    ));
-                }
-            }
-        }
-        Ok(())
     }
 }
 

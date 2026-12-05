@@ -49,18 +49,52 @@ fn feature_id_to_pick(
         WorkGeometryDefinition::Surfacing(def) => match def.operation() {
             SurfacingOperation::Curve3D { .. } => Some(SurfacingGeometryRef::ModelEdge {
                 feature: name,
+                feature_id: Some(feature_id),
                 edge_index: 0,
+                reference_key: None,
             }),
             _ if as_edge => Some(SurfacingGeometryRef::ModelEdge {
                 feature: name,
+                feature_id: Some(feature_id),
                 edge_index: 0,
+                reference_key: None,
             }),
             _ => Some(SurfacingGeometryRef::SurfaceBody {
                 feature: name,
+                feature_id: Some(feature_id),
                 face_index: 0,
+                reference_key: None,
             }),
         },
-        WorkGeometryDefinition::Fixed(_) => Some(SurfacingGeometryRef::WorkPlane { plane: name }),
+        WorkGeometryDefinition::Fixed(_) => Some(SurfacingGeometryRef::WorkPlane {
+            plane: name,
+            feature_id: Some(feature_id),
+        }),
+        WorkGeometryDefinition::NonParametricBase(_)
+        | WorkGeometryDefinition::SketchPrism(_)
+        | WorkGeometryDefinition::SketchRevolve(_)
+        | WorkGeometryDefinition::SketchLoft(_)
+        | WorkGeometryDefinition::SketchSweep(_)
+        | WorkGeometryDefinition::BoundaryPatch(_)
+        | WorkGeometryDefinition::RuledSurface(_)
+        | WorkGeometryDefinition::Freeform(_)
+        | WorkGeometryDefinition::Stitch(_) => {
+            if as_edge {
+                Some(SurfacingGeometryRef::ModelEdge {
+                    feature: name,
+                    feature_id: Some(feature_id),
+                    edge_index: 0,
+                    reference_key: None,
+                })
+            } else {
+                Some(SurfacingGeometryRef::SurfaceBody {
+                    feature: name,
+                    feature_id: Some(feature_id),
+                    face_index: 0,
+                    reference_key: None,
+                })
+            }
+        }
         _ => None,
     }
 }
@@ -84,13 +118,14 @@ fn point_to_ray_dist_sq(p: [f64; 3], [origin, dir]: [[f64; 3]; 2]) -> f64 {
     dx * dx + dy * dy + dz * dz
 }
 
-/// Find the closest `Curve3D` surfacing feature within `tol` of `ray`, if any.
+/// Find the closest `Curve3D` surfacing feature (curve samples or CV handles) within `tol` of `ray`,
+/// returning `(ref, closest_cv_index)`.
 fn pick_curve3d_by_ray(
     snapshot: &DocumentSnapshot,
     ray: [[f64; 3]; 2],
     tol: f64,
-) -> Option<SurfacingGeometryRef> {
-    let mut best: Option<(f64, String)> = None;
+) -> Option<(SurfacingGeometryRef, usize)> {
+    let mut best: Option<(f64, String, FeatureId, usize)> = None;
     let tol_sq = tol * tol;
     for feature in snapshot.work_geometry.features() {
         let WorkGeometryDefinition::Surfacing(def) = feature.definition() else {
@@ -105,13 +140,30 @@ fn pick_curve3d_by_ray(
             let u = t0 + (t1 - t0) * (step as f64 / 24.0);
             min_sq = min_sq.min(point_to_ray_dist_sq(curve.eval(u), ray));
         }
-        if min_sq <= tol_sq && best.as_ref().is_none_or(|(b, _)| min_sq < *b) {
-            best = Some((min_sq, feature.name().to_string()));
+        let mut best_cv = 0usize;
+        let mut best_cv_sq = f64::INFINITY;
+        for (idx, &cv) in curve.control_points.iter().enumerate() {
+            let d_sq = point_to_ray_dist_sq(cv, ray);
+            if d_sq < best_cv_sq {
+                best_cv_sq = d_sq;
+                best_cv = idx;
+            }
+            min_sq = min_sq.min(d_sq);
+        }
+        if min_sq <= tol_sq && best.as_ref().is_none_or(|(b, _, _, _)| min_sq < *b) {
+            best = Some((min_sq, feature.name().to_string(), feature.id(), best_cv));
         }
     }
-    best.map(|(_, feature)| SurfacingGeometryRef::ModelEdge {
-        feature,
-        edge_index: 0,
+    best.map(|(_, feature, fid, cv_idx)| {
+        (
+            SurfacingGeometryRef::ModelEdge {
+                feature,
+                feature_id: Some(fid),
+                edge_index: 0,
+                reference_key: None,
+            },
+            cv_idx,
+        )
     })
 }
 
@@ -166,24 +218,31 @@ impl_desktop_owner! {
             .session(document)
             .map_err(|cause| cause.to_string())?
             .snapshot();
-        let input = match picked.map(|hit| hit.target) {
+        let (input, picked_cv_idx) = match picked.map(|hit| hit.target) {
             Some(PickTarget::Face(fid, _) | PickTarget::Body(fid, _)) => {
-                feature_id_to_pick(snapshot, fid, false)
+                (feature_id_to_pick(snapshot, fid, false), None)
             }
-            Some(PickTarget::Edge(fid, _)) => feature_id_to_pick(snapshot, fid, true),
-            Some(PickTarget::WorkPlane(fid)) => feature_id_to_pick(snapshot, fid, false),
-            Some(PickTarget::Occurrence(_)) => None,
-            None => pick_curve3d_by_ray(snapshot, line, depth_window.unwrap_or(0.35)),
+            Some(PickTarget::Edge(fid, _)) => (feature_id_to_pick(snapshot, fid, true), None),
+            Some(PickTarget::WorkPlane(fid)) => (feature_id_to_pick(snapshot, fid, false), None),
+            Some(PickTarget::Occurrence(_)) => (None, None),
+            None => match pick_curve3d_by_ray(snapshot, line, depth_window.unwrap_or(0.35)) {
+                Some((r, cv_idx)) => (Some(r), Some(cv_idx)),
+                None => (None, None),
+            },
         };
         let Some(input) = input else {
             return Ok(Some(false));
         };
-        let result = self
-            .surfacing_studio
-            .active_session
-            .as_mut()
-            .expect("active session verified")
-            .try_add_pick(snapshot, input);
+        let Some(session) = self.surfacing_studio.active_session.as_mut() else {
+            return Ok(Some(false));
+        };
+        let result = session.try_add_pick(snapshot, input);
+        if result.is_ok()
+            && session.tool == oblikovati_gui::GuiSurfacingToolKind::EditCvs
+            && let Some(cv_idx) = picked_cv_idx
+        {
+            let _ = session.set_param("u_index", cv_idx as f64);
+        }
         match result {
             Ok(()) => {
                 self.command_notice = Some(crate::DesktopCommandNotice::Ready);
@@ -241,7 +300,9 @@ impl_desktop_owner! {
             if let Some(sketch) = snapshot.sketches.sketches().iter().find(|s| s.id() == sketch_id) {
                 let r = SurfacingGeometryRef::SketchCurve {
                     sketch: sketch.name().to_string(),
+                    sketch_id: Some(sketch.id()),
                     entity_index: Some(0),
+                    reference_key: None,
                 };
                 if !preselected.contains(&r) {
                     preselected.push(r);

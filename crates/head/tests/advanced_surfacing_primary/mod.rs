@@ -9,6 +9,7 @@ mod steps_rail;
 mod steps_revolve;
 mod steps_skin;
 mod steps_square;
+mod steps_square_options;
 
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
 use harness::{
@@ -165,18 +166,14 @@ impl PrimarySurfacingWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut PrimarySurfacingWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut PrimarySurfacingWorld) {
     ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "class-a-primary-surfacing")
     };
     world.doc_id = Some(id);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut PrimarySurfacingWorld) {
     world.history_enabled = true;
 }
 
@@ -274,7 +271,7 @@ fn run_primary_feature(rel_feature: &str, min_steps: usize) {
 fn skin_surface_feature_bdd() {
     run_primary_feature(
         "features/advanced-surfacing/skin-surface/skin-surface.feature",
-        25,
+        20,
     );
 }
 
@@ -282,7 +279,7 @@ fn skin_surface_feature_bdd() {
 fn rail_surface_feature_bdd() {
     run_primary_feature(
         "features/advanced-surfacing/rail-surface/rail-surface.feature",
-        25,
+        20,
     );
 }
 
@@ -290,7 +287,7 @@ fn rail_surface_feature_bdd() {
 fn square_surface_feature_bdd() {
     run_primary_feature(
         "features/advanced-surfacing/square-surface/square-surface.feature",
-        30,
+        25,
     );
 }
 
@@ -298,7 +295,7 @@ fn square_surface_feature_bdd() {
 fn revolve_class_a_feature_bdd() {
     run_primary_feature(
         "features/advanced-surfacing/revolve-class-a/revolve-class-a.feature",
-        20,
+        18,
     );
 }
 
@@ -306,6 +303,6 @@ fn revolve_class_a_feature_bdd() {
 fn nurbs_primitives_feature_bdd() {
     run_primary_feature(
         "features/advanced-surfacing/nurbs-primitives/nurbs-primitives.feature",
-        20,
+        18,
     );
 }

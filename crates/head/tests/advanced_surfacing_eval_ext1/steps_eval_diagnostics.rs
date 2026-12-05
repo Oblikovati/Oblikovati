@@ -151,7 +151,7 @@ fn then_check_model_lists_both(world: &mut EvalExt1World) {
     );
 }
 
-#[when("I open the Check Model option window")]
+#[when("I start Check Model")]
 fn when_open_check_model_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Check Model");
 }
@@ -249,7 +249,7 @@ fn then_region_marked_non_compliant(world: &mut EvalExt1World) {
     );
 }
 
-#[when("I open the Contact Analysis option window")]
+#[when("I start Contact Analysis")]
 fn when_open_contact_analysis_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Contact Analysis");
 }

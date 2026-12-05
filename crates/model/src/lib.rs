@@ -15,6 +15,7 @@ pub mod assembly_pattern;
 pub mod assets;
 pub mod attachment;
 pub mod attribute;
+pub mod cmdline;
 pub mod dependency;
 pub mod drawing;
 pub mod expression;

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `freeform.*` (3 methods): `setLevel`, `moveVertices`, `creaseEdges`.
+//! Wire handlers for `freeform.*` (5 methods): `setLevel`, `moveVertices`, `creaseEdges`,
+//! `getCage`, and `convertToNurbs`.
+use crate::{PartTopologyAccess, PartUpdateAccess};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_model::feature::{
     FeatureId,
@@ -11,8 +13,10 @@ use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::W
 use std::collections::BTreeMap;
 
 /// All `freeform.*` wire methods.
-pub const FREEFORM_METHODS: [&str; 3] = [
+pub const FREEFORM_METHODS: [&str; 5] = [
+    METHOD_FREEFORM_CONVERT_TO_NURBS,
     METHOD_FREEFORM_CREASE_EDGES,
+    METHOD_FREEFORM_GET_CAGE,
     METHOD_FREEFORM_MOVE_VERTICES,
     METHOD_FREEFORM_SET_LEVEL,
 ];
@@ -25,7 +29,9 @@ pub(super) struct FreeformCageState {
 }
 
 pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+    files: &mut FileWorkspace<O, W, F>,
+    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
+    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     cages: &mut BTreeMap<(u64, u64), FreeformCageState>,
     method: &str,
     request: &[u8],
@@ -87,8 +93,51 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
             }
             crate::encode(&FeatureDetailResult { feature: detail })
         }
+        METHOD_FREEFORM_GET_CAGE => {
+            let args: FreeformGetCageArgs = crate::decode(method, request)?;
+            let def = resolve_freeform_def(files, doc_id, args.id, method)?;
+            let result =
+                super::freeform_cage::build_get_cage_result(args.id, &def, cages.get(&(doc_id, args.id)));
+            crate::encode(&result)
+        }
+        METHOD_FREEFORM_CONVERT_TO_NURBS => {
+            let args: FreeformConvertToNurbsArgs = crate::decode(method, request)?;
+            let result = super::freeform_nurbs::convert_to_nurbs(
+                files,
+                part_update,
+                part_topology,
+                cages,
+                doc_id,
+                args,
+            )?;
+            crate::encode(&result)
+        }
         _ => Err(Error(format!("freeform: unsupported method {method:?}"))),
     }
+}
+
+fn resolve_freeform_def<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    doc_id: u64,
+    id: u64,
+    method: &str,
+) -> Result<FreeformDefinition, Error> {
+    let snapshot = files
+        .workspace()
+        .session(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot();
+    let feature = snapshot
+        .work_geometry
+        .get(FeatureId(id))
+        .map_err(|_| Error(format!("{method}: no feature with id {id}")))?;
+    let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+        return Err(Error(format!(
+            "{method}: feature {id} is a {}, not a freeform body",
+            feature.definition().kind()
+        )));
+    };
+    Ok(def.as_ref().clone())
 }
 
 fn resolve_freeform<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -129,6 +178,9 @@ fn resolve_freeform<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         index: index as i64,
         scalars: None,
         slots: None,
+        args: Default::default(),
+        inputs: None,
+        outputs: None,
     };
     Ok((detail, cage_vertices))
 }

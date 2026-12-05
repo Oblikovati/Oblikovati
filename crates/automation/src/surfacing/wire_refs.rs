@@ -25,10 +25,7 @@ impl WireSurfaceRef {
     pub(super) fn into_geometry_ref(self) -> SurfacingGeometryRef {
         match self {
             Self::Typed(r) => r,
-            Self::Name(feature) => SurfacingGeometryRef::SurfaceBody {
-                feature,
-                face_index: 0,
-            },
+            Self::Name(feature) => SurfacingGeometryRef::surface_body(feature, 0),
         }
     }
 }
@@ -47,10 +44,7 @@ impl WireCurveRef {
     pub(super) fn into_geometry_ref(self) -> SurfacingGeometryRef {
         match self {
             Self::Typed(r) => r,
-            Self::Name(feature) => SurfacingGeometryRef::ModelEdge {
-                feature,
-                edge_index: 0,
-            },
+            Self::Name(feature) => SurfacingGeometryRef::model_edge(feature, 0),
         }
     }
 }
@@ -68,7 +62,7 @@ impl WireWorkPlaneRef {
     pub(super) fn into_geometry_ref(self) -> SurfacingGeometryRef {
         match self {
             Self::Typed(r) => r,
-            Self::Name(plane) => SurfacingGeometryRef::WorkPlane { plane },
+            Self::Name(plane) => SurfacingGeometryRef::work_plane(plane),
         }
     }
 }

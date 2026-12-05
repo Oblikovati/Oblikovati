@@ -125,7 +125,9 @@ fn then_ruled_surface_created(world: &mut PrimarySurfacingWorld) {
     );
 
     let part_op = last_part_skin_op(world);
-    let patch = part_op.build_patch().expect("PartDocument Skin build_patch");
+    let patch = part_op
+        .build_patch()
+        .expect("PartDocument Skin build_patch");
     assert_eq!(
         patch.v_degree, 1,
         "2-section skin must be ruled (v_degree == 1)"
@@ -202,7 +204,9 @@ fn then_one_surface_passes_through_abc(world: &mut PrimarySurfacingWorld) {
             .is_empty()
     );
     let part_op = last_part_skin_op(world);
-    let patch = part_op.build_patch().expect("PartDocument 3-section skin patch");
+    let patch = part_op
+        .build_patch()
+        .expect("PartDocument 3-section skin patch");
     let (a, b, c) = (
         &world.skin_sections[0],
         &world.skin_sections[1],
@@ -310,7 +314,9 @@ fn then_surface_connects_c_back_to_a(world: &mut PrimarySurfacingWorld) {
         } => assert_eq!(opts.topology, SkinTopology::Closed),
         other => panic!("expected closed Skin in PartDocument, got {other:?}"),
     }
-    let patch = part_op.build_patch().expect("PartDocument closed skin patch");
+    let patch = part_op
+        .build_patch()
+        .expect("PartDocument closed skin patch");
     let a = &world.skin_sections[0];
     for &u in &[0.0, 0.25, 0.5, 0.75, 1.0] {
         let p_start = patch.eval(u, 0.0);
@@ -321,7 +327,7 @@ fn then_surface_connects_c_back_to_a(world: &mut PrimarySurfacingWorld) {
     }
 }
 
-#[given("a two-section skin created with history")]
+#[given("a two-section skin committed in the Model Browser")]
 fn given_two_section_skin_with_history(world: &mut PrimarySurfacingWorld) {
     ensure_fixture_sections(world);
     let secs = world.fixture_curves[0..2].to_vec();
@@ -348,7 +354,9 @@ fn given_two_section_skin_with_history(world: &mut PrimarySurfacingWorld) {
     world.skin_feature_id = Some(feat_id);
 }
 
-#[when("I edit its history and add curve C with the additive modifier")]
+#[when(
+    "I invoke Edit Feature on it in the Model Browser and add curve C with the additive modifier"
+)]
 fn when_edit_history_add_c(world: &mut PrimarySurfacingWorld) {
     let doc_id = world.doc_id();
     let feat_id = world.skin_feature_id.expect("skin feature id");

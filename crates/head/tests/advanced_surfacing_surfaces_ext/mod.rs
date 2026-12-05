@@ -24,18 +24,14 @@ use oblikovati_gui::GuiAdvancedSurfacingAction;
 use oblikovati_head::HeadWork;
 use world::SurfacesExtWorld;
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut SurfacesExtWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut SurfacesExtWorld) {
     ensure_owner_part(&mut world.session.owner);
     let id = {
         let host = world.session.host();
         create_doc(&host, "part", "class-a-surfaces-ext")
     };
     world.doc_id = Some(id);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut SurfacesExtWorld) {
     world.history_enabled = true;
 }
 
@@ -144,58 +140,58 @@ macro_rules! surfaces_ext_bdd_test {
     };
 }
 
-surfaces_ext_bdd_test!(accelerated_surface_bdd, "accelerated-surface", 20);
-surfaces_ext_bdd_test!(align_legacy_bdd, "align-legacy", 10);
-surfaces_ext_bdd_test!(animation_sweep_bdd, "animation-sweep", 15);
-surfaces_ext_bdd_test!(ball_corner_bdd, "ball-corner", 10);
-surfaces_ext_bdd_test!(bevel_bdd, "bevel", 10);
-surfaces_ext_bdd_test!(bridge_fillet_bdd, "bridge-fillet", 12);
-surfaces_ext_bdd_test!(combine_surfaces_bdd, "combine-surfaces", 15);
-surfaces_ext_bdd_test!(corner_blend_bdd, "corner-blend", 12);
-surfaces_ext_bdd_test!(extrude_legacy_bdd, "extrude-legacy", 12);
-surfaces_ext_bdd_test!(fillet_flange_bdd, "fillet-flange", 10);
-surfaces_ext_bdd_test!(freeform_blend_bdd, "freeform-blend", 18);
-surfaces_ext_bdd_test!(insert_isoparm_bdd, "insert-isoparm", 7);
-surfaces_ext_bdd_test!(intersect_surfaces_bdd, "intersect-surfaces", 10);
-surfaces_ext_bdd_test!(multi_edge_blend_bdd, "multi-edge-blend", 12);
-surfaces_ext_bdd_test!(multi_surface_draft_bdd, "multi-surface-draft", 10);
-surfaces_ext_bdd_test!(panel_gap_bdd, "panel-gap", 10);
-surfaces_ext_bdd_test!(planarize_hull_bdd, "planarize-hull", 10);
-surfaces_ext_bdd_test!(profile_blend_bdd, "profile-blend", 12);
-surfaces_ext_bdd_test!(profile_sweep_bdd, "profile-sweep", 12);
-surfaces_ext_bdd_test!(refit_surfaces_bdd, "refit-surfaces", 6);
-surfaces_ext_bdd_test!(reverse_surface_uv_bdd, "reverse-surface-uv", 6);
-surfaces_ext_bdd_test!(round_bdd, "round", 15);
+surfaces_ext_bdd_test!(accelerated_surface_bdd, "accelerated-surface", 16);
+surfaces_ext_bdd_test!(align_legacy_bdd, "align-legacy", 8);
+surfaces_ext_bdd_test!(animation_sweep_bdd, "animation-sweep", 12);
+surfaces_ext_bdd_test!(ball_corner_bdd, "ball-corner", 8);
+surfaces_ext_bdd_test!(bevel_bdd, "bevel", 8);
+surfaces_ext_bdd_test!(bridge_fillet_bdd, "bridge-fillet", 10);
+surfaces_ext_bdd_test!(combine_surfaces_bdd, "combine-surfaces", 12);
+surfaces_ext_bdd_test!(corner_blend_bdd, "corner-blend", 10);
+surfaces_ext_bdd_test!(extrude_legacy_bdd, "extrude-legacy", 10);
+surfaces_ext_bdd_test!(fillet_flange_bdd, "fillet-flange", 8);
+surfaces_ext_bdd_test!(freeform_blend_bdd, "freeform-blend", 14);
+surfaces_ext_bdd_test!(insert_isoparm_bdd, "insert-isoparm", 6);
+surfaces_ext_bdd_test!(intersect_surfaces_bdd, "intersect-surfaces", 8);
+surfaces_ext_bdd_test!(multi_edge_blend_bdd, "multi-edge-blend", 10);
+surfaces_ext_bdd_test!(multi_surface_draft_bdd, "multi-surface-draft", 8);
+surfaces_ext_bdd_test!(panel_gap_bdd, "panel-gap", 8);
+surfaces_ext_bdd_test!(planarize_hull_bdd, "planarize-hull", 8);
+surfaces_ext_bdd_test!(profile_blend_bdd, "profile-blend", 10);
+surfaces_ext_bdd_test!(profile_sweep_bdd, "profile-sweep", 10);
+surfaces_ext_bdd_test!(refit_surfaces_bdd, "refit-surfaces", 5);
+surfaces_ext_bdd_test!(reverse_surface_uv_bdd, "reverse-surface-uv", 5);
+surfaces_ext_bdd_test!(round_bdd, "round", 12);
 surfaces_ext_bdd_test!(
     set_geometric_surface_orientation_bdd,
     "set-geometric-surface-orientation",
-    6
+    5
 );
-surfaces_ext_bdd_test!(set_planar_bdd, "set-planar", 10);
+surfaces_ext_bdd_test!(set_planar_bdd, "set-planar", 8);
 surfaces_ext_bdd_test!(
     set_visual_surface_orientation_bdd,
     "set-visual-surface-orientation",
-    6
+    5
 );
-surfaces_ext_bdd_test!(shell_intersect_bdd, "shell-intersect", 6);
-surfaces_ext_bdd_test!(shell_stitch_bdd, "shell-stitch", 9);
-surfaces_ext_bdd_test!(shell_subtract_bdd, "shell-subtract", 6);
-surfaces_ext_bdd_test!(shell_union_bdd, "shell-union", 6);
-surfaces_ext_bdd_test!(shell_unstitch_bdd, "shell-unstitch", 10);
-surfaces_ext_bdd_test!(stitch_and_seam_bdd, "stitch-and-seam", 9);
-surfaces_ext_bdd_test!(surface_continuity_check_bdd, "surface-continuity-check", 10);
-surfaces_ext_bdd_test!(surface_from_subdiv_bdd, "surface-from-subdiv", 10);
-surfaces_ext_bdd_test!(surface_offset_advanced_bdd, "surface-offset-advanced", 12);
+surfaces_ext_bdd_test!(shell_intersect_bdd, "shell-intersect", 5);
+surfaces_ext_bdd_test!(shell_stitch_bdd, "shell-stitch", 7);
+surfaces_ext_bdd_test!(shell_subtract_bdd, "shell-subtract", 5);
+surfaces_ext_bdd_test!(shell_union_bdd, "shell-union", 5);
+surfaces_ext_bdd_test!(shell_unstitch_bdd, "shell-unstitch", 8);
+surfaces_ext_bdd_test!(stitch_and_seam_bdd, "stitch-and-seam", 7);
+surfaces_ext_bdd_test!(surface_continuity_check_bdd, "surface-continuity-check", 8);
+surfaces_ext_bdd_test!(surface_from_subdiv_bdd, "surface-from-subdiv", 8);
+surfaces_ext_bdd_test!(surface_offset_advanced_bdd, "surface-offset-advanced", 10);
 surfaces_ext_bdd_test!(
     surface_to_surface_deviation_bdd,
     "surface-to-surface-deviation",
-    9
+    7
 );
-surfaces_ext_bdd_test!(trim_convert_bdd, "trim-convert", 9);
-surfaces_ext_bdd_test!(tube_flange_bdd, "tube-flange", 10);
-surfaces_ext_bdd_test!(tubular_offset_bdd, "tubular-offset", 10);
+surfaces_ext_bdd_test!(trim_convert_bdd, "trim-convert", 7);
+surfaces_ext_bdd_test!(tube_flange_bdd, "tube-flange", 8);
+surfaces_ext_bdd_test!(tubular_offset_bdd, "tubular-offset", 8);
 surfaces_ext_bdd_test!(
     unify_surface_orientation_bdd,
     "unify-surface-orientation",
-    6
+    5
 );

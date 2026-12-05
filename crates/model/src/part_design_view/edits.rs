@@ -26,6 +26,43 @@ impl PartDesignViews {
         Ok(())
     }
 
+    /// Store visibility for known Browser Collections in an active unlocked view.
+    /// Example: `views.set_collection_visibility(6, &ids, &available, false)?`.
+    pub fn set_collection_visibility(
+        &mut self,
+        id: u64,
+        collection_ids: &[String],
+        available: &BTreeSet<String>,
+        visible: bool,
+    ) -> Result<(), String> {
+        let view = self.get(id)?;
+        if !view.active || view.locked {
+            return Err(format!("part view ID {id}: expected active unlocked view"));
+        }
+        let selected: Vec<String> = if collection_ids.is_empty() {
+            available.iter().cloned().collect()
+        } else {
+            let mut seen = BTreeSet::new();
+            for cid in collection_ids {
+                if cid.is_empty() || !seen.insert(cid) || !available.contains(cid) {
+                    return Err(format!(
+                        "collection IDs {collection_ids:?}: expected distinct current collection IDs"
+                    ));
+                }
+            }
+            collection_ids.to_vec()
+        };
+        let view = self.get_mut(id)?;
+        for cid in selected {
+            if visible {
+                view.hidden_collection_ids.remove(&cid);
+            } else {
+                view.hidden_collection_ids.insert(cid);
+            }
+        }
+        Ok(())
+    }
+
     fn check_body_selection<'a>(
         &self,
         id: u64,

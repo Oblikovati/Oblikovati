@@ -131,37 +131,125 @@ pub(crate) fn sample_edge_polyline(
     if !t0.is_finite() || !t1.is_finite() || (t1 - t0).abs() <= 1e-12 {
         return Ok(Vec::new());
     }
+    let is_line = matches!(curve.get_type(), Ok(geom_abs::CurveType::Line));
     let mut pts = Vec::new();
-    if let Ok(sampling) = QuasiUniformDeflection::with_range(
-        &curve as &dyn Adaptor3dCurve,
-        tolerance,
-        t0,
-        t1,
-        geom_abs::Shape::C1,
-    ) && let Ok(count) = sampling.nb_points()
-        && (2..=MAX_STROKE_POINTS as i32).contains(&count)
-    {
-        for i in 1..=count {
-            if let Ok(u) = sampling.parameter(i)
-                && let Ok(p) = curve.value(u)
-            {
-                pts.push([p.x(), p.y(), p.z()]);
+    if is_line {
+        let p0 = curve.value(t0).map_err(|cause| cause.to_string())?;
+        let p1 = curve.value(t1).map_err(|cause| cause.to_string())?;
+        pts.push([p0.x(), p0.y(), p0.z()]);
+        pts.push([p1.x(), p1.y(), p1.z()]);
+    } else {
+        if let Ok(sampling) = QuasiUniformDeflection::with_range(
+            &curve as &dyn Adaptor3dCurve,
+            tolerance,
+            t0,
+            t1,
+            geom_abs::Shape::C1,
+        ) && let Ok(count) = sampling.nb_points()
+            && (3..=MAX_STROKE_POINTS as i32).contains(&count)
+        {
+            for i in 1..=count {
+                if let Ok(u) = sampling.parameter(i)
+                    && let Ok(p) = curve.value(u)
+                {
+                    pts.push([p.x(), p.y(), p.z()]);
+                }
             }
         }
-    }
-    if pts.len() < 2 {
-        pts.clear();
-        let steps = 8_usize;
-        for i in 0..=steps {
-            let u = t0 + (t1 - t0) * (i as f64 / steps as f64);
-            let p = curve.value(u).map_err(|cause| cause.to_string())?;
-            pts.push([p.x(), p.y(), p.z()]);
+        if pts.len() < 3 {
+            pts = adaptive_subdivide_curve(&curve, t0, t1, tolerance)?;
         }
     }
     if edge_shape.orientation() == Orientation::Reversed {
         pts.reverse();
     }
     Ok(pts)
+}
+
+fn adaptive_subdivide_curve(
+    curve: &BRepAdaptorCurve,
+    t0: f64,
+    t1: f64,
+    tolerance: f64,
+) -> Result<Vec<[f64; 3]>, String> {
+    let initial_spans = 8_usize;
+    let mut params: Vec<f64> = (0..=initial_spans)
+        .map(|i| t0 + (t1 - t0) * (i as f64 / initial_spans as f64))
+        .collect();
+    let max_pts = MAX_STROKE_POINTS as usize;
+    let tol_sq = tolerance * tolerance;
+    let mut out = Vec::with_capacity(initial_spans + 1);
+    struct SubdivSpan {
+        ta: f64,
+        pa: [f64; 3],
+        tb: f64,
+        pb: [f64; 3],
+        depth: u8,
+    }
+    let mut stack: Vec<SubdivSpan> = Vec::new();
+    let first = eval_pt(curve, params[0])?;
+    out.push(first);
+    for pair in params.windows(2) {
+        let a = pair[0];
+        let b = pair[1];
+        let pa = eval_pt(curve, a)?;
+        let pb = eval_pt(curve, b)?;
+        stack.push(SubdivSpan {
+            ta: a,
+            pa,
+            tb: b,
+            pb,
+            depth: 0,
+        });
+        while let Some(span) = stack.pop() {
+            if span.depth >= 10 || out.len() + stack.len() + 2 >= max_pts {
+                out.push(span.pb);
+                continue;
+            }
+            let tm = 0.5 * (span.ta + span.tb);
+            let pm = eval_pt(curve, tm)?;
+            if point_to_segment_dist_sq(pm, span.pa, span.pb) > tol_sq {
+                stack.push(SubdivSpan {
+                    ta: tm,
+                    pa: pm,
+                    tb: span.tb,
+                    pb: span.pb,
+                    depth: span.depth + 1,
+                });
+                stack.push(SubdivSpan {
+                    ta: span.ta,
+                    pa: span.pa,
+                    tb: tm,
+                    pb: pm,
+                    depth: span.depth + 1,
+                });
+            } else {
+                out.push(span.pb);
+            }
+        }
+    }
+    params.clear();
+    Ok(out)
+}
+
+fn eval_pt(curve: &BRepAdaptorCurve, u: f64) -> Result<[f64; 3], String> {
+    let p = curve.value(u).map_err(|cause| cause.to_string())?;
+    Ok([p.x(), p.y(), p.z()])
+}
+
+fn point_to_segment_dist_sq(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let ab_len_sq = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+    let t = if ab_len_sq <= 1e-24 {
+        0.0
+    } else {
+        ((ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / ab_len_sq).clamp(0.0, 1.0)
+    };
+    let dx = p[0] - (a[0] + t * ab[0]);
+    let dy = p[1] - (a[1] + t * ab[1]);
+    let dz = p[2] - (a[2] + t * ab[2]);
+    dx * dx + dy * dy + dz * dz
 }
 
 pub(crate) fn decode_hex_key(raw: &str) -> Result<Vec<u8>, String> {

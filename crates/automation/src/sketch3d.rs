@@ -17,7 +17,10 @@ mod entities_curves;
 mod lifecycle;
 mod paths;
 mod region_properties;
+mod surface_contour;
 mod surface_curves;
+mod surface_eval;
+mod surface_resolve;
 mod transform;
 
 /// Mutating 3D-sketch commands owned by `FileHost`.
@@ -83,6 +86,8 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
 
 pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
+    part_update: &mut Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    part_topology: &mut Option<&mut dyn crate::PartTopologyAccess<O, W, F>>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -98,9 +103,12 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         }
         METHOD_SKETCH3_D_SOLVE => lifecycle::solve(files, crate::decode(method, request)?),
         METHOD_SKETCH3_D_ADD_ENTITY => entities::add(files, crate::decode(method, request)?),
-        METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
-            surface_curves::add(files, crate::decode(method, request)?)
-        }
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE => surface_curves::add(
+            files,
+            part_update,
+            part_topology,
+            crate::decode(method, request)?,
+        ),
         METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(files, crate::decode(method, request)?),
         METHOD_SKETCH3_D_INCLUDE => advanced::include(files, crate::decode(method, request)?),
         METHOD_SKETCH3_D_INCLUDE_SKETCH => {

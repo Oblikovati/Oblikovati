@@ -75,7 +75,7 @@ fn then_locator_reports_degrees(world: &mut EvalExt1World, expected_deg: f64) {
     );
 }
 
-#[when("I open the Angular Deviation option window")]
+#[when("I start Angular Deviation")]
 fn when_open_angular_dev_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Angular Deviation");
 }
@@ -176,7 +176,7 @@ fn then_locator_displays_distance_and_foot(world: &mut EvalExt1World, expected_m
     assert!(foot[2].abs() < 1e-4, "foot point must lie on z=0 plane");
 }
 
-#[when("I open the Closest Point option window")]
+#[when("I start Closest Point")]
 fn when_open_closest_point_options(world: &mut EvalExt1World) {
     world.open_gui_option_window("Closest Point Deviation");
 }

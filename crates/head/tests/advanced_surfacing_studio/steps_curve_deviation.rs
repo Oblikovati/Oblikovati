@@ -68,12 +68,12 @@ fn then_locator_reports_min_0_max_2_mm(world: &mut SurfacingStudioWorld) {
     );
 }
 
-#[when("I locate Curve to Curve in the tool palette")]
+#[when("I start Curve to Curve from the ribbon")]
 fn when_locate_curve_to_curve_in_palette(world: &mut SurfacingStudioWorld) {
     world.curve_dev_window = Some(CurveToCurveDeviationWindow::open_default());
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_curve_to_curve_matches_capture(world: &mut SurfacingStudioWorld, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
     let w = world

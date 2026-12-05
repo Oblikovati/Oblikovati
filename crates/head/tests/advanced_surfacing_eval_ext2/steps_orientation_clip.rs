@@ -74,7 +74,7 @@ fn then_only_one_shell_reversed(world: &mut EvalExt2World) {
 
 // --- Reverse Visual Surface Orientation ---
 
-#[given("a surface created with history")]
+#[given("a surface committed in the Model Browser")]
 fn given_surface_created_with_history(world: &mut EvalExt2World) {
     let (patch, record) = build_skin_with_history();
     world.patches = vec![patch];
@@ -82,7 +82,7 @@ fn given_surface_created_with_history(world: &mut EvalExt2World) {
     world.visual_orientation_flipped = false;
 }
 
-#[given("a visually flipped surface built with history")]
+#[given("a visually flipped surface committed in the Model Browser")]
 fn given_visually_flipped_surface(world: &mut EvalExt2World) {
     given_surface_created_with_history(world);
     world.visual_orientation_flipped = true;

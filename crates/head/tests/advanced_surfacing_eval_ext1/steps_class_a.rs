@@ -15,7 +15,7 @@ use oblikovati_model::surfacing::tool_contract::ContinuityOrder;
 
 // --- Common Class-A Surface Tool ---
 
-#[given("a class-A surface tool that accepts boundaries is active")]
+#[given("a Class-A surface tool that accepts boundaries is active in the dockable Properties panel")]
 fn given_class_a_tool_active(world: &mut EvalExt1World) {
     world.class_a.tool_supports_g3 = true;
 }
@@ -95,7 +95,7 @@ fn then_cross_degree_at_least(world: &mut EvalExt1World, min_deg: u32) {
     );
 }
 
-#[given("a surface tool result is previewed with Continuity Check enabled")]
+#[given("a surface tool result is previewed with Edge Continuity Badges enabled in Live Diagnostics")]
 fn given_surface_tool_preview_with_continuity_check(world: &mut EvalExt1World) {
     world.class_a.continuity_stations = vec![
         ClassAStationGlyph {
@@ -146,7 +146,7 @@ fn then_missing_boundary_flagged_distinctly(world: &mut EvalExt1World) {
     assert_ne!(pass.shape, fail.shape);
 }
 
-#[given("a surface was created from boundary curves with Create History enabled")]
+#[given("a surface feature was created from boundary curves")]
 fn given_surface_created_with_history(world: &mut EvalExt1World) {
     let c0 = NurbsCurve3D::from_cvs(
         3,
@@ -177,7 +177,7 @@ fn given_surface_created_with_history(world: &mut EvalExt1World) {
     world.class_a.history_last_valid = Some(patch);
 }
 
-#[when("I modify a boundary curve")]
+#[when("I modify a boundary curve or its driving sketch dimension")]
 fn when_modify_boundary_curve(world: &mut EvalExt1World) {
     for p in &mut world.curves[1].control_points {
         p[2] += 3.0;
@@ -187,7 +187,7 @@ fn when_modify_boundary_curve(world: &mut EvalExt1World) {
     world.class_a.history_last_valid = Some(rebuilt);
 }
 
-#[then("the surface rebuilds to follow the modified boundary")]
+#[then("the surface feature rebuilds in dependency order to follow the modified boundary")]
 fn then_surface_rebuilds_to_follow(world: &mut EvalExt1World) {
     let patch = world.class_a.history_patch.as_ref().expect("rebuilt patch");
     let edge_pt = patch.eval(0.5, 1.0);
@@ -195,7 +195,7 @@ fn then_surface_rebuilds_to_follow(world: &mut EvalExt1World) {
 }
 
 #[then(
-    "if the boundaries no longer meet the build criteria the surface is marked as failed to build rather than deleted"
+    "if the boundaries no longer meet the build criteria the surface feature is marked as failed to build rather than deleted"
 )]
 fn then_invalid_boundaries_marked_failed_not_deleted(world: &mut EvalExt1World) {
     // Simulate degenerate rebuild failure: last valid patch is preserved and marked failed.
@@ -204,7 +204,7 @@ fn then_invalid_boundaries_marked_failed_not_deleted(world: &mut EvalExt1World) 
     assert!(world.class_a.history_patch.is_some());
 }
 
-#[given("a fillet built with history between two surfaces")]
+#[given("a Surface Fillet feature built between two surfaces")]
 fn given_fillet_built_with_history(world: &mut EvalExt1World) {
     let (pa, pb) = make_gapped_patch_pair(2.0, 2.0);
     let fillet = make_planar_patch(2.0, 10.0);
@@ -221,7 +221,7 @@ fn when_move_input_no_intersection(world: &mut EvalExt1World) {
     world.class_a.history_failed_reason = Some("no intersection between sets".into());
 }
 
-#[then("the fillet keeps its last valid shape drawn dotted")]
+#[then("the Surface Fillet keeps its last valid shape drawn dotted")]
 fn then_fillet_keeps_last_valid_dotted(world: &mut EvalExt1World) {
     assert!(world.class_a.history_last_valid.is_some());
     assert!(world.class_a.history_drawn_dotted);
@@ -247,14 +247,14 @@ fn when_move_input_back(world: &mut EvalExt1World) {
     world.class_a.history_patch = world.class_a.history_last_valid.clone();
 }
 
-#[then("the fillet rebuilds and the failed state clears")]
+#[then("the Surface Fillet rebuilds and the failed state clears")]
 fn then_fillet_rebuilds_clears(world: &mut EvalExt1World) {
     assert!(world.class_a.history_patch.is_some());
     assert!(world.class_a.history_failed_status.is_none());
     assert!(!world.class_a.history_drawn_dotted);
 }
 
-#[given("Explicit Control is off")]
+#[given("Explicit Control is off in Class-A Structure")]
 fn given_explicit_control_off(world: &mut EvalExt1World) {
     let (pa, pb) = make_gapped_patch_pair(10.0, 10.0);
     world.patches = vec![pa, pb];

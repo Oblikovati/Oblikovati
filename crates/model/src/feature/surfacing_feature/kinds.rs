@@ -129,3 +129,69 @@ impl SurfacingMeshKind {
         }
     }
 }
+
+impl super::SurfacingOperation {
+    /// Default Model Browser feature name prefix (e.g. `Skin1`, `SurfaceFillet1`, `SubdSurface1`).
+    pub fn default_feature_prefix(&self) -> &'static str {
+        match self {
+            Self::Skin { .. } => "Skin",
+            Self::Rail { .. } => "Rail",
+            Self::Square { .. } => "Square",
+            Self::Revolve { .. } => "Revolve",
+            Self::PrimitivePlane { .. }
+            | Self::PrimitiveCylinder { .. }
+            | Self::PrimitiveSphere { .. }
+            | Self::PrimitiveCone { .. }
+            | Self::PrimitiveTorus { .. }
+            | Self::PrimitiveCube { .. } => "SurfacePrimitive",
+            Self::SetPlanar { .. } => "SetPlanar",
+            Self::SurfaceOffset { .. } => "SurfaceOffset",
+            Self::FreeformBlend { .. } => "FreeformBlend",
+            Self::Flange { .. } => "Flange",
+            Self::SurfaceFillet { .. } => "SurfaceFillet",
+            Self::TrimSurface { .. } => "TrimSurface",
+            Self::UntrimSurface { .. } => "UntrimSurface",
+            Self::ExtendSurface { .. } => "ExtendSurface",
+            Self::AlignSurface { .. } => "AlignSurface",
+            Self::RebuildSurface { .. } => "RebuildSurface",
+            Self::FairSurface { .. } => "FairSurface",
+            Self::SubdSurface { .. } => "SubdSurface",
+            Self::Curve3D { kind, .. } => kind.default_feature_prefix(),
+            Self::DeformSurface { kind, .. } => kind.default_feature_prefix(),
+            Self::MeshSurface { kind, .. } => kind.default_feature_prefix(),
+            Self::CvSculpt { .. } => "CvSculpt",
+        }
+    }
+
+    /// Model Browser display kind label for this surfacing operation.
+    pub fn browser_kind_name(&self) -> &'static str {
+        match self {
+            Self::Skin { .. } => "Skin",
+            Self::Rail { .. } => "Rail",
+            Self::Square { .. } => "Square",
+            Self::Revolve { .. } => "Surface Revolve",
+            Self::PrimitivePlane { .. }
+            | Self::PrimitiveCylinder { .. }
+            | Self::PrimitiveSphere { .. }
+            | Self::PrimitiveCone { .. }
+            | Self::PrimitiveTorus { .. }
+            | Self::PrimitiveCube { .. } => "Surface Primitive",
+            Self::SetPlanar { .. } => "Set Planar",
+            Self::SurfaceOffset { .. } => "Surface Offset",
+            Self::FreeformBlend { .. } => "Freeform Blend",
+            Self::Flange { .. } => "Flange",
+            Self::SurfaceFillet { .. } => "Surface Fillet",
+            Self::TrimSurface { .. } => "Trim Surface",
+            Self::UntrimSurface { .. } => "Untrim Surface",
+            Self::ExtendSurface { .. } => "Extend Surface",
+            Self::AlignSurface { .. } => "Align Surface",
+            Self::RebuildSurface { .. } => "Rebuild Surface",
+            Self::FairSurface { .. } => "Fair Surface",
+            Self::SubdSurface { .. } => "SubD Surface",
+            Self::Curve3D { kind, .. } => kind.browser_kind_name(),
+            Self::DeformSurface { kind, .. } => kind.browser_kind_name(),
+            Self::MeshSurface { kind, .. } => kind.browser_kind_name(),
+            Self::CvSculpt { .. } => "CV Sculpt",
+        }
+    }
+}

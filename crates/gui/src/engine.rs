@@ -11,17 +11,12 @@ use crate::{
 };
 use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
-#[path = "engine/close_prompt_scale.rs"]
-mod close_prompt_scale;
-#[path = "engine/create_dialogs.rs"]
-mod create_dialogs;
+#[path = "engine/close_prompt_scale.rs"] mod close_prompt_scale;
+#[path = "engine/create_dialogs.rs"] mod create_dialogs;
 pub(crate) mod dock_registration;
-#[path = "engine/dock_tab_actions.rs"]
-mod dock_tab_actions;
-#[path = "engine/document_name.rs"]
-mod document_name;
-#[path = "engine/draw_controls.rs"]
-mod draw_controls;
+#[path = "engine/dock_tab_actions.rs"] mod dock_tab_actions;
+#[path = "engine/document_name.rs"] mod document_name;
+#[path = "engine/draw_controls.rs"] mod draw_controls;
 mod external_panels;
 mod work_plane;
 use work_plane::selected_work_plane;
@@ -116,6 +111,7 @@ pub struct GuiFrameEngine {
     inference_scope: crate::sketch::inference_scope::InferenceScopeDialog,
     sketch_pattern: crate::sketch::rectangular_pattern::RectangularPatternDialog,
     command_alias: crate::sketch::command_alias::CommandAliasBox,
+    command_bar: crate::command_bar::CommandBarPanel,
     command_search: crate::command_search::CommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
@@ -218,6 +214,7 @@ impl GuiFrameEngine {
             inference_scope: Default::default(),
             sketch_pattern: Default::default(),
             command_alias: Default::default(),
+            command_bar: Default::default(),
             command_search: Default::default(),
             popup_was_open: false,
             sketch_popup_token: None,

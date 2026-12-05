@@ -264,4 +264,5 @@ pub use dimension_annotations::{HeadDimensionAnnotation, HeadDimensionAnnotation
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use owner::owner_precise_input::HeadConstraintMark;
 mod owner_rules;
+mod work_command_bar;
 mod work_rules;

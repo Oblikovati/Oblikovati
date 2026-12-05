@@ -33,7 +33,7 @@ mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
     GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
-    GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
+    GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
     GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
     GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
@@ -42,7 +42,9 @@ pub use activity::GuiFrameActivity;
 pub use clipboard::GuiClipboard;
 mod chrome;
 mod color_scheme_state;
+mod command_bar;
 mod command_ids;
+pub use command_bar::types::*;
 mod commands;
 #[allow(unsafe_code)]
 mod context_owner;
@@ -78,24 +80,12 @@ mod ribbon_part_assets;
 mod ribbon_split;
 mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
-mod freeform_add_distance_dialog;
-mod freeform_box_dialog;
-mod freeform_convert_dialog;
-mod freeform_cylinder_dialog;
-mod freeform_edit_form_dialog;
-mod freeform_exports;
-mod freeform_face_dialog;
-mod freeform_flatten_dialog;
-mod freeform_insert_edge_dialog;
-mod freeform_match_edge_dialog;
-mod freeform_mirror_dialog;
-mod freeform_plane_dialog;
-mod freeform_quadball_dialog;
-mod freeform_sphere_dialog;
-mod freeform_symmetry_dialog;
-mod freeform_thicken_dialog;
-mod freeform_torus_dialog;
-mod work_plane_dialog;
+mod freeform_add_distance_dialog; mod freeform_box_dialog; mod freeform_convert_dialog;
+mod freeform_cylinder_dialog; mod freeform_edit_form_dialog; mod freeform_exports;
+mod freeform_face_dialog; mod freeform_flatten_dialog; mod freeform_insert_edge_dialog;
+mod freeform_match_edge_dialog; mod freeform_mirror_dialog; mod freeform_plane_dialog;
+mod freeform_quadball_dialog; mod freeform_sphere_dialog; mod freeform_symmetry_dialog;
+mod freeform_thicken_dialog; mod freeform_torus_dialog; mod work_plane_dialog;
 pub use freeform_exports::*;
 mod shape_generator;
 pub use shape_generator::{
@@ -108,9 +98,11 @@ pub use work_plane_dialog::types::{
     GuiWorkPlaneViewportPick,
 };
 mod sketch;
-pub use application::document_opening::GuiInspectedFile;
-pub use application::document_tabs::windows::{GuiDocumentWindow, active_window_name};
-pub use application::home_recent_documents::{GuiRecentAction, GuiRecentDocument};
+pub use {
+    application::document_opening::GuiInspectedFile,
+    application::document_tabs::windows::{GuiDocumentWindow, active_window_name},
+    application::home_recent_documents::{GuiRecentAction, GuiRecentDocument},
+};
 pub use application::quick_access_toolbar::plane_selection::{GuiOriginPlane, GuiOriginPlaneKind};
 pub use application::viewport_orientation::{
     GuiCubeFace, GuiNavigationMode, GuiOrientCommand, GuiOrientationLayout, GuiViewAxes,

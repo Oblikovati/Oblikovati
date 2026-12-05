@@ -14,7 +14,7 @@ mod face_toolbar_placement;
 mod states;
 
 #[path = "browser_feature_edit.rs"]
-mod edit;
+pub(crate) mod edit;
 use edit::feature_edit_action;
 
 const FEATURE_MENU: &str = "##feature-menu";

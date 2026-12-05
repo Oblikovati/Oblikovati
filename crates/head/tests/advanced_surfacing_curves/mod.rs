@@ -4,17 +4,20 @@
 
 mod steps_curves;
 mod steps_cv_edit;
+mod steps_cv_sculpt;
 mod steps_fillet_blend;
 mod steps_modals;
 mod steps_symmetry;
 
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use cucumber::{World as _, WriterExt as _, given, writer, writer::Stats as _};
-use oblikovati_automation::dispatch::DispatchWakeup;
+use oblikovati_api::client::Client;
+use oblikovati_automation::dispatch::{DispatchWakeup, QueuedCaller};
 use oblikovati_gui::{
     CurveFilletOptionsWindow, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
     GuiSurfacingToolKind, MoveCvNormalOptionsWindow, NewCvCurveOptionsWindow,
     NewEditPointCurveOptionsWindow, SymmetricModelingOptionsWindow, TransformCvOptionsWindow,
+    advanced_surfacing_ribbon_panels,
 };
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
@@ -111,6 +114,12 @@ pub(super) struct CurvesCvSymmetryWorld {
     pub sym_mirrored_cv: Option<(usize, usize)>,
     pub sym_move_delta_cm: [f64; 3],
     pub sym_centerline_cv: Option<(usize, usize)>,
+    // Procedural CV Sculpt history preservation state
+    pub cv_sculpt_skin_id: Option<oblikovati_model::feature::FeatureId>,
+    pub cv_sculpt_feature_id: Option<oblikovati_model::feature::FeatureId>,
+    pub cv_sculpt_sketch1_index: Option<i64>,
+    pub cv_sculpt_param_name: Option<String>,
+    pub cv_sculpt_width_before: f64,
 }
 
 impl std::fmt::Debug for CurvesCvSymmetryWorld {
@@ -179,6 +188,11 @@ impl Default for CurvesCvSymmetryWorld {
             sym_mirrored_cv: None,
             sym_move_delta_cm: [0.0; 3],
             sym_centerline_cv: None,
+            cv_sculpt_skin_id: None,
+            cv_sculpt_feature_id: None,
+            cv_sculpt_sketch1_index: None,
+            cv_sculpt_param_name: None,
+            cv_sculpt_width_before: 0.0,
         }
     }
 }
@@ -192,6 +206,19 @@ impl CurvesCvSymmetryWorld {
             .expect("active part document")
     }
 
+    pub(super) fn owner_client_call<R: Send + 'static>(
+        &mut self,
+        call: impl FnOnce(Client<QueuedCaller<TestWake>>) -> R + Send + 'static,
+    ) -> R {
+        let caller = self.owner.caller();
+        let worker = std::thread::spawn(move || call(Client::new(caller)));
+        while !worker.is_finished() {
+            let _ = self.owner.poll(32);
+            std::thread::yield_now();
+        }
+        worker.join().expect("owner client worker")
+    }
+
     pub(super) fn ensure_owner_part(&mut self) {
         if self
             .owner
@@ -202,11 +229,6 @@ impl CurvesCvSymmetryWorld {
         {
             self.owner.create_part_document().expect("create part");
         }
-        self.owner
-            .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(
-                true,
-            ))
-            .expect("enable class-A workspace");
     }
 
     pub(super) fn surfacing_state(&mut self) -> GuiAdvancedSurfacingState {
@@ -303,26 +325,19 @@ impl CurvesCvSymmetryWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut CurvesCvSymmetryWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut CurvesCvSymmetryWorld) {
     world.owner.create_part_document().expect("create part");
-    world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
     let state = world.owner.gui_command_state().expect("gui state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut CurvesCvSymmetryWorld) {
-    let doc_id = world.active_doc_id();
-    let _session = world
-        .owner
-        .documents()
-        .workspace()
-        .session(doc_id)
-        .expect("active part session with construction history");
+    assert!(
+        state.document.is_some(),
+        "part document must be active in DesktopOwner"
+    );
+    assert_eq!(
+        advanced_surfacing_ribbon_panels().len(),
+        7,
+        "Surface ribbon tab must be available directly on Part documents"
+    );
 }
 
 #[given("the viewport pointer is idle")]
@@ -420,7 +435,7 @@ fn run_curves_feature(rel_feature: &str, min_steps: usize) {
 fn new_cv_curve_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/new-cv-curve/new-cv-curve.feature",
-        22,
+        18,
     );
 }
 
@@ -428,7 +443,7 @@ fn new_cv_curve_feature_bdd() {
 fn new_edit_point_curve_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/new-edit-point-curve/new-edit-point-curve.feature",
-        18,
+        15,
     );
 }
 
@@ -436,7 +451,7 @@ fn new_edit_point_curve_feature_bdd() {
 fn curve_fillet_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/curve-fillet/curve-fillet.feature",
-        18,
+        15,
     );
 }
 
@@ -444,7 +459,7 @@ fn curve_fillet_feature_bdd() {
 fn blend_curve_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/blend-curve/blend-curve.feature",
-        19,
+        16,
     );
 }
 
@@ -452,7 +467,7 @@ fn blend_curve_feature_bdd() {
 fn transform_cv_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/transform-cv/transform-cv.feature",
-        19,
+        21,
     );
 }
 
@@ -460,7 +475,7 @@ fn transform_cv_feature_bdd() {
 fn move_cv_normal_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/move-cv-normal/move-cv-normal.feature",
-        19,
+        21,
     );
 }
 
@@ -468,6 +483,6 @@ fn move_cv_normal_feature_bdd() {
 fn symmetric_modeling_feature_bdd() {
     run_curves_feature(
         "features/advanced-surfacing/symmetric-modeling/symmetric-modeling.feature",
-        17,
+        19,
     );
 }

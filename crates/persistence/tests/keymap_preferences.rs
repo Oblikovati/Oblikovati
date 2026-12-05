@@ -51,3 +51,49 @@ fn default_aliases_round_trip_with_bindings_and_preserve_failed_writes() {
     assert!(store.default_aliases());
     assert!(load().default_aliases());
 }
+
+#[test]
+fn curated_shortcuts_custom_rebinds_and_reset_to_defaults_round_trip() {
+    use oblikovati_model::keymap::{Keymap, parse_chord};
+    let disk = Rc::new(RefCell::new(FakeDisk::default()));
+    let load = || {
+        KeymapPreferenceFile::load(Path::new("keymap.yaml"), FakeAtomicFiles(disk.clone())).unwrap()
+    };
+
+    let mut map = Keymap::desktop_defaults();
+    map.set_chord("Modify.Hole", "Ctrl+Shift+H").unwrap();
+    map.set_alias("edit.undo", "OOOPS").unwrap();
+    map.enable_default_aliases(true);
+
+    let mut store = load();
+    store.set_preferences(&map.preferences()).unwrap();
+
+    let reloaded_store = load();
+    let mut restored = Keymap::desktop_defaults();
+    restored.restore_saved(&reloaded_store.keymap()).unwrap();
+    restored.enable_default_aliases(reloaded_store.default_aliases());
+
+    assert_eq!(
+        restored.resolve_chord(&parse_chord("Ctrl+Shift+H").unwrap()),
+        Some("Modify.Hole")
+    );
+    assert_eq!(
+        restored.resolve_chord(&parse_chord("Shift+H").unwrap()),
+        None
+    );
+    assert_eq!(restored.resolve_command_word("ooops"), Some("edit.undo"));
+    assert!(restored.default_aliases());
+
+    restored.reset_all();
+    let mut store = load();
+    store.set_preferences(&restored.preferences()).unwrap();
+
+    let after_reset = load();
+    let mut fresh = Keymap::desktop_defaults();
+    fresh.restore_saved(&after_reset.keymap()).unwrap();
+    assert_eq!(
+        fresh.resolve_chord(&parse_chord("Shift+H").unwrap()),
+        Some("Modify.Hole")
+    );
+    assert_eq!(fresh.resolve_alias("ooops"), None);
+}

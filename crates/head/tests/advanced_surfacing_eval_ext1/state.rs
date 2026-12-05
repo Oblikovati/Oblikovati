@@ -2,6 +2,9 @@
 //! Domain state containers and option-window / palette descriptors for M49 Wave 11-A
 //! (`advanced_surfacing_eval_ext1`).
 
+use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_model::feature::FeatureId;
+use oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition;
 use oblikovati_model::named_view::NamedViewCamera;
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
 use oblikovati_model::surfacing::deform::SurfacingScriptPipeline;
@@ -191,4 +194,13 @@ pub(super) struct StudioDeformState {
     pub target_patches: Vec<NurbsSurfacePatch>,
     pub deformed_patches: Vec<NurbsSurfacePatch>,
     pub multiple_outputs: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct UnifiedClassAState {
+    pub ref_len_param_id: Option<u64>,
+    pub committed_feature_id: Option<FeatureId>,
+    pub committed_def_snapshot: Option<SurfacingFeatureDefinition>,
+    pub driving_sketch_id: Option<DocumentSketchId>,
+    pub cv_sculpt_feature_id: Option<FeatureId>,
 }

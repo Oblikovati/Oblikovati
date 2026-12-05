@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::GuiSurfacingToolKind;
 
 #[test]
-fn surfacing_ribbon_panels_have_unique_key_tips_and_spec_order() {
+fn surfacing_ribbon_panels_have_unique_key_tips_and_canonical_seven_panel_order() {
     let labels: Vec<&str> = SurfacingRibbonPanel::ALL
         .iter()
         .map(|panel| panel.label())
@@ -10,50 +11,67 @@ fn surfacing_ribbon_panels_have_unique_key_tips_and_spec_order() {
     assert_eq!(
         labels,
         [
-            "Select",
-            "Curve",
-            "Curve Edit",
-            "Surface",
+            "Curves",
+            "Create",
             "Blend & Fillet",
-            "Surface Edit",
-            "Shell",
-            "Transform",
-            "Deform",
-            "Symmetry",
-            "Subdivision",
-            "Mesh",
-            "Construction",
-            "Evaluate",
+            "Modify",
+            "Sculpt & Refine",
+            "Solidify",
+            "Work & Symmetry",
         ]
     );
-    let tips: std::collections::BTreeSet<&str> = SurfacingRibbonPanel::ALL
+    let tips: Vec<&str> = SurfacingRibbonPanel::ALL
         .iter()
         .map(|panel| panel.key_tip())
         .collect();
-    assert_eq!(tips.len(), 14);
+    assert_eq!(tips, ["CV", "CR", "BF", "MD", "SR", "SL", "WS"]);
+    let unique: std::collections::BTreeSet<&str> = tips.into_iter().collect();
+    assert_eq!(unique.len(), 7);
 }
 
 #[test]
-fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_live_commands() {
+fn consolidated_seven_surface_panels_wire_all_live_commands_without_promote_plane() {
     let state = GuiCommandState {
         document: Some(1),
         document_type: Some(oblikovati_api::types::DOCUMENT_PART),
         ..Default::default()
     };
 
-    let surface = surface_panel_entries();
-    let labels: Vec<&str> = surface.iter().map(|(label, _, _)| *label).collect();
+    let curves = curves_panel_entries();
+    let curve_labels: Vec<&str> = curves.iter().map(|(label, _, _)| *label).collect();
     assert_eq!(
-        labels,
+        curve_labels,
         [
-            "Skin", "Rail", "Square", "Revolve", "Plane", "Cylinder", "Sphere", "Cone", "Torus",
-            "Cube",
+            "CV Curve",
+            "Edit-Point Curve",
+            "Blend Curve",
+            "Keypoint Line/Arc/Circle",
+            "Curve Fillet",
+            "Reverse",
+            "Rebuild Curve",
+            "Fair Curve",
+            "Planarize",
+            "Project COS",
+            "Offset Curve",
         ]
     );
-    for (_, _, action) in &surface {
+    for (_, _, action) in &curves {
         assert!(action.enabled(&state));
     }
-    let primitive_kinds: Vec<_> = surface
+
+    let create = create_panel_entries();
+    let create_labels: Vec<&str> = create.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        create_labels,
+        [
+            "Skin", "Rail", "Square", "Revolve", "Plane", "Cylinder", "Sphere", "Cone", "Torus",
+            "Cube", "SubD",
+        ]
+    );
+    for (_, _, action) in &create {
+        assert!(action.enabled(&state));
+    }
+    let primitive_kinds: Vec<_> = create
         .iter()
         .filter_map(|(_, _, action)| match action {
             GuiShellAction::AdvancedSurfacing(
@@ -67,118 +85,78 @@ fn surface_blend_edit_subd_shell_symmetry_construction_and_evaluate_panels_wire_
     let blend_fillet = blend_fillet_panel_entries();
     assert_eq!(blend_fillet.len(), 1);
     assert_eq!(blend_fillet[0].0, "Round / Fillet");
-    assert_eq!(blend_fillet[0].1, GuiSurfacingToolKind::SurfaceFillet);
+    assert_eq!(blend_fillet[0].1, Some(GuiSurfacingToolKind::SurfaceFillet));
     assert!(blend_fillet[0].2.enabled(&state));
 
-    let surface_edit = surface_edit_panel_entries();
-    let edit_labels: Vec<&str> = surface_edit.iter().map(|(label, _, _)| *label).collect();
+    let modify = modify_panel_entries();
+    let modify_labels: Vec<&str> = modify.iter().map(|(label, _, _)| *label).collect();
     assert_eq!(
-        edit_labels,
+        modify_labels,
         ["Trim", "Untrim", "Extend", "Align", "Rebuild", "Fair"]
     );
-    for (_, _, action) in &surface_edit {
+    for (_, _, action) in &modify {
         assert!(action.enabled(&state));
     }
 
-    let subdivision = subdivision_panel_entries();
-    assert_eq!(subdivision.len(), 1);
-    assert_eq!(subdivision[0].0, "SubD");
-    assert_eq!(subdivision[0].1, GuiSurfacingToolKind::SubdSurface);
-    assert!(subdivision[0].2.enabled(&state));
-
-    let shell = shell_panel_entries();
-    assert_eq!(shell.len(), 1);
-    assert_eq!(shell[0].0, "Stitch");
-
-    let construction = construction_panel_entries();
-    assert_eq!(construction.len(), 9);
-    for (_, action) in &construction {
-        assert!(action.enabled(&state));
-    }
-
-    let symmetry = symmetry_panel_entries();
-    let sym_labels: Vec<&str> = symmetry.iter().map(|(label, _)| *label).collect();
+    let sculpt = sculpt_refine_panel_entries();
+    let sculpt_labels: Vec<&str> = sculpt.iter().map(|(label, _, _)| *label).collect();
     assert_eq!(
-        sym_labels,
+        sculpt_labels,
         [
-            "Symmetric Modeling",
-            "Symmetry Plane",
-            "Align to C-Plane",
-            "Suspend",
-            "Create Symmetric",
-        ]
-    );
-
-    let evaluate = evaluate_panel_entries();
-    let eval_labels: Vec<&str> = evaluate.iter().map(|(label, _)| *label).collect();
-    assert_eq!(eval_labels, ["Isoparms", "CVs", "Hulls", "Control Panel"]);
-}
-
-#[test]
-fn curve_curve_edit_deform_and_mesh_panels_wire_live_commands() {
-    let state = GuiCommandState {
-        document: Some(1),
-        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
-        ..Default::default()
-    };
-
-    let curve = curve_panel_entries();
-    let curve_labels: Vec<&str> = curve.iter().map(|(label, _, _)| *label).collect();
-    assert_eq!(
-        curve_labels,
-        [
-            "CV Curve",
-            "Edit-Point Curve",
-            "Blend Curve",
-            "Keypoint Line/Arc/Circle",
-            "Curve Fillet",
-        ]
-    );
-    for (_, _, action) in &curve {
-        assert!(action.enabled(&state));
-    }
-
-    let curve_edit = curve_edit_panel_entries();
-    let curve_edit_labels: Vec<&str> = curve_edit.iter().map(|(label, _, _)| *label).collect();
-    assert_eq!(
-        curve_edit_labels,
-        [
-            "Reverse",
-            "Rebuild",
-            "Fair",
-            "Planarize",
-            "Project COS",
-            "Offset Curve",
-        ]
-    );
-    for (_, _, action) in &curve_edit {
-        assert!(action.enabled(&state));
-    }
-
-    let deform = deform_panel_entries();
-    let deform_labels: Vec<&str> = deform.iter().map(|(label, _, _)| *label).collect();
-    assert_eq!(
-        deform_labels,
-        ["Lattice FFD", "Bend", "Twist", "Taper", "Stretch"]
-    );
-    for (_, _, action) in &deform {
-        assert!(action.enabled(&state));
-    }
-
-    let mesh = mesh_panel_entries();
-    let mesh_labels: Vec<&str> = mesh.iter().map(|(label, _, _)| *label).collect();
-    assert_eq!(
-        mesh_labels,
-        [
+            "Edit CVs",
+            "Lattice FFD",
+            "Bend",
+            "Twist",
+            "Taper",
+            "Stretch",
             "NURBS to Mesh",
             "Mesh Smooth",
             "Mesh Reduce",
             "Hole Fill",
             "Mesh Offset",
             "Fit NURBS from Mesh",
+            "Center Pivot",
+            "Set Pivot",
+            "Local Axes",
         ]
     );
-    for (_, _, action) in &mesh {
+    assert_eq!(sculpt[0].1, Some(GuiSurfacingToolKind::EditCvs));
+    for (_, _, action) in &sculpt {
+        assert!(action.enabled(&state));
+    }
+
+    let solidify = solidify_panel_entries();
+    let solidify_labels: Vec<&str> = solidify.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        solidify_labels,
+        ["Stitch", "Thicken / Offset", "Sculpt", "Boundary Patch"]
+    );
+
+    let work_sym = work_symmetry_panel_entries();
+    let ws_labels: Vec<&str> = work_sym.iter().map(|(label, _, _)| *label).collect();
+    assert_eq!(
+        ws_labels,
+        [
+            "Work Plane",
+            "View Plane",
+            "Slice Plane",
+            "3-Point Plane",
+            "Geom Plane",
+            "Work Point",
+            "Work Axis",
+            "Toggle Plane",
+            "Symmetric Modeling",
+            "Symmetry Plane",
+            "Align to C-Plane",
+            "Suspend",
+            "Realize Mirror",
+        ]
+    );
+    assert!(
+        !ws_labels.contains(&"Promote Plane"),
+        "Promote Plane must be removed from Work & Symmetry"
+    );
+    for (_, _, action) in &work_sym {
         assert!(action.enabled(&state));
     }
 }

@@ -27,12 +27,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 &mut self.part_topology,
                 request,
             )),
-            METHOD_BODY_LIST => Some(crate::part_topology::query(
-                self.files,
-                &mut self.part_topology,
-                method,
-                request,
-            )),
+            METHOD_BODY_LIST => Some(self.list_bodies_enriched(method, request)),
             METHOD_TRANSACTION_BEGIN => Some(transactions::begin(self.files, request)),
             _ => None,
         }

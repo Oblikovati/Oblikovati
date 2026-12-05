@@ -38,22 +38,21 @@ fn empty_snapshot() -> DocumentSnapshot {
 fn pick_mode_gates_can_accept_and_builds_from_document_surfaces() {
     let mut skin = SurfacingToolSession::new_pick_mode(GuiSurfacingToolKind::Skin);
     assert!(!skin.can_accept(), "Skin in pick mode needs 2 curves");
-    skin.add_pick(SurfacingGeometryRef::SketchCurve {
-        sketch: "Sketch1".into(),
-        entity_index: Some(0),
-    });
+    skin.add_pick(SurfacingGeometryRef::sketch_curve("Sketch1", Some(0)));
     assert!(!skin.can_accept(), "Skin still needs second curve");
-    skin.add_pick(SurfacingGeometryRef::SketchCurve {
-        sketch: "Sketch2".into(),
-        entity_index: Some(0),
-    });
+    skin.add_pick(SurfacingGeometryRef::sketch_curve("Sketch2", Some(0)));
     assert!(skin.can_accept(), "Skin enabled once 2 curves picked");
     skin.clear_picks();
     assert!(!skin.can_accept(), "Skin disabled after clearing picks");
 
-    // Default direct mode keeps can_accept() == true for backwards compatibility.
-    let direct = SurfacingToolSession::new(GuiSurfacingToolKind::Skin);
-    assert!(direct.can_accept());
+    // Unified UX: pick-requiring tools default to pick_mode == true (zero Demo Defaults bypass).
+    let default_skin = SurfacingToolSession::new(GuiSurfacingToolKind::Skin);
+    assert!(default_skin.pick_mode);
+    assert!(!default_skin.can_accept());
+    // Tools with required_picks == 0 (e.g. SurfacePrimitive) allow immediate OK.
+    let prim = SurfacingToolSession::new(GuiSurfacingToolKind::SurfacePrimitive);
+    assert!(!prim.pick_mode);
+    assert!(prim.can_accept());
 
     // Build a Part DocumentSnapshot with an existing surface feature and extend it via pick.
     let mut history =
@@ -87,10 +86,7 @@ fn pick_mode_gates_can_accept_and_builds_from_document_surfaces() {
     );
     ext.try_add_pick(
         history.snapshot(),
-        SurfacingGeometryRef::SurfaceBody {
-            feature: "FloorPlane".into(),
-            face_index: 0,
-        },
+        SurfacingGeometryRef::surface_body("FloorPlane", 0),
     )
     .expect("valid surface pick accepted");
     assert!(ext.can_accept());
@@ -98,10 +94,7 @@ fn pick_mode_gates_can_accept_and_builds_from_document_surfaces() {
     assert!(
         ext.try_add_pick(
             history.snapshot(),
-            SurfacingGeometryRef::SurfaceBody {
-                feature: "FloorPlane".into(),
-                face_index: 0,
-            },
+            SurfacingGeometryRef::surface_body("FloorPlane", 0),
         )
         .is_err()
     );

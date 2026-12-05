@@ -15,6 +15,8 @@ pub(crate) struct WorkspaceDockSettings {
     pub parameters: bool,
     pub selection_filter: bool,
     pub history_browser: bool,
+    #[serde(default)]
+    pub command_bar: bool,
     #[serde(default = "enabled_by_default")]
     pub view_cube_visible: bool,
     #[serde(default = "enabled_by_default")]

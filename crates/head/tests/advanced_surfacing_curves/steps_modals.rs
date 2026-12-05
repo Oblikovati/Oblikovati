@@ -5,8 +5,8 @@
 use super::{ActiveCurveModal, CurvesCvSymmetryWorld};
 use cucumber::{gherkin::Step, then};
 use oblikovati_gui::{
-    CurveFilletOptionsWindow, NewEditPointCurveOptionsWindow, SymmetricModelingOptionsWindow,
-    TransformCvOptionsWindow,
+    CurveFilletOptionsWindow, NewEditPointCurveOptionsWindow, SURFACING_OPTION_BUTTONS,
+    SymmetricModelingOptionsWindow, TransformCvOptionsWindow,
 };
 
 #[then("it shows these controls with these defaults:")]
@@ -80,14 +80,15 @@ fn then_modal_shows_controls_with_defaults(world: &mut CurvesCvSymmetryWorld, st
             assert!(win.open);
             assert!((win.mouse_sensitivity - 0.025).abs() < 1e-9);
             assert!(win.has_slider);
-            assert_eq!(win.buttons(), &["Reset", "Cancel", "Go"]);
+            assert_eq!(win.buttons(), &SURFACING_OPTION_BUTTONS);
+            assert!(doc.contains("Actions: OK, Apply and create new, Cancel, Reset"));
             assert!(doc.contains("0.0250"));
         }
         other => panic!("unexpected modal for controls assertion: {other:?}"),
     }
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_palette_entry_matches_capture(world: &mut CurvesCvSymmetryWorld, step: &Step) {
     let doc = step
         .docstring()
@@ -106,9 +107,9 @@ fn then_palette_entry_matches_capture(world: &mut CurvesCvSymmetryWorld, step: &
             assert_eq!(win.trim_type, "Off");
             assert!(!win.auto_update);
             assert!(!win.curvature_comb);
-            assert!(win.create_history);
             assert!(win.create_metadata);
-            assert_eq!(win.buttons(), &["Reset", "Update", "Undo All", "Next"]);
+            assert!(!doc.contains("Create History"));
+            assert!(doc.contains("Actions: OK, Apply and create new, Cancel, Reset"));
             assert!(doc.contains(CurveFilletOptionsWindow::PROMPT));
         }
         ActiveCurveModal::SymmetricModeling(win) => {

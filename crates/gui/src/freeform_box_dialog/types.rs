@@ -101,6 +101,7 @@ pub enum GuiFreeformAction {
     OpenAlignForm,
     AlignForm(crate::GuiFreeformAlignAction),
     Mirror(crate::GuiFreeformMirrorAction),
+    ConvertToNurbs,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
@@ -154,6 +155,7 @@ impl GuiFreeformAction {
             | Self::SetWeldMode(_, _)
             | Self::OpenMakeUniform
             | Self::OpenAlignForm
+            | Self::ConvertToNurbs
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::Bridge(action) => action.enabled(state),
             Self::MakeUniform(action) => action.enabled(state),
@@ -242,9 +244,12 @@ mod tests {
             ..GuiCommandState::default()
         };
         assert!(!GuiFreeformAction::ToggleTranslucent.enabled(&state));
+        assert!(!GuiFreeformAction::ConvertToNurbs.enabled(&state));
         state.authoring = GuiAuthoringContext::Freeform;
         assert!(GuiFreeformAction::ToggleTranslucent.enabled(&state));
+        assert!(GuiFreeformAction::ConvertToNurbs.enabled(&state));
         state.transaction_open = true;
         assert!(!GuiFreeformAction::ToggleTranslucent.enabled(&state));
+        assert!(!GuiFreeformAction::ConvertToNurbs.enabled(&state));
     }
 }

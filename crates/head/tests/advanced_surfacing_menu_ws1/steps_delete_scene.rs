@@ -61,7 +61,7 @@ fn then_confirming_removes_five_curves(world: &mut MenuWs1World) {
     assert!(scene.curves.is_empty());
 }
 
-#[given("a surface built with history from two curves")]
+#[given("a surface committed in the Model Browser from two curves")]
 pub(super) fn given_surface_with_history_from_two_curves(world: &mut MenuWs1World) {
     let c0 = make_curve_at([0.0, 0.0, 0.0], 3);
     let c1 = make_curve_at([0.0, 3.0, 0.0], 3);
@@ -388,12 +388,14 @@ fn then_prompt_reads(world: &mut MenuWs1World, expected: String) {
 
 // --- 06: Delete Construction History ---
 
-#[given(regex = r#"^(?:a skin surface with history|a surface built with history from curves)$"#)]
+#[given(
+    regex = r#"^(?:a skin surface with history|a surface committed in the Model Browser from curves)$"#
+)]
 fn given_surface_built_with_history(world: &mut MenuWs1World) {
     given_surface_with_history_from_two_curves(world);
 }
 
-#[when("I delete its construction history")]
+#[when("I convert it to a Non-Parametric Base Feature")]
 fn when_delete_construction_history(world: &mut MenuWs1World) {
     world
         .owner
@@ -422,7 +424,7 @@ fn then_editing_input_curves_no_longer_changes_surface(world: &mut MenuWs1World)
     assert_eq!(before, after);
 }
 
-#[when("I delete its history and move a curve")]
+#[when("I convert it to a Base Feature and move a curve")]
 fn when_delete_history_and_move_curve(world: &mut MenuWs1World) {
     when_delete_construction_history(world);
     let scene = world.owner.surfacing_scene_mut();

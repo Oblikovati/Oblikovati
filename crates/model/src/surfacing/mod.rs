@@ -5,11 +5,13 @@
 pub mod advanced_ops;
 pub mod align_rebuild;
 pub mod blend_curve;
+pub mod blend_curve_attach;
 pub mod canvas;
 pub mod construction;
 pub mod curve_tools;
 pub mod curves;
 mod curves_math;
+pub mod curves_options;
 pub mod cv_edit;
 #[cfg(test)]
 mod cv_edit_tests;
@@ -31,14 +33,16 @@ pub mod transform;
 pub mod trim_extend;
 
 pub use blend_curve::{
-    BlendCurveSpec, BlendEndpointState, CurveEnd, CurveJunctionContinuity, build_blend_curve,
-    measure_curve_junction_continuity,
+    BlendBetweenCurvesOptions, BlendBetweenCurvesResult, BlendCurveSpec, BlendEndpointState,
+    CurveEnd, CurveJunctionContinuity, build_blend_between_curves, build_blend_curve,
+    closest_curve_endpoints, measure_curve_junction_continuity,
 };
 pub use construction::{
     ConstructionAidRegistry, ConstructionPlaneAid, ConstructionPlaneMode, ConstructionPointAid,
     ConstructionVectorAid,
 };
 pub use curves::NurbsCurve3D;
+pub use curves_options::{CvCurveSpec, EditPointCurveSpec, KnotSpacing};
 pub use cv_edit::{
     CvMoveMode, CvWeightEdit, CvWeightTarget, ProportionalFalloff, ProportionalFalloffConfig,
     move_curve_cv, move_hull_column, move_hull_row, move_surface_cv,

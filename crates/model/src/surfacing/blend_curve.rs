@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Class-A G0-G3 blend curve builder and junction continuity measurement (Milestone M49, #4250).
 
+pub use super::blend_curve_attach::{
+    BlendBetweenCurvesOptions, BlendBetweenCurvesResult, build_blend_between_curves,
+    closest_curve_endpoints,
+};
 use super::curves::NurbsCurve3D;
 use super::tool_contract::{ClassAContinuityTolerances, ContinuityOrder};
 use crate::vec3;
@@ -51,6 +55,14 @@ impl BlendEndpointState {
             CurveEnd::End => -1.0,
         };
         extract_endpoint_state(curve, end, sign)
+    }
+    /// Return a copy of this endpoint state with its tangent (and G3 curvature-rate) direction flipped.
+    pub fn flipped_tangent(mut self) -> Self {
+        self.tangent = vec3::scale(self.tangent, -1.0);
+        if let Some(d3) = self.d3 {
+            self.d3 = Some(vec3::scale(d3, -1.0));
+        }
+        self
     }
 }
 

@@ -15,7 +15,8 @@ use cucumber::{
 use oblikovati_automation::dispatch::DispatchWakeup;
 use oblikovati_gui::{
     ConstructionPlaneOptionsWindow, GuiAdvancedSurfacingAction, GuiConstructionPlaneMode,
-    GuiUntrimStages, PickCvOptionsWindow, TrimSurfaceOptionsWindow, UntrimOptionsWindow,
+    GuiUntrimStages, PickCvOptionsWindow, SURFACING_OPTION_BUTTONS, TrimSurfaceOptionsWindow,
+    UntrimOptionsWindow, advanced_surfacing_ribbon_panels,
 };
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
@@ -239,26 +240,19 @@ impl SurfacingOpsWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut SurfacingOpsWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut SurfacingOpsWorld) {
     world.owner.create_part_document().expect("create part");
-    world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
     let state = world.owner.gui_command_state().expect("gui state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut SurfacingOpsWorld) {
-    let doc_id = world.active_doc_id();
-    let _session = world
-        .owner
-        .documents()
-        .workspace()
-        .session(doc_id)
-        .expect("active part session has construction history");
+    assert!(
+        state.document.is_some(),
+        "part document must be active in DesktopOwner"
+    );
+    assert_eq!(
+        advanced_surfacing_ribbon_panels().len(),
+        7,
+        "Surface ribbon tab must be available directly on Part documents"
+    );
 }
 
 #[given("the viewport pointer is idle")]
@@ -276,9 +270,9 @@ fn given_no_geometry_selected(world: &mut SurfacingOpsWorld) {
     world.picked_curve_cvs.clear();
 }
 
-#[then(regex = r#"^a modal window titled "([^"]+)" is shown$"#)]
-fn then_modal_window_shown(world: &mut SurfacingOpsWorld, title: String) {
-    let actual = match world.active_modal.as_ref().expect("modal window open") {
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
+fn then_dockable_properties_panel_shown(world: &mut SurfacingOpsWorld, title: String) {
+    let actual = match world.active_modal.as_ref().expect("Properties panel open") {
         ActiveOptionModal::ConstructionPlane(w) => {
             assert!(w.open);
             w.title()
@@ -302,7 +296,7 @@ fn then_modal_window_shown(world: &mut SurfacingOpsWorld, title: String) {
 #[then("it shows these controls with these defaults:")]
 fn then_modal_shows_controls(world: &mut SurfacingOpsWorld, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
-    match world.active_modal.as_ref().expect("modal window open") {
+    match world.active_modal.as_ref().expect("Properties panel open") {
         ActiveOptionModal::ConstructionPlane(w) => {
             assert!(w.show_name, "Show Name must default to on");
             assert!(doc.contains("Show Name: on"));
@@ -311,12 +305,14 @@ fn then_modal_shows_controls(world: &mut SurfacingOpsWorld, step: &Step) {
                 w.creation_type_labels(),
                 ["View", "Slice", "3 Pt", "Geom", "World"]
             );
-            assert_eq!(w.buttons(), &["Reset", "Cancel", "Go"]);
+            assert_eq!(w.buttons(), &SURFACING_OPTION_BUTTONS);
+            assert!(doc.contains("Actions: OK, Apply and create new, Cancel, Reset"));
         }
         ActiveOptionModal::PickCv(w) => {
             assert!(!w.use_lasso, "Use Lasso must default to off");
             assert!(doc.contains("Use Lasso: off"));
-            assert_eq!(w.buttons(), &["Reset", "Cancel", "Go"]);
+            assert_eq!(w.buttons(), &SURFACING_OPTION_BUTTONS);
+            assert!(doc.contains("Actions: OK, Apply and create new, Cancel, Reset"));
             assert!(doc.contains(w.picking_prompt()));
         }
         ActiveOptionModal::Untrim(w) => {
@@ -325,10 +321,11 @@ fn then_modal_shows_controls(world: &mut SurfacingOpsWorld, step: &Step) {
             assert!(!w.delete_cos_used_in_trim);
             assert!(!w.delete_cos_not_used_in_trim);
             assert!(!w.delete_cos_with_history_enabled);
-            assert_eq!(w.buttons(), &["Reset", "Cancel", "Go"]);
+            assert_eq!(w.buttons(), &SURFACING_OPTION_BUTTONS);
+            assert!(doc.contains("Actions: OK, Apply and create new, Cancel, Reset"));
         }
         ActiveOptionModal::TrimSurface(w) => {
-            assert_eq!(w.buttons(), &["Reset", "Cancel", "Go"]);
+            assert_eq!(w.buttons(), &SURFACING_OPTION_BUTTONS);
         }
     }
 }
@@ -387,20 +384,20 @@ fn run_feature(rel_path: &'static str, min_steps: usize) {
 fn construction_plane_bdd_scenarios() {
     run_feature(
         "features/advanced-surfacing/construction-plane/construction-plane.feature",
-        18,
+        15,
     );
 }
 
 #[test]
 fn pick_cv_bdd_scenarios() {
-    run_feature("features/advanced-surfacing/pick-cv/pick-cv.feature", 18);
+    run_feature("features/advanced-surfacing/pick-cv/pick-cv.feature", 15);
 }
 
 #[test]
 fn pick_hull_bdd_scenarios() {
     run_feature(
         "features/advanced-surfacing/pick-hull/pick-hull.feature",
-        12,
+        10,
     );
 }
 
@@ -408,7 +405,7 @@ fn pick_hull_bdd_scenarios() {
 fn class_a_surface_fillet_bdd_scenarios() {
     run_feature(
         "features/advanced-surfacing/class-a-surface-fillet/class-a-surface-fillet.feature",
-        60,
+        50,
     );
 }
 
@@ -416,11 +413,11 @@ fn class_a_surface_fillet_bdd_scenarios() {
 fn trim_surface_class_a_bdd_scenarios() {
     run_feature(
         "features/advanced-surfacing/trim-surface-class-a/trim-surface-class-a.feature",
-        24,
+        20,
     );
 }
 
 #[test]
 fn untrim_bdd_scenarios() {
-    run_feature("features/advanced-surfacing/untrim/untrim.feature", 18);
+    run_feature("features/advanced-surfacing/untrim/untrim.feature", 15);
 }

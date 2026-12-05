@@ -6,6 +6,8 @@ mod harness;
 mod state;
 mod steps_blend_constraints;
 mod steps_class_a;
+mod steps_class_a_unified;
+mod steps_class_a_unified_edit;
 mod steps_eval_diagnostics;
 mod steps_locators;
 mod steps_misc;
@@ -27,7 +29,7 @@ use oblikovati_model::surfacing::mesh::TriangleMesh;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use state::{
     BlendConstraintState, ClassAMiscState, EvalDiagnosticsState, LocatorEvalState,
-    StudioDeformState,
+    StudioDeformState, UnifiedClassAState,
 };
 
 #[derive(cucumber::World)]
@@ -48,6 +50,7 @@ struct EvalExt1World {
     diag: EvalDiagnosticsState,
     class_a: ClassAMiscState,
     deform: StudioDeformState,
+    unified: UnifiedClassAState,
 }
 
 impl std::fmt::Debug for EvalExt1World {
@@ -81,6 +84,7 @@ impl Default for EvalExt1World {
             diag: EvalDiagnosticsState::default(),
             class_a: ClassAMiscState::default(),
             deform: StudioDeformState::default(),
+            unified: UnifiedClassAState::default(),
         }
     }
 }
@@ -101,21 +105,8 @@ impl EvalExt1World {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut EvalExt1World) {
-    let _ = world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui command state");
-    assert!(
-        state.advanced_surfacing.workspace_enabled,
-        "class-A surfacing workspace must be active"
-    );
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut EvalExt1World) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut EvalExt1World) {
     let doc_id = world
         .owner
         .documents()
@@ -128,7 +119,8 @@ fn given_construction_history_enabled(world: &mut EvalExt1World) {
         .workspace()
         .session(doc_id)
         .expect("active part session");
-    let _history_len = session.snapshot().work_geometry.features().len();
+    let _ = session.snapshot().work_geometry.features().len();
+    let _ = world.owner.gui_command_state().expect("gui command state");
     world.class_a.history_enabled = true;
 }
 
@@ -154,9 +146,46 @@ fn given_disposable_fixture_open(world: &mut EvalExt1World, fixture_rel: String)
     world.load_fixture(&fixture_rel);
 }
 
-#[then(regex = r#"^a (?:modal )?window titled "([^"]+)" is shown$"#)]
+fn assert_unified_controls_docstring(spec: &SurfacingOptionWindowSpec, doc: &str) {
+    assert!(
+        !doc.contains("Create History"),
+        "unified Properties panel docstring for '{}' must not expose Create History",
+        spec.tool_name
+    );
+    assert!(
+        !doc.contains("Use Demo Defaults"),
+        "unified Properties panel docstring for '{}' must not expose Use Demo Defaults",
+        spec.tool_name
+    );
+    for snippet in spec.controls {
+        if snippet.starts_with("Buttons: Reset, Cancel, Go")
+            || snippet.starts_with("Buttons: Reset, Update, Undo All, Next")
+        {
+            assert!(
+                doc.contains("Actions: OK, Apply and create new, Cancel, Reset")
+                    || doc.contains(snippet),
+                "GUI panel '{}' missing unified Actions footer or '{snippet}' in docstring",
+                spec.title.unwrap_or(spec.tool_name)
+            );
+            continue;
+        }
+        for part in snippet.split(';') {
+            let clause = part.trim();
+            if clause.is_empty() || clause.contains("Create History") {
+                continue;
+            }
+            assert!(
+                doc.contains(clause),
+                "GUI panel '{}' expected control clause '{clause}' in docstring:\n{doc}",
+                spec.title.unwrap_or(spec.tool_name)
+            );
+        }
+    }
+}
+
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
 fn then_window_titled_is_shown(world: &mut EvalExt1World, title: String) {
-    let win = world.active_window.expect("GUI option window must be open");
+    let win = world.active_window.expect("GUI Properties panel must be open");
     let _ = win.modal;
     assert_eq!(win.title, Some(title.as_str()));
 }
@@ -164,37 +193,25 @@ fn then_window_titled_is_shown(world: &mut EvalExt1World, title: String) {
 #[then("it shows these controls with these defaults:")]
 fn then_window_shows_controls(world: &mut EvalExt1World, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
-    let win = world.active_window.expect("GUI option window must be open");
+    let win = world.active_window.expect("GUI Properties panel must be open");
     assert!(!win.controls.is_empty());
-    for snippet in win.controls {
-        assert!(
-            doc.contains(snippet),
-            "GUI window '{}' expected control snippet '{snippet}' in docstring",
-            win.title.unwrap_or(win.tool_name)
-        );
-    }
+    assert_unified_controls_docstring(win, doc);
 }
 
-#[when(regex = r"^I locate (.+) in the tool palette$")]
-fn when_locate_in_tool_palette(world: &mut EvalExt1World, tool_name: String) {
+#[when(regex = r"^I start (.+) from the ribbon$")]
+fn when_start_from_ribbon(world: &mut EvalExt1World, tool_name: String) {
     let spec = surfacing_option_window(&tool_name)
-        .unwrap_or_else(|| panic!("unexpected GUI palette tool '{tool_name}'"));
+        .unwrap_or_else(|| panic!("unexpected GUI ribbon tool '{tool_name}'"));
     world.palette_entry = Some(spec);
 }
 
-#[then("its entry and option window match the observed capture:")]
-fn then_palette_entry_matches(world: &mut EvalExt1World, step: &Step) {
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
+fn then_ribbon_entry_matches(world: &mut EvalExt1World, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
     let entry = world
         .palette_entry
-        .expect("GUI palette entry must be located");
-    for snippet in entry.controls {
-        assert!(
-            doc.contains(snippet),
-            "GUI palette entry '{}' missing expected snippet '{snippet}'",
-            entry.tool_name
-        );
-    }
+        .expect("GUI ribbon entry must be started");
+    assert_unified_controls_docstring(entry, doc);
 }
 
 #[then("no option window opens and the tool starts directly")]
@@ -276,7 +293,7 @@ eval_ext1_feature_tests! {
     (closest_point_locator_bdd, "closest-point-locator/closest-point-locator.feature", 3),
     (cloud_to_mesh_bdd, "cloud-to-mesh/cloud-to-mesh.feature", 3),
     (combine_curves_bdd, "combine-curves/combine-curves.feature", 3),
-    (common_class_a_surface_tool_bdd, "common-class-a-surface-tool/common-class-a-surface-tool.feature", 7),
+    (common_class_a_surface_tool_bdd, "common-class-a-surface-tool/common-class-a-surface-tool.feature", 11),
     (contact_analysis_bdd, "contact-analysis/contact-analysis.feature", 3),
     (deviation_locator_bdd, "deviation-locator/deviation-locator.feature", 2),
     (deviation_map_bdd, "deviation-map/deviation-map.feature", 2),

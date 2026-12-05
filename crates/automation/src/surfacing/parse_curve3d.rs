@@ -91,6 +91,7 @@ pub(super) fn parse_curve3d(
                 &face_refs,
                 "curve3d (section)",
             )?;
+            let mut wp_geom_ref = None;
             let (plane_origin, plane_normal) = match (args.plane_origin, args.plane_normal) {
                 (Some(origin), Some(normal)) => (origin, normal),
                 _ => {
@@ -100,19 +101,21 @@ pub(super) fn parse_curve3d(
                                 .into(),
                         )
                     })?;
-                    resolve_work_plane_ref(snapshot, &wp.into_geometry_ref()).map_err(Error)?
+                    let r = wp.into_geometry_ref();
+                    let resolved = resolve_work_plane_ref(snapshot, &r).map_err(Error)?;
+                    wp_geom_ref = Some(r);
+                    resolved
                 }
             };
             let degree = args.degree.unwrap_or(3);
             let samples = args.samples.unwrap_or(25);
-            let curve = surface_plane_section_curve(
-                &patch,
-                plane_origin,
-                plane_normal,
-                degree,
-                samples,
-            )
-            .map_err(|e| Error(e.to_string()))?;
+            let curve =
+                surface_plane_section_curve(&patch, plane_origin, plane_normal, degree, samples)
+                    .map_err(|e| Error(e.to_string()))?;
+            let mut face_refs = face_refs;
+            if let Some(wp) = wp_geom_ref {
+                face_refs.push(wp);
+            }
             let refs = refs_bag(Vec::new(), body_refs, face_refs);
             Ok((
                 SurfacingOperation::Curve3D {

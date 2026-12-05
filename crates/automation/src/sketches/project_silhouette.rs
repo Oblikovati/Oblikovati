@@ -135,11 +135,11 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
         .strip_prefix("body/")
         .and_then(|s| s.parse::<usize>().ok());
 
-    let mut facet_sets = Vec::new();
+    let mut facet_sets: Vec<(FacetSetResult, bool)> = Vec::new();
     let mut visible_body_idx = 0usize;
     let mut global_face_idx = 0usize;
 
-    for (_, body) in evaluation.ordered_body_outputs() {
+    for (feature_id, body) in evaluation.ordered_body_outputs() {
         let Ok(raw_key) = body.body_reference_key(session.history(), guid) else {
             continue;
         };
@@ -147,14 +147,26 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
         if !session.body_visible(&body_key) {
             continue;
         }
+        let is_surface = body.is_surface();
+        let feat_name = session
+            .snapshot()
+            .work_geometry
+            .features()
+            .iter()
+            .find(|f| f.id() == feature_id)
+            .map(|f| f.name());
         let cur_body_idx = visible_body_idx;
         visible_body_idx += 1;
 
-        if trimmed_ref.is_empty() || trimmed_ref == "all" || body_key == trimmed_ref {
+        if trimmed_ref.is_empty()
+            || trimmed_ref == "all"
+            || body_key == trimmed_ref
+            || feat_name == Some(trimmed_ref)
+        {
             if let Ok(facets) =
                 body.body_calculate_facets(session.history(), guid, SILHOUETTE_FACET_TOL, false)
             {
-                facet_sets.push(facets);
+                facet_sets.push((facets, is_surface));
             }
             continue;
         }
@@ -163,7 +175,7 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
                 && let Ok(facets) =
                     body.body_calculate_facets(session.history(), guid, SILHOUETTE_FACET_TOL, false)
             {
-                facet_sets.push(facets);
+                facet_sets.push((facets, is_surface));
                 break;
             }
             continue;
@@ -178,7 +190,7 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
                         &key_hex,
                         SILHOUETTE_FACET_TOL,
                     ) {
-                        facet_sets.push(facets);
+                        facet_sets.push((facets, is_surface));
                     }
                     break;
                 }
@@ -189,14 +201,18 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
         if let Ok(facets) =
             body.face_calculate_facets(session.history(), guid, trimmed_ref, SILHOUETTE_FACET_TOL)
         {
-            facet_sets.push(facets);
+            facet_sets.push((facets, is_surface));
             break;
         }
     }
 
     let mut segments_2d = Vec::new();
-    for facets in &facet_sets {
+    for (facets, is_surface) in &facet_sets {
+        let before = segments_2d.len();
         extract_silhouette_from_facets(facets, plane, view_dir, include_boundary, &mut segments_2d);
+        if *is_surface && !include_boundary && segments_2d.len() == before {
+            extract_silhouette_from_facets(facets, plane, view_dir, true, &mut segments_2d);
+        }
     }
     dedup_segments_2d(&mut segments_2d);
     Ok((plane, segments_2d))

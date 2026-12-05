@@ -335,6 +335,7 @@ impl_desktop_owner! {
                 Ok(false)
             }
             GuiFreeformAction::Subdivide(sub) => self.freeform_subdivide_command(sub),
+            GuiFreeformAction::ConvertToNurbs => self.convert_active_freeform_to_nurbs(),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
             GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),

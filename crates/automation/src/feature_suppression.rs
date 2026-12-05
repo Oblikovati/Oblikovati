@@ -157,6 +157,9 @@ fn detail(snapshot: &DocumentSnapshot, id: FeatureId, health: String) -> Result<
             index: i64::try_from(index).map_err(api_error)?,
             scalars: crate::feature_lifecycle::feature_scalars(feature, snapshot)?,
             slots: None,
+            args: Default::default(),
+            inputs: None,
+            outputs: None,
         },
     })
 }

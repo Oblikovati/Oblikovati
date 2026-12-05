@@ -178,18 +178,14 @@ impl SubdMeshExtWorld {
     }
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut SubdMeshExtWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut SubdMeshExtWorld) {
     ensure_owner_part(&mut world.owner);
     let id = {
         let host = world.host();
         create_doc(&host, "part", "class-a-subd-mesh-ext")
     };
     world.doc_id = Some(id);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut SubdMeshExtWorld) {
     world.history_enabled = true;
 }
 

@@ -124,7 +124,9 @@ pub(super) fn draw_feature_dialogs(
     create
         .work_plane
         .sync_and_draw(ui, commands, area, browser_picks, selected);
-    crate::surfacing_pick_filter::tool_dialog::panel(ui, commands, area, selected);
+    create
+        .surfacing_properties
+        .panel(ui, commands, area, selected);
 }
 
 pub(super) fn resolve_menu_extrude(commands: &GuiCommandState, actions: &mut [GuiShellAction]) {

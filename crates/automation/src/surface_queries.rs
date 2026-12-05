@@ -12,13 +12,16 @@ use oblikovati_model::{
     history::DocumentSnapshot,
     surfacing::{
         ClassAContinuityTolerances, SurfaceBoundaryEdge,
-        align_rebuild::measure_surface_edge_continuity,
-        primary_surfaces::NurbsSurfacePatch,
+        align_rebuild::measure_surface_edge_continuity, primary_surfaces::NurbsSurfacePatch,
     },
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use serde::{Deserialize, Serialize};
+
+mod continuity;
+mod continuity_eval;
+pub use continuity::METHOD_ANALYSIS_CONTINUITY;
 
 /// Automation method name for surface-to-surface edge continuity measurement.
 pub const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
@@ -26,8 +29,11 @@ pub const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
 pub const METHOD_SURFACE_WORLD_TO_UV: &str = "surface.worldToUv";
 
 /// Surface query routes owned by `FileHost`.
-pub const SURFACE_QUERY_METHODS: [&str; 2] =
-    [METHOD_SURFACE_CONTINUITY, METHOD_SURFACE_WORLD_TO_UV];
+pub const SURFACE_QUERY_METHODS: [&str; 3] = [
+    METHOD_ANALYSIS_CONTINUITY,
+    METHOD_SURFACE_CONTINUITY,
+    METHOD_SURFACE_WORLD_TO_UV,
+];
 
 const DEFAULT_CONTINUITY_SAMPLES: usize = 17;
 
@@ -101,7 +107,21 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
+        METHOD_ANALYSIS_CONTINUITY => {
+            continuity::handle_analysis_continuity(files, part_update, part_topology, encoded)
+        }
         METHOD_SURFACE_CONTINUITY => {
+            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(encoded)
+                && val.get("a").is_some()
+                && val.get("b").is_some()
+            {
+                return continuity::handle_analysis_continuity(
+                    files,
+                    part_update,
+                    part_topology,
+                    encoded,
+                );
+            }
             let args: SurfaceContinuityArgs = serde_json::from_slice(encoded)
                 .map_err(|cause| Error(format!("{method}: {cause}")))?;
             let document = resolve_document(files, args.document)?;
@@ -242,29 +262,25 @@ fn resolve_patch_by_name<O: TransactionObserver, W: WorkspaceObserver, F: Docume
         .snapshot()
         .clone();
 
-    let direct_ref = SurfacingGeometryRef::SurfaceBody {
-        feature: trimmed.to_owned(),
-        face_index,
-    };
+    let direct_ref = SurfacingGeometryRef::surface_body(trimmed, face_index);
     if let Ok(patch) = resolve_surface_ref(&snapshot, &direct_ref) {
         return Ok(patch);
     }
 
-    if let Some(feature_name) =
-        resolve_body_name_to_feature(files, part_update, part_topology, document, &snapshot, trimmed)
-    {
-        let body_ref = SurfacingGeometryRef::SurfaceBody {
-            feature: feature_name,
-            face_index,
-        };
+    if let Some(feature_name) = resolve_body_name_to_feature(
+        files,
+        part_update,
+        part_topology,
+        document,
+        &snapshot,
+        trimmed,
+    ) {
+        let body_ref = SurfacingGeometryRef::surface_body(feature_name, face_index);
         return resolve_surface_ref(&snapshot, &body_ref).map_err(Error);
     }
 
     if let Some(feature_name) = resolve_srf_index_to_feature(&snapshot, trimmed) {
-        let body_ref = SurfacingGeometryRef::SurfaceBody {
-            feature: feature_name,
-            face_index,
-        };
+        let body_ref = SurfacingGeometryRef::surface_body(feature_name, face_index);
         return resolve_surface_ref(&snapshot, &body_ref).map_err(Error);
     }
 

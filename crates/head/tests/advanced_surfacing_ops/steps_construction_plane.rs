@@ -5,8 +5,9 @@ use super::{ActiveOptionModal, SurfacingOpsWorld};
 use cucumber::{given, then, when};
 use oblikovati_gui::{
     ConstructionPlaneOptionsWindow, GuiAdvancedSurfacingAction, GuiConstructionPlaneMode,
+    advanced_surfacing_ribbon_panels,
 };
-use oblikovati_head::HeadWork;
+use oblikovati_head::{HeadSketchWork, HeadWork};
 use oblikovati_model::surfacing::ConstructionPlaneAid;
 use oblikovati_model::vec3;
 
@@ -29,8 +30,8 @@ fn given_empty_part(world: &mut SurfacingOpsWorld) {
     );
 }
 
-#[when("I create a construction plane through three picked points")]
-fn when_create_construction_plane_three_points(world: &mut SurfacingOpsWorld) {
+#[when("I create a 3-Point Work Plane through three picked points")]
+fn when_create_work_plane_three_points(world: &mut SurfacingOpsWorld) {
     let p1 = [1.0, 2.0, 0.5];
     let p2 = [6.0, 2.0, 0.5];
     let p3 = [1.0, 5.0, 4.5];
@@ -45,24 +46,26 @@ fn when_create_construction_plane_three_points(world: &mut SurfacingOpsWorld) {
         .expect("activate plane");
     world.last_cplane = Some(plane);
 
-    // Also exercise DesktopOwner live construction-plane creation + promotion.
+    // Exercise DesktopOwner live 3-Point Work Plane creation directly into Model Browser.
     world
         .owner
         .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::CreateConstructionPlane(
             GuiConstructionPlaneMode::ThreePoint,
         ))
-        .expect("owner create 3-pt construction plane");
+        .expect("owner create 3-pt Work Plane");
 }
 
-#[then("a plane object passes through the three points and shows its own axes")]
-fn then_plane_passes_through_three_points(world: &mut SurfacingOpsWorld) {
-    let plane = world.last_cplane.as_ref().expect("construction plane");
+#[then(
+    "a first-class Work Plane passes through the three points in the Model Browser and directly hosts 2D Sketches without a Promote Plane step"
+)]
+fn then_first_class_work_plane_hosts_2d_sketch(world: &mut SurfacingOpsWorld) {
+    let plane = world.last_cplane.as_ref().expect("Work Plane");
     assert_eq!(world.last_cplane_points.len(), 3);
     for &pt in &world.last_cplane_points {
         let local = plane.world_to_local(pt);
         assert!(
             local[2].abs() < 1e-6,
-            "point {pt:?} not on construction plane (z={})",
+            "point {pt:?} not on Work Plane (z={})",
             local[2]
         );
     }
@@ -77,16 +80,46 @@ fn then_plane_passes_through_three_points(world: &mut SurfacingOpsWorld) {
     assert!(vec3::dot(x, z).abs() < 1e-9);
     assert!(vec3::dot(y, z).abs() < 1e-9);
     assert!(plane.show_name);
-    let gui_state = world.owner.gui_command_state().expect("gui state");
+
+    // Confirm a first-class Work Plane datum exists in the Model Browser (no Promote Plane needed).
+    let doc_id = world.active_doc_id();
+    let browser = world
+        .owner
+        .gui_command_state()
+        .expect("gui state")
+        .browser
+        .expect("Model Browser");
+    let wp_feature = browser
+        .features
+        .first()
+        .expect("expected first-class Work Plane feature in Model Browser");
+    let wp_id = wp_feature.id;
     assert!(
-        gui_state
-            .advanced_surfacing
-            .active_construction_plane
-            .is_some()
+        !advanced_surfacing_ribbon_panels()
+            .iter()
+            .any(|(_, items)| items.contains(&"Promote Plane")),
+        "Surface ribbon must not expose a Promote Plane step"
     );
+
+    // Confirm a 2D Sketch starts directly on this Work Plane via HeadWork with no Promote Plane step.
+    world
+        .owner
+        .start_sketch_on_work_plane_from_gui(wp_id)
+        .expect("start 2D Sketch directly on 3-Point Work Plane");
+    let sketch_count = world
+        .owner
+        .documents()
+        .workspace()
+        .session(doc_id)
+        .expect("session")
+        .snapshot()
+        .sketches
+        .sketches()
+        .len();
+    assert_eq!(sketch_count, 1, "expected 2D sketch hosted on Work Plane");
 }
 
-#[when("I open the Construction Plane option window")]
+#[when("I start Construction Plane")]
 fn when_open_cplane_option_window(world: &mut SurfacingOpsWorld) {
     world.active_modal = Some(ActiveOptionModal::ConstructionPlane(
         ConstructionPlaneOptionsWindow::open_default(),

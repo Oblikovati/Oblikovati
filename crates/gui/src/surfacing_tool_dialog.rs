@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Floating Class-A Surfacing Tool Option Window, command prompts, and 6-primitive selector (N3/N8).
+//! Unified Dockable `SurfacingPropertiesPanel`, command prompts, and 6-primitive selector
+//! (M49 Unified Surfacing UX, #4248, #4251, #4261).
 
+use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_window::DockableWindow;
 use crate::{
     GuiAdvancedSurfacingAction, GuiAuthoringContext, GuiCommandState, GuiShellAction,
     GuiSurfacingToolKind,
 };
 use imgui::Ui;
+use std::collections::BTreeMap;
 
 #[path = "surfacing_option_schema.rs"]
 mod option_schema;
@@ -15,10 +19,17 @@ pub use option_schema::{
     tool_option_schema, tool_requires_picks,
 };
 
-const DIALOG_WIDTH: f32 = 320.0;
-const WINDOW_ID_SUFFIX: &str = "###surfacing-tool-options";
+#[path = "surfacing_curve_coord_input.rs"]
+mod curve_coord_input;
+#[path = "surfacing_tool_dialog_sections.rs"]
+mod sections;
+pub use sections::{SurfacingFieldGroup, field_group};
 
-/// The 6 Alias NURBS surface primitive kinds exposed on Advanced Surfaces > Surface (N3, #4251).
+const DIALOG_WIDTH: f32 = 340.0;
+const DOCK_TITLE: &str = "Surfacing Properties";
+const WINDOW_ID_SUFFIX: &str = "###Surfacing Properties";
+
+/// The 6 Alias NURBS surface primitive kinds exposed on Surface > Create (N3, #4251).
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
 )]
@@ -43,7 +54,7 @@ impl GuiSurfacePrimitiveKind {
         Self::Cube,
     ];
 
-    /// Visible ribbon and option-window label for this primitive kind.
+    /// Visible ribbon and Properties panel label for this primitive kind.
     pub fn label(self) -> &'static str {
         match self {
             Self::Plane => "Plane",
@@ -66,7 +77,7 @@ impl GuiSurfacePrimitiveKind {
     }
 }
 
-/// Floating option-window title for an active Class-A surfacing tool (N8).
+/// Properties panel title for an active Class-A surfacing tool.
 pub fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
     match kind {
         GuiSurfacingToolKind::Skin => "Skin Control",
@@ -93,6 +104,7 @@ pub fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
         GuiSurfacingToolKind::PlanarizeCurve => "Planarize Curve Options",
         GuiSurfacingToolKind::ProjectCos => "Project COS Options",
         GuiSurfacingToolKind::OffsetCurve => "Offset Curve Options",
+        GuiSurfacingToolKind::EditCvs => "Edit CVs Properties",
         GuiSurfacingToolKind::LatticeFfd => "Lattice FFD Options",
         GuiSurfacingToolKind::BendDeform => "Bend Options",
         GuiSurfacingToolKind::TwistDeform => "Twist Options",
@@ -107,7 +119,7 @@ pub fn window_title(kind: GuiSurfacingToolKind) -> &'static str {
     }
 }
 
-/// Interactive Alias-style command prompt for an active Class-A surfacing tool (N8).
+/// Interactive command prompt for an active Class-A surfacing tool.
 pub fn command_prompt(kind: GuiSurfacingToolKind) -> &'static str {
     match kind {
         GuiSurfacingToolKind::Skin => "Select curve or curve set.",
@@ -115,7 +127,7 @@ pub fn command_prompt(kind: GuiSurfacingToolKind) -> &'static str {
         GuiSurfacingToolKind::Square => "Select four boundary curves.",
         GuiSurfacingToolKind::SurfaceRevolve => "Select profile curve and revolution axis.",
         GuiSurfacingToolKind::SurfacePrimitive => {
-            "Choose primitive kind and dimensions, then click Accept (Go)."
+            "Choose primitive kind and dimensions, then click OK."
         }
         GuiSurfacingToolKind::SurfaceFillet => "Pick two surfaces to fillet.",
         GuiSurfacingToolKind::TrimSurface => "Select surface to trim and trimming curve.",
@@ -136,6 +148,9 @@ pub fn command_prompt(kind: GuiSurfacingToolKind) -> &'static str {
         GuiSurfacingToolKind::PlanarizeCurve => "Select curve to planarize.",
         GuiSurfacingToolKind::ProjectCos => "Select curve and target surface for curve-on-surface.",
         GuiSurfacingToolKind::OffsetCurve => "Select curve to offset.",
+        GuiSurfacingToolKind::EditCvs => {
+            "Select target surface and adjust UVN control vertex offset."
+        }
         GuiSurfacingToolKind::LatticeFfd => "Select geometry to deform with lattice FFD.",
         GuiSurfacingToolKind::BendDeform => "Select geometry to bend.",
         GuiSurfacingToolKind::TwistDeform => "Select geometry to twist.",
@@ -158,56 +173,126 @@ pub(crate) fn status_prompt(state: &GuiCommandState) -> Option<&'static str> {
         .map(command_prompt)
 }
 
-/// Draw the floating Surfacing Tool Option Window whenever a Class-A surfacing tool is active.
-pub(crate) fn panel(
-    ui: &Ui,
-    state: &GuiCommandState,
-    area: crate::application::document_creation::workspaces::WorkspaceArea,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(kind) = state.advanced_surfacing.active_surfacing_tool else {
-        return;
-    };
-    if state.document.is_none() || state.authoring == GuiAuthoringContext::Sketch {
-        return;
+/// Dockable Properties panel for all Class-A surfacing commands (registered in `DockRegistry`).
+#[derive(Default)]
+pub(crate) struct SurfacingPropertiesPanel {
+    open: DockableState,
+    active_slot: usize,
+    last_tool: Option<GuiSurfacingToolKind>,
+    expr_drafts: BTreeMap<String, String>,
+    curve_coord_entry: curve_coord_input::CurveCoordinateEntryState,
+}
+
+impl DockableWindow for SurfacingPropertiesPanel {}
+
+impl SurfacingPropertiesPanel {
+    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
+        registry.register::<Self>(DOCK_TITLE, &self.open)
     }
-    let params = &state.advanced_surfacing.active_tool_params;
-    let pick_mode = state.advanced_surfacing.active_tool_pick_mode;
-    let visible_fields = tool_option_fields_for_params(kind, pick_mode, params);
-    let show_inputs = should_show_inputs_section(state);
-    let title = format!("{}{WINDOW_ID_SUFFIX}", window_title(kind));
-    let height = estimated_height(ui, state, visible_fields.len(), show_inputs);
-    crate::widget_abi::fit_viewport_properties(ui, &title, area, [DIALOG_WIDTH, height]);
-    let _border = crate::theme::property_window_border(ui);
-    let mut open = true;
-    ui.window(&title)
-        .opened(&mut open)
-        .collapsible(false)
-        .flags(imgui::WindowFlags::NO_DOCKING)
-        .build(|| {
+
+    pub(crate) fn synchronize(&mut self, state: &GuiCommandState) {
+        let should_open = is_panel_active(state);
+        if self.open.is_open() != should_open {
+            self.open.set_open(should_open);
+        }
+        if self.last_tool != state.advanced_surfacing.active_surfacing_tool {
+            self.last_tool = state.advanced_surfacing.active_surfacing_tool;
+            self.active_slot = 0;
+            self.expr_drafts.clear();
+            self.curve_coord_entry.reset();
+        }
+    }
+
+    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
+        if self.open.is_open() {
+            self.open.set_open(false);
+            self.expr_drafts.clear();
+            self.curve_coord_entry.reset();
+            actions.push(GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CancelSurfacingTool,
+            ));
+        }
+    }
+
+    pub(crate) fn panel(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        area: crate::application::document_creation::workspaces::WorkspaceArea,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.synchronize(state);
+        let Some(kind) = state.advanced_surfacing.active_surfacing_tool else {
+            return;
+        };
+        if !is_panel_active(state) {
+            return;
+        }
+        let params = &state.advanced_surfacing.active_tool_params;
+        let expressions = &state.advanced_surfacing.active_tool_param_expressions;
+        let pick_mode = state.advanced_surfacing.active_tool_pick_mode;
+        let visible_fields = tool_option_fields_for_params(kind, pick_mode, params);
+        let show_inputs = should_show_inputs_section(state);
+        let editing_suffix = if state
+            .advanced_surfacing
+            .active_tool_editing_feature
+            .is_some()
+        {
+            " (Edit)"
+        } else {
+            ""
+        };
+        let title = format!("{}{editing_suffix}{WINDOW_ID_SUFFIX}", window_title(kind));
+        let height = estimated_height(ui, state, visible_fields.len(), show_inputs);
+        crate::widget_abi::fit_viewport_properties(ui, &title, area, [DIALOG_WIDTH, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        Self::dockable_window(ui, &title, &mut open).build(|| {
             crate::theme::floating_property_shadow(ui);
             ui.text_wrapped(command_prompt(kind));
             if show_inputs {
                 ui.separator();
-                draw_inputs_section(ui, state, actions);
+                sections::draw_inputs_section(ui, state, &mut self.active_slot, actions);
+                curve_coord_input::draw_curve_coordinate_entry(
+                    ui,
+                    state,
+                    &mut self.curve_coord_entry,
+                    actions,
+                );
             }
             ui.separator();
-            draw_param_controls(ui, &visible_fields, params, actions);
+            sections::draw_grouped_params(
+                ui,
+                &visible_fields,
+                params,
+                expressions,
+                &mut self.expr_drafts,
+                actions,
+            );
             ui.separator();
-            draw_footer_buttons(ui, state, kind, actions);
+            sections::draw_diagnostics_section(ui, state, actions);
+            ui.separator();
+            sections::draw_footer_buttons(ui, state, kind, &mut self.expr_drafts, actions);
         });
-    let escape_cancel = !ui.is_any_item_active() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-    if !open || escape_cancel {
-        actions.push(GuiShellAction::AdvancedSurfacing(
-            GuiAdvancedSurfacingAction::CancelSurfacingTool,
-        ));
+        let escape_cancel =
+            !ui.is_any_item_active() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+        if !open || escape_cancel {
+            self.open.set_open(false);
+            actions.push(GuiShellAction::AdvancedSurfacing(
+                GuiAdvancedSurfacingAction::CancelSurfacingTool,
+            ));
+        }
     }
 }
 
-fn should_show_inputs_section(state: &GuiCommandState) -> bool {
-    let surf = &state.advanced_surfacing;
-    surf.active_tool_required_picks > 0
-        && (surf.active_tool_pick_mode || !surf.available_pick_candidates.is_empty())
+fn is_panel_active(state: &GuiCommandState) -> bool {
+    state.advanced_surfacing.active_surfacing_tool.is_some()
+        && state.document.is_some()
+        && state.authoring != GuiAuthoringContext::Sketch
+}
+
+pub(crate) fn should_show_inputs_section(state: &GuiCommandState) -> bool {
+    state.advanced_surfacing.active_tool_required_picks > 0
 }
 
 fn estimated_height(
@@ -223,179 +308,8 @@ fn estimated_height(
     } else {
         0
     };
-    let base = 112.0 + ((param_count.max(1) + input_rows) as f32) * row;
-    base.clamp(160.0, 560.0)
-}
-
-fn draw_inputs_section(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let surf = &state.advanced_surfacing;
-    ui.text("Inputs");
-    ui.same_line();
-    let (toggle_label, next_mode) = if surf.active_tool_pick_mode {
-        ("Use Demo Defaults##surfacing-pick-mode", false)
-    } else {
-        ("Require Picks##surfacing-pick-mode", true)
-    };
-    if ui.small_button(toggle_label) {
-        actions.push(GuiShellAction::AdvancedSurfacing(
-            GuiAdvancedSurfacingAction::SetSurfacingPickMode(next_mode),
-        ));
-    }
-    ui.text(format!(
-        "Picked: {} / {} {}",
-        surf.active_tool_picked_labels.len(),
-        surf.active_tool_required_picks,
-        surf.active_tool_required_label
-    ));
-    if !surf.active_tool_picked_labels.is_empty() {
-        ui.same_line();
-        if ui.small_button("Clear##surfacing-clear-picks") {
-            actions.push(GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::ClearSurfacingPicks,
-            ));
-        }
-        for (idx, label) in surf.active_tool_picked_labels.iter().enumerate() {
-            ui.bullet_text(format!("{}. {label}", idx + 1));
-        }
-    }
-    if surf.available_pick_candidates.is_empty() {
-        ui.text_disabled("No matching geometry in document.");
-    } else {
-        let at_cap = surf
-            .active_tool_max_picks
-            .is_some_and(|max| surf.active_tool_picked_labels.len() >= max);
-        ui.text_disabled(if at_cap {
-            "Document geometry (pick limit reached):"
-        } else {
-            "Document geometry:"
-        });
-        let _cap_disabled = ui.begin_disabled(at_cap);
-        for (key, display) in &surf.available_pick_candidates {
-            let btn = format!("+ {display}##surfacing-pick-{key}");
-            if ui.small_button(&btn) {
-                actions.push(GuiShellAction::AdvancedSurfacing(
-                    GuiAdvancedSurfacingAction::AddSurfacingPickCandidate(key.clone()),
-                ));
-            }
-        }
-    }
-}
-
-fn draw_param_controls(
-    ui: &Ui,
-    fields: &[SurfacingOptionField],
-    params: &std::collections::BTreeMap<String, f64>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    if fields.is_empty() {
-        ui.text_disabled("No adjustable parameters.");
-        return;
-    }
-    for field in fields {
-        let current = params
-            .get(field.key)
-            .copied()
-            .unwrap_or(field.default_value);
-        let label = format!("{}##surfacing-param-{}", field.label, field.key);
-        match field.widget {
-            SurfacingOptionWidget::Dropdown(options) => {
-                if options.is_empty() {
-                    continue;
-                }
-                let mut selected =
-                    (current.round().max(0.0) as usize).min(options.len().saturating_sub(1));
-                if ui.combo_simple_string(&label, &mut selected, options) {
-                    actions.push(GuiShellAction::AdvancedSurfacing(
-                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                            key: field.key.into(),
-                            value: selected as f64,
-                        },
-                    ));
-                }
-            }
-            SurfacingOptionWidget::Checkbox => {
-                let mut checked = current.round() != 0.0;
-                if ui.checkbox(&label, &mut checked) {
-                    actions.push(GuiShellAction::AdvancedSurfacing(
-                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                            key: field.key.into(),
-                            value: if checked { 1.0 } else { 0.0 },
-                        },
-                    ));
-                }
-            }
-            SurfacingOptionWidget::Integer { min, max } => {
-                let mut value = (current.round() as i32).clamp(min, max);
-                if ui.input_scalar(&label, &mut value).step(1).build() {
-                    actions.push(GuiShellAction::AdvancedSurfacing(
-                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                            key: field.key.into(),
-                            value: f64::from(value.clamp(min, max)),
-                        },
-                    ));
-                }
-            }
-            SurfacingOptionWidget::Float { step, min, max } => {
-                let mut value = current;
-                if ui
-                    .input_scalar(&label, &mut value)
-                    .step(step)
-                    .display_format("%.3f")
-                    .build()
-                    && value.is_finite()
-                {
-                    if let Some(lo) = min {
-                        value = value.max(lo);
-                    }
-                    if let Some(hi) = max {
-                        value = value.min(hi);
-                    }
-                    actions.push(GuiShellAction::AdvancedSurfacing(
-                        GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                            key: field.key.into(),
-                            value,
-                        },
-                    ));
-                }
-            }
-        }
-    }
-}
-
-fn draw_footer_buttons(
-    ui: &Ui,
-    state: &GuiCommandState,
-    kind: GuiSurfacingToolKind,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let accept_action =
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::AcceptSurfacingTool);
-    let cancel_action =
-        GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::CancelSurfacingTool);
-    let accept_enabled =
-        accept_action.enabled(state) && state.advanced_surfacing.active_tool_can_accept;
-    let _accept_disabled = ui.begin_disabled(!accept_enabled);
-    if ui.button("Accept (Go)") {
-        actions.push(accept_action);
-    }
-    drop(_accept_disabled);
-    ui.same_line();
-    if ui.button("Reset##surfacing-reset-params") {
-        for field in tool_option_schema(kind) {
-            actions.push(GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::SetSurfacingToolParam {
-                    key: field.key.into(),
-                    value: field.default_value,
-                },
-            ));
-        }
-    }
-    ui.same_line();
-    let _cancel_disabled = ui.begin_disabled(!cancel_action.enabled(state));
-    if ui.button("Cancel") {
-        actions.push(cancel_action);
-    }
-    drop(_cancel_disabled);
+    let base = 150.0 + ((param_count.max(1) + input_rows) as f32) * row;
+    base.clamp(220.0, 620.0)
 }
 
 #[cfg(test)]

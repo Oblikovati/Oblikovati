@@ -4,7 +4,7 @@
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use cucumber::given;
 use oblikovati_automation::dispatch::DispatchWakeup;
-use oblikovati_gui::GuiAdvancedSurfacingAction;
+use oblikovati_gui::{GuiAdvancedSurfacingAction, advanced_surfacing_ribbon_panels};
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use oblikovati_model::feature::work_plane::WorkPlaneDefinition;
@@ -317,26 +317,19 @@ pub(super) fn resolve_bdd_root() -> Option<PathBuf> {
     crate::advanced_surfacing_bdd_root::resolve_bdd_root()
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_part_in_class_a_workspace(world: &mut CurvesExtWorld) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut CurvesExtWorld) {
     world.owner.create_part_document().expect("create part");
-    world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
     let state = world.owner.gui_command_state().expect("gui state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut CurvesExtWorld) {
-    let doc_id = world.active_doc_id();
-    let _session = world
-        .owner
-        .documents()
-        .workspace()
-        .session(doc_id)
-        .expect("active part session");
+    assert!(
+        state.document.is_some(),
+        "part document must be active in DesktopOwner"
+    );
+    assert_eq!(
+        advanced_surfacing_ribbon_panels().len(),
+        7,
+        "Surface ribbon tab must be available directly on Part documents"
+    );
     world.create_history = true;
 }
 

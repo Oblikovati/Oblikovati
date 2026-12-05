@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::keymap::{Keymap, KeymapPreferences};
+use oblikovati_model::keymap::{Keymap, KeymapContext, KeymapPreferences};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
 
 impl_desktop_owner! {
@@ -102,6 +102,7 @@ impl<O, W, F, G, R, S: super::DispatchWakeup> super::DesktopOwner<O, W, F, G, R,
 pub(super) struct ShortcutKeys {
     held: Vec<(ViewportPhysicalKey, Option<ViewportKey>)>,
     action: Option<oblikovati_gui::GuiShellAction>,
+    last_action_id: Option<String>,
     focused: bool,
     mapped: bool,
 }
@@ -110,6 +111,7 @@ impl Default for ShortcutKeys {
         Self {
             held: Vec::new(),
             action: None,
+            last_action_id: None,
             focused: true,
             mapped: true,
         }
@@ -119,8 +121,21 @@ impl ShortcutKeys {
     pub(super) fn take_action(&mut self) -> Option<oblikovati_gui::GuiShellAction> {
         self.action.take()
     }
+    pub(super) fn take_last_action_id(&mut self) -> Option<String> {
+        self.last_action_id.take()
+    }
+    #[cfg(test)]
     pub(super) fn resolve(&mut self, map: &Keymap, event: ViewportEvent) -> ViewportEvent {
+        self.resolve_in_context(map, KeymapContext::Global, event)
+    }
+    pub(super) fn resolve_in_context(
+        &mut self,
+        map: &Keymap,
+        context: KeymapContext,
+        event: ViewportEvent,
+    ) -> ViewportEvent {
         self.action = None;
+        self.last_action_id = None;
         match event {
             ViewportEvent::Focus(focused) => {
                 self.focused = focused;
@@ -152,9 +167,12 @@ impl ShortcutKeys {
                     return event;
                 }
                 if pressed && !self.held.iter().any(|(held, _)| *held == key) {
-                    self.action = action_id(map, layout_key, modifiers).and_then(chord_action);
+                    let resolved_id = action_id_in_context(map, context, layout_key, modifiers);
+                    self.last_action_id = resolved_id.map(str::to_owned);
+                    self.action = resolved_id.and_then(chord_action);
                 }
-                let command = self.transition(map, key, layout_key, command, pressed, modifiers);
+                let command =
+                    self.transition(map, context, key, layout_key, command, pressed, modifiers);
                 ViewportEvent::Input(ViewportInput::PhysicalKey {
                     key,
                     layout_key,
@@ -166,9 +184,11 @@ impl ShortcutKeys {
             _ => event,
         }
     }
+    #[allow(clippy::too_many_arguments)]
     fn transition(
         &mut self,
         map: &Keymap,
+        context: KeymapContext,
         key: ViewportPhysicalKey,
         layout: ViewportPhysicalKey,
         _original: Option<ViewportKey>,
@@ -185,35 +205,37 @@ impl ShortcutKeys {
         if !pressed {
             return None;
         }
-        let command = shortcut(map, layout, modifiers);
+        let command = shortcut(map, context, layout, modifiers);
         self.held.push((key, command));
         command
     }
 }
 fn chord_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
-    if id == "Create.Extrude" {
-        return Some(oblikovati_gui::GuiShellAction::OpenExtrude);
+    if matches!(
+        id,
+        "edit.undo"
+            | "edit.redo"
+            | "file.save"
+            | "tool.cancel"
+            | "view.pan"
+            | "view.zoom"
+            | "view.orbit"
+            | "view.previous"
+            | "view.home"
+            | "View.CommandWindow"
+            | "Help.CommandManual"
+    ) {
+        return None;
     }
-    if id == "Create.Revolve" {
-        return Some(oblikovati_gui::GuiShellAction::Revolve(
-            oblikovati_gui::GuiRevolveAction::Open,
-        ));
-    }
-    if id == "Assemble.FreeMove" {
-        return Some(oblikovati_gui::GuiShellAction::AssemblyPlacement(
-            oblikovati_gui::GuiAssemblyPlacementAction::FreeMove(
-                oblikovati_gui::GuiAssemblyFreeMoveAction::Start,
-            ),
-        ));
-    }
-    sketch_action(id)
+    sketch_action(id).or_else(|| oblikovati_gui::GuiShellAction::from_command_id(id))
 }
 fn shortcut(
     map: &Keymap,
+    context: KeymapContext,
     key: ViewportPhysicalKey,
     modifiers: oblikovati_viewport::ViewportModifiers,
 ) -> Option<ViewportKey> {
-    match action_id(map, key, modifiers)? {
+    match action_id_in_context(map, context, key, modifiers)? {
         "edit.undo" => Some(ViewportKey::Undo),
         "edit.redo" => Some(ViewportKey::Redo),
         "file.save" => Some(ViewportKey::Save),
@@ -226,8 +248,9 @@ fn shortcut(
         _ => None,
     }
 }
-fn action_id(
+fn action_id_in_context(
     map: &Keymap,
+    context: KeymapContext,
     key: ViewportPhysicalKey,
     modifiers: oblikovati_viewport::ViewportModifiers,
 ) -> Option<&str> {
@@ -240,7 +263,7 @@ fn action_id(
         alt: modifiers.alt,
         shift: modifiers.shift,
     };
-    map.resolve_chord(&chord)
+    map.resolve_chord_in_context(&chord, context)
 }
 fn sketch_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
     use oblikovati_gui::GuiSketchTool;

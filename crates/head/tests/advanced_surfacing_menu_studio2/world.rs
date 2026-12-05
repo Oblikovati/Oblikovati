@@ -6,7 +6,6 @@
 use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use cucumber::given;
 use oblikovati_automation::dispatch::DispatchWakeup;
-use oblikovati_gui::GuiAdvancedSurfacingAction;
 use oblikovati_head::{DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadWork};
 use oblikovati_model::surfacing::curves::NurbsCurve3D;
 use oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
@@ -128,18 +127,8 @@ pub(super) fn default_curve(y_offset: f64, z_offset: f64) -> NurbsCurve3D {
     .expect("valid cubic NURBS curve")
 }
 
-#[given("the MCAD Software is displaying a part in the class-A surfacing workspace")]
-fn given_class_a_workspace(world: &mut MenuStudio2World) {
-    let _ = world
-        .owner
-        .advanced_surfacing_action_from_gui(GuiAdvancedSurfacingAction::SetWorkspaceEnabled(true))
-        .expect("enable class-A surfacing workspace");
-    let state = world.owner.gui_command_state().expect("gui command state");
-    assert!(state.advanced_surfacing.workspace_enabled);
-}
-
-#[given("construction history is enabled")]
-fn given_construction_history_enabled(world: &mut MenuStudio2World) {
+#[given("a part document is open")]
+fn given_part_document_open(world: &mut MenuStudio2World) {
     let doc_id = world
         .owner
         .documents()
@@ -153,6 +142,7 @@ fn given_construction_history_enabled(world: &mut MenuStudio2World) {
         .session(doc_id)
         .expect("active part session");
     let _ = session.snapshot().work_geometry.features().len();
+    let _ = world.owner.gui_command_state().expect("gui command state");
     world
         .owner
         .studio_workspace_mut()

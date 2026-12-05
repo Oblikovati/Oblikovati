@@ -5,12 +5,17 @@
 use super::parse_blend_flange::{parse_flange, parse_freeform_blend, parse_set_planar};
 use super::parse_curve3d::parse_curve3d;
 use super::parse_refs::*;
+use super::parse_unified::{
+    extract_parameter_expressions, parse_convert_freeform_to_nurbs, parse_cv_sculpt,
+};
 use super::wire::*;
 use super::wire_refs::{into_curve_refs, into_surface_refs};
 use super::*;
 use oblikovati_api::Error;
 use oblikovati_model::{
-    feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation, resolve_curve_ref},
+    feature::surfacing_feature::{
+        SurfacingInputRefs, SurfacingOperation, apply_parameter_expressions, resolve_curve_ref,
+    },
     history::DocumentSnapshot,
 };
 
@@ -19,6 +24,21 @@ fn decode<T: serde::de::DeserializeOwned>(kind: &str, raw: serde_json::Value) ->
 }
 
 pub(super) fn parse_operation(
+    snapshot: &DocumentSnapshot,
+    kind: &str,
+    mut raw: serde_json::Value,
+) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
+    let param_exprs = extract_parameter_expressions(&mut raw)?;
+    let (mut op, mut refs, requested_name) = parse_operation_inner(snapshot, kind, raw)?;
+    if !param_exprs.is_empty() {
+        apply_parameter_expressions(&mut op, &param_exprs, &snapshot.parameters).map_err(Error)?;
+        refs.parameter_expressions = param_exprs;
+    }
+    refs.bind_ids(snapshot);
+    Ok((op, refs, requested_name))
+}
+
+fn parse_operation_inner(
     snapshot: &DocumentSnapshot,
     kind: &str,
     raw: serde_json::Value,
@@ -222,6 +242,10 @@ pub(super) fn parse_operation(
         ),
         KIND_SECTION_CURVE => {
             parse_curve3d(snapshot, Some("section"), decode(KIND_SECTION_CURVE, raw)?)
+        }
+        KIND_CV_SCULPT => parse_cv_sculpt(snapshot, decode(KIND_CV_SCULPT, raw)?),
+        KIND_CONVERT_FREEFORM_TO_NURBS | KIND_SURFACE_FROM_SUBDIV => {
+            parse_convert_freeform_to_nurbs(snapshot, decode(kind, raw)?)
         }
         other => Err(Error(format!(
             "unsupported surfacing feature kind {other:?}"

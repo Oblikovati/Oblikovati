@@ -52,6 +52,7 @@ impl SurfacingToolSession {
             | GuiSurfacingToolKind::RebuildSurface
             | GuiSurfacingToolKind::FairSurface
             | GuiSurfacingToolKind::NurbsToMesh => (1, "target surface"),
+            GuiSurfacingToolKind::EditCvs => (1, "target surface or curve"),
             GuiSurfacingToolKind::CvCurve => (2, "control points"),
             GuiSurfacingToolKind::EditPointCurve => (2, "edit points"),
             GuiSurfacingToolKind::KeypointCurve => (2, "keypoints"),
@@ -98,6 +99,7 @@ impl SurfacingToolSession {
             | K::ExtendSurface
             | K::RebuildSurface
             | K::FairSurface
+            | K::EditCvs
             | K::NurbsToMesh
             | K::ReverseCurve
             | K::RebuildCurve
@@ -140,6 +142,7 @@ impl SurfacingToolSession {
             | K::RebuildSurface
             | K::FairSurface
             | K::NurbsToMesh => &[C::Surface],
+            K::EditCvs => &[C::Surface, C::Curve],
             K::TrimSurface => {
                 if self.picked_inputs.is_empty() {
                     &[C::Surface]
@@ -234,6 +237,7 @@ impl SurfacingToolSession {
     pub fn clear_picks(&mut self) {
         self.picked_inputs.clear();
         self.placed_points.clear();
+        self.last_snap_label = None;
     }
 
     /// Build a `SurfacingFeatureDefinition` using picked document geometry from `snapshot` when
@@ -260,9 +264,32 @@ impl SurfacingToolSession {
             ));
         }
         if self.picked_inputs.is_empty() {
-            return self.build_definition(origin);
+            if self.param_expressions.is_empty() {
+                return self.build_definition(origin);
+            }
+            let mut op = self.build_operation(origin)?;
+            let mut refs = oblikovati_model::feature::surfacing_feature::SurfacingInputRefs {
+                parameter_expressions: self.param_expressions.clone(),
+                ..Default::default()
+            };
+            refs.bind_ids(snapshot);
+            oblikovati_model::feature::surfacing_feature::apply_parameter_expressions(
+                &mut op,
+                &refs.parameter_expressions,
+                &snapshot.parameters,
+            )?;
+            return SurfacingFeatureDefinition::new_with_refs(op, refs);
         }
-        let (operation, refs) = self.build_operation_from_picks(snapshot, origin)?;
+        let (mut operation, mut refs) = self.build_operation_from_picks(snapshot, origin)?;
+        if !self.param_expressions.is_empty() {
+            refs.parameter_expressions = self.param_expressions.clone();
+            refs.bind_ids(snapshot);
+            oblikovati_model::feature::surfacing_feature::apply_parameter_expressions(
+                &mut operation,
+                &refs.parameter_expressions,
+                &snapshot.parameters,
+            )?;
+        }
         SurfacingFeatureDefinition::new_with_refs(operation, refs)
     }
 }

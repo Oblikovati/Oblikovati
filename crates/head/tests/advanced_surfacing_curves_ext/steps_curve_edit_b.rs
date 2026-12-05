@@ -208,8 +208,8 @@ fn then_single_span_deg5_with_deviation(world: &mut CurvesExtWorld) {
     assert!(rep.max_deviation.is_finite() && rep.max_deviation >= 0.0);
 }
 
-#[given("Create History off and Modify target on")]
-fn given_create_history_off_modify_target_on(world: &mut CurvesExtWorld) {
+#[given(regex = r"^(?:Create History off and )?[Mm]odify target on$")]
+fn given_modify_target_on(world: &mut CurvesExtWorld) {
     given_dense_cross_section_curve(world);
     world.create_history = false;
     world.modify_target = true;
@@ -217,6 +217,10 @@ fn given_create_history_off_modify_target_on(world: &mut CurvesExtWorld) {
 
 #[when("I fit a free curve with degree 5 and 2 spans")]
 fn when_fit_deg5_two_spans(world: &mut CurvesExtWorld) {
+    if world.curves.is_empty() {
+        given_dense_cross_section_curve(world);
+        world.modify_target = true;
+    }
     let pts = world.curves[0].sample_by_arc_length(32);
     let rep = fit_curve_to_points(&pts, 5, 7).expect("fit deg 5, 2 spans");
     if world.modify_target {

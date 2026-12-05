@@ -100,6 +100,8 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "sketch_geometry_format/line_type_dialogs.rs",
         "SELECT_TITLE",
     ),
+    // Compact non-modal viewport display overlay bar for surfacing HUD toggles (#4248, #4260).
+    ("surfacing_viewport_bar.rs", "##surfacing-viewport-display-bar"),
     // Consolidated shared transient modal helpers.
     (
         "application/document-creation/drawing-sheets/mod.rs",

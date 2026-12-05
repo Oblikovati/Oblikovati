@@ -136,7 +136,15 @@ pub(super) fn eval_deform_surface(
     if r_min <= 1e-6 && r_max >= 1.0 - 1e-6 {
         return Ok(deformed);
     }
-    blend_deform_range(base_surface, &deformed, axis_idx, lo[axis_idx], hi[axis_idx], r_min, r_max)
+    blend_deform_range(
+        base_surface,
+        &deformed,
+        axis_idx,
+        lo[axis_idx],
+        hi[axis_idx],
+        r_min,
+        r_max,
+    )
 }
 
 fn blend_deform_range(
@@ -153,11 +161,7 @@ fn blend_deform_range(
     for (iu, row) in cv_grid.iter_mut().enumerate() {
         for (iv, pt) in row.iter_mut().enumerate() {
             let t = ((base.cv_grid[iu][iv][axis_idx] - lo_a) / span).clamp(0.0, 1.0);
-            let w = if t < r_min || t > r_max {
-                0.0
-            } else {
-                1.0
-            };
+            let w = if t < r_min || t > r_max { 0.0 } else { 1.0 };
             let d = deformed.cv_grid[iu][iv];
             *pt = [
                 pt[0] + w * (d[0] - pt[0]),

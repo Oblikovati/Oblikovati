@@ -126,6 +126,7 @@ fn car03_and_car04_trimmed_plane_range_box_and_keep_semantics() {
             body_index: 0,
             precise: false,
             oriented: false,
+            ..Default::default()
         },
     )
     .expect("body.rangeBox");
@@ -180,6 +181,7 @@ fn car03_and_car04_trimmed_plane_range_box_and_keep_semantics() {
             body_index: 1,
             precise: false,
             oriented: false,
+            ..Default::default()
         },
     )
     .expect("body.rangeBox body 1");
@@ -278,6 +280,7 @@ fn car01_and_car02_chained_trim_and_mirror_surfacing_via_features_add() {
             body_index: 0,
             precise: false,
             oriented: false,
+            ..Default::default()
         },
     )
     .expect("trimmed rangeBox");
@@ -312,6 +315,7 @@ fn car01_and_car02_chained_trim_and_mirror_surfacing_via_features_add() {
             body_index: 1,
             precise: false,
             oriented: false,
+            ..Default::default()
         },
     )
     .expect("mirrored rangeBox");

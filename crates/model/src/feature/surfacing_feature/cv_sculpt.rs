@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Non-destructive UVN control-vertex sculpting (`SurfacingOperation::CvSculpt`, M49 #4249, #4253).
+
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
+use crate::vec3;
+use serde::{Deserialize, Serialize};
+
+const FRAME_EPS: f64 = 1e-10;
+
+/// Single control-vertex local UVN displacement stored in `SurfacingOperation::CvSculpt`.
+///
+/// `delta_uvn` is `[du, dv, dn]` in model units (cm), applied along the normalized local
+/// `(dS/du, dS/dv, normal)` frame evaluated at the CV's Greville abscissa `(u_i, v_j)`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CvSculptOffset {
+    pub u_index: usize,
+    pub v_index: usize,
+    pub delta_uvn: [f64; 3],
+}
+
+/// Evaluate `SurfacingOperation::CvSculpt` by displacing each addressed CV in its local UVN frame.
+///
+/// Example: `let sculpted = eval_cv_sculpt(&base_patch, &offsets)?;`
+pub(super) fn eval_cv_sculpt(
+    base_surface: &NurbsSurfacePatch,
+    offsets: &[CvSculptOffset],
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let nu = base_surface.poles_u();
+    let nv = base_surface.poles_v();
+    if nu < 2 || nv < 2 {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cvSculpt base_surface grid ({nu}x{nv}): expected at least 2x2 CVs"
+        )));
+    }
+    let mut cv_grid = base_surface.cv_grid.clone();
+    for (idx, off) in offsets.iter().enumerate() {
+        if off.u_index >= nu || off.v_index >= nv {
+            return Err(PrimarySurfaceError::InvalidInput(format!(
+                "cvSculpt offsets[{idx}] ({}, {}): out of bounds for {nu}x{nv} CV grid",
+                off.u_index, off.v_index
+            )));
+        }
+        if !off.delta_uvn.iter().all(|v| v.is_finite()) {
+            return Err(PrimarySurfaceError::InvalidInput(format!(
+                "cvSculpt offsets[{idx}] deltaUvn {:?}: expected finite displacements",
+                off.delta_uvn
+            )));
+        }
+        let (e_u, e_v, e_n) = local_cv_uvn_frame(base_surface, off.u_index, off.v_index);
+        let disp = vec3::add(
+            vec3::add(
+                vec3::scale(e_u, off.delta_uvn[0]),
+                vec3::scale(e_v, off.delta_uvn[1]),
+            ),
+            vec3::scale(e_n, off.delta_uvn[2]),
+        );
+        cv_grid[off.u_index][off.v_index] = vec3::add(cv_grid[off.u_index][off.v_index], disp);
+    }
+    NurbsSurfacePatch::new(
+        base_surface.u_degree,
+        base_surface.v_degree,
+        base_surface.u_knots.clone(),
+        base_surface.v_knots.clone(),
+        cv_grid,
+        base_surface.weights.clone(),
+    )
+}
+
+/// Compute the Greville abscissa for control vertex `index` in a degree-`degree` knot vector.
+fn greville_abscissa(knots: &[f64], degree: usize, index: usize, domain: (f64, f64)) -> f64 {
+    if degree == 0 || index + degree >= knots.len() {
+        return domain.0;
+    }
+    let sum: f64 = knots[(index + 1)..=(index + degree)].iter().sum();
+    (sum / degree as f64).clamp(domain.0, domain.1)
+}
+
+/// Compute the normalized `(e_u, e_v, e_n)` frame at the Greville abscissa of CV `(iu, iv)`,
+/// falling back smoothly toward patch interior and control hull at degenerate poles.
+pub fn local_cv_uvn_frame(
+    patch: &NurbsSurfacePatch,
+    iu: usize,
+    iv: usize,
+) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let u_dom = patch.u_domain();
+    let v_dom = patch.v_domain();
+    let u = greville_abscissa(&patch.u_knots, patch.u_degree, iu, u_dom);
+    let v = greville_abscissa(&patch.v_knots, patch.v_degree, iv, v_dom);
+    if let Some(frame) = frame_from_partials(patch, u, v) {
+        return frame;
+    }
+    let u_mid = 0.5 * (u_dom.0 + u_dom.1);
+    let v_mid = 0.5 * (v_dom.0 + v_dom.1);
+    for alpha in [1e-3, 1e-2, 5e-2] {
+        let uu = u + alpha * (u_mid - u);
+        let vv = v + alpha * (v_mid - v);
+        if let Some(frame) = frame_from_partials(patch, uu, vv) {
+            return frame;
+        }
+    }
+    frame_from_hull(patch, iu, iv)
+}
+
+fn frame_from_partials(
+    patch: &NurbsSurfacePatch,
+    u: f64,
+    v: f64,
+) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
+    let (_, du, dv) = patch.eval_with_partials(u, v);
+    let e_u = vec3::normalize(du, FRAME_EPS)?;
+    let e_v = vec3::normalize(dv, FRAME_EPS)?;
+    let e_n = vec3::normalize(vec3::cross(e_u, e_v), FRAME_EPS)?;
+    Some((e_u, e_v, e_n))
+}
+
+fn frame_from_hull(
+    patch: &NurbsSurfacePatch,
+    iu: usize,
+    iv: usize,
+) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let nu = patch.poles_u();
+    let nv = patch.poles_v();
+    let raw_u = vec3::sub(
+        patch.cv_grid[(iu + 1).min(nu - 1)][iv],
+        patch.cv_grid[iu.saturating_sub(1)][iv],
+    );
+    let raw_v = vec3::sub(
+        patch.cv_grid[iu][(iv + 1).min(nv - 1)],
+        patch.cv_grid[iu][iv.saturating_sub(1)],
+    );
+    let e_u = vec3::normalize(raw_u, FRAME_EPS).unwrap_or([1.0, 0.0, 0.0]);
+    let e_v = vec3::normalize(raw_v, FRAME_EPS).unwrap_or_else(|| orthogonal_axis(e_u));
+    let e_n =
+        vec3::normalize(vec3::cross(e_u, e_v), FRAME_EPS).unwrap_or_else(|| orthogonal_axis(e_u));
+    (e_u, e_v, e_n)
+}
+
+fn orthogonal_axis(dir: [f64; 3]) -> [f64; 3] {
+    let hint = if dir[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    vec3::normalize(vec3::cross(dir, hint), FRAME_EPS).unwrap_or([0.0, 1.0, 0.0])
+}

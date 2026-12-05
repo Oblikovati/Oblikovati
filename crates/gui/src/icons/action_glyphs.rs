@@ -91,6 +91,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::ExtendSurface
         }
         GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::Open) => IconGlyph::RuledSurface,
+        GuiShellAction::Stitch(crate::GuiStitchAction::Open) => IconGlyph::Stitch,
+        GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::Open) => {
+            IconGlyph::FreeformThicken
+        }
         GuiShellAction::Sculpt(crate::GuiSculptAction::Open) => IconGlyph::Sculpt,
         GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open) => {
             IconGlyph::CircularPattern
@@ -175,7 +179,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         )) => IconGlyph::FreeformAddDistance,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
             crate::GuiFreeformConvertAction::Open,
-        )) => IconGlyph::FreeformConvert,
+        ))
+        | GuiShellAction::Freeform(crate::GuiFreeformAction::ConvertToNurbs) => {
+            IconGlyph::FreeformConvert
+        }
         GuiShellAction::Freeform(crate::GuiFreeformAction::InsertEdge(
             crate::GuiFreeformInsertEdgeAction::Open,
         )) => IconGlyph::FreeformInsertEdge,
@@ -358,9 +365,17 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::CreateRebuildSurface
             | crate::GuiAdvancedSurfacingAction::CreateFairSurface
             | crate::GuiAdvancedSurfacingAction::CreateSubdSurface
+            | crate::GuiAdvancedSurfacingAction::StartEditCvs
+            | crate::GuiAdvancedSurfacingAction::CommitCvSculpt { .. }
+            | crate::GuiAdvancedSurfacingAction::DragSelectedCv { .. }
+            | crate::GuiAdvancedSurfacingAction::EditSurfacingFeature(_)
             | crate::GuiAdvancedSurfacingAction::SetSurfacingToolParam { .. }
+            | crate::GuiAdvancedSurfacingAction::SetSurfacingParamExpression { .. }
             | crate::GuiAdvancedSurfacingAction::AcceptSurfacingTool
+            | crate::GuiAdvancedSurfacingAction::ApplyAndNewSurfacingTool
             | crate::GuiAdvancedSurfacingAction::CancelSurfacingTool
+            | crate::GuiAdvancedSurfacingAction::ToggleBrowserLayerVisibility(_)
+            | crate::GuiAdvancedSurfacingAction::CycleBrowserLayerLock(_)
             | crate::GuiAdvancedSurfacingAction::CenterPivot
             | crate::GuiAdvancedSurfacingAction::SetPivot(_)
             | crate::GuiAdvancedSurfacingAction::ToggleLocalAxes => IconGlyph::RuledSurface,
@@ -377,6 +392,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay
             | crate::GuiAdvancedSurfacingAction::CreateCvCurve
             | crate::GuiAdvancedSurfacingAction::CreateEditPointCurve
+            | crate::GuiAdvancedSurfacingAction::AddCurvePointCoordinate { .. }
+            | crate::GuiAdvancedSurfacingAction::UndoLastCurvePoint
             | crate::GuiAdvancedSurfacingAction::CreateBlendCurve
             | crate::GuiAdvancedSurfacingAction::CreateKeypointCurve
             | crate::GuiAdvancedSurfacingAction::CreateCurveFillet
@@ -397,9 +414,13 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::MeshHoleFill
             | crate::GuiAdvancedSurfacingAction::MeshOffset
             | crate::GuiAdvancedSurfacingAction::FitNurbsFromMesh => IconGlyph::RuledSurface,
-            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_)
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(Some(
+                crate::GuiDiagnosticShaderMode::Zebra,
+            ))
             | crate::GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(_)
             | crate::GuiAdvancedSurfacingAction::ApplyDiagnosticShaderPreset(_) => IconGlyph::Zebra,
+            crate::GuiAdvancedSurfacingAction::SetDiagnosticShader(_)
+            | crate::GuiAdvancedSurfacingAction::ToggleCurvatureComb => IconGlyph::SurfaceAnalysis,
         },
         _ => return None,
     })

@@ -2,7 +2,12 @@
 //! Curve, Curve Edit, Deform, and Mesh `SurfacingOperation` builders for `SurfacingToolSession`
 //! (M49 Product Fix 5; #4250, #4258, #4259, #4261).
 
+#[path = "owner_surfacing_builders_helpers.rs"]
+mod helpers;
+pub(super) use helpers::{blend_curve_options_from_session, tessellate_patch_to_mesh};
+
 use super::SurfacingToolSession;
+use helpers::{build_keypoint_from_points, cubic_patch, sample_cubic_curve, sample_grid_mesh};
 use oblikovati_gui::GuiSurfacingToolKind;
 use oblikovati_model::{
     feature::surfacing_feature::{
@@ -10,11 +15,11 @@ use oblikovati_model::{
         SurfacingOperation,
     },
     surfacing::{
-        BlendCurveSpec, BlendEndpointState, ContinuityOrder, CurveEnd, NurbsCurve3D,
+        NurbsCurve3D,
         align_rebuild::{fair_curve, rebuild_curve},
+        build_blend_between_curves,
         curve_tools::{curve_fillet, planarize_curve, reverse_curve},
         keypoint_curves::{keypoint_arc_three_point, keypoint_circle, keypoint_line},
-        mesh::TriangleMesh,
         primary_surfaces::{NurbsSurfacePatch, primitive_plane},
         trim_extend::TrimKeepRegion,
     },
@@ -38,6 +43,9 @@ impl SurfacingToolSession {
             GuiSurfacingToolKind::PlanarizeCurve => self.build_planarize_curve(origin),
             GuiSurfacingToolKind::ProjectCos => self.build_project_cos(origin),
             GuiSurfacingToolKind::OffsetCurve => self.build_offset_curve(origin),
+            GuiSurfacingToolKind::EditCvs => {
+                Err("EditCvs requires a picked target surface".to_string())
+            }
             GuiSurfacingToolKind::LatticeFfd => self.build_lattice_ffd(origin),
             GuiSurfacingToolKind::BendDeform => self.build_bend_deform(origin),
             GuiSurfacingToolKind::TwistDeform => self.build_twist_deform(origin),
@@ -60,18 +68,29 @@ impl SurfacingToolSession {
         }
         match self.tool {
             GuiSurfacingToolKind::CvCurve => {
-                let degree = self
-                    .usize_param("degree", 1, 5)
-                    .unwrap_or(3)
-                    .min(self.placed_points.len() - 1);
-                NurbsCurve3D::from_cvs(degree, self.placed_points.clone(), None).ok()
+                let degree = self.usize_param("degree", 1, 7).unwrap_or(3);
+                let spacing = self.curve_knot_spacing();
+                let progressive = self.curve_progressive_degree();
+                NurbsCurve3D::from_cvs_with_options(
+                    degree,
+                    self.placed_points.clone(),
+                    None,
+                    spacing,
+                    progressive,
+                )
+                .ok()
             }
             GuiSurfacingToolKind::EditPointCurve => {
-                let degree = self
-                    .usize_param("degree", 1, 3)
-                    .unwrap_or(3)
-                    .min(self.placed_points.len() - 1);
-                NurbsCurve3D::interpolate_edit_points(degree, &self.placed_points).ok()
+                let degree = self.usize_param("degree", 1, 7).unwrap_or(3);
+                let spacing = self.curve_knot_spacing();
+                let progressive = self.curve_progressive_degree();
+                NurbsCurve3D::interpolate_edit_points_with_options(
+                    degree,
+                    &self.placed_points,
+                    spacing,
+                    progressive,
+                )
+                .ok()
             }
             GuiSurfacingToolKind::KeypointCurve => {
                 let kind = self.usize_param("kind", 0, 2).unwrap_or(0);
@@ -82,7 +101,9 @@ impl SurfacingToolSession {
     }
 
     fn build_cv_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let degree = self.usize_param("degree", 1, 5)?;
+        let degree = self.usize_param("degree", 1, 7)?;
+        let spacing = self.curve_knot_spacing();
+        let progressive = self.curve_progressive_degree();
         let cvs = if self.placed_points.len() >= 2 {
             self.placed_points.clone()
         } else {
@@ -95,7 +116,7 @@ impl SurfacingToolSession {
                 [origin[0] + len, origin[1], origin[2]],
             ]
         };
-        let curve = NurbsCurve3D::from_cvs(degree.min(cvs.len() - 1), cvs, None)?;
+        let curve = NurbsCurve3D::from_cvs_with_options(degree, cvs, None, spacing, progressive)?;
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::CvCurve,
             curve,
@@ -103,11 +124,15 @@ impl SurfacingToolSession {
     }
 
     fn build_edit_point_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
-        let degree = self.usize_param("degree", 1, 3)?;
+        let degree = self.usize_param("degree", 1, 7)?;
+        let spacing = self.curve_knot_spacing();
+        let progressive = self.curve_progressive_degree();
         let curve = if self.placed_points.len() >= 2 {
-            NurbsCurve3D::interpolate_edit_points(
-                degree.min(self.placed_points.len() - 1),
+            NurbsCurve3D::interpolate_edit_points_with_options(
+                degree,
                 &self.placed_points,
+                spacing,
+                progressive,
             )?
         } else {
             let len = self.positive("length")?;
@@ -118,7 +143,7 @@ impl SurfacingToolSession {
                 [origin[0] + 2.0 * len / 3.0, origin[1], origin[2] - height],
                 [origin[0] + len, origin[1], origin[2]],
             ];
-            NurbsCurve3D::interpolate_edit_points(degree, &pts)?
+            NurbsCurve3D::interpolate_edit_points_with_options(degree, &pts, spacing, progressive)?
         };
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::EditPointCurve,
@@ -128,30 +153,16 @@ impl SurfacingToolSession {
 
     fn build_blend_curve(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let gap = self.positive("gap")?;
-        let scale = self.positive("scale")?;
-        let continuity = match self.usize_param("continuity", 0, 3)? {
-            0 => ContinuityOrder::G0Position,
-            1 => ContinuityOrder::G1Tangent,
-            2 => ContinuityOrder::G2Curvature,
-            _ => ContinuityOrder::G3CurvatureRate,
-        };
+        let opts = blend_curve_options_from_session(self)?;
         let c1 = NurbsCurve3D::line([origin[0] - 2.0, origin[1], origin[2]], origin);
         let c2 = NurbsCurve3D::line(
             [origin[0] + gap, origin[1] + gap, origin[2]],
             [origin[0] + gap, origin[1] + gap + 2.0, origin[2]],
         );
-        let spec = BlendCurveSpec {
-            start: BlendEndpointState::from_curve_start(&c1, CurveEnd::End)?,
-            end: BlendEndpointState::from_curve_end(&c2, CurveEnd::Start)?,
-            continuity_a: continuity,
-            continuity_b: continuity,
-            scale_a: scale,
-            scale_b: scale,
-        };
-        let curve = spec.build()?;
+        let res = build_blend_between_curves(&c1, &c2, &opts)?;
         Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::BlendCurve,
-            curve,
+            curve: res.curve,
         })
     }
 
@@ -375,120 +386,5 @@ impl SurfacingToolSession {
             iterations: u_deg,
             factor: v_deg,
         })
-    }
-}
-
-fn build_keypoint_from_points(kind: usize, pts: &[[f64; 3]]) -> Result<NurbsCurve3D, String> {
-    let first = pts[0];
-    let last = *pts.last().ok_or_else(|| "keypoint curve requires points".to_string())?;
-    match kind {
-        0 => keypoint_line(first, last),
-        1 if pts.len() >= 3 => keypoint_arc_three_point(pts[0], pts[1], pts[2]),
-        1 => keypoint_line(first, pts[1]),
-        _ => {
-            let dx = pts[1][0] - first[0];
-            let dy = pts[1][1] - first[1];
-            let dz = pts[1][2] - first[2];
-            let radius = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-3);
-            keypoint_circle(first, [0.0, 0.0, 1.0], radius)
-        }
-    }
-}
-
-fn sample_cubic_curve(origin: [f64; 3], len: f64, height: f64) -> Result<NurbsCurve3D, String> {
-    NurbsCurve3D::from_cvs(
-        3,
-        vec![
-            origin,
-            [origin[0] + len / 3.0, origin[1], origin[2] + height],
-            [origin[0] + 2.0 * len / 3.0, origin[1], origin[2] - height],
-            [origin[0] + len, origin[1], origin[2]],
-        ],
-        None,
-    )
-}
-
-fn cubic_patch(origin: [f64; 3], width: f64, height: f64) -> Result<NurbsSurfacePatch, String> {
-    let mut grid = vec![vec![[0.0; 3]; 4]; 4];
-    for (iu, row) in grid.iter_mut().enumerate() {
-        for (iv, pt) in row.iter_mut().enumerate() {
-            *pt = [
-                origin[0] + width * (iu as f64 / 3.0),
-                origin[1] + height * (iv as f64 / 3.0),
-                origin[2],
-            ];
-        }
-    }
-    let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
-    NurbsSurfacePatch::new(3, 3, knots.clone(), knots, grid, None).map_err(|e| e.to_string())
-}
-
-pub(super) fn tessellate_patch_to_mesh(
-    patch: &NurbsSurfacePatch,
-    resolution: usize,
-    max_edge_length: f64,
-) -> TriangleMesh {
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
-    let p00 = patch.eval(u0, v0);
-    let p10 = patch.eval(u1, v0);
-    let p01 = patch.eval(u0, v1);
-    let u_len = ((p10[0] - p00[0]).powi(2) + (p10[1] - p00[1]).powi(2) + (p10[2] - p00[2]).powi(2)).sqrt();
-    let v_len = ((p01[0] - p00[0]).powi(2) + (p01[1] - p00[1]).powi(2) + (p01[2] - p00[2]).powi(2)).sqrt();
-    let nu = resolution.max(((u_len / max_edge_length).ceil() as usize) + 1).clamp(3, 65);
-    let nv = resolution.max(((v_len / max_edge_length).ceil() as usize) + 1).clamp(3, 65);
-    let mut vertices = Vec::with_capacity(nu * nv);
-    for iv in 0..nv {
-        let v = v0 + (v1 - v0) * (iv as f64 / (nv - 1) as f64);
-        for iu in 0..nu {
-            let u = u0 + (u1 - u0) * (iu as f64 / (nu - 1) as f64);
-            vertices.push(patch.eval(u, v));
-        }
-    }
-    let mut triangles = Vec::with_capacity((nu - 1) * (nv - 1) * 2);
-    for iv in 0..(nv - 1) {
-        for iu in 0..(nu - 1) {
-            let a = iv * nu + iu;
-            let b = a + 1;
-            let c = a + nu;
-            let d = c + 1;
-            triangles.push([a, b, d]);
-            triangles.push([a, d, c]);
-        }
-    }
-    TriangleMesh { vertices, triangles }
-}
-
-fn sample_grid_mesh(origin: [f64; 3], size: f64, grid_n: usize, with_hole: bool) -> TriangleMesh {
-    let mut vertices = Vec::with_capacity(grid_n * grid_n);
-    for iy in 0..grid_n {
-        for ix in 0..grid_n {
-            let u = ix as f64 / (grid_n - 1) as f64;
-            let v = iy as f64 / (grid_n - 1) as f64;
-            let bump = if with_hole {
-                0.0
-            } else {
-                0.25 * (std::f64::consts::PI * u).sin() * (std::f64::consts::PI * v).sin()
-            };
-            vertices.push([origin[0] + u * size, origin[1] + v * size, origin[2] + bump]);
-        }
-    }
-    let mut triangles = Vec::new();
-    for iy in 0..(grid_n - 1) {
-        for ix in 0..(grid_n - 1) {
-            if with_hole && ix == 1 && iy == 1 {
-                continue;
-            }
-            let a = iy * grid_n + ix;
-            let b = a + 1;
-            let c = a + grid_n;
-            let d = c + 1;
-            triangles.push([a, b, d]);
-            triangles.push([a, d, c]);
-        }
-    }
-    TriangleMesh {
-        vertices,
-        triangles,
     }
 }

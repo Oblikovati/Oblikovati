@@ -7,6 +7,7 @@ use super::harness::{
     TestGuids, TestHost, default_policy, new_desktop_owner,
 };
 use oblikovati_automation::{FileHost, PartReplayService};
+use oblikovati_gui::SurfacingOptionWindowSpec;
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use oblikovati_model::surfacing::{
@@ -14,7 +15,6 @@ use oblikovati_model::surfacing::{
     primary_surfaces::NurbsSurfacePatch, subd::SubdCage, tool_contract::ContinuityOrder,
     trim_extend::CurveOnSurface2D,
 };
-use oblikovati_gui::SurfacingOptionWindowSpec;
 use oblikovati_persistence::file_access::MemoryDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
 
