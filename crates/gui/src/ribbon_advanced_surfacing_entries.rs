@@ -116,10 +116,18 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    vec![action_entry(
-        "Stitch",
-        GuiShellAction::Stitch(crate::GuiStitchAction::Open),
-    )]
+    vec![
+        action_entry("Stitch", GuiShellAction::Stitch(crate::GuiStitchAction::Open)),
+        action_entry(
+            "Thicken / Offset",
+            GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::Open),
+        ),
+        action_entry("Sculpt", GuiShellAction::Sculpt(crate::GuiSculptAction::Open)),
+        action_entry(
+            "Boundary Patch",
+            GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open),
+        ),
+    ]
 }
 
 pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {

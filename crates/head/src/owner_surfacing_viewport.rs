@@ -4,12 +4,16 @@
 
 #[path = "owner_surfacing_curve_viewport.rs"]
 mod curve_viewport;
+#[path = "owner_surfacing_diagnostics.rs"]
+pub(super) mod diagnostics;
 #[path = "owner_surfacing_preview.rs"]
 mod preview;
 #[path = "owner_surfacing_viewport_pick.rs"]
 pub(super) mod viewport_pick;
 
 pub use curve_viewport::{SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR};
+pub(in crate::owner) use curve_viewport::intersect_ray_with_plane as intersect_ray_with_plane_pub;
+pub(in crate::owner) use preview::emit_3d_arrow as emit_3d_arrow_pub;
 #[cfg(test)]
 pub(crate) use preview::{
     SURFACING_EXTEND_ARROW_COLOR, SURFACING_FILLET_ARROW_COLOR, SURFACING_PREVIEW_SHADED_COLOR,
@@ -283,11 +287,6 @@ pub(super) fn push_ribbon_segment(
 }
 
 const SYMMETRY_PLANE_COLOR: [f32; 4] = [0.15, 0.78, 0.92, 1.0];
-const PIVOT_AXIS_COLORS: [[f32; 4]; 3] = [
-    [0.95, 0.25, 0.22, 1.0],
-    [0.22, 0.88, 0.32, 1.0],
-    [0.24, 0.52, 0.96, 1.0],
-];
 
 fn append_symmetry_plane_overlay(
     out: &mut Vec<ViewportTriangle>,
@@ -336,22 +335,6 @@ fn append_symmetry_plane_overlay(
     push_ribbon_segment(out, corner(0.0, -ext), corner(0.0, ext), w * 0.7, SYMMETRY_PLANE_COLOR);
 }
 
-fn append_pivot_marker_overlay(
-    out: &mut Vec<ViewportTriangle>,
-    pivot: oblikovati_model::surfacing::ObjectPivot,
-) {
-    let o = pivot.origin;
-    let len = 1.8;
-    let w = 0.07;
-    for (axis, color) in [pivot.x_axis, pivot.y_axis, pivot.z_axis]
-        .into_iter()
-        .zip(PIVOT_AXIS_COLORS)
-    {
-        let end = [o[0] + axis[0] * len, o[1] + axis[1] * len, o[2] + axis[2] * len];
-        push_ribbon_segment(out, o, end, w, color);
-    }
-}
-
 impl_desktop_owner! {
     /// Append green isoparm wireframes, CV markers, hull lines, committed 3D curves, and active
     /// interactive curve previews for surfacing features.
@@ -390,6 +373,13 @@ impl_desktop_owner! {
                     _ => {}
                 }
             }
+            if self.surfacing_studio.show_curvature_comb {
+                diagnostics::append_curvature_comb_overlays(
+                    &mut scene.triangles,
+                    session.snapshot(),
+                    self.surfacing_studio.diagnostic_shader_params.curvature_scale,
+                );
+            }
         }
         if let Some(active) = self.surfacing_studio.active_session.as_ref() {
             curve_viewport::append_active_curve_preview(&mut scene.triangles, active);
@@ -400,6 +390,8 @@ impl_desktop_owner! {
                     &mut scene.triangles,
                     active,
                     session.snapshot(),
+                    session.selected_browser_feature(),
+                    self.surfacing_studio.local_axes_active,
                     self.surfacing_studio.pivot.origin,
                     cfg,
                 );
@@ -414,7 +406,7 @@ impl_desktop_owner! {
             );
         }
         if self.surfacing_studio.show_pivot_marker {
-            append_pivot_marker_overlay(&mut scene.triangles, self.surfacing_studio.pivot);
+            preview::append_pivot_marker_overlay(&mut scene.triangles, self.surfacing_studio.pivot);
         }
     }
 

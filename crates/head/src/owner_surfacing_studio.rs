@@ -3,6 +3,8 @@
 
 #[path = "owner_surfacing_curve_cv_edit.rs"]
 pub(super) mod curve_cv_edit;
+#[path = "owner_surfacing_cv_triad.rs"]
+pub(in crate::owner) mod cv_triad;
 #[path = "owner_surfacing_nav_eval.rs"]
 mod nav_eval;
 #[path = "owner_surfacing_session_ops.rs"]
@@ -22,10 +24,10 @@ mod unified_tests;
 
 use oblikovati_gui::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
-    GuiConstructionPlaneMode, GuiSurfacingToolKind, clamp_isoparm_display_spans,
+    GuiSurfacingToolKind, clamp_isoparm_display_spans,
 };
 use oblikovati_model::surfacing::{
-    ConstructionPlaneAid, ConstructionPlaneMode, ObjectPivot, SymmetryLayerState,
+    ObjectPivot, SymmetryLayerState,
     studio::{StudioShellState, StudioWorkspaceState},
 };
 pub(super) use tools::{DesktopSurfacingStudioState, SurfacingToolSession};
@@ -136,6 +138,7 @@ impl_desktop_owner! {
             isoparm_display_spans: studio.isoparm_display_spans,
             show_cvs: studio.studio_shell.show_cvs,
             show_hulls: studio.studio_shell.show_hulls,
+            show_curvature_comb: studio.show_curvature_comb,
             control_panel_open: studio.control_panel_open,
             active_surface_info: self.active_surfacing_surface_info(),
             layer_count: studio.studio_shell.layers.len(),
@@ -162,6 +165,10 @@ impl_desktop_owner! {
             active_tool_required_label: picks.required_label,
             active_tool_can_accept: picks.can_accept,
             available_pick_candidates: picks.candidates,
+            last_snap_label: studio
+                .active_session
+                .as_ref()
+                .and_then(|s| s.last_snap_label.clone()),
         }
     }
 
@@ -218,6 +225,10 @@ impl_desktop_owner! {
                 v_index,
                 delta_uvn,
             } => self.commit_cv_sculpt(u_index, v_index, delta_uvn),
+            DragSelectedCv {
+                delta_world,
+                axis_lock,
+            } => self.drag_selected_cv(delta_world, axis_lock),
             SetSurfacingToolParam { key, value } => self.set_surfacing_tool_param(&key, value),
             SetSurfacingParamExpression { key, expression } => {
                 self.set_surfacing_param_expression(&key, expression)
@@ -350,6 +361,12 @@ impl_desktop_owner! {
                 self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
+            ToggleCurvatureComb => {
+                self.surfacing_studio.show_curvature_comb =
+                    !self.surfacing_studio.show_curvature_comb;
+                self.part_scenes.invalidate_presentation();
+                Ok(true)
+            }
             SetDiagnosticShader(mode) => {
                 let next = mode.map(gui_to_model_shader_mode);
                 if self.diagnostic_shader == next {
@@ -357,6 +374,7 @@ impl_desktop_owner! {
                 }
                 self.diagnostic_shader = next;
                 self.surfacing_studio.studio_shell.diagnostic_shader = next;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             SetDiagnosticShaderParams(params) => {
@@ -365,6 +383,7 @@ impl_desktop_owner! {
                     return Ok(false);
                 }
                 self.surfacing_studio.diagnostic_shader_params = next;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             ApplyDiagnosticShaderPreset(preset) => {
@@ -378,74 +397,11 @@ impl_desktop_owner! {
                 self.diagnostic_shader = next_mode;
                 self.surfacing_studio.studio_shell.diagnostic_shader = next_mode;
                 self.surfacing_studio.diagnostic_shader_params = next_params;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
             _ => Ok(false),
         }
-    }
-
-    fn create_construction_plane(&mut self, mode: GuiConstructionPlaneMode) -> Result<bool, String> {
-        let name = self.construction_aids.next_plane_name();
-        let pivot = self.surfacing_studio.pivot;
-        let plane = match mode {
-            GuiConstructionPlaneMode::World => ConstructionPlaneAid::world(name),
-            GuiConstructionPlaneMode::View => {
-                ConstructionPlaneAid::from_view(name, pivot.origin, pivot.x_axis, pivot.y_axis)?
-            }
-            GuiConstructionPlaneMode::Slice => {
-                let end = [
-                    pivot.origin[0] + pivot.x_axis[0],
-                    pivot.origin[1] + pivot.x_axis[1],
-                    pivot.origin[2] + pivot.x_axis[2],
-                ];
-                ConstructionPlaneAid::from_slice(
-                    name,
-                    pivot.origin,
-                    end,
-                    pivot.z_axis,
-                    pivot.x_axis,
-                )?
-            }
-            GuiConstructionPlaneMode::ThreePoint => {
-                let pts = self.construction_aids.points();
-                let (p1, p2, p3) = if pts.len() >= 3 {
-                    let n = pts.len();
-                    (pts[n - 3].position, pts[n - 2].position, pts[n - 1].position)
-                } else {
-                    (
-                        pivot.origin,
-                        [
-                            pivot.origin[0] + pivot.x_axis[0],
-                            pivot.origin[1] + pivot.x_axis[1],
-                            pivot.origin[2] + pivot.x_axis[2],
-                        ],
-                        [
-                            pivot.origin[0] + pivot.y_axis[0],
-                            pivot.origin[1] + pivot.y_axis[1],
-                            pivot.origin[2] + pivot.y_axis[2],
-                        ],
-                    )
-                };
-                ConstructionPlaneAid::from_three_points(name, p1, p2, p3)?
-            }
-            GuiConstructionPlaneMode::Geom => {
-                let frame = self
-                    .construction_aids
-                    .active_plane()
-                    .map(|p| p.frame)
-                    .unwrap_or_else(oblikovati_model::sketch::SketchPlane::xy);
-                ConstructionPlaneAid::from_sketch_plane(name, frame, ConstructionPlaneMode::Geom)
-            }
-        };
-        let plane_name = plane.name.clone();
-        let idx = self.construction_aids.add_plane(plane.clone());
-        self.construction_aids.set_active_plane(Some(idx))?;
-        self.append_construction_plane_datum(&plane)?;
-        self.set_studio_status(format!(
-            "Created construction plane '{plane_name}' ({}).",
-            mode.label()
-        ));
-        Ok(true)
     }
 
     fn stage_surfacing_tool(&mut self, tool: GuiSurfacingToolKind) -> Result<bool, String> {

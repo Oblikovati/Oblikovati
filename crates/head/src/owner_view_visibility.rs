@@ -315,7 +315,7 @@ impl_desktop_owner! {
         })
     }
 
-    /// Take the current scene with extrusion preview and surfacing isoparm/CV/hull overlays.
+    /// Take the current scene with extrusion preview, surfacing overlays, and active diagnostic shading.
     pub(crate) fn take_scene_with_view_visibility(
         &mut self,
     ) -> Result<Option<crate::HeadSceneUpdate>, String> {
@@ -323,6 +323,14 @@ impl_desktop_owner! {
             return Ok(None);
         };
         self.append_surfacing_viewport_overlays(&mut update.scene);
+        if let Some(shader) = self.active_diagnostic_shader() {
+            let camera = oblikovati_viewport::ViewportCamera::default();
+            crate::owner::surfacing_viewport::diagnostics::apply_diagnostic_shading_to_scene(
+                &mut update.scene,
+                &shader,
+                camera,
+            );
+        }
         Ok(Some(update))
     }
 

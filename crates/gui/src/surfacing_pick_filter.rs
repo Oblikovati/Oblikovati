@@ -177,6 +177,8 @@ pub struct GuiAdvancedSurfacingState {
     pub show_cvs: bool,
     /// Whether NURBS control hulls are displayed (#4260).
     pub show_hulls: bool,
+    /// Whether live 3D curvature comb overlays are displayed on curves and surface boundaries (#4255).
+    pub show_curvature_comb: bool,
     /// Whether the dockable Surfacing Control Panel is open (#4255, #4260).
     pub control_panel_open: bool,
     /// Degree/span summary of the active surfacing feature for the Control Panel.
@@ -207,6 +209,8 @@ pub struct GuiAdvancedSurfacingState {
     pub active_tool_can_accept: bool,
     /// Available pick candidates `(id_key, display_label)` from existing sketches and surfaces.
     pub available_pick_candidates: Vec<(String, String)>,
+    /// Human-readable feedback for the most recent curve endpoint snap, if any (#4250, #4255).
+    pub last_snap_label: Option<String>,
 }
 
 impl Default for GuiAdvancedSurfacingState {
@@ -228,6 +232,7 @@ impl Default for GuiAdvancedSurfacingState {
             isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
             show_cvs: false,
             show_hulls: false,
+            show_curvature_comb: false,
             control_panel_open: false,
             active_surface_info: None,
             layer_count: 0,
@@ -243,6 +248,7 @@ impl Default for GuiAdvancedSurfacingState {
             active_tool_required_label: String::new(),
             active_tool_can_accept: true,
             available_pick_candidates: Vec::new(),
+            last_snap_label: None,
         }
     }
 }
@@ -300,6 +306,10 @@ pub enum GuiAdvancedSurfacingAction {
         v_index: usize,
         delta_uvn: [f64; 3],
     },
+    DragSelectedCv {
+        delta_world: [f64; 3],
+        axis_lock: Option<u8>,
+    },
     EditSurfacingFeature(oblikovati_model::feature::FeatureId),
     SetSurfacingToolParam { key: String, value: f64 },
     SetSurfacingParamExpression { key: String, expression: String },
@@ -332,6 +342,7 @@ pub enum GuiAdvancedSurfacingAction {
     SetSurfacingControlPanelOpen(bool),
     ToggleCvDisplay,
     ToggleHullDisplay,
+    ToggleCurvatureComb,
     SetDiagnosticShader(Option<GuiDiagnosticShaderMode>),
     SetDiagnosticShaderParams(DiagnosticShaderParams),
     ApplyDiagnosticShaderPreset(GuiDiagnosticShaderPreset),

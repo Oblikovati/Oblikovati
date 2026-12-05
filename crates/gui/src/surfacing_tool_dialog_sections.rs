@@ -315,6 +315,13 @@ pub(super) fn draw_diagnostics_section(
             GuiAdvancedSurfacingAction::ToggleHullDisplay,
         ));
     }
+    ui.same_line();
+    let mut show_comb = surf.show_curvature_comb;
+    if ui.checkbox("Comb##surfacing-prop-comb", &mut show_comb) {
+        actions.push(GuiShellAction::AdvancedSurfacing(
+            GuiAdvancedSurfacingAction::ToggleCurvatureComb,
+        ));
+    }
     if let Some(info) = surf.active_surface_info.as_ref() {
         ui.text_disabled(format!(
             "Deg {}x{} | Spans {}x{} | Patches {}",

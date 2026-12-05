@@ -129,7 +129,15 @@ fn sculpt_refine_panel() -> RibbonPanelInfo {
 }
 
 fn solidify_panel() -> RibbonPanelInfo {
-    panel("Solidify", vec![large("Part.Stitch", "Stitch", "stitch")])
+    panel(
+        "Solidify",
+        vec![
+            large("Part.Stitch", "Stitch", "stitch"),
+            compact("Part.ThickenOffset", "Thicken / Offset", "thicken-offset"),
+            compact("Part.Sculpt", "Sculpt", "sculpt"),
+            compact("Part.BoundaryPatch", "Boundary Patch", "boundary-patch"),
+        ],
+    )
 }
 
 fn work_symmetry_panel() -> RibbonPanelInfo {

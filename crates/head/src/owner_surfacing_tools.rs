@@ -49,6 +49,7 @@ pub(in crate::owner) struct DesktopSurfacingStudioState {
     pub diagnostic_shader_params: DiagnosticShaderParams,
     pub show_isoparms: bool,
     pub isoparm_display_spans: u8,
+    pub show_curvature_comb: bool,
     pub control_panel_open: bool,
     pub symmetry_options_open: bool,
     pub show_pivot_marker: bool,
@@ -70,6 +71,7 @@ impl Default for DesktopSurfacingStudioState {
             diagnostic_shader_params: DiagnosticShaderParams::default(),
             show_isoparms: true,
             isoparm_display_spans: DEFAULT_ISOPARM_DISPLAY_SPANS,
+            show_curvature_comb: false,
             control_panel_open: false,
             symmetry_options_open: false,
             show_pivot_marker: false,
@@ -91,6 +93,7 @@ pub struct SurfacingToolSession {
     pub editing_feature: Option<FeatureId>,
     pub picked_inputs: Vec<PickedSurfacingInput>,
     pub placed_points: Vec<[f64; 3]>,
+    pub last_snap_label: Option<String>,
     pub pick_mode: bool,
 }
 
@@ -116,6 +119,7 @@ impl SurfacingToolSession {
             editing_feature: None,
             picked_inputs: Vec::new(),
             placed_points: Vec::new(),
+            last_snap_label: None,
             pick_mode: tool_requires_picks(tool),
         }
     }
@@ -185,6 +189,7 @@ impl SurfacingToolSession {
                 self.tool
             ));
         }
+        self.last_snap_label = None;
         Ok(self.placed_points.pop().is_some())
     }
 

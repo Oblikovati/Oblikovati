@@ -135,7 +135,7 @@ fn points_diagonal(pts: &[[f64; 3]]) -> f64 {
 }
 
 /// Intersect a viewport ray `[origin, dir]` (matching `Viewport::view_line`) with `(plane_origin, plane_normal)`.
-pub(super) fn intersect_ray_with_plane(
+pub(in crate::owner) fn intersect_ray_with_plane(
     [origin, dir]: [[f64; 3]; 2],
     plane_origin: [f64; 3],
     plane_normal: [f64; 3],
@@ -200,9 +200,40 @@ impl_desktop_owner! {
             .active_plane()
             .map(|plane| (plane.frame.recipe().origin, plane.frame.normal()))
             .unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 1.0]));
-        let point = intersect_ray_with_plane(ray, plane_origin, plane_normal);
+        let raw_point = intersect_ray_with_plane(ray, plane_origin, plane_normal);
+        let active_tool = self
+            .surfacing_studio
+            .active_session
+            .as_ref()
+            .map(|s| s.tool);
+        let snapped = if matches!(
+            active_tool,
+            Some(
+                oblikovati_gui::GuiSurfacingToolKind::CvCurve
+                    | oblikovati_gui::GuiSurfacingToolKind::EditPointCurve
+            )
+        ) {
+            self.files
+                .workspace()
+                .session(document)
+                .ok()
+                .and_then(|s| {
+                    crate::owner::surfacing_studio::cv_triad::snap_point_to_existing_endpoint(
+                        s.snapshot(),
+                        raw_point,
+                        crate::owner::surfacing_studio::cv_triad::CURVE_ENDPOINT_SNAP_TOL_CM,
+                    )
+                })
+        } else {
+            None
+        };
+        let (point, snap_label) = match snapped {
+            Some((pt, label)) => (pt, Some(label)),
+            None => (raw_point, None),
+        };
         if let Some(session) = self.surfacing_studio.active_session.as_mut() {
             session.add_placed_point(point);
+            session.last_snap_label = snap_label;
         }
         self.part_scenes.invalidate_presentation();
         Ok(Some(true))

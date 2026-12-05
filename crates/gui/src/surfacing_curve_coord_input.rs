@@ -90,4 +90,8 @@ pub(super) fn draw_curve_coordinate_entry(
         ));
     }
     drop(_undo_disabled);
+
+    if let Some(snap_label) = state.advanced_surfacing.last_snap_label.as_deref() {
+        ui.text_colored([0.24, 0.92, 0.56, 1.0], format!("Snap: {snap_label}"));
+    }
 }

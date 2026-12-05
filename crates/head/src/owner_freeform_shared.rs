@@ -353,4 +353,98 @@ impl_desktop_owner! {
         }
         Ok(all_faces)
     }
+
+    /// Convert the active (or latest) Freeform/SubD body into a real conformal NURBS
+    /// `NonParametricBase` surface body using `freeform_to_subd_cage` + `subd_to_nurbs_patches`.
+    pub(super) fn convert_active_freeform_to_nurbs(&mut self) -> Result<bool, String> {
+        use oblikovati_model::{
+            feature::{
+                non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
+                surfacing_feature::freeform_to_subd_cage,
+            },
+            surfacing::subd::subd_to_nurbs_patches,
+        };
+        let document = self.active_document_id()?;
+        let active_id = self.active_freeform_for(document);
+        let (source_name, nurbs_name, base_def) = {
+            let session = self.workspace_session(document)?;
+            let snapshot = session.snapshot();
+            let target = active_id
+                .and_then(|id| snapshot.work_geometry.get(id).ok())
+                .or_else(|| {
+                    snapshot
+                        .work_geometry
+                        .features()
+                        .iter()
+                        .rev()
+                        .find(|f| {
+                            !f.suppressed()
+                                && matches!(f.definition(), PartFeatureDefinition::Freeform(_))
+                        })
+                })
+                .ok_or_else(|| {
+                    "convert freeform to NURBS: no active or existing Freeform body".to_string()
+                })?;
+            let PartFeatureDefinition::Freeform(def) = target.definition() else {
+                return Err(format!(
+                    "convert freeform to NURBS: feature '{}' is not a Freeform body",
+                    target.name()
+                ));
+            };
+            let cage = freeform_to_subd_cage(snapshot, def)?;
+            let conv = subd_to_nurbs_patches(&cage, 1).map_err(|e| e.to_string())?;
+            let mut body = conv.brep_body;
+            body.solid = false;
+            let base_def =
+                NonParametricBaseDefinition::new(body, NonParametricBaseOutputType::Surface)?;
+            let src = target.name().to_string();
+            let name = next_freeform_nurbs_name(snapshot, &src);
+            (src, name, base_def)
+        };
+
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Convert Freeform to NURBS", |snapshot, ids| {
+                snapshot
+                    .create_non_parametric_base(&nurbs_name, base_def.clone(), ids)
+                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+            })
+            .map_err(|cause| cause.to_string())?;
+
+        if active_id.is_some() {
+            self.create_features.freeform.active_form = None;
+            self.create_features.freeform.faceted_display = false;
+            self.create_features.freeform.translucent = false;
+            self.create_features.freeform.select_through.0 = true;
+            self.create_features.freeform.clear_all_drafts();
+            self.clear_extrusion_preview();
+        }
+        self.part_scenes.invalidate_presentation();
+        self.set_studio_status(format!(
+            "Converted '{source_name}' to conformal NURBS surface '{nurbs_name}'."
+        ));
+        Ok(true)
+    }
+}
+
+fn next_freeform_nurbs_name(snapshot: &DocumentSnapshot, source_name: &str) -> String {
+    let base = format!("{source_name} NURBS");
+    let exists = |candidate: &str| {
+        snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .any(|f| f.name() == candidate)
+    };
+    if !exists(&base) {
+        return base;
+    }
+    for i in 2usize.. {
+        let candidate = format!("{source_name} NURBS{i}");
+        if !exists(&candidate) {
+            return candidate;
+        }
+    }
+    "FreeformNurbs1".to_string()
 }

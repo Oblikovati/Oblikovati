@@ -6,6 +6,7 @@
 use super::curve_cv_edit::{
     build_edited_curve_definition, find_curve3d_edit_target, resolve_picked_curve3d_target,
 };
+use super::cv_triad::{CURVE_ENDPOINT_SNAP_TOL_CM, snap_point_to_existing_endpoint};
 use super::tools::{SurfacingToolSession, next_surfacing_feature_name};
 use oblikovati_model::feature::FeatureId;
 use oblikovati_model::feature::part::PartFeatureDefinition;
@@ -100,7 +101,8 @@ impl_desktop_owner! {
         Ok(true)
     }
 
-    /// Append a typed `X, Y, Z` (`ABS`/`REL`) point to an active curve tool and refresh live preview.
+    /// Append a typed `X, Y, Z` (`ABS`/`REL`) point to an active curve tool, snapping to nearby
+    /// existing curve/sketch endpoints for `CvCurve`/`EditPointCurve`, and refresh live preview.
     pub(super) fn add_curve_point_coordinate(
         &mut self,
         x: f64,
@@ -108,6 +110,47 @@ impl_desktop_owner! {
         z: f64,
         relative: bool,
     ) -> Result<bool, String> {
+        let (tool, base_pt) = {
+            let session = self
+                .surfacing_studio
+                .active_session
+                .as_ref()
+                .ok_or_else(|| {
+                    "add curve point coordinate: no active surfacing tool session".to_string()
+                })?;
+            (
+                session.tool,
+                session.placed_points.last().copied().unwrap_or([0.0; 3]),
+            )
+        };
+        let candidate = if relative {
+            [base_pt[0] + x, base_pt[1] + y, base_pt[2] + z]
+        } else {
+            [x, y, z]
+        };
+        let snapped = if matches!(
+            tool,
+            oblikovati_gui::GuiSurfacingToolKind::CvCurve
+                | oblikovati_gui::GuiSurfacingToolKind::EditPointCurve
+        ) {
+            self.files
+                .workspace()
+                .active_document()
+                .and_then(|doc| self.files.workspace().session(doc).ok())
+                .and_then(|s| {
+                    snap_point_to_existing_endpoint(
+                        s.snapshot(),
+                        candidate,
+                        CURVE_ENDPOINT_SNAP_TOL_CM,
+                    )
+                })
+        } else {
+            None
+        };
+        let (final_pt, snap_label) = match snapped {
+            Some((pt, label)) => (pt, Some(label)),
+            None => (candidate, None),
+        };
         let session = self
             .surfacing_studio
             .active_session
@@ -115,7 +158,8 @@ impl_desktop_owner! {
             .ok_or_else(|| {
                 "add curve point coordinate: no active surfacing tool session".to_string()
             })?;
-        session.add_curve_point_coordinate(x, y, z, relative)?;
+        session.add_curve_point_coordinate(final_pt[0], final_pt[1], final_pt[2], false)?;
+        session.last_snap_label = snap_label;
         self.part_scenes.invalidate_presentation();
         Ok(true)
     }
@@ -395,7 +439,7 @@ impl_desktop_owner! {
     }
 }
 
-fn find_cv_sculpt_target_ref(
+pub(super) fn find_cv_sculpt_target_ref(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
     selected: Option<FeatureId>,
 ) -> Option<SurfacingGeometryRef> {

@@ -4,7 +4,7 @@
 
 use super::tools::next_surfacing_feature_name;
 use crate::DesktopCommandNotice;
-use oblikovati_gui::GuiSymmetryPlanePreset;
+use oblikovati_gui::{GuiConstructionPlaneMode, GuiSymmetryPlanePreset};
 use oblikovati_model::feature::mirror::{MirrorDefinition, MirrorRecipe};
 use oblikovati_model::feature::part::PartFeatureDefinition;
 use oblikovati_model::feature::surfacing_feature::{
@@ -14,7 +14,8 @@ use oblikovati_model::feature::work_axis::WorkAxisLine;
 use oblikovati_model::feature::work_geometry::DatumLength;
 use oblikovati_model::feature::{AuthoredFeature, FeatureId};
 use oblikovati_model::surfacing::{
-    ConstructionPlaneAid, ConstructionPointAid, ConstructionVectorAid, ObjectPivot, SymmetryPlane,
+    ConstructionPlaneAid, ConstructionPlaneMode, ConstructionPointAid, ConstructionVectorAid,
+    ObjectPivot, SymmetryPlane,
 };
 
 impl_desktop_owner! {
@@ -58,6 +59,73 @@ impl_desktop_owner! {
         self.surfacing_studio.active_cplane_feature_id = Some(id);
         self.part_scenes.invalidate_presentation();
         Ok(id)
+    }
+
+    pub(super) fn create_construction_plane(
+        &mut self,
+        mode: GuiConstructionPlaneMode,
+    ) -> Result<bool, String> {
+        let name = self.construction_aids.next_plane_name();
+        let pivot = self.surfacing_studio.pivot;
+        let plane = match mode {
+            GuiConstructionPlaneMode::World => ConstructionPlaneAid::world(name),
+            GuiConstructionPlaneMode::View => {
+                ConstructionPlaneAid::from_view(name, pivot.origin, pivot.x_axis, pivot.y_axis)?
+            }
+            GuiConstructionPlaneMode::Slice => {
+                let end = [
+                    pivot.origin[0] + pivot.x_axis[0],
+                    pivot.origin[1] + pivot.x_axis[1],
+                    pivot.origin[2] + pivot.x_axis[2],
+                ];
+                ConstructionPlaneAid::from_slice(
+                    name,
+                    pivot.origin,
+                    end,
+                    pivot.z_axis,
+                    pivot.x_axis,
+                )?
+            }
+            GuiConstructionPlaneMode::ThreePoint => {
+                let pts = self.construction_aids.points();
+                let (p1, p2, p3) = if pts.len() >= 3 {
+                    let n = pts.len();
+                    (pts[n - 3].position, pts[n - 2].position, pts[n - 1].position)
+                } else {
+                    (
+                        pivot.origin,
+                        [
+                            pivot.origin[0] + pivot.x_axis[0],
+                            pivot.origin[1] + pivot.x_axis[1],
+                            pivot.origin[2] + pivot.x_axis[2],
+                        ],
+                        [
+                            pivot.origin[0] + pivot.y_axis[0],
+                            pivot.origin[1] + pivot.y_axis[1],
+                            pivot.origin[2] + pivot.y_axis[2],
+                        ],
+                    )
+                };
+                ConstructionPlaneAid::from_three_points(name, p1, p2, p3)?
+            }
+            GuiConstructionPlaneMode::Geom => {
+                let frame = self
+                    .construction_aids
+                    .active_plane()
+                    .map(|p| p.frame)
+                    .unwrap_or_else(oblikovati_model::sketch::SketchPlane::xy);
+                ConstructionPlaneAid::from_sketch_plane(name, frame, ConstructionPlaneMode::Geom)
+            }
+        };
+        let plane_name = plane.name.clone();
+        let idx = self.construction_aids.add_plane(plane.clone());
+        self.construction_aids.set_active_plane(Some(idx))?;
+        self.append_construction_plane_datum(&plane)?;
+        self.set_studio_status(format!(
+            "Created construction plane '{plane_name}' ({}).",
+            mode.label()
+        ));
+        Ok(true)
     }
 
     pub(super) fn promote_active_construction_plane(&mut self) -> Result<bool, String> {

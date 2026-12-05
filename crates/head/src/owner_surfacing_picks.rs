@@ -237,6 +237,7 @@ impl SurfacingToolSession {
     pub fn clear_picks(&mut self) {
         self.picked_inputs.clear();
         self.placed_points.clear();
+        self.last_snap_label = None;
     }
 
     /// Build a `SurfacingFeatureDefinition` using picked document geometry from `snapshot` when

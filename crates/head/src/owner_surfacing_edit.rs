@@ -75,6 +75,7 @@ impl SurfacingToolSession {
         self.editing_feature = None;
         self.picked_inputs.clear();
         self.placed_points.clear();
+        self.last_snap_label = None;
         self.pick_mode = tool_requires_picks(self.tool);
     }
 }
