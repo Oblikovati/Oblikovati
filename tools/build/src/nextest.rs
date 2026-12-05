@@ -62,18 +62,34 @@ pub(crate) fn run_gate_coverage(
     runner: &dyn Runner,
     workspace: &Path,
     report: &Path,
+    exclude_bdd: bool,
 ) -> BuildResult<()> {
     let partition = configured_partition();
-    run_gate_coverage_with_options(runner, workspace, report, partition.as_deref(), false)
+    run_gate_coverage_with_options(
+        runner,
+        workspace,
+        report,
+        partition.as_deref(),
+        false,
+        exclude_bdd,
+    )
 }
 
 pub(crate) fn run_gate_coverage_lcov(
     runner: &dyn Runner,
     workspace: &Path,
     report: &Path,
+    exclude_bdd: bool,
 ) -> BuildResult<()> {
     let partition = configured_partition();
-    run_gate_coverage_with_options(runner, workspace, report, partition.as_deref(), true)
+    run_gate_coverage_with_options(
+        runner,
+        workspace,
+        report,
+        partition.as_deref(),
+        true,
+        exclude_bdd,
+    )
 }
 
 fn run_gate_coverage_with_options(
@@ -82,6 +98,7 @@ fn run_gate_coverage_with_options(
     report: &Path,
     partition: Option<&str>,
     lcov: bool,
+    exclude_bdd: bool,
 ) -> BuildResult<()> {
     let output = report.to_string_lossy().into_owned();
     let format_flag = if lcov { "--lcov" } else { "--json" };
@@ -91,22 +108,32 @@ fn run_gate_coverage_with_options(
             "nextest".to_owned(),
             "--locked".to_owned(),
             "--workspace".to_owned(),
+        ];
+        if exclude_bdd {
+            args.extend(["--exclude".to_owned(), "oblikovati-bdd".to_owned()]);
+        }
+        args.extend([
             "--all-targets".to_owned(),
             "--all-features".to_owned(),
             "--no-fail-fast".to_owned(),
             format_flag.to_owned(),
             "--output-path".to_owned(),
             output,
-        ];
+        ]);
         if let Some(spec) = partition {
             args.push(format!("--partition={spec}"));
         }
         args
     } else {
-        vec![
+        let mut args = vec![
             "llvm-cov".to_owned(),
             "--locked".to_owned(),
             "--workspace".to_owned(),
+        ];
+        if exclude_bdd {
+            args.extend(["--exclude".to_owned(), "oblikovati-bdd".to_owned()]);
+        }
+        args.extend([
             "--all-targets".to_owned(),
             "--all-features".to_owned(),
             "--no-fail-fast".to_owned(),
@@ -115,7 +142,8 @@ fn run_gate_coverage_with_options(
             output,
             "--".to_owned(),
             "--test-threads=1".to_owned(),
-        ]
+        ]);
+        args
     };
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     println!("+ cargo {}", args.join(" "));
@@ -182,6 +210,7 @@ mod tests {
             Path::new("cov.json"),
             None,
             false,
+            false,
         )
         .unwrap();
         let calls = with_nextest.calls.borrow();
@@ -199,10 +228,16 @@ mod tests {
             Path::new("cov.json"),
             None,
             false,
+            true,
         )
         .unwrap();
         let fallback = without_nextest.calls.borrow();
         assert!(fallback[0].ends_with(&["--".into(), "--test-threads=1".into()]));
+        assert!(
+            fallback[0]
+                .windows(2)
+                .any(|w| w == ["--exclude", "oblikovati-bdd"])
+        );
     }
 
     #[test]
@@ -218,12 +253,18 @@ mod tests {
             Path::new("shard-2.lcov"),
             Some("hash:2/4"),
             true,
+            true,
         )
         .unwrap();
         let calls = with_nextest.calls.borrow();
         assert!(calls[0].contains(&"--partition=hash:2/4".to_owned()));
         assert!(calls[1].contains(&"--lcov".to_owned()));
         assert!(calls[1].contains(&"--partition=hash:2/4".to_owned()));
+        assert!(
+            calls[1]
+                .windows(2)
+                .any(|w| w == ["--exclude", "oblikovati-bdd"])
+        );
         assert!(!is_secondary_partition(None));
         assert!(!is_secondary_partition(Some("hash:1/4")));
         assert!(is_secondary_partition(Some("hash:2/4")));

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Repository-owned commands for building, testing, and distributing Oblikovati.
 
+mod archguard;
 mod archive;
 mod bootstrap;
 mod cargo_tree;
+mod coverage;
 mod dependencies;
 mod distribution;
 mod docs;
@@ -69,8 +71,8 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["version", channel] => print_version(root, runner, channel),
         ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
         [
-            task @ ("native" | "gate" | "docs" | "tools" | "cache-tools" | "script-docs"
-            | "script-docs-check" | "wasm-check" | "wasm-build"),
+            task @ ("archguard" | "native" | "gate" | "docs" | "tools" | "cache-tools"
+            | "script-docs" | "script-docs-check" | "wasm-check" | "wasm-build"),
         ] => local_task(task, root, runner),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => release_task(arguments, root, runner),
@@ -86,6 +88,7 @@ fn print_ci_matrix() -> BuildResult<()> {
 }
 fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     match task {
+        "archguard" => archguard::check(root, runner),
         "native" => native(root, runner),
         "gate" => quality::gate(root, runner),
         "docs" => docs::check(root),
@@ -127,7 +130,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected build|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected archguard|build|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }

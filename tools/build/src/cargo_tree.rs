@@ -38,6 +38,8 @@ pub(crate) struct Dependency {
     pub(crate) name: String,
     pub(crate) source: Option<String>,
     pub(crate) path: Option<PathBuf>,
+    #[serde(default)]
+    pub(crate) kind: Option<String>,
 }
 
 pub(crate) fn inventory(root: &Path, runner: &dyn Runner) -> BuildResult<Vec<Metadata>> {
@@ -132,10 +134,20 @@ fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResul
         ));
     }
     let kernel = dependency.name.starts_with("martensite-");
-    if kernel && !["oblikovati-martensite", "oblikovati-viewport"].contains(&package.name.as_str())
+    if kernel
+        && ![
+            "oblikovati-martensite",
+            "oblikovati-viewport",
+            "oblikovati-sketch",
+            "oblikovati-part",
+            "oblikovati-assembly",
+            "oblikovati-drawing",
+            "oblikovati-exchange",
+        ]
+        .contains(&package.name.as_str())
     {
         return Err(format!(
-            "{} imports {}: expected a Martensite adapter or viewport boundary",
+            "{} imports {}: expected a Martensite Shared Kernel consumer or viewport boundary",
             package.name, dependency.name
         ));
     }
