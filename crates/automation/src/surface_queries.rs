@@ -19,14 +19,21 @@ use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use serde::{Deserialize, Serialize};
 
+mod continuity;
+mod continuity_eval;
+pub use continuity::METHOD_ANALYSIS_CONTINUITY;
+
 /// Automation method name for surface-to-surface edge continuity measurement.
 pub const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
 /// Automation method name for world-space 3D point to parametric `(u, v)` projection.
 pub const METHOD_SURFACE_WORLD_TO_UV: &str = "surface.worldToUv";
 
 /// Surface query routes owned by `FileHost`.
-pub const SURFACE_QUERY_METHODS: [&str; 2] =
-    [METHOD_SURFACE_CONTINUITY, METHOD_SURFACE_WORLD_TO_UV];
+pub const SURFACE_QUERY_METHODS: [&str; 3] = [
+    METHOD_ANALYSIS_CONTINUITY,
+    METHOD_SURFACE_CONTINUITY,
+    METHOD_SURFACE_WORLD_TO_UV,
+];
 
 const DEFAULT_CONTINUITY_SAMPLES: usize = 17;
 
@@ -100,7 +107,21 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
+        METHOD_ANALYSIS_CONTINUITY => {
+            continuity::handle_analysis_continuity(files, part_update, part_topology, encoded)
+        }
         METHOD_SURFACE_CONTINUITY => {
+            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(encoded)
+                && val.get("a").is_some()
+                && val.get("b").is_some()
+            {
+                return continuity::handle_analysis_continuity(
+                    files,
+                    part_update,
+                    part_topology,
+                    encoded,
+                );
+            }
             let args: SurfaceContinuityArgs = serde_json::from_slice(encoded)
                 .map_err(|cause| Error(format!("{method}: {cause}")))?;
             let document = resolve_document(files, args.document)?;

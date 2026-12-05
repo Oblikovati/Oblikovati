@@ -41,12 +41,20 @@ impl DesktopPartScenes {
         document: u64,
     ) -> Result<Vec<BodyInfo>, String> {
         let (session, guid, evaluated) = self.evaluated_document(files, document)?;
+        let mut solid_idx = 0usize;
+        let mut surface_idx = 0usize;
         evaluated
             .ordered_bodies()
-            .filter(|body| !body.is_surface())
             .enumerate()
             .map(|(index, body)| {
-                let info = native_body_info(session, guid, index, body)?;
+                let default_name = if body.is_surface() {
+                    surface_idx += 1;
+                    format!("Srf{surface_idx}")
+                } else {
+                    solid_idx += 1;
+                    format!("Solid{solid_idx}")
+                };
+                let info = native_body_info(session, guid, index, default_name, body)?;
                 with_display_metadata(files, document, info)
             })
             .collect()
@@ -194,6 +202,7 @@ fn native_body_info<O: TransactionObserver>(
     session: &DocumentSession<O>,
     guid: DocumentGuid,
     index: usize,
+    default_name: String,
     body: &NamedSolid,
 ) -> Result<BodyInfo, String> {
     let encoded = body.body_reference_key(session.history(), guid)?;
@@ -208,8 +217,9 @@ fn native_body_info<O: TransactionObserver>(
         .unwrap_or_default()
         .into();
     let mut info = topology_info(&topology)?;
+    info.solid = !body.is_surface() && topology.solid;
     info.index = api_count("body index", index)?;
-    info.name = format!("Solid{}", index + 1);
+    info.name = default_name;
     info.visible = session.body_visible(&key);
     info.key = key;
     info.material_id = material_id;
@@ -252,4 +262,106 @@ fn with_display_metadata<O: TransactionObserver, W: WorkspaceObserver, F: Docume
 
 pub(super) fn body_reference_text(encoded: &[u8]) -> String {
     encoded.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_api::types::DOCUMENT_PART;
+    use oblikovati_model::{
+        feature::surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
+        history::DocumentSnapshot,
+        identity::{GuidSource, IdentityRegistration, IdentityTransitionError},
+        surfacing::NurbsCurve3D,
+    };
+    use oblikovati_persistence::{file_access::MemoryDocumentFiles, package::DocumentPackage};
+    use oblikovati_session::files::FileWorkspace;
+    use std::path::Path;
+
+    struct SilentObserver;
+    impl TransactionObserver for SilentObserver {
+        fn before(
+            &mut self,
+            _: &oblikovati_api::wire::TransactionEventPayload,
+            _: &DocumentSnapshot,
+        ) -> Result<(), String> {
+            Ok(())
+        }
+        fn after(&mut self, _: &oblikovati_api::wire::TransactionEventPayload, _: &DocumentSnapshot) {}
+        fn changed(&mut self, _: u64, _: u64) {}
+    }
+    impl WorkspaceObserver for SilentObserver {
+        fn interest_client_present(&self, _: &str) -> bool {
+            false
+        }
+        fn unavailable_interest_clients(&mut self, _: u64, _: &str, _: &[String]) {}
+        fn created(&mut self, _: u64, _: IdentityRegistration) {}
+        fn opened(&mut self, _: u64, _: IdentityRegistration) {}
+        fn activated(&mut self, _: u64) {}
+        fn closed(&mut self, _: u64, _: Option<u64>) {}
+        fn saved(&mut self, _: u64) {}
+        fn path_changed(&mut self, _: u64, _: &Path, _: &Path) {}
+        fn before_open(&mut self, _: &Path) -> Result<(), String> {
+            Ok(())
+        }
+        fn before_save(&mut self, _: u64, _: &DocumentSnapshot) -> Result<(), String> {
+            Ok(())
+        }
+        fn before_close(&mut self, _: u64, _: &DocumentSnapshot) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    struct SeqGuids(u64);
+    impl GuidSource for SeqGuids {
+        fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
+            self.0 += 1;
+            Ok(format!("00000000-0000-4000-8000-{:012x}", self.0)
+                .parse()
+                .expect("guid"))
+        }
+    }
+
+    #[test]
+    fn g7_body_infos_includes_surface_bodies_in_unified_index_space() {
+        let mut files = FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
+        let mut guids = SeqGuids(0);
+        let raw = format!("schemaVersion: 2\ndocumentType: {}\n", DOCUMENT_PART.0);
+        let pkg = DocumentPackage::decode(raw.as_bytes()).expect("package");
+        let doc = files
+            .create(
+                Path::new("/fixtures/g7_surface.opd"),
+                pkg,
+                SilentObserver,
+                "test",
+                &mut guids,
+            )
+            .expect("create")
+            .session_id;
+        let c0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [4.0, 0.0, 0.0]);
+        let c1 = NurbsCurve3D::line([0.0, 4.0, 0.0], [4.0, 4.0, 0.0]);
+        let def = SurfacingFeatureDefinition::new(SurfacingOperation::Skin {
+            sections: vec![c0, c1],
+            options: None,
+        })
+        .expect("skin def");
+        files
+            .commands(doc)
+            .expect("commands")
+            .run("Add Skin Surface", |snapshot, ids| -> Result<(), String> {
+                snapshot
+                    .create_surfacing_feature("Skin1", def, ids)
+                    .map_err(|e| e.to_string())?;
+                Ok(())
+            })
+            .expect("add skin");
+        let mut scenes = DesktopPartScenes::default();
+        let _ = scenes.ensure_current(&mut files, doc).expect("evaluate");
+        let infos = scenes.body_infos(&files, doc).expect("body_infos");
+        assert_eq!(infos.len(), 1, "surface body must not be filtered out");
+        assert_eq!(infos[0].index, 0);
+        assert_eq!(infos[0].name, "Srf1");
+        assert!(!infos[0].solid);
+        assert!(infos[0].faces >= 1);
+    }
 }

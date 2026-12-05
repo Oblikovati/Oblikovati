@@ -29,10 +29,24 @@ use oblikovati_api::wire::{
 };
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 
+mod differential;
 mod evaluate;
+mod geometry_readback;
+mod nurbs_extract;
 mod range_box;
 mod spatial;
 mod strokes;
+#[cfg(test)]
+mod w2a_tests;
+pub use differential::{
+    BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
+    EDGE_EVAL_SECOND_DERIVATIVE, EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE,
+    FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample, FaceDifferentialOutput,
+    FaceSecondDerivativeSample, compute_surface_curvature, curve_curvature_and_normal,
+};
+pub use geometry_readback::{
+    BodyEdgeGeometryOutput, BodyFaceGeometryOutput, shape_to_brep_model,
+};
 pub(crate) use strokes::sample_edge_polyline;
 
 impl NamedSolid {
@@ -52,9 +66,10 @@ impl NamedSolid {
                 oriented_range_box(shape)
             };
         }
-        if self.is_surface() {
+        let has_faces = count_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)? > 0;
+        if self.is_surface() || (precise && !has_faces) {
             let [x_min, y_min, z_min, x_max, y_max, z_max] =
-                range_box::surface_trimmed_aabb(shape)?;
+                range_box::surface_trimmed_aabb(shape, precise)?;
             return Ok(BodyRangeBoxResult {
                 min: Some(vec![x_min, y_min, z_min]),
                 max: Some(vec![x_max, y_max, z_max]),
@@ -231,7 +246,7 @@ impl NamedSolid {
                 0.0
             };
             let range_box = if self.is_surface() {
-                range_box::surface_trimmed_aabb(shell_shape)
+                range_box::surface_trimmed_aabb(shell_shape, false)
                     .ok()
                     .map(|b| b.to_vec())
             } else {
