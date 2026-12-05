@@ -132,10 +132,9 @@ fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResul
         ));
     }
     let kernel = dependency.name.starts_with("martensite-");
-    if kernel && !["oblikovati-martensite", "oblikovati-viewport"].contains(&package.name.as_str())
-    {
+    if kernel && !crate::archguard_rules::MARTENSITE_IMPORTERS.contains(&package.name.as_str()) {
         return Err(format!(
-            "{} imports {}: expected a Martensite adapter or viewport boundary",
+            "{} imports {}: expected a Martensite Shared Kernel context or viewport boundary",
             package.name, dependency.name
         ));
     }

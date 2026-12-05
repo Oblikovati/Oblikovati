@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Allowlist for intentional `Surface::NotApplicable("<reason>")` declarations
+# across FeatureSlice and CommandSlice implementations (ADR-0048, M50 #4264).
+#
+# Every `Surface::NotApplicable("...")` literal in `crates/*/src/` MUST match an
+# entry below with a non-empty domain rationale (placeholder reasons such as
+# "todo", "tbd", "wip", or "not implemented" are rejected by `xtask archguard`).
+#
+# Entry schema:
+# [[allow]]
+# slice = "Part.DeleteBody"
+# surface = "property_panel"
+# reason = "browser-context action executes immediately without a property panel"
+
+allow = []

@@ -35,3 +35,7 @@ workspace = true
 [[test]]
 name = "cli_contract"
 path = "tests/cli_contract.rs"
+
+[[test]]
+name = "archguard"
+path = "tests/archguard.rs"

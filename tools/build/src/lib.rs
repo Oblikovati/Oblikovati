@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Repository-owned commands for building, testing, and distributing Oblikovati.
 
+mod archguard;
+mod archguard_rules;
 mod archive;
 mod bootstrap;
 mod cargo_tree;
+mod coverage;
 mod dependencies;
 mod distribution;
 mod docs;
@@ -69,8 +72,8 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["version", channel] => print_version(root, runner, channel),
         ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
         [
-            task @ ("native" | "gate" | "docs" | "tools" | "cache-tools" | "script-docs"
-            | "script-docs-check" | "wasm-check" | "wasm-build"),
+            task @ ("native" | "gate" | "docs" | "archguard" | "tools" | "cache-tools"
+            | "script-docs" | "script-docs-check" | "wasm-check" | "wasm-build"),
         ] => local_task(task, root, runner),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => release_task(arguments, root, runner),
@@ -89,6 +92,7 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
         "native" => native(root, runner),
         "gate" => quality::gate(root, runner),
         "docs" => docs::check(root),
+        "archguard" => archguard::check(root, runner),
         "tools" => {
             bootstrap::install(root, runner)?;
             kache::install(root, runner)

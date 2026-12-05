@@ -278,6 +278,9 @@ fn gate_fixture() -> GateRunner {
     for name in ["Cargo.toml", "LICENSE"] {
         runner.tree.put(name, "fixture");
     }
+    runner
+        .tree
+        .put("architecture/allowed-not-applicable.toml", "allow = []\n");
     runner.tree.put("Cargo.toml", "[package]\nname = 'fixture'");
     runner
         .tree
