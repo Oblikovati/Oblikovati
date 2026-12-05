@@ -2,6 +2,7 @@
 //! Unified Surfacing (`Surface` tab) command vocabulary entries (#4248-#4261).
 use super::{CommandCategory, CommandContext, CommandSpec};
 
+#[rustfmt::skip]
 pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     // Surface — Create
     CommandSpec::new("Surface.Skin", "SURFSKIN", &["SKIN"], CommandCategory::Surface, CommandContext::Part, "Loft a Class-A skin surface across section curves.", "SURFSKIN (curves)"),

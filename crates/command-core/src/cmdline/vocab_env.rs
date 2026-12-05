@@ -2,6 +2,7 @@
 //! Assembly, Sheet Metal, Drawing, Manage, View, and Application command vocabulary entries.
 use super::{CommandCategory, CommandContext, CommandSpec};
 
+#[rustfmt::skip]
 pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     // Assembly — constraints
     CommandSpec::new("Assembly.Mate", "MATE", &[], CommandCategory::Assembly, CommandContext::Assembly, "Apply a mate constraint between two components.", "MATE (face1) (face2)"),

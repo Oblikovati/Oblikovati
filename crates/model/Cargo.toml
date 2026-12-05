@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 maryada = "=0.2.0"
+oblikovati-command-core = { path = "../command-core" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-solve = { path = "../solve" }
 getrandom = "=0.4.3"

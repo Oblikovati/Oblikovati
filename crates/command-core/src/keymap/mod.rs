@@ -6,12 +6,10 @@ mod default_aliases;
 mod defaults;
 mod keyboard;
 mod overlay;
-pub use chord::{format_chord, parse_chord};
-pub use context::{
-    ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, KeymapContext,
-};
-pub use keyboard::PhysicalKey;
 use crate::cmdline::CommandVocabulary;
+pub use chord::{format_chord, parse_chord};
+pub use context::{ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, KeymapContext};
+pub use keyboard::PhysicalKey;
 use oblikovati_api::{
     types::KeyChord,
     wire::{BindingInfo, KeymapExport},
@@ -285,13 +283,15 @@ impl Keymap {
     }
     /// Check whether an alias can run at sketch Ready; example: `keymap.supports_sketch_alias("edit.undo")`.
     pub fn supports_sketch_alias(&self, id: &str) -> bool {
+        const SKETCH_BUILTINS: &[&str] = &[
+            "edit.undo",
+            "edit.redo",
+            "file.save",
+            "view.home",
+            "view.previous",
+        ];
         self.actions.iter().any(|action| {
-            action.id == id
-                && (action.kind == "command"
-                    || matches!(
-                        id,
-                        "edit.undo" | "edit.redo" | "file.save" | "view.home" | "view.previous"
-                    ))
+            action.id == id && (action.kind == "command" || SKETCH_BUILTINS.contains(&id))
         })
     }
     /// Replace one shortcut if it is valid and unoccupied; example: `keymap.set_chord("edit.undo", "Ctrl+U")?`.

@@ -320,7 +320,11 @@ fn chord_sequence_matcher_buffers_prefixes_matches_and_expires() {
     );
     assert_eq!(matcher.prefix(), "C");
     assert_eq!(
-        matcher.push_key('o', KeymapContext::Sketch2D, t0 + Duration::from_millis(100)),
+        matcher.push_key(
+            'o',
+            KeymapContext::Sketch2D,
+            t0 + Duration::from_millis(100)
+        ),
         ChordMatchOutcome::Matched {
             sequence: "CO".into(),
             action_id: "Sketch.Copy".into(),

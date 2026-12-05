@@ -2,6 +2,7 @@
 //! Part, classic Surface, Work Plane, and Mold/Freeform/Mesh command vocabulary entries.
 use super::{CommandCategory, CommandContext, CommandSpec};
 
+#[rustfmt::skip]
 pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     // Part — create
     CommandSpec::new("Create.Extrude", "EXTRUDE", &["EXT"], CommandCategory::PartCreate, CommandContext::Part, "Extrude a profile into a solid.", "EXTRUDE (profile) 10"),

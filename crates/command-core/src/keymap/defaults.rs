@@ -32,10 +32,28 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
         ("dimension", "Dimension", "Shift+D"),
     ];
     let builtins: &[(&str, &str, &str, &[&str], KeymapContext)] = &[
-        ("Create.Extrude", "Extrude", "E", &["Shift+E"], KeymapContext::Part),
-        ("Create.Revolve", "Revolve", "R", &["Shift+R"], KeymapContext::Part),
+        (
+            "Create.Extrude",
+            "Extrude",
+            "E",
+            &["Shift+E"],
+            KeymapContext::Part,
+        ),
+        (
+            "Create.Revolve",
+            "Revolve",
+            "R",
+            &["Shift+R"],
+            KeymapContext::Part,
+        ),
         ("Modify.Hole", "Hole", "Shift+H", &[], KeymapContext::Part),
-        ("Modify.Fillet", "Fillet", "Shift+F", &[], KeymapContext::Part),
+        (
+            "Modify.Fillet",
+            "Fillet",
+            "Shift+F",
+            &[],
+            KeymapContext::Part,
+        ),
         (
             "Assemble.FreeMove",
             "Free Move",
@@ -91,13 +109,7 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
             &[],
             KeymapContext::Global,
         ),
-        (
-            "view.home",
-            "Home View",
-            "F6",
-            &[],
-            KeymapContext::Global,
-        ),
+        ("view.home", "Home View", "F6", &[], KeymapContext::Global),
     ];
     sketch_commands
         .iter()

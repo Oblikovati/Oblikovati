@@ -90,7 +90,12 @@ impl ChordSequenceMatcher {
     }
 
     /// Push one ASCII alphanumeric key into the sequence matcher under `context`.
-    pub fn push_key(&mut self, key: char, context: KeymapContext, now: Instant) -> ChordMatchOutcome {
+    pub fn push_key(
+        &mut self,
+        key: char,
+        context: KeymapContext,
+        now: Instant,
+    ) -> ChordMatchOutcome {
         self.expire_if_needed(now);
         if !key.is_ascii_alphanumeric() {
             self.reset();
