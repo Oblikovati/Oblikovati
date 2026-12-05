@@ -122,19 +122,16 @@ pub(super) fn parse_pick_candidate(
 ) -> Result<PickedSurfacingInput, String> {
     if let Some(rest) = key.strip_prefix("sketch:") {
         let (name, entity_index) = split_indexed_key(rest);
-        if !snapshot
-            .sketches
-            .sketches()
-            .iter()
-            .any(|s| s.name() == name)
-        {
+        let Some(sk) = snapshot.sketches.sketches().iter().find(|s| s.name() == name) else {
             return Err(format!(
                 "add surfacing pick: sketch {name:?} not found in active document"
             ));
-        }
+        };
         return Ok(SurfacingGeometryRef::SketchCurve {
             sketch: name.to_string(),
+            sketch_id: Some(sk.id()),
             entity_index: Some(entity_index),
+            reference_key: None,
         });
     }
     if let Some(rest) = key.strip_prefix("curve:") {
@@ -144,9 +141,17 @@ pub(super) fn parse_pick_candidate(
                 "add surfacing pick: curve feature {name:?} not found in active document"
             ));
         }
+        let feature_id = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .find(|f| f.name() == name)
+            .map(|f| f.id());
         return Ok(SurfacingGeometryRef::ModelEdge {
             feature: name.to_string(),
+            feature_id,
             edge_index,
+            reference_key: None,
         });
     }
     if let Some(rest) = key.strip_prefix("mesh:") {
@@ -156,29 +161,48 @@ pub(super) fn parse_pick_candidate(
                 "add surfacing pick: mesh feature {name:?} not found in active document"
             ));
         }
+        let feature_id = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .find(|f| f.name() == name)
+            .map(|f| f.id());
         return Ok(SurfacingGeometryRef::SurfaceBody {
             feature: name.to_string(),
+            feature_id,
             face_index,
+            reference_key: None,
         });
     }
     if let Some(rest) = key.strip_prefix("surface:") {
         let (name, face_index) = split_indexed_key(rest);
-        let exists = snapshot.work_geometry.features().iter().any(|f| {
-            f.name() == name && matches!(f.definition(), WorkGeometryDefinition::Surfacing(_))
-        });
-        if !exists {
+        let Some(record) = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .find(|f| f.name() == name && classify_feature_name(snapshot, name) == Some(SurfacingCandidateKind::Surface))
+        else {
             return Err(format!(
                 "add surfacing pick: surface feature {name:?} not found in active document"
             ));
-        }
+        };
         return Ok(SurfacingGeometryRef::SurfaceBody {
             feature: name.to_string(),
+            feature_id: Some(record.id()),
             face_index,
+            reference_key: None,
         });
     }
     if let Some(plane) = key.strip_prefix("workplane:") {
+        let feature_id = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .find(|f| f.name() == plane)
+            .map(|f| f.id());
         return Ok(SurfacingGeometryRef::WorkPlane {
             plane: plane.to_string(),
+            feature_id,
         });
     }
     Err(format!("add surfacing pick: unknown candidate key {key:?}"))
@@ -198,6 +222,7 @@ fn format_pick_label(snapshot: Option<&DocumentSnapshot>, input: &PickedSurfacin
         SurfacingGeometryRef::SketchCurve {
             sketch,
             entity_index,
+            ..
         } => match entity_index {
             Some(idx) if *idx > 0 => format!("Sketch: {sketch}#{idx}"),
             _ => format!("Sketch: {sketch}"),
@@ -205,6 +230,7 @@ fn format_pick_label(snapshot: Option<&DocumentSnapshot>, input: &PickedSurfacin
         SurfacingGeometryRef::SurfaceBody {
             feature,
             face_index,
+            ..
         } => {
             let prefix = match snapshot.and_then(|s| classify_feature_name(s, feature)) {
                 Some(SurfacingCandidateKind::Mesh) => "Mesh",
@@ -220,6 +246,7 @@ fn format_pick_label(snapshot: Option<&DocumentSnapshot>, input: &PickedSurfacin
         SurfacingGeometryRef::ModelEdge {
             feature,
             edge_index,
+            ..
         } => {
             if *edge_index == 0
                 && snapshot.and_then(|s| classify_feature_name(s, feature))
@@ -230,7 +257,7 @@ fn format_pick_label(snapshot: Option<&DocumentSnapshot>, input: &PickedSurfacin
                 format!("Edge: {feature}[{edge_index}]")
             }
         }
-        SurfacingGeometryRef::WorkPlane { plane } => format!("Plane: {plane}"),
+        SurfacingGeometryRef::WorkPlane { plane, .. } => format!("Plane: {plane}"),
     }
 }
 

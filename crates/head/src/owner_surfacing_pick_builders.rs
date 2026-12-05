@@ -37,11 +37,13 @@ impl SurfacingToolSession {
                 SurfacingGeometryRef::WorkPlane { .. } => {}
             }
         }
-        let refs = SurfacingInputRefs {
+        let mut refs = SurfacingInputRefs {
             sketch_curve_refs: curve_refs.clone(),
             body_refs: body_refs.clone(),
             face_refs: Vec::new(),
+            ..Default::default()
         };
+        refs.bind_ids(snapshot);
 
         let op = match self.tool {
             GuiSurfacingToolKind::Skin => {
