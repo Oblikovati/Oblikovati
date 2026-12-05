@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live Advanced Surfacing & Studio shell state and command wiring on `DesktopOwner` (M49, #4248/#4255/#4260/#4261).
 
+#[path = "owner_surfacing_curve_cv_edit.rs"]
+pub(super) mod curve_cv_edit;
 #[path = "owner_surfacing_nav_eval.rs"]
 mod nav_eval;
 #[path = "owner_surfacing_session_ops.rs"]
@@ -11,6 +13,9 @@ mod ops;
 mod tools;
 #[path = "owner_surfacing_workspace.rs"]
 mod workspace;
+#[cfg(test)]
+#[path = "owner_surfacing_uicompare_tests.rs"]
+mod uicompare_tests;
 #[cfg(test)]
 #[path = "owner_surfacing_unified_tests.rs"]
 mod unified_tests;
@@ -217,6 +222,10 @@ impl_desktop_owner! {
             SetSurfacingParamExpression { key, expression } => {
                 self.set_surfacing_param_expression(&key, expression)
             }
+            AddCurvePointCoordinate { x, y, z, relative } => {
+                self.add_curve_point_coordinate(x, y, z, relative)
+            }
+            UndoLastCurvePoint => self.undo_last_curve_point(),
             SetSurfacingPickMode(_) | AddSurfacingPickCandidate(_) | ClearSurfacingPicks => {
                 let snapshot = self
                     .files

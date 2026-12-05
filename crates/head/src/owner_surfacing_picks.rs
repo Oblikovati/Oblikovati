@@ -51,8 +51,8 @@ impl SurfacingToolSession {
             | GuiSurfacingToolKind::ExtendSurface
             | GuiSurfacingToolKind::RebuildSurface
             | GuiSurfacingToolKind::FairSurface
-            | GuiSurfacingToolKind::EditCvs
             | GuiSurfacingToolKind::NurbsToMesh => (1, "target surface"),
+            GuiSurfacingToolKind::EditCvs => (1, "target surface or curve"),
             GuiSurfacingToolKind::CvCurve => (2, "control points"),
             GuiSurfacingToolKind::EditPointCurve => (2, "edit points"),
             GuiSurfacingToolKind::KeypointCurve => (2, "keypoints"),
@@ -141,8 +141,8 @@ impl SurfacingToolSession {
             | K::ExtendSurface
             | K::RebuildSurface
             | K::FairSurface
-            | K::EditCvs
             | K::NurbsToMesh => &[C::Surface],
+            K::EditCvs => &[C::Surface, C::Curve],
             K::TrimSurface => {
                 if self.picked_inputs.is_empty() {
                     &[C::Surface]

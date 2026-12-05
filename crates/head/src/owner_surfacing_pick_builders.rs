@@ -2,7 +2,10 @@
 //! Associative `SurfacingOperation` builders driven by picked document geometry inputs
 //! for `SurfacingToolSession` (M49; #4250–#4254, #4261).
 
-use super::super::{SurfacingToolSession, builders_ext::tessellate_patch_to_mesh};
+use super::super::{
+    SurfacingToolSession,
+    builders_ext::{blend_curve_options_from_session, tessellate_patch_to_mesh},
+};
 use oblikovati_gui::GuiSurfacingToolKind;
 use oblikovati_model::{
     feature::surfacing_feature::{
@@ -12,8 +15,8 @@ use oblikovati_model::{
     },
     history::DocumentSnapshot,
     surfacing::{
-        BlendCurveSpec, BlendEndpointState, ContinuityOrder, CurveEnd,
         align_rebuild::{fair_curve, rebuild_curve},
+        build_blend_between_curves,
         curve_tools::curve_fillet,
         fillets_blends::{FilletTrimType, SurfaceFilletSpec},
         symmetry::SurfaceBoundaryEdge,
@@ -131,24 +134,11 @@ impl SurfacingToolSession {
                 }
                 let c1 = resolve_curve_ref(snapshot, &curve_refs[0])?;
                 let c2 = resolve_curve_ref(snapshot, &curve_refs[1])?;
-                let scale = self.positive("scale")?;
-                let continuity = match self.usize_param("continuity", 0, 3)? {
-                    0 => ContinuityOrder::G0Position,
-                    1 => ContinuityOrder::G1Tangent,
-                    2 => ContinuityOrder::G2Curvature,
-                    _ => ContinuityOrder::G3CurvatureRate,
-                };
-                let spec = BlendCurveSpec {
-                    start: BlendEndpointState::from_curve_start(&c1, CurveEnd::End)?,
-                    end: BlendEndpointState::from_curve_end(&c2, CurveEnd::Start)?,
-                    continuity_a: continuity,
-                    continuity_b: continuity,
-                    scale_a: scale,
-                    scale_b: scale,
-                };
+                let opts = blend_curve_options_from_session(self)?;
+                let res = build_blend_between_curves(&c1, &c2, &opts)?;
                 SurfacingOperation::Curve3D {
                     kind: SurfacingCurveKind::BlendCurve,
-                    curve: spec.build()?,
+                    curve: res.curve,
                 }
             }
             GuiSurfacingToolKind::CurveFillet => {
@@ -379,14 +369,42 @@ impl SurfacingToolSession {
                 }
             }
             GuiSurfacingToolKind::EditCvs => {
-                let surf_ref = body_refs
-                    .first()
-                    .ok_or_else(|| "EditCvs requires a picked target surface".to_string())?;
-                let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
                 let offset = self.edit_cvs_offset()?;
-                SurfacingOperation::CvSculpt {
-                    base_surface,
-                    offsets: vec![offset],
+                if let Some(surf_ref) = body_refs.first() {
+                    let base_surface = resolve_surface_ref(snapshot, surf_ref)?;
+                    SurfacingOperation::CvSculpt {
+                        base_surface,
+                        offsets: vec![offset],
+                    }
+                } else if let Some(target) =
+                    crate::owner::surfacing_studio::curve_cv_edit::resolve_picked_curve3d_target(
+                        snapshot,
+                        &self.picked_inputs,
+                    )
+                {
+                    let mut curve = target.curve;
+                    crate::owner::surfacing_studio::curve_cv_edit::apply_direct_curve_cv_delta(
+                        &mut curve,
+                        offset.u_index,
+                        offset.delta_uvn,
+                    )?;
+                    SurfacingOperation::Curve3D {
+                        kind: target.kind,
+                        curve,
+                    }
+                } else if let Some(cr) = curve_refs.first() {
+                    let mut curve = resolve_curve_ref(snapshot, cr)?;
+                    crate::owner::surfacing_studio::curve_cv_edit::apply_direct_curve_cv_delta(
+                        &mut curve,
+                        offset.u_index,
+                        offset.delta_uvn,
+                    )?;
+                    SurfacingOperation::Curve3D {
+                        kind: SurfacingCurveKind::CvCurve,
+                        curve,
+                    }
+                } else {
+                    return Err("EditCvs requires a picked target surface or curve".to_string());
                 }
             }
             GuiSurfacingToolKind::NurbsToMesh => {

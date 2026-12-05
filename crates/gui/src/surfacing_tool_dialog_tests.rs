@@ -437,11 +437,11 @@ fn surface_primitive_filters_fields_strictly_per_selected_primitive_kind() {
 fn curve_pick_mode_hides_demo_dimensions_and_exposes_alias_params_for_edit_deform_mesh() {
     assert_eq!(
         tool_option_field_labels(GuiSurfacingToolKind::CvCurve, true),
-        vec!["Degree"]
+        vec!["Degree", "Knot Spacing", "Progressive Degree"]
     );
     assert_eq!(
         tool_option_field_labels(GuiSurfacingToolKind::EditPointCurve, true),
-        vec!["Degree"]
+        vec!["Degree", "Knot Spacing", "Progressive Degree"]
     );
     assert_eq!(
         tool_option_field_labels(GuiSurfacingToolKind::KeypointCurve, true),

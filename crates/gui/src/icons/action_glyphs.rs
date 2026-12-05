@@ -384,6 +384,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiAdvancedSurfacingAction::ToggleHullDisplay
             | crate::GuiAdvancedSurfacingAction::CreateCvCurve
             | crate::GuiAdvancedSurfacingAction::CreateEditPointCurve
+            | crate::GuiAdvancedSurfacingAction::AddCurvePointCoordinate { .. }
+            | crate::GuiAdvancedSurfacingAction::UndoLastCurvePoint
             | crate::GuiAdvancedSurfacingAction::CreateBlendCurve
             | crate::GuiAdvancedSurfacingAction::CreateKeypointCurve
             | crate::GuiAdvancedSurfacingAction::CreateCurveFillet

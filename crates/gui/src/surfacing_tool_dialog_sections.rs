@@ -22,6 +22,9 @@ pub fn field_group(key: &str) -> SurfacingFieldGroup {
         "explicit_control"
         | "crown_mode"
         | "crown"
+        | "crown_flip"
+        | "crown_shape"
+        | "crown_position"
         | "rebuild"
         | "rebuild_spans"
         | "flow_control_start"
@@ -33,6 +36,8 @@ pub fn field_group(key: &str) -> SurfacingFieldGroup {
         | "u_spans"
         | "v_spans"
         | "degree"
+        | "knot_spacing"
+        | "progressive_degree"
         | "spans"
         | "non_rational"
         | "max_deviation"
@@ -73,10 +78,18 @@ pub(super) fn draw_inputs_section(
     }
     let picked_count = surf.active_tool_picked_labels.len();
     let active_focus = picked_count.min(slot_count.saturating_sub(1));
-    ui.text(format!(
-        "Picked: {} / {} {}",
-        picked_count, surf.active_tool_required_picks, surf.active_tool_required_label
-    ));
+    let pick_summary = if surf.active_tool_max_picks.is_none() {
+        format!(
+            "Picked: {} (min {}) {}",
+            picked_count, surf.active_tool_required_picks, surf.active_tool_required_label
+        )
+    } else {
+        format!(
+            "Picked: {} / {} {}",
+            picked_count, surf.active_tool_required_picks, surf.active_tool_required_label
+        )
+    };
+    ui.text(pick_summary);
     if picked_count > 0 {
         ui.same_line();
         if ui.small_button("×##surfacing-clear-picks") {

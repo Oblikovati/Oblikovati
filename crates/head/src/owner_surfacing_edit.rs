@@ -200,6 +200,9 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
                         set(session, "crown", v);
                     }
                 }
+                set(session, "crown_flip", if opts.crown_flip { 1.0 } else { 0.0 });
+                set(session, "crown_shape", opts.crown_shape);
+                set(session, "crown_position", opts.crown_position);
                 set(session, "explicit_control", if opts.explicit_control { 1.0 } else { 0.0 });
                 set(session, "rebuild", if opts.rebuild_spans.is_some() { 1.0 } else { 0.0 });
                 if let Some(spans) = opts.rebuild_spans {

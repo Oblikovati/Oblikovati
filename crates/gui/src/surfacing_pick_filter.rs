@@ -305,6 +305,13 @@ pub enum GuiAdvancedSurfacingAction {
     SetSurfacingParamExpression { key: String, expression: String },
     SetSurfacingPickMode(bool),
     AddSurfacingPickCandidate(String),
+    AddCurvePointCoordinate {
+        x: f64,
+        y: f64,
+        z: f64,
+        relative: bool,
+    },
+    UndoLastCurvePoint,
     ClearSurfacingPicks,
     AcceptSurfacingTool,
     ApplyAndNewSurfacingTool,
