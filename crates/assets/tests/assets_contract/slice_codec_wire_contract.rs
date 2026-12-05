@@ -7,8 +7,8 @@ use oblikovati_api::{
 };
 use oblikovati_assets::{
     AppearanceAsset, AppearanceAssignmentTarget, AssetChange, AssetCodec, AssetCommandSlice,
-    AssetWireService, BuiltinAssetCatalog, CatalogSource, ColorSchemeRegistry, DocumentAssets,
-    MaterialAsset, MaterialAssignmentTarget, ProjectAssetFamily, ProjectAssetLibrary, ScopedAssets,
+    AssetWireService, BuiltinAssetCatalog, ColorSchemeRegistry, DocumentAssets, MaterialAsset,
+    MaterialAssignmentTarget, ProjectAssetLibrary,
 };
 use oblikovati_command_core::{
     CatalogState, CommandCatalog, CommandSlice, CommandToken, KeyboardRouter, PanelValue,
@@ -22,6 +22,7 @@ use std::path::Path;
 fn asset_command_slices_register_and_execute_wire_and_tool_contracts() {
     let mut catalog = CommandCatalog::new();
     let mut router = KeyboardRouter::with_canonical_defaults();
+    assert_eq!(AssetCommandSlice::all().len(), 5);
     for slice in AssetCommandSlice::all() {
         catalog.register_slice(&slice).unwrap();
         router.register_slice(&slice).unwrap();
@@ -30,6 +31,7 @@ fn asset_command_slices_register_and_execute_wire_and_tool_contracts() {
         let panel = slice.ui_panel_spec().into_option().unwrap();
         assert!(!panel.sections.is_empty());
     }
+    assert!(catalog.get("Tools.AssignAppearance").is_some());
 
     // Selection-gated commands disabled until selection exists.
     catalog.set_catalog_state(CatalogState {
@@ -44,57 +46,110 @@ fn asset_command_slices_register_and_execute_wire_and_tool_contracts() {
             })
             .is_ok()
     );
-    assert!(
-        catalog
-            .execute(&ExecuteCommandArgs {
-                id: "Tools.ClearAppearance".into(),
-            })
-            .is_err()
-    );
+    for id in [
+        "Tools.AssignAppearance",
+        "Tools.ClearAppearance",
+        "Tools.AdjustAppearance",
+    ] {
+        assert!(
+            catalog
+                .execute(&ExecuteCommandArgs { id: id.into() })
+                .is_err()
+        );
+    }
     catalog.set_catalog_state(CatalogState {
         has_active_document: true,
         active_environment: BASE_ENVIRONMENT,
         has_selection: true,
     });
-    assert!(
-        catalog
-            .execute(&ExecuteCommandArgs {
-                id: "Tools.ClearAppearance".into(),
-            })
-            .is_ok()
-    );
+    for id in [
+        "Tools.AssignAppearance",
+        "Tools.ClearAppearance",
+        "Tools.AdjustAppearance",
+    ] {
+        assert!(
+            catalog
+                .execute(&ExecuteCommandArgs { id: id.into() })
+                .is_ok()
+        );
+    }
 
-    // Executable WireEndpoints on Material Browser, Appearance Browser, and Adjust Appearance.
+    // Full canonical host-stateful wire inventory across all 5 slices (never fabricating empty state).
     let mat_eps = AssetCommandSlice::material_browser()
         .wire_handler()
         .into_option()
         .unwrap();
-    assert!(mat_eps[0].invoke("{}").unwrap().contains("materials"));
-    assert!(mat_eps[1].invoke("{}").unwrap().contains("schemes"));
+    assert_eq!(mat_eps.len(), 8);
+    assert!(mat_eps.iter().any(|e| e.method == METHOD_MATERIALS_GET));
+    assert!(
+        mat_eps
+            .iter()
+            .any(|e| e.method == METHOD_MODEL_ASSIGN_MATERIAL)
+    );
+    assert!(
+        mat_eps
+            .iter()
+            .any(|e| e.method == METHOD_COLOR_SCHEMES_SET_ACTIVE)
+    );
+    assert!(
+        mat_eps
+            .iter()
+            .all(|e| !e.is_stateless() && e.invoke("{}").is_err())
+    );
 
     let app_eps = AssetCommandSlice::appearance_browser()
         .wire_handler()
         .into_option()
         .unwrap();
-    assert!(app_eps[0].invoke("{}").unwrap().contains("appearances"));
+    assert_eq!(app_eps.len(), 4);
+    assert!(app_eps.iter().any(|e| e.method == METHOD_APPEARANCES_GET));
+    assert!(
+        app_eps
+            .iter()
+            .any(|e| e.method == METHOD_APPEARANCES_UPDATE)
+    );
+    assert!(
+        app_eps
+            .iter()
+            .all(|e| !e.is_stateless() && e.invoke("{}").is_err())
+    );
+
+    let assign_eps = AssetCommandSlice::assign_appearance()
+        .wire_handler()
+        .into_option()
+        .unwrap();
+    assert_eq!(assign_eps.len(), 1);
+    assert_eq!(assign_eps[0].method, METHOD_MODEL_ASSIGN_APPEARANCE);
+    assert!(assign_eps[0].is_mutating());
+    assert!(assign_eps[0].invoke("{}").is_err());
 
     let adj_eps = AssetCommandSlice::adjust_appearance()
         .wire_handler()
         .into_option()
         .unwrap();
+    assert_eq!(adj_eps.len(), 2);
     assert!(
-        adj_eps[0]
-            .invoke(r#"{"scope":"part","key":"","appearanceId":"default"}"#)
-            .unwrap()
-            .contains("\"ok\":true")
+        adj_eps
+            .iter()
+            .all(|e| e.is_mutating() && e.invoke("{}").is_err())
     );
 
-    // Headless InteractiveTool Create + Edit modes.
+    // Target-selecting tool (Assign/Clear/Adjust): rejects 0 targets and "search", accepts picks & "targets".
     let mut tool = AssetCommandSlice::adjust_appearance()
         .start_tool(ToolLaunchMode::Create)
         .into_option()
         .unwrap();
     assert_eq!(tool.command_id(), "Tools.AdjustAppearance");
+    assert!(!tool.panel_spec().is_valid());
+    assert!(matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }));
+    assert!(matches!(
+        tool.on_panel_edit("search", PanelValue::Text("steel".into())),
+        ToolStepOutcome::Rejected { .. }
+    ));
+    assert!(matches!(
+        tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0])),
+        ToolStepOutcome::Rejected { .. }
+    ));
     assert!(matches!(
         tool.on_viewport_pick(ToolPick::Entity {
             id: "face:1".into(),
@@ -102,26 +157,42 @@ fn asset_command_slices_register_and_execute_wire_and_tool_contracts() {
         }),
         ToolStepOutcome::Continue { .. }
     ));
+    assert!(tool.panel_spec().is_valid());
     assert!(matches!(
-        tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0])),
-        ToolStepOutcome::Rejected { .. }
-    ));
-    assert!(matches!(
-        tool.on_panel_edit("search", PanelValue::Text("steel".into())),
+        tool.on_panel_edit("targets", PanelValue::Selection(vec!["body:1".into()])),
         ToolStepOutcome::Continue { .. }
     ));
+    assert!(tool.panel_spec().is_valid());
     assert!(matches!(
         tool.on_command_token(&CommandToken::Keyword("Done".into())),
         ToolStepOutcome::Committed { .. }
     ));
-    let mut edit_tool = AssetCommandSlice::material_browser()
+
+    // Browser tool (MaterialBrowser): accepts "search", rejects "targets" and viewport picks.
+    let mut browser_tool = AssetCommandSlice::material_browser()
         .start_tool(ToolLaunchMode::Edit {
             target_id: FeatureId::new(1).unwrap(),
         })
         .into_option()
         .unwrap();
+    assert!(browser_tool.panel_spec().is_valid());
     assert!(matches!(
-        edit_tool.on_escape(),
+        browser_tool.on_viewport_pick(ToolPick::Entity {
+            id: "face:1".into(),
+            role: "face".into(),
+        }),
+        ToolStepOutcome::Rejected { .. }
+    ));
+    assert!(matches!(
+        browser_tool.on_panel_edit("targets", PanelValue::Selection(vec!["body:1".into()])),
+        ToolStepOutcome::Rejected { .. }
+    ));
+    assert!(matches!(
+        browser_tool.on_panel_edit("search", PanelValue::Text("steel".into())),
+        ToolStepOutcome::Continue { .. }
+    ));
+    assert!(matches!(
+        browser_tool.on_escape(),
         ToolStepOutcome::Cancelled { .. }
     ));
 }
@@ -137,11 +208,11 @@ fn asset_codec_round_trips_opd_legacy_pbr_and_project_yaml_libraries() {
     );
     assert!(builtin.materials().ordered().next().is_some());
 
-    // Custom CatalogSource decoding.
-    let custom_catalog = AssetCodec::decode_catalog_sources(&[CatalogSource {
-        name: "00-default.yaml",
-        text: "appearances:\n  - id: default\n    name: Default\n    base: { weight: 1, color: { r: 0.7, g: 0.7, b: 0.7 } }\n    specular: { weight: 1, roughness: 0.3, ior: 1.5 }\n    geometry: { opacity: 1.0 }\nmaterials:\n  - id: custom-steel\n    name: Custom Steel\n    appearance: default\n    density: 7.85\n    mechanical:\n      youngsModulus: 205\n      poissonsRatio: 0.29\n      yieldStrength: 370\n      ultimateTensileStrength: 440\n    thermal:\n      conductivity: 51.9\n      expansionCoeff: 0.000012\n      specificHeat: 486\n    electrical:\n      resistivity: 0.000000159\n      relativePermittivity: 1.0\n",
-    }])
+    // Custom catalog source decoding.
+    let custom_catalog = AssetCodec::decode_catalog_sources(&[(
+        "00-default.yaml",
+        "appearances:\n  - id: default\n    name: Default\n    base: { weight: 1, color: { r: 0.7, g: 0.7, b: 0.7 } }\n    specular: { weight: 1, roughness: 0.3, ior: 1.5 }\n    geometry: { opacity: 1.0 }\nmaterials:\n  - id: custom-steel\n    name: Custom Steel\n    appearance: default\n    density: 7.85\n    mechanical:\n      youngsModulus: 205\n      poissonsRatio: 0.29\n      yieldStrength: 370\n      ultimateTensileStrength: 440\n    thermal:\n      conductivity: 51.9\n      expansionCoeff: 0.000012\n      specificHeat: 486\n    electrical:\n      resistivity: 0.000000159\n      relativePermittivity: 1.0\n",
+    )])
     .unwrap();
     assert!(custom_catalog.materials().get("custom-steel").is_some());
 
@@ -194,14 +265,7 @@ fn asset_codec_round_trips_opd_legacy_pbr_and_project_yaml_libraries() {
     })
     .unwrap();
     let updated = initial.with_appearance(proj_app).unwrap();
-    AssetCodec::persist_project_asset_family(
-        dir,
-        ProjectAssetFamily::Appearance,
-        &initial,
-        &updated,
-        &mut files,
-    )
-    .unwrap();
+    AssetCodec::persist_project_appearances(dir, &initial, &updated, &mut files).unwrap();
     let reloaded = AssetCodec::load_project_asset_library(Some(dir), &mut files).unwrap();
     assert!(reloaded.appearances().get("proj-blue").is_some());
 
@@ -215,15 +279,23 @@ fn asset_codec_round_trips_opd_legacy_pbr_and_project_yaml_libraries() {
     .unwrap();
     let stale_after = initial.with_appearance(proj_app2).unwrap();
     assert!(
-        AssetCodec::persist_project_asset_family(
-            dir,
-            ProjectAssetFamily::Appearance,
-            &initial,
-            &stale_after,
-            &mut files,
-        )
-        .is_err()
+        AssetCodec::persist_project_appearances(dir, &initial, &stale_after, &mut files).is_err()
     );
+
+    // Also verify project material persistence.
+    let proj_mat = MaterialAsset::from_info(MaterialInfo {
+        id: "proj-alloy".into(),
+        display_name: "Project Alloy".into(),
+        source: ASSET_PROJECT.0.into_owned(),
+        appearance_id: "default".into(),
+        density: 7.85,
+        ..Default::default()
+    })
+    .unwrap();
+    let updated_mats = reloaded.with_material(proj_mat).unwrap();
+    AssetCodec::persist_project_materials(dir, &reloaded, &updated_mats, &mut files).unwrap();
+    let reloaded_mats = AssetCodec::load_project_asset_library(Some(dir), &mut files).unwrap();
+    assert!(reloaded_mats.materials().get("proj-alloy").is_some());
 }
 
 #[test]
@@ -231,27 +303,19 @@ fn asset_wire_service_handles_queries_commands_assignments_and_color_schemes() {
     let builtin = AssetCodec::load_builtin_catalog().unwrap();
     let doc = DocumentAssets::default();
     let proj = ProjectAssetLibrary::default();
-    let mats = ScopedAssets {
-        document: doc.materials(),
-        project: proj.materials(),
-        builtin: builtin.materials(),
-    };
-    let apps = ScopedAssets {
-        document: doc.appearances(),
-        project: proj.appearances(),
-        builtin: builtin.appearances(),
-    };
 
     assert!(AssetWireService::validate_query("invalid.route", b"{}").is_err());
     assert!(AssetWireService::validate_query(METHOD_MATERIALS_LIST, b"{}").is_ok());
 
-    let mats_json = AssetWireService::query(&mats, &apps, METHOD_MATERIALS_LIST, b"{}").unwrap();
+    let mats_json =
+        AssetWireService::query(&doc, &proj, &builtin, METHOD_MATERIALS_LIST, b"{}").unwrap();
     let mats_res: ListMaterialsResult = serde_json::from_slice(&mats_json).unwrap();
     let first_mat_id = mats_res.materials.unwrap()[0].id.clone();
 
     let single_mat = AssetWireService::query(
-        &mats,
-        &apps,
+        &doc,
+        &proj,
+        &builtin,
         METHOD_MATERIALS_GET,
         format!(r#"{{"id":"{first_mat_id}"}}"#).as_bytes(),
     )
@@ -262,17 +326,24 @@ fn asset_wire_service_handles_queries_commands_assignments_and_color_schemes() {
             .contains(&first_mat_id)
     );
 
-    let apps_json = AssetWireService::query(&mats, &apps, METHOD_APPEARANCES_LIST, b"{}").unwrap();
+    let apps_json =
+        AssetWireService::query(&doc, &proj, &builtin, METHOD_APPEARANCES_LIST, b"{}").unwrap();
     assert!(String::from_utf8(apps_json).unwrap().contains("default"));
-    let single_app =
-        AssetWireService::query(&mats, &apps, METHOD_APPEARANCES_GET, br#"{"id":"default"}"#)
-            .unwrap();
+    let single_app = AssetWireService::query(
+        &doc,
+        &proj,
+        &builtin,
+        METHOD_APPEARANCES_GET,
+        br#"{"id":"default"}"#,
+    )
+    .unwrap();
     assert!(String::from_utf8(single_app).unwrap().contains("default"));
 
     // Prepare create material & create appearance commands.
     let mat_change = AssetWireService::prepare_command(
-        &mats,
-        &apps,
+        &doc,
+        &proj,
+        &builtin,
         METHOD_MATERIALS_CREATE,
         format!(r#"{{"baseId":"{first_mat_id}","name":"Shop Alloy"}}"#).as_bytes(),
     )
@@ -286,8 +357,9 @@ fn asset_wire_service_handles_queries_commands_assignments_and_color_schemes() {
     );
 
     let app_change = AssetWireService::prepare_command(
-        &mats,
-        &apps,
+        &doc,
+        &proj,
+        &builtin,
         METHOD_APPEARANCES_CREATE,
         br#"{"baseId":"default","name":"Shop Finish"}"#,
     )

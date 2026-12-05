@@ -57,42 +57,81 @@ fn manage_parameters_slice_registers_and_executes_tool_and_wire_endpoints() {
             .is_ok()
     );
 
-    // Executable WireEndpoints on CommandSlice.
+    // Canonical WireEndpoints on CommandSlice: 4 pure stateless + 37 host-stateful routes.
     let endpoints = slice.wire_handler().into_option().unwrap();
-    assert_eq!(endpoints.len(), 6);
-    assert!(endpoints[0].invoke("{}").unwrap().contains("parameters"));
-    assert!(endpoints[1].invoke("{}").unwrap().contains("lengthUnit"));
+    assert_eq!(endpoints.len(), 41);
+    assert_eq!(endpoints.iter().filter(|e| e.is_stateless()).count(), 4);
+    assert_eq!(endpoints.iter().filter(|e| e.is_mutating()).count(), 20);
+    assert!(endpoints.iter().any(|e| e.method == METHOD_PARAMETERS_ADD));
+    assert!(endpoints.iter().any(|e| e.method == METHOD_PARAMETERS_SET));
     assert!(
-        endpoints[2]
+        endpoints
+            .iter()
+            .any(|e| e.method == METHOD_PARAMETERS_DELETE)
+    );
+    assert!(
+        endpoints
+            .iter()
+            .any(|e| e.method == METHOD_PARAMETERS_IMPORT)
+    );
+    assert!(
+        endpoints
+            .iter()
+            .any(|e| e.method == METHOD_DOCUMENTS_SET_UNITS)
+    );
+    assert!(
+        endpoints[0]
             .invoke(r#"{"value":10.0,"from":"mm","to":"cm"}"#)
             .unwrap()
             .contains("1.0")
     );
     assert!(
-        endpoints[3]
+        endpoints[1]
             .invoke(r#"{"unitString":"mm"}"#)
             .unwrap()
             .contains("length")
     );
     assert!(
-        endpoints[4]
+        endpoints[2]
             .invoke(r#"{"expression":"2 * width + height"}"#)
             .unwrap()
             .contains("width")
     );
     assert!(
-        endpoints[5]
+        endpoints[3]
             .invoke(r#"{"expression":"10 mm"}"#)
             .unwrap()
             .contains("10 mm")
     );
+    // Host-stateful query and command endpoints fail closed without active host state.
+    assert!(
+        endpoints
+            .iter()
+            .find(|e| e.method == METHOD_PARAMETERS_LIST)
+            .unwrap()
+            .invoke("{}")
+            .is_err()
+    );
+    assert!(
+        endpoints
+            .iter()
+            .find(|e| e.method == METHOD_PARAMETERS_ADD)
+            .unwrap()
+            .invoke("{}")
+            .is_err()
+    );
 
-    // Headless InteractiveTool Create + Edit modes + CommandRepl integration.
+    // Headless InteractiveTool Create + Edit modes + live panel validation + CommandRepl integration.
     let mut create_tool = slice
         .start_tool(ToolLaunchMode::Create)
         .into_option()
         .unwrap();
     assert_eq!(create_tool.command_id(), "Manage.Parameters");
+    assert!(!create_tool.panel_spec().is_valid());
+    assert!(matches!(
+        create_tool.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
     assert!(matches!(
         create_tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0])),
         ToolStepOutcome::Rejected { .. }
@@ -100,6 +139,15 @@ fn manage_parameters_slice_registers_and_executes_tool_and_wire_endpoints() {
     assert!(matches!(
         create_tool.on_panel_edit("name", PanelValue::Text("width".into())),
         ToolStepOutcome::Continue { .. }
+    ));
+    assert!(create_tool.panel_spec().is_valid());
+    assert!(matches!(
+        create_tool.on_panel_edit("equation", PanelValue::Expression("1 +".into())),
+        ToolStepOutcome::Continue { .. }
+    ));
+    assert!(matches!(
+        create_tool.on_enter(),
+        ToolStepOutcome::Rejected { .. }
     ));
     assert!(matches!(
         create_tool.on_panel_edit("equation", PanelValue::Expression("25 mm".into())),
@@ -141,11 +189,13 @@ fn manage_parameters_slice_registers_and_executes_tool_and_wire_endpoints() {
             .into_option()
             .unwrap()
     });
+    // Starting with blank parameter name rejects Done until valid state is provided; escape cancels.
     let res = repl.submit(&SubmitCommandLineArgs {
         line: "FX Done".into(),
     });
-    assert!(res.error.is_empty());
-    assert!(!res.awaiting);
+    assert!(res.awaiting);
+    let cancelled = repl.escape();
+    assert!(!cancelled.awaiting);
 }
 
 #[test]
