@@ -106,11 +106,6 @@ pub(crate) fn allowed_internal_deps(package_name: &str) -> Option<&'static [&'st
             "oblikovati-sketch",
             "oblikovati-part",
             "oblikovati-assembly",
-            // Temporary legacy ratchet until T08 migrates crates/drawing.
-            "oblikovati-model",
-            "oblikovati-persistence",
-            "oblikovati-martensite",
-            "oblikovati-automation",
         ]),
         "oblikovati-workspace" => Some(&[
             "oblikovati-api",
