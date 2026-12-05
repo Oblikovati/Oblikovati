@@ -65,6 +65,7 @@ fn body_list_returns_face_keys_and_face_evaluate_succeeds() {
             face_key: first_key.to_owned(),
             mode: FACE_EVAL_POINT_AT_PARAM.into(),
             inputs: Some(vec![0.5, 0.5]),
+            ..Default::default()
         },
     )
     .expect("body.faceEvaluate must succeed using faceKeys[0] from body.list");
@@ -140,6 +141,7 @@ fn surface_world_to_uv_maps_3d_points_on_curved_skin_back_to_uv() {
             face_key: face_keys[0].as_str().unwrap().to_owned(),
             mode: FACE_EVAL_POINT_AT_PARAM.into(),
             inputs: Some(vec![0.5, 0.5]),
+            ..Default::default()
         },
     )
     .unwrap();

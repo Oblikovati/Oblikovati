@@ -18,6 +18,7 @@ fn body_queries_end_to_end_on_extruded_block() {
             body_index: 0,
             precise: false,
             oriented: false,
+            ..Default::default()
         },
     )
     .unwrap();
@@ -37,6 +38,7 @@ fn body_queries_end_to_end_on_extruded_block() {
             body_index: 0,
             precise: true,
             oriented: false,
+            ..Default::default()
         },
     )
     .unwrap();
@@ -49,6 +51,7 @@ fn body_queries_end_to_end_on_extruded_block() {
             body_index: 0,
             precise: false,
             oriented: true,
+            ..Default::default()
         },
     )
     .unwrap();

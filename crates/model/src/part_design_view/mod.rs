@@ -27,6 +27,8 @@ pub struct PartDesignView {
     standard_orientation: ViewOrientationTypeEnum,
     camera: Option<PartDesignViewCamera>,
     hidden_body_keys: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    hidden_collection_ids: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     section_view: Option<PartDesignViewSection>,
 }
@@ -68,6 +70,7 @@ impl PartDesignView {
             standard_orientation: standard_orientation(id),
             camera: None,
             hidden_body_keys: BTreeSet::new(),
+            hidden_collection_ids: BTreeSet::new(),
             section_view: None,
         }
     }
@@ -78,6 +81,10 @@ impl PartDesignView {
     /// Read stored hidden keys; example: `view.hidden_body_keys()` during replay.
     pub fn hidden_body_keys(&self) -> &BTreeSet<String> {
         &self.hidden_body_keys
+    }
+    /// Read stored hidden Browser Collection IDs; example: `view.hidden_collection_ids()`.
+    pub fn hidden_collection_ids(&self) -> &BTreeSet<String> {
+        &self.hidden_collection_ids
     }
     /// Read this view's accepted section view; example: `view.section_view()`.
     pub fn section_view(&self) -> Option<&PartDesignViewSection> {

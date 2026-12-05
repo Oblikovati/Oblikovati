@@ -385,6 +385,9 @@ fn encode_feature_detail(snapshot: &DocumentSnapshot, id: FeatureId) -> Result<V
             index: i64::try_from(index).unwrap_or(i64::MAX),
             scalars: crate::feature_lifecycle::feature_scalars(feature, snapshot)?,
             slots: None,
+            args: Default::default(),
+            inputs: None,
+            outputs: None,
         },
     })
 }
