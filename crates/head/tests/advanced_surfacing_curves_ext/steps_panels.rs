@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Option-window, tool-palette, and direct-start capture assertions for M49 Wave 10-B.
+//! Dockable Properties panel, ribbon, and direct-start capture assertions for M49 Wave 10-B.
 //!
-//! Queries `oblikovati_gui::surfacing_option_window` and `DesktopOwner` directly rather
-//! than maintaining a test-local static lookup table.
+//! Queries `oblikovati_gui::surfacing_option_window`, `SURFACING_OPTION_BUTTONS`, and
+//! `DesktopOwner` directly rather than maintaining a test-local static lookup table.
 
+use super::steps_curve_edit_a::check_add_points_closed_curve;
 use super::world::{ActivePanelState, CurvesExtWorld};
 use cucumber::{gherkin::Step, then, when};
 use oblikovati_gui::{
-    SurfacingOptionWindowSpec, surfacing_option_window, tool_option_fields_for_params,
+    SURFACING_OPTION_BUTTONS, SurfacingOptionWindowSpec, surfacing_option_window,
+    tool_option_fields_for_params,
 };
 use oblikovati_head::HeadWork;
 
@@ -38,10 +40,74 @@ fn activate_live_gui_tool(world: &mut CurvesExtWorld, spec: &SurfacingOptionWind
     }
 }
 
-#[when(regex = r"^I open the (.+) option window$")]
-fn when_open_option_window(world: &mut CurvesExtWorld, tool: String) {
-    let spec = lookup_gui_spec(&tool);
-    assert!(!spec.direct_start, "tool '{tool}' is direct-start, not modal");
+fn assert_control_token_matches_unified_doc(
+    spec: &SurfacingOptionWindowSpec,
+    doc: &str,
+    token: &str,
+) {
+    if token.starts_with("Buttons:") || token.starts_with("Reset, ") {
+        if doc.contains("Actions:") {
+            assert_eq!(
+                SURFACING_OPTION_BUTTONS,
+                ["OK", "Apply and create new", "Cancel", "Reset"]
+            );
+            assert!(
+                doc.contains("Actions: OK, Apply and create new, Cancel, Reset"),
+                "GUI tool '{}' docstring missing unified Actions line:\n{doc}",
+                spec.tool_name
+            );
+        } else {
+            assert!(
+                doc.contains(token),
+                "GUI tool '{}' docstring missing expected button token '{token}':\n{doc}",
+                spec.tool_name
+            );
+        }
+        return;
+    }
+    if token.contains("Create History") {
+        // Unified parametric history is always on; verify remaining non-history fragments match.
+        for frag in token.split(';') {
+            let trimmed = frag.trim();
+            if trimmed.is_empty() || trimmed.contains("Create History") {
+                continue;
+            }
+            assert!(
+                doc.contains(trimmed),
+                "GUI tool '{}' docstring missing control fragment '{trimmed}':\n{doc}",
+                spec.tool_name
+            );
+        }
+        return;
+    }
+    assert!(
+        doc.contains(token),
+        "GUI tool '{}' docstring missing expected control '{token}':\n{doc}",
+        spec.tool_name
+    );
+}
+
+#[when(regex = r"^I start (.+)$")]
+fn when_start_tool(world: &mut CurvesExtWorld, raw_tool: String) {
+    if let Some(ribbon_tool) = raw_tool.strip_suffix(" from the ribbon") {
+        let spec = lookup_gui_spec(ribbon_tool);
+        activate_live_gui_tool(world, spec);
+        world.active_panel = Some(ActivePanelState {
+            tool_name: spec.tool_name.to_string(),
+            modal_title: spec.title.map(str::to_string),
+            direct_start: spec.direct_start,
+        });
+        return;
+    }
+    if raw_tool == "Add Points" && !world.curves.is_empty() {
+        check_add_points_closed_curve(world);
+        return;
+    }
+    let spec = lookup_gui_spec(&raw_tool);
+    assert!(
+        !spec.direct_start,
+        "tool '{raw_tool}' is direct-start, not Properties panel"
+    );
     activate_live_gui_tool(world, spec);
     world.active_panel = Some(ActivePanelState {
         tool_name: spec.tool_name.to_string(),
@@ -50,21 +116,13 @@ fn when_open_option_window(world: &mut CurvesExtWorld, tool: String) {
     });
 }
 
-#[when(regex = r"^I locate (.+) in the tool palette$")]
-fn when_locate_in_palette(world: &mut CurvesExtWorld, tool: String) {
-    let spec = lookup_gui_spec(&tool);
-    activate_live_gui_tool(world, spec);
-    world.active_panel = Some(ActivePanelState {
-        tool_name: spec.tool_name.to_string(),
-        modal_title: spec.title.map(str::to_string),
-        direct_start: spec.direct_start,
-    });
-}
-
 #[when(regex = r"^I double-click the (.+) tool icon$")]
 fn when_double_click_tool_icon(world: &mut CurvesExtWorld, tool: String) {
     let spec = lookup_gui_spec(&tool);
-    assert!(spec.direct_start, "tool '{tool}' expected to be direct-start");
+    assert!(
+        spec.direct_start,
+        "tool '{tool}' expected to be direct-start"
+    );
     activate_live_gui_tool(world, spec);
     world.active_panel = Some(ActivePanelState {
         tool_name: spec.tool_name.to_string(),
@@ -74,8 +132,8 @@ fn when_double_click_tool_icon(world: &mut CurvesExtWorld, tool: String) {
     world.prompt_message = spec.prompt.map(str::to_string);
 }
 
-#[then(regex = r#"^a modal window titled "([^"]+)" is shown$"#)]
-fn then_modal_window_titled(world: &mut CurvesExtWorld, expected_title: String) {
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
+fn then_dockable_properties_panel_titled(world: &mut CurvesExtWorld, expected_title: String) {
     let panel = world.active_panel.as_ref().expect("active panel");
     assert_eq!(panel.modal_title.as_deref(), Some(expected_title.as_str()));
 }
@@ -86,39 +144,31 @@ fn then_shows_controls_with_defaults(world: &mut CurvesExtWorld, step: &Step) {
     let panel = world.active_panel.as_ref().expect("active panel");
     let spec = lookup_gui_spec(&panel.tool_name);
     for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "GUI tool '{}' docstring missing expected control '{token}'",
-            spec.tool_name
-        );
+        assert_control_token_matches_unified_doc(spec, doc, token);
     }
     if let Some(prompt) = spec.prompt {
         assert!(doc.contains(prompt), "missing prompt '{prompt}'");
     }
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_entry_matches_capture(world: &mut CurvesExtWorld, step: &Step) {
-    let doc = step.docstring().expect("palette capture docstring");
+    let doc = step.docstring().expect("ribbon capture docstring");
     let panel = world.active_panel.as_ref().expect("active panel");
     let spec = lookup_gui_spec(&panel.tool_name);
     for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "GUI tool '{}' capture missing expected control '{token}'",
-            spec.tool_name
-        );
+        assert_control_token_matches_unified_doc(spec, doc, token);
     }
 }
 
-#[then(regex = r"^the window offers settings including (.+)$")]
+#[then(regex = r"^the dockable Properties panel offers settings including (.+)$")]
 fn then_window_offers_settings(world: &mut CurvesExtWorld, raw_list: String) {
     let panel = world.active_panel.as_ref().expect("active panel");
     let spec = lookup_gui_spec(&panel.tool_name);
     for part in raw_list.split('"').skip(1).step_by(2) {
         assert!(
             spec.controls.contains(&part),
-            "GUI tool '{}' option window missing setting '{part}'",
+            "GUI tool '{}' Properties panel missing setting '{part}'",
             spec.tool_name
         );
     }

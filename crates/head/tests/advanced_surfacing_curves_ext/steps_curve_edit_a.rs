@@ -249,8 +249,7 @@ pub(super) fn given_active_closed_circle(world: &mut CurvesExtWorld) {
     world.curves = vec![circ];
 }
 
-#[when("I start Add Points")]
-fn when_start_add_points(world: &mut CurvesExtWorld) {
+pub(super) fn check_add_points_closed_curve(world: &mut CurvesExtWorld) {
     let c = &world.curves[0];
     let (t0, t1) = c.domain();
     if vec3::dist(c.eval(t0), c.eval(t1)) < 1e-4 {
