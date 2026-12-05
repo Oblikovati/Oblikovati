@@ -26,11 +26,13 @@ impl DocumentPackage {
                     .is_some()
         });
         if extended_records {
-            candidate.manifest.schema_version = 3;
-            candidate.root.insert("schemaVersion".into(), 3u32.into());
+            candidate.manifest_mut().schema_version = 3;
+            candidate
+                .root_mut()
+                .insert("schemaVersion".into(), 3u32.into());
         }
         let mut model = self
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
@@ -56,13 +58,17 @@ impl DocumentPackage {
         let (tables, extended) = derived::capture_tables(parameters)?;
         model.insert("derivedParameterTables".into(), tables);
         if extended {
-            candidate.manifest.schema_version = 3;
-            candidate.root.insert("schemaVersion".into(), 3u32.into());
+            candidate.manifest_mut().schema_version = 3;
+            candidate
+                .root_mut()
+                .insert("schemaVersion".into(), 3u32.into());
         }
-        if candidate.manifest.schema_version >= 3 {
+        if candidate.manifest().schema_version >= 3 {
             identities::capture_ids(&mut model, parameters, None)?;
         }
-        candidate.root.insert("model".into(), Value::Mapping(model));
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
         verify_parameter_capture(
             parameters,
             &candidate.restore_document_parameters()?.parameters,

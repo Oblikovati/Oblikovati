@@ -7,7 +7,7 @@ pub(super) fn restore_ids(
     package: &DocumentPackage,
     records: &[ParameterRecipe],
 ) -> Result<(Vec<u64>, RecipeIdAllocator), PackageCodecError> {
-    let model = package.root.get("model");
+    let model = package.root().get("model");
     let bindings = model.and_then(|model| model.get("parameterIds"));
     let mark = model.and_then(|model| model.get("parameterHighWater"));
     if bindings.is_none() && mark.is_none() {
@@ -17,7 +17,7 @@ pub(super) fn restore_ids(
             RecipeIdAllocator::restore(None, &ids).map_err(parameter_error)?,
         ));
     }
-    if package.manifest.schema_version < 3 || bindings.is_none() || mark.is_none() {
+    if package.manifest().schema_version < 3 || bindings.is_none() || mark.is_none() {
         return Err(PackageCodecError("parameter reservation metadata: expected schema 3 with both parameterIds and parameterHighWater".into()));
     }
     let bindings: BTreeMap<String, u64> =
@@ -100,18 +100,22 @@ impl DocumentPackage {
         }
         let mut candidate = self.clone();
         let mut model = candidate
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
             .unwrap_or_default();
         capture_ids(&mut model, parameters, Some(mark))?;
-        if mark == 0 && candidate.manifest.schema_version == 2 {
+        if mark == 0 && candidate.manifest_mut().schema_version == 2 {
             return Ok(candidate);
         }
-        candidate.manifest.schema_version = 3;
-        candidate.root.insert("schemaVersion".into(), 3u32.into());
-        candidate.root.insert("model".into(), Value::Mapping(model));
+        candidate.manifest_mut().schema_version = 3;
+        candidate
+            .root_mut()
+            .insert("schemaVersion".into(), 3u32.into());
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
         candidate.restore_document_parameters()?;
         Ok(candidate)
     }

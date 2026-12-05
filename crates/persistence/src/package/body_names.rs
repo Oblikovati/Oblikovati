@@ -5,7 +5,7 @@ impl DocumentPackage {
     /// Example: `let names = package.restore_body_names()?;`.
     pub fn restore_body_names(&self) -> Result<BTreeMap<String, String>, PackageCodecError> {
         let mut names = BTreeMap::new();
-        let Some(section) = self.root.get("bodyNames").and_then(Value::as_mapping) else {
+        let Some(section) = self.root().get("bodyNames").and_then(Value::as_mapping) else {
             return Ok(names);
         };
         for key in section.keys() {
@@ -14,7 +14,7 @@ impl DocumentPackage {
                     "bodyNames key {key:?}: expected a string reference key"
                 ))
             })?;
-            if let Some(name) = super::body_display::body_text(&self.root, "bodyNames", reference)?
+            if let Some(name) = super::body_display::body_text(self.root(), "bodyNames", reference)?
             {
                 names.insert(reference.into(), name.into());
             }
@@ -32,9 +32,9 @@ impl DocumentPackage {
             return Ok(self.clone());
         }
         let mut candidate = self.clone();
-        let section = capture_name_section(self.root.get("bodyNames"), &before, names)?;
+        let section = capture_name_section(self.root().get("bodyNames"), &before, names)?;
         candidate
-            .root
+            .root_mut()
             .insert("bodyNames".into(), Value::Mapping(section));
         Ok(candidate)
     }

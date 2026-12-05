@@ -24,7 +24,7 @@ impl DocumentPackage {
     /// Example: `let units = package.document_units()?;`.
     pub fn document_units(&self) -> Result<UnitsOfMeasure, PackageCodecError> {
         let section = self
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .and_then(|model| model.get("units"));
@@ -125,7 +125,7 @@ pub(super) fn require_preserved_scale(
 ) -> Result<(), PackageCodecError> {
     let stored = package.document_units()?;
     let existing = package
-        .root
+        .root()
         .get("model")
         .and_then(Value::as_mapping)
         .is_some_and(|model| !model.is_empty());

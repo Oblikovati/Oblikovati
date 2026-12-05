@@ -25,7 +25,7 @@ impl DocumentPackage {
     /// Example: `let properties = package.restore_properties()?;`.
     pub fn restore_properties(&self) -> Result<DocumentProperties, PackageCodecError> {
         let section = self
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .and_then(|model| model.get("properties"));

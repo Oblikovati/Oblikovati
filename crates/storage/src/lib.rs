@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Schema-agnostic Oblikovati storage layer: atomic file writes, `DocumentFiles`,
+//! bounded YAML graph parsing & merge-key guards, Corliss OLE framing, and `RawDocumentPackage`.
+
+mod atomic;
+mod binary_text;
+mod corliss_framing;
+mod file_access;
+mod probe;
+mod raw_package;
+mod reader;
+mod stream_file;
+mod yaml_graph;
+mod yaml_write_guard;
+
+#[cfg(test)]
+mod raw_package_tests;
+
+pub use atomic::{
+    AtomicFiles, AtomicWriteError, NativeAtomicFiles, NativeStagedFile, StagedFile, create_file,
+    replace_file,
+};
+pub use binary_text::{decode_base64, decode_raw_url_base64};
+pub use corliss_framing::{
+    CorlissStreamSummary, OLE_COMPOUND_FILE_MAGIC, StorageError, is_ole_compound_file,
+    probe_corliss_streams,
+};
+pub use file_access::{DocumentFiles, MemoryDocumentFiles, MemoryStagedFile, NativeDocumentFiles};
+pub use probe::{NativeProjectFileProbe, ProjectFileProbe, ProjectLookupError};
+pub use raw_package::{
+    DocumentPackageCodec, PackageCodecError, PackageManifest, RawDocumentPackage,
+};
+pub use reader::{NativePackageReader, PackageFileReader};
+pub use stream_file::{read_stream_file, write_stream_file};
+pub use yaml_graph::parse_package_root;
+pub use yaml_write_guard::{reject_ambiguous_merge_keys, reject_ambiguous_merge_value};

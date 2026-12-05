@@ -7,8 +7,8 @@ impl DocumentPackage {
         key: &str,
     ) -> Result<(Option<&str>, Option<&str>), PackageCodecError> {
         Ok((
-            body_text(&self.root, "bodyNames", key)?,
-            body_text(&self.root, "bodyColorStyles", key)?,
+            body_text(self.root(), "bodyNames", key)?,
+            body_text(self.root(), "bodyColorStyles", key)?,
         ))
     }
 }

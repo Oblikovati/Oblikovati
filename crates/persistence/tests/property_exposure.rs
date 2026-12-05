@@ -3,7 +3,7 @@
 use oblikovati_api::types::{MODEL_VALUE_UPPER, USER_PARAM, VariantValue};
 use oblikovati_model::{
     parameter::ParameterCollection,
-    property::{DocumentProperties, USER_DEFINED},
+    property::{DocumentProperties, DocumentPropertyExposure, USER_DEFINED},
     units::UnitsOfMeasure,
 };
 use oblikovati_persistence::package::DocumentPackage;

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::*;
-use oblikovati_model::{parameter::ParameterCollection, units::UnitsOfMeasure};
+use oblikovati_model::{
+    parameter::ParameterCollection, property::DocumentPropertyExposure, units::UnitsOfMeasure,
+};
 
 impl DocumentPackage {
     /// Rebuild parameter provenance from saved export flags after decoding authored records.

@@ -14,7 +14,7 @@ impl DocumentPackage {
         let section = asset_section(self);
         let recipe: AssetRecipe = serde_yaml_ng::from_value(section).map_err(asset_error)?;
         recipe
-            .restore(self.manifest.schema_version)
+            .restore(self.manifest().schema_version)
             .map_err(asset_error)
     }
     /// Capture asset intent without dropping other recipe content; example: `package.with_assets(&snapshot.assets)?`.
@@ -30,8 +30,10 @@ impl DocumentPackage {
             .as_ref()
             .is_some_and(|assignments| assignments.has_occurrences())
         {
-            candidate.manifest.schema_version = 3;
-            candidate.root.insert("schemaVersion".into(), 3u32.into());
+            candidate.manifest_mut().schema_version = 3;
+            candidate
+                .root_mut()
+                .insert("schemaVersion".into(), 3u32.into());
         }
         if candidate.restore_assets()? != *assets {
             return Err(asset_error(
@@ -48,7 +50,7 @@ impl DocumentPackage {
     ) -> Result<Self, PackageCodecError> {
         let mut candidate = self.clone();
         let mut model = candidate
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
@@ -59,13 +61,15 @@ impl DocumentPackage {
         } else {
             model.insert("materials".into(), section);
         }
-        candidate.root.insert("model".into(), Value::Mapping(model));
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
         Ok(candidate)
     }
 }
 fn asset_section(package: &DocumentPackage) -> Value {
     package
-        .root
+        .root()
         .get("model")
         .and_then(|model| model.get("materials"))
         .filter(|section| !section.is_null())

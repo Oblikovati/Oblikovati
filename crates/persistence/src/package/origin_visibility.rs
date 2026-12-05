@@ -7,7 +7,7 @@ impl DocumentPackage {
     /// Restore origin display state; example: `package.restore_origin_visibility()?`.
     pub fn restore_origin_visibility(&self) -> Result<OriginVisibility, PackageCodecError> {
         let mut visibility = OriginVisibility::default();
-        let Some(section) = self.root.get("originVisibility") else {
+        let Some(section) = self.root().get("originVisibility") else {
             return Ok(visibility);
         };
         if section.is_null() {
@@ -40,7 +40,7 @@ impl DocumentPackage {
             entries.insert(item_name(item).into(), visibility.is_visible(item).into());
         }
         candidate
-            .root
+            .root_mut()
             .insert("originVisibility".into(), Value::Mapping(entries));
         Ok(candidate)
     }

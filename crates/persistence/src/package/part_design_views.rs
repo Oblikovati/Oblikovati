@@ -15,10 +15,10 @@ impl DocumentPackage {
         &self,
         ids: &mut RecipeIdAllocator,
     ) -> Result<Option<PartDesignViews>, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_PART.0 {
+        if self.manifest().document_type != DOCUMENT_PART.0 {
             return self.reject_nonpart_view_section();
         }
-        let Some(section) = self.root.get(SECTION) else {
+        let Some(section) = self.root().get(SECTION) else {
             return self.migrate_legacy_part_view_names(ids).map(Some);
         };
         let legacy = self.restore_design_views()?;
@@ -38,10 +38,10 @@ impl DocumentPackage {
     }
 
     fn reject_nonpart_view_section(&self) -> Result<Option<PartDesignViews>, PackageCodecError> {
-        if self.root.contains_key(SECTION) {
+        if self.root().contains_key(SECTION) {
             return Err(PackageCodecError(format!(
                 "document type {} with {SECTION}: expected a part document",
-                self.manifest.document_type
+                self.manifest().document_type
             )));
         }
         Ok(None)
@@ -81,18 +81,18 @@ impl DocumentPackage {
         &self,
         views: Option<&PartDesignViews>,
     ) -> Result<Self, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_PART.0 {
+        if self.manifest().document_type != DOCUMENT_PART.0 {
             if views.is_some() {
                 return Err(PackageCodecError(format!(
                     "document type {} with part views: expected a part document",
-                    self.manifest.document_type
+                    self.manifest().document_type
                 )));
             }
             self.reject_nonpart_view_section()?;
             return Ok(self.clone());
         }
         let Some(views) = views else {
-            if self.root.contains_key(SECTION) {
+            if self.root().contains_key(SECTION) {
                 return Err(PackageCodecError(
                     "part views None: expected retained part view recipes".into(),
                 ));
@@ -108,8 +108,8 @@ impl DocumentPackage {
             ))
         })?;
         let mut candidate = self.clone();
-        candidate.root.insert(SECTION.into(), encoded);
-        candidate.root.remove("designViews");
+        candidate.root_mut().insert(SECTION.into(), encoded);
+        candidate.root_mut().remove("designViews");
         Ok(candidate)
     }
 }
@@ -133,20 +133,20 @@ mod tests {
         assert_eq!(views.list().last().unwrap().name(), "Review");
         let stored = package.with_part_design_views(Some(&views)).unwrap();
         assert!(stored.with_part_design_views(None).is_err());
-        assert!(!stored.root.contains_key("designViews"));
+        assert!(!stored.root().contains_key("designViews"));
         assert_eq!(
             stored
                 .restore_part_design_views(&mut RecipeIdAllocator::default())
                 .unwrap(),
             Some(views)
         );
-        super::super::validation::validate_root(&stored.root).unwrap();
+        super::super::validation::validate_root(stored.root()).unwrap();
     }
 
     #[test]
     fn reject_bad_recipes_and_nonpart_recipes() {
         let mut part = DocumentPackage::empty(DOCUMENT_PART, "Part");
-        part.root.insert(SECTION.into(), Value::from(2));
+        part.root_mut().insert(SECTION.into(), Value::from(2));
         assert!(
             part.restore_part_design_views(&mut RecipeIdAllocator::default())
                 .is_err()
@@ -163,7 +163,7 @@ mod tests {
                 .with_part_design_views(Some(&PartDesignViews::default()))
                 .is_err()
         );
-        drawing.root.insert(SECTION.into(), Value::Null);
+        drawing.root_mut().insert(SECTION.into(), Value::Null);
         assert!(
             drawing
                 .restore_part_design_views(&mut RecipeIdAllocator::default())

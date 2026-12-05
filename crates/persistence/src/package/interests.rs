@@ -24,7 +24,7 @@ impl DocumentPackage {
     /// Restore validated add-in discovery records in their stored order.
     /// Example: `let interests = package.restore_interests()?;`.
     pub fn restore_interests(&self) -> Result<DocumentInterests, PackageCodecError> {
-        let records: Vec<StoredInterest> = match self.root.get("interests") {
+        let records: Vec<StoredInterest> = match self.root().get("interests") {
             None | Some(Value::Null) => Vec::new(),
             Some(section) => serde_yaml_ng::from_value(section.clone()).map_err(codec_error)?,
         };
@@ -47,14 +47,14 @@ impl DocumentPackage {
     pub fn with_interests(&self, interests: &DocumentInterests) -> Result<Self, PackageCodecError> {
         self.restore_interests()?;
         let mut candidate = self.clone();
-        candidate.root.remove("interests");
+        candidate.root_mut().remove("interests");
         if !interests.records().is_empty() {
             let records: Vec<StoredInterest> = interests
                 .records()
                 .iter()
                 .map(StoredInterest::capture)
                 .collect();
-            candidate.root.insert(
+            candidate.root_mut().insert(
                 "interests".into(),
                 serde_yaml_ng::to_value(records).map_err(codec_error)?,
             );

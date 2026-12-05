@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::*;
+use oblikovati_model::property::DocumentPropertyExposure;
 
 pub(super) fn parameter_workspace(parameters: ParameterCollection<u64>) -> (Workspace, u64) {
     parameter_workspace_observer(parameters, QueryObserver::default())

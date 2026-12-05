@@ -19,7 +19,7 @@ impl DocumentPackage {
     /// Read the stored picture; a file saved without one has none.
     /// Example: `let picture = package.restore_preview_picture()?;`.
     pub fn restore_preview_picture(&self) -> Result<Option<SavedPicture>, PackageCodecError> {
-        self.root.get(SECTION).map(picture_of_section).transpose()
+        self.root().get(SECTION).map(picture_of_section).transpose()
     }
     /// Store this picture, or leave the file without one.
     /// Example: `let saved = package.with_preview_picture(Some(&picture));`.
@@ -28,11 +28,11 @@ impl DocumentPackage {
         match picture {
             Some(picture) => {
                 candidate
-                    .root
+                    .root_mut()
                     .insert(SECTION.into(), section_of_picture(picture));
             }
             None => {
-                candidate.root.remove(SECTION);
+                candidate.root_mut().remove(SECTION);
             }
         }
         candidate
@@ -117,7 +117,7 @@ mod tests {
         let mut package = package().with_preview_picture(Some(&picture()));
         let mut section = section_of_picture(&picture());
         section[WIDTH] = 3.into();
-        package.root.insert(SECTION.into(), section);
+        package.root_mut().insert(SECTION.into(), section);
         let refusal = package.restore_preview_picture().unwrap_err();
         assert!(
             refusal.0.contains("6 bytes") && refusal.0.contains("9 bytes"),

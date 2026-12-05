@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use super::{UnitError, UnitsOfMeasure, engineering, number};
 use crate::{
     parameter::CustomPropertyFormat,
     quantity::{Dimension, Quantity},
 };
 use oblikovati_api::types::*;
+use oblikovati_foundation::{
+    UnitError, UnitsOfMeasure, format_fixed_decimal, format_fraction, format_with_unit,
+};
+#[path = "property/angular.rs"]
 mod angular;
 
 impl CustomPropertyFormat {
@@ -28,7 +31,7 @@ impl CustomPropertyFormat {
         } else {
             ""
         };
-        Ok(VariantValue::String(number::with_unit(text, suffix)))
+        Ok(VariantValue::String(format_with_unit(text, suffix)))
     }
 
     fn format_text(
@@ -40,12 +43,12 @@ impl CustomPropertyFormat {
         let precision = self.precision.0;
         if precision <= PRECISION_EIGHT_DECIMAL_PLACES.0 {
             return Ok(trim_decimal(
-                number::fixed(value, (precision - PRECISION_ZERO_DECIMAL_PLACE.0).into())?,
+                format_fixed_decimal(value, (precision - PRECISION_ZERO_DECIMAL_PLACE.0).into())?,
                 self,
             ));
         }
         if precision <= PRECISION_ONE_TWENTY_EIGHTHS_FRACTIONAL.0 {
-            return engineering::fraction(value, 1 << (precision - PRECISION_ZERO_FRACTIONAL.0));
+            return format_fraction(value, 1 << (precision - PRECISION_ZERO_FRACTIONAL.0));
         }
         angular::format(units.named_value(quantity, "deg")?, self)
     }

@@ -18,10 +18,10 @@ impl DocumentPackage {
             ("documentType".into(), kind.0.into()),
             ("displayName".into(), name.into()),
         ]);
+        let raw = RawDocumentPackage::from_parts(manifest, root)
+            .expect("empty schema-2 envelope has valid streams");
         Self {
-            manifest,
-            root,
-            streams: BTreeMap::new(),
+            raw,
             resources: BTreeMap::new(),
         }
     }
@@ -31,8 +31,8 @@ impl DocumentPackage {
     /// Mark a new package as a registered flavor of its document type.
     /// Example: `DocumentPackage::empty(DOCUMENT_PART, "Bracket").with_sub_type(id)`.
     pub fn with_sub_type(mut self, sub_type: &str) -> Self {
-        self.manifest.sub_type = sub_type.into();
-        self.root.insert("subType".into(), sub_type.into());
+        self.manifest_mut().sub_type = sub_type.into();
+        self.root_mut().insert("subType".into(), sub_type.into());
         self
     }
 }

@@ -8,7 +8,7 @@ impl DocumentPackage {
     /// Example: `let settings = package.restore_sketch_settings()?;`.
     pub fn restore_sketch_settings(&self) -> Result<Option<SketchSettings>, PackageCodecError> {
         let Some(section) = self
-            .root
+            .root()
             .get("sketchSettings")
             .filter(|value| !value.is_null())
         else {
@@ -33,9 +33,9 @@ impl DocumentPackage {
             return Ok(self.clone());
         }
         let mut candidate = self.clone();
-        candidate.root.remove("sketchSettings");
+        candidate.root_mut().remove("sketchSettings");
         if let Some(settings) = settings {
-            candidate.root.insert(
+            candidate.root_mut().insert(
                 "sketchSettings".into(),
                 Value::Mapping(self.updated_sketch_settings(settings)?),
             );
@@ -48,7 +48,7 @@ impl DocumentPackage {
     ) -> Result<Mapping, PackageCodecError> {
         require_finite_spacing(settings)?;
         let mut section = self
-            .root
+            .root()
             .get("sketchSettings")
             .and_then(Value::as_mapping)
             .cloned()

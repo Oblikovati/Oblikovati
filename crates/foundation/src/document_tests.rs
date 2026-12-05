@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+use crate::{
+    Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DomainError, EditHistory,
+    ParameterId,
+};
+use oblikovati_api::types::{
+    DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING, DOCUMENT_PART, DOCUMENT_PRESENTATION, DocumentType,
+};
+
+#[derive(Clone, Debug)]
+struct TestPartDoc {
+    base: DocumentBase,
+    feature_count: u32,
+}
+
+impl Document for TestPartDoc {
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Part
+    }
+
+    fn base(&self) -> &DocumentBase {
+        &self.base
+    }
+
+    fn base_mut(&mut self) -> &mut DocumentBase {
+        &mut self.base
+    }
+
+    fn on_parameters_changed(&mut self, changed: &[ParameterId]) -> Result<(), DomainError> {
+        if !changed.is_empty() {
+            self.base.mark_dirty();
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn document_kind_maps_all_wire_values_and_rejects_unknown() {
+    for (kind, wire) in [
+        (DocumentKind::Part, DOCUMENT_PART),
+        (DocumentKind::Assembly, DOCUMENT_ASSEMBLY),
+        (DocumentKind::Drawing, DOCUMENT_DRAWING),
+        (DocumentKind::Presentation, DOCUMENT_PRESENTATION),
+    ] {
+        assert_eq!(kind.to_wire(), wire);
+        assert_eq!(DocumentKind::from_wire(wire).unwrap(), kind);
+        let json = serde_json::to_string(&kind).unwrap();
+        assert_eq!(serde_json::from_str::<DocumentKind>(&json).unwrap(), kind);
+    }
+    let err = DocumentKind::from_wire(DocumentType(99)).unwrap_err();
+    assert!(err.to_string().contains("documentType 99"));
+}
+
+#[test]
+fn edit_history_supports_transactions_undo_redo_checkpoints_and_monotonic_ids() {
+    let mut base = DocumentBase::new(DocumentId::new(42).unwrap(), "Bracket");
+    let guid: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    base.set_guid(guid);
+    assert_eq!(base.id().raw(), 42);
+    assert_eq!(base.guid(), Some(guid));
+    assert!(!base.is_dirty());
+    base.metadata_mut().sub_type = "sheet-metal".into();
+    assert!(base.is_dirty());
+    base.mark_clean();
+    assert!(!base.is_dirty());
+
+    let mut history = EditHistory::new(
+        TestPartDoc {
+            base,
+            feature_count: 0,
+        },
+        2,
+    );
+    assert!(!history.can_undo() && !history.can_redo());
+    assert!(history.commit().is_err());
+    assert!(history.rollback().is_err());
+    assert!(history.undo().is_err());
+    assert!(history.redo().is_err());
+
+    let cp0 = history.checkpoint().unwrap();
+
+    // Commit edit 1 with recipe ID reservation.
+    let doc = history.begin_transaction().unwrap();
+    assert_eq!(doc.base_mut().reservations_mut().allocate().unwrap(), 1);
+    doc.feature_count = 1;
+    assert!(history.begin_transaction().is_err());
+    assert!(history.undo().is_err());
+    assert_eq!(history.commit().unwrap(), 1);
+    assert_eq!(history.generation(), 1);
+
+    // Rollback edit 2 must NOT rewind reserved recipe ID 2.
+    let doc = history.begin_transaction().unwrap();
+    assert_eq!(doc.base_mut().reservations_mut().allocate().unwrap(), 2);
+    doc.feature_count = 99;
+    history.rollback().unwrap();
+    assert_eq!(history.current().feature_count, 1);
+    assert_eq!(history.current().base().reservations().high_water(), 2);
+
+    // Undo and redo preserve high-water mark 2.
+    assert_eq!(history.undo().unwrap(), 2);
+    assert_eq!(history.current().feature_count, 0);
+    assert_eq!(history.current().base().reservations().high_water(), 2);
+    assert!(history.can_redo());
+    assert_eq!(history.redo().unwrap(), 3);
+    assert_eq!(history.current().feature_count, 1);
+
+    // Bounded depth evicts oldest undo entry cleanly.
+    for next in [2, 3] {
+        let doc = history.begin_transaction().unwrap();
+        doc.feature_count = next;
+        history.commit().unwrap();
+    }
+    assert_eq!(history.current().feature_count, 3);
+
+    // Restore checkpoint preserves high-water mark and advances generation.
+    history.restore_checkpoint(cp0).unwrap();
+    assert_eq!(history.current().feature_count, 0);
+    assert_eq!(history.current().base().reservations().high_water(), 2);
+}

@@ -10,13 +10,13 @@ impl DocumentPackage {
     /// Restore a validated part iPart factory if present.
     /// Example: `package.restore_ipart_factory()?` before history construction.
     pub fn restore_ipart_factory(&self) -> Result<Option<IpartFactory>, PackageCodecError> {
-        let Some(section) = self.root.get(SECTION) else {
+        let Some(section) = self.root().get(SECTION) else {
             return Ok(None);
         };
-        if self.manifest.document_type != DOCUMENT_PART.0 {
+        if self.manifest().document_type != DOCUMENT_PART.0 {
             return Err(PackageCodecError(format!(
                 "document type {} with {SECTION}: expected a part document",
-                self.manifest.document_type
+                self.manifest().document_type
             )));
         }
         if section.is_null() {
@@ -38,15 +38,15 @@ impl DocumentPackage {
         &self,
         factory: Option<&IpartFactory>,
     ) -> Result<Self, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_PART.0 && factory.is_some() {
+        if self.manifest().document_type != DOCUMENT_PART.0 && factory.is_some() {
             return Err(PackageCodecError(format!(
                 "document type {}, iPart factory present true: expected part document",
-                self.manifest.document_type
+                self.manifest().document_type
             )));
         }
         let mut candidate = self.clone();
         let Some(factory) = factory else {
-            candidate.root.remove(SECTION);
+            candidate.root_mut().remove(SECTION);
             return Ok(candidate);
         };
         factory.validate().map_err(PackageCodecError)?;
@@ -55,7 +55,7 @@ impl DocumentPackage {
                 "iPart factory {factory:?}: expected serializable native content: {cause}"
             ))
         })?;
-        candidate.root.insert(SECTION.into(), encoded);
+        candidate.root_mut().insert(SECTION.into(), encoded);
         Ok(candidate)
     }
 }
@@ -96,7 +96,7 @@ mod tests {
             restored.edit_scope,
             oblikovati_model::ipart_factory::IpartEditScope::Member
         );
-        super::super::validation::validate_root(&decoded.root).unwrap();
+        super::super::validation::validate_root(decoded.root()).unwrap();
     }
 
     #[test]

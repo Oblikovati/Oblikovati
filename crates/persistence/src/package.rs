@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use serde::Deserialize;
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::BTreeMap;
-use std::{error::Error, fmt};
 
 mod assembly_support;
 mod attachments;
@@ -12,7 +10,6 @@ mod assembly_view_snapshot;
 mod attributes;
 pub use assembly_view_snapshot::{AssemblySourceRecord, SavedAssemblyTriangle, SavedAssemblyView};
 mod binary_text;
-mod container;
 mod copy_metadata;
 mod drawing;
 mod drawing_view_snapshot;
@@ -45,7 +42,6 @@ pub use resource_import::ResourceImportError;
 mod resource_read;
 pub use resource_read::{ApplicationResources, ResourceReadError};
 mod resources;
-mod streams;
 mod units;
 pub use parameters::RestoredParameters;
 mod save;
@@ -58,41 +54,19 @@ mod snapshot;
 pub use sketches::RestoredDocumentSketches;
 pub use snapshot::{ParameterPackageTarget, SnapshotPackageError};
 mod validation;
-pub(crate) mod yaml_graph;
 pub(crate) mod yaml_write_guard;
 pub use oblikovati_model::resource::{DocumentResource as PackageResource, ResourceContents};
+pub use oblikovati_storage::{
+    PackageCodecError, PackageManifest, RawDocumentPackage, is_ole_compound_file,
+};
 pub use save::{PackageSaveError, PackageSaveTarget};
 
-/// File-level metadata. Document kind remains a numeric wire value until host validation.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct PackageManifest {
-    pub schema_version: u32,
-    pub document_type: u32,
-    #[serde(default)]
-    pub sub_type: String,
-    #[serde(default)]
-    pub display_name: String,
-}
-
-/// A versioned YAML package with native YAML sections retained behind this boundary.
+/// A versioned YAML package wrapping schema-agnostic [`RawDocumentPackage`] plus decoded resources.
 /// Reading an envelope does not authorize executing or editing its recipe.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DocumentPackage {
-    manifest: PackageManifest,
-    root: Mapping,
-    streams: BTreeMap<String, Vec<u8>>,
+    raw: RawDocumentPackage,
     resources: BTreeMap<String, PackageResource>,
-}
-
-/// A refused package with an input-specific diagnostic.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PackageCodecError(String);
-
-impl PackageCodecError {
-    pub(crate) fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
-    }
 }
 
 impl DocumentPackage {
@@ -105,37 +79,13 @@ impl DocumentPackage {
     /// # Ok::<(), oblikovati_persistence::package::PackageCodecError>(())
     /// ```
     pub fn decode(encoded: &[u8]) -> Result<Self, PackageCodecError> {
-        if encoded.starts_with(b"PK\x03\x04") {
-            return Err(PackageCodecError(
-                "legacy ZIP input: expected schema-2 YAML".into(),
-            ));
-        }
-        if encoded.starts_with(crate::inventor_part::OLE_COMPOUND_FILE_MAGIC) {
+        if is_ole_compound_file(encoded) {
             return crate::inventor_part::decode_inventor_part_package(encoded);
         }
-        let root = yaml_graph::parse_package_root(encoded)?;
-        validation::validate_root(&root)?;
-        let manifest: PackageManifest =
-            serde_yaml_ng::from_value(Value::Mapping(root.clone())).map_err(codec_error)?;
-        if !matches!(manifest.schema_version, 2 | 3) {
-            return Err(PackageCodecError(format!(
-                "schemaVersion {}: expected supported schema 2 or 3",
-                manifest.schema_version
-            )));
-        }
-        Self::from_root(root, manifest)
-    }
-
-    fn from_root(root: Mapping, manifest: PackageManifest) -> Result<Self, PackageCodecError> {
-        validation::validate_root(&root)?;
-        let streams = resources::decode_streams(&root)?;
-        let resources = resources::decode_resources(&root)?;
-        Ok(Self {
-            manifest,
-            root,
-            streams,
-            resources,
-        })
+        let raw = RawDocumentPackage::decode(encoded)?;
+        validation::validate_root(raw.root())?;
+        let resources = resources::decode_resources(raw.root())?;
+        Ok(Self { raw, resources })
     }
 
     /// Encode retained section values as native YAML, without interpreting geometry.
@@ -147,22 +97,55 @@ impl DocumentPackage {
     /// # Ok::<(), oblikovati_persistence::package::PackageCodecError>(())
     /// ```
     pub fn encode(&self) -> Result<Vec<u8>, PackageCodecError> {
-        yaml_write_guard::reject_ambiguous_merge_keys(&self.root)?;
-        serde_yaml_ng::to_string(&self.root)
-            .map(String::into_bytes)
-            .map_err(codec_error)
+        self.raw.encode()
+    }
+
+    /// Borrow the underlying schema-agnostic [`RawDocumentPackage`] container.
+    pub fn raw(&self) -> &RawDocumentPackage {
+        &self.raw
     }
 
     /// Inspect metadata without bypassing package validation.
     /// Example: `let name = &package.manifest().display_name;`.
     pub fn manifest(&self) -> &PackageManifest {
-        &self.manifest
+        self.raw.manifest()
     }
 
     /// Read decoded add-in data without changing the preserved file representation.
     /// Example: `let payload = package.streams().get("addin/state");`.
     pub fn streams(&self) -> &BTreeMap<String, Vec<u8>> {
-        &self.streams
+        self.raw.streams()
+    }
+
+    /// Store owned bytes in one named stream, retaining every unrelated section.
+    /// Example: `let updated = package.with_stream("addin/state", &[1, 2]);`.
+    pub fn with_stream(&self, name: &str, bytes: &[u8]) -> Self {
+        Self {
+            raw: self.raw.with_stream(name, bytes),
+            resources: self.resources.clone(),
+        }
+    }
+
+    /// Remove one stream; an absent name leaves the package representation unchanged.
+    /// Example: `let updated = package.without_stream("addin/obsolete");`.
+    pub fn without_stream(&self, name: &str) -> Self {
+        Self {
+            raw: self.raw.without_stream(name),
+            resources: self.resources.clone(),
+        }
+    }
+
+    /// Drop only regenerable `cache/` streams and report uncompressed bytes reclaimed.
+    /// Example: `let (compacted, reclaimed) = package.without_caches()?;`.
+    pub fn without_caches(&self) -> Result<(Self, usize), PackageCodecError> {
+        let (raw, reclaimed) = self.raw.without_caches()?;
+        Ok((
+            Self {
+                raw,
+                resources: self.resources.clone(),
+            },
+            reclaimed,
+        ))
     }
 
     /// Inspect imported resources with encoding already classified and validated.
@@ -174,15 +157,27 @@ impl DocumentPackage {
     /// Extract a section for its domain decoder, retaining its native YAML shape.
     /// Example: `let recipe = package.section_yaml("model")?;`.
     pub fn section_yaml(&self, name: &str) -> Result<Option<Vec<u8>>, PackageCodecError> {
-        self.root
-            .get(Value::String(name.to_owned()))
-            .map(|section| {
-                yaml_write_guard::reject_ambiguous_merge_value(section)?;
-                serde_yaml_ng::to_string(section)
-                    .map(String::into_bytes)
-                    .map_err(codec_error)
-            })
-            .transpose()
+        self.raw.section_yaml(name)
+    }
+
+    pub(super) fn root(&self) -> &Mapping {
+        self.raw.root()
+    }
+
+    pub(super) fn root_mut(&mut self) -> &mut Mapping {
+        self.raw.root_mut()
+    }
+
+    pub(super) fn manifest_mut(&mut self) -> &mut PackageManifest {
+        self.raw.manifest_mut()
+    }
+
+    #[cfg(test)]
+    pub(super) fn empty_container() -> Self {
+        Self {
+            raw: RawDocumentPackage::empty_container(),
+            resources: BTreeMap::new(),
+        }
     }
 }
 
@@ -191,14 +186,6 @@ fn codec_error(error: serde_yaml_ng::Error) -> PackageCodecError {
         "YAML input: expected one valid schema-2 mapping: {error}"
     ))
 }
-
-impl fmt::Display for PackageCodecError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
-
-impl Error for PackageCodecError {}
 
 pub(crate) mod assets;
 

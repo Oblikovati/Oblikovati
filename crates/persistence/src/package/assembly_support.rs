@@ -7,14 +7,14 @@ use oblikovati_model::assembly::AssemblyOccurrenceRecipe;
 impl DocumentPackage {
     /// Read the Go assembly's first-placement option; example: `package.ground_first_component()?`.
     pub fn ground_first_component(&self) -> Result<bool, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_ASSEMBLY.0 {
+        if self.manifest().document_type != DOCUMENT_ASSEMBLY.0 {
             return Err(PackageCodecError(format!(
                 "document type {}: expected an assembly",
-                self.manifest.document_type
+                self.manifest().document_type
             )));
         }
         let Some(options) = self
-            .root
+            .root()
             .get("model")
             .and_then(|model| model.get("options"))
         else {
@@ -39,11 +39,11 @@ impl DocumentPackage {
     pub fn assembly_occurrences(
         &self,
     ) -> Result<Option<Vec<AssemblyOccurrenceRecipe>>, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_ASSEMBLY.0 {
+        if self.manifest().document_type != DOCUMENT_ASSEMBLY.0 {
             return Ok(None);
         }
         let Some(value) = self
-            .root
+            .root()
             .get("model")
             .and_then(|model| model.get("occurrences"))
         else {
@@ -111,7 +111,7 @@ impl DocumentPackage {
         let (previous, prior_mark) = self.assembly_occurrences_for_open()?.ok_or_else(|| {
             PackageCodecError(format!(
                 "document type {}: expected an assembly",
-                self.manifest.document_type
+                self.manifest().document_type
             ))
         })?;
         for record in records {
@@ -130,7 +130,7 @@ impl DocumentPackage {
         let encoded = serde_yaml_ng::to_value(records).map_err(|cause| PackageCodecError(format!("assembly occurrences {records:?}: expected serializable occurrence records: {cause}")))?;
         let mut candidate = self.clone();
         let mut model = candidate
-            .root
+            .root()
             .get("model")
             .and_then(Value::as_mapping)
             .cloned()
@@ -144,10 +144,14 @@ impl DocumentPackage {
                 })?,
             );
             model.insert("occurrenceHighWater".into(), mark.into());
-            candidate.manifest.schema_version = 3;
-            candidate.root.insert("schemaVersion".into(), 3u32.into());
+            candidate.manifest_mut().schema_version = 3;
+            candidate
+                .root_mut()
+                .insert("schemaVersion".into(), 3u32.into());
         }
-        candidate.root.insert("model".into(), Value::Mapping(model));
+        candidate
+            .root_mut()
+            .insert("model".into(), Value::Mapping(model));
         Ok(candidate)
     }
     fn require_safe_occurrence_change(
@@ -157,7 +161,7 @@ impl DocumentPackage {
         references: Option<&std::collections::BTreeSet<String>>,
     ) -> Result<(), PackageCodecError> {
         for name in ["patterns", "features"] {
-            if let Some(value) = self.root.get("model").and_then(|model| model.get(name))
+            if let Some(value) = self.root().get("model").and_then(|model| model.get(name))
                 && !value.is_null()
                 && !value.as_sequence().is_some_and(Vec::is_empty)
             {
@@ -170,11 +174,11 @@ impl DocumentPackage {
     }
     /// Refuse live reconstruction until components can be resolved; example: `package.require_supported_assembly()?` before registration.
     pub fn require_supported_assembly(&self) -> Result<(), PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_ASSEMBLY.0 {
+        if self.manifest().document_type != DOCUMENT_ASSEMBLY.0 {
             return Ok(());
         }
         for name in ["occurrences", "patterns"] {
-            let Some(value) = self.root.get("model").and_then(|model| model.get(name)) else {
+            let Some(value) = self.root().get("model").and_then(|model| model.get(name)) else {
                 continue;
             };
             if !value.is_null() && !value.as_sequence().is_some_and(Vec::is_empty) {
@@ -190,7 +194,7 @@ impl DocumentPackage {
             return Ok(());
         };
         for name in ["patterns", "features"] {
-            let Some(value) = self.root.get("model").and_then(|model| model.get(name)) else {
+            let Some(value) = self.root().get("model").and_then(|model| model.get(name)) else {
                 continue;
             };
             if !value.is_null() && !value.as_sequence().is_some_and(Vec::is_empty) {
@@ -256,7 +260,7 @@ fn same_occurrence_ids(
             .all(|(a, b)| a.session_id == b.session_id)
 }
 fn has_occurrence_identity_metadata(package: &DocumentPackage) -> bool {
-    let model = package.root.get("model");
+    let model = package.root().get("model");
     model.and_then(|m| m.get("occurrenceIds")).is_some()
         || model.and_then(|m| m.get("occurrenceHighWater")).is_some()
 }
@@ -264,7 +268,7 @@ fn restore_occurrence_identities(
     package: &DocumentPackage,
     records: &[AssemblyOccurrenceRecipe],
 ) -> Result<(Option<Vec<u64>>, u64), PackageCodecError> {
-    let model = package.root.get("model");
+    let model = package.root().get("model");
     let raw_ids = model.and_then(|m| m.get("occurrenceIds"));
     let raw_mark = model.and_then(|m| m.get("occurrenceHighWater"));
     if raw_ids.is_none() && raw_mark.is_none() {
@@ -281,10 +285,10 @@ fn restore_occurrence_identities(
             "assembly occurrence identity metadata: expected schema 3 with both occurrenceIds and occurrenceHighWater".into(),
         ));
     };
-    if package.manifest.schema_version < 3 {
+    if package.manifest().schema_version < 3 {
         return Err(PackageCodecError(format!(
             "assembly occurrence identity metadata in schema {}: expected schema 3",
-            package.manifest.schema_version
+            package.manifest().schema_version
         )));
     }
     let ids: Vec<u64> = serde_yaml_ng::from_value(raw_ids.clone()).map_err(|cause| {

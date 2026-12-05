@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-storage"
+description = "Schema-agnostic atomic file I/O, DocumentFiles, Corliss stream framing, and RawDocumentPackage container for Oblikovati"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+base64 = "=0.22.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_yaml_ng = "=0.10.0"
+tempfile = "=3.27.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+corliss = { git = "https://github.com/Oblikovati/Corliss", rev = "872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb", version = "=0.1.0" }

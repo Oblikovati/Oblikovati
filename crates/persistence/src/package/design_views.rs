@@ -4,7 +4,7 @@ const SECTION: &str = "designViews";
 impl DocumentPackage {
     /// Restore a document's named design views; example: `package.restore_design_views()?`.
     pub fn restore_design_views(&self) -> Result<Vec<String>, PackageCodecError> {
-        let Some(section) = self.root.get(SECTION) else {
+        let Some(section) = self.root().get(SECTION) else {
             return Ok(Vec::new());
         };
         serde_yaml_ng::from_value(section.clone()).map_err(|cause| {
@@ -24,7 +24,9 @@ impl DocumentPackage {
             .iter()
             .map(|name| Value::from(name.as_str()))
             .collect();
-        candidate.root.insert(SECTION.into(), Value::Sequence(list));
+        candidate
+            .root_mut()
+            .insert(SECTION.into(), Value::Sequence(list));
         Ok(candidate)
     }
 }
@@ -42,7 +44,7 @@ pub fn design_view_names_of_file(path: &std::path::Path) -> Vec<String> {
 impl DocumentPackage {
     fn open_option_design_view_names(&self) -> Result<Vec<String>, PackageCodecError> {
         use oblikovati_api::contract::PartDesignView as _;
-        if self.manifest.document_type != oblikovati_api::types::DOCUMENT_PART.0 {
+        if self.manifest().document_type != oblikovati_api::types::DOCUMENT_PART.0 {
             return self.restore_design_views();
         }
         let mut ids = self.restore_document_parameters()?.ids;
@@ -90,7 +92,10 @@ mod tests {
     fn view_names_round_trip_and_an_empty_list_leaves_the_package_unchanged() {
         let package = DocumentPackage::empty_container();
         assert!(package.restore_design_views().unwrap().is_empty());
-        assert_eq!(package.with_design_views(&[]).unwrap().root, package.root);
+        assert_eq!(
+            package.with_design_views(&[]).unwrap().root(),
+            package.root()
+        );
         let names = vec!["Front".to_owned()];
         let saved = package.with_design_views(&names).unwrap();
         assert_eq!(saved.restore_design_views().unwrap(), names);
@@ -104,7 +109,7 @@ mod tests {
     #[test]
     fn a_malformed_section_names_what_was_expected() {
         let mut package = DocumentPackage::empty_container();
-        package.root.insert(SECTION.into(), Value::from(3));
+        package.root_mut().insert(SECTION.into(), Value::from(3));
         let cause = package.restore_design_views().unwrap_err().to_string();
         assert!(cause.contains("expected a list of view names"), "{cause}");
     }

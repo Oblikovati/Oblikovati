@@ -29,7 +29,7 @@ impl DocumentPackage {
     /// Read the persisted identity record for validation/restoration by the model.
     /// Example: `let record = package.identity_record()?;`.
     pub fn identity_record(&self) -> Result<Option<FileIdentityRecord>, PackageCodecError> {
-        match self.root.get(Value::String("identity".into())) {
+        match self.root().get(Value::String("identity".into())) {
             None | Some(Value::Null) => Ok(None),
             Some(record) => serde_yaml_ng::from_value(record.clone())
                 .map(Some)
@@ -41,7 +41,7 @@ impl DocumentPackage {
     /// Example: `let digest = package.recipe_digest()?;`.
     pub fn recipe_digest(&self) -> Result<Option<RecipeDigest>, PackageCodecError> {
         if matches!(
-            self.root.get(Value::String("model".into())),
+            self.root().get(Value::String("model".into())),
             None | Some(Value::Null)
         ) {
             return Ok(None);
@@ -62,7 +62,7 @@ impl DocumentPackage {
         }
         let record =
             serde_yaml_ng::to_value(FileIdentityRecord::from(identity)).map_err(codec_error)?;
-        let mut root = self.root.clone();
+        let mut root = self.root().clone();
         root.insert(Value::String("identity".into()), record.clone());
         super::yaml_write_guard::reject_ambiguous_merge_keys(&root)?;
         let encoded = serde_yaml_ng::to_string(&root)
@@ -108,7 +108,7 @@ impl<Files: AtomicFiles> DocumentSaveTarget for PackageSaveTarget<'_, Files> {
             .map_err(PackageSaveError::Codec)?;
         replace_file(self.destination, &encoded, self.files).map_err(PackageSaveError::Write)?;
         self.package
-            .root
+            .root_mut()
             .insert(Value::String("identity".into()), record);
         Ok(())
     }

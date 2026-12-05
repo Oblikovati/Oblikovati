@@ -43,14 +43,14 @@ impl DocumentPackage {
         units: UnitsOfMeasure,
     ) -> Result<RestoredParameters, PackageCodecError> {
         let records = self.parameter_records()?;
-        if self.manifest.schema_version < 3
+        if self.manifest().schema_version < 3
             && records
                 .iter()
                 .any(|record| record.expression_context.is_some() || record.built_in.is_some())
         {
             return Err(PackageCodecError(format!(
                 "scalar expressionContext or builtIn in document schema {}: expected document schema 3",
-                self.manifest.schema_version
+                self.manifest().schema_version
             )));
         }
         let (live_ids, allocator) = identities::restore_ids(self, &records)?;
@@ -63,18 +63,18 @@ impl DocumentPackage {
             record.restore(id, &mut restored.parameters)?;
         }
 
-        groups::restore_groups(self.root.get("model"), &mut restored.parameters)?;
-        settings::restore_settings(self.root.get("model"), &mut restored.parameters)?;
+        groups::restore_groups(self.root().get("model"), &mut restored.parameters)?;
+        settings::restore_settings(self.root().get("model"), &mut restored.parameters)?;
         derived::restore_tables(
-            self.root.get("model"),
-            self.manifest.schema_version,
+            self.root().get("model"),
+            self.manifest().schema_version,
             &mut restored.parameters,
         )?;
-        validate_health(&restored.parameters, self.manifest.schema_version >= 3)?;
+        validate_health(&restored.parameters, self.manifest().schema_version >= 3)?;
         tolerance::restore_tolerances(
             &records,
             &mut restored.parameters,
-            self.manifest.schema_version,
+            self.manifest().schema_version,
         )?;
         restored.derived_high_water = reservations::restore_mark(self, &restored.parameters)?;
         restored.parameters.drain_changed();
@@ -82,7 +82,7 @@ impl DocumentPackage {
     }
 
     fn parameter_records(&self) -> Result<Vec<ParameterRecipe>, PackageCodecError> {
-        let Some(model) = self.root.get("model").and_then(Value::as_mapping) else {
+        let Some(model) = self.root().get("model").and_then(Value::as_mapping) else {
             return Ok(Vec::new());
         };
         match model.get("parameters") {

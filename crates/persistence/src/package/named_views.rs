@@ -18,7 +18,7 @@ struct StoredNamedView {
 impl DocumentPackage {
     /// Restore document-owned named cameras; example: `package.restore_named_views()?`.
     pub fn restore_named_views(&self) -> Result<NamedViews, PackageCodecError> {
-        let stored: Vec<StoredNamedView> = match self.root.get("namedViews") {
+        let stored: Vec<StoredNamedView> = match self.root().get("namedViews") {
             None | Some(Value::Null) => return Ok(NamedViews::default()),
             Some(section) => serde_yaml_ng::from_value(section.clone()).map_err(codec_error)?,
         };
@@ -54,9 +54,9 @@ impl DocumentPackage {
             .collect();
         let mut candidate = self.clone();
         if stored.is_empty() {
-            candidate.root.remove("namedViews");
+            candidate.root_mut().remove("namedViews");
         } else {
-            candidate.root.insert(
+            candidate.root_mut().insert(
                 "namedViews".into(),
                 serde_yaml_ng::to_value(stored).map_err(codec_error)?,
             );

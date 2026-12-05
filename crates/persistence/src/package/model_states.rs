@@ -8,16 +8,16 @@ impl DocumentPackage {
     /// Restore validated part members, supplying Primary for older part files.
     /// Example: `package.restore_model_states()?` before history construction.
     pub fn restore_model_states(&self) -> Result<Option<ModelStateMembers>, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_PART.0 {
-            if self.root.contains_key(SECTION) {
+        if self.manifest().document_type != DOCUMENT_PART.0 {
+            if self.root().contains_key(SECTION) {
                 return Err(PackageCodecError(format!(
                     "document type {} with {SECTION}: expected a part document",
-                    self.manifest.document_type
+                    self.manifest().document_type
                 )));
             }
             return Ok(None);
         }
-        let Some(section) = self.root.get(SECTION) else {
+        let Some(section) = self.root().get(SECTION) else {
             return Ok(Some(ModelStateMembers::default()));
         };
         let members: ModelStateMembers =
@@ -35,15 +35,15 @@ impl DocumentPackage {
         &self,
         members: Option<&ModelStateMembers>,
     ) -> Result<Self, PackageCodecError> {
-        if self.manifest.document_type != DOCUMENT_PART.0 && members.is_some() {
+        if self.manifest().document_type != DOCUMENT_PART.0 && members.is_some() {
             return Err(PackageCodecError(format!(
                 "document type {}, members present {}: expected model-state members only for part documents",
-                self.manifest.document_type,
+                self.manifest().document_type,
                 members.is_some()
             )));
         }
         let Some(members) = members else {
-            if self.root.contains_key(SECTION) {
+            if self.root().contains_key(SECTION) {
                 return Err(PackageCodecError(format!(
                     "{SECTION} content None: expected retained owned part members"
                 )));
@@ -57,7 +57,7 @@ impl DocumentPackage {
             ))
         })?;
         let mut candidate = self.clone();
-        candidate.root.insert(SECTION.into(), encoded);
+        candidate.root_mut().insert(SECTION.into(), encoded);
         Ok(candidate)
     }
 }
@@ -74,7 +74,7 @@ mod tests {
         let stored = package.with_model_states(Some(&members)).unwrap();
         assert_eq!(stored.restore_model_states().unwrap(), Some(members));
         assert!(stored.with_model_states(None).is_err());
-        super::super::validation::validate_root(&stored.root).unwrap();
+        super::super::validation::validate_root(stored.root()).unwrap();
     }
     #[test]
     fn authored_property_cells_survive_native_yaml_round_trip() {
@@ -131,7 +131,7 @@ mod tests {
     #[test]
     fn malformed_and_wrong_document_members_are_refused() {
         let mut package = DocumentPackage::empty(DOCUMENT_PART, "Part");
-        package.root.insert(SECTION.into(), Value::from(3));
+        package.root_mut().insert(SECTION.into(), Value::from(3));
         assert!(package.restore_model_states().is_err());
         let drawing = DocumentPackage::empty(DOCUMENT_DRAWING, "Drawing");
         assert!(drawing.restore_model_states().unwrap().is_none());
@@ -148,7 +148,7 @@ mod tests {
             "members:\n  - {id: 1, name: Primary}\n  - {id: 2, name: \"bad\\0name\"}\nactive: 1\n",
         )
         .unwrap();
-        package.root.insert(SECTION.into(), section);
+        package.root_mut().insert(SECTION.into(), section);
         let error = package.restore_model_states().unwrap_err().to_string();
         assert!(error.contains("bad\\0name"), "{error}");
     }

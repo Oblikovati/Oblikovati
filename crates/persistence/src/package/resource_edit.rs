@@ -13,7 +13,7 @@ impl DocumentPackage {
         let mut section = self.resource_section();
         capture_entry(&mut section, id, resource);
         candidate
-            .root
+            .root_mut()
             .insert("resources".into(), Value::Mapping(section));
         candidate.resources.insert(id.into(), resource.clone());
         candidate
@@ -28,10 +28,10 @@ impl DocumentPackage {
         let mut candidate = self.clone();
         let section = self.updated_resources(resources);
         if section.is_empty() {
-            candidate.root.remove("resources");
+            candidate.root_mut().remove("resources");
         } else {
             candidate
-                .root
+                .root_mut()
                 .insert("resources".into(), Value::Mapping(section));
         }
         candidate.resources.clone_from(resources);
@@ -53,7 +53,7 @@ impl DocumentPackage {
     }
 
     fn resource_section(&self) -> Mapping {
-        self.root
+        self.root()
             .get("resources")
             .and_then(Value::as_mapping)
             .cloned()
@@ -68,13 +68,13 @@ impl DocumentPackage {
             return candidate;
         }
         let section = candidate
-            .root
+            .root_mut()
             .get_mut("resources")
             .and_then(Value::as_mapping_mut)
             .expect("decoded resources have a mapping");
         section.remove(id);
         if section.is_empty() {
-            candidate.root.remove("resources");
+            candidate.root_mut().remove("resources");
         }
         candidate
     }
