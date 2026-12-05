@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::assets::*;
 use oblikovati_api::{
     contract::Appearance,
     wire::{AppearanceInfo, MaterialInfo},
 };
-use oblikovati_assets::*;
 use serde::Deserialize;
 #[derive(Deserialize)]
 struct GoAssetRecords {
@@ -17,7 +17,7 @@ pub struct AssignmentFixture {
 impl AssignmentFixture {
     pub fn new() -> Self {
         let records: GoAssetRecords = serde_json::from_str(include_str!(
-            "../../../../persistence/tests/catalog/go-baseline.json"
+            "../../../../../persistence/tests/catalog/go-baseline.json"
         ))
         .unwrap();
         let mut materials = AssetCollection::default();

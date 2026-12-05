@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::fixture::*;
+use crate::assets::AssetAssignments;
 use oblikovati_api::{
     contract::{Appearance, Material},
     types::{ASSET_DOCUMENT, ASSET_PROJECT},
 };
-use oblikovati_assets::AssetAssignments;
 #[test]
 fn equal_entity_text_in_different_occurrences_does_not_share_overrides() {
     let fixture = AssignmentFixture::new();
@@ -79,7 +79,7 @@ fn document_and_project_definitions_keep_their_resolution_priority() {
 fn resolved_visual_name(
     fixture: &AssignmentFixture,
     assignments: &AssetAssignments,
-    body: &oblikovati_assets::AssignmentReference,
+    body: &crate::AssignmentReference,
 ) -> String {
     assignments
         .resolve_appearance(

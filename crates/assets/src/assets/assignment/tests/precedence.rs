@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::fixture::*;
+use crate::assets::AssetAssignments;
 use oblikovati_api::contract::Material;
-use oblikovati_assets::AssetAssignments;
 #[test]
 fn go_assignment_precedence_uses_explicit_visual_intent_before_material_defaults() {
     let fixture = AssignmentFixture::new();
@@ -94,7 +94,7 @@ fn physically_assigned_material_without_visual_intent_uses_the_neutral_default()
     let body = reference("body", "");
     let mut material = fixture.materials[2].get("steel").unwrap().info();
     material.appearance_id.clear();
-    fixture.materials[0].insert(oblikovati_assets::MaterialAsset::from_info(material).unwrap());
+    fixture.materials[0].insert(crate::MaterialAsset::from_info(material).unwrap());
     let mut assignments = AssetAssignments::default();
     assignments.set_part_material("steel").unwrap();
     assert_eq!(fixture.visual_id(&assignments, &body, None), "default");

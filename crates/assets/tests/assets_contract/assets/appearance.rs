@@ -4,14 +4,14 @@ use oblikovati_api::{
     contract::Appearance,
     types::{ASSET_BUILTIN, ASSET_DOCUMENT, ASSET_PROJECT},
 };
-use oblikovati_assets::{AppearanceAsset, AssetIdentity};
+use oblikovati_assets::AppearanceAsset;
 #[test]
 fn visual_asset_satisfies_all_nine_released_openpbr_group_accessors() {
     let expected = appearance_record(ASSET_PROJECT);
     let asset = AppearanceAsset::from_info(expected.clone()).unwrap();
     let contract: &dyn Appearance = &asset;
     assert_eq!(contract.id(), expected.id);
-    assert_eq!(asset.asset_id(), expected.id);
+    assert_eq!(asset.id(), expected.id);
     assert_eq!(contract.display_name(), expected.display_name);
     assert_eq!(contract.source(), ASSET_PROJECT);
     assert_eq!(contract.base(), expected.base);

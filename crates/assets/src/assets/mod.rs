@@ -51,8 +51,7 @@ pub use appearance::AppearanceAsset;
 pub use assignment::{AssetAssignments, AssignmentReference};
 pub use catalog::{BuiltinAssetCatalog, DEFAULT_APPEARANCE_ID};
 pub use document::{
-    AppearanceAssignmentTarget, AppearanceBump, AppearanceChecker, AppearanceHeightMap,
-    AppearanceMetadata, AppearanceReflectivity, AppearanceTint, AppearanceTransparency,
+    AppearanceAssignmentTarget, AppearanceChecker, AppearanceHeightMap, AppearanceMetadata,
     CeramicAppearance, CeramicFinish, CeramicKind, ConcreteAppearance, ConcreteFinish,
     ConcreteSealant, DocumentAssets, GenericAppearanceEffects, MaterialAssignmentTarget,
     MaterialMetadata, MaterialType, MetalAppearance, MetalFinish, MetalKind, RefractionPreset,

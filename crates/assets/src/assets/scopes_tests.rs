@@ -1,10 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::support::{appearance_record, material_record};
+use crate::assets::{AppearanceAsset, AssetCollection, MaterialAsset, ScopedAssets};
 use oblikovati_api::{
     contract::{Appearance, Material},
-    types::{ASSET_BUILTIN, ASSET_DOCUMENT, ASSET_PROJECT},
+    types::{ASSET_BUILTIN, ASSET_DOCUMENT, ASSET_PROJECT, AssetSource},
+    wire::{AppearanceInfo, MaterialInfo},
 };
-use oblikovati_assets::{AppearanceAsset, AssetCollection, MaterialAsset, ScopedAssets};
+
+fn material_record(source: AssetSource) -> MaterialInfo {
+    MaterialInfo {
+        id: "physical".into(),
+        display_name: "Physical asset".into(),
+        source: source.0.into_owned(),
+        density: 7.85,
+        appearance_id: "visual".into(),
+        ..Default::default()
+    }
+}
+
+fn appearance_record(source: AssetSource) -> AppearanceInfo {
+    AppearanceInfo {
+        id: "visual".into(),
+        display_name: "Visual asset".into(),
+        source: source.0.into_owned(),
+        ..Default::default()
+    }
+}
 #[test]
 fn physical_scopes_prefer_owned_document_snapshots_to_changed_project_values() {
     let [builtin, mut project, document] = prepared_physical_scopes();

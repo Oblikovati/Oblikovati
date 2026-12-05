@@ -33,11 +33,13 @@ impl AssetCodec {
         storage_assets::load_builtin_catalog()
     }
 
-    /// Decode an injected built-in catalog in caller order.
-    pub fn decode_catalog_sources(
-        sources: &[CatalogSource<'_>],
-    ) -> Result<BuiltinAssetCatalog, String> {
-        storage_assets::decode_catalog_sources(sources)
+    /// Decode an injected `(name, text)` built-in catalog in caller order.
+    pub fn decode_catalog_sources(sources: &[(&str, &str)]) -> Result<BuiltinAssetCatalog, String> {
+        let mapped: Vec<CatalogSource<'_>> = sources
+            .iter()
+            .map(|&(name, text)| CatalogSource { name, text })
+            .collect();
+        storage_assets::decode_catalog_sources(&mapped)
     }
 
     /// Load a project's `materials.yaml` and `appearances.yaml` files through an injected reader.
@@ -48,14 +50,35 @@ impl AssetCodec {
         storage_assets::load_project_asset_library(directory, reader)
     }
 
-    /// Atomically persist one edited project asset family (`Material` or `Appearance`).
-    pub fn persist_project_asset_family<F: PackageFileReader + AtomicFiles>(
+    /// Atomically persist an edited project `materials.yaml` library.
+    pub fn persist_project_materials<F: PackageFileReader + AtomicFiles>(
         directory: &Path,
-        family: ProjectAssetFamily,
         before: &ProjectAssetLibrary,
         after: &ProjectAssetLibrary,
         files: &mut F,
     ) -> Result<(), String> {
-        storage_assets::persist_project_asset_family(directory, family, before, after, files)
+        storage_assets::persist_project_asset_family(
+            directory,
+            ProjectAssetFamily::Material,
+            before,
+            after,
+            files,
+        )
+    }
+
+    /// Atomically persist an edited project `appearances.yaml` library.
+    pub fn persist_project_appearances<F: PackageFileReader + AtomicFiles>(
+        directory: &Path,
+        before: &ProjectAssetLibrary,
+        after: &ProjectAssetLibrary,
+        files: &mut F,
+    ) -> Result<(), String> {
+        storage_assets::persist_project_asset_family(
+            directory,
+            ProjectAssetFamily::Appearance,
+            before,
+            after,
+            files,
+        )
     }
 }

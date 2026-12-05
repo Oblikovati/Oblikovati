@@ -126,7 +126,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             false,
             false,
-            40,
+            30,
         ),
     ),
     (

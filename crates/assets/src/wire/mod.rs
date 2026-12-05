@@ -78,14 +78,16 @@ impl AssetWireService {
         queries::classify_query(method, request)
     }
 
-    /// Execute one read-only material or appearance query across scoped libraries.
+    /// Execute one read-only material or appearance query across document, project, and built-in scopes.
     pub fn query(
-        materials: &ScopedAssets<'_, MaterialAsset>,
-        appearances: &ScopedAssets<'_, AppearanceAsset>,
+        assets: &DocumentAssets,
+        project: &ProjectAssetLibrary,
+        catalog: &BuiltinAssetCatalog,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        queries::query(materials, appearances, method, request)
+        let (materials, appearances) = scoped_views(assets, project, catalog);
+        queries::query(&materials, &appearances, method, request)
     }
 
     /// Encode one canonical `MaterialInfo` response with resolved isotropy class.
@@ -93,14 +95,16 @@ impl AssetWireService {
         queries::material_response(asset)
     }
 
-    /// Prepare one material or appearance create/update command against scoped libraries.
+    /// Prepare one material or appearance create/update command across document, project, and built-in scopes.
     pub fn prepare_command(
-        materials: &ScopedAssets<'_, MaterialAsset>,
-        appearances: &ScopedAssets<'_, AppearanceAsset>,
+        assets: &DocumentAssets,
+        project: &ProjectAssetLibrary,
+        catalog: &BuiltinAssetCatalog,
         method: &str,
         request: &[u8],
     ) -> Result<AssetChange, Error> {
-        prepare::command(materials, appearances, method, request)
+        let (materials, appearances) = scoped_views(assets, project, catalog);
+        prepare::command(&materials, &appearances, method, request)
     }
 
     /// Parse, verify entity topology via callback `(key_bytes, is_face)`, and compute updated [`DocumentAssets`].
@@ -127,6 +131,29 @@ impl AssetWireService {
     ) -> Result<Vec<u8>, Error> {
         color_schemes::apply(registry, method, request)
     }
+}
+
+type ScopedPair<'a> = (
+    ScopedAssets<'a, MaterialAsset>,
+    ScopedAssets<'a, AppearanceAsset>,
+);
+
+fn scoped_views<'a>(
+    a: &'a DocumentAssets,
+    p: &'a ProjectAssetLibrary,
+    c: &'a BuiltinAssetCatalog,
+) -> ScopedPair<'a> {
+    let mats = ScopedAssets {
+        document: a.materials(),
+        project: p.materials(),
+        builtin: c.materials(),
+    };
+    let apps = ScopedAssets {
+        document: a.appearances(),
+        project: p.appearances(),
+        builtin: c.appearances(),
+    };
+    (mats, apps)
 }
 
 fn apply_assignment_change(

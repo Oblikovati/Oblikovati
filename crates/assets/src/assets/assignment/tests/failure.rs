@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::fixture::*;
-use oblikovati_assets::{AssetAssignments, AssignmentReference};
+use crate::assets::{AssetAssignments, AssignmentReference};
 #[test]
 fn selected_missing_visual_intent_is_refused_instead_of_using_lower_priority_assets() {
     let fixture = AssignmentFixture::new();
@@ -53,7 +53,7 @@ fn missing_physical_or_material_visual_identity_is_a_named_failure() {
     assignments.set_body_material(&body, "").unwrap();
     let mut record = fixture.materials[2].get("steel").unwrap().info();
     record.appearance_id = "missing-visual".into();
-    fixture.materials[0].insert(oblikovati_assets::MaterialAsset::from_info(record).unwrap());
+    fixture.materials[0].insert(crate::MaterialAsset::from_info(record).unwrap());
     assert!(visual_failure(&fixture, &assignments, &body, None).contains("missing-visual"));
 }
 #[test]

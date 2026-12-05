@@ -62,9 +62,9 @@ pub struct ScopedAssets<'a, T> {
     pub project: &'a AssetCollection<T>,
     pub builtin: &'a AssetCollection<T>,
 }
-impl<T: AssetIdentity> ScopedAssets<'_, T> {
+impl<'a, T: AssetIdentity> ScopedAssets<'a, T> {
     /// List visible definitions in catalog order, then new project/document IDs; example: `scopes.display_order()?`.
-    pub fn display_order(&self) -> Result<Vec<&T>, String> {
+    pub fn display_order(&self) -> Result<Vec<&'a T>, String> {
         let mut seen = std::collections::BTreeSet::new();
         let mut visible = Vec::new();
         let candidates = self
@@ -80,7 +80,7 @@ impl<T: AssetIdentity> ScopedAssets<'_, T> {
         Ok(visible)
     }
     /// Resolve the exact ID without rebinding missing assets; example: `scopes.resolve("steel")?`.
-    pub fn resolve(&self, id: &str) -> Result<&T, String> {
+    pub fn resolve(&self, id: &str) -> Result<&'a T, String> {
         [self.document, self.project, self.builtin]
             .into_iter()
             .find_map(|scope| scope.get(id))
@@ -89,3 +89,7 @@ impl<T: AssetIdentity> ScopedAssets<'_, T> {
             })
     }
 }
+
+#[cfg(test)]
+#[path = "scopes_tests.rs"]
+mod tests;

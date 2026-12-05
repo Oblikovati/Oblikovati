@@ -299,6 +299,69 @@ impl DocumentAssets {
             && self.appearances.ordered().next().is_none()
             && self.assignments == AssetAssignments::default()
     }
+
+    /// Resolve a material across document, project, and built-in scopes in precedence order.
+    pub fn resolve_material<'a>(
+        &'a self,
+        project: &'a crate::assets::ProjectAssetLibrary,
+        catalog: &'a crate::assets::BuiltinAssetCatalog,
+        id: &str,
+    ) -> Result<&'a MaterialAsset, String> {
+        crate::assets::ScopedAssets {
+            document: self.materials(),
+            project: project.materials(),
+            builtin: catalog.materials(),
+        }
+        .resolve(id)
+    }
+
+    /// Resolve a material from document or project scopes without loading the built-in catalog.
+    pub fn resolve_local_material<'a>(
+        &'a self,
+        project: &'a crate::assets::ProjectAssetLibrary,
+        id: &str,
+    ) -> Option<&'a MaterialAsset> {
+        self.materials
+            .get(id)
+            .or_else(|| project.materials().get(id))
+    }
+
+    /// Resolve an appearance across document, project, and built-in scopes in precedence order.
+    pub fn resolve_appearance<'a>(
+        &'a self,
+        project: &'a crate::assets::ProjectAssetLibrary,
+        catalog: &'a crate::assets::BuiltinAssetCatalog,
+        id: &str,
+    ) -> Result<&'a AppearanceAsset, String> {
+        crate::assets::ScopedAssets {
+            document: self.appearances(),
+            project: project.appearances(),
+            builtin: catalog.appearances(),
+        }
+        .resolve(id)
+    }
+
+    /// Resolve the effective appearance for a body (and optional face) across all scopes.
+    pub fn resolve_entity_appearance<'a>(
+        &'a self,
+        project: &'a crate::assets::ProjectAssetLibrary,
+        catalog: &'a crate::assets::BuiltinAssetCatalog,
+        body: &crate::assets::AssignmentReference,
+        face: Option<&crate::assets::AssignmentReference>,
+    ) -> Result<&'a AppearanceAsset, String> {
+        let appearances = crate::assets::ScopedAssets {
+            document: self.appearances(),
+            project: project.appearances(),
+            builtin: catalog.appearances(),
+        };
+        let materials = crate::assets::ScopedAssets {
+            document: self.materials(),
+            project: project.materials(),
+            builtin: catalog.materials(),
+        };
+        self.assignments
+            .resolve_appearance(&appearances, &materials, body, face)
+    }
 }
 impl PartialEq for DocumentAssets {
     fn eq(&self, other: &Self) -> bool {

@@ -11,16 +11,14 @@ mod storage_assets;
 mod wire;
 
 pub use assets::{
-    AppearanceAsset, AppearanceAssignmentTarget, AppearanceBump, AppearanceChecker,
-    AppearanceHeightMap, AppearanceMetadata, AppearanceReflectivity, AppearanceTint,
-    AppearanceTransparency, AssetAssignments, AssetCollection, AssetIdentity, AssignmentReference,
-    BuiltinAssetCatalog, CeramicAppearance, CeramicFinish, CeramicKind, ConcreteAppearance,
-    ConcreteFinish, ConcreteSealant, DocumentAssets, GenericAppearanceEffects, MaterialAsset,
-    MaterialAssignmentTarget, MaterialMetadata, MaterialType, MetalAppearance, MetalFinish,
-    MetalKind, ProjectAssetLibrary, RefractionPreset, ScopedAssets, TextureRepeat,
+    AppearanceAsset, AppearanceAssignmentTarget, AppearanceChecker, AppearanceHeightMap,
+    AppearanceMetadata, AssignmentReference, BuiltinAssetCatalog, CeramicAppearance, CeramicFinish,
+    CeramicKind, ConcreteAppearance, ConcreteFinish, ConcreteSealant, DocumentAssets,
+    GenericAppearanceEffects, MaterialAsset, MaterialAssignmentTarget, MaterialMetadata,
+    MaterialType, MetalAppearance, MetalFinish, MetalKind, ProjectAssetLibrary, RefractionPreset,
+    TextureRepeat,
 };
 pub use codec::AssetCodec;
 pub use color_scheme::ColorSchemeRegistry;
 pub use slice::AssetCommandSlice;
-pub use storage_assets::{CatalogSource, ProjectAssetFamily};
 pub use wire::{AssetChange, AssetWireService};

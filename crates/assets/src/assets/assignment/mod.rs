@@ -120,3 +120,6 @@ fn set_entity_asset(
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod effective_appearance_tests;
+
+#[cfg(test)]
+mod tests;

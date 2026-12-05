@@ -4,14 +4,14 @@ use oblikovati_api::{
     contract::Material,
     types::{self, ASSET_BUILTIN, ASSET_DOCUMENT, ASSET_PROJECT},
 };
-use oblikovati_assets::{AssetIdentity, MaterialAsset};
+use oblikovati_assets::MaterialAsset;
 #[test]
 fn physical_asset_satisfies_the_released_contract_without_losing_groups() {
     let expected = material_record(ASSET_PROJECT);
     let asset = MaterialAsset::from_info(expected.clone()).unwrap();
     let contract: &dyn Material = &asset;
     assert_eq!(contract.id(), expected.id);
-    assert_eq!(asset.asset_id(), expected.id);
+    assert_eq!(asset.id(), expected.id);
     assert_eq!(contract.display_name(), expected.display_name);
     assert_eq!(contract.source(), ASSET_PROJECT);
     assert_eq!(contract.density(), expected.density);

@@ -2,9 +2,22 @@
 //! Transitional strangler delegation; canonical asset catalog & project storage live in `oblikovati-assets`.
 use crate::{atomic::AtomicFiles, load::PackageFileReader};
 use oblikovati_assets::AssetCodec;
-pub use oblikovati_assets::{CatalogSource, ProjectAssetFamily};
 use oblikovati_model::assets::{BuiltinAssetCatalog, ProjectAssetLibrary};
 use std::path::Path;
+
+/// One YAML source entry passed to [`decode_catalog_sources`].
+#[derive(Clone, Copy, Debug)]
+pub struct CatalogSource<'a> {
+    pub name: &'a str,
+    pub text: &'a str,
+}
+
+/// Which project asset file (`materials.yaml` or `appearances.yaml`) is being persisted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectAssetFamily {
+    Material,
+    Appearance,
+}
 
 pub fn load_builtin_catalog() -> Result<BuiltinAssetCatalog, String> {
     AssetCodec::load_builtin_catalog()
@@ -13,7 +26,8 @@ pub fn load_builtin_catalog() -> Result<BuiltinAssetCatalog, String> {
 pub fn decode_catalog_sources(
     sources: &[CatalogSource<'_>],
 ) -> Result<BuiltinAssetCatalog, String> {
-    AssetCodec::decode_catalog_sources(sources)
+    let pairs: Vec<(&str, &str)> = sources.iter().map(|s| (s.name, s.text)).collect();
+    AssetCodec::decode_catalog_sources(&pairs)
 }
 
 pub fn load_project_asset_library(
@@ -30,5 +44,12 @@ pub fn persist_project_asset_family<F: PackageFileReader + AtomicFiles>(
     after: &ProjectAssetLibrary,
     files: &mut F,
 ) -> Result<(), String> {
-    AssetCodec::persist_project_asset_family(directory, family, before, after, files)
+    match family {
+        ProjectAssetFamily::Material => {
+            AssetCodec::persist_project_materials(directory, before, after, files)
+        }
+        ProjectAssetFamily::Appearance => {
+            AssetCodec::persist_project_appearances(directory, before, after, files)
+        }
+    }
 }

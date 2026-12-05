@@ -2,8 +2,7 @@
 //! Session adapter delegating asset queries to `oblikovati_assets::AssetWireService`.
 use oblikovati_api::Error;
 use oblikovati_assets::{
-    AppearanceAsset, AssetCollection, AssetWireService, DocumentAssets, MaterialAsset,
-    ProjectAssetLibrary, ScopedAssets,
+    AssetWireService, BuiltinAssetCatalog, DocumentAssets, ProjectAssetLibrary,
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -17,12 +16,12 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     AssetWireService::validate_query(method, request)?;
-    with_scoped_assets(files, |materials, appearances| {
-        AssetWireService::query(materials, appearances, method, request)
+    with_asset_scopes(files, |document, project, catalog| {
+        AssetWireService::query(document, project, catalog, method, request)
     })
 }
 
-pub(crate) fn with_scoped_assets<
+pub(crate) fn with_asset_scopes<
     O: TransactionObserver,
     W: WorkspaceObserver,
     F: DocumentFiles,
@@ -30,8 +29,9 @@ pub(crate) fn with_scoped_assets<
 >(
     files: &FileWorkspace<O, W, F>,
     action: impl FnOnce(
-        &ScopedAssets<'_, MaterialAsset>,
-        &ScopedAssets<'_, AppearanceAsset>,
+        &DocumentAssets,
+        &ProjectAssetLibrary,
+        &BuiltinAssetCatalog,
     ) -> Result<T, Error>,
 ) -> Result<T, Error> {
     let catalog = files
@@ -43,30 +43,7 @@ pub(crate) fn with_scoped_assets<
     let project = files
         .active_project()
         .map_or(&empty_project, |project| &project.assets);
-    action(
-        &scoped_family(
-            document.materials(),
-            project.materials(),
-            catalog.materials(),
-        ),
-        &scoped_family(
-            document.appearances(),
-            project.appearances(),
-            catalog.appearances(),
-        ),
-    )
-}
-
-fn scoped_family<'a, T>(
-    document: &'a AssetCollection<T>,
-    project: &'a AssetCollection<T>,
-    builtin: &'a AssetCollection<T>,
-) -> ScopedAssets<'a, T> {
-    ScopedAssets {
-        document,
-        project,
-        builtin,
-    }
+    action(document, project, catalog)
 }
 
 fn active_document_assets<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

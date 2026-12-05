@@ -6,7 +6,7 @@ impl AssetAssignments {
     /// Resolve the selected physical intent or report its missing identity; example: `assignments.resolve_material(&materials, &body)?`.
     pub fn resolve_material<'a>(
         &self,
-        materials: &'a ScopedAssets<'_, MaterialAsset>,
+        materials: &ScopedAssets<'a, MaterialAsset>,
         body: &AssignmentReference,
     ) -> Result<Option<&'a MaterialAsset>, String> {
         self.effective_material_id(body)
@@ -16,7 +16,7 @@ impl AssetAssignments {
     /// Resolve one chosen visual intent; example: `assignments.resolve_appearance(&visuals, &materials, &body, Some(&face))?`.
     pub fn resolve_appearance<'a>(
         &self,
-        appearances: &'a ScopedAssets<'_, AppearanceAsset>,
+        appearances: &ScopedAssets<'a, AppearanceAsset>,
         materials: &ScopedAssets<'_, MaterialAsset>,
         body: &AssignmentReference,
         face: Option<&AssignmentReference>,

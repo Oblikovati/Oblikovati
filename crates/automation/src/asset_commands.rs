@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session adapter delegating asset command preparation to `oblikovati_assets::AssetWireService`.
-use crate::assets::with_scoped_assets;
+use crate::assets::with_asset_scopes;
 use oblikovati_api::{Error, types::*};
 use oblikovati_assets::{AssetChange, AssetWireService};
 use oblikovati_persistence::file_access::DocumentFiles;
@@ -14,8 +14,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let change = with_scoped_assets(files, |materials, appearances| {
-        AssetWireService::prepare_command(materials, appearances, method, request)
+    let change = with_asset_scopes(files, |document, project, catalog| {
+        AssetWireService::prepare_command(document, project, catalog, method, request)
     })?;
     let response = change.response()?;
     match change.source() {

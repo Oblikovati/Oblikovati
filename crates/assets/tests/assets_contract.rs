@@ -10,8 +10,6 @@ mod assets_support;
 mod asset_assignment_edits;
 #[path = "assets_contract/assets.rs"]
 mod assets;
-#[path = "assets_contract/assignments.rs"]
-mod assignments;
 #[path = "assets_contract/color_schemes.rs"]
 mod color_schemes;
 #[path = "assets_contract/document_assets.rs"]
