@@ -15,9 +15,7 @@ use oblikovati_model::{
     },
 };
 use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{
-    TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver,
-};
+use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use serde_json::Value;
 
 /// Attach optional `alignReport` (for `alignSurface`) or `trimReport` (for `trimSurface`) to a

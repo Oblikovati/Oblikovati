@@ -203,6 +203,27 @@ pub(super) const SURFACING_CURVE3D_KEYS: &[&str] = &[
     "samples",
     "name",
 ];
+pub(super) const SURFACING_CV_SCULPT_KEYS: &[&str] = &[
+    "baseSurface",
+    "bodyRefs",
+    "faceRefs",
+    "offsets",
+    "parameterExpressions",
+    "name",
+];
+pub(super) const SURFACING_CONVERT_FREEFORM_KEYS: &[&str] = &[
+    "freeformFeature",
+    "sourceFeature",
+    "feature",
+    "bodyRefs",
+    "vertices",
+    "faces",
+    "subdivLevels",
+    "edgeCreases",
+    "vertexCreases",
+    "parameterExpressions",
+    "name",
+];
 
 const EDGE_SIDES: &[&str] = &["uMin", "uMax", "vMin", "vMax"];
 const CONTINUITY_ORDERS: &[&str] = &["g0Position", "g1Tangent", "g2Curvature", "g3Torsion"];

@@ -55,6 +55,7 @@ pub(super) fn refs_bag(
         sketch_curve_refs,
         body_refs,
         face_refs,
+        ..Default::default()
     }
 }
 
