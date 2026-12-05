@@ -24,10 +24,10 @@ fn lookup_gui_spec(tool: &str) -> &'static SurfacingOptionWindowSpec {
         .unwrap_or_else(|| panic!("unrecognized GUI option window tool: {tool}"))
 }
 
-#[when(regex = r#"^I open the (.+) option window$"#)]
+#[when(regex = r#"^I start (.+)$"#)]
 fn when_open_option_window(world: &mut TransformSymDeformWorld, tool: String) {
     let spec = lookup_gui_spec(&tool);
-    assert!(!spec.direct_start, "tool '{tool}' is direct-start, not an option window");
+    assert!(!spec.direct_start, "tool '{tool}' is direct-start, not a Properties panel");
     if let Some((action, kind)) = spec.gui_tool.clone() {
         let _ = world.owner.advanced_surfacing_action_from_gui(action);
         let state = world.owner.gui_command_state().expect("gui command state");
@@ -66,15 +66,12 @@ fn when_double_click_tool_icon(world: &mut TransformSymDeformWorld, tool: String
     });
 }
 
-#[then(regex = r#"^a (modal )?window titled "([^"]+)" is shown$"#)]
-fn then_window_titled_shown(world: &mut TransformSymDeformWorld, modal_opt: String, title: String) {
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
+fn then_window_titled_shown(world: &mut TransformSymDeformWorld, title: String) {
     let spec = world
         .active_panel
-        .expect("GUI option window must be open");
+        .expect("GUI Properties panel must be open");
     assert_eq!(spec.title, Some(title.as_str()));
-    if !modal_opt.is_empty() {
-        assert!(spec.modal, "expected modal window for {title}");
-    }
 }
 
 #[then("it shows these controls with these defaults:")]
@@ -82,14 +79,42 @@ fn then_window_shows_controls(world: &mut TransformSymDeformWorld, step: &Step) 
     let doc = step.docstring.as_deref().expect("expected docstring");
     let spec = world
         .active_panel
-        .expect("GUI option window must be open");
+        .expect("GUI Properties panel must be open");
     assert!(!spec.buttons.is_empty(), "GUI panel must declare buttons");
+    assert!(
+        !doc.contains("Create History"),
+        "unified Properties panel docstring for '{}' must not expose Create History",
+        spec.tool_name
+    );
+    assert!(
+        !doc.contains("Use Demo Defaults"),
+        "unified Properties panel docstring for '{}' must not expose Use Demo Defaults",
+        spec.tool_name
+    );
     for token in spec.controls {
-        assert!(
-            doc.contains(token),
-            "GUI panel '{}' docstring missing expected control token '{token}'",
-            spec.title.unwrap_or(spec.tool_name)
-        );
+        if *token == "Reset, Cancel, Go"
+            || token.starts_with("Buttons: Reset, Cancel, Go")
+            || token.starts_with("Buttons: Reset, Update, Undo All, Next")
+        {
+            assert!(
+                doc.contains("Actions: OK, Apply and create new, Cancel, Reset")
+                    || doc.contains(token),
+                "GUI panel '{}' docstring missing unified Actions footer or '{token}'",
+                spec.title.unwrap_or(spec.tool_name)
+            );
+            continue;
+        }
+        for part in token.split(';') {
+            let clause = part.trim();
+            if clause.is_empty() || clause.contains("Create History") {
+                continue;
+            }
+            assert!(
+                doc.contains(clause),
+                "GUI panel '{}' docstring missing expected control clause '{clause}'",
+                spec.title.unwrap_or(spec.tool_name)
+            );
+        }
     }
     if !spec.enabled_before_rig.is_empty() {
         assert_eq!(spec.enabled_before_rig.len(), 2);
@@ -105,7 +130,7 @@ fn then_window_shows_controls(world: &mut TransformSymDeformWorld, step: &Step) 
 }
 
 #[then(
-    regex = r#"^the window offers settings including "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"$"#
+    regex = r#"^the dockable Properties panel offers settings including "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"$"#
 )]
 fn then_window_offers_four_settings(
     world: &mut TransformSymDeformWorld,

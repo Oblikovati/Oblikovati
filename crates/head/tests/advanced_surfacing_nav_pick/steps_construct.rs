@@ -21,7 +21,7 @@ fn given_curve_present(world: &mut NavPickWorld) {
     world.attached_point_curve = Some(NavPickWorld::default_curve());
 }
 
-#[given("a construction point attached to a curve")]
+#[given("a Work Point attached to a curve")]
 fn given_construction_point_attached_to_curve(world: &mut NavPickWorld) {
     let curve = NavPickWorld::default_curve();
     let mid = curve.eval(0.5);
@@ -37,7 +37,7 @@ fn given_construction_point_attached_to_curve(world: &mut NavPickWorld) {
         });
 }
 
-#[when("I create a construction point on the curve at its middle")]
+#[when("I create a Work Point on the curve at its middle")]
 fn when_create_construction_point_mid(world: &mut NavPickWorld) {
     let curve = world
         .attached_point_curve

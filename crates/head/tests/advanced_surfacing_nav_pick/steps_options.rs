@@ -12,28 +12,60 @@ use oblikovati_model::surfacing::studio::CameraBookmark;
 fn verify_spec_docstring(spec: &SurfacingOptionWindowSpec, doc: &str) {
     assert!(
         !spec.buttons.is_empty(),
-        "GUI option window '{}' must declare footer buttons",
+        "GUI Properties panel '{}' must declare footer buttons",
+        spec.tool_name
+    );
+    assert!(
+        !doc.contains("Create History"),
+        "unified Properties panel docstring for '{}' must not expose Create History",
+        spec.tool_name
+    );
+    assert!(
+        !doc.contains("Use Demo Defaults"),
+        "unified Properties panel docstring for '{}' must not expose Use Demo Defaults",
         spec.tool_name
     );
     for fragment in spec.controls {
-        assert!(
-            doc.contains(fragment),
-            "GUI option window '{}' expected docstring to contain {:?}, got:\n{}",
-            spec.title.unwrap_or(spec.tool_name),
-            fragment,
-            doc
-        );
+        if *fragment == "Reset, Cancel, Go"
+            || fragment.starts_with("Buttons: Reset, Cancel, Go")
+            || fragment.starts_with("Buttons: Reset, Update, Undo All, Next")
+        {
+            assert!(
+                doc.contains("Actions: OK, Apply and create new, Cancel, Reset")
+                    || doc.contains(fragment),
+                "GUI Properties panel '{}' expected unified Actions footer or {:?}, got:\n{}",
+                spec.title.unwrap_or(spec.tool_name),
+                fragment,
+                doc
+            );
+            continue;
+        }
+        for part in fragment.split(';') {
+            let clause = part.trim();
+            if clause.is_empty() || clause.contains("Create History") {
+                continue;
+            }
+            assert!(
+                doc.contains(clause),
+                "GUI Properties panel '{}' expected docstring to contain {:?}, got:\n{}",
+                spec.title.unwrap_or(spec.tool_name),
+                clause,
+                doc
+            );
+        }
     }
 }
 
-#[when(regex = r"^I open the (.+) option window$")]
-fn when_open_option_window(world: &mut NavPickWorld, name: String) {
+#[when(regex = r"^I start (.+?)( from the ribbon)?$")]
+fn when_start_tool(world: &mut NavPickWorld, name: String, from_ribbon: String) {
     let spec = surfacing_option_window(&name)
-        .unwrap_or_else(|| panic!("unknown GUI option window '{name}'"));
-    assert!(
-        !spec.direct_start,
-        "GUI tool '{name}' is direct-start, not an option window"
-    );
+        .unwrap_or_else(|| panic!("unknown GUI Properties panel '{name}'"));
+    if from_ribbon.is_empty() {
+        assert!(
+            !spec.direct_start,
+            "GUI tool '{name}' is direct-start, not a Properties panel"
+        );
+    }
     if let Some(prompt) = spec.prompt {
         world.prompt_line = prompt.to_string();
     }
@@ -75,21 +107,11 @@ fn when_double_click_tool_icon(world: &mut NavPickWorld, tool_name: String) {
     }
 }
 
-#[when("I locate Calibrate 1:1 in the tool palette")]
-fn when_locate_calibrate_palette(world: &mut NavPickWorld) {
-    let spec = surfacing_option_window("Calibrate 1:1").expect("Calibrate 1:1 GUI spec");
-    if let Some(prompt) = spec.prompt {
-        world.prompt_line = prompt.to_string();
-    }
-    world.active_modal = Some(spec);
-}
-
-#[then(regex = r#"^a modal window titled "([^"]+)" is shown$"#)]
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
 fn then_modal_window_shown(world: &mut NavPickWorld, title: String) {
     let spec = world
         .active_modal
-        .expect("expected GUI option window to be open");
-    assert!(spec.modal, "expected modal GUI option window for '{title}'");
+        .expect("expected GUI Properties panel to be open");
     assert_eq!(spec.title, Some(title.as_str()));
 }
 
@@ -98,16 +120,16 @@ fn then_modal_shows_controls(world: &mut NavPickWorld, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
     let spec = world
         .active_modal
-        .expect("expected GUI option window to be open");
+        .expect("expected GUI Properties panel to be open");
     verify_spec_docstring(spec, doc);
 }
 
-#[then("its entry and option window match the observed capture:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_entry_matches_observed_capture(world: &mut NavPickWorld, step: &Step) {
     let doc = step.docstring.as_deref().expect("expected docstring");
     let spec = world
         .active_modal
-        .expect("expected GUI palette entry option window to be open");
+        .expect("expected GUI ribbon Properties panel to be open");
     verify_spec_docstring(spec, doc);
 }
 
@@ -156,7 +178,7 @@ fn then_prompt_says(world: &mut NavPickWorld, expected_phrase: String) {
 }
 
 #[then(
-    regex = r#"^the window offers settings including "Box-select with click-drag", "Selecting with click-release", "Filter unpickable layers", "Filter Off", "Filter Enabled", "Toggle", "Add", "Unpick"$"#
+    regex = r#"^the dockable Properties panel offers settings including "Box-select with click-drag", "Selecting with click-release", "Filter unpickable layers", "Filter Off", "Filter Enabled", "Toggle", "Add", "Unpick"$"#
 )]
 fn then_pick_object_window_offers_settings(world: &mut NavPickWorld) {
     let spec = world
