@@ -1,56 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Advanced Surfaces ribbon tab & command catalog synchronized 1:1 with the live GUI ribbon
-//! (`crates/gui/src/ribbon_advanced_surfacing*.rs`, M49 Sections 5q/5r, #4248).
+//! Consolidated 7-panel `Surface` ribbon tab & command catalog synchronized 1:1 with the live GUI
+//! ribbon (`crates/gui/src/ribbon_advanced_surfacing*.rs`, M49 Unified Surfacing UX, #4248).
 
 use oblikovati_api::wire::{RibbonPanelInfo, RibbonTabInfo};
 
 use super::{compact, large, panel, tab as make_tab};
 
-/// Build the Part-document `Advanced Surfaces` ribbon tab synchronized with the GUI ribbon (#4248).
+/// Build the Part-document `Surface` ribbon tab synchronized 1:1 with the GUI ribbon (#4248).
 pub(super) fn tab() -> RibbonTabInfo {
     make_tab(
-        "Advanced Surfaces",
+        "Surface",
         vec![
-            select_panel(),
-            curve_panel(),
-            curve_edit_panel(),
-            surface_panel(),
+            curves_panel(),
+            create_panel(),
             blend_fillet_panel(),
-            surface_edit_panel(),
-            shell_panel(),
-            transform_panel(),
-            deform_panel(),
-            symmetry_panel(),
-            subdivision_panel(),
-            mesh_panel(),
-            construction_panel(),
-            evaluate_panel(),
+            modify_panel(),
+            sculpt_refine_panel(),
+            solidify_panel(),
+            work_symmetry_panel(),
         ],
     )
 }
 
-fn select_panel() -> RibbonPanelInfo {
+fn curves_panel() -> RibbonPanelInfo {
     panel(
-        "Select",
-        vec![
-            large("Surfacing.PickObject", "Select", "pick-object"),
-            compact("Surfacing.PickCurve", "Curve", "pick-curve"),
-            compact("Surfacing.PickSurface", "Surface", "pick-surface"),
-            compact("Surfacing.PickCv", "CV", "pick-cv"),
-            compact("Surfacing.PickHull", "Hull", "pick-hull"),
-            compact("Surfacing.PickTrimEdge", "Trim Edge", "pick-edge"),
-            compact(
-                "Surfacing.PickConstruction",
-                "Construction",
-                "pick-construction",
-            ),
-        ],
-    )
-}
-
-fn curve_panel() -> RibbonPanelInfo {
-    panel(
-        "Curve",
+        "Curves",
         vec![
             large("Surfacing.CvCurve", "CV Curve", "cv-curve"),
             compact(
@@ -65,17 +39,13 @@ fn curve_panel() -> RibbonPanelInfo {
                 "keypoint-curve",
             ),
             compact("Surfacing.CurveFillet", "Curve Fillet", "curve-fillet"),
-        ],
-    )
-}
-
-fn curve_edit_panel() -> RibbonPanelInfo {
-    panel(
-        "Curve Edit",
-        vec![
             compact("Surfacing.ReverseCurve", "Reverse", "reverse-curve"),
-            compact("Surfacing.RebuildCurve", "Rebuild", "rebuild-curve"),
-            compact("Surfacing.FairCurve", "Fair", "fair-curve"),
+            compact(
+                "Surfacing.RebuildCurve",
+                "Rebuild Curve",
+                "rebuild-curve",
+            ),
+            compact("Surfacing.FairCurve", "Fair Curve", "fair-curve"),
             compact("Surfacing.PlanarizeCurve", "Planarize", "planarize-curve"),
             compact("Surfacing.ProjectCos", "Project COS", "project-cos"),
             compact("Surfacing.OffsetCurve", "Offset Curve", "offset-curve"),
@@ -83,9 +53,9 @@ fn curve_edit_panel() -> RibbonPanelInfo {
     )
 }
 
-fn surface_panel() -> RibbonPanelInfo {
+fn create_panel() -> RibbonPanelInfo {
     panel(
-        "Surface",
+        "Create",
         vec![
             large("Surfacing.Skin", "Skin", "skin"),
             compact("Surfacing.Rail", "Rail", "rail"),
@@ -101,6 +71,7 @@ fn surface_panel() -> RibbonPanelInfo {
             compact("Surfacing.PrimitiveCone", "Cone", "primitive-cone"),
             compact("Surfacing.PrimitiveTorus", "Torus", "primitive-torus"),
             compact("Surfacing.PrimitiveCube", "Cube", "primitive-cube"),
+            compact("Surfacing.SubdSurface", "SubD", "subd-surface"),
         ],
     )
 }
@@ -116,9 +87,9 @@ fn blend_fillet_panel() -> RibbonPanelInfo {
     )
 }
 
-fn surface_edit_panel() -> RibbonPanelInfo {
+fn modify_panel() -> RibbonPanelInfo {
     panel(
-        "Surface Edit",
+        "Modify",
         vec![
             large("Surfacing.TrimSurface", "Trim", "trim-surface"),
             compact("Surfacing.UntrimSurface", "Untrim", "untrim-surface"),
@@ -130,14 +101,26 @@ fn surface_edit_panel() -> RibbonPanelInfo {
     )
 }
 
-fn shell_panel() -> RibbonPanelInfo {
-    panel("Shell", vec![large("Part.Stitch", "Stitch", "stitch")])
-}
-
-fn transform_panel() -> RibbonPanelInfo {
+fn sculpt_refine_panel() -> RibbonPanelInfo {
     panel(
-        "Transform",
+        "Sculpt & Refine",
         vec![
+            large("Surfacing.EditCvs", "Edit CVs", "edit-cvs"),
+            compact("Surfacing.LatticeFfd", "Lattice FFD", "lattice-ffd"),
+            compact("Surfacing.BendDeform", "Bend", "bend-deform"),
+            compact("Surfacing.TwistDeform", "Twist", "twist-deform"),
+            compact("Surfacing.TaperDeform", "Taper", "taper-deform"),
+            compact("Surfacing.StretchDeform", "Stretch", "stretch-deform"),
+            compact("Surfacing.NurbsToMesh", "NURBS to Mesh", "nurbs-to-mesh"),
+            compact("Surfacing.MeshSmooth", "Mesh Smooth", "mesh-smooth"),
+            compact("Surfacing.MeshReduce", "Mesh Reduce", "mesh-reduce"),
+            compact("Surfacing.MeshHoleFill", "Hole Fill", "mesh-hole-fill"),
+            compact("Surfacing.MeshOffset", "Mesh Offset", "mesh-offset"),
+            compact(
+                "Surfacing.FitNurbsFromMesh",
+                "Fit NURBS from Mesh",
+                "fit-nurbs-from-mesh",
+            ),
             compact("Surfacing.CenterPivot", "Center Pivot", "center-pivot"),
             compact("Surfacing.SetPivot", "Set Pivot", "set-pivot"),
             compact("Surfacing.SetLocalAxes", "Local Axes", "set-local-axes"),
@@ -145,24 +128,31 @@ fn transform_panel() -> RibbonPanelInfo {
     )
 }
 
-fn deform_panel() -> RibbonPanelInfo {
-    panel(
-        "Deform",
-        vec![
-            compact("Surfacing.LatticeFfd", "Lattice FFD", "lattice-ffd"),
-            compact("Surfacing.BendDeform", "Bend", "bend-deform"),
-            compact("Surfacing.TwistDeform", "Twist", "twist-deform"),
-            compact("Surfacing.TaperDeform", "Taper", "taper-deform"),
-            compact("Surfacing.StretchDeform", "Stretch", "stretch-deform"),
-        ],
-    )
+fn solidify_panel() -> RibbonPanelInfo {
+    panel("Solidify", vec![large("Part.Stitch", "Stitch", "stitch")])
 }
 
-fn symmetry_panel() -> RibbonPanelInfo {
+fn work_symmetry_panel() -> RibbonPanelInfo {
     panel(
-        "Symmetry",
+        "Work & Symmetry",
         vec![
-            large(
+            large("Surfacing.WorkPlane", "Work Plane", "work-plane"),
+            compact("Surfacing.ViewPlane", "View Plane", "view-plane"),
+            compact("Surfacing.SlicePlane", "Slice Plane", "slice-plane"),
+            compact(
+                "Surfacing.ThreePointPlane",
+                "3-Point Plane",
+                "three-point-plane",
+            ),
+            compact("Surfacing.GeomPlane", "Geom Plane", "geom-plane"),
+            compact("Surfacing.WorkPoint", "Work Point", "work-point"),
+            compact("Surfacing.WorkAxis", "Work Axis", "work-axis"),
+            compact(
+                "Surfacing.ToggleConstructionPlane",
+                "Toggle Plane",
+                "toggle-construction-plane",
+            ),
+            compact(
                 "Surfacing.SymmetricModeling",
                 "Symmetric Modeling",
                 "symmetric-modeling",
@@ -183,83 +173,9 @@ fn symmetry_panel() -> RibbonPanelInfo {
                 "suspend-symmetry",
             ),
             compact(
-                "Surfacing.CreateSymmetric",
-                "Create Symmetric",
-                "create-symmetric",
-            ),
-        ],
-    )
-}
-
-fn subdivision_panel() -> RibbonPanelInfo {
-    panel(
-        "Subdivision",
-        vec![large("Surfacing.SubdSurface", "SubD", "subd-surface")],
-    )
-}
-
-fn mesh_panel() -> RibbonPanelInfo {
-    panel(
-        "Mesh",
-        vec![
-            compact("Surfacing.NurbsToMesh", "NURBS to Mesh", "nurbs-to-mesh"),
-            compact("Surfacing.MeshSmooth", "Mesh Smooth", "mesh-smooth"),
-            compact("Surfacing.MeshReduce", "Mesh Reduce", "mesh-reduce"),
-            compact("Surfacing.MeshHoleFill", "Hole Fill", "mesh-hole-fill"),
-            compact("Surfacing.MeshOffset", "Mesh Offset", "mesh-offset"),
-            compact(
-                "Surfacing.FitNurbsFromMesh",
-                "Fit NURBS from Mesh",
-                "fit-nurbs-from-mesh",
-            ),
-        ],
-    )
-}
-
-fn construction_panel() -> RibbonPanelInfo {
-    panel(
-        "Construction",
-        vec![
-            large("Surfacing.WorldPlane", "World Plane", "world-plane"),
-            compact("Surfacing.ViewPlane", "View Plane", "view-plane"),
-            compact("Surfacing.SlicePlane", "Slice Plane", "slice-plane"),
-            compact("Surfacing.ThreePointPlane", "3-Point Plane", "three-point-plane"),
-            compact("Surfacing.GeomPlane", "Geom Plane", "geom-plane"),
-            compact(
-                "Surfacing.ConstructionPoint",
-                "Construction Point",
-                "construction-point",
-            ),
-            compact(
-                "Surfacing.ConstructionVector",
-                "Construction Vector",
-                "construction-vector",
-            ),
-            compact(
-                "Surfacing.ToggleConstructionPlane",
-                "Toggle Plane",
-                "toggle-construction-plane",
-            ),
-            compact(
-                "Surfacing.PromoteConstructionPlane",
-                "Promote Plane",
-                "promote-construction-plane",
-            ),
-        ],
-    )
-}
-
-fn evaluate_panel() -> RibbonPanelInfo {
-    panel(
-        "Evaluate",
-        vec![
-            compact("Surfacing.Isoparms", "Isoparms", "isoparms"),
-            compact("Surfacing.ShowCvs", "CVs", "show-cvs"),
-            compact("Surfacing.ShowHulls", "Hulls", "show-hulls"),
-            compact(
-                "Surfacing.ControlPanel",
-                "Control Panel",
-                "control-panel",
+                "Surfacing.RealizeMirror",
+                "Realize Mirror",
+                "realize-mirror",
             ),
         ],
     )
@@ -270,39 +186,39 @@ mod tests {
     use super::*;
 
     #[test]
-    fn advanced_surfaces_tab_matches_fourteen_panel_ribbon_design_with_zero_unavailable_controls() {
+    fn surface_tab_matches_seven_panel_ribbon_design_with_zero_unavailable_controls() {
         let info = tab();
-        assert_eq!(info.name, "Advanced Surfaces");
+        assert_eq!(info.name, "Surface");
         let panels = info.panels.unwrap();
         let names: Vec<&str> = panels.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(
             names,
             [
-                "Select",
-                "Curve",
-                "Curve Edit",
-                "Surface",
+                "Curves",
+                "Create",
                 "Blend & Fillet",
-                "Surface Edit",
-                "Shell",
-                "Transform",
-                "Deform",
-                "Symmetry",
-                "Subdivision",
-                "Mesh",
-                "Construction",
-                "Evaluate",
+                "Modify",
+                "Sculpt & Refine",
+                "Solidify",
+                "Work & Symmetry",
             ]
         );
         for panel in &panels {
             let controls = panel.controls.as_ref().expect("panel controls");
-            assert!(!controls.is_empty(), "panel {} must have controls", panel.name);
+            assert!(
+                !controls.is_empty(),
+                "panel {} must have controls",
+                panel.name
+            );
             for ctrl in controls {
                 assert!(
                     ctrl.enabled,
                     "control '{}' in panel '{}' must be enabled",
-                    ctrl.display_name,
-                    panel.name
+                    ctrl.display_name, panel.name
+                );
+                assert_ne!(
+                    ctrl.display_name, "Promote Plane",
+                    "Promote Plane must be removed from Work & Symmetry"
                 );
             }
         }

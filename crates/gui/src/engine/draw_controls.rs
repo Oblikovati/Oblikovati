@@ -164,7 +164,7 @@ impl GuiFrameEngine {
             .draw(ui, &request.commands, &mut selected);
         self.history_browser
             .draw(ui, &request.commands, &mut selected);
-        self.ribbon.draw_aux_docks(ui, request, band_height, &mut selected);
+        self.ribbon.draw_aux_docks(ui, request, (band_height, (!self.home.active).then_some(area)), &mut selected);
         let parameter_actions = self.parameter_editor.panel(ui);
         self.workspace
             .panels
