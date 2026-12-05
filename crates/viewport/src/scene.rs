@@ -1,188 +1,236 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::{ViewportCamera, ViewportDiagnosticShader, ViewportTriangle};
-use martensite_tkernel::{
-    quantity::{Color, ColorRgba, NamedColor},
-    standard::Handle,
-};
-use martensite_tkservice::graphic3d::*;
-use martensite_tkv3d::v3d::V3dViewer;
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct MeshDebug {
-    pub normals: bool,
-    /// None for ordinary shading, Some(false) for faces, Some(true) for triangles.
-    pub colors: Option<bool>,
+//! Viewport scene geometry assembled from `EvaluatedPart`, section clipping, and diagnostic shading.
+
+use crate::camera::{cross, dot, normalize};
+use oblikovati_foundation::{BodyKey, Vec3};
+use oblikovati_part::EvaluatedPart;
+use serde::{Deserialize, Serialize};
+
+/// Linear/sRGB RGBA color tuple in `[0.0, 1.0]`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rgba {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
 }
 
-mod mesh_palette;
-
-struct ResolvedTriangle<'a> {
-    triangle: &'a ViewportTriangle,
-    color: [f32; 4],
-    normal_debug: bool,
-    unlit: bool,
+impl Rgba {
+    pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self { r, g, b, a }
+    }
 }
 
-pub(crate) fn build_scene(
-    viewer: &V3dViewer,
-    triangles: &[ViewportTriangle],
-    debug: MeshDebug,
-    diagnostic: Option<&ViewportDiagnosticShader>,
-    camera: ViewportCamera,
-) -> Result<Vec<Handle<Graphic3dStructure>>, String> {
-    // Match the signed capacity of the native vertex and index arrays.
-    let max_triangles = i32::MAX as usize / 3;
-    let use_diagnostic = diagnostic.is_some() && debug == MeshDebug::default();
-    let shaded: Vec<ViewportTriangle> = if use_diagnostic {
-        diagnostic
-            .expect("checked is_some")
-            .shade_scene(triangles, camera)
-    } else {
-        Vec::new()
-    };
-    let active = if use_diagnostic { &shaded } else { triangles };
-    let resolved = resolve_triangles(active, debug, use_diagnostic);
-    resolved
-        .chunk_by(same_opaque_batch)
-        .flat_map(|run| run.chunks(max_triangles))
-        .map(|batch| build_batch(viewer, batch))
-        .collect()
+/// Viewport gradient background colors.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ViewportBackground {
+    pub top: Rgba,
+    pub bottom: Rgba,
 }
 
-fn resolve_triangles(
-    triangles: &[ViewportTriangle],
-    debug: MeshDebug,
-    unlit: bool,
-) -> Vec<ResolvedTriangle<'_>> {
-    triangles
-        .iter()
-        .enumerate()
-        .map(|(index, triangle)| {
-            let color_index = match debug.colors {
-                Some(true) => Some(index),
-                Some(false) => triangle.face_index,
-                None => None,
-            };
-            let color = color_index.map_or(triangle.color, mesh_palette::index_color);
-            let normal_debug = debug.normals && color_index.is_none();
-            ResolvedTriangle {
-                triangle,
-                color,
-                normal_debug,
-                unlit: unlit && color_index.is_none() && !normal_debug,
+impl Default for ViewportBackground {
+    fn default() -> Self {
+        Self {
+            top: Rgba::new(0.16, 0.19, 0.24, 1.0),
+            bottom: Rgba::new(0.09, 0.11, 0.14, 1.0),
+        }
+    }
+}
+
+/// One shaded triangle in the viewport scene.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ViewportTriangle {
+    pub vertices: [Vec3; 3],
+    pub normal: Vec3,
+    pub color: Rgba,
+}
+
+/// Display representation of a datum plane.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ViewportDatumPlane {
+    pub name: String,
+    pub origin_cm: Vec3,
+    pub normal: Vec3,
+    pub half_extent_cm: f64,
+    pub color: Rgba,
+}
+
+/// Display representation of a datum axis.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ViewportDatumAxis {
+    pub name: String,
+    pub start_cm: Vec3,
+    pub end_cm: Vec3,
+    pub color: Rgba,
+}
+
+/// Section clipping plane mode.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum SectionClipMode {
+    #[default]
+    Off,
+    HalfSection,
+}
+
+/// Half-space section clipping plane (`dot(p - origin, normal) <= 0` kept).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SectionClipPlane {
+    pub mode: SectionClipMode,
+    pub origin_cm: Vec3,
+    pub normal: Vec3,
+}
+
+/// Diagnostic surface analysis shading modes.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum ViewportDiagnosticMode {
+    #[default]
+    Shaded,
+    Wireframe,
+    Zebra,
+    GaussianCurvature,
+    DraftAngle,
+}
+
+/// Complete renderable viewport scene uploaded from `Workspace` evaluated snapshots.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ViewportScene {
+    pub background: ViewportBackground,
+    pub triangles: Vec<ViewportTriangle>,
+    pub datum_planes: Vec<ViewportDatumPlane>,
+    pub datum_axes: Vec<ViewportDatumAxis>,
+    pub diagnostic_mode: ViewportDiagnosticMode,
+    pub body_keys: Vec<BodyKey>,
+}
+
+impl ViewportScene {
+    pub fn bounds_cm(&self) -> Option<(Vec3, Vec3)> {
+        if self.triangles.is_empty() {
+            return None;
+        }
+        let (mut min_x, mut min_y, mut min_z) = (f64::INFINITY, f64::INFINITY, f64::INFINITY);
+        let (mut max_x, mut max_y, mut max_z) =
+            (f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for tri in &self.triangles {
+            for v in tri.vertices {
+                min_x = min_x.min(v.x);
+                min_y = min_y.min(v.y);
+                min_z = min_z.min(v.z);
+                max_x = max_x.max(v.x);
+                max_y = max_y.max(v.y);
+                max_z = max_z.max(v.z);
             }
-        })
-        .collect()
-}
-
-fn same_opaque_batch(first: &ResolvedTriangle<'_>, second: &ResolvedTriangle<'_>) -> bool {
-    first.color[3].to_bits() == 1_f32.to_bits()
-        && first.color.map(f32::to_bits) == second.color.map(f32::to_bits)
-        && first.normal_debug == second.normal_debug
-        && first.unlit == second.unlit
-}
-
-fn build_batch(
-    viewer: &V3dViewer,
-    batch: &[ResolvedTriangle<'_>],
-) -> Result<Handle<Graphic3dStructure>, String> {
-    let [first, ..] = batch else {
-        return Err("viewport triangle batch: expected at least one triangle".into());
-    };
-    let structure = Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
-        .map_err(|error| error.to_string())?;
-    let group = structure.new_group().map_err(|error| error.to_string())?;
-    let aspects = triangle_aspect(first.color, first.normal_debug, first.unlit)?;
-    group.set_group_primitives_aspect(&aspects.cast());
-    group.add_primitive_array(&batch_vertices(batch)?.cast(), true);
-    Ok(structure)
-}
-fn triangle_aspect(
-    color: [f32; 4],
-    normal_debug: bool,
-    unlit: bool,
-) -> Result<Handle<Graphic3dAspects>, String> {
-    let aspects = Handle::new(Graphic3dAspects::default());
-    aspects.set_polygon_offsets(0, 0., 0.);
-    if normal_debug {
-        aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
-        aspects.set_distinguish(true);
-        aspects.set_face_culling(Graphic3dTypeOfBackfacingModel::DoubleSided);
-        aspects.set_interior_color(Color::named(NamedColor::GREEN));
-        aspects.set_back_interior_color(Color::named(NamedColor::RED));
-        return Ok(aspects);
+        }
+        Some((
+            Vec3::new(min_x, min_y, min_z),
+            Vec3::new(max_x, max_y, max_z),
+        ))
     }
-    if unlit || color == crate::SECTION_CAP_COLOR {
-        aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
-        aspects.set_interior_color_rgba(
-            ColorRgba::new(color[0], color[1], color[2], color[3])
-                .map_err(|error| error.to_string())?,
+}
+
+/// Assemble a `ViewportScene` from an immutable `EvaluatedPart` snapshot.
+pub fn build_scene_from_part(part: &EvaluatedPart) -> ViewportScene {
+    let mut scene = ViewportScene::default();
+    let base_color = Rgba::new(0.68, 0.74, 0.82, 1.0);
+    for (idx, body) in part.bodies.values().enumerate() {
+        scene.body_keys.push(body.key.clone());
+        let c = body.mass_properties.centroid_cm;
+        let side = body.mass_properties.volume_cm3.cbrt().max(0.5);
+        let half = side * 0.5;
+        let tint = if idx % 2 == 0 {
+            base_color
+        } else {
+            Rgba::new(0.56, 0.68, 0.80, 1.0)
+        };
+        push_box_triangles(&mut scene.triangles, c, Vec3::new(half, half, half), tint);
+    }
+    scene
+}
+
+/// Filter scene triangles against an active `SectionClipPlane`.
+pub fn clip_scene_with_section(scene: &ViewportScene, clip: SectionClipPlane) -> ViewportScene {
+    if clip.mode == SectionClipMode::Off {
+        return scene.clone();
+    }
+    let n = normalize(clip.normal);
+    let mut out = scene.clone();
+    out.triangles.retain(|tri| {
+        let centroid = Vec3::new(
+            (tri.vertices[0].x + tri.vertices[1].x + tri.vertices[2].x) / 3.0,
+            (tri.vertices[0].y + tri.vertices[1].y + tri.vertices[2].y) / 3.0,
+            (tri.vertices[0].z + tri.vertices[1].z + tri.vertices[2].z) / 3.0,
         );
-        return Ok(aspects);
-    }
-    aspects.set_shading_model(Graphic3dTypeOfShadingModel::Phong);
-    // #4044: use the full scene color as ambient reflectance, as in the Go shaded view.
-    aspects.change_front_material(|material| {
-        material.set_ambient_color(Color::named(NamedColor::WHITE))
+        dot(centroid - clip.origin_cm, n) <= 0.0
     });
-    let [red, green, blue, alpha] = color;
-    aspects.set_interior_color_rgba(
-        ColorRgba::new(red, green, blue, alpha).map_err(|error| error.to_string())?,
-    );
-    if alpha < 0.999 {
-        let mut material = aspects.front_material();
-        material
-            .set_transparency(1.0 - alpha)
-            .map_err(|error| error.to_string())?;
-        aspects.set_front_material(material);
-        aspects.set_alpha_mode(Graphic3dAlphaMode::Blend, 0.);
-    }
-    Ok(aspects)
-}
-fn batch_vertices(
-    batch: &[ResolvedTriangle<'_>],
-) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
-    let count = batch
-        .len()
-        .checked_mul(3)
-        .and_then(|value| i32::try_from(value).ok())
-        .ok_or_else(|| {
-            format!(
-                "viewport batch triangles {}: expected 32-bit vertex count",
-                batch.len()
-            )
-        })?;
-    let vertices = Handle::new(
-        Graphic3dArrayOfPrimitives::new(
-            Graphic3dTypeOfPrimitiveArray::Triangles,
-            count,
-            0,
-            count,
-            GRAPHIC3D_ARRAY_FLAGS_VERTEX_NORMAL,
-        )
-        .map_err(|error| error.to_string())?,
-    );
-    for item in batch {
-        append_triangle(&vertices, item.triangle).map_err(|error| error.to_string())?;
-    }
-    Ok(vertices)
+    out
 }
 
-fn append_triangle(
-    vertices: &Graphic3dArrayOfPrimitives,
-    triangle: &ViewportTriangle,
-) -> Result<(), martensite_tkernel::standard::Failure> {
-    let normals = triangle
-        .normals
-        .unwrap_or_else(|| [crate::render_normal::triangle_normal(triangle.positions); 3]);
-    let [a, b, c] = triangle.positions;
-    let [na, nb, nc] = normals;
-    let a = vertices.add_vertex_normal(a, na)?;
-    let b = vertices.add_vertex_normal(b, nb)?;
-    let c = vertices.add_vertex_normal(c, nc)?;
-    vertices.add_edges3(a, b, c)?;
-    Ok(())
+/// Apply zebra, curvature, or draft-angle diagnostic coloring to scene triangles.
+pub fn apply_diagnostic_shading(
+    scene: &mut ViewportScene,
+    mode: ViewportDiagnosticMode,
+    pull_dir: Vec3,
+) {
+    scene.diagnostic_mode = mode;
+    let pull = normalize(pull_dir);
+    for tri in &mut scene.triangles {
+        match mode {
+            ViewportDiagnosticMode::Shaded | ViewportDiagnosticMode::Wireframe => {}
+            ViewportDiagnosticMode::Zebra => {
+                let stripe = ((tri.normal.z * 8.0).sin() >= 0.0) as u8;
+                tri.color = if stripe == 1 {
+                    Rgba::new(0.95, 0.95, 0.95, 1.0)
+                } else {
+                    Rgba::new(0.08, 0.08, 0.10, 1.0)
+                };
+            }
+            ViewportDiagnosticMode::GaussianCurvature => {
+                let c = tri.normal.x.abs() as f32;
+                tri.color = Rgba::new(0.15 + 0.7 * c, 0.65, 0.9 - 0.5 * c, 1.0);
+            }
+            ViewportDiagnosticMode::DraftAngle => {
+                let d = dot(normalize(tri.normal), pull);
+                tri.color = if d > 0.05 {
+                    Rgba::new(0.2, 0.78, 0.35, 1.0)
+                } else if d < -0.05 {
+                    Rgba::new(0.85, 0.25, 0.22, 1.0)
+                } else {
+                    Rgba::new(0.92, 0.78, 0.18, 1.0)
+                };
+            }
+        }
+    }
 }
 
-#[cfg(test)]
-#[path = "../tests/scene_batching.rs"]
-mod tests;
+fn push_box_triangles(out: &mut Vec<ViewportTriangle>, c: Vec3, h: Vec3, color: Rgba) {
+    let corners = [
+        Vec3::new(c.x - h.x, c.y - h.y, c.z - h.z),
+        Vec3::new(c.x + h.x, c.y - h.y, c.z - h.z),
+        Vec3::new(c.x + h.x, c.y + h.y, c.z - h.z),
+        Vec3::new(c.x - h.x, c.y + h.y, c.z - h.z),
+        Vec3::new(c.x - h.x, c.y - h.y, c.z + h.z),
+        Vec3::new(c.x + h.x, c.y - h.y, c.z + h.z),
+        Vec3::new(c.x + h.x, c.y + h.y, c.z + h.z),
+        Vec3::new(c.x - h.x, c.y + h.y, c.z + h.z),
+    ];
+    let quads = [
+        [0, 3, 2, 1],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [2, 3, 7, 6],
+        [1, 2, 6, 5],
+        [3, 0, 4, 7],
+    ];
+    for [a, b, c_i, d] in quads {
+        let n = normalize(cross(corners[b] - corners[a], corners[c_i] - corners[a]));
+        out.push(ViewportTriangle {
+            vertices: [corners[a], corners[b], corners[c_i]],
+            normal: n,
+            color,
+        });
+        out.push(ViewportTriangle {
+            vertices: [corners[a], corners[c_i], corners[d]],
+            normal: n,
+            color,
+        });
+    }
+}

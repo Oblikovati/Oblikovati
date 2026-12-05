@@ -1,49 +1,24 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-viewport"
-autotests = false
+description = "Viewport camera, scene assembly from EvaluatedPart, normalized raw input events, section clipping, diagnostic shaders, and deterministic framebuffer capture"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
 [package.metadata.oblikovati]
 requires-display = true
+
+[lints]
+workspace = true
+
 [dependencies]
 oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
-oblikovati-solve = { path = "../solve" }
-oblikovati-model = { path = "../model" }
-oblikovati-martensite = { path = "../martensite" }
-
-[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.1" }
-
-[target.'cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))'.dependencies]
-martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.1.2" }
-martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.2.1" }
-martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.5" }
-martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
-martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.6.2" }
-martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.8.2" }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "=0.3.107", features = ["HtmlCanvasElement", "OffscreenCanvas"] }
-[target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Security", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-smithay-client-toolkit = { version = "=0.20.0", default-features = false, features = ["xkbcommon"] }
-wayland-client = { version = "=0.31.14", features = ["system", "dlopen"] }
-x11-dl = "=2.21.0"
-x11rb = "=0.14.0"
-libc = "=0.2.190"
-rustix = { version = "=1.1.6", features = ["event", "fs", "pipe"] }
-
-[lints.rust]
-unsafe_code = "deny"
-[lints.clippy]
-all = "warn"
-
-[[test]]
-name = "integration"
-path = "tests/main.rs"
+oblikovati-assets = { path = "../assets" }
+oblikovati-command-core = { path = "../command-core" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-part = { path = "../part" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"

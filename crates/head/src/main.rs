@@ -1,68 +1,62 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// A Windows desktop application must not open a console window of its own.
-#![cfg_attr(windows, windows_subsystem = "windows")]
-use std::{io, process::ExitCode};
+//! Thin binary entry point for the `oblikovati` desktop application.
 
-/// A GUI-subsystem executable starts without standard handles; when a terminal launched it,
-/// reattach that terminal so command-line output and errors still reach it.
-#[cfg(windows)]
-#[allow(unsafe_code)]
-mod parent_console {
-    use std::{ffi::c_void, fs::OpenOptions, os::windows::io::IntoRawHandle};
-
-    type Handle = *mut c_void;
-    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
-    const STD_OUTPUT_HANDLE: u32 = -11_i32 as u32;
-    const STD_ERROR_HANDLE: u32 = -12_i32 as u32;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn AttachConsole(process_id: u32) -> i32;
-        fn GetStdHandle(standard_handle: u32) -> Handle;
-        fn SetStdHandle(standard_handle: u32, handle: Handle) -> i32;
-    }
-    fn unset(handle: Handle) -> bool {
-        handle.is_null() || handle as isize == -1
-    }
-    /// Keep redirected or piped handles untouched; only fill in missing ones from the parent console.
-    pub(super) fn attach() {
-        // SAFETY: these kernel32 calls take plain integers or handles this function owns; the
-        // opened console handle is intentionally leaked as the process-wide standard handle.
-        unsafe {
-            let output_missing = unset(GetStdHandle(STD_OUTPUT_HANDLE));
-            let error_missing = unset(GetStdHandle(STD_ERROR_HANDLE));
-            if !output_missing && !error_missing {
-                return;
-            }
-            if AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
-                return;
-            }
-            if let Ok(console) = OpenOptions::new().write(true).open("CONOUT$") {
-                let handle = console.into_raw_handle();
-                if output_missing {
-                    SetStdHandle(STD_OUTPUT_HANDLE, handle);
-                }
-                if error_missing {
-                    SetStdHandle(STD_ERROR_HANDLE, handle);
-                }
-            }
-        }
-    }
-}
+use oblikovati_head::{DesktopHost, HeadCommand, parse_arguments};
+use oblikovati_storage::NativeDocumentFiles;
+use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    #[cfg(windows)]
-    parent_console::attach();
-    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
-    let outcome = if arguments == [std::ffi::OsString::from(oblikovati_script::WORKER_ARGUMENT)] {
-        oblikovati_script::worker_stdio()
-    } else {
-        oblikovati_head::run(&arguments, &mut io::stdout().lock())
-    };
-    match outcome {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("oblikovati: {error}");
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args == [std::ffi::OsString::from(oblikovati_script::WORKER_ARGUMENT)] {
+        return match oblikovati_script::worker_stdio() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    match parse_arguments(&args) {
+        Ok(HeadCommand::Help) => {
+            println!(
+                "oblikovati [--open <path>] [--capture <out.png>] [--headless] [--width N] [--height N]"
+            );
+            ExitCode::SUCCESS
+        }
+        Ok(HeadCommand::Version) => {
+            println!("oblikovati {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Ok(HeadCommand::Run(opts)) => {
+            let host = DesktopHost::default();
+            if let Some(path) = opts.open_path.as_deref()
+                && let Err(e) = host
+                    .workspace_host()
+                    .workspace_mut()
+                    .open_package(&mut NativeDocumentFiles, path)
+            {
+                eprintln!("open {}: {e}", path.display());
+                return ExitCode::FAILURE;
+            }
+            let _frame = host.step_frame(None);
+            if let Some(out) = opts.capture_png_path.as_deref() {
+                match host.capture_viewport_png(opts.width, opts.height) {
+                    Ok(bytes) => {
+                        if let Err(e) = std::fs::write(out, bytes) {
+                            eprintln!("capture write {}: {e}", out.display());
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("capture: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
             ExitCode::FAILURE
         }
     }
