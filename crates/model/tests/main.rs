@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[allow(dead_code)]
-#[path = "assets/support.rs"]
-mod assets_support;
-#[allow(dead_code)]
 #[path = "common/document_snapshot.rs"]
 mod document_snapshot;
 #[allow(dead_code)]
@@ -12,15 +9,11 @@ mod reference_support;
 #[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
 mod selected_sketch_prism;
 
-mod asset_assignment_edits;
-mod assets;
-mod assignments;
 mod associated_points;
 mod associative_orientation;
 mod associative_point_projection;
 mod authoring_readiness;
 mod category_names;
-mod color_schemes;
 mod datum_visibility;
 mod dependency;
 mod dependency_exhaustive;
@@ -28,14 +21,9 @@ mod derived_references;
 mod dimension_measurement;
 mod dimension_name_reservations;
 mod dimension_placement;
-mod document_assets;
 mod document_scalar_ownership;
 mod document_sketch;
 mod drawing_content;
-mod expression;
-mod expression_binding;
-mod expression_functions;
-mod expression_oracle;
 mod feature_order_exhaustive;
 mod feature_reads;
 mod feature_replay;
@@ -43,7 +31,6 @@ mod feature_scalar_ownership;
 mod feature_sequence;
 mod feature_suppression;
 mod fillet_definition;
-mod fits;
 mod geometric_constraint_creation;
 mod history;
 mod history_evaluation_scope;
@@ -57,27 +44,6 @@ mod line_point_planes;
 mod mixed_datums;
 mod move_body_inputs;
 mod normal_axis_planes;
-mod parameter;
-mod parameter_authored;
-mod parameter_batch_expressions;
-mod parameter_choices;
-mod parameter_conversion;
-mod parameter_copy;
-mod parameter_derived;
-mod parameter_derived_edit;
-mod parameter_diagnostics;
-mod parameter_fits;
-mod parameter_groups;
-mod parameter_literals;
-mod parameter_presentation;
-mod parameter_property;
-mod parameter_reads;
-mod parameter_rename;
-mod parameter_service;
-mod parameter_settings;
-mod parameter_sweep;
-mod parameter_tolerance;
-mod parameter_unit_preferences;
 mod part_features;
 mod placement_recipe;
 mod plane_directions;
@@ -86,9 +52,7 @@ mod point_angle;
 mod point_datums;
 mod point_placement_inference;
 mod polygon_seed;
-mod project_assets;
 mod properties;
-mod property_format;
 mod recipe_comparison;
 mod recipe_ids;
 mod rectangle_seed;

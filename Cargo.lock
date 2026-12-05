@@ -2557,16 +2557,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-assets"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-automation"
 version = "0.1.0"
 dependencies = [
  "oblikovati-api",
+ "oblikovati-assets",
  "oblikovati-martensite",
  "oblikovati-model",
+ "oblikovati-parameters",
  "oblikovati-persistence",
  "oblikovati-session",
  "oblikovati-solve",
- "quick-xml 0.42.0",
  "serde",
  "serde_json",
 ]
@@ -2636,6 +2650,8 @@ name = "oblikovati-foundation"
 version = "0.1.0"
 dependencies = [
  "getrandom",
+ "maryada",
+ "num-rational",
  "oblikovati-api",
  "serde",
  "serde_json",
@@ -2740,8 +2756,10 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "oblikovati-api",
+ "oblikovati-assets",
  "oblikovati-command-core",
  "oblikovati-foundation",
+ "oblikovati-parameters",
  "oblikovati-solve",
  "serde",
  "serde_json",
@@ -2751,13 +2769,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-parameters"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-persistence"
 version = "0.1.0"
 dependencies = [
  "base64",
  "corliss",
  "oblikovati-api",
+ "oblikovati-assets",
  "oblikovati-model",
+ "oblikovati-parameters",
  "oblikovati-storage",
  "serde",
  "serde_yaml_ng",

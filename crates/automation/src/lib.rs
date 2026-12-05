@@ -167,7 +167,6 @@ pub use file_host::{
 };
 pub mod dispatch;
 mod file_queries;
-mod groups_edit;
 mod host;
 mod model_selection;
 mod model_states;
@@ -184,7 +183,6 @@ pub use selection_events::{
     SelectionDispatch,
 };
 mod options;
-mod settings_edit;
 mod sketch_edit_state;
 mod window_capture;
 pub use window_capture::{WINDOW_CAPTURE_METHODS, WindowCaptureAccess};
@@ -196,32 +194,25 @@ pub use edit::EDIT_METHODS;
 pub use host::SessionHost;
 pub use options::SKETCH_OPTION_METHODS;
 pub use sketches::{SKETCH_COMMAND_METHODS, SKETCH_QUERY_METHODS};
-mod collection;
-mod detail;
-pub use detail::parameter_detail;
+pub fn parameter_detail(
+    parameters: &ParameterCollection<u64>,
+    id: u64,
+) -> Result<ParameterDetail, Error> {
+    oblikovati_parameters::ParameterWireService::parameter_detail(parameters, id)
+}
 mod checkpoint_replay;
 pub use checkpoint_replay::edit_with_owner as edit_part_with_checkpoints;
 mod commands_list;
 mod document_sketch_settings;
 mod end_of_part;
-mod expressions;
 pub mod feature_args_schema;
 mod feature_lifecycle;
 mod model_tree;
-mod parameter_choices;
-mod parameter_edit;
-mod parameter_exchange;
-mod parameter_tolerance;
-mod parameter_update;
-mod parameter_value;
-mod parameters;
 mod properties;
 pub mod ribbon;
 mod transactions;
-mod units;
-mod units_edit;
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_model::{parameter::ParameterCollection, units::UnitsOfMeasure};
+use oblikovati_model::parameter::ParameterCollection;
 use oblikovati_session::{
     TransactionObserver,
     workspace::{WorkspaceObserver, WorkspaceSession},
@@ -284,10 +275,6 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver> SessionQueryHost<'a, O, W
     /// Borrow the session owned by the caller; example: `Client::new(SessionQueryHost::new(&workspace))`.
     pub fn new(workspace: &'a WorkspaceSession<O, W>) -> Self {
         Self { workspace }
-    }
-
-    fn active_units(&self) -> Result<&UnitsOfMeasure, Error> {
-        Ok(self.active_parameters()?.units())
     }
 
     fn active_parameters(&self) -> Result<&ParameterCollection<u64>, Error> {
@@ -367,75 +354,48 @@ impl<O: TransactionObserver, W: WorkspaceObserver> Caller for SessionQueryHost<'
                 decode(method, request)?,
             )?),
             METHOD_TRANSACTION_STATE => encode(&transactions::state(self.workspace)?),
-            METHOD_PARAMETERS_GET_DETAIL => encode(&detail::read(
-                self.active_parameters()?,
-                decode(method, request)?,
-            )?),
-            METHOD_PARAMETERS_GET_SETTINGS => {
-                encode(&collection::settings(self.active_parameters()?)?)
+            METHOD_PARAMETERS_GET_DETAIL
+            | METHOD_PARAMETERS_GET_SETTINGS
+            | METHOD_PARAMETERS_GROUPS_LIST
+            | METHOD_PARAMETERS_LIST
+            | METHOD_PARAMETERS_GET
+            | METHOD_PARAMETERS_EXPORT
+            | METHOD_PARAMETERS_DRIVEN_BY
+            | METHOD_PARAMETERS_DEPENDENTS
+            | METHOD_UNITS_GET_VALUE_FROM_EXPRESSION
+            | METHOD_UNITS_GET_DATABASE_UNITS_FROM_EXPRESSION
+            | METHOD_UNITS_IS_EXPRESSION_VALID
+            | METHOD_UNITS_COMPATIBLE_UNITS
+            | METHOD_DOCUMENTS_GET_UNITS
+            | METHOD_UNITS_GET_STRING_FROM_TYPE
+            | METHOD_UNITS_GET_STRING_FROM_VALUE
+            | METHOD_UNITS_GET_PRECISE_STRING_FROM_VALUE => {
+                oblikovati_parameters::ParameterWireService::dispatch_query(
+                    self.active_parameters()?,
+                    method,
+                    request,
+                )
             }
-            METHOD_PARAMETERS_GROUPS_LIST => {
-                encode(&collection::groups(self.active_parameters()?)?)
+            METHOD_UNITS_GET_DRIVING_PARAMETERS => encode(
+                &oblikovati_parameters::ParameterWireService::expression_references(decode(
+                    method, request,
+                )?)?,
+            ),
+            METHOD_UNITS_GET_LOCALE_CORRECTED_EXPRESSION => encode(
+                &oblikovati_parameters::ParameterWireService::expression_canonical(decode(
+                    method, request,
+                )?)?,
+            ),
+            METHOD_UNITS_CONVERT => {
+                encode(&oblikovati_parameters::ParameterWireService::convert_units(
+                    decode(method, request)?,
+                )?)
             }
-            METHOD_PARAMETERS_LIST => encode(&parameters::list(self.active_parameters()?)?),
-            METHOD_PARAMETERS_GET => encode(&parameters::get(
-                self.active_parameters()?,
-                decode(method, request)?,
-            )?),
-            METHOD_PARAMETERS_EXPORT => {
-                encode(&parameter_exchange::export(self.active_parameters()?)?)
-            }
-            METHOD_PARAMETERS_DRIVEN_BY => encode(&parameters::neighbors(
-                self.active_parameters()?,
-                decode(method, request)?,
-                true,
-            )?),
-            METHOD_PARAMETERS_DEPENDENTS => encode(&parameters::neighbors(
-                self.active_parameters()?,
-                decode(method, request)?,
-                false,
-            )?),
-            METHOD_UNITS_GET_VALUE_FROM_EXPRESSION => encode(&expressions::value(
-                self.active_parameters()?,
-                decode(method, request)?,
-            )?),
-            METHOD_UNITS_GET_DATABASE_UNITS_FROM_EXPRESSION => encode(&expressions::database(
-                self.active_parameters()?,
-                decode(method, request)?,
-            )?),
-            METHOD_UNITS_IS_EXPRESSION_VALID => encode(&expressions::valid(
-                self.active_parameters()?,
-                decode(method, request)?,
-            )?),
-            METHOD_UNITS_COMPATIBLE_UNITS => encode(&expressions::compatible(
-                self.active_parameters()?,
-                decode(method, request)?,
-            )?),
-            METHOD_UNITS_GET_DRIVING_PARAMETERS => {
-                encode(&expressions::references(decode(method, request)?)?)
-            }
-            METHOD_UNITS_GET_LOCALE_CORRECTED_EXPRESSION => {
-                encode(&expressions::canonical(decode(method, request)?)?)
-            }
-            METHOD_DOCUMENTS_GET_UNITS => encode(&units::document_units(self.active_units()?)),
-            METHOD_UNITS_CONVERT => encode(&units::convert(decode(method, request)?)?),
             METHOD_UNITS_GET_TYPE_FROM_STRING => {
-                encode(&units::category(decode(method, request)?)?)
+                encode(&oblikovati_parameters::ParameterWireService::unit_category(
+                    decode(method, request)?,
+                )?)
             }
-            METHOD_UNITS_GET_STRING_FROM_TYPE => encode(&units::preferred(
-                self.active_units()?,
-                decode(method, request)?,
-            )?),
-            METHOD_UNITS_GET_STRING_FROM_VALUE => encode(&units::formatted(
-                self.active_units()?,
-                decode(method, request)?,
-                false,
-            )?),
-            METHOD_UNITS_GET_PRECISE_STRING_FROM_VALUE => encode(&units::formatted(
-                self.active_units()?,
-                decode(method, request)?,
-                true,
-            )?),
             _ => {
                 let kind = if crate::file_host_methods().iter().any(|name| name == method) {
                     "write"
@@ -450,7 +410,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver> Caller for SessionQueryHost<'
     }
 }
 
-mod derived_edit;
 mod drawing_annotations;
 mod drawing_api;
 mod drawing_reference;
@@ -473,7 +432,6 @@ mod assets;
 mod body_commands;
 mod body_queries;
 mod brep_host;
-mod color_schemes;
 mod inventory;
 mod keymap;
 mod marking_menu;

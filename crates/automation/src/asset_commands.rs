@@ -1,48 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::{assets::with_scoped_assets, decode, encode};
-use oblikovati_api::{
-    Error,
-    contract::{Appearance, Material},
-    types::*,
-    wire::*,
-};
-use oblikovati_model::assets::{AppearanceAsset, MaterialAsset, ScopedAssets};
+//! Session adapter delegating asset command preparation to `oblikovati_assets::AssetWireService`.
+use crate::assets::with_scoped_assets;
+use oblikovati_api::{Error, types::*};
+use oblikovati_assets::{AssetChange, AssetWireService};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-mod prepare;
 
 /// Asset edits with explicit project persistence or document history ownership.
-pub const ASSET_COMMAND_METHODS: [&str; 4] = [
-    METHOD_MATERIALS_CREATE,
-    METHOD_MATERIALS_UPDATE,
-    METHOD_APPEARANCES_CREATE,
-    METHOD_APPEARANCES_UPDATE,
-];
-pub(super) enum AssetChange {
-    Material(MaterialAsset),
-    Appearance(AppearanceAsset),
-}
-impl AssetChange {
-    fn response(&self) -> Result<Vec<u8>, Error> {
-        match self {
-            Self::Material(asset) => crate::assets::material_response(asset),
-            Self::Appearance(asset) => encode(&asset.info()),
-        }
-    }
-    fn source(&self) -> AssetSource {
-        match self {
-            Self::Material(asset) => asset.source(),
-            Self::Appearance(asset) => asset.source(),
-        }
-    }
-}
+pub const ASSET_COMMAND_METHODS: [&str; 4] = AssetWireService::COMMAND_METHODS;
+
 pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let change = with_scoped_assets(files, |materials, appearances| {
-        prepare::command(materials, appearances, method, request)
+        AssetWireService::prepare_command(materials, appearances, method, request)
     })?;
     let response = change.response()?;
     match change.source() {
@@ -57,6 +30,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     }
     Ok(response)
 }
+
 fn persist_project<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     change: AssetChange,
@@ -67,6 +41,7 @@ fn persist_project<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFile
     }
     .map_err(|cause| Error(cause.to_string()))
 }
+
 fn edit_document<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     change: AssetChange,

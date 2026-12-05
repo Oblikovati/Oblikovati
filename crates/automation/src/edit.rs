@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use crate::properties;
-use crate::{
-    collection, decode, encode, groups_edit, parameter_choices, parameter_edit, parameter_exchange,
-    parameter_tolerance, parameter_update, parameter_value, settings_edit,
-};
+use crate::{decode, encode, properties};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_model::history::{DocumentSnapshot, RecipeReservations};
+use oblikovati_parameters::ParameterWireService;
 
 /// Implemented edits; queries are enumerated by `QUERY_METHODS`.
 pub const EDIT_METHODS: [&str; 34] = [
@@ -229,37 +226,55 @@ impl PreparedEdit {
                 &mut snapshot.attributes,
                 request,
             )?),
-            Self::DerivedDelete(request) => crate::derived_edit::delete(parameters, request),
-            Self::Units(request) => encode(&crate::units_edit::apply(parameters, request)?),
+            Self::DerivedDelete(request) => {
+                ParameterWireService::derived_delete(parameters, request)
+            }
+            Self::Units(request) => {
+                encode(&ParameterWireService::apply_units(parameters, request)?)
+            }
             Self::Property(request) => {
                 let result = properties::set(&mut snapshot.properties, parameters, request)?;
                 crate::model_states::record_property_edit(snapshot, &result.property)?;
                 encode(&result)
             }
-            Self::Update(request) => encode(&parameter_update::apply(parameters, request)?),
-            Self::Tolerance(request) => encode(&parameter_tolerance::apply(parameters, request)?),
-            Self::Choices(request) => encode(&parameter_choices::replace(parameters, request)?),
-            Self::Sweep(request) => encode(&parameter_choices::sweep(parameters, request)?),
-            Self::Add(request) => encode(&parameter_value::add(parameters, reservations, request)?),
-            Self::Set(request) => encode(&parameter_value::set(parameters, request)?),
-            Self::Rename(request) => encode(&parameter_edit::rename(parameters, request)?),
-            Self::Convert(request) => encode(&parameter_edit::convert(parameters, request)?),
-            Self::Delete(request) => parameter_edit::delete(parameters, request),
+            Self::Update(request) => encode(&ParameterWireService::update(parameters, request)?),
+            Self::Tolerance(request) => {
+                encode(&ParameterWireService::apply_tolerance(parameters, request)?)
+            }
+            Self::Choices(request) => {
+                encode(&ParameterWireService::replace_choices(parameters, request)?)
+            }
+            Self::Sweep(request) => {
+                encode(&ParameterWireService::sweep_choices(parameters, request)?)
+            }
+            Self::Add(request) => {
+                let mut alloc = || reservations.allocate().map_err(|e| Error(e.to_string()));
+                encode(&ParameterWireService::add(parameters, &mut alloc, request)?)
+            }
+            Self::Set(request) => encode(&ParameterWireService::set(parameters, request)?),
+            Self::Rename(request) => encode(&ParameterWireService::rename(parameters, request)?),
+            Self::Convert(request) => encode(&ParameterWireService::convert(parameters, request)?),
+            Self::Delete(request) => ParameterWireService::delete(parameters, request),
             Self::Settings(request) => {
-                settings_edit::apply(parameters, request)?;
-                encode(&collection::settings(parameters)?)
+                ParameterWireService::apply_settings(parameters, request)?;
+                encode(&ParameterWireService::settings(parameters)?)
             }
-            Self::Import(request) => encode(&parameter_exchange::import(
-                parameters,
-                reservations,
-                request,
+            Self::Import(request) => {
+                let mut alloc = || reservations.allocate().map_err(|e| Error(e.to_string()));
+                encode(&ParameterWireService::import(
+                    parameters, &mut alloc, request,
+                )?)
+            }
+            Self::GroupAdd(request) => {
+                encode(&ParameterWireService::group_add(parameters, request)?)
+            }
+            Self::GroupDelete(request) => ParameterWireService::group_delete(parameters, request),
+            Self::GroupRename(request) => {
+                encode(&ParameterWireService::group_rename(parameters, request)?)
+            }
+            Self::GroupMember(request, add) => encode(&ParameterWireService::group_membership(
+                parameters, request, add,
             )?),
-            Self::GroupAdd(request) => encode(&groups_edit::add(parameters, request)?),
-            Self::GroupDelete(request) => groups_edit::delete(parameters, request),
-            Self::GroupRename(request) => encode(&groups_edit::rename(parameters, request)?),
-            Self::GroupMember(request, add) => {
-                encode(&groups_edit::membership(parameters, request, add)?)
-            }
         }?;
         if let Some(table) = rename_plan {
             snapshot

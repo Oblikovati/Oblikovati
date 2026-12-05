@@ -26,7 +26,8 @@ pub use super::circular_pattern::{
     prepare_circular_pattern_definition, replace_circular_pattern,
 };
 pub use super::coil::{CoilInputs, PreparedCoil, build_coil_definition, prepare_coil_definition};
-pub use super::color_schemes::COLOR_SCHEME_METHODS;
+pub const COLOR_SCHEME_METHODS: [&str; 3] =
+    oblikovati_assets::AssetWireService::COLOR_SCHEME_METHODS;
 pub use super::combine::{
     CombineInputs, PreparedCombine, build_combine_definition, prepare_combine_definition,
     replace_combine,
