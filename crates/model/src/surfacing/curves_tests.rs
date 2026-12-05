@@ -129,3 +129,39 @@ fn validates_degree_bounds_and_rejects_invalid_inputs() {
     assert_eq!(c7.degree, 7);
     assert!(vec3::dist(c7.eval(0.0), [0.0, 0.0, 0.0]) < 1e-12);
 }
+
+#[test]
+fn g33_deserialize_omitted_knots_defaults_to_clamped_uniform_and_round_trips() {
+    let cubic4: NurbsCurve3D = serde_json::from_str(
+        r#"{
+            "degree": 3,
+            "controlPoints": [[0,0,0],[1,1,0],[2,1,0],[3,0,0]]
+        }"#,
+    )
+    .expect("deserialize cubic without knots");
+    assert_eq!(cubic4.knots, vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(cubic4.weights, None);
+    assert!(vec3::dist(cubic4.eval(0.0), [0.0, 0.0, 0.0]) < 1e-12);
+    assert!(vec3::dist(cubic4.eval(1.0), [3.0, 0.0, 0.0]) < 1e-12);
+
+    let cubic5: NurbsCurve3D = serde_json::from_str(
+        r#"{
+            "degree": 3,
+            "controlPoints": [[0,0,0],[1,1,0],[2,1,0],[3,1,0],[4,0,0]],
+            "weights": []
+        }"#,
+    )
+    .expect("deserialize 5-CV cubic with omitted knots and empty weights");
+    assert_eq!(
+        cubic5.knots,
+        vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0]
+    );
+    assert_eq!(cubic5.weights, None);
+
+    // Round-trip serialization always emits explicit knots.
+    let serialized = serde_json::to_value(&cubic5).expect("serialize");
+    assert_eq!(
+        serialized["knots"],
+        serde_json::json!([0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0])
+    );
+}

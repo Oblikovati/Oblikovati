@@ -1,8 +1,45 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Internal B-spline basis, knot-vector, and linear-solver math for 3D NURBS curves (#4250).
 
+use super::curves::NurbsCurve3D;
+use serde::Deserialize;
+
 const KNOT_EPS: f64 = 1e-12;
 const PIVOT_EPS: f64 = 1e-14;
+
+/// Serde wire representation for `NurbsCurve3D` that defaults omitted/empty `knots` to
+/// a canonical clamped uniform knot vector and normalizes empty `weights` to `None` (G33).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct NurbsCurve3DRaw {
+    degree: usize,
+    control_points: Vec<[f64; 3]>,
+    #[serde(default)]
+    weights: Option<Vec<f64>>,
+    #[serde(default)]
+    knots: Vec<f64>,
+    #[serde(default)]
+    periodic: bool,
+}
+
+impl From<NurbsCurve3DRaw> for NurbsCurve3D {
+    fn from(raw: NurbsCurve3DRaw) -> Self {
+        let knots =
+            if raw.knots.is_empty() && raw.degree >= 1 && raw.control_points.len() > raw.degree {
+                clamped_uniform_knots(raw.control_points.len(), raw.degree)
+            } else {
+                raw.knots
+            };
+        let weights = raw.weights.filter(|w| !w.is_empty());
+        Self {
+            degree: raw.degree,
+            control_points: raw.control_points,
+            weights,
+            knots,
+            periodic: raw.periodic,
+        }
+    }
+}
 
 /// Five-point Gauss-Legendre nodes and weights on `[-1, 1]`.
 pub(crate) const GAUSS5_NODES: [f64; 5] = [

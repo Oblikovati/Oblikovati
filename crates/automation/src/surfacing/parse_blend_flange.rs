@@ -76,46 +76,57 @@ pub(super) fn parse_freeform_blend(
 ) -> Result<(SurfacingOperation, SurfacingInputRefs, Option<String>), Error> {
     let body_refs = into_surface_refs(args.body_refs);
     let face_refs = into_surface_refs(args.face_refs);
-    let spec = if let Some(spec) = args.spec {
-        spec
-    } else {
-        let mut ref_iter = body_refs.iter().chain(&face_refs);
-        let surface_a = match args.surface_a {
-            Some(s) => s,
-            None => resolve_surface_ref(
-                snapshot,
-                ref_iter.next().ok_or_else(|| {
-                    Error(
-                        "freeformBlend: provide spec, surfaceA/surfaceB, or 2 bodyRefs/faceRefs"
-                            .into(),
-                    )
-                })?,
-            )
-            .map_err(Error)?,
-        };
-        let surface_b = match args.surface_b {
-            Some(s) => s,
-            None => resolve_surface_ref(
-                snapshot,
-                ref_iter.next().ok_or_else(|| {
-                    Error("freeformBlend: missing surfaceB or second bodyRef/faceRef".into())
-                })?,
-            )
-            .map_err(Error)?,
-        };
-        let default_cont = args.continuity.unwrap_or(ContinuityOrder::G2Curvature);
-        FreeformBlendSpec {
-            surface_a,
-            edge_a: args.edge_a.unwrap_or(SurfaceEdgeSide::UMax),
-            surface_b,
-            edge_b: args.edge_b.unwrap_or(SurfaceEdgeSide::UMin),
-            continuity_a: args.continuity_a.unwrap_or(default_cont),
-            continuity_b: args.continuity_b.unwrap_or(default_cont),
-            scale_a: args.scale_a.unwrap_or(1.0),
-            scale_b: args.scale_b.unwrap_or(1.0),
-            crown: args.crown.unwrap_or(0.0),
-            flip_edge_b: args.flip_edge_b.unwrap_or(false),
-        }
+    let spec_in = args.spec.unwrap_or_default();
+    let mut ref_iter = body_refs.iter().chain(&face_refs);
+    let surface_a = match spec_in.surface_a.or(args.surface_a) {
+        Some(s) => s,
+        None => resolve_surface_ref(
+            snapshot,
+            ref_iter.next().ok_or_else(|| {
+                Error(
+                    "freeformBlend: provide spec, surfaceA/surfaceB, or 2 bodyRefs/faceRefs".into(),
+                )
+            })?,
+        )
+        .map_err(Error)?,
+    };
+    let surface_b = match spec_in.surface_b.or(args.surface_b) {
+        Some(s) => s,
+        None => resolve_surface_ref(
+            snapshot,
+            ref_iter.next().ok_or_else(|| {
+                Error("freeformBlend: missing surfaceB or second bodyRef/faceRef".into())
+            })?,
+        )
+        .map_err(Error)?,
+    };
+    let default_cont = spec_in
+        .continuity
+        .or(args.continuity)
+        .unwrap_or(ContinuityOrder::G2Curvature);
+    let spec = FreeformBlendSpec {
+        surface_a,
+        edge_a: spec_in
+            .edge_a
+            .or(args.edge_a)
+            .unwrap_or(SurfaceEdgeSide::UMax),
+        surface_b,
+        edge_b: spec_in
+            .edge_b
+            .or(args.edge_b)
+            .unwrap_or(SurfaceEdgeSide::UMin),
+        continuity_a: spec_in
+            .continuity_a
+            .or(args.continuity_a)
+            .unwrap_or(default_cont),
+        continuity_b: spec_in
+            .continuity_b
+            .or(args.continuity_b)
+            .unwrap_or(default_cont),
+        scale_a: spec_in.scale_a.or(args.scale_a).unwrap_or(1.0),
+        scale_b: spec_in.scale_b.or(args.scale_b).unwrap_or(1.0),
+        crown: spec_in.crown.or(args.crown).unwrap_or(0.0),
+        flip_edge_b: spec_in.flip_edge_b.or(args.flip_edge_b).unwrap_or(false),
     };
     let refs = refs_bag(Vec::new(), body_refs, face_refs);
     Ok((
@@ -140,36 +151,47 @@ pub(super) fn parse_flange(
     }
     let body_refs = into_surface_refs(args.body_refs);
     let face_refs = into_surface_refs(args.face_refs);
-    let spec = if let Some(spec) = args.spec {
-        spec
-    } else {
-        let base_surface = resolve_first_surface(
-            snapshot,
-            args.base_surface,
-            &body_refs,
-            &face_refs,
-            KIND_FLANGE,
-        )?;
-        let direction = args
-            .direction
-            .map(WireFlangeDirection::into_flange_direction)
-            .or_else(|| args.pull_direction.map(FlangeDirection::PullDirection))
-            .unwrap_or(FlangeDirection::SurfaceNormal);
-        let draft_angle_deg = args
-            .draft_angle_deg
-            .or(args.angle_deg)
-            .or(args.draft_angle)
-            .unwrap_or(0.0);
-        let length = args.length.or(args.height).unwrap_or(1.0);
-        FlangeSpec {
-            base_surface,
-            edge: args.edge.unwrap_or(SurfaceEdgeSide::UMax),
-            direction,
-            draft_angle_deg,
-            length,
-            crown: args.crown.unwrap_or(0.0),
-            flip: args.flip.unwrap_or(false),
-        }
+    let spec_in = args.spec.unwrap_or_default();
+    let base_surface = resolve_first_surface(
+        snapshot,
+        spec_in.base_surface.or(args.base_surface),
+        &body_refs,
+        &face_refs,
+        KIND_FLANGE,
+    )?;
+    let direction = spec_in
+        .direction
+        .or(args.direction)
+        .map(WireFlangeDirection::into_flange_direction)
+        .or_else(|| {
+            spec_in
+                .pull_direction
+                .or(args.pull_direction)
+                .map(FlangeDirection::PullDirection)
+        })
+        .unwrap_or(FlangeDirection::SurfaceNormal);
+    let draft_angle_deg = spec_in
+        .draft_angle_deg
+        .or(spec_in.angle_deg)
+        .or(spec_in.draft_angle)
+        .or(args.draft_angle_deg)
+        .or(args.angle_deg)
+        .or(args.draft_angle)
+        .unwrap_or(0.0);
+    let length = spec_in
+        .length
+        .or(spec_in.height)
+        .or(args.length)
+        .or(args.height)
+        .unwrap_or(1.0);
+    let spec = FlangeSpec {
+        base_surface,
+        edge: spec_in.edge.or(args.edge).unwrap_or(SurfaceEdgeSide::UMax),
+        direction,
+        draft_angle_deg,
+        length,
+        crown: spec_in.crown.or(args.crown).unwrap_or(0.0),
+        flip: spec_in.flip.or(args.flip).unwrap_or(false),
     };
     let refs = refs_bag(Vec::new(), body_refs, face_refs);
     Ok((
