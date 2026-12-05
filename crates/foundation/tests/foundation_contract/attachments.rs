@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_api::types::*;
-use oblikovati_model::{
-    attachment::{
-        AttachmentContents, DocumentAttachments, ExternalAttachmentFiles, ResolvedAttachmentSource,
-    },
-    identity::{DocumentGuid, GuidSource, IdentityTransitionError},
+use oblikovati_foundation::{
+    AttachmentContents, DocumentAttachments, DocumentGuid, ExternalAttachmentFiles, GuidSource,
+    IdentityTransitionError, ResolvedAttachmentSource,
 };
 use std::{
     error::Error,

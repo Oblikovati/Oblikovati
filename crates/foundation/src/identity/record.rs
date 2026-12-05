@@ -36,7 +36,7 @@ impl FileIdentityRecord {
     /// Restore a validated identity, or retain the fresh identity for old files.
     ///
     /// ```
-    /// use oblikovati_model::identity::{FileIdentity, FileIdentityRecord, SystemGuidSource};
+    /// use oblikovati_foundation::{FileIdentity, FileIdentityRecord, SystemGuidSource};
     /// let fresh = FileIdentity::new("0.1.0", &mut SystemGuidSource)?;
     /// assert_eq!(FileIdentityRecord::default().restore(&fresh)?, fresh);
     /// # Ok::<(), Box<dyn std::error::Error>>(())

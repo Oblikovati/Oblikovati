@@ -8,6 +8,7 @@ use oblikovati_gui::{
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     parameter::{CollectionSettings, is_fit_tolerance},
+    property::DocumentPropertyExposure,
     quantity::Dimension,
     sketch::SketchConstraintId,
 };

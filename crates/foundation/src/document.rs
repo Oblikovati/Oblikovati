@@ -3,9 +3,14 @@
 
 use crate::{
     allocation::RecipeIdAllocator,
+    attachment::DocumentAttachments,
+    attribute::DocumentAttributes,
     diagnostics::DomainError,
     guid::DocumentGuid,
     ids::{DocumentId, ParameterId},
+    interest::DocumentInterests,
+    property::DocumentProperties,
+    resource::DocumentResource,
 };
 use oblikovati_api::types::{
     DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING, DOCUMENT_PART, DOCUMENT_PRESENTATION, DocumentType,
@@ -48,15 +53,15 @@ impl DocumentKind {
 }
 
 /// Generic metadata owned by every CAD document independently of domain recipes.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct DocumentMetadata {
     pub display_name: String,
     pub sub_type: String,
-    pub properties: BTreeMap<String, String>,
-    pub attributes: BTreeMap<String, String>,
-    pub attachments: Vec<String>,
-    pub interests: Vec<String>,
-    pub resources: BTreeMap<String, Vec<u8>>,
+    pub properties: DocumentProperties,
+    pub attributes: DocumentAttributes,
+    pub attachments: DocumentAttachments,
+    pub interests: DocumentInterests,
+    pub resources: BTreeMap<String, DocumentResource>,
 }
 
 /// Common base state shared by every [`Document`] aggregate root.
@@ -148,8 +153,6 @@ pub trait Document: Clone + Sized {
     fn base(&self) -> &DocumentBase;
     fn base_mut(&mut self) -> &mut DocumentBase;
     fn on_parameters_changed(&mut self, changed: &[ParameterId]) -> Result<(), DomainError>;
-    fn encode_package(&self) -> Result<Vec<u8>, DomainError>;
-    fn decode_package(bytes: &[u8]) -> Result<Self, DomainError>;
 }
 
 /// Opaque identifier of a named rollback checkpoint inside [`EditHistory`].

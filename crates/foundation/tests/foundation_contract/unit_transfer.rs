@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::{
-    quantity::{Dimension, Quantity},
-    units::UnitsOfMeasure,
-};
+use oblikovati_foundation::{Dimension, Quantity, UnitsOfMeasure};
 
 #[test]
 fn transfer_scales_length_powers_and_preserves_other_dimensions() {

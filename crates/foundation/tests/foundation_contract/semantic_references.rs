@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::identity::{
+use oblikovati_foundation::{
     DocumentGuid, ReferenceEnvelope, ReferenceScheme, SemanticReferenceName,
 };
 fn document() -> DocumentGuid {

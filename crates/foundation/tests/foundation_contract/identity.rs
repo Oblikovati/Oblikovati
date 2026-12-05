@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::identity::DocumentGuid;
+use oblikovati_foundation::DocumentGuid;
 use std::collections::BTreeSet;
 
 const DOCUMENT_GUID: &str = "11111111-2222-3333-4444-555555555555";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::identity::{
+use oblikovati_foundation::{
     DocumentGuid, FileIdentity, GuidSource, IdentityTransitionError, RecipeDigest, SystemGuidSource,
 };
 use std::collections::VecDeque;

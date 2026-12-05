@@ -39,7 +39,7 @@ impl DocumentIdentityIndex {
     /// Register a loaded identity, explicitly reporting a duplicate-file reassignment.
     ///
     /// ```
-    /// use oblikovati_model::identity::{DocumentIdentityIndex, FileIdentity, SystemGuidSource};
+    /// use oblikovati_foundation::{DocumentIdentityIndex, FileIdentity, SystemGuidSource};
     /// let mut index = DocumentIdentityIndex::default();
     /// let identity = FileIdentity::new("alpha", &mut SystemGuidSource)?;
     /// let outcome = index.register(1, identity, &mut SystemGuidSource)?;
@@ -61,7 +61,7 @@ impl DocumentIdentityIndex {
     /// Inspect an identity without allowing edits that bypass the GUID index.
     ///
     /// ```
-    /// use oblikovati_model::identity::DocumentIdentityIndex;
+    /// use oblikovati_foundation::DocumentIdentityIndex;
     /// assert!(DocumentIdentityIndex::default().identity(1).is_none());
     /// ```
     pub fn identity(&self, session_id: u64) -> Option<&FileIdentity> {
@@ -71,10 +71,10 @@ impl DocumentIdentityIndex {
     /// Find the live owner of a persistent document identity.
     ///
     /// ```
-    /// use oblikovati_model::identity::{DocumentGuid, DocumentIdentityIndex};
+    /// use oblikovati_foundation::{DocumentGuid, DocumentIdentityIndex};
     /// let guid: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse()?;
     /// assert_eq!(DocumentIdentityIndex::default().owner(guid), None);
-    /// # Ok::<(), oblikovati_model::identity::DocumentGuidError>(())
+    /// # Ok::<(), oblikovati_foundation::DocumentGuidError>(())
     /// ```
     pub fn owner(&self, guid: DocumentGuid) -> Option<u64> {
         self.owners.get(&guid).copied()
@@ -83,7 +83,7 @@ impl DocumentIdentityIndex {
     /// Release a closed document's claim; the original file can then reopen.
     ///
     /// ```
-    /// use oblikovati_model::identity::DocumentIdentityIndex;
+    /// use oblikovati_foundation::DocumentIdentityIndex;
     /// assert!(DocumentIdentityIndex::default().close(1).is_err());
     /// ```
     pub fn close(&mut self, session_id: u64) -> Result<FileIdentity, IdentityRegistrationError> {

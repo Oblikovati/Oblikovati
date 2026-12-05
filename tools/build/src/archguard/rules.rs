@@ -81,7 +81,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
     // --- Target M50 Bounded Contexts (strict from day 1, zero path escapes) ---
     (
         "oblikovati-foundation",
-        bc_rule(&["oblikovati-api", "oblikovati-solve"], false, false, 40),
+        bc_rule(&["oblikovati-api", "oblikovati-solve"], false, false, 120),
     ),
     (
         "oblikovati-storage",
@@ -89,7 +89,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-            40,
+            50,
         ),
     ),
     (

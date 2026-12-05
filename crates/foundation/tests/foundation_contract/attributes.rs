@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use oblikovati_api::{json::Bytes, types::VariantValue};
-use oblikovati_model::attribute::{AttributeTarget, DocumentAttributes};
+use oblikovati_foundation::{AttributeTarget, DocumentAttributes};
 
 fn target(context: u64) -> AttributeTarget {
     let mut encoded = context.to_le_bytes().to_vec();
@@ -220,7 +220,7 @@ fn invalid_edits_are_rejected_before_creating_an_anchor_or_changing_a_value() {
 
 #[test]
 fn semantic_attribute_targets_preserve_their_scheme_and_do_not_alias_go_keys() {
-    use oblikovati_model::identity::SemanticReferenceName;
+    use oblikovati_foundation::SemanticReferenceName;
     let guid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
     let encoded = SemanticReferenceName::new(guid, 1, 1, "sketch-prism", "start", &[1])
         .unwrap()

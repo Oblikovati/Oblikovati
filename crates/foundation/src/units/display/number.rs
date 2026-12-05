@@ -23,7 +23,7 @@ pub(super) fn shortest(value: f64) -> String {
     value.to_string()
 }
 
-pub(super) fn fixed(value: f64, precision: i64) -> Result<String, UnitError> {
+pub fn fixed(value: f64, precision: i64) -> Result<String, UnitError> {
     // Keep output work bounded independently of the persisted preference (#3654).
     const MAX_FORMAT_DIGITS: i64 = 1_000_000;
     if !(0..=MAX_FORMAT_DIGITS).contains(&precision) {
@@ -37,7 +37,7 @@ pub(super) fn fixed(value: f64, precision: i64) -> Result<String, UnitError> {
     ))
 }
 
-pub(super) fn with_unit(value: String, unit: &str) -> String {
+pub fn with_unit(value: String, unit: &str) -> String {
     if unit.is_empty() {
         return value;
     }
@@ -60,7 +60,7 @@ pub(super) fn round_scaled(value: f64, scale: f64) -> Result<f64, UnitError> {
     finite(value * scale).map(|scaled| scaled.round() / scale)
 }
 
-pub(super) fn ticks(value: f64, scale: u64) -> Result<u64, UnitError> {
+pub fn ticks(value: f64, scale: u64) -> Result<u64, UnitError> {
     let rounded = finite(value.abs() * scale as f64)?.round();
     // Exact integer range of binary64; refuse lossy/saturating integer display casts.
     if rounded > 9_007_199_254_740_991.0 {

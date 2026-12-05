@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use Dimension::*;
-use oblikovati_model::quantity::{Dimension, Quantity, QuantityError};
+use oblikovati_foundation::{Dimension, Quantity, QuantityError};
 
 const CATEGORIES: [Dimension; 9] = [
     Unitless, Length, Angle, Area, Volume, Mass, Time, Boolean, Text,

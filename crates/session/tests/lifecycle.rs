@@ -5,7 +5,7 @@ use oblikovati_model::{
     history::{DocumentEditHistory, DocumentSnapshot, EditError},
     identity::RecipeIdAllocator,
     parameter::{ParameterAnnotations, ParameterCollection},
-    property::{DocumentProperties, USER_DEFINED},
+    property::{DocumentProperties, DocumentPropertyExposure, USER_DEFINED},
     units::UnitsOfMeasure,
 };
 use oblikovati_session::{

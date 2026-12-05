@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::identity::{FileIdentity, FileIdentityRecord, RecipeDigest};
+use oblikovati_foundation::{FileIdentity, FileIdentityRecord, RecipeDigest};
 use serde_json::{Value, json};
 
 const GUID: &str = "11111111-2222-3333-4444-555555555555";

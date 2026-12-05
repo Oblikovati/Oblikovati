@@ -2,7 +2,7 @@
 
 use super::{UnitError, number};
 
-pub(super) fn fraction(value: f64, denominator: u64) -> Result<String, UnitError> {
+pub fn fraction(value: f64, denominator: u64) -> Result<String, UnitError> {
     let ticks = number::ticks(value, denominator)?;
     Ok(signed(
         value,

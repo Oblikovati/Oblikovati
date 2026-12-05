@@ -11,7 +11,7 @@ impl RecipeDigest {
     /// Fingerprint the exact recipe encoding supplied by its persistence owner.
     ///
     /// ```
-    /// use oblikovati_model::identity::RecipeDigest;
+    /// use oblikovati_foundation::RecipeDigest;
     /// assert_eq!(RecipeDigest::of_recipe(b"recipe"), RecipeDigest::of_recipe(b"recipe"));
     /// ```
     pub fn of_recipe(recipe: &[u8]) -> Self {
@@ -44,10 +44,10 @@ impl FileIdentity {
     /// Create an unsaved document identity with an injected software version.
     ///
     /// ```
-    /// use oblikovati_model::identity::{FileIdentity, SystemGuidSource};
+    /// use oblikovati_foundation::{FileIdentity, SystemGuidSource};
     /// let identity = FileIdentity::new("0.1.0", &mut SystemGuidSource)?;
     /// assert_eq!(identity.save_counter, 0);
-    /// # Ok::<(), oblikovati_model::identity::IdentityTransitionError>(())
+    /// # Ok::<(), oblikovati_foundation::IdentityTransitionError>(())
     /// ```
     pub fn new(
         version: &str,
@@ -68,12 +68,12 @@ impl FileIdentity {
     /// Unknown recipe fingerprints always produce a fresh database revision.
     ///
     /// ```
-    /// use oblikovati_model::identity::{FileIdentity, SystemGuidSource};
+    /// use oblikovati_foundation::{FileIdentity, SystemGuidSource};
     /// let original = FileIdentity::new("0.1.0", &mut SystemGuidSource)?;
     /// let candidate = original.prepare_save(None, "0.1.1", &mut SystemGuidSource)?;
     /// assert_eq!(original.save_counter, 0);
     /// assert_eq!(candidate.save_counter, 1);
-    /// # Ok::<(), oblikovati_model::identity::IdentityTransitionError>(())
+    /// # Ok::<(), oblikovati_foundation::IdentityTransitionError>(())
     /// ```
     pub fn prepare_save(
         &self,
@@ -99,11 +99,11 @@ impl FileIdentity {
     /// Prepare a saved copy with a new document identity and the same model revision.
     ///
     /// ```
-    /// use oblikovati_model::identity::{FileIdentity, SystemGuidSource};
+    /// use oblikovati_foundation::{FileIdentity, SystemGuidSource};
     /// let original = FileIdentity::new("0.1.0", &mut SystemGuidSource)?;
     /// let copy = original.prepare_copy("0.1.1", &mut SystemGuidSource)?;
     /// assert_ne!(original.internal_name, copy.internal_name);
-    /// # Ok::<(), oblikovati_model::identity::IdentityTransitionError>(())
+    /// # Ok::<(), oblikovati_foundation::IdentityTransitionError>(())
     /// ```
     pub fn prepare_copy(
         &self,

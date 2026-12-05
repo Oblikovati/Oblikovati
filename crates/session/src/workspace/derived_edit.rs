@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::*;
-use oblikovati_model::history::RecipeReservations;
+use oblikovati_model::{history::RecipeReservations, property::DocumentPropertyExposure};
 
 impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
     pub(crate) fn run_exporting_source<R>(

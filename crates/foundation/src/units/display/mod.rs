@@ -2,8 +2,11 @@
 
 mod engineering;
 mod number;
-mod property;
 use super::{UnitError, UnitsOfMeasure};
+pub use engineering::fraction as format_fraction;
+pub use number::{
+    fixed as format_fixed_decimal, ticks as angle_ticks, with_unit as format_with_unit,
+};
 /// As finely as a new dimension holds what it measured, past any display precision in use.
 const MEASURED_DECIMALS: i64 = 7;
 use crate::quantity::{Dimension, Quantity};
@@ -116,7 +119,8 @@ impl UnitsOfMeasure {
         ))
     }
 
-    fn display_value(&self, quantity: Quantity) -> Result<f64, UnitError> {
+    /// Convert a numeric quantity into its preferred display unit and verify finiteness.
+    pub fn display_value(&self, quantity: Quantity) -> Result<f64, UnitError> {
         if !quantity.dimension.is_arithmetic() {
             return Err(UnitError::Display(format!(
                 "nonnumeric quantity {quantity:?}"
@@ -125,7 +129,8 @@ impl UnitsOfMeasure {
         number::finite(self.to_preferred(quantity))
     }
 
-    fn named_value(&self, quantity: Quantity, name: &str) -> Result<f64, UnitError> {
+    /// Convert a quantity into an explicitly named unit and verify finiteness.
+    pub fn named_value(&self, quantity: Quantity, name: &str) -> Result<f64, UnitError> {
         let unit = super::registry::require_category(name, quantity.dimension)?;
         number::finite(quantity.value * self.scale_factor(quantity.dimension) / unit.factor)
     }

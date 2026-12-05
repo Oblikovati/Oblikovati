@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use Dimension::*;
-use oblikovati_model::quantity::{Dimension, Quantity};
-use oblikovati_model::units::{UnitError, UnitsOfMeasure};
+use oblikovati_foundation::{Dimension, Quantity};
+use oblikovati_foundation::{UnitError, UnitsOfMeasure};
 
 // Expected physical values use metres, square metres and cubic metres, independent
 // of the production registry's centimetre factors.
@@ -227,7 +227,7 @@ fn malformed_literals_are_errors_without_panics() {
 
 #[test]
 fn named_conversion_checks_every_registered_pair_against_physical_factors() {
-    use oblikovati_model::units::{convert_value, unit_category};
+    use oblikovati_foundation::{convert_value, unit_category};
     for (from, category, factor) in PHYSICAL_UNITS {
         assert_eq!(unit_category(from).unwrap(), category);
         for (to, target_category, target_factor) in PHYSICAL_UNITS {
@@ -243,7 +243,7 @@ fn named_conversion_checks_every_registered_pair_against_physical_factors() {
 
 #[test]
 fn unit_services_reject_unknown_names_and_report_offending_conversions() {
-    use oblikovati_model::units::{convert_value, unit_category};
+    use oblikovati_foundation::{convert_value, unit_category};
     for name in ["", "furlong", "MM", " mm", "m^4"] {
         assert!(
             unit_category(name)
@@ -262,7 +262,7 @@ fn unit_services_reject_unknown_names_and_report_offending_conversions() {
 
 #[test]
 fn conversion_preserves_signed_zero_and_refuses_nonfinite_results() {
-    use oblikovati_model::units::convert_value;
+    use oblikovati_foundation::convert_value;
     assert_eq!(
         convert_value(-0.0, "in", "cm").unwrap().to_bits(),
         (-0.0_f64).to_bits()
@@ -277,7 +277,7 @@ fn conversion_preserves_signed_zero_and_refuses_nonfinite_results() {
 
 #[test]
 fn diagnostic_category_names_match_go_without_guessing_aliases() {
-    use oblikovati_model::units::parse_category;
+    use oblikovati_foundation::parse_category;
     for (name, expected) in [
         ("unitless", Unitless),
         ("length", Length),

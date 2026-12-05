@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::{CommandError, DocumentSession, MutationError, TransactionObserver};
-use oblikovati_model::{parameter::ParameterError, quantity::Quantity};
+use oblikovati_model::{
+    parameter::ParameterError, property::DocumentPropertyExposure, quantity::Quantity,
+};
 use std::collections::BTreeMap;
 
 impl<O: TransactionObserver> DocumentSession<O> {

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::{
-    quantity::{Dimension, Quantity},
-    units::UnitsOfMeasure,
-};
+use oblikovati_foundation::{Dimension, Quantity, UnitsOfMeasure};
 
 #[test]
 fn large_precision_matches_go_formatting_for_normal_and_subnormal_values() {

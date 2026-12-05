@@ -2,11 +2,42 @@
 //! Tier-2 black-box integration tests for the `oblikovati-foundation` public facade.
 #![allow(unused_crate_dependencies)]
 
+#[path = "foundation_contract/attachments.rs"]
+mod attachments;
+#[path = "foundation_contract/attributes.rs"]
+mod attributes;
+#[path = "foundation_contract/file_identity.rs"]
+mod file_identity;
+#[path = "foundation_contract/identity.rs"]
+mod identity;
+#[path = "foundation_contract/identity_index.rs"]
+mod identity_index;
+#[path = "foundation_contract/identity_record.rs"]
+mod identity_record;
+#[path = "foundation_contract/interests.rs"]
+mod interests;
+#[path = "foundation_contract/quantity.rs"]
+mod quantity;
+#[path = "foundation_contract/reference_envelope.rs"]
+mod reference_envelope;
+#[path = "foundation_contract/semantic_references.rs"]
+mod semantic_references;
+#[path = "foundation_contract/unit_precision.rs"]
+mod unit_precision;
+#[path = "foundation_contract/unit_transfer.rs"]
+mod unit_transfer;
+#[path = "foundation_contract/units.rs"]
+mod units;
+
+use oblikovati_api::types::VariantValue;
 use oblikovati_foundation::{
-    BodyKey, Defect, Diagnostic, Dimension, Document, DocumentBase, DocumentId, DocumentKind,
-    DomainError, EditHistory, FaceKey, FeatureId, ParameterId, ProvenanceRecord, Quantity,
-    RecipeIdAllocator, ReferenceKey, Severity,
+    BodyKey, DESIGN_TRACKING, DOCUMENT_SUMMARY, Defect, DerivedReferenceName, Diagnostic,
+    Dimension, Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DocumentProperties,
+    DocumentResource, DomainError, EditHistory, FaceKey, FeatureId, ParameterId, ProvenanceRecord,
+    Quantity, RecipeIdAllocator, ReferenceKey, ResourceContents, SUMMARY_INFORMATION,
+    SemanticReferenceName, Severity, USER_DEFINED, topology_reference_document,
 };
+use std::collections::BTreeSet;
 
 #[derive(Clone)]
 struct DummyDocument {
@@ -27,19 +58,6 @@ impl Document for DummyDocument {
     fn on_parameters_changed(&mut self, changed: &[ParameterId]) -> Result<(), DomainError> {
         self.revision += changed.len() as u32;
         Ok(())
-    }
-    fn encode_package(&self) -> Result<Vec<u8>, DomainError> {
-        Ok(vec![self.revision as u8])
-    }
-    fn decode_package(bytes: &[u8]) -> Result<Self, DomainError> {
-        let rev = *bytes.first().ok_or_else(|| DomainError::Validation {
-            subject: "package".into(),
-            expected: "at least 1 byte".into(),
-        })?;
-        Ok(Self {
-            base: DocumentBase::new(DocumentId::new(1).unwrap(), "Asm"),
-            revision: rev as u32,
-        })
     }
 }
 
@@ -76,4 +94,129 @@ fn foundation_public_facade_round_trips_ids_quantities_and_history() {
     let diag = Diagnostic::new(Severity::Warning, "W01", "stale")
         .with_defect(Defect::new("W01", "Asm", "0", "1"));
     assert_eq!(diag.code, "W01");
+}
+
+#[test]
+fn foundation_document_metadata_properties_resources_and_derived_references() {
+    let mut base = DocumentBase::new(DocumentId::new(7).unwrap(), "Bracket");
+    let meta = base.metadata_mut();
+    assert_eq!(
+        meta.properties
+            .sets()
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect::<Vec<_>>(),
+        [
+            SUMMARY_INFORMATION,
+            DOCUMENT_SUMMARY,
+            DESIGN_TRACKING,
+            USER_DEFINED
+        ]
+    );
+    assert!(meta.properties.ensure_set("Manufacturing").unwrap());
+    assert!(!meta.properties.ensure_set("Manufacturing").unwrap());
+    assert!(meta.properties.ensure_set("").is_err());
+    meta.properties
+        .put(USER_DEFINED, "Width", VariantValue::Double(25.0))
+        .unwrap();
+    assert!(
+        meta.properties
+            .set_from_parameter(USER_DEFINED, "Width", "width".into())
+    );
+    assert!(
+        !meta
+            .properties
+            .set_from_parameter(USER_DEFINED, "Missing", "x".into())
+    );
+    assert_eq!(
+        meta.properties
+            .info(USER_DEFINED, "Width")
+            .unwrap()
+            .from_parameter,
+        "width"
+    );
+    meta.properties
+        .put(
+            USER_DEFINED,
+            "PartLinTol1",
+            VariantValue::String("0.1".into()),
+        )
+        .unwrap();
+    let keep: BTreeSet<&str> = ["width"].into_iter().collect();
+    meta.properties.retain_parameter_properties(&keep);
+    assert!(meta.properties.get(USER_DEFINED, "Width").is_some());
+    meta.properties
+        .retain_in_set(USER_DEFINED, |p| !p.name.starts_with("PartLinTol"));
+    assert!(meta.properties.get(USER_DEFINED, "PartLinTol1").is_none());
+    assert!(meta.properties.remove(USER_DEFINED, "Width"));
+    assert!(!meta.properties.remove(USER_DEFINED, "Width"));
+    assert!(
+        meta.properties
+            .put("", "Bad", VariantValue::Boolean(true))
+            .is_err()
+    );
+    assert!(
+        meta.properties
+            .put(USER_DEFINED, "NaN", VariantValue::Double(f64::NAN))
+            .is_err()
+    );
+    assert!(!meta.properties.same_recipe(&DocumentProperties::default()));
+
+    let utf8_res = DocumentResource::imported("ObjFile", "mesh.obj", b"v 0 0 0\n");
+    assert_eq!(
+        utf8_res.contents,
+        ResourceContents::Utf8("v 0 0 0\n".into())
+    );
+    let bin_res = DocumentResource::imported("Bin", "a.bin", &[0, 1, 2]);
+    assert_eq!(bin_res.contents, ResourceContents::Binary(vec![0, 1, 2]));
+    meta.resources.insert("mesh".into(), utf8_res);
+
+    let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let parent = SemanticReferenceName::new(doc, 1, 1, "sketch-prism", "start", &[7])
+        .unwrap()
+        .encode()
+        .unwrap();
+    let derived =
+        DerivedReferenceName::new(doc, 2, 1, "fillet-face", std::slice::from_ref(&parent))
+            .unwrap()
+            .encode()
+            .unwrap();
+    assert_eq!(topology_reference_document(&derived).unwrap(), doc);
+    let decoded = DerivedReferenceName::decode(&derived).unwrap();
+    assert_eq!(decoded.document(), doc);
+    assert_eq!(decoded.feature(), 2);
+
+    // Exercise unit display formatting options (decimal, fractional, architectural, DMS).
+    use oblikovati_api::types::{DISPLAY_FORMAT_ARCHITECTURAL, DISPLAY_FORMAT_FRACTIONAL};
+    use oblikovati_foundation::{AngleFormat, DisplayOptions, UnitsOfMeasure};
+    let mut units = UnitsOfMeasure::default();
+    let len = Quantity::new(2.54, Dimension::Length);
+    let ang = Quantity::new(std::f64::consts::FRAC_PI_4, Dimension::Angle);
+    assert_eq!(units.format_display(len).unwrap(), "25.400 mm");
+    assert_eq!(units.format_precise(len).unwrap(), "25.4 mm");
+    assert_eq!(units.format_fixed_value(len, 2).unwrap(), "25.40");
+    assert_eq!(units.measured_expression(len).unwrap(), "25.4 mm");
+    units
+        .set_display_options(DisplayOptions {
+            length_precision: 4,
+            angle_precision: 2,
+            length_format: DISPLAY_FORMAT_FRACTIONAL,
+            angle_format: AngleFormat::DegreesMinutesSeconds,
+        })
+        .unwrap();
+    assert!(units.format_display(len).unwrap().contains("mm"));
+    assert!(units.format_display(ang).unwrap().contains('°'));
+    assert!(
+        units
+            .display_rounded_expression(ang)
+            .unwrap()
+            .contains("deg")
+    );
+    units
+        .set_display_options(DisplayOptions {
+            length_format: DISPLAY_FORMAT_ARCHITECTURAL,
+            ..DisplayOptions::default()
+        })
+        .unwrap();
+    assert!(units.format_display(len).unwrap().contains('"'));
 }

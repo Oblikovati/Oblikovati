@@ -40,10 +40,10 @@ impl<'payload> ReferenceEnvelope<'payload> {
     /// A malformed versioned key is never retried as a legacy key.
     ///
     /// ```
-    /// use oblikovati_model::identity::ReferenceEnvelope;
+    /// use oblikovati_foundation::ReferenceEnvelope;
     /// let legacy = [0_u8; 16];
     /// assert_eq!(ReferenceEnvelope::decode(&legacy)?.context, 0);
-    /// # Ok::<(), oblikovati_model::identity::ReferenceEnvelopeError>(())
+    /// # Ok::<(), oblikovati_foundation::ReferenceEnvelopeError>(())
     /// ```
     pub fn decode(encoded: &'payload [u8]) -> Result<Self, ReferenceEnvelopeError> {
         if !encoded.starts_with(MAGIC) {
@@ -63,10 +63,10 @@ impl<'payload> ReferenceEnvelope<'payload> {
     /// This explicit path handles legacy context bytes that start with `OKRK`.
     ///
     /// ```
-    /// use oblikovati_model::identity::{ReferenceEnvelope, ReferenceScheme};
+    /// use oblikovati_foundation::{ReferenceEnvelope, ReferenceScheme};
     /// let legacy = [0_u8; 16];
     /// assert_eq!(ReferenceEnvelope::decode_legacy(&legacy)?.scheme, ReferenceScheme::Legacy);
-    /// # Ok::<(), oblikovati_model::identity::ReferenceEnvelopeError>(())
+    /// # Ok::<(), oblikovati_foundation::ReferenceEnvelopeError>(())
     /// ```
     pub fn decode_legacy(encoded: &'payload [u8]) -> Result<Self, ReferenceEnvelopeError> {
         decode_triple(encoded, ReferenceScheme::Legacy)
@@ -76,11 +76,11 @@ impl<'payload> ReferenceEnvelope<'payload> {
     /// This upgrades only the envelope, not a kernel's naming semantics.
     ///
     /// ```
-    /// use oblikovati_model::identity::ReferenceEnvelope;
+    /// use oblikovati_foundation::ReferenceEnvelope;
     /// let legacy = [0_u8; 16];
     /// let current = ReferenceEnvelope::decode_legacy(&legacy)?.encode_current()?;
     /// assert_eq!(&current[..5], b"OKRK\x01");
-    /// # Ok::<(), oblikovati_model::identity::ReferenceEnvelopeError>(())
+    /// # Ok::<(), oblikovati_foundation::ReferenceEnvelopeError>(())
     /// ```
     pub fn encode_current(&self) -> Result<Vec<u8>, ReferenceEnvelopeError> {
         let length = encoded_payload_length(self.payload.len())?;
@@ -167,16 +167,5 @@ impl fmt::Display for ReferenceEnvelopeError {
 impl Error for ReferenceEnvelopeError {}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn size_checks_refuse_unrepresentable_payloads_without_allocating_them() {
-        assert_eq!(encoded_payload_length(0), Ok(0));
-        assert_eq!(encoded_payload_length(1024), Ok(1024));
-        assert!(encoded_payload_length(usize::MAX).is_err());
-        if let Ok(too_large) = usize::try_from(u64::from(u32::MAX) + 1) {
-            assert!(encoded_payload_length(too_large).is_err());
-        }
-    }
-}
+#[path = "envelope_tests.rs"]
+mod tests;

@@ -3,7 +3,7 @@
 use oblikovati_api::types::{
     DocumentInterestRecord, DocumentInterestType, INTEREST_NONE, INTERESTED,
 };
-use oblikovati_model::interest::DocumentInterests;
+use oblikovati_foundation::DocumentInterests;
 
 fn record(client: &str, name: &str) -> DocumentInterestRecord {
     DocumentInterestRecord {

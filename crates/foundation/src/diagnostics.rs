@@ -109,17 +109,8 @@ impl fmt::Display for DomainError {
                 kind,
                 value,
                 expected,
-            } => {
-                write!(f, "{kind} {value}: expected {expected}")
-            }
+            } => write!(f, "{kind} {value}: expected {expected}"),
             Self::EmptyKey { kind } => write!(f, "{kind}: expected non-empty key bytes"),
-            Self::InvalidHexKey {
-                kind,
-                input,
-                expected,
-            } => {
-                write!(f, "{kind} {input:?}: expected {expected}")
-            }
             Self::InvalidDocumentKind { wire_value } => {
                 write!(f, "documentType {wire_value}: expected 1..=4")
             }
@@ -130,6 +121,11 @@ impl fmt::Display for DomainError {
 
 fn fmt_nested_error(err: &DomainError, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match err {
+        DomainError::InvalidHexKey {
+            kind,
+            input,
+            expected,
+        } => write!(f, "{kind} {input:?}: expected {expected}"),
         DomainError::InvalidGuid(e) => fmt::Display::fmt(e, f),
         DomainError::RecipeAllocation(e) => fmt::Display::fmt(e, f),
         DomainError::Quantity(e) => fmt::Display::fmt(e, f),

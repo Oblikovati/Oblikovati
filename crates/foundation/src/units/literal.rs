@@ -28,7 +28,7 @@ fn split_literal(input: &str) -> (&str, &str) {
     (number, suffix.trim())
 }
 
-pub(crate) fn numeric_prefix_len(input: &str) -> usize {
+pub fn numeric_prefix_len(input: &str) -> usize {
     input
         .bytes()
         .enumerate()

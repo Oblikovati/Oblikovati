@@ -100,35 +100,45 @@ fn validate_restored_id(
 }
 
 impl fmt::Display for RecipeIdError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DimensionNameMark {
-                sketch,
-                mark,
-                minimum,
-            } => write!(
-                formatter,
-                "sketch {sketch} dimension name ordinal {mark}: expected at least {minimum}"
-            ),
-            Self::DerivedMark { mark, minimum } => write!(
-                formatter,
-                "derived table reservation mark {mark}: expected at least {minimum}"
-            ),
-            Self::ZeroId => write!(formatter, "recipe ID 0: expected a nonzero ID"),
-            Self::DuplicateId(id) => write!(
-                formatter,
-                "recipe ID {id}: expected one occurrence per namespace"
-            ),
-            Self::BeyondHighWater { id, high_water } => write!(
-                formatter,
-                "recipe ID {id}: expected at most saved high-water mark {high_water}"
-            ),
+            Self::ZeroId => write!(f, "recipe ID 0: expected a nonzero ID"),
+            Self::DuplicateId(id) => {
+                write!(f, "recipe ID {id}: expected one occurrence per namespace")
+            }
+            Self::BeyondHighWater { id, high_water } => {
+                write!(
+                    f,
+                    "recipe ID {id}: expected at most saved high-water mark {high_water}"
+                )
+            }
             Self::Exhausted => write!(
-                formatter,
+                f,
                 "recipe high-water mark {}: expected a value below u64::MAX",
                 u64::MAX
             ),
+            other => fmt_mark_error(other, f),
         }
+    }
+}
+
+fn fmt_mark_error(err: &RecipeIdError, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match err {
+        RecipeIdError::DimensionNameMark {
+            sketch,
+            mark,
+            minimum,
+        } => write!(
+            f,
+            "sketch {sketch} dimension name ordinal {mark}: expected at least {minimum}"
+        ),
+        RecipeIdError::DerivedMark { mark, minimum } => {
+            write!(
+                f,
+                "derived table reservation mark {mark}: expected at least {minimum}"
+            )
+        }
+        _ => Ok(()),
     }
 }
 

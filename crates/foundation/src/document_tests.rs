@@ -33,21 +33,6 @@ impl Document for TestPartDoc {
         }
         Ok(())
     }
-
-    fn encode_package(&self) -> Result<Vec<u8>, DomainError> {
-        Ok(self.feature_count.to_le_bytes().to_vec())
-    }
-
-    fn decode_package(bytes: &[u8]) -> Result<Self, DomainError> {
-        let arr: [u8; 4] = bytes.try_into().map_err(|_| DomainError::Codec {
-            section: "test".into(),
-            detail: "expected 4 bytes".into(),
-        })?;
-        Ok(Self {
-            base: DocumentBase::new(DocumentId::new(1).unwrap(), "Decoded"),
-            feature_count: u32::from_le_bytes(arr),
-        })
-    }
 }
 
 #[test]
@@ -60,6 +45,8 @@ fn document_kind_maps_all_wire_values_and_rejects_unknown() {
     ] {
         assert_eq!(kind.to_wire(), wire);
         assert_eq!(DocumentKind::from_wire(wire).unwrap(), kind);
+        let json = serde_json::to_string(&kind).unwrap();
+        assert_eq!(serde_json::from_str::<DocumentKind>(&json).unwrap(), kind);
     }
     let err = DocumentKind::from_wire(DocumentType(99)).unwrap_err();
     assert!(err.to_string().contains("documentType 99"));
@@ -130,8 +117,4 @@ fn edit_history_supports_transactions_undo_redo_checkpoints_and_monotonic_ids() 
     history.restore_checkpoint(cp0).unwrap();
     assert_eq!(history.current().feature_count, 0);
     assert_eq!(history.current().base().reservations().high_water(), 2);
-
-    let encoded = history.current().encode_package().unwrap();
-    let decoded = TestPartDoc::decode_package(&encoded).unwrap();
-    assert_eq!(decoded.feature_count, 0);
 }

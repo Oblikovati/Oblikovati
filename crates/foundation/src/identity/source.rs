@@ -8,10 +8,10 @@ pub trait GuidSource {
     /// Generate one GUID, reporting failure without substituting an identity.
     ///
     /// ```
-    /// use oblikovati_model::identity::{GuidSource, SystemGuidSource};
+    /// use oblikovati_foundation::{GuidSource, SystemGuidSource};
     /// let guid = SystemGuidSource.generate()?;
     /// assert_eq!(guid.to_string().len(), 36);
-    /// # Ok::<(), oblikovati_model::identity::IdentityTransitionError>(())
+    /// # Ok::<(), oblikovati_foundation::IdentityTransitionError>(())
     /// ```
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError>;
 }
