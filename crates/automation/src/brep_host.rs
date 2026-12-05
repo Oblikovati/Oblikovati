@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient B-Rep (`brep.*`) wire dispatch backed by `TransientBrepRegistry` (#4217).
-use crate::{PartTopologyAccess, PartUpdateAccess, body_queries::with_active_body, decode, encode};
+use crate::{
+    PartTopologyAccess, PartUpdateAccess,
+    body_queries::{
+        geometry::{METHOD_BREP_TO_DEFINITION, handle_brep_to_definition},
+        with_active_body,
+    },
+    decode, encode,
+};
 use oblikovati_api::{Error, json::EmptyObject, wire::*};
 use oblikovati_martensite::TransientBrepRegistry;
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
 /// Transient B-Rep methods wired through `FileHost`.
-pub const BREP_METHODS: [&str; 15] = [
+pub const BREP_METHODS: [&str; 16] = [
     METHOD_BREP_LIST,
     METHOD_BREP_CREATE_PRIMITIVE,
     METHOD_BREP_CREATE_FROM_DEFINITION,
+    METHOD_BREP_TO_DEFINITION,
     METHOD_BREP_DESCRIBE,
     METHOD_BREP_COPY,
     METHOD_BREP_TRANSFORM,
@@ -87,6 +95,9 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 .create_from_model_definition(&args.definition)
                 .map_err(Error)?;
             encode(&reply)
+        }
+        METHOD_BREP_TO_DEFINITION => {
+            handle_brep_to_definition(files, part_update, part_topology, encoded)
         }
         METHOD_BREP_DESCRIBE => {
             let args: BrepHandleArgs = decode(method, encoded)?;

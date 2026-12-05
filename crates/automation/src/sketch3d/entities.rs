@@ -156,11 +156,16 @@ fn enumerate_entities(
         )?;
     }
     for curve in sketch.curves_on_face() {
+        let pts: Vec<[f64; 3]> = curve
+            .fit_points
+            .iter()
+            .filter_map(|pid| sketch.point(*pid).map(|p| p.position))
+            .collect();
         push(
             curve.id,
             SKETCH3_D_ENTITY_ON_FACE,
-            false,
-            Vec::new(),
+            curve.construction,
+            pts,
             0.0,
             String::new(),
         )?;
@@ -176,11 +181,16 @@ fn enumerate_entities(
         )?;
     }
     for curve in sketch.intersection_curves() {
+        let pts: Vec<[f64; 3]> = curve
+            .endpoints
+            .iter()
+            .filter_map(|pid| sketch.point(*pid).map(|p| p.position))
+            .collect();
         push(
             curve.id,
             SKETCH3_D_ENTITY_INTERSECTION,
-            false,
-            Vec::new(),
+            curve.construction,
+            pts,
             0.0,
             String::new(),
         )?;
@@ -190,17 +200,22 @@ fn enumerate_entities(
             curve.id,
             SKETCH3_D_ENTITY_PROJECT_TO_SURFACE,
             false,
-            Vec::new(),
+            curve.projected_points.clone(),
             0.0,
             String::new(),
         )?;
     }
     for curve in sketch.silhouette_curves() {
+        let mut pts = Vec::with_capacity(curve.segments.len() * 2);
+        for seg in &curve.segments {
+            pts.push(seg[0]);
+            pts.push(seg[1]);
+        }
         push(
             curve.id,
             SKETCH3_D_ENTITY_SILHOUETTE,
-            false,
-            Vec::new(),
+            curve.construction,
+            pts,
             0.0,
             String::new(),
         )?;
