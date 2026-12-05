@@ -2557,6 +2557,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-assets"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-automation"
 version = "0.1.0"
 dependencies = [
@@ -2743,6 +2756,19 @@ dependencies = [
  "sha2",
  "uuid",
  "xml",
+]
+
+[[package]]
+name = "oblikovati-parameters"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]
