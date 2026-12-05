@@ -272,7 +272,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             } = &mut *context;
             return crate::end_of_part::apply(files, part_topology, request);
         }
-        if method == METHOD_FEATURES_GET || method == crate::METHOD_FEATURES_DEPENDENCIES {
+        if method == METHOD_FEATURES_GET || method == METHOD_FEATURES_DEPENDENCIES {
             let FileContext { files, part_topology, .. } = &mut *context;
             return crate::feature_lifecycle::query(files, part_topology, method, request);
         }
@@ -392,12 +392,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             );
         }
         if method == METHOD_PART_DESIGN_VIEWS_ACTIVATE {
-            return crate::part_view_display::activate(
-                self.files,
-                &mut self.part_topology,
-                &mut self.part_view_display,
-                decode(method, request)?,
-            );
+            return self.activate_part_design_view(request);
         }
         if method == METHOD_PART_DESIGN_VIEWS_COPY && self.part_view_display.is_some() {
             return crate::part_view_display::copy(

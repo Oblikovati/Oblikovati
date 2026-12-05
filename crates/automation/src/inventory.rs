@@ -2,6 +2,7 @@
 use crate::*;
 use oblikovati_api::wire::{
     METHOD_DOCUMENTS_LIST_ATTACHMENTS, METHOD_FEATURES_ADD, METHOD_FEATURES_LIST,
+    METHOD_PART_DESIGN_VIEWS_SET_COLLECTION_VISIBILITY,
 };
 const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &DRAWING_COMMAND_METHODS,
@@ -93,6 +94,10 @@ const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &w3a::IMPORT_EXCHANGE_METHODS,
     &w3a::EXPORT_EXCHANGE_METHODS,
     &w3a::INTERFERENCE_METHODS,
+    &COLLECTIONS_METHODS,
+    &SYMMETRY_METHODS,
+    &INSPECT_METHODS,
+    &[METHOD_PART_DESIGN_VIEWS_SET_COLLECTION_VISIBILITY],
 ];
 /// Discover the ported file-owner routes in stable order; argument/owner preconditions still apply.
 /// Example: `ScriptProgram { methods: file_host_methods(), ..program }` builds its Lua groups from these names.
