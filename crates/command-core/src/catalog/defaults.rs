@@ -1,143 +1,101 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Canonical default command descriptors and `CreateCommandArgs` conversion helpers.
+//! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
-use super::CommandDescriptor;
+use super::{CommandAvailability, CommandDescriptor};
+use crate::cmdline::{CommandContext, CommandSpec, CommandVocabulary};
 use oblikovati_api::{
     types::{
         ASSEMBLY_RIBBON, BASE_ENVIRONMENT, DRAWING_RIBBON, Environment, LARGE_ICON_BUTTON,
-        PART_RIBBON, SKETCH_ENVIRONMENT,
+        PART_RIBBON, RibbonKey, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT,
     },
     wire::CreateCommandArgs,
 };
 
-const CANONICAL_SEEDS: &[(&str, &str, &str, &str, &str, Environment)] = &[
-    (
-        "Sketch.Line",
-        "Line",
-        "Sketch",
-        "Create",
-        "L",
-        SKETCH_ENVIRONMENT,
-    ),
-    (
-        "Create.Extrude",
-        "Extrude",
-        "3D Model",
-        "Create",
-        "E",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "Create.Revolve",
-        "Revolve",
-        "3D Model",
-        "Create",
-        "R",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "Modify.Fillet",
-        "Fillet",
-        "3D Model",
-        "Modify",
-        "F",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "View.Home",
-        "Home View",
-        "View",
-        "Navigate",
-        "HOME",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "View.Pan",
-        "Pan",
-        "View",
-        "Navigate",
-        "PAN",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "View.Zoom",
-        "Zoom",
-        "View",
-        "Navigate",
-        "ZOOM",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "View.Orbit",
-        "Orbit",
-        "View",
-        "Navigate",
-        "ORBIT",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "View.Previous",
-        "Previous View",
-        "View",
-        "Navigate",
-        "PREV",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "Edit.Undo",
-        "Undo",
-        "Quick Access",
-        "History",
-        "U",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "Edit.Redo",
-        "Redo",
-        "Quick Access",
-        "History",
-        "REDO",
-        BASE_ENVIRONMENT,
-    ),
-    (
-        "File.Save",
-        "Save",
-        "File",
-        "Document",
-        "SAVE",
-        BASE_ENVIRONMENT,
-    ),
+const SINGLE_LETTER_ALIASES: &[(&str, &str)] = &[
+    ("Sketch.Line", "L"),
+    ("Sketch.Circle", "C"),
+    ("Create.Extrude", "E"),
+    ("Create.Revolve", "R"),
+    ("Modify.Fillet", "F"),
+    ("edit.undo", "U"),
 ];
 
 pub(super) fn canonical_default_descriptors() -> Vec<CommandDescriptor> {
-    let mut list: Vec<CommandDescriptor> = CANONICAL_SEEDS
+    CommandVocabulary::default_vocabulary()
+        .entries()
         .iter()
-        .map(|&(id, name, tab, category, alias, env)| seed(id, name, tab, category, alias, env))
-        .collect();
-    for desc in &mut list[4..] {
-        desc.ribbons = vec![PART_RIBBON, ASSEMBLY_RIBBON, DRAWING_RIBBON];
-    }
-    list[0].button_style = LARGE_ICON_BUTTON;
-    list[1].button_style = LARGE_ICON_BUTTON;
-    list
+        .map(descriptor_from_spec)
+        .collect()
 }
 
-fn seed(
-    id: &str,
-    name: &str,
-    tab: &str,
-    category: &str,
-    alias: &str,
-    env: Environment,
-) -> CommandDescriptor {
-    let mut d = CommandDescriptor::builtin(id, name);
-    d.tab = tab.into();
-    d.category = category.into();
-    d.alias = alias.into();
-    d.environment = env;
-    d.ribbon = PART_RIBBON;
-    d.tooltip_title = name.into();
-    d
+fn descriptor_from_spec(spec: &CommandSpec) -> CommandDescriptor {
+    let (ribbon, environment, availability) = context_mapping(spec.context);
+    let mut desc = CommandDescriptor::builtin(spec.action_id, display_name_for(spec));
+    desc.ribbon = ribbon;
+    desc.tab = spec.context.label().into();
+    desc.category = spec.category.label().into();
+    desc.environment = environment;
+    desc.availability = availability;
+    desc.alias = single_letter_alias(spec.action_id)
+        .unwrap_or(spec.canonical)
+        .into();
+    desc.tooltip = spec.summary.into();
+    desc.tooltip_title = desc.display_name.clone();
+    desc.tooltip_expanded = spec.example.into();
+    desc.keywords = spec_keywords(spec);
+    if matches!(spec.action_id, "Sketch.Line" | "Create.Extrude") {
+        desc.button_style = LARGE_ICON_BUTTON;
+    }
+    desc
+}
+
+fn context_mapping(ctx: CommandContext) -> (RibbonKey, Environment, CommandAvailability) {
+    let (env, avail) = match ctx {
+        CommandContext::Global => (BASE_ENVIRONMENT, CommandAvailability::Always),
+        CommandContext::Sketch2D => (
+            SKETCH_ENVIRONMENT,
+            CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT),
+        ),
+        CommandContext::Sketch3D => (
+            SKETCH3_D_ENVIRONMENT,
+            CommandAvailability::RequiresEnvironment(SKETCH3_D_ENVIRONMENT),
+        ),
+        _ => (
+            BASE_ENVIRONMENT,
+            CommandAvailability::RequiresActiveDocument,
+        ),
+    };
+    (ribbon_for(ctx), env, avail)
+}
+
+fn ribbon_for(ctx: CommandContext) -> RibbonKey {
+    match ctx {
+        CommandContext::Assembly => ASSEMBLY_RIBBON,
+        CommandContext::Drawing => DRAWING_RIBBON,
+        _ => PART_RIBBON,
+    }
+}
+
+fn display_name_for(spec: &CommandSpec) -> String {
+    spec.action_id
+        .rsplit('.')
+        .next()
+        .unwrap_or(spec.canonical)
+        .to_owned()
+}
+
+fn single_letter_alias(action_id: &str) -> Option<&'static str> {
+    SINGLE_LETTER_ALIASES
+        .iter()
+        .find(|&&(id, _)| id == action_id)
+        .map(|&(_, alias)| alias)
+}
+
+fn spec_keywords(spec: &CommandSpec) -> Vec<String> {
+    let mut kw = Vec::with_capacity(1 + spec.aliases.len());
+    kw.push(spec.canonical.to_owned());
+    kw.extend(spec.aliases.iter().map(|alias| (*alias).to_owned()));
+    kw
 }
 
 pub(super) fn descriptor_from_create_args(args: &CreateCommandArgs) -> CommandDescriptor {

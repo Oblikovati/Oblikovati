@@ -19,7 +19,7 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
         ),
         ("sketch-three-point-circle", "Three Point Circle", ""),
         ("sketch-three-point-arc", "Three Point Arc", "Shift+A"),
-        ("constraint-horizontal", "Horizontal", "-"),
+        ("constraint-horizontal", "Horizontal", "Shift+-"),
         ("constraint-vertical", "Vertical", ""),
         ("constraint-coincident", "Coincident", ""),
         ("constraint-fix", "Fix", ""),
@@ -35,15 +35,15 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
         (
             "Create.Extrude",
             "Extrude",
-            "E",
-            &["Shift+E"],
+            "Shift+E",
+            &[],
             KeymapContext::Part,
         ),
         (
             "Create.Revolve",
             "Revolve",
-            "R",
-            &["Shift+R"],
+            "Shift+R",
+            &[],
             KeymapContext::Part,
         ),
         ("Modify.Hole", "Hole", "Shift+H", &[], KeymapContext::Part),
@@ -57,7 +57,7 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
         (
             "Assemble.FreeMove",
             "Free Move",
-            "V",
+            "Shift+V",
             &[],
             KeymapContext::Assembly,
         ),
@@ -114,10 +114,14 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
     sketch_commands
         .iter()
         .map(|&(id, name, default)| {
-            KeymapAction::unchecked(id, name, "command", default, &[], KeymapContext::Sketch2D)
+            KeymapAction::command(id, name, default)
+                .expect("curated sketch default chord is ADR-0048 valid")
+                .with_context(KeymapContext::Sketch2D)
         })
         .chain(builtins.iter().map(|&(id, name, default, extra, context)| {
-            KeymapAction::unchecked(id, name, "builtin", default, extra, context)
+            KeymapAction::builtin(id, name, default, extra)
+                .expect("curated builtin default chord is ADR-0048 valid")
+                .with_context(context)
         }))
         .collect()
 }

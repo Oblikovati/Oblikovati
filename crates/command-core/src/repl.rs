@@ -130,7 +130,7 @@ impl CommandRepl {
         let Some(desc) = self.catalog.resolve_id_or_alias(word).cloned() else {
             return self.error_result(&format!("unknown command {word:?}"), output);
         };
-        if !desc.enabled {
+        if !desc.is_enabled_for(&self.catalog.catalog_state()) {
             return self.error_result(&format!("command {:?} is disabled", desc.id), output);
         }
         let start = self.activate_command(&desc.id, &mut output);

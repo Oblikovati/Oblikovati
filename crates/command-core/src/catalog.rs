@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unified `CommandDescriptor` & `CommandCatalog` serving `METHOD_UI_SEARCH`,
-//! `METHOD_COMMANDS_LIST`, `METHOD_COMMANDS_EXECUTE`, `METHOD_COMMANDS_CREATE`,
-//! `METHOD_COMMANDS_SET_STATE`, Keyboard Customize search, and Marking Menu search from one index.
+//! Unified `CommandDescriptor`, declarative `CommandAvailability` predicates, and `CommandCatalog`
+//! serving `METHOD_UI_SEARCH`, `METHOD_COMMANDS_*`, Keyboard Customize, and Marking Menu search.
 
 mod defaults;
 
-use crate::slice::{CommandSlice, FeatureSlice};
+use crate::slice::CommandSlice;
 use defaults::{canonical_default_descriptors, descriptor_from_create_args};
 use oblikovati_api::{
     types::{
@@ -33,6 +32,48 @@ pub const CATALOG_WIRE_METHODS: &[&str] = &[
     METHOD_COMMANDS_SET_STATE,
 ];
 
+/// Declarative enablement predicate evaluated against live [`CatalogState`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CommandAvailability {
+    #[default]
+    Always,
+    RequiresActiveDocument,
+    RequiresEnvironment(Environment),
+    RequiresSelection,
+}
+
+impl CommandAvailability {
+    /// Evaluate whether this availability rule is satisfied by `state`.
+    pub const fn is_satisfied(self, state: &CatalogState) -> bool {
+        match self {
+            Self::Always => true,
+            Self::RequiresActiveDocument => state.has_active_document,
+            Self::RequiresEnvironment(env) => {
+                state.has_active_document && state.active_environment.0 == env.0
+            }
+            Self::RequiresSelection => state.has_active_document && state.has_selection,
+        }
+    }
+}
+
+/// Lightweight live workspace state evaluated by [`CommandAvailability`] predicates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CatalogState {
+    pub has_active_document: bool,
+    pub active_environment: Environment,
+    pub has_selection: bool,
+}
+
+impl Default for CatalogState {
+    fn default() -> Self {
+        Self {
+            has_active_document: true,
+            active_environment: BASE_ENVIRONMENT,
+            has_selection: false,
+        }
+    }
+}
+
 /// Structured error returned by [`CommandCatalog`] mutations and executions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommandError {
@@ -52,12 +93,10 @@ impl fmt::Display for CommandError {
             Self::DuplicateId { id } => write!(f, "command {id:?}: already registered"),
             Self::UnknownCommand { id } => write!(f, "command {id:?}: not found in catalog"),
             Self::DisabledCommand { id } => write!(f, "command {id:?}: currently disabled"),
-            Self::OversizedSvg { id, bytes } => {
-                write!(
-                    f,
-                    "command {id:?} SVG ({bytes} B): exceeds {MAX_INLINE_SVG_BYTES} B"
-                )
-            }
+            Self::OversizedSvg { id, bytes } => write!(
+                f,
+                "command {id:?} SVG ({bytes} B): exceeds {MAX_INLINE_SVG_BYTES} B"
+            ),
         }
     }
 }
@@ -88,6 +127,7 @@ pub struct CommandDescriptor {
     pub alias: String,
     pub keywords: Vec<String>,
     pub items: Vec<String>,
+    pub availability: CommandAvailability,
     pub enabled: bool,
     pub active: bool,
     pub is_addin: bool,
@@ -104,13 +144,19 @@ impl CommandDescriptor {
             button_style: SMALL_ICON_BUTTON,
             placement: PLACEMENT_RIBBON,
             environment: BASE_ENVIRONMENT,
+            availability: CommandAvailability::Always,
             enabled: true,
             ..Self::default()
         }
     }
 
-    /// Project this descriptor to the canonical `oblikovati_api::wire::CommandInfo` DTO.
-    pub fn to_wire_info(&self) -> CommandInfo {
+    /// Evaluate combined manual `enabled` flag and declarative [`CommandAvailability`] predicate.
+    pub const fn is_enabled_for(&self, state: &CatalogState) -> bool {
+        self.enabled && self.availability.is_satisfied(state)
+    }
+
+    /// Project this descriptor to canonical `oblikovati_api::wire::CommandInfo` using live state.
+    pub fn to_wire_info_for(&self, state: &CatalogState) -> CommandInfo {
         let mut info = CommandInfo {
             id: self.id.clone(),
             display_name: self.display_name.clone(),
@@ -123,11 +169,16 @@ impl CommandDescriptor {
             placement: self.placement,
             ribbons: (!self.ribbons.is_empty()).then(|| self.ribbons.clone()),
             environment_id: self.environment_id.clone(),
-            enabled: self.enabled,
+            enabled: self.is_enabled_for(state),
             ..CommandInfo::default()
         };
         copy_visual_info(self, &mut info);
         info
+    }
+
+    /// Project this descriptor using default catalog state.
+    pub fn to_wire_info(&self) -> CommandInfo {
+        self.to_wire_info_for(&CatalogState::default())
     }
 }
 
@@ -154,7 +205,7 @@ pub fn validate_command_id(id: &str) -> Result<(), CommandError> {
     if !valid {
         return Err(CommandError::InvalidId {
             id: id.to_owned(),
-            expected: "non-empty dotted PascalCase segments (e.g. \"Sketch.Line\")",
+            expected: "non-empty dotted segments (e.g. \"Sketch.Line\")",
         });
     }
     Ok(())
@@ -168,11 +219,12 @@ fn valid_id_segment(segment: &str) -> bool {
     first.is_ascii_alphanumeric() && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// Single authoritative index of built-in and add-in commands.
+/// Single authoritative index of built-in (`CommandVocabulary`) and add-in commands.
 #[derive(Clone, Debug, Default)]
 pub struct CommandCatalog {
     order: Vec<String>,
     entries: BTreeMap<String, CommandDescriptor>,
+    state: CatalogState,
 }
 
 impl CommandCatalog {
@@ -181,15 +233,23 @@ impl CommandCatalog {
         Self::default()
     }
 
-    /// Construct a catalog pre-populated with canonical desktop commands.
+    /// Construct a catalog seeded directly from [`crate::CommandVocabulary`].
     pub fn with_canonical_defaults() -> Self {
         let mut catalog = Self::new();
         for desc in canonical_default_descriptors() {
             catalog
                 .register(desc)
-                .expect("canonical default descriptors are unique and valid");
+                .expect("CommandVocabulary entries are unique and valid");
         }
         catalog
+    }
+
+    pub fn catalog_state(&self) -> CatalogState {
+        self.state
+    }
+
+    pub fn set_catalog_state(&mut self, state: CatalogState) {
+        self.state = state;
     }
 
     /// Register one command descriptor; rejects malformed or duplicate IDs and oversized SVGs.
@@ -203,16 +263,8 @@ impl CommandCatalog {
         Ok(())
     }
 
-    /// Register a [`FeatureSlice`]'s command descriptor when provided.
-    pub fn register_feature_slice(&mut self, slice: &dyn FeatureSlice) -> Result<(), CommandError> {
-        if let Some(desc) = slice.command_descriptor().into_option() {
-            self.register(desc)?;
-        }
-        Ok(())
-    }
-
-    /// Register a [`CommandSlice`]'s command descriptor when provided.
-    pub fn register_command_slice(&mut self, slice: &dyn CommandSlice) -> Result<(), CommandError> {
+    /// Register any [`CommandSlice`] (including [`crate::FeatureSlice`]) command descriptor.
+    pub fn register_slice(&mut self, slice: &dyn CommandSlice) -> Result<(), CommandError> {
         if let Some(desc) = slice.command_descriptor().into_option() {
             self.register(desc)?;
         }
@@ -224,7 +276,7 @@ impl CommandCatalog {
         self.entries.get(id)
     }
 
-    /// Resolve a command by exact ID or case-insensitive alias.
+    /// Resolve a command by exact ID, alias, display name, or vocabulary keyword (case-insensitive).
     pub fn resolve_id_or_alias(&self, input: &str) -> Option<&CommandDescriptor> {
         let trimmed = input.trim();
         if trimmed.is_empty() {
@@ -236,11 +288,7 @@ impl CommandCatalog {
         self.order
             .iter()
             .filter_map(|id| self.entries.get(id))
-            .find(|d| {
-                d.id.eq_ignore_ascii_case(trimmed)
-                    || (!d.alias.is_empty() && d.alias.eq_ignore_ascii_case(trimmed))
-                    || d.display_name.eq_ignore_ascii_case(trimmed)
-            })
+            .find(|d| matches_command_token(d, trimmed))
     }
 
     /// Serve `METHOD_COMMANDS_LIST` in deterministic registration order.
@@ -248,7 +296,11 @@ impl CommandCatalog {
         let commands = self
             .order
             .iter()
-            .filter_map(|id| self.entries.get(id).map(CommandDescriptor::to_wire_info))
+            .filter_map(|id| {
+                self.entries
+                    .get(id)
+                    .map(|d| d.to_wire_info_for(&self.state))
+            })
             .collect();
         ListCommandsResult {
             commands: Some(commands),
@@ -270,7 +322,7 @@ impl CommandCatalog {
         ranked.sort_by_key(|&(rank, idx, _)| (rank, idx));
         let commands = ranked
             .into_iter()
-            .map(|(_, _, d)| d.to_wire_info())
+            .map(|(_, _, d)| d.to_wire_info_for(&self.state))
             .collect();
         SearchCommandsResult {
             commands: Some(commands),
@@ -285,7 +337,7 @@ impl CommandCatalog {
             .filter_map(|id| self.entries.get(id))
             .filter(|d| d.environment == env || d.environment == BASE_ENVIRONMENT)
             .filter(|d| match_rank(d, &q).is_some())
-            .map(CommandDescriptor::to_wire_info)
+            .map(|d| d.to_wire_info_for(&self.state))
             .collect()
     }
 
@@ -295,7 +347,7 @@ impl CommandCatalog {
         args: &CreateCommandArgs,
     ) -> Result<CommandInfo, CommandError> {
         let desc = descriptor_from_create_args(args);
-        let info = desc.to_wire_info();
+        let info = desc.to_wire_info_for(&self.state);
         self.register(desc)?;
         Ok(info)
     }
@@ -314,17 +366,17 @@ impl CommandCatalog {
         if !args.display_name.trim().is_empty() {
             entry.display_name = args.display_name.clone();
         }
-        Ok(entry.to_wire_info())
+        Ok(entry.to_wire_info_for(&self.state))
     }
 
-    /// Serve `METHOD_COMMANDS_EXECUTE` with existence and enabled checks.
+    /// Serve `METHOD_COMMANDS_EXECUTE` enforcing both manual `enabled` and declarative availability.
     pub fn execute(&self, args: &ExecuteCommandArgs) -> Result<CommandExecution, CommandError> {
         let Some(entry) = self.entries.get(&args.id) else {
             return Err(CommandError::UnknownCommand {
                 id: args.id.clone(),
             });
         };
-        if !entry.enabled {
+        if !entry.is_enabled_for(&self.state) {
             return Err(CommandError::DisabledCommand {
                 id: args.id.clone(),
             });
@@ -335,6 +387,16 @@ impl CommandCatalog {
             is_addin: entry.is_addin,
         })
     }
+}
+
+fn matches_command_token(desc: &CommandDescriptor, token: &str) -> bool {
+    desc.id.eq_ignore_ascii_case(token)
+        || (!desc.alias.is_empty() && desc.alias.eq_ignore_ascii_case(token))
+        || desc.display_name.eq_ignore_ascii_case(token)
+        || desc
+            .keywords
+            .iter()
+            .any(|kw| kw.eq_ignore_ascii_case(token))
 }
 
 fn validate_descriptor(desc: &CommandDescriptor) -> Result<(), CommandError> {

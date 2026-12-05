@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tier-2 contract tests for `CommandCatalog`, `FeatureSlice`, and `CommandSlice` wire operations.
 
-use super::mock_tool::{SampleCommandSlice, SampleFeatureSlice};
+use super::mock_tool::{SampleCommandSlice, SampleEvalCtx, SampleFeatureSlice, SampleLoftRecipe};
 use oblikovati_api::{
     types::{
         BASE_ENVIRONMENT, BUTTON_CONTROL, LARGE_ICON_BUTTON, PART_RIBBON, PLACEMENT_RIBBON,
@@ -10,13 +10,25 @@ use oblikovati_api::{
     wire::{CreateCommandArgs, ExecuteCommandArgs, SearchCommandsArgs, SetCommandStateArgs},
 };
 use oblikovati_command_core::{
-    CommandCatalog, CommandError, FeatureSlice, KeyboardRouter, Surface, validate_command_id,
+    CatalogState, CommandCatalog, CommandError, CommandSlice, FeatureSlice, KeyboardRouter,
+    MarkingMenus, Surface, ToolLaunchMode, validate_command_id,
 };
+use oblikovati_foundation::FeatureId;
 
 #[test]
 fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
     let mut catalog = CommandCatalog::with_canonical_defaults();
     let mut router = KeyboardRouter::with_canonical_defaults();
+
+    // Seeded directly from the full CommandVocabulary (150+ commands).
+    let seeded_count = catalog.list().commands.unwrap().len();
+    assert!(
+        seeded_count >= 150,
+        "expected >= 150 CommandVocabulary entries, got {seeded_count}"
+    );
+    assert!(catalog.get("Surface.Skin").is_some());
+    assert!(catalog.resolve_id_or_alias("SURFSKIN").is_some());
+    assert!(!MarkingMenus::default().all().is_empty());
 
     let feat = SampleFeatureSlice;
     let cmd = SampleCommandSlice;
@@ -30,15 +42,88 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
             .as_option()
             .is_none()
     );
-    catalog.register_feature_slice(&feat).unwrap();
-    catalog.register_command_slice(&cmd).unwrap();
-    router.register_feature_slice(&feat).unwrap();
-    router.register_command_slice(&cmd).unwrap();
+    // Executable FeatureSlice: CommandSlice surfaces (Create + Edit, WireEndpoint, RecipeCodec, evaluate).
+    let create_tool = feat
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    assert!(create_tool.prompt().contains("first point"));
+    let target_id = FeatureId::new(7).unwrap();
+    let edit_tool = feat
+        .start_tool(ToolLaunchMode::Edit { target_id })
+        .into_option()
+        .unwrap();
+    assert!(edit_tool.prompt().contains("Edit line"));
+    let endpoints = feat.wire_handler().into_option().unwrap();
+    assert_eq!(endpoints[0].invoke("ping").unwrap(), "loft-ok:ping");
+    let codec = feat.codec().into_option().unwrap();
+    let recipe = SampleLoftRecipe { sections: 3 };
+    let encoded = codec.encode_recipe(&recipe).unwrap();
+    assert_eq!(codec.decode_recipe(&encoded).unwrap(), recipe);
+    let mut eval_ctx = SampleEvalCtx::default();
+    let eval_out = feat
+        .evaluate(target_id, &recipe, &mut eval_ctx)
+        .into_option()
+        .unwrap()
+        .unwrap();
+    assert_eq!(eval_out, "loft:7:3");
+    assert_eq!(eval_ctx.evaluated, vec![target_id]);
+
+    // Unified register_slice accepts both FeatureSlice (via supertrait) and CommandSlice.
+    catalog.register_slice(&feat).unwrap();
+    catalog.register_slice(&cmd).unwrap();
+    router.register_slice(&feat).unwrap();
+    router.register_slice(&cmd).unwrap();
 
     let listed = catalog.list().commands.unwrap();
     assert!(listed.iter().any(|c| c.id == "Sketch.Line"));
-    assert!(listed.iter().any(|c| c.id == "Create.Loft"));
-    assert!(listed.iter().any(|c| c.id == "View.ZoomAll"));
+    assert!(listed.iter().any(|c| c.id == "Create.CustomLoft"));
+    assert!(listed.iter().any(|c| c.id == "View.CustomZoomAll"));
+
+    // Declarative CommandAvailability predicates react to live CatalogState.
+    assert!(matches!(
+        catalog.execute(&ExecuteCommandArgs {
+            id: "Sketch.Line".into(),
+        }),
+        Err(CommandError::DisabledCommand { .. })
+    ));
+    assert!(matches!(
+        catalog.execute(&ExecuteCommandArgs {
+            id: "Create.CustomLoft".into(),
+        }),
+        Err(CommandError::DisabledCommand { .. })
+    ));
+    catalog.set_catalog_state(CatalogState {
+        has_active_document: true,
+        active_environment: SKETCH_ENVIRONMENT,
+        has_selection: true,
+    });
+    assert!(
+        catalog
+            .execute(&ExecuteCommandArgs {
+                id: "Sketch.Line".into(),
+            })
+            .is_ok()
+    );
+    assert!(
+        catalog
+            .execute(&ExecuteCommandArgs {
+                id: "Create.CustomLoft".into(),
+            })
+            .is_ok()
+    );
+    catalog.set_catalog_state(CatalogState {
+        has_active_document: false,
+        active_environment: BASE_ENVIRONMENT,
+        has_selection: false,
+    });
+    assert!(matches!(
+        catalog.execute(&ExecuteCommandArgs {
+            id: "Create.Extrude".into(),
+        }),
+        Err(CommandError::DisabledCommand { .. })
+    ));
+    catalog.set_catalog_state(CatalogState::default());
 
     let by_alias = catalog
         .search(&SearchCommandsArgs { query: "E".into() })
@@ -47,11 +132,11 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
     assert_eq!(by_alias[0].id, "Create.Extrude");
     let by_keyword = catalog
         .search(&SearchCommandsArgs {
-            query: "sections".into(),
+            query: "multisections".into(),
         })
         .commands
         .unwrap();
-    assert_eq!(by_keyword[0].id, "Create.Loft");
+    assert_eq!(by_keyword[0].id, "Create.CustomLoft");
     assert!(
         !catalog
             .search_for_marking_menu(SKETCH_ENVIRONMENT, "line")

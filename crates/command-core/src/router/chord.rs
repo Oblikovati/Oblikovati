@@ -258,14 +258,31 @@ pub const fn is_dimension_input_key(key: PhysicalKey) -> bool {
 }
 
 fn parse_physical_key(token: &str) -> Option<PhysicalKey> {
-    if token.eq_ignore_ascii_case("Esc") {
-        return Some(PhysicalKey::Escape);
-    }
-    if token.eq_ignore_ascii_case("Del") {
-        return Some(PhysicalKey::Delete);
+    if let Some(punct) = parse_punctuation_or_alias_key(token) {
+        return Some(punct);
     }
     PhysicalKey::ALL
         .iter()
         .copied()
         .find(|key| key.chord_token().eq_ignore_ascii_case(token))
+}
+
+fn parse_punctuation_or_alias_key(token: &str) -> Option<PhysicalKey> {
+    use PhysicalKey::*;
+    Some(match token {
+        "-" => Minus,
+        "=" => Equal,
+        "/" => Slash,
+        "," => Comma,
+        "." => Period,
+        ";" => Semicolon,
+        "'" => Apostrophe,
+        "[" => LeftBracket,
+        "]" => RightBracket,
+        "\\" => Backslash,
+        "`" => GraveAccent,
+        t if t.eq_ignore_ascii_case("Esc") => Escape,
+        t if t.eq_ignore_ascii_case("Del") => Delete,
+        _ => return None,
+    })
 }

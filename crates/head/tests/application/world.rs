@@ -227,13 +227,28 @@ impl ApplicationWorld {
             self.pump(Vec::new());
             return;
         }
-        use oblikovati_viewport::ViewportInput;
         let modifiers = oblikovati_viewport::ViewportModifiers {
             control,
             ..Default::default()
         };
-        let event = |pressed, modifiers| {
-            ViewportEvent::Input(ViewportInput::PhysicalKey {
+        self.key_with_modifiers(key, modifiers);
+    }
+    pub fn key_shift(&mut self, key: oblikovati_viewport::ViewportPhysicalKey) {
+        self.key_with_modifiers(
+            key,
+            oblikovati_viewport::ViewportModifiers {
+                shift: true,
+                ..Default::default()
+            },
+        );
+    }
+    fn key_with_modifiers(
+        &mut self,
+        key: oblikovati_viewport::ViewportPhysicalKey,
+        modifiers: oblikovati_viewport::ViewportModifiers,
+    ) {
+        let ev = |pressed, modifiers| {
+            ViewportEvent::Input(oblikovati_viewport::ViewportInput::PhysicalKey {
                 key,
                 layout_key: key,
                 pressed,
@@ -243,10 +258,7 @@ impl ApplicationWorld {
         };
         // One pump, so the key is down for one frame: Dear ImGui repeats a key held across slow
         // software-rendered frames, and a person's press is shorter than the repeat delay.
-        self.pump(vec![
-            event(true, modifiers),
-            event(false, Default::default()),
-        ]);
+        self.pump(vec![ev(true, modifiers), ev(false, Default::default())]);
     }
     /// All visible text, one run per line, for assertions and failure messages.
     pub fn text(&self) -> String {

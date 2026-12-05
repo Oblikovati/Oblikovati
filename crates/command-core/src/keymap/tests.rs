@@ -48,7 +48,9 @@ fn punctuation_tokens_resolve_and_conflict_with_native_key_names() {
         Some("draw.line")
     );
     assert!(map.set_chord("edit.undo", "Ctrl+Comma").is_err());
-    assert_eq!(map.catalog()[2].chord, "Ctrl+,");
+    assert!(map.set_chord("draw.line", "-").is_err());
+    assert!(map.set_chord("draw.line", "/").is_err());
+    assert_eq!(map.catalog()[2].chord, "Ctrl+Comma");
 }
 
 #[test]
@@ -56,8 +58,12 @@ fn desktop_key_inventory_admits_only_receivable_chords() {
     let mut map = sample_keymap();
     for key in super::PhysicalKey::ALL {
         let token = key.chord_token();
-        map.set_chord("draw.line", &format!("Ctrl+Alt+{token}"))
-            .unwrap_or_else(|error| panic!("key {token}: {error}"));
+        let res = map.set_chord("draw.line", &format!("Ctrl+Alt+{token}"));
+        if crate::router::is_modifier_key(*key) {
+            assert!(res.is_err(), "modifier-only key {token} must fail");
+        } else {
+            res.unwrap_or_else(|error| panic!("key {token}: {error}"));
+        }
     }
     assert!(map.set_chord("draw.line", "Ctrl+NoSuchKey").is_err());
 }
@@ -81,9 +87,11 @@ fn conflicts_include_alternates_and_overrides_disable_them() {
 }
 
 #[test]
-fn aliases_are_unique_and_resolve_without_case_sensitivity() {
+fn aliases_are_unique_and_allow_single_letter_command_bar_aliases() {
     let mut map = sample_keymap();
-    assert!(map.set_alias("draw.line", "L").is_err());
+    map.set_alias("draw.line", "L").unwrap();
+    assert_eq!(map.resolve_alias("l"), Some("draw.line"));
+    assert!(map.set_alias("edit.undo", "L").is_err());
     map.set_alias("draw.line", "Line").unwrap();
     assert_eq!(map.resolve_alias("LINE"), Some("draw.line"));
     assert!(map.set_alias("edit.undo", "line").is_err());
@@ -184,41 +192,37 @@ fn saved_unknown_bindings_survive_known_edits_without_becoming_actions() {
 }
 
 #[test]
-fn extrusion_shortcut_respects_remapping_and_collisions() {
+fn extrusion_shortcut_uses_shift_e_and_rejects_bare_printable_chords() {
     let mut map = Keymap::desktop_defaults();
+    assert_eq!(map.resolve_chord(&parse_chord("E").unwrap()), None);
     assert_eq!(
-        map.resolve_chord(&parse_chord("E").unwrap()),
+        map.resolve_chord(&parse_chord("Shift+E").unwrap()),
         Some("Create.Extrude")
     );
+    assert!(map.set_chord("Create.Extrude", "E").is_err());
+    assert!(KeymapAction::command("Create.Test", "Test", "R").is_err());
     map.set_chord("Create.Extrude", "Ctrl+E").unwrap();
     assert!(map.set_chord("sketch-line", "Ctrl+E").is_err());
-    assert_eq!(map.resolve_chord(&parse_chord("E").unwrap()), None);
+    assert_eq!(map.resolve_chord(&parse_chord("Shift+E").unwrap()), None);
     assert_eq!(
         map.resolve_chord(&parse_chord("Ctrl+E").unwrap()),
         Some("Create.Extrude")
     );
     map.reset("Create.Extrude").unwrap();
     assert_eq!(
-        map.resolve_chord(&parse_chord("E").unwrap()),
+        map.resolve_chord(&parse_chord("Shift+E").unwrap()),
         Some("Create.Extrude")
     );
 }
 
 #[test]
-fn saved_single_letter_assignment_keeps_ownership_over_a_new_default() {
+fn saved_modified_assignment_keeps_ownership_over_a_new_default() {
     let mut map = Keymap::desktop_defaults();
     let saved = KeymapExport {
-        chords: Some(BTreeMap::from([
-            ("sketch-line".into(), "E".into()),
-            ("sketch-circle".into(), "Shift+E".into()),
-        ])),
+        chords: Some(BTreeMap::from([("sketch-circle".into(), "Shift+E".into())])),
         aliases: None,
     };
     map.restore_saved(&saved).unwrap();
-    assert_eq!(
-        map.resolve_chord(&parse_chord("E").unwrap()),
-        Some("sketch-line")
-    );
     assert_eq!(
         map.resolve_chord(&parse_chord("Shift+E").unwrap()),
         Some("sketch-circle")
@@ -231,15 +235,21 @@ fn saved_single_letter_assignment_keeps_ownership_over_a_new_default() {
             .chord,
         ""
     );
-    assert_eq!(map.export().chords.unwrap()["sketch-line"], "E");
+    assert_eq!(map.export().chords.unwrap()["sketch-circle"], "Shift+E");
 }
 
 #[test]
-fn free_move_default_shortcut_is_v() {
+fn free_move_and_horizontal_defaults_use_modified_chords() {
     let map = Keymap::desktop_defaults();
+    assert_eq!(map.resolve_chord(&parse_chord("V").unwrap()), None);
     assert_eq!(
-        map.resolve_chord(&parse_chord("V").unwrap()),
+        map.resolve_chord(&parse_chord("Shift+V").unwrap()),
         Some("Assemble.FreeMove")
+    );
+    assert_eq!(map.resolve_chord(&parse_chord("-").unwrap()), None);
+    assert_eq!(
+        map.resolve_chord(&parse_chord("Shift+-").unwrap()),
+        Some("constraint-horizontal")
     );
 }
 
@@ -342,13 +352,14 @@ fn chord_sequence_matcher_buffers_prefixes_matches_and_expires() {
 }
 
 #[test]
-fn resolve_command_word_prefers_user_aliases_and_rejects_single_letters() {
+fn resolve_command_word_prefers_user_aliases_including_single_letter() {
     let mut map = Keymap::desktop_defaults();
-    assert_eq!(map.resolve_command_word("L"), None);
     assert_eq!(map.resolve_command_word("LINE"), Some("Sketch.Line"));
     assert_eq!(map.resolve_command_word("SURFSKIN"), Some("Surface.Skin"));
     assert_eq!(map.canonical_word("edit.undo"), "UNDO");
     assert_eq!(map.canonical_word("sketch-line"), "LINE");
+    map.set_alias("sketch-line", "L").unwrap();
+    assert_eq!(map.resolve_command_word("l"), Some("sketch-line"));
     map.set_alias("edit.undo", "OOOPS").unwrap();
     assert_eq!(map.resolve_command_word("ooops"), Some("edit.undo"));
 }

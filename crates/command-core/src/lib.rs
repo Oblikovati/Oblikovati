@@ -5,6 +5,7 @@
 mod catalog;
 mod cmdline;
 mod keymap;
+mod marking_menu;
 mod panel;
 mod repl;
 mod router;
@@ -12,8 +13,8 @@ mod slice;
 mod tool;
 
 pub use catalog::{
-    CATALOG_WIRE_METHODS, CommandCatalog, CommandDescriptor, CommandError, CommandExecution,
-    MAX_INLINE_SVG_BYTES, validate_command_id,
+    CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
+    CommandError, CommandExecution, MAX_INLINE_SVG_BYTES, validate_command_id,
 };
 pub use cmdline::{
     CommandCategory, CommandContext, CommandCoord, CommandLineEntry, CommandScrollback,
@@ -24,6 +25,10 @@ pub use keymap::{
     ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, Keymap, KeymapAction,
     KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey, format_chord,
     parse_chord,
+};
+pub use marking_menu::{
+    MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
+    MarkingMenus,
 };
 pub use panel::{
     CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
@@ -36,7 +41,7 @@ pub use router::{
     is_modifier_key, is_printable_key,
 };
 pub use slice::{
-    CodecSpec, CommandBarGrammar, CommandSlice, EvaluateSpec, FeatureSlice, Surface,
-    WireHandlerSpec,
+    CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
+    WireDispatchFn, WireEndpoint,
 };
 pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};

@@ -6,16 +6,17 @@ use oblikovati_api::{
     wire::{METHOD_COMMANDS_EXECUTE, METHOD_UI_SEARCH},
 };
 use oblikovati_command_core::{
-    BindableOperation, BindingScope, CodecSpec, CommandBarGrammar, CommandDescriptor, CommandSlice,
-    CommandToken, EvaluateSpec, FeatureSlice, InteractiveTool, PanelControlSpec, PanelSection,
-    PanelValue, PropertyPanelSpec, ShortcutChord, Surface, ToolPick, ToolStepOutcome, TriggerMode,
-    WireHandlerSpec,
+    BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
+    CommandSlice, CommandToken, FeatureSlice, InteractiveTool, PanelControlSpec, PanelSection,
+    PanelValue, PropertyPanelSpec, RecipeCodec, ShortcutChord, Surface, ToolLaunchMode, ToolPick,
+    ToolStepOutcome, TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, DomainError, FeatureId};
 
 pub(crate) struct MockLineTool {
     points: Vec<[f64; 2]>,
     closed: bool,
+    editing_target: Option<FeatureId>,
 }
 
 impl MockLineTool {
@@ -23,6 +24,18 @@ impl MockLineTool {
         Self {
             points: Vec::new(),
             closed: false,
+            editing_target: None,
+        }
+    }
+
+    pub(crate) fn for_mode(mode: ToolLaunchMode) -> Self {
+        match mode {
+            ToolLaunchMode::Create => Self::new(),
+            ToolLaunchMode::Edit { target_id } => Self {
+                points: vec![[0.0, 0.0]],
+                closed: false,
+                editing_target: Some(target_id),
+            },
         }
     }
 }
@@ -33,7 +46,9 @@ impl InteractiveTool for MockLineTool {
     }
 
     fn prompt(&self) -> &str {
-        if self.points.is_empty() {
+        if self.editing_target.is_some() {
+            "Edit line endpoint [Close/Undo]:"
+        } else if self.points.is_empty() {
             "Specify first point:"
         } else {
             "Specify next point [Close/Undo]:"
@@ -155,23 +170,56 @@ impl InteractiveTool for MockLineTool {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SampleLoftRecipe {
+    pub(crate) sections: u32,
+}
+
+#[derive(Default)]
+pub(crate) struct SampleEvalCtx {
+    pub(crate) evaluated: Vec<FeatureId>,
+}
+
+fn encode_loft(recipe: &SampleLoftRecipe) -> Result<Vec<u8>, DomainError> {
+    Ok(recipe.sections.to_le_bytes().to_vec())
+}
+
+fn decode_loft(bytes: &[u8]) -> Result<SampleLoftRecipe, DomainError> {
+    let arr: [u8; 4] = bytes.try_into().map_err(|_| DomainError::Validation {
+        subject: "SampleLoftRecipe".into(),
+        expected: "4 bytes".into(),
+    })?;
+    Ok(SampleLoftRecipe {
+        sections: u32::from_le_bytes(arr),
+    })
+}
+
+fn handle_loft_wire(req: &str) -> Result<String, DomainError> {
+    Ok(format!("loft-ok:{req}"))
+}
+
+fn handle_zoom_wire(req: &str) -> Result<String, DomainError> {
+    Ok(format!("zoom-ok:{req}"))
+}
+
 pub(crate) struct SampleFeatureSlice;
 
-impl FeatureSlice for SampleFeatureSlice {
+impl CommandSlice for SampleFeatureSlice {
     fn command_descriptor(&self) -> Surface<CommandDescriptor> {
-        let mut d = CommandDescriptor::builtin("Create.Loft", "Loft");
+        let mut d = CommandDescriptor::builtin("Create.CustomLoft", "Custom Loft");
         d.tab = "3D Model".into();
         d.category = "Create".into();
-        d.alias = "LOFT".into();
-        d.keywords = vec!["blend".into(), "sections".into()];
+        d.alias = "CLOFT".into();
+        d.availability = CommandAvailability::RequiresSelection;
+        d.keywords = vec!["blend".into(), "multisections".into()];
         Surface::Provided(d)
     }
 
     fn bindable_operations(&self) -> Surface<Vec<BindableOperation>> {
         Surface::Provided(vec![BindableOperation {
-            operation_id: "Create.Loft".into(),
-            command_id: "Create.Loft".into(),
-            display_name: "Loft".into(),
+            operation_id: "Create.CustomLoft".into(),
+            command_id: "Create.CustomLoft".into(),
+            display_name: "Custom Loft".into(),
             scope: BindingScope::Environment(BASE_ENVIRONMENT),
             trigger: TriggerMode::PressOnce,
             default_chord: Some(ShortcutChord::parse("Shift+O").unwrap()),
@@ -180,40 +228,52 @@ impl FeatureSlice for SampleFeatureSlice {
 
     fn command_bar_grammar(&self) -> Surface<CommandBarGrammar> {
         Surface::Provided(CommandBarGrammar {
-            primary_word: "LOFT".into(),
-            aliases: vec!["LF".into()],
-            syntax: "LOFT <section1> <section2>".into(),
+            primary_word: "CUSTOMLOFT".into(),
+            aliases: vec!["CLOFT".into()],
+            syntax: "CUSTOMLOFT <section1> <section2>".into(),
             prompt_options: vec!["Rails".into(), "Closed".into()],
         })
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        Surface::Provided(PropertyPanelSpec::new("Create.Loft", "Loft"))
+        Surface::Provided(PropertyPanelSpec::new("Create.CustomLoft", "Custom Loft"))
     }
 
-    fn start_tool(&self) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(MockLineTool::new()))
+    fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
+        Surface::Provided(Box::new(MockLineTool::for_mode(mode)))
     }
 
-    fn wire_handler(&self) -> Surface<WireHandlerSpec> {
-        Surface::Provided(WireHandlerSpec {
+    fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
+        Surface::Provided(vec![WireEndpoint {
             method: METHOD_COMMANDS_EXECUTE,
-            description: "Execute Loft command",
-        })
+            description: "Execute Custom Loft command",
+            handler: handle_loft_wire,
+        }])
     }
+}
 
-    fn codec(&self) -> Surface<CodecSpec> {
-        Surface::Provided(CodecSpec {
+impl FeatureSlice for SampleFeatureSlice {
+    type Recipe = SampleLoftRecipe;
+    type EvalContext<'a> = SampleEvalCtx;
+    type EvalOutput = String;
+
+    fn codec(&self) -> Surface<RecipeCodec<Self::Recipe>> {
+        Surface::Provided(RecipeCodec {
             section: "features",
             schema_version: 3,
+            encode: encode_loft,
+            decode: decode_loft,
         })
     }
 
-    fn evaluate(&self) -> Surface<EvaluateSpec> {
-        Surface::Provided(EvaluateSpec {
-            stage: "part",
-            deterministic: true,
-        })
+    fn evaluate(
+        &self,
+        feature_id: FeatureId,
+        recipe: &Self::Recipe,
+        ctx: &mut Self::EvalContext<'_>,
+    ) -> Surface<Result<Self::EvalOutput, DomainError>> {
+        ctx.evaluated.push(feature_id);
+        Surface::Provided(Ok(format!("loft:{}:{}", feature_id.raw(), recipe.sections)))
     }
 }
 
@@ -221,18 +281,18 @@ pub(crate) struct SampleCommandSlice;
 
 impl CommandSlice for SampleCommandSlice {
     fn command_descriptor(&self) -> Surface<CommandDescriptor> {
-        let mut d = CommandDescriptor::builtin("View.ZoomAll", "Zoom All");
+        let mut d = CommandDescriptor::builtin("View.CustomZoomAll", "Custom Zoom All");
         d.tab = "View".into();
         d.category = "Navigate".into();
-        d.alias = "ZA".into();
+        d.alias = "CZA".into();
         Surface::Provided(d)
     }
 
     fn bindable_operations(&self) -> Surface<Vec<BindableOperation>> {
         Surface::Provided(vec![BindableOperation {
-            operation_id: "View.ZoomAll".into(),
-            command_id: "View.ZoomAll".into(),
-            display_name: "Zoom All".into(),
+            operation_id: "View.CustomZoomAll".into(),
+            command_id: "View.CustomZoomAll".into(),
+            display_name: "Custom Zoom All".into(),
             scope: BindingScope::Environment(BASE_ENVIRONMENT),
             trigger: TriggerMode::PressOnce,
             default_chord: Some(ShortcutChord::parse("Shift+F6").unwrap()),
@@ -241,25 +301,29 @@ impl CommandSlice for SampleCommandSlice {
 
     fn command_bar_grammar(&self) -> Surface<CommandBarGrammar> {
         Surface::Provided(CommandBarGrammar {
-            primary_word: "ZOOMALL".into(),
-            aliases: vec!["ZA".into()],
-            syntax: "ZOOMALL".into(),
+            primary_word: "CUSTOMZOOMALL".into(),
+            aliases: vec!["CZA".into()],
+            syntax: "CUSTOMZOOMALL".into(),
             prompt_options: Vec::new(),
         })
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        Surface::Provided(PropertyPanelSpec::new("View.ZoomAll", "Zoom All"))
+        Surface::Provided(PropertyPanelSpec::new(
+            "View.CustomZoomAll",
+            "Custom Zoom All",
+        ))
     }
 
-    fn start_tool(&self) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(MockLineTool::new()))
+    fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
+        Surface::Provided(Box::new(MockLineTool::for_mode(mode)))
     }
 
-    fn wire_handler(&self) -> Surface<WireHandlerSpec> {
-        Surface::Provided(WireHandlerSpec {
+    fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
+        Surface::Provided(vec![WireEndpoint {
             method: METHOD_UI_SEARCH,
             description: "Zoom all command",
-        })
+            handler: handle_zoom_wire,
+        }])
     }
 }

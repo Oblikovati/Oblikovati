@@ -238,7 +238,7 @@ fn open_right_targets(world: &mut ApplicationWorld) {
 fn press_minus_shortcut(world: &mut ApplicationWorld) {
     synthetic_click(world, [900, 620]);
     world.pump(vec![ViewportEvent::Focus(true)]);
-    world.key(ViewportPhysicalKey::Minus, false);
+    world.key_shift(ViewportPhysicalKey::Minus);
     world.pump(Vec::new());
 }
 

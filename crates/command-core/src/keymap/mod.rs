@@ -6,7 +6,7 @@ mod default_aliases;
 mod defaults;
 mod keyboard;
 mod overlay;
-use crate::cmdline::CommandVocabulary;
+use crate::{cmdline::CommandVocabulary, router::ShortcutChord};
 pub use chord::{format_chord, parse_chord};
 pub use context::{ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, KeymapContext};
 pub use keyboard::PhysicalKey;
@@ -71,23 +71,6 @@ impl KeymapAction {
     pub fn context(&self) -> KeymapContext {
         self.context
     }
-    pub(super) fn unchecked(
-        id: &str,
-        name: &str,
-        kind: &str,
-        default: &str,
-        extra: &[&str],
-        context: KeymapContext,
-    ) -> Self {
-        Self {
-            id: id.into(),
-            name: name.into(),
-            kind: kind.into(),
-            default: default.into(),
-            extra: extra.iter().map(|value| (*value).into()).collect(),
-            context,
-        }
-    }
     fn new(
         id: &str,
         name: &str,
@@ -100,10 +83,10 @@ impl KeymapAction {
                 "keymap action id={id:?} name={name:?}: expected nonempty values"
             ));
         }
-        let default = format_chord(&parse_chord(default)?);
+        let default = validate_optional_chord(default)?;
         let extra = extra
             .iter()
-            .map(|value| parse_chord(value).map(|chord| format_chord(&chord)))
+            .map(|value| validate_optional_chord(value))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             id: id.into(),
@@ -114,6 +97,15 @@ impl KeymapAction {
             context: KeymapContext::Global,
         })
     }
+}
+
+pub(super) fn validate_optional_chord(raw: &str) -> Result<String, String> {
+    if raw.trim().is_empty() {
+        return Ok(String::new());
+    }
+    ShortcutChord::parse(raw)
+        .map(|chord| chord.to_string())
+        .map_err(|err| err.to_string())
 }
 
 /// Application binding state; it owns no I/O and can be staged before persistence.
@@ -251,12 +243,12 @@ impl Keymap {
                 }
             })
     }
-    /// Resolve a typed Command Bar word: user aliases first, then the full built-in Command Vocabulary.
-    /// Single-letter bare words return `None` per ADR-0037.
+    /// Resolve a typed Command Bar word or single-letter alias (ADR-0048):
+    /// user aliases first, then the built-in Command Vocabulary.
     /// Example: `keymap.resolve_command_word("SURFSKIN")`.
     pub fn resolve_command_word(&self, word: &str) -> Option<&str> {
         let trimmed = word.trim();
-        if trimmed.chars().count() < 2 {
+        if trimmed.is_empty() {
             return None;
         }
         if let Some((id, _)) = self
@@ -294,30 +286,20 @@ impl Keymap {
             action.id == id && (action.kind == "command" || SKETCH_BUILTINS.contains(&id))
         })
     }
-    /// Replace one shortcut if it is valid and unoccupied; example: `keymap.set_chord("edit.undo", "Ctrl+U")?`.
+    /// Replace one shortcut if it passes `ShortcutChord` validation and is unoccupied.
+    /// Example: `keymap.set_chord("edit.undo", "Ctrl+U")?`.
     pub fn set_chord(&mut self, id: &str, chord: &str) -> Result<(), String> {
         self.require_action(id)?;
-        let parsed = parse_chord(chord)?;
-        chord::require_supported(&parsed)?;
-        if chord::reserved_bare(&parsed) {
-            return Err(format!(
-                "key chord {chord:?}: expected a modifier on an alphanumeric key"
-            ));
-        }
+        let formatted = validate_optional_chord(chord)?;
         let mut candidate = self.clone();
-        candidate.chords.insert(id.into(), format_chord(&parsed));
+        candidate.chords.insert(id.into(), formatted);
         candidate.check_conflicts()?;
         *self = candidate;
         Ok(())
     }
-    /// Set a user alias; example: `keymap.set_alias("draw.line", "LINE")?`.
+    /// Set a user Command Bar alias (1+ characters or empty to clear); example: `keymap.set_alias("draw.line", "L")?`.
     pub fn set_alias(&mut self, id: &str, alias: &str) -> Result<(), String> {
         self.require_action(id)?;
-        if alias.chars().count() == 1 {
-            return Err(format!(
-                "keymap alias {alias:?}: expected empty or at least two characters"
-            ));
-        }
         if let Some((other, _)) = self.aliases.iter().find(|(other, value)| {
             other.as_str() != id && !alias.is_empty() && value.eq_ignore_ascii_case(alias)
         }) {

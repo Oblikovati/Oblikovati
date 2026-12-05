@@ -7,10 +7,7 @@ pub use chord::{
     BindingError, ShortcutChord, is_dimension_input_key, is_modifier_key, is_printable_key,
 };
 
-use crate::{
-    keymap::PhysicalKey,
-    slice::{CommandSlice, FeatureSlice},
-};
+use crate::{keymap::PhysicalKey, slice::CommandSlice};
 use oblikovati_api::types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT};
 use std::collections::BTreeMap;
 
@@ -70,6 +67,7 @@ pub struct KeyInputEvent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouterContext {
     pub modal_text_focus: bool,
+    pub popup_open: bool,
     pub in_canvas_dimension_focus: bool,
     pub ribbon_keytips_active: bool,
     pub active_tool: Option<String>,
@@ -80,6 +78,7 @@ impl Default for RouterContext {
     fn default() -> Self {
         Self {
             modal_text_focus: false,
+            popup_open: false,
             in_canvas_dimension_focus: false,
             ribbon_keytips_active: false,
             active_tool: None,
@@ -103,6 +102,7 @@ pub enum RouteDecision {
         command_id: String,
         scope: BindingScope,
         trigger: TriggerMode,
+        pressed: bool,
     },
     /// Level 5: unmodified printable key focuses and seeds the Command Bar.
     BeginCommandTyping { seed: Option<char> },
@@ -150,18 +150,8 @@ impl KeyboardRouter {
         Ok(())
     }
 
-    /// Register all [`BindableOperation`] items declared by a [`FeatureSlice`].
-    pub fn register_feature_slice(&mut self, slice: &dyn FeatureSlice) -> Result<(), BindingError> {
-        if let Some(ops) = slice.bindable_operations().into_option() {
-            for op in ops {
-                self.register_operation(op)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Register all [`BindableOperation`] items declared by a [`CommandSlice`].
-    pub fn register_command_slice(&mut self, slice: &dyn CommandSlice) -> Result<(), BindingError> {
+    /// Register all [`BindableOperation`] items declared by any [`CommandSlice`] (including [`crate::FeatureSlice`]).
+    pub fn register_slice(&mut self, slice: &dyn CommandSlice) -> Result<(), BindingError> {
         if let Some(ops) = slice.bindable_operations().into_option() {
             for op in ops {
                 self.register_operation(op)?;
@@ -213,7 +203,7 @@ impl KeyboardRouter {
 
     /// Route one raw normalized key event through the strict 5-level precedence chain.
     pub fn route(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
-        if let Some(early) = route_focus_levels(event, ctx) {
+        if let Some(early) = self.route_focus_levels(event, ctx) {
             return early;
         }
         if is_modifier_key(event.key) {
@@ -222,26 +212,75 @@ impl KeyboardRouter {
         if event.modifiers.any_shortcut_modifier() || !is_printable_key(event.key) {
             return self.route_chord(event, ctx);
         }
-        if event.pressed && !event.modifiers.super_key {
+        if event.pressed && !event.repeat && !event.modifiers.super_key && event.text.is_some() {
             return RouteDecision::BeginCommandTyping { seed: event.text };
         }
         RouteDecision::Unhandled
     }
 
-    fn route_chord(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
-        let ctrl = event.modifiers.ctrl || event.modifiers.super_key;
-        let Ok(chord) =
-            ShortcutChord::try_new(event.key, ctrl, event.modifiers.alt, event.modifiers.shift)
-        else {
-            return RouteDecision::Unhandled;
-        };
-        let Some(op) = self.resolve_scoped(chord, ctx) else {
-            return RouteDecision::Unhandled;
-        };
-        if !should_fire(event, op.trigger) {
-            return RouteDecision::Unhandled;
+    fn route_focus_levels(
+        &self,
+        event: &KeyInputEvent,
+        ctx: &RouterContext,
+    ) -> Option<RouteDecision> {
+        if ctx.modal_text_focus {
+            return Some(self.route_modal_focus(event, ctx));
         }
-        invoke_decision(op)
+        if ctx.in_canvas_dimension_focus
+            && let Some(decision) = self.route_dimension_focus(event, ctx)
+        {
+            return Some(decision);
+        }
+        ctx.ribbon_keytips_active
+            .then_some(RouteDecision::RibbonKeyTip)
+    }
+
+    fn route_modal_focus(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
+        let escape_allowed = !ctx.popup_open && event.key == PhysicalKey::Escape;
+        let global_ctrl = !ctx.popup_open && (event.modifiers.ctrl || event.modifiers.super_key);
+        if (escape_allowed || global_ctrl)
+            && let Some(decision) = self.try_global_chord(event)
+        {
+            return decision;
+        }
+        RouteDecision::ModalTextWidget
+    }
+
+    fn route_dimension_focus(
+        &self,
+        event: &KeyInputEvent,
+        ctx: &RouterContext,
+    ) -> Option<RouteDecision> {
+        if event.modifiers.ctrl || event.modifiers.alt || event.modifiers.super_key {
+            return None;
+        }
+        if event.modifiers.shift
+            && let Some(decision) = self.try_scoped_chord(event, ctx)
+        {
+            return Some(decision);
+        }
+        is_dimension_input_key(event.key).then_some(RouteDecision::InCanvasDimensionInput)
+    }
+
+    fn try_global_chord(&self, event: &KeyInputEvent) -> Option<RouteDecision> {
+        let chord = event_chord(event)?;
+        let op = self.find_in_scope(chord, &BindingScope::Global)?;
+        Some(fire_or_unhandled(event, op))
+    }
+
+    fn try_scoped_chord(
+        &self,
+        event: &KeyInputEvent,
+        ctx: &RouterContext,
+    ) -> Option<RouteDecision> {
+        let chord = event_chord(event)?;
+        let op = self.resolve_scoped(chord, ctx)?;
+        Some(fire_or_unhandled(event, op))
+    }
+
+    fn route_chord(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
+        self.try_scoped_chord(event, ctx)
+            .unwrap_or(RouteDecision::Unhandled)
     }
 
     fn resolve_scoped(
@@ -295,22 +334,17 @@ impl KeyboardRouter {
     }
 }
 
-fn route_focus_levels(event: &KeyInputEvent, ctx: &RouterContext) -> Option<RouteDecision> {
-    if ctx.modal_text_focus {
-        return Some(RouteDecision::ModalTextWidget);
+fn event_chord(event: &KeyInputEvent) -> Option<ShortcutChord> {
+    let ctrl = event.modifiers.ctrl || event.modifiers.super_key;
+    ShortcutChord::try_new(event.key, ctrl, event.modifiers.alt, event.modifiers.shift).ok()
+}
+
+fn fire_or_unhandled(event: &KeyInputEvent, op: &BindableOperation) -> RouteDecision {
+    if should_fire(event, op.trigger) {
+        invoke_decision(op, event.pressed)
+    } else {
+        RouteDecision::Unhandled
     }
-    if ctx.in_canvas_dimension_focus
-        && !event.modifiers.ctrl
-        && !event.modifiers.alt
-        && !event.modifiers.super_key
-        && is_dimension_input_key(event.key)
-    {
-        return Some(RouteDecision::InCanvasDimensionInput);
-    }
-    if ctx.ribbon_keytips_active {
-        return Some(RouteDecision::RibbonKeyTip);
-    }
-    None
 }
 
 fn should_fire(event: &KeyInputEvent, trigger: TriggerMode) -> bool {
@@ -325,12 +359,13 @@ fn scopes_conflict(left: &BindingScope, right: &BindingScope) -> bool {
     left == right || matches!(left, BindingScope::Global) || matches!(right, BindingScope::Global)
 }
 
-fn invoke_decision(op: &BindableOperation) -> RouteDecision {
+fn invoke_decision(op: &BindableOperation, pressed: bool) -> RouteDecision {
     RouteDecision::InvokeOperation {
         operation_id: op.operation_id.clone(),
         command_id: op.command_id.clone(),
         scope: op.scope.clone(),
         trigger: op.trigger,
+        pressed,
     }
 }
 

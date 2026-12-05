@@ -159,6 +159,19 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         })
         .unwrap();
 
+    // Register a Shift+C sketch shortcut to prove Shift+Letter survives in-canvas dimension focus
+    // even when the letter ('c') is also a dimension unit character.
+    router
+        .register_operation(BindableOperation {
+            operation_id: "Sketch.Circle".into(),
+            command_id: "Sketch.Circle".into(),
+            display_name: "Circle".into(),
+            scope: BindingScope::Environment(SKETCH_ENVIRONMENT),
+            trigger: TriggerMode::PressOnce,
+            default_chord: Some(ShortcutChord::parse("Shift+C").unwrap()),
+        })
+        .unwrap();
+
     let plain = KeyModifiers::default();
     let ctrl = KeyModifiers {
         ctrl: true,
@@ -169,24 +182,53 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         ..plain
     };
 
-    // Level 1: Modal text widget captures everything.
+    // Level 1: Modal text widget captures typing & unbound Ctrl chords, while Escape and global
+    // Ctrl shortcuts (Ctrl+Z, Ctrl+S) survive unless a popup is open.
     let modal_ctx = RouterContext {
         modal_text_focus: true,
+        popup_open: false,
         in_canvas_dimension_focus: true,
         ribbon_keytips_active: true,
         active_tool: Some("Sketch.Line".into()),
         active_environment: SKETCH_ENVIRONMENT,
     };
     assert_eq!(
-        router.route(&press(PhysicalKey::Z, Some('z'), ctrl), &modal_ctx),
-        RouteDecision::ModalTextWidget
-    );
-    assert_eq!(
         router.route(&press(PhysicalKey::Alpha5, Some('5'), plain), &modal_ctx),
         RouteDecision::ModalTextWidget
     );
+    assert_eq!(
+        router.route(&press(PhysicalKey::A, Some('a'), ctrl), &modal_ctx),
+        RouteDecision::ModalTextWidget
+    );
+    assert!(matches!(
+        router.route(&press(PhysicalKey::Z, Some('z'), ctrl), &modal_ctx),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            scope: BindingScope::Global,
+            pressed: true,
+            ..
+        } if command_id == "Edit.Undo"
+    ));
+    assert!(matches!(
+        router.route(&press(PhysicalKey::Escape, None, plain), &modal_ctx),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            scope: BindingScope::Global,
+            pressed: true,
+            ..
+        } if command_id == "Tool.Cancel"
+    ));
+    let popup_ctx = RouterContext {
+        popup_open: true,
+        ..modal_ctx.clone()
+    };
+    assert_eq!(
+        router.route(&press(PhysicalKey::Escape, None, plain), &popup_ctx),
+        RouteDecision::ModalTextWidget
+    );
 
-    // Level 2: Active Sketch.Line in-canvas dimension box captures digits & Tab ahead of Command Bar.
+    // Level 2: Active Sketch.Line in-canvas dimension box captures digits, expressions, & Tab,
+    // while Shift+Letter tool shortcuts and Ctrl shortcuts still resolve at Level 4.
     let dim_ctx = RouterContext {
         in_canvas_dimension_focus: true,
         active_tool: Some("Sketch.Line".into()),
@@ -201,11 +243,25 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         router.route(&press(PhysicalKey::Tab, None, plain), &dim_ctx),
         RouteDecision::InCanvasDimensionInput
     );
+    assert_eq!(
+        router.route(&press(PhysicalKey::Equal, Some('+'), shift), &dim_ctx),
+        RouteDecision::InCanvasDimensionInput
+    );
+    assert!(matches!(
+        router.route(&press(PhysicalKey::C, Some('C'), shift), &dim_ctx),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            scope: BindingScope::Environment(SKETCH_ENVIRONMENT),
+            pressed: true,
+            ..
+        } if command_id == "Sketch.Circle"
+    ));
     assert!(matches!(
         router.route(&press(PhysicalKey::Z, None, ctrl), &dim_ctx),
         RouteDecision::InvokeOperation {
             ref command_id,
             scope: BindingScope::Global,
+            pressed: true,
             ..
         } if command_id == "Edit.Undo"
     ));
@@ -220,7 +276,7 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         RouteDecision::RibbonKeyTip
     );
 
-    // Level 4: Scope precedence ActiveTool -> Environment -> Global.
+    // Level 4: Scope precedence ActiveTool -> Environment -> Global, with pressed state on HoldContinuous.
     let tool_ctx = RouterContext {
         active_tool: Some("Sketch.Line".into()),
         active_environment: SKETCH_ENVIRONMENT,
@@ -231,6 +287,7 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         RouteDecision::InvokeOperation {
             ref command_id,
             scope: BindingScope::ActiveTool(_),
+            pressed: true,
             ..
         } if command_id == "Sketch.Line.Construction"
     ));
@@ -243,6 +300,7 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         RouteDecision::InvokeOperation {
             ref command_id,
             scope: BindingScope::Environment(SKETCH_ENVIRONMENT),
+            pressed: true,
             ..
         } if command_id == "Sketch.Line"
     ));
@@ -252,15 +310,39 @@ fn keyboard_router_proves_all_five_precedence_levels() {
             ref command_id,
             scope: BindingScope::Global,
             trigger: TriggerMode::HoldContinuous,
+            pressed: true,
+            ..
+        } if command_id == "View.Pan"
+    ));
+    let f2_release = KeyInputEvent {
+        pressed: false,
+        ..press(PhysicalKey::F2, None, plain)
+    };
+    assert!(matches!(
+        router.route(&f2_release, &sketch_ctx),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            scope: BindingScope::Global,
+            trigger: TriggerMode::HoldContinuous,
+            pressed: false,
             ..
         } if command_id == "View.Pan"
     ));
 
-    // Level 5: Unmodified printable key when idle ALWAYS focuses and seeds the Command Bar.
+    // Level 5: Unmodified non-repeat printable key with text focuses and seeds the Command Bar.
     let idle = RouterContext::default();
     assert_eq!(
         router.route(&press(PhysicalKey::E, Some('e'), plain), &idle),
         RouteDecision::BeginCommandTyping { seed: Some('e') }
+    );
+    let repeat_e = KeyInputEvent {
+        repeat: true,
+        ..press(PhysicalKey::E, Some('e'), plain)
+    };
+    assert_eq!(router.route(&repeat_e, &idle), RouteDecision::Unhandled);
+    assert_eq!(
+        router.route(&press(PhysicalKey::E, None, plain), &idle),
+        RouteDecision::Unhandled
     );
     assert_eq!(
         router.route(&press(PhysicalKey::LeftCtrl, None, ctrl), &idle),

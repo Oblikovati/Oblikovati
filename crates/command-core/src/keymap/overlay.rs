@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Import/restore validation and conflict checking for `Keymap` overlays.
-use super::{Keymap, KeymapContext, chord, format_chord, parse_chord};
+use super::{Keymap, KeymapContext, chord, validate_optional_chord};
 use oblikovati_api::wire::KeymapExport;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,15 +11,8 @@ impl Keymap {
         candidate.default_aliases = self.default_aliases;
         for (id, chord) in delta.chords.iter().flatten() {
             candidate.require_action(id)?;
-            let chord = parse_chord(chord)?;
-            chord::require_supported(&chord)?;
-            if chord::reserved_bare(&chord) {
-                return Err(format!(
-                    "key chord {:?}: expected a modifier on an alphanumeric key",
-                    format_chord(&chord)
-                ));
-            }
-            candidate.chords.insert(id.clone(), format_chord(&chord));
+            let formatted = validate_optional_chord(chord)?;
+            candidate.chords.insert(id.clone(), formatted);
         }
         candidate.check_conflicts()?;
         for (id, alias) in delta.aliases.iter().flatten() {
@@ -72,9 +65,8 @@ impl Keymap {
 
     fn restore_known(&mut self, known: &KeymapExport) -> Result<(), String> {
         for (id, value) in known.chords.iter().flatten() {
-            let chord = parse_chord(value)?;
-            chord::require_supported(&chord)?;
-            self.chords.insert(id.clone(), format_chord(&chord));
+            let formatted = validate_optional_chord(value)?;
+            self.chords.insert(id.clone(), formatted);
         }
         self.disable_defaults_owned_by_saved_chords();
         self.check_conflicts()?;

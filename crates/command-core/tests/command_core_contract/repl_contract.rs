@@ -2,11 +2,11 @@
 //! Tier-2 contract tests for `CommandRepl`, `InteractiveTool`, and `PropertyPanelSpec`.
 
 use super::mock_tool::MockLineTool;
-use oblikovati_api::wire::SubmitCommandLineArgs;
+use oblikovati_api::{types::SKETCH_ENVIRONMENT, wire::SubmitCommandLineArgs};
 use oblikovati_command_core::{
-    CommandCatalog, CommandRepl, CommandSeverity, CustomViewId, InteractiveTool, PanelControlSpec,
-    PanelLifecycleActions, PanelPreset, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind,
-    ToolPick, ToolStepOutcome,
+    CatalogState, CommandCatalog, CommandRepl, CommandSeverity, CustomViewId, InteractiveTool,
+    PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
+    PropertyPanelSpec, SelectorKind, ToolPick, ToolStepOutcome,
 };
 use oblikovati_foundation::{Dimension, Quantity};
 
@@ -16,6 +16,20 @@ fn command_repl_drives_inline_tokens_relative_coords_repeat_escape_and_panel_spe
     repl.register_tool_factory("Sketch.Line", || Box::new(MockLineTool::new()));
 
     assert!(repl.autocomplete("Sk").contains(&"Sketch.Line".to_owned()));
+
+    // Sketch.Line is disabled until Sketch 2D environment is active, while Part commands work immediately.
+    let blocked = repl.submit(&SubmitCommandLineArgs { line: "L".into() });
+    assert!(blocked.error.contains("disabled"));
+    let surf = repl.submit(&SubmitCommandLineArgs {
+        line: "SURFSKIN".into(),
+    });
+    assert!(surf.error.is_empty());
+
+    repl.catalog_mut().set_catalog_state(CatalogState {
+        has_active_document: true,
+        active_environment: SKETCH_ENVIRONMENT,
+        has_selection: false,
+    });
 
     let step1 = repl.submit(&SubmitCommandLineArgs {
         line: "L 0,0 10,0".into(),
