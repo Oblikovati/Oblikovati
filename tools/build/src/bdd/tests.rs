@@ -219,3 +219,29 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
     );
     assert!(envs[0].iter().any(|(k, _)| k == "OBK_BDD_REPORTS"));
 }
+
+#[test]
+fn write_stdout_to_ignores_broken_pipe_and_reports_other_errors() {
+    struct FailWriter(std::io::ErrorKind);
+    impl std::io::Write for FailWriter {
+        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(self.0, "simulated"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut ok_buf = Vec::new();
+    super::ledger::write_stdout_to(&mut ok_buf, "hello\n").unwrap();
+    assert_eq!(ok_buf, b"hello\n");
+
+    super::ledger::write_stdout_to(&mut FailWriter(std::io::ErrorKind::BrokenPipe), "hello")
+        .unwrap();
+    let err = super::ledger::write_stdout_to(
+        &mut FailWriter(std::io::ErrorKind::PermissionDenied),
+        "hello",
+    )
+    .unwrap_err();
+    assert!(err.contains("stdout write"));
+}

@@ -6,7 +6,10 @@ use crate::{
     process::{BuildResult, Runner},
     quality,
 };
-use std::path::Path;
+use std::{
+    io::{self, Write},
+    path::Path,
+};
 
 const PINNED_PROGRESS_SNIPPET: &str = "import json, sys, tempfile; from pathlib import Path; \
 sys.path.insert(0, 'tools/bdd'); \
@@ -28,8 +31,7 @@ pub(crate) fn run_cli(root: &Path, runner: &dyn Runner, action: &str) -> BuildRe
         &["-B", "tools/bdd/behavior_cli.py", action],
         &[("OBK_SCENARIO_LEDGER_TOOL", &executable)],
     )?;
-    print!("{output}");
-    Ok(())
+    write_stdout(&output)
 }
 
 /// Run the full behavior ledger check (Python 3.11+, `tools/bdd` unit tests, and `behavior_cli.py check`).
@@ -50,8 +52,7 @@ pub(crate) fn run_progress(root: &Path, runner: &dyn Runner, args: &[&str]) -> B
             ));
         }
     };
-    print!("{}", runner.output(root, python_bin(), &py_args)?);
-    Ok(())
+    write_stdout(&runner.output(root, python_bin(), &py_args)?)
 }
 
 /// Run `inventory.py <live-dir> --baseline <path> [--update]` for weekly scenario triage.
@@ -69,8 +70,20 @@ pub(crate) fn run_sync(root: &Path, runner: &dyn Runner, args: &[&str]) -> Build
         cmd.push("--update");
     }
     let out = runner.output(root, python, &cmd)?;
-    print!("{out}");
-    Ok(())
+    write_stdout(&out)
+}
+
+pub(crate) fn write_stdout(text: &str) -> BuildResult<()> {
+    let mut out = io::stdout().lock();
+    write_stdout_to(&mut out, text)
+}
+
+pub(crate) fn write_stdout_to(writer: &mut impl Write, text: &str) -> BuildResult<()> {
+    match writer.write_all(text.as_bytes()) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(err) => Err(format!("stdout write: {err}")),
+    }
 }
 
 pub(crate) fn python_bin() -> &'static str {
