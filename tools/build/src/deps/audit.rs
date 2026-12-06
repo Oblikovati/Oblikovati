@@ -40,17 +40,13 @@ fn run_advisories(root: &Path, runner: &dyn Runner, opts: &CheckOptions) -> Buil
 }
 
 fn run_cargo_deny(root: &Path, runner: &dyn Runner, opts: &CheckOptions) -> BuildResult<()> {
-    let has_config = root.join("deny.toml").is_file();
-    if !has_config && !opts.strict_advisories {
+    if !root.join("deny.toml").is_file() && !opts.strict_advisories {
         return Ok(());
     }
-    if runner
-        .output(root, "cargo", &["deny", "--version"])
-        .is_err()
-    {
+    let has_deny = runner.output(root, "cargo", &["deny", "--version"]).is_ok();
+    if !has_deny {
         return Err(
-            "deps check: `cargo-deny` is required when deny.toml or --strict-advisories is enabled"
-                .into(),
+            "deps check: `cargo-deny` is required with deny.toml or --strict-advisories".into(),
         );
     }
     let args: &[&str] = if opts.online {

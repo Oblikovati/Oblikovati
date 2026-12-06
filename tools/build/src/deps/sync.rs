@@ -168,19 +168,24 @@ fn check_all_member_manifests(root: &Path) -> BuildResult<()> {
         let dir = entry
             .map_err(|e| format!("read crates/ entry: {e}"))?
             .path();
-        let manifest = dir.join("Cargo.toml");
-        if manifest.is_file() {
-            let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("crate");
-            check_member_manifest_inheritance(&manifest, name, &mut violations)?;
-        }
+        check_member_dir(&dir, &mut violations)?;
     }
-    if !violations.is_empty() {
-        return Err(format!(
-            "pin inheritance violation(s):\n- {}",
-            violations.join("\n- ")
-        ));
+    if violations.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    Err(format!(
+        "pin inheritance violation(s):\n- {}",
+        violations.join("\n- ")
+    ))
+}
+
+fn check_member_dir(dir: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
+    let manifest = dir.join("Cargo.toml");
+    if !manifest.is_file() {
+        return Ok(());
+    }
+    let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("crate");
+    check_member_manifest_inheritance(&manifest, name, violations)
 }
 
 /// Atomically bump `[api]` or `[kernel]` in `release.toml`, root `[workspace.dependencies]`, `Cargo.lock`, and `script-docs`.
@@ -232,30 +237,29 @@ pub(crate) fn update_release_toml(
     write_text(&path, &updated)
 }
 
-fn rewrite_release_section(
-    text: &str,
-    target_section: &str,
-    version: &str,
-    revision: &str,
-) -> BuildResult<String> {
+fn rewrite_release_section(text: &str, section: &str, ver: &str, rev: &str) -> BuildResult<String> {
     let (mut in_sec, mut hits) = (false, (false, false));
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            in_sec = trimmed == target_section;
-        }
-        out.push_str(&rewrite_pin_line(
-            line, in_sec, version, revision, &mut hits,
-        ));
+        in_sec = next_section_state(line, section, in_sec);
+        out.push_str(&rewrite_pin_line(line, in_sec, ver, rev, &mut hits));
         out.push('\n');
     }
-    if !hits.0 || !hits.1 {
-        return Err(format!(
-            "release.toml {target_section}: expected both `version` and `revision` fields"
-        ));
+    if hits == (true, true) {
+        return Ok(out);
     }
-    Ok(out)
+    Err(format!(
+        "release.toml {section}: expected both `version` and `revision` fields"
+    ))
+}
+
+fn next_section_state(line: &str, target_section: &str, current: bool) -> bool {
+    let trimmed = line.trim();
+    if trimmed.starts_with('[') && trimmed.ends_with(']') {
+        trimmed == target_section
+    } else {
+        current
+    }
 }
 
 fn rewrite_pin_line(
@@ -280,46 +284,37 @@ fn rewrite_pin_line(
 pub(crate) fn update_workspace_cargo_toml(
     root: &Path,
     target: &str,
-    version: &str,
-    revision: &str,
+    ver: &str,
+    rev: &str,
 ) -> BuildResult<()> {
     let path = root.join("Cargo.toml");
     let text = read_text(&path)?;
-    let mut updated = String::with_capacity(text.len());
-    let mut hits = 0usize;
+    let (mut updated, mut hits) = (String::with_capacity(text.len()), 0usize);
     for line in text.lines() {
-        let rewritten = rewrite_ws_dep_line(line, target, version, revision, &mut hits);
-        updated.push_str(&rewritten);
+        updated.push_str(&rewrite_ws_dep_line(line, target, ver, rev, &mut hits));
         updated.push('\n');
     }
     if hits == 0 {
         return Err(format!(
-            "Cargo.toml [workspace.dependencies]: no {target} entries matched for bump"
+            "Cargo.toml [workspace.dependencies]: no {target} entries"
         ));
     }
     write_text(&path, &updated)
 }
 
-fn rewrite_ws_dep_line(
-    line: &str,
-    target: &str,
-    version: &str,
-    revision: &str,
-    hits: &mut usize,
-) -> String {
-    let trimmed = line.trim_start();
-    let is_api = target == "api" && trimmed.starts_with("oblikovati-api =");
-    let is_kernel = target == "martensite" && trimmed.starts_with("martensite-");
-    if !is_api && !is_kernel {
+fn rewrite_ws_dep_line(line: &str, target: &str, ver: &str, rev: &str, hits: &mut usize) -> String {
+    let t = line.trim_start();
+    let is_api = target == "api" && t.starts_with("oblikovati-api =");
+    let is_k = target == "martensite" && t.starts_with("martensite-");
+    if !is_api && !is_k {
         return line.to_owned();
     }
     *hits += 1;
-    let with_rev = replace_quoted_field(line, "rev = \"", revision);
+    let with_rev = replace_quoted_field(line, "rev = \"", rev);
     if is_api {
-        replace_quoted_field(&with_rev, "version = \"", &format!("={version}"))
-    } else {
-        with_rev
+        return replace_quoted_field(&with_rev, "version = \"", &format!("={ver}"));
     }
+    with_rev
 }
 
 fn replace_quoted_field(line: &str, marker: &str, value: &str) -> String {

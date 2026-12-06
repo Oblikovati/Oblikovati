@@ -44,12 +44,7 @@ pub(crate) fn run_preflight(
     mode: &str,
     revision: Option<&str>,
 ) -> BuildResult<()> {
-    if !matches!(mode, "build" | "nightly" | "stable") {
-        return Err(format!(
-            "release preflight mode {mode:?}: expected build, nightly, or stable"
-        ));
-    }
-    let publish = mode != "build";
+    let publish = parse_preflight_mode(mode)?;
     git_check::check_changelog(root)?;
     if publish {
         require_changelog_entries(root)?;
@@ -58,8 +53,17 @@ pub(crate) fn run_preflight(
     if let Some(sha) = revision {
         verify_exact_revision(root, runner, sha, publish)?;
     }
-    driver::preflight(root, runner, publish)?;
-    Ok(())
+    driver::preflight(root, runner, publish).map(|_| ())
+}
+
+fn parse_preflight_mode(mode: &str) -> BuildResult<bool> {
+    match mode {
+        "build" => Ok(false),
+        "nightly" | "stable" => Ok(true),
+        _ => Err(format!(
+            "release preflight mode {mode:?}: expected build, nightly, or stable"
+        )),
+    }
 }
 
 fn require_changelog_entries(root: &Path) -> BuildResult<()> {
@@ -117,25 +121,16 @@ fn verify_exact_revision(
 }
 
 fn verify_branch_ancestry(root: &Path, runner: &dyn Runner, rust_only: bool) -> BuildResult<()> {
-    let on_rust = runner
-        .output(
-            root,
-            "git",
-            &["merge-base", "--is-ancestor", "HEAD", "origin/rust"],
-        )
-        .is_ok();
-    if on_rust {
-        return Ok(());
-    }
-    if !rust_only
-        && runner
+    let is_anc = |branch| {
+        runner
             .output(
                 root,
                 "git",
-                &["merge-base", "--is-ancestor", "HEAD", "origin/rust-work"],
+                &["merge-base", "--is-ancestor", "HEAD", branch],
             )
             .is_ok()
-    {
+    };
+    if is_anc("origin/rust") || (!rust_only && is_anc("origin/rust-work")) {
         return Ok(());
     }
     Err("release revision: expected HEAD on origin/rust (or origin/rust-work for build)".into())
@@ -217,18 +212,15 @@ fn check_request_guards(opts: &RequestOptions) -> BuildResult<()> {
 }
 
 fn head_already_previewed(root: &Path, runner: &dyn Runner) -> BuildResult<bool> {
-    let raw = runner.output(
-        root,
-        "gh",
-        &[
-            "release",
-            "list",
-            "--limit",
-            "1000",
-            "--json",
-            "tagName,isDraft",
-        ],
-    )?;
+    let gh_args = [
+        "release",
+        "list",
+        "--limit",
+        "1000",
+        "--json",
+        "tagName,isDraft",
+    ];
+    let raw = runner.output(root, "gh", &gh_args)?;
     let list: Vec<serde_json::Value> =
         serde_json::from_str(&raw).map_err(|err| format!("gh release list JSON: {err}"))?;
     let Some(tag) = latest_nightly_tag(&list) else {

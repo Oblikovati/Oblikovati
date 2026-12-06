@@ -205,11 +205,14 @@ fn parse_publish_args(channel: &str, args: &[&str]) -> BuildResult<PublishOption
             "release publish channel {channel:?}: expected nightly or stable"
         ));
     }
-    let mut draft = PublishDraft::default();
-    let mut idx = 0;
+    let (mut draft, mut idx) = (PublishDraft::default(), 0);
     while idx < args.len() {
         idx = consume_publish_arg(args, idx, &mut draft)?;
     }
+    finalize_publish_options(channel, draft)
+}
+
+fn finalize_publish_options(channel: &str, draft: PublishDraft) -> BuildResult<PublishOptions> {
     Ok(PublishOptions {
         channel: channel.to_owned(),
         version: draft
@@ -266,12 +269,9 @@ fn verify_publish_revision(root: &Path, runner: &dyn Runner, revision: &str) -> 
             head.trim()
         ));
     }
+    let anc = ["merge-base", "--is-ancestor", "HEAD", "origin/rust"];
     runner
-        .output(
-            root,
-            "git",
-            &["merge-base", "--is-ancestor", "HEAD", "origin/rust"],
-        )
+        .output(root, "git", &anc)
         .map_err(|_| "release publish: expected HEAD on origin/rust".to_string())?;
     Ok(())
 }
@@ -301,8 +301,12 @@ fn publish_github_release(
         ));
     }
     let create = build_gh_create_args(opts, tag, &assets);
-    let create_refs: Vec<&str> = create.iter().map(String::as_str).collect();
-    execute(runner, root, &create_refs)?;
+    let refs: Vec<&str> = create.iter().map(String::as_str).collect();
+    execute(runner, root, &refs)?;
+    finalize_github_release(root, runner, tag)
+}
+
+fn finalize_github_release(root: &Path, runner: &dyn Runner, tag: &str) -> BuildResult<()> {
     execute(
         runner,
         root,

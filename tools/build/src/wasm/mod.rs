@@ -86,20 +86,12 @@ fn build_wasi_env(sdk: &Path) -> Vec<(String, String)> {
         "--target=wasm32-wasip1-threads --sysroot={} -matomics -mbulk-memory -mmutable-globals -fno-exceptions -fno-rtti",
         sysroot.display()
     );
+    let tool = |rel: &str| sdk.join(rel).display().to_string();
     vec![
         ("WASI_SDK_PATH".into(), sdk.display().to_string()),
-        (
-            "CC_wasm32_unknown_unknown".into(),
-            sdk.join("bin/clang").display().to_string(),
-        ),
-        (
-            "CXX_wasm32_unknown_unknown".into(),
-            sdk.join("bin/clang++").display().to_string(),
-        ),
-        (
-            "AR_wasm32_unknown_unknown".into(),
-            sdk.join("bin/llvm-ar").display().to_string(),
-        ),
+        ("CC_wasm32_unknown_unknown".into(), tool("bin/clang")),
+        ("CXX_wasm32_unknown_unknown".into(), tool("bin/clang++")),
+        ("AR_wasm32_unknown_unknown".into(), tool("bin/llvm-ar")),
         ("CXXSTDLIB_wasm32_unknown_unknown".into(), String::new()),
         ("CXXFLAGS_wasm32_unknown_unknown".into(), cxxflags),
     ]

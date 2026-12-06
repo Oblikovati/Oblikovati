@@ -100,30 +100,26 @@ pub(crate) fn find_cached_wasi_sdk(
     has_clang_cxx(&candidate, os).then_some(candidate)
 }
 
+const NIGHTLY_FLAGS: &[&str] = &[
+    "--profile",
+    "minimal",
+    "--component",
+    "rust-src",
+    "--target",
+    WASM_TARGET,
+];
+
 pub(crate) fn ensure_nightly_toolchain(
     root: &Path,
     runner: &dyn Runner,
-    channel: &str,
+    ch: &str,
 ) -> BuildResult<()> {
-    if nightly_ready(root, runner, channel) {
+    if nightly_ready(root, runner, ch) {
         return Ok(());
     }
-    execute(
-        runner,
-        root,
-        &[
-            "rustup",
-            "toolchain",
-            "install",
-            channel,
-            "--profile",
-            "minimal",
-            "--component",
-            "rust-src",
-            "--target",
-            WASM_TARGET,
-        ],
-    )
+    let mut args = vec!["rustup", "toolchain", "install", ch];
+    args.extend_from_slice(NIGHTLY_FLAGS);
+    execute(runner, root, &args)
 }
 
 fn nightly_ready(root: &Path, runner: &dyn Runner, channel: &str) -> bool {
@@ -156,16 +152,27 @@ pub(crate) fn ensure_wasi_sdk(
     if has_clang_cxx(&sdk_dir, os) {
         return Ok(sdk_dir);
     }
+    download_and_extract_wasi(root, runner, cache_root, &archive_name, digest)?;
+    Ok(sdk_dir)
+}
+
+fn download_and_extract_wasi(
+    root: &Path,
+    runner: &dyn Runner,
+    cache_root: &Path,
+    archive_name: &str,
+    digest: &str,
+) -> BuildResult<()> {
     fs::create_dir_all(cache_root)
         .map_err(|err| format!("create {}: {err}", cache_root.display()))?;
-    let archive = cache_root.join(&archive_name);
+    let archive = cache_root.join(archive_name);
     let url = format!(
         "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/{archive_name}"
     );
     download(root, runner, &url, digest, &archive)?;
     extract_wasi_archive(root, runner, &archive, cache_root)?;
     let _ = fs::remove_file(&archive);
-    Ok(sdk_dir)
+    Ok(())
 }
 
 fn extract_wasi_archive(
@@ -191,18 +198,15 @@ pub(crate) fn ensure_wasm_bindgen(root: &Path, runner: &dyn Runner) -> BuildResu
     if installed {
         return Ok(());
     }
-    execute(
-        runner,
-        root,
-        &[
-            "cargo",
-            "install",
-            "wasm-bindgen-cli",
-            "--locked",
-            "--version",
-            WASM_BINDGEN_VERSION,
-        ],
-    )
+    let args = [
+        "cargo",
+        "install",
+        "wasm-bindgen-cli",
+        "--locked",
+        "--version",
+        WASM_BINDGEN_VERSION,
+    ];
+    execute(runner, root, &args)
 }
 
 pub(crate) fn default_cache_root(env_get: &dyn Fn(&str) -> Option<String>) -> BuildResult<PathBuf> {

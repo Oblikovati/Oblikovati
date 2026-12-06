@@ -133,31 +133,29 @@ fn aggregate_package_totals(
     workspace: &Metadata,
 ) -> BTreeMap<String, (u64, u64)> {
     let mut totals = BTreeMap::<String, (u64, u64)>::new();
-    for (path, &(covered, count)) in by_path {
-        record_file_for_packages(path, covered, count, workspace, &mut totals);
+    for (path, &counts) in by_path {
+        record_file_for_packages(path, counts, workspace, &mut totals);
     }
     totals
 }
 
 fn record_file_for_packages(
     path: &Path,
-    covered: u64,
-    count: u64,
+    counts: (u64, u64),
     workspace: &Metadata,
     totals: &mut BTreeMap<String, (u64, u64)>,
 ) {
-    for package in workspace
+    for pkg in workspace
         .packages
         .iter()
-        .filter(|pkg| pkg.name != "oblikovati-bdd")
+        .filter(|p| p.name != "oblikovati-bdd")
     {
-        let directory = package.manifest_path.parent().unwrap_or(Path::new("."));
-        if !path.starts_with(directory) || is_test_source(directory, path) {
-            continue;
+        let dir = pkg.manifest_path.parent().unwrap_or(Path::new("."));
+        if path.starts_with(dir) && !is_test_source(dir, path) {
+            let total = totals.entry(pkg.name.clone()).or_default();
+            total.0 += counts.0;
+            total.1 += counts.1;
         }
-        let total = totals.entry(package.name.clone()).or_default();
-        total.0 += covered;
-        total.1 += count;
     }
 }
 
