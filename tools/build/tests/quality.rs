@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::*;
-use crate::{cargo_tree::tests::package, process::tests::FakeRunner, tree::tests::FixtureTree};
+use crate::{
+    cargo_tree::tests::package, process::tests::FakeRunner, tree::tests::FixtureTree,
+    tree::write_text,
+};
 
 #[test]
 fn gui_command_builds_only_the_desktop_binary() {
@@ -30,26 +33,30 @@ fn command_plan_tests_all_targets_and_docs_with_locked_dependencies() {
     let calls = runner.calls.borrow();
     assert_eq!(calls.len(), 5);
     assert!(calls[0].contains(&"--all-targets".into()));
+    assert!(calls[1].ends_with(&["--".into(), "--test-threads=1".into()]));
     assert!(calls[2].contains(&"--doc".into()));
-    for call in &calls[1..=2] {
-        assert!(call.ends_with(&["--".into(), "--test-threads=1".into()]));
-    }
+    assert!(!calls[2].contains(&"--test-threads=1".into()));
     assert!(calls[4].contains(&"warnings".into()));
     assert!(workspace_command(&runner, Path::new("."), "skip").is_err());
 }
 
 #[test]
-fn workspace_tests_run_non_display_crates_in_parallel_and_gui_crates_serially() {
+fn workspace_tests_run_headless_gui_in_parallel_and_display_crates_serially() {
     let tree = FixtureTree::new();
     tree.put("Cargo.toml", "[package]\nname = \"fixture\"\n");
-    let mut core = package(&tree);
-    core.name = "oblikovati-model".into();
+    tree.put(
+        "viewport/Cargo.toml",
+        "[package]\nname = \"oblikovati-viewport\"\n[package.metadata.oblikovati]\nrequires-display = true\n",
+    );
     let mut gui = package(&tree);
     gui.name = "oblikovati-gui".into();
+    let mut viewport = package(&tree);
+    viewport.name = "oblikovati-viewport".into();
+    viewport.manifest_path = tree.root().join("viewport/Cargo.toml");
     let workspace = Metadata {
         workspace_root: tree.root().into(),
-        workspace_members: vec!["oblikovati-model".into(), "oblikovati-gui".into()],
-        packages: vec![core, gui],
+        workspace_members: vec!["oblikovati-gui".into(), "oblikovati-viewport".into()],
+        packages: vec![gui, viewport],
     };
     let runner = FakeRunner::default();
     workspace_tests(&runner, &workspace).unwrap();
@@ -57,12 +64,14 @@ fn workspace_tests_run_non_display_crates_in_parallel_and_gui_crates_serially() 
     assert_eq!(calls.len(), 4);
     assert_eq!(calls[0], ["cargo", "nextest", "--version"]);
     assert!(calls[1].contains(&"--exclude".into()));
-    assert!(calls[1].contains(&"oblikovati-gui".into()));
+    assert!(calls[1].contains(&"oblikovati-viewport".into()));
+    assert!(!calls[1].contains(&"oblikovati-gui".into()));
     assert!(!calls[1].contains(&"--test-threads=1".into()));
     assert!(calls[2].contains(&"--package".into()));
-    assert!(calls[2].contains(&"oblikovati-gui".into()));
+    assert!(calls[2].contains(&"oblikovati-viewport".into()));
     assert!(calls[2].ends_with(&["--".into(), "--test-threads=1".into()]));
     assert!(calls[3].contains(&"--doc".into()));
+    assert!(!calls[3].contains(&"--test-threads=1".into()));
 }
 
 #[test]
@@ -88,6 +97,18 @@ fn one_untested_crate_fails_even_when_another_has_full_coverage() {
             .contains("untested")
     );
     assert!(check_coverage("invalid", &workspace).is_err());
+
+    let remapped = serde_json::json!({
+        "data": [{
+            "files": [
+                {"filename": "/src/src/lib.rs", "summary": {"lines": {"count": 100, "covered": 85}}},
+                {"filename": "/src/nested/src/lib.rs", "summary": {"lines": {"count": 100, "covered": 90}}},
+                {"filename": "/src/src/tests.rs", "summary": {"lines": {"count": 100, "covered": 0}}}
+            ]
+        }]
+    })
+    .to_string();
+    assert!(check_coverage(&remapped, &workspace).is_ok());
 }
 
 #[test]
@@ -164,32 +185,16 @@ impl Runner for GateRunner {
 }
 
 #[test]
-fn full_gate_schedules_coverage_docs_workflow_lint_and_duplication_without_skips() {
+fn quality_helpers_run_lint_test_ledger_and_repository_checks() {
     let runner = gate_fixture();
-    gate(runner.tree.root(), &runner).unwrap();
+    gate_tool_versions(runner.tree.root(), &runner).unwrap();
+    gate_behavior_ledger(runner.tree.root(), &runner).unwrap();
+    gate_repository_checks(runner.tree.root(), &runner).unwrap();
     run(runner.tree.root(), &runner, "lint").unwrap();
     run(runner.tree.root(), &runner, "test").unwrap();
     let calls = runner.calls.borrow();
-    let coverage = calls
-        .iter()
-        .find(|call| call.starts_with("cargo llvm-cov --locked"))
-        .unwrap();
-    assert!(
-        coverage
-            .split_whitespace()
-            .any(|arg| arg == "--no-fail-fast")
-    );
-    assert!(coverage.ends_with(" -- --test-threads=1"));
-    assert!(
-        runner
-            .environments
-            .borrow()
-            .iter()
-            .any(|env| env.contains(&("OBK_BDD_REQUIRE_PINNED".into(), "1".into())))
-    );
     for fragment in [
         "archguard",
-        "llvm-cov --locked",
         "behavior_cli.py check",
         "required Python 3.11",
         "unittest discover -s tools/bdd",
@@ -234,19 +239,17 @@ fn native_tests_stream_serial_results_and_return_failures() {
 }
 
 #[test]
-fn gate_reports_ledger_and_workspace_failures_and_still_checks_repository() {
+fn record_gate_failure_collects_stage_errors_and_repository_checks_propagate_jscpd() {
     let mut runner = gate_fixture();
-    runner.failing_commands = vec![
-        ("behavior_cli.py check", "2457 scenarios incomplete"),
-        ("cargo llvm-cov --locked", "native test failed"),
-        ("jscpd", "duplication exceeds limit"),
-    ];
-    let error = gate(runner.tree.root(), &runner).unwrap_err();
-    for expected in ["BDD ledger", "Cargo workspace", "Repository checks"] {
-        assert!(error.contains(expected), "{error}");
-    }
+    runner.failing_commands = vec![("jscpd", "duplication exceeds limit")];
+    let mut failures = Vec::new();
+    record_gate_failure(
+        &mut failures,
+        "Repository checks",
+        gate_repository_checks(runner.tree.root(), &runner),
+    );
+    assert_eq!(failures, ["Repository checks"]);
     let calls = runner.calls.borrow();
-    assert!(calls.iter().any(|call| call.contains("--doc --")));
     assert!(calls.iter().any(|call| call.contains("markdownlint-cli2")));
     assert!(calls.iter().any(|call| call.contains("jscpd")));
 }
@@ -258,7 +261,7 @@ fn local_gate_refuses_stale_api_and_kernel_pins_before_external_checks() {
     let runner = FakeRunner::default();
     for owner in ["api", "kernel"] {
         write_stale_pin(&tree, owner);
-        let error = gate(tree.root(), &runner).unwrap_err();
+        let error = crate::gate_stages::run(tree.root(), &runner, &[]).unwrap_err();
         assert!(
             error.contains("locked") && error.contains(&"0".repeat(40)),
             "{error}"

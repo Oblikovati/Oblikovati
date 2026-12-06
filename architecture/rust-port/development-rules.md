@@ -52,12 +52,21 @@
 - Headless crates run in parallel via `nextest` without `$DISPLAY` or `Xvfb`;
   display isolation is required/provisioned only for crates declaring
   `requires-display = true` (plus `oblikovati-head`).
-- `make gate` runs the full gate over all discovered workspaces; run it before
-  the first push and before each PR and batch.
-- On headless Linux, `make gate-xvfb` starts Xvfb and Openbox. Install Xvfb,
-  xauth, Openbox, and xprop before running the gate. Native frame resize and
-  maximize scenarios require the window manager to handle the application's
-  window requests.
+- `make gate` (`cargo xtask gate [--software-vulkan]`) runs the 4-stage
+  fail-fast gate over all discovered workspaces: Stage 0 instant static &
+  contract guards (`deps`, `git-check`, `archguard`, `slice-audit`, `docs`,
+  `actionlint`, `jscpd`, `fmt`, `clippy`, `wasm-check`), Stage 1 parallel
+  headless coverage across all CPU cores plus parallel doctests, Stage 2
+  auto-managed hardware-GPU / Xvfb+Openbox display-crate coverage
+  (`oblikovati-viewport`, `oblikovati-head`), and Stage 3 pinned native UI BDD
+  and ledger checks. `make gate-xvfb` remains a compatibility alias.
+- `make pr-ready` (`cargo xtask pr-ready [--base origin/rust-work]`) fetches
+  upstream, verifies a clean working tree and merged/rebased base ancestry,
+  runs `git-check` and the 4-stage gate, and emits a deterministic commit-bound
+  `target/quality/gate-receipt.json` before pushing.
+- On headless Linux, `make gate` auto-provisions managed Xvfb and Openbox slots
+  scaled to host CPU/RAM (install Xvfb, xauth, Openbox, and xprop). Hardware
+  Vulkan GPU is preferred locally; pass `--software-vulkan` to force Lavapipe.
 - Every new function gets a test. Bug fixes get a regression test.
 - Mock external I/O (API, DB, filesystem) with named fake classes,
   not inline stubs.

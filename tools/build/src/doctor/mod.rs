@@ -90,9 +90,10 @@ pub(crate) fn collect(
     let cpu_cores = std::thread::available_parallelism()
         .map(usize::from)
         .unwrap_or(1);
+    let vk_env = vulkan_icd_env();
     DoctorReport {
         cpu_cores,
-        vulkan: inspect_vulkan(icd_dirs, std::env::var("VK_ICD_FILENAMES").ok().as_deref()),
+        vulkan: inspect_vulkan(icd_dirs, vk_env.as_deref()),
         display: inspect_display(path_env),
         kache: inspect_kache(root, runner),
         disk: inspect_disk(root, runner),
@@ -101,7 +102,18 @@ pub(crate) fn collect(
     }
 }
 
-fn default_icd_dirs() -> Vec<PathBuf> {
+fn vulkan_icd_env() -> Option<String> {
+    std::env::var("VK_DRIVER_FILES")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| {
+            std::env::var("VK_ICD_FILENAMES")
+                .ok()
+                .filter(|v| !v.is_empty())
+        })
+}
+
+pub(crate) fn default_icd_dirs() -> Vec<PathBuf> {
     vec![
         PathBuf::from("/usr/share/vulkan/icd.d"),
         PathBuf::from("/etc/vulkan/icd.d"),
@@ -127,7 +139,7 @@ fn inspect_vulkan(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> VulkanStatus {
     }
 }
 
-fn collect_icd_paths(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> Vec<PathBuf> {
+pub(crate) fn collect_icd_paths(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> Vec<PathBuf> {
     if let Some(raw) = vk_env.filter(|value| !value.is_empty()) {
         return std::env::split_paths(raw).filter(|p| p.is_file()).collect();
     }
@@ -151,7 +163,7 @@ fn collect_json_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn is_lavapipe(label: &str) -> bool {
+pub(crate) fn is_lavapipe(label: &str) -> bool {
     let lower = label.to_ascii_lowercase();
     lower.contains("lvp") || lower.contains("lavapipe")
 }
