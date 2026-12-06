@@ -27,19 +27,7 @@ jobs:
       - id: request
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/rust || { echo 'Expected the rust branch'; exit 1; }
-          last="$(gh release list --limit 1000 --json tagName,isDraft --jq '[.[] | select(.isDraft == false and (.tagName | startswith("rust-nightly-")))][0].tagName // ""')"
-          if [ -n "$last" ] && [ "$(git rev-parse "$last^{commit}")" = "$(git rev-parse HEAD)" ]; then
-            echo 'proceed=false' >> "$GITHUB_OUTPUT"
-            echo 'This commit already has a Rust preview.'
-            exit 0
-          fi
-          cargo xtask release-request nightly
-          echo "revision=$(jq -r .commit target/release-request.json)" >> "$GITHUB_OUTPUT"
-          echo "version=$(jq -r .version target/release-request.json)" >> "$GITHUB_OUTPUT"
-          echo 'proceed=true' >> "$GITHUB_OUTPUT"
+        run: cargo xtask release request nightly --require-branch refs/heads/rust --skip-if-previewed --github-output "$GITHUB_OUTPUT"
   build:
     needs: prepare
     if: needs.prepare.outputs.proceed == 'true'

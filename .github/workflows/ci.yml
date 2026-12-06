@@ -149,19 +149,16 @@ jobs:
           TARGET_TRIPLE: ${{ matrix.target }}
           OBK_NEXTEST_PARTITION: ${{ matrix.shard }}
         run: |
-          if [ "$TARGET_TRIPLE" = aarch64-pc-windows-msvc ] || [ "$TARGET_TRIPLE" = x86_64-apple-darwin ] || [ "$TARGET_TRIPLE" = aarch64-unknown-linux-gnu ]; then
-            cargo xtask lint
-            cargo xtask build
-          elif [ "$RUNNER_OS" = Linux ]; then
-            CARGO_BUILD_JOBS=2 ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask native
+          if [ "$RUNNER_OS" = Linux ]; then
+            CARGO_BUILD_JOBS=2 ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask ci-native "$TARGET_TRIPLE"
           elif [ "$RUNNER_OS" = Windows ]; then
             if [ "$RUNNER_ARCH" = X64 ]; then
               # A later native abort must not hide an earlier test's panic output.
               export RUST_TEST_NOCAPTURE=1
             fi
-            cargo xtask native 2>&1 | tee "$(cygpath -u "$RUNNER_TEMP")/oblikovati-native.log"
+            cargo xtask ci-native "$TARGET_TRIPLE" 2>&1 | tee "$(cygpath -u "$RUNNER_TEMP")/oblikovati-native.log"
           else
-            cargo xtask native
+            cargo xtask ci-native "$TARGET_TRIPLE"
           fi
       - name: Capture Windows ARM64 GUI assertion stack
         if: failure() && matrix.target == 'aarch64-pc-windows-msvc' && steps.native-workspaces.conclusion == 'failure'
@@ -183,16 +180,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
         with:
           toolchain: 1.99.0
-      - name: Install pinned wasm32 nightly toolchain
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' tools/build/wasm-toolchain.toml)
-          rustup toolchain install "$channel" --profile minimal --component rust-src --target wasm32-unknown-unknown
-      - name: Install WASI SDK for wasm32 Dear ImGui C++ compilation
-        run: |
-          sdk_dir="$HOME/.cache/oblikovati/wasi-sdk-34.0-x86_64-linux"
-          mkdir -p "$HOME/.cache/oblikovati"
-          curl -fsSL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz" \
-            | tar -xz -C "$HOME/.cache/oblikovati"
-          echo "WASI_SDK_PATH=$sdk_dir" >> "$GITHUB_ENV"
+      - name: Install pinned wasm32 toolchain and WASI SDK
+        run: cargo xtask wasm-tools
       - name: Check wasm32 +atomics workspace crates
         run: cargo xtask wasm-check
