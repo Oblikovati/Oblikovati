@@ -135,7 +135,10 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `cargo xtask doctor`, `cargo xtask tools`, `cargo xtask worktree new|list|clean`,
   `cargo xtask affected [--json]`, `cargo xtask check|build|test|lint|cov|dup|verify`
   with `-p <crate>` or `--affected` (`make verify`), `cargo xtask docs [--changed]`,
-  `cargo xtask slice-audit`, and `cargo xtask git-check`.
+  `cargo xtask slice-audit`, `cargo xtask git-check`, 4-stage fail-fast
+  `cargo xtask gate [--software-vulkan]` (`make gate`), and
+  `cargo xtask pr-ready [--base <ref>]` (`make pr-ready`, emitting
+  `target/quality/gate-receipt.json`).
 
 ## Integration workflow
 

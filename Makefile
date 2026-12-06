@@ -6,7 +6,7 @@ BUILD_CACHE ?= kache
 KACHE_CONFIG ?= $(CURDIR)/.kache.toml
 KACHE_GIT_DIR := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 KACHE_CACHE_DIR ?= $(if $(KACHE_GIT_DIR),$(KACHE_GIT_DIR)/oblikovati-kache,$(CURDIR)/.cache/kache)
-CACHED_TARGETS := gate build test lint verify docs-lint doctor affected slice-audit git-check package release-check script-docs cache-stats
+CACHED_TARGETS := gate gate-xvfb pr-ready build test lint verify docs-lint doctor affected slice-audit git-check package release-check script-docs cache-stats
 ifeq ($(BUILD_CACHE),kache)
 $(CACHED_TARGETS): export RUSTC_WRAPPER ?= kache
 $(CACHED_TARGETS): export KACHE_CONFIG := $(KACHE_CONFIG)
@@ -17,7 +17,7 @@ else
 $(error BUILD_CACHE=$(BUILD_CACHE): expected kache or off)
 endif
 
-.PHONY: tools doctor affected verify gate gate-xvfb build test lint docs-lint slice-audit git-check package release-check wasm-check wasm-build script-docs cache-stats cache-tools
+.PHONY: tools doctor affected verify gate gate-xvfb pr-ready build test lint docs-lint slice-audit git-check package release-check wasm-check wasm-build script-docs cache-stats cache-tools
 tools:
 	"$(CARGO)" xtask tools
 
@@ -34,7 +34,10 @@ gate:
 	"$(CARGO)" xtask gate
 
 gate-xvfb:
-	./tools/with-xvfb.sh --window-manager --slots 4 $(MAKE) gate
+	"$(CARGO)" xtask gate
+
+pr-ready:
+	"$(CARGO)" xtask pr-ready
 
 build:
 	"$(CARGO)" xtask build
