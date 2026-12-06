@@ -2812,6 +2812,7 @@ dependencies = [
  "martensite-tkxsbase",
  "oblikovati-api",
  "oblikovati-assets",
+ "oblikovati-command-core",
  "oblikovati-foundation",
  "oblikovati-parameters",
  "oblikovati-sketch",
