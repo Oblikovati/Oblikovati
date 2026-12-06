@@ -130,7 +130,9 @@ fn candidate_matches_transition(
     transition: &oblikovati_model::history::EvaluationTransition,
     history: &oblikovati_model::history::DocumentEditHistory,
 ) -> bool {
-    transition.matches_part_candidate(source, candidate, history)
+    oblikovati_model::history::transition_matches_part_candidate(
+        transition, source, candidate, history,
+    )
 }
 impl<Body, Failure: Clone> PartCandidateResult<'_, Body, Failure> {
     /// Capture all candidate bodies while their source generation remains current.

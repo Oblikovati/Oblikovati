@@ -159,15 +159,11 @@ impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
         Ok(PartReplayCheckpoints { states })
     }
 }
-impl<B: crate::history::PreparedPublication, F> crate::history::publication::private::Sealed
-    for PartReplayCheckpoints<B, F>
-{
-}
 impl<B: crate::history::PreparedPublication, F> crate::history::PreparedPublication
     for PartReplayCheckpoints<B, F>
 {
     type Output = PartReplayCheckpoints<B::Output, F>;
-    fn validate(&self, edit: &crate::history::PreparedPrivateEdit<'_>) -> Result<(), String> {
+    fn validate(&self, edit: &dyn oblikovati_foundation::SealedCandidate) -> Result<(), String> {
         for state in &self.states {
             for body in state.bodies.values() {
                 body.validate(edit)?;

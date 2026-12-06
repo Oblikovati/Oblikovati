@@ -130,7 +130,7 @@ fn prepared_names_follow_only_their_accepted_candidate() {
         [(key.clone(), 42)],
     )
     .unwrap();
-    let (index, _) = names.publish(candidate).unwrap();
+    let (index, _) = publish_prepared(candidate, names).unwrap();
     assert_eq!(*index.bind(&history, document, &key, 4).unwrap(), 42);
     assert_eq!(width(&history), 2.0);
 }
@@ -157,7 +157,7 @@ fn abandoned_names_cannot_publish_a_later_candidate() {
             snapshot.parameters.set_expression(1, "30 mm")
         })
         .unwrap();
-    assert!(names.publish(second).is_err());
+    assert!(publish_prepared(second, names).is_err());
     assert_eq!(history.generation(), generation);
     assert_eq!(width(&history), 1.0);
     assert!(history.undo_labels().is_empty());
