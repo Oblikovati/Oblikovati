@@ -128,6 +128,7 @@ fn is_local_task(task: &str) -> bool {
             | "script-docs"
             | "script-docs-check"
             | "slice-audit"
+            | "wasm-tools"
             | "wasm-check"
             | "wasm-build"
     )
@@ -149,6 +150,7 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
         "script-docs" => script_docs::write(root, runner),
         "script-docs-check" => script_docs::check(root, runner),
         "slice-audit" => slice_audit::run(root, runner),
+        "wasm-tools" => wasm::install_tools(root, runner),
         "wasm-check" => wasm::check(root, runner),
         "wasm-build" => wasm::build(root, runner),
         _ => Err(format!(
