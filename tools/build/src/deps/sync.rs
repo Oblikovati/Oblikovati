@@ -9,7 +9,7 @@ use crate::{
     tree::{read_text, write_text},
     version::api_field,
 };
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 use toml::Value;
 
 /// Returns `true` for Oblikovati-owned upstream dependencies managed via `[workspace.dependencies]`.
@@ -96,8 +96,9 @@ fn check_root_workspace_deps(
         .and_then(|w| w.get("dependencies"))
         .and_then(Value::as_table)
         .ok_or("Cargo.toml: expected [workspace.dependencies] for API and Martensite pins")?;
+    let locked = locked_martensite_versions(&root.join("Cargo.lock"))?;
     verify_api_ws_entry(deps, api)?;
-    verify_kernel_ws_entries(deps, kernel)
+    verify_kernel_ws_entries(deps, kernel, &locked)
 }
 
 fn verify_api_ws_entry(
@@ -122,19 +123,63 @@ fn verify_api_ws_entry(
 fn verify_kernel_ws_entries(
     deps: &toml::map::Map<String, Value>,
     kernel: &ReleasedDependency,
+    locked: &BTreeMap<String, String>,
 ) -> BuildResult<()> {
     let mut count = 0usize;
     for (name, val) in deps.iter().filter(|(k, _)| k.starts_with("martensite-")) {
-        let entry = val
-            .as_table()
-            .ok_or_else(|| format!("Cargo.toml [workspace.dependencies] {name}: expected table"))?;
-        check_git_and_rev(name, entry, &kernel.repository, &kernel.revision)?;
+        verify_single_kernel_entry(name, val, kernel, locked)?;
         count += 1;
     }
     if count == 0 {
         return Err("Cargo.toml [workspace.dependencies]: expected martensite-* entries".into());
     }
     Ok(())
+}
+
+fn verify_single_kernel_entry(
+    name: &str,
+    val: &Value,
+    kernel: &ReleasedDependency,
+    locked: &BTreeMap<String, String>,
+) -> BuildResult<()> {
+    let entry = val
+        .as_table()
+        .ok_or_else(|| format!("Cargo.toml [workspace.dependencies] {name}: expected table"))?;
+    check_git_and_rev(name, entry, &kernel.repository, &kernel.revision)?;
+    let locked_ver = locked
+        .get(name)
+        .ok_or_else(|| format!("Cargo.lock: missing locked version for {name}"))?;
+    let expected_ver = format!("={locked_ver}");
+    let actual_ver = entry.get("version").and_then(Value::as_str);
+    if actual_ver != Some(expected_ver.as_str()) {
+        return Err(format!(
+            "Cargo.toml [workspace.dependencies] {name} version {actual_ver:?}: expected {expected_ver:?}"
+        ));
+    }
+    Ok(())
+}
+
+fn locked_martensite_versions(lock_path: &Path) -> BuildResult<BTreeMap<String, String>> {
+    let parsed: Value = toml::from_str(&read_text(lock_path)?)
+        .map_err(|err| format!("{}: {err}", lock_path.display()))?;
+    let mut versions = BTreeMap::new();
+    let Some(pkgs) = parsed.get("package").and_then(Value::as_array) else {
+        return Ok(versions);
+    };
+    for pkg in pkgs {
+        record_martensite_lock_version(pkg, &mut versions);
+    }
+    Ok(versions)
+}
+
+fn record_martensite_lock_version(pkg: &Value, versions: &mut BTreeMap<String, String>) {
+    let name = pkg.get("name").and_then(Value::as_str);
+    let ver = pkg.get("version").and_then(Value::as_str);
+    if let (Some(n), Some(v)) = (name, ver)
+        && n.starts_with("martensite-")
+    {
+        versions.insert(n.to_owned(), v.to_owned());
+    }
 }
 
 fn check_git_and_rev(
@@ -197,8 +242,9 @@ pub(crate) fn bump(
     revision: &str,
 ) -> BuildResult<()> {
     validate_bump_args(target, version, revision)?;
+    let catalog = resolve_bump_catalog(root, runner, target, version, revision)?;
     update_release_toml(root, target, version, revision)?;
-    update_workspace_cargo_toml(root, target, version, revision)?;
+    update_workspace_cargo_toml(root, target, version, revision, &catalog)?;
     let update_args: &[&str] = if target == "api" {
         &["cargo", "update", "-p", "oblikovati-api"]
     } else {
@@ -207,6 +253,66 @@ pub(crate) fn bump(
     execute(runner, root, update_args)?;
     execute(runner, root, &["cargo", "xtask", "script-docs"])?;
     print_affected_summary(root, runner, target)
+}
+
+fn resolve_bump_catalog(
+    root: &Path,
+    runner: &dyn Runner,
+    target: &str,
+    version: &str,
+    revision: &str,
+) -> BuildResult<BTreeMap<String, String>> {
+    if target != "martensite" {
+        return Ok(BTreeMap::new());
+    }
+    let config = release_config::load(root)?;
+    let tag = format!("v{version}");
+    let pattern = format!("martensite-{version}-packages.json");
+    let args = [
+        "release",
+        "download",
+        &tag,
+        "--repo",
+        &config.kernel.repository,
+        "--pattern",
+        &pattern,
+        "--output",
+        "-",
+    ];
+    let raw = runner.output(root, "gh", &args)?;
+    parse_martensite_catalog(&raw, revision)
+}
+
+fn parse_martensite_catalog(
+    raw: &str,
+    expected_rev: &str,
+) -> BuildResult<BTreeMap<String, String>> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw).map_err(|err| format!("martensite catalog JSON: {err}"))?;
+    let actual_rev = val["source_workspace"]["revision"].as_str();
+    if actual_rev != Some(expected_rev) {
+        return Err(format!(
+            "martensite catalog revision {actual_rev:?}: expected {expected_rev}"
+        ));
+    }
+    extract_catalog_packages(&val)
+}
+
+fn extract_catalog_packages(val: &serde_json::Value) -> BuildResult<BTreeMap<String, String>> {
+    let packages = val["packages"]
+        .as_array()
+        .ok_or("martensite catalog: expected `packages` array")?;
+    let mut versions = BTreeMap::new();
+    for pkg in packages {
+        let name = pkg["name"]
+            .as_str()
+            .ok_or("martensite catalog: missing package name")?;
+        let ver = pkg["version"]
+            .as_str()
+            .ok_or("martensite catalog: missing package version")?;
+        versions.insert(name.to_owned(), ver.to_owned());
+    }
+    Ok(versions)
 }
 
 fn validate_bump_args(target: &str, version: &str, revision: &str) -> BuildResult<()> {
@@ -286,12 +392,14 @@ pub(crate) fn update_workspace_cargo_toml(
     target: &str,
     ver: &str,
     rev: &str,
+    catalog: &BTreeMap<String, String>,
 ) -> BuildResult<()> {
     let path = root.join("Cargo.toml");
     let text = read_text(&path)?;
     let (mut updated, mut hits) = (String::with_capacity(text.len()), 0usize);
     for line in text.lines() {
-        updated.push_str(&rewrite_ws_dep_line(line, target, ver, rev, &mut hits));
+        let rewritten = rewrite_ws_dep_line(line, target, ver, rev, catalog, &mut hits)?;
+        updated.push_str(&rewritten);
         updated.push('\n');
     }
     if hits == 0 {
@@ -302,19 +410,35 @@ pub(crate) fn update_workspace_cargo_toml(
     write_text(&path, &updated)
 }
 
-fn rewrite_ws_dep_line(line: &str, target: &str, ver: &str, rev: &str, hits: &mut usize) -> String {
-    let t = line.trim_start();
-    let is_api = target == "api" && t.starts_with("oblikovati-api =");
-    let is_k = target == "martensite" && t.starts_with("martensite-");
-    if !is_api && !is_k {
-        return line.to_owned();
+fn rewrite_ws_dep_line(
+    line: &str,
+    target: &str,
+    ver: &str,
+    rev: &str,
+    catalog: &BTreeMap<String, String>,
+    hits: &mut usize,
+) -> BuildResult<String> {
+    let Some((dep_name, _)) = line.trim_start().split_once('=') else {
+        return Ok(line.to_owned());
+    };
+    let name = dep_name.trim();
+    if target == "api" && name == "oblikovati-api" {
+        *hits += 1;
+        return Ok(rewrite_rev_and_ver(line, rev, ver));
     }
-    *hits += 1;
+    if target == "martensite" && name.starts_with("martensite-") {
+        *hits += 1;
+        let pkg_ver = catalog
+            .get(name)
+            .ok_or_else(|| format!("martensite catalog: missing version for {name}"))?;
+        return Ok(rewrite_rev_and_ver(line, rev, pkg_ver));
+    }
+    Ok(line.to_owned())
+}
+
+fn rewrite_rev_and_ver(line: &str, rev: &str, ver: &str) -> String {
     let with_rev = replace_quoted_field(line, "rev = \"", rev);
-    if is_api {
-        return replace_quoted_field(&with_rev, "version = \"", &format!("={ver}"));
-    }
-    with_rev
+    replace_quoted_field(&with_rev, "version = \"", &format!("={ver}"))
 }
 
 fn replace_quoted_field(line: &str, marker: &str, value: &str) -> String {

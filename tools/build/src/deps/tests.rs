@@ -32,11 +32,22 @@ fn check_workspace_pins_accepts_synced_tree_and_rejects_drift_and_inline_pins() 
     assert!(err.contains("oblikovati-api.workspace = true"), "{err}");
 
     seed_pin_tree(&tree);
-    let drifted = read_text(&tree.root().join("Cargo.toml"))
+    let drifted_api = read_text(&tree.root().join("Cargo.toml"))
         .unwrap()
         .replace("=0.169.0", "=0.168.0");
-    tree.put("Cargo.toml", &drifted);
+    tree.put("Cargo.toml", &drifted_api);
     assert!(sync::check_workspace_pins(tree.root()).is_err());
+
+    seed_pin_tree(&tree);
+    let drifted_kernel = read_text(&tree.root().join("Cargo.toml"))
+        .unwrap()
+        .replace("version = \"=0.9.1\"", "version = \"=0.9.0\"");
+    tree.put("Cargo.toml", &drifted_kernel);
+    let err_k = sync::check_workspace_pins(tree.root()).unwrap_err();
+    assert!(
+        err_k.contains("martensite-vulkan") && err_k.contains("=0.9.1"),
+        "{err_k}"
+    );
 }
 
 #[test]
@@ -50,7 +61,7 @@ fn deps_check_runs_offline_audit_online_attestation_and_deny_when_present() {
     fixture.tree.put(
         "Cargo.toml",
         &format!(
-            "[workspace]\nmembers = []\n\n[workspace.dependencies]\noblikovati-api = {{ git = \"https://github.com/Oblikovati/Oblikovati.API.git\", rev = \"{api_rev}\", version = \"={api_ver}\" }}\nmartensite-vulkan = {{ git = \"https://github.com/Oblikovati/Martensite\", rev = \"{kern_rev}\", version = \"=0.9.1\" }}\n"
+            "[workspace]\nmembers = []\n\n[workspace.dependencies]\noblikovati-api = {{ git = \"https://github.com/Oblikovati/Oblikovati.API.git\", rev = \"{api_rev}\", version = \"={api_ver}\" }}\nmartensite-vulkan = {{ git = \"https://github.com/Oblikovati/Martensite\", rev = \"{kern_rev}\", version = \"=0.1.0\" }}\n"
         ),
     );
     let pkgs = [
@@ -167,12 +178,27 @@ fn deps_bump_updates_release_and_workspace_manifests_for_api_and_martensite() {
     assert!(rel.contains("version = \"0.170.0\"") && rel.contains(&new_api_rev));
     assert!(ws.contains("version = \"=0.170.0\"") && ws.contains(&new_api_rev));
 
-    let runner2 = FakeRunner::default();
-    runner2
-        .replies
-        .borrow_mut()
-        .extend([Ok(String::new()), Ok(String::new()), Ok(meta)]);
     let new_kern_rev = "2".repeat(40);
+    let ws_before = read_text(&tree.root().join("Cargo.toml")).unwrap();
+    let martensite_pkgs: Vec<serde_json::Value> = ws_before
+        .lines()
+        .filter_map(|l| l.trim_start().split_once('='))
+        .map(|(k, _)| k.trim())
+        .filter(|k| k.starts_with("martensite-"))
+        .map(|name| serde_json::json!({"name": name, "version": "0.99.1"}))
+        .collect();
+    let catalog = serde_json::json!({
+        "source_workspace": {"revision": new_kern_rev},
+        "packages": martensite_pkgs
+    })
+    .to_string();
+    let runner2 = FakeRunner::default();
+    runner2.replies.borrow_mut().extend([
+        Ok(catalog),
+        Ok(String::new()),
+        Ok(String::new()),
+        Ok(meta.clone()),
+    ]);
     run(
         tree.root(),
         &runner2,
@@ -183,6 +209,23 @@ fn deps_bump_updates_release_and_workspace_manifests_for_api_and_martensite() {
     let ws2 = read_text(&tree.root().join("Cargo.toml")).unwrap();
     assert!(rel2.contains("version = \"0.19.0\"") && rel2.contains(&new_kern_rev));
     assert!(ws2.contains(&format!("rev = \"{new_kern_rev}\"")));
+    assert!(ws2.contains("martensite-vulkan") && ws2.contains("version = \"=0.99.1\""));
+
+    let bad_catalog = serde_json::json!({
+        "source_workspace": {"revision": "3".repeat(40)},
+        "packages": []
+    })
+    .to_string();
+    let runner_bad = FakeRunner::default();
+    runner_bad.replies.borrow_mut().push_back(Ok(bad_catalog));
+    assert!(
+        run(
+            tree.root(),
+            &runner_bad,
+            &["bump", "martensite", "0.19.0", &new_kern_rev],
+        )
+        .is_err()
+    );
 
     assert!(
         run(

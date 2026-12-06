@@ -40,18 +40,23 @@ pub(crate) fn check(root: &Path, runner: &dyn Runner, opts: &CheckOptions) -> Bu
 pub(crate) fn parse_check_args(args: &[&str]) -> BuildResult<CheckOptions> {
     let mut opts = CheckOptions::default();
     for &flag in args {
-        match flag {
-            "--online" => opts.online = true,
-            "--skip-advisories" => opts.skip_advisories = true,
-            "--strict-advisories" => opts.strict_advisories = true,
-            other => {
-                return Err(format!(
-                    "deps check {other:?}: expected [--online] [--skip-advisories] [--strict-advisories]"
-                ));
-            }
-        }
+        apply_check_flag(flag, &mut opts)?;
     }
     Ok(opts)
+}
+
+fn apply_check_flag(flag: &str, opts: &mut CheckOptions) -> BuildResult<()> {
+    match flag {
+        "--online" => opts.online = true,
+        "--skip-advisories" => opts.skip_advisories = true,
+        "--strict-advisories" => opts.strict_advisories = true,
+        other => {
+            return Err(format!(
+                "deps check {other:?}: expected [--online] [--skip-advisories] [--strict-advisories]"
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
