@@ -4,6 +4,7 @@
 mod spec;
 mod tool;
 mod wire;
+mod wire_derived_views;
 mod wire_sheets;
 
 pub use wire::DRAWING_COMMAND_METHODS;
@@ -19,8 +20,9 @@ use oblikovati_api::{
         METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, METHOD_DRAWING_ANNOTATIONS_LIST,
         METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_SET_MODEL_REFERENCE,
         METHOD_DRAWING_STYLES_SET_STANDARD, METHOD_DRAWING_VIEWS_ADD_BASE,
-        METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE,
-        METHOD_DRAWING_VIEWS_SET_LABEL,
+        METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
+        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
+        METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
     },
 };
 use oblikovati_command_core::{
@@ -289,10 +291,10 @@ const PROJECTED_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,
-        wire_endpoints: &[WireEndpoint::host_query(
-            METHOD_DRAWING_VIEWS_LIST,
-            "List projected views",
-        )],
+        wire_endpoints: &[
+            WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_PROJECTED, "Add projected view"),
+            WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List projected views"),
+        ],
     },
     sections: PARENT_VIEW_SECTIONS,
     primary_quantity_id: None,
@@ -313,10 +315,10 @@ const SECTION_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,
-        wire_endpoints: &[WireEndpoint::host_query(
-            METHOD_DRAWING_VIEWS_LIST,
-            "List section views",
-        )],
+        wire_endpoints: &[
+            WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_SECTION, "Add section view"),
+            WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List section views"),
+        ],
     },
     sections: PARENT_VIEW_SECTIONS,
     primary_quantity_id: None,
@@ -337,10 +339,10 @@ const DETAIL_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,
-        wire_endpoints: &[WireEndpoint::host_query(
-            METHOD_DRAWING_VIEWS_LIST,
-            "List detail views",
-        )],
+        wire_endpoints: &[
+            WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_DETAIL, "Add detail view"),
+            WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List detail views"),
+        ],
     },
     sections: PARENT_VIEW_SECTIONS,
     primary_quantity_id: None,

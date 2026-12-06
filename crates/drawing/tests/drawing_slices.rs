@@ -20,7 +20,7 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
     RemoveSheetArgs, RotateViewArgs, SetActiveSheetArgs, SetModelReferenceArgs,
     SetSheetRevisionArgs, SetStandardArgs, SetTitleBlockArgs, SetViewLabelArgs, SheetResult,
-    ViewResult,
+    StandardStyleResult, ViewResult,
 };
 use oblikovati_command_core::{
     CommandSlice, CommandToken, FeatureSlice, PanelValue, Surface, ToolLaunchMode, ToolPick,
@@ -37,7 +37,7 @@ use std::collections::BTreeSet;
 
 #[test]
 fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
-    assert_eq!(DRAWING_COMMAND_METHODS.len(), 6);
+    assert_eq!(DRAWING_COMMAND_METHODS.len(), 9);
     let evaluated = build_complex_d3_part();
 
     // Document + EditHistory contract.
@@ -138,8 +138,8 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         show_label: Some(Box::new(true)),
         show_name: Some(Box::new(true)),
         show_scale: Some(Box::new(true)),
-        label_xmm: None,
-        label_ymm: None,
+        label_xmm: Some(Box::new(155.0)),
+        label_ymm: Some(Box::new(120.0)),
     })
     .unwrap();
     let _ = DrawingCommandSlice::dispatch_wire(
@@ -149,6 +149,10 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         &lbl_req,
     )
     .unwrap();
+    assert_eq!(
+        wire_doc.sheets()[0].views[0].label_position_mm(),
+        [155.0, 120.0]
+    );
 
     let listed: ListDrawingViewsResult = serde_json::from_str(
         &DrawingCommandSlice::dispatch_wire(
@@ -245,20 +249,31 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         standard: "ansi".into(),
     })
     .unwrap();
-    let _ = DrawingCommandSlice::dispatch_wire(
-        &mut wire_doc,
-        None,
-        METHOD_DRAWING_STYLES_SET_STANDARD,
-        &std_req,
+    let set_style: StandardStyleResult = serde_json::from_str(
+        &DrawingCommandSlice::dispatch_wire(
+            &mut wire_doc,
+            None,
+            METHOD_DRAWING_STYLES_SET_STANDARD,
+            &std_req,
+        )
+        .unwrap(),
     )
     .unwrap();
-    let _ = DrawingCommandSlice::dispatch_wire(
-        &mut wire_doc,
-        None,
-        METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE,
-        "{}",
+    assert_eq!(set_style.style.standard, "ansi");
+    assert_eq!(set_style.style.dimension.unit, "in");
+    let active_style: StandardStyleResult = serde_json::from_str(
+        &DrawingCommandSlice::dispatch_wire(
+            &mut wire_doc,
+            None,
+            METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE,
+            "{}",
+        )
+        .unwrap(),
     )
     .unwrap();
+    assert_eq!(active_style.style.standard, "ansi");
+    assert_eq!(active_style.style.text.font_name, "Arial");
+    assert!(active_style.style.line.weight_mm > 0.0);
 
     let note_req = serde_json::to_string(&AddDrawingNoteArgs {
         name: "NOTE:1".into(),
@@ -279,6 +294,8 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         .unwrap(),
     )
     .unwrap();
+    assert_eq!(note.annotation.kind, "drawingNote");
+    assert_eq!(note.annotation.tag, "BREAK ALL SHARP EDGES");
     let notes: ListDrawingAnnotationsResult = serde_json::from_str(
         &DrawingCommandSlice::dispatch_wire(
             &mut wire_doc,
@@ -289,18 +306,25 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         .unwrap(),
     )
     .unwrap();
-    assert_eq!(notes.annotations.unwrap().len(), 1);
+    let listed_notes = notes.annotations.unwrap();
+    assert_eq!(listed_notes.len(), 1);
+    assert_eq!(listed_notes[0].kind, "drawingNote");
+    assert_eq!(listed_notes[0].tag, "BREAK ALL SHARP EDGES");
     let del_note = serde_json::to_string(&DeleteAnnotationArgs {
         name: note.annotation.name,
     })
     .unwrap();
-    let _ = DrawingCommandSlice::dispatch_wire(
-        &mut wire_doc,
-        None,
-        METHOD_DRAWING_ANNOTATIONS_DELETE,
-        &del_note,
+    let after_del_note: ListDrawingAnnotationsResult = serde_json::from_str(
+        &DrawingCommandSlice::dispatch_wire(
+            &mut wire_doc,
+            None,
+            METHOD_DRAWING_ANNOTATIONS_DELETE,
+            &del_note,
+        )
+        .unwrap(),
     )
     .unwrap();
+    assert!(after_del_note.annotations.is_none());
 
     // DrawingCodec round-trip including SavedDrawingViews stream.
     let projected =
@@ -315,8 +339,10 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         }],
     };
     let pkg = DrawingCodec::encode(&wire_doc, Some(&saved_views)).unwrap();
-    let decoded = DrawingCodec::decode(DocumentId::new(721).unwrap(), &pkg).unwrap();
+    let expected_id = DocumentId::new(721).unwrap();
+    let decoded = DrawingCodec::decode(expected_id, &pkg).unwrap();
     assert_eq!(decoded, wire_doc);
+    assert_eq!(decoded.base().id(), expected_id);
     let restored_views = DrawingCodec::decode_saved_views(&pkg, &decoded)
         .unwrap()
         .unwrap();
@@ -342,13 +368,17 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         name: "Front".into(),
     })
     .unwrap();
-    let _ = DrawingCommandSlice::dispatch_wire(
-        &mut wire_doc,
-        None,
-        METHOD_DRAWING_VIEWS_DELETE,
-        &del_view,
+    let views_after: ListDrawingViewsResult = serde_json::from_str(
+        &DrawingCommandSlice::dispatch_wire(
+            &mut wire_doc,
+            None,
+            METHOD_DRAWING_VIEWS_DELETE,
+            &del_view,
+        )
+        .unwrap(),
     )
     .unwrap();
+    assert!(views_after.views.is_none());
     let rem_sheet = serde_json::to_string(&RemoveSheetArgs {
         name: "Sheet:2".into(),
     })

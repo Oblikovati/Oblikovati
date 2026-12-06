@@ -2,22 +2,32 @@
 //! Sheet, drafting-style, and annotation wire handlers for the Drawing Bounded Context.
 
 use crate::{
-    model::{DRAWING_STANDARD_PRESETS, DrawingDocument, DrawingSheetRecipe},
+    model::{
+        DRAWING_STANDARD_PRESETS, DrawingAnnotationDefinition, DrawingCenterlines, DrawingDocument,
+        DrawingSheetRecipe, DrawingStandardPreset, drawing_view_bounds,
+    },
+    projection::DrawingProjectionService,
     slices::wire::{decode_json, encode_json, wire_err},
 };
-use oblikovati_api::wire::{
-    AddDefaultBorderArgs, AddDrawingNoteArgs, AddSheetArgs, AnnotationResult, DeleteAnnotationArgs,
-    DrawingAnnotationInfo, ListDrawingAnnotationsResult, ListSheetsResult, ListStandardsResult,
-    METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
-    METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, METHOD_DRAWING_ANNOTATIONS_DELETE,
-    METHOD_DRAWING_ANNOTATIONS_LIST, METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET,
-    METHOD_DRAWING_SET_ACTIVE_SHEET, METHOD_DRAWING_SET_SHEET_REVISION,
-    METHOD_DRAWING_SET_TITLE_BLOCK, METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE,
-    METHOD_DRAWING_STYLES_LIST_STANDARDS, METHOD_DRAWING_STYLES_SET_STANDARD, RemoveSheetArgs,
-    SetActiveSheetArgs, SetSheetRevisionArgs, SetStandardArgs, SetTitleBlockArgs, SheetInfo,
-    SheetResult,
+use oblikovati_api::{
+    types::DIMENSION_INCH,
+    wire::{
+        AddCenterlinesArgs, AddDefaultBorderArgs, AddDrawingNoteArgs, AddSheetArgs,
+        AnnotationResult, DeleteAnnotationArgs, DimensionStyleInfo, DrawingAnnotationInfo,
+        LineStyleInfo, ListDrawingAnnotationsResult, ListSheetsResult, ListStandardsResult,
+        METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
+        METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES, METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
+        METHOD_DRAWING_ANNOTATIONS_DELETE, METHOD_DRAWING_ANNOTATIONS_LIST,
+        METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET,
+        METHOD_DRAWING_SET_SHEET_REVISION, METHOD_DRAWING_SET_TITLE_BLOCK,
+        METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE, METHOD_DRAWING_STYLES_LIST_STANDARDS,
+        METHOD_DRAWING_STYLES_SET_STANDARD, RemoveSheetArgs, SetActiveSheetArgs,
+        SetSheetRevisionArgs, SetStandardArgs, SetTitleBlockArgs, SheetInfo, SheetResult,
+        StandardStyleInfo, StandardStyleResult, TextStyleInfo,
+    },
 };
 use oblikovati_foundation::DomainError;
+use oblikovati_part::EvaluatedPart;
 
 pub(super) fn dispatch_sheet_wire(
     doc: &mut DrawingDocument,
@@ -37,6 +47,7 @@ pub(super) fn dispatch_sheet_wire(
 
 pub(super) fn dispatch_style_or_annotation(
     doc: &mut DrawingDocument,
+    src: Option<&EvaluatedPart>,
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
@@ -45,11 +56,12 @@ pub(super) fn dispatch_style_or_annotation(
         METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE => handle_get_style(doc),
         METHOD_DRAWING_STYLES_SET_STANDARD => handle_set_standard(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_NOTE => handle_add_note(doc, json),
-        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc),
-        METHOD_DRAWING_ANNOTATIONS_DELETE => handle_delete_annotation(doc, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES => handle_add_centerlines(doc, src, json),
+        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc, src),
+        METHOD_DRAWING_ANNOTATIONS_DELETE => handle_delete_annotation(doc, src, json),
         other => Err(wire_err(
             "method",
-            format!("supported drawing.* wire method, got {other:?}"),
+            format!("supported drawing.* method, got {other:?}"),
         )),
     }
 }
@@ -147,11 +159,39 @@ fn handle_list_standards(doc: &DrawingDocument) -> Result<String, DomainError> {
 }
 
 fn handle_get_style(doc: &DrawingDocument) -> Result<String, DomainError> {
-    let s = doc.standard_style();
-    encode_json(&serde_json::json!({
-        "standard": s.wire_name,
-        "visibleLineMm": s.visible_line_mm
-    }))
+    let preset = doc.standard_style();
+    let label = preset.wire_name.to_ascii_uppercase();
+    encode_json(&StandardStyleResult {
+        style: StandardStyleInfo {
+            standard: preset.wire_name.into(),
+            dimension: build_dim_style(preset, &label),
+            text: TextStyleInfo {
+                name: format!("Note Text ({label})"),
+                font_name: "Arial".into(),
+                height_mm: preset.text_height_mm,
+            },
+            line: LineStyleInfo {
+                name: format!("Visible ({label})"),
+                weight_mm: preset.visible_line_mm,
+            },
+        },
+    })
+}
+
+fn build_dim_style(preset: &DrawingStandardPreset, label: &str) -> DimensionStyleInfo {
+    let unit = if preset.dimension_unit == DIMENSION_INCH {
+        "in"
+    } else {
+        "mm"
+    };
+    DimensionStyleInfo {
+        name: format!("Default ({label})"),
+        text_height_mm: preset.text_height_mm,
+        arrow_size_mm: preset.arrow_size_mm,
+        decimal_places: preset.decimal_places,
+        unit: unit.into(),
+        line_weight_mm: preset.dimension_line_mm,
+    }
 }
 
 fn handle_set_standard(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -172,35 +212,181 @@ fn handle_add_note(doc: &mut DrawingDocument, json: &str) -> Result<String, Doma
         )
         .map_err(|e| wire_err("note", e))?;
     encode_json(&AnnotationResult {
-        annotation: DrawingAnnotationInfo {
-            name: added.name().into(),
-            kind: "note".into(),
-            ..DrawingAnnotationInfo::default()
-        },
+        annotation: to_annotation_info(&added, 0),
     })
 }
 
-fn handle_list_annotations(doc: &DrawingDocument) -> Result<String, DomainError> {
+fn handle_add_centerlines(
+    doc: &mut DrawingDocument,
+    source_part: Option<&EvaluatedPart>,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: AddCenterlinesArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES, json)?;
+    let added = doc
+        .add_centerlines(&args.name, &args.view_name)
+        .map_err(|e| wire_err("centerlines", e))?;
+    let curves = centerline_curve_count(doc, &args.view_name, source_part);
+    encode_json(&AnnotationResult {
+        annotation: to_annotation_info(&added, curves),
+    })
+}
+
+fn handle_list_annotations(
+    doc: &DrawingDocument,
+    src: Option<&EvaluatedPart>,
+) -> Result<String, DomainError> {
     let sheet = &doc.sheets()[doc.active_sheet()];
+    if sheet.annotations.is_empty() {
+        return encode_json(&ListDrawingAnnotationsResult { annotations: None });
+    }
     let list = sheet
         .annotations
         .iter()
-        .map(|a| DrawingAnnotationInfo {
-            name: a.name().into(),
-            kind: "annotation".into(),
-            ..DrawingAnnotationInfo::default()
-        })
+        .map(|a| to_annotation_info(a, annotation_cl_count(doc, a, src)))
         .collect();
     encode_json(&ListDrawingAnnotationsResult {
         annotations: Some(list),
     })
 }
 
-fn handle_delete_annotation(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
+fn annotation_cl_count(
+    doc: &DrawingDocument,
+    ann: &DrawingAnnotationDefinition,
+    src: Option<&EvaluatedPart>,
+) -> usize {
+    annotation_view_name(ann).map_or(0, |vn| centerline_curve_count(doc, vn, src))
+}
+
+fn handle_delete_annotation(
+    doc: &mut DrawingDocument,
+    source_part: Option<&EvaluatedPart>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: DeleteAnnotationArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_DELETE, json)?;
     doc.remove_annotation(doc.active_sheet(), &args.name)
         .map_err(|e| wire_err("deleteAnnotation", e))?;
-    encode_json(&serde_json::json!({ "deleted": args.name }))
+    handle_list_annotations(doc, source_part)
+}
+
+fn centerline_curve_count(
+    doc: &DrawingDocument,
+    view_name: &str,
+    source_part: Option<&EvaluatedPart>,
+) -> usize {
+    let Some(part) = source_part else {
+        return 0;
+    };
+    let sheet = &doc.sheets()[doc.active_sheet()];
+    let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
+        return 0;
+    };
+    let Ok(proj) = DrawingProjectionService::project_part(view, part) else {
+        return 0;
+    };
+    drawing_view_bounds(proj.lines.iter().flat_map(|l| l.points.iter().copied()))
+        .map_or(0, |b| DrawingCenterlines::from_view_bounds(b).curve_count())
+}
+
+fn to_annotation_info(
+    annotation: &DrawingAnnotationDefinition,
+    centerline_count: usize,
+) -> DrawingAnnotationInfo {
+    let (kind, tag, curves, rows) = annotation_details(annotation, centerline_count);
+    let threads = match annotation {
+        DrawingAnnotationDefinition::Markup(m) => m.thread_count,
+        _ => 0,
+    };
+    DrawingAnnotationInfo {
+        name: annotation.name().into(),
+        kind: kind.into(),
+        view_name: annotation_view_name(annotation).unwrap_or_default().into(),
+        tag: tag.into(),
+        curve_count: curves as i64,
+        row_count: rows as i64,
+        thread_count: threads as i64,
+    }
+}
+
+fn annotation_view_name(annotation: &DrawingAnnotationDefinition) -> Option<&str> {
+    match annotation {
+        DrawingAnnotationDefinition::Centerlines { view_name, .. } => Some(view_name),
+        DrawingAnnotationDefinition::Markup(m) if !m.view_name.is_empty() => Some(&m.view_name),
+        _ => None,
+    }
+}
+
+fn annotation_details(
+    ann: &DrawingAnnotationDefinition,
+    cl_count: usize,
+) -> (&'static str, &str, usize, usize) {
+    use DrawingAnnotationDefinition as A;
+    match ann {
+        A::Centerlines { .. } => ("centerline", "", cl_count, 0),
+        A::Note { text, .. } => {
+            let n = ann
+                .note_presentation()
+                .map_or(0, |p| p.leader_segments_mm.len());
+            ("drawingNote", text, n, 0)
+        }
+        A::TextNote(note) => ("textNote", &note.text, 0, 0),
+        A::LeaderText(l) => ("leaderText", &l.text, l.segment_count(), 0),
+        A::Markup(m) => (m.kind.wire_spelling(), &m.tag, m.curve_count, m.row_count),
+        _ => annotation_symbol_or_table_details(ann),
+    }
+}
+
+fn annotation_symbol_or_table_details(
+    ann: &DrawingAnnotationDefinition,
+) -> (&'static str, &str, usize, usize) {
+    use DrawingAnnotationDefinition as A;
+    let c = symbol_curve_count(ann);
+    match ann {
+        A::FeatureControlFrame { .. } => ("featureControlFrame", "", c, 0),
+        A::SurfaceTexture { roughness, .. } => ("surfaceTexture", roughness, c, 0),
+        A::DatumFeature { letter, .. } => ("datumFeature", letter, c, 0),
+        A::RevisionCloud { tag, .. } => ("revisionCloud", tag, c, 0),
+        _ => annotation_table_or_dim_details(ann),
+    }
+}
+
+fn symbol_curve_count(ann: &DrawingAnnotationDefinition) -> usize {
+    use DrawingAnnotationDefinition as A;
+    match ann {
+        A::FeatureControlFrame { .. } => ann
+            .authored_table_presentation()
+            .map_or(0, |f| f.lines.len()),
+        A::SurfaceTexture { .. } => ann
+            .surface_texture_presentation()
+            .map_or(0, |s| s.segments_mm.len()),
+        A::DatumFeature { .. } => ann
+            .datum_feature_presentation()
+            .map_or(0, |d| d.curve_count()),
+        A::RevisionCloud { .. } => ann
+            .revision_cloud_presentation()
+            .map_or(0, |c| c.curve_count()),
+        _ => 0,
+    }
+}
+
+fn annotation_table_or_dim_details(
+    ann: &DrawingAnnotationDefinition,
+) -> (&'static str, &str, usize, usize) {
+    use DrawingAnnotationDefinition as A;
+    match ann {
+        A::RevisionTag { revision, .. } => ("revisionTag", revision, 3, 0),
+        A::RevisionTable { revisions: r, .. } => ("revisionTable", "", r.len() + 6, r.len()),
+        A::CustomTable {
+            headers: h,
+            rows: r,
+            ..
+        } => ("customTable", "", h.len() + r.len() + 3, r.len()),
+        A::PartsList { .. } => ("partsList", "", 0, 0),
+        A::Dimension(d) => ("generalDimension", &d.name, 3, 0),
+        A::OrdinateOrigin(o) => ("ordinateOrigin", &o.name, 2, 0),
+        A::OrdinateDimension(d) => ("ordinateDimension", &d.name, 1, 0),
+        A::GeneralTable(t) => ("generalTable", &t.title, t.columns.len(), t.rows.len()),
+        _ => ("annotation", "", 0, 0),
+    }
 }
 
 fn list_sheets_result(doc: &DrawingDocument) -> Result<ListSheetsResult, DomainError> {
