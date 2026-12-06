@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Thread face detection, replay, overlays, and conical rejection (#3918).
 use super::*;
-use oblikovati_model::feature::thread::{
+use crate::tests::harness::oblikovati_model::feature::thread::{
     ThreadDefinition, ThreadHandedness, ThreadRecipe, ThreadSpecification,
 };
 

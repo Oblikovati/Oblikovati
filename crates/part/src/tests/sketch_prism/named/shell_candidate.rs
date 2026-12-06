@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Independent shell result and semantic history checks (#4106).
 use super::*;
-use oblikovati_martensite::NamedSolid;
+use crate::tests::harness::oblikovati_martensite::NamedSolid;
 
 #[test]
 fn inward_shell_keeps_input_and_names_every_result_face() {
@@ -54,7 +54,7 @@ fn shell_refuses_result_when_kernel_exceeds_resolution_budget() {
     let history = owner(cube_document());
     let mut strict = certified_resolution();
     strict.maximum_tolerance = 1e-7;
-    let source = oblikovati_martensite::retain_certified_named_sketch_prism(
+    let source = crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
         &history,
         document(),
         FeatureId(1),

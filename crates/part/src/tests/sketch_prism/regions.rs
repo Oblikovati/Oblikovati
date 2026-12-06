@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{PrismResolution, certified_sketch_regions};
-use oblikovati_model::sketch::{SketchEntityId, SketchSpline2D, SketchSplineKind};
+use crate::tests::harness::oblikovati_martensite::{PrismResolution, certified_sketch_regions};
+use crate::tests::harness::oblikovati_model::sketch::SketchEntityId;
 fn resolution() -> PrismResolution {
     PrismResolution {
         version: 1,
@@ -25,7 +25,9 @@ fn kernel_resolution() -> martensite_tkbo::profile_extrusion::Resolution {
         martensite_tkbo::profile_extrusion::ToleranceCap::Refuse(1e-5),
     )
 }
-fn ids(boundary: &[oblikovati_martensite::SketchRegionCurveUse]) -> Vec<u64> {
+fn ids(
+    boundary: &[crate::tests::harness::oblikovati_martensite::SketchRegionCurveUse],
+) -> Vec<u64> {
     let mut ids: Vec<_> = boundary.iter().map(|edge| edge.curve.0).collect();
     ids.sort_unstable();
     ids
@@ -40,13 +42,13 @@ fn closed_sketch_regions_preserve_boundary_curves_and_nested_holes() {
     let selection = regions[0]
         .line_selection(document.sketches.get(SKETCH).unwrap().geometry())
         .unwrap();
-    let definition = oblikovati_model::feature::sketch_prism::SketchPrismDefinition::new(
+    let definition = crate::tests::harness::oblikovati_model::feature::sketch_prism::SketchPrismDefinition::new(
         SKETCH,
         selection,
-        [0., 0., 2.].map(oblikovati_model::feature::work_geometry::DatumLength::Constant),
+        [0., 0., 2.].map(crate::tests::harness::oblikovati_model::feature::work_geometry::DatumLength::Constant),
     )
     .unwrap();
-    let body = oblikovati_martensite::retain_certified_sketch_prism(
+    let body = crate::tests::harness::oblikovati_martensite::retain_certified_sketch_prism(
         &document,
         &definition,
         kernel_resolution(),
@@ -82,44 +84,38 @@ fn construction_curves_are_excluded_and_unconverted_splines_decline() {
     );
     let mut sketch = document.sketches.get(SKETCH).unwrap().geometry().clone();
     sketch
-        .add_spline(
-            SketchSpline2D::new(
-                SketchEntityId(200),
-                vec![SketchEntityId(1), SketchEntityId(2)],
-                false,
-                SketchSplineKind::Control,
-            )
-            .unwrap(),
-        )
+        .add_control_spline(200, vec![SketchEntityId(1), SketchEntityId(2)], false)
         .unwrap();
     document.sketches.replace_geometry(SKETCH, sketch).unwrap();
     solve_selected_sketches(&mut document);
     let error = certified_sketch_regions(&document, SKETCH, resolution()).unwrap_err();
     assert_eq!(
         error.kind(),
-        oblikovati_martensite::EvaluationFailureKind::Incomplete
+        crate::tests::harness::oblikovati_martensite::EvaluationFailureKind::Incomplete
     );
     assert_eq!(error.sketch(), Some(SKETCH));
 }
 
 #[test]
 fn line_recipe_refuses_a_curved_region_with_a_named_decline() {
-    let mut sketch = oblikovati_model::sketch::Sketch2D::default();
+    let mut sketch = crate::tests::harness::oblikovati_model::sketch::Sketch2D::default();
     sketch.add_point(SketchEntityId(1), [0., 0.]).unwrap();
     sketch
         .add_circle(SketchEntityId(2), SketchEntityId(1), 2.)
         .unwrap();
-    let region = oblikovati_martensite::SketchRegionBoundary {
-        outer: vec![oblikovati_martensite::SketchRegionCurveUse {
-            curve: SketchEntityId(2),
-            reversed: false,
-        }],
+    let region = crate::tests::harness::oblikovati_martensite::SketchRegionBoundary {
+        outer: vec![
+            crate::tests::harness::oblikovati_martensite::SketchRegionCurveUse {
+                curve: SketchEntityId(2),
+                reversed: false,
+            },
+        ],
         holes: vec![],
     };
     let error = region.line_selection(&sketch).unwrap_err();
     assert_eq!(
         error.kind(),
-        oblikovati_martensite::EvaluationFailureKind::Unsupported
+        crate::tests::harness::oblikovati_martensite::EvaluationFailureKind::Unsupported
     );
     assert!(error.to_string().contains("SketchEntityId(2)"));
 }
@@ -127,36 +123,33 @@ fn line_recipe_refuses_a_curved_region_with_a_named_decline() {
 #[test]
 fn profile_extent_follows_solved_parameters_and_refuses_stale_geometry() {
     let mut document = selected_sketch_document();
-    let extent = oblikovati_martensite::sketch_profile_extent(&document, SKETCH).unwrap();
+    let extent =
+        crate::tests::harness::oblikovati_martensite::sketch_profile_extent(&document, SKETCH)
+            .unwrap();
     assert_eq!(
         (extent.minimum, extent.maximum, extent.diagonal),
         ([0., 0.], [4., 3.], 5.)
     );
     document.parameters.set_expression(1, "6 cm").unwrap();
-    let error = oblikovati_martensite::sketch_profile_extent(&document, SKETCH).unwrap_err();
+    let error =
+        crate::tests::harness::oblikovati_martensite::sketch_profile_extent(&document, SKETCH)
+            .unwrap_err();
     assert_eq!(error.sketch(), Some(SKETCH));
     solve_selected_sketches(&mut document);
-    let resized = oblikovati_martensite::sketch_profile_extent(&document, SKETCH).unwrap();
+    let resized =
+        crate::tests::harness::oblikovati_martensite::sketch_profile_extent(&document, SKETCH)
+            .unwrap();
     assert_analytic_scalar(resized.diagonal, 6_f64.hypot(3.));
 }
 
 #[test]
 fn profile_extent_excludes_distant_construction_curves() {
-    use oblikovati_model::sketch::{PlanarConstraint, SketchConstraintId};
     let mut document = selected_sketch_document();
     let mut sketch = document.sketches.get(SKETCH).unwrap().geometry().clone();
     for (point, position) in [(201, [100., 100.]), (202, [200., 200.])] {
         let id = SketchEntityId(point);
         sketch.add_point(id, position).unwrap();
-        sketch
-            .add_constraint(
-                SketchConstraintId(point),
-                PlanarConstraint::Fix {
-                    point: id,
-                    position,
-                },
-            )
-            .unwrap();
+        sketch.add_fix_constraint(point, id, position).unwrap();
     }
     sketch
         .add_line(
@@ -169,14 +162,16 @@ fn profile_extent_excludes_distant_construction_curves() {
         .unwrap();
     document.sketches.replace_geometry(SKETCH, sketch).unwrap();
     solve_selected_sketches(&mut document);
-    let extent = oblikovati_martensite::sketch_profile_extent(&document, SKETCH).unwrap();
+    let extent =
+        crate::tests::harness::oblikovati_martensite::sketch_profile_extent(&document, SKETCH)
+            .unwrap();
     assert_eq!(
         (extent.minimum, extent.maximum, extent.diagonal),
         ([0., 0.], [4., 3.], 5.)
     );
 }
 
-fn free_rectangle_document() -> oblikovati_model::history::DocumentSnapshot {
+fn free_rectangle_document() -> crate::tests::harness::oblikovati_model::history::DocumentSnapshot {
     let mut document = selected_sketch_document();
     let mut recipe = document.sketches.get(SKETCH).unwrap().geometry().recipe();
     recipe.constraints.clear();
@@ -184,24 +179,27 @@ fn free_rectangle_document() -> oblikovati_model::history::DocumentSnapshot {
         .sketches
         .replace_geometry(
             SKETCH,
-            oblikovati_model::sketch::Sketch2D::from_recipe(&recipe).unwrap(),
+            crate::tests::harness::oblikovati_model::sketch::Sketch2D::from_recipe(&recipe)
+                .unwrap(),
         )
         .unwrap();
     solve_selected_sketches(&mut document);
     document
 }
 fn free_rectangle_definition(
-    document: &oblikovati_model::history::DocumentSnapshot,
-) -> oblikovati_model::feature::sketch_prism::SketchPrismDefinition {
+    document: &crate::tests::harness::oblikovati_model::history::DocumentSnapshot,
+) -> crate::tests::harness::oblikovati_model::feature::sketch_prism::SketchPrismDefinition {
     let regions = certified_sketch_regions(document, SKETCH, resolution()).unwrap();
     assert_eq!(regions.len(), 1);
     assert_eq!(ids(&regions[0].outer), [101, 102, 103, 104]);
     let geometry = document.sketches.get(SKETCH).unwrap().geometry();
     let selection = regions[0].line_selection(geometry).unwrap();
-    oblikovati_model::feature::sketch_prism::SketchPrismDefinition::new(
+    crate::tests::harness::oblikovati_model::feature::sketch_prism::SketchPrismDefinition::new(
         SKETCH,
         selection,
-        [0., 0., 2.].map(oblikovati_model::feature::work_geometry::DatumLength::Constant),
+        [0., 0., 2.].map(
+            crate::tests::harness::oblikovati_model::feature::work_geometry::DatumLength::Constant,
+        ),
     )
     .unwrap()
 }
@@ -212,7 +210,7 @@ fn converged_free_rectangle_keeps_source_topology_for_regions_and_extrusion() {
     assert!(sketch.verification.structure.degrees_of_freedom > 0);
     let before = sketch.sketch.geometry().recipe();
     let definition = free_rectangle_definition(&document);
-    let body = oblikovati_martensite::retain_certified_sketch_prism(
+    let body = crate::tests::harness::oblikovati_martensite::retain_certified_sketch_prism(
         &document,
         &definition,
         kernel_resolution(),
@@ -235,7 +233,8 @@ fn free_open_profile_does_not_discover_a_bounded_region() {
         .sketches
         .replace_geometry(
             SKETCH,
-            oblikovati_model::sketch::Sketch2D::from_recipe(&recipe).unwrap(),
+            crate::tests::harness::oblikovati_model::sketch::Sketch2D::from_recipe(&recipe)
+                .unwrap(),
         )
         .unwrap();
     solve_selected_sketches(&mut document);
@@ -246,7 +245,9 @@ fn free_open_profile_does_not_discover_a_bounded_region() {
 
 #[test]
 fn rounded_profile_offset_preserves_requested_spans_in_sketch_coordinates() {
-    use oblikovati_martensite::{PrismResolutionPolicy, offset_sketch_profile};
+    use crate::tests::harness::oblikovati_martensite::{
+        PrismResolutionPolicy, offset_sketch_profile,
+    };
 
     let mut document = selected_sketch_document();
     document

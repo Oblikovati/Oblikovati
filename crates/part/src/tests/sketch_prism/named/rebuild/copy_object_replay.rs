@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Copy Object Surface, Composite, Delete Original, and Join Existing (#3918).
 use super::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         AuthoredFeature, FeatureSequence,

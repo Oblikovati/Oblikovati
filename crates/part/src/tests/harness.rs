@@ -248,6 +248,42 @@ impl TestHistory {
         Ok(())
     }
 
+    pub(crate) fn refresh<T, E>(
+        &mut self,
+        f: impl FnOnce(&mut PartEvalSnapshot) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let out = f(&mut self.current)?;
+        self.bump_epoch();
+        Ok(out)
+    }
+
+    pub(crate) fn create_sketch_prism(
+        &mut self,
+        token: &u64,
+        name: &str,
+        def: crate::feature::sketch_prism::SketchPrismDefinition,
+    ) -> Result<FeatureId, HistoryError> {
+        self.edit(token, |snap, ids| snap.create_sketch_prism(name, def, ids))
+    }
+
+    pub(crate) fn preview<T, E>(
+        &self,
+        f: impl FnOnce(&mut PartEvalSnapshot, &mut RecipeReservations<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let mut snap = self.current.clone();
+        let mut gids = clone_alloc(&self.general_ids);
+        let mut fids = clone_alloc(&self.feature_ids);
+        let mut sids = clone_alloc(&self.sketch_ids);
+        let mut eids = clone_alloc(&self.entity_ids);
+        let mut res = RecipeReservations {
+            general_ids: &mut gids,
+            feature_ids: &mut fids,
+            sketch_ids: &mut sids,
+            entity_ids: &mut eids,
+        };
+        f(&mut snap, &mut res)
+    }
+
     pub(crate) fn undo(&mut self) -> Result<String, String> {
         let (label, prev, pg, pf, ps, pe) = self.undo_stack.pop().ok_or("nothing to undo")?;
         let cur = std::mem::replace(&mut self.current, prev);
@@ -289,6 +325,10 @@ impl HasEvaluationScope for TestHistory {
 pub(crate) struct TestDocumentPackage(crate::codec::sections::PartPackage);
 
 impl TestDocumentPackage {
+    pub(super) fn inner(&self) -> &crate::codec::sections::PartPackage {
+        &self.0
+    }
+
     pub(crate) fn empty(doc_type: i32, display_name: &str) -> Self {
         let kind = match doc_type {
             2 => DocumentKind::Assembly,
@@ -308,6 +348,38 @@ impl TestDocumentPackage {
 
     pub(crate) fn encode(&self) -> Result<Vec<u8>, oblikovati_storage::PackageCodecError> {
         self.0.raw.encode()
+    }
+
+    pub(crate) fn with_parameters(
+        &self,
+        parameters: &oblikovati_parameters::ParameterCollection<u64>,
+        units: oblikovati_foundation::UnitsOfMeasure,
+    ) -> Result<Self, oblikovati_storage::PackageCodecError> {
+        let raw =
+            oblikovati_parameters::ParameterCodec::with_parameters(&self.0.raw, parameters, units)?;
+        Ok(Self(crate::codec::sections::PartPackage::from_raw(raw)))
+    }
+
+    pub(crate) fn restore_document_parameters(
+        &self,
+    ) -> Result<oblikovati_parameters::RestoredParameters, oblikovati_storage::PackageCodecError>
+    {
+        oblikovati_parameters::ParameterCodec::restore_document_parameters(&self.0.raw)
+    }
+
+    pub(crate) fn with_sketches(
+        &self,
+        sketches: &DocumentSketches,
+        sketch_high_water: u64,
+        entity_high_water: u64,
+    ) -> Result<Self, oblikovati_storage::PackageCodecError> {
+        let raw = SketchCodec::with_sketches(
+            &self.0.raw,
+            sketches,
+            sketch_high_water,
+            entity_high_water,
+        )?;
+        Ok(Self(crate::codec::sections::PartPackage::from_raw(raw)))
     }
 
     pub(crate) fn with_sketch_reservations(
@@ -373,6 +445,8 @@ pub(crate) mod oblikovati_martensite {
 pub(crate) mod oblikovati_persistence {
     pub(crate) mod package {
         pub(crate) use super::super::TestDocumentPackage as DocumentPackage;
+        pub(crate) use crate::codec::sections::*;
+        pub(crate) use oblikovati_sketch::LegacySketchCandidate;
     }
 }
 
@@ -396,8 +470,8 @@ pub(crate) mod oblikovati_model {
     }
     pub(crate) mod history {
         pub(crate) use super::super::{
-            DocumentSketchCreation, HistoryError, RecipeReservations,
-            TestHistory as DocumentEditHistory,
+            DocumentSketchCreation, HistoryError, HistoryError as DocumentSketchCreationError,
+            RecipeReservations, TestHistory as DocumentEditHistory,
         };
         pub(crate) use crate::eval_source::PartEvalSnapshot as DocumentSnapshot;
     }

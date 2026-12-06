@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Replay named body motion through parameter edits and native YAML (#4097).
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
     move_body::{MoveBodyDefinition, MoveBodyOperation},
     work_geometry::DatumAngle,
@@ -78,7 +78,12 @@ fn moved_body_recomputes_undoes_redoes_and_reopens_its_named_face() {
     let mut recipe = history.snapshot().work_geometry.part_recipe().unwrap();
     assert_eq!(recipe.version, 23);
     recipe.version = 22;
-    assert!(oblikovati_model::feature::FeatureSequence::from_part_recipe(&recipe).is_err());
+    assert!(
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &recipe
+        )
+        .is_err()
+    );
     let names = assert_position(&history, feature, 0.5);
     let token = history.begin("Offset").unwrap();
     history
@@ -100,7 +105,9 @@ fn moved_body_recomputes_undoes_redoes_and_reopens_its_named_face() {
 
 #[test]
 fn candidate_tail_moves_a_retained_body_without_mutating_the_prefix() {
-    use oblikovati_model::feature::{AuthoredFeature, part::PartFeatureDefinition};
+    use crate::tests::harness::oblikovati_model::feature::{
+        AuthoredFeature, part::PartFeatureDefinition,
+    };
     let history = owner(moving_document());
     let mut backend =
         CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());
@@ -152,7 +159,7 @@ fn candidate_tail_moves_a_retained_body_without_mutating_the_prefix() {
 
 #[test]
 fn unresolvable_body_motion_quarantines_failure_without_replacing_source() {
-    use oblikovati_model::identity::SemanticReferenceName;
+    use crate::tests::harness::oblikovati_model::identity::SemanticReferenceName;
     let mut history = owner(moving_document());
     let foreign = SemanticReferenceName::new(
         "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".parse().unwrap(),
@@ -219,7 +226,9 @@ fn later_motion_resolves_the_original_body_name_after_an_earlier_motion() {
 }
 
 fn add_hole(history: &mut DocumentEditHistory) -> FeatureId {
-    use oblikovati_model::feature::hole::{HoleDefinition, HoleExtent, HolePosition, HoleRecipe};
+    use crate::tests::harness::oblikovati_model::feature::hole::{
+        HoleDefinition, HoleExtent, HolePosition, HoleRecipe,
+    };
     let hole = HoleDefinition::from_recipe(HoleRecipe {
         version: 1,
         body: key("body", &[1]),

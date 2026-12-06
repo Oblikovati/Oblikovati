@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Part Modify Draft (FixedEdge, FixedPlane, PartingTool, and 2.5°/5° edits).
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     draft::{DraftAngleMode, DraftDefinition, DraftMode, DraftPartingTool, DraftRecipe},
     hole::HoleOriginPlane,
 };

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Martensite replay tests for generalized Rectangular Pattern (Emboss, Chamfer, irregular, boundary, #3918).
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureEvaluationStatus, FeatureId,
     chamfer::ChamferDefinition,
     rectangular_pattern::{
@@ -15,7 +15,7 @@ use oblikovati_model::feature::{
     work_geometry::{DatumAngle, DatumLength},
     work_plane::WorkPlaneDefinition,
 };
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::DocumentEditHistory,
     identity::RecipeIdAllocator,
@@ -203,7 +203,7 @@ fn rectangular_pattern_boundary_occurrence_base_at_origin_fails_cleanly() {
     );
 }
 
-fn chamfer_pattern_resolution() -> oblikovati_martensite::PrismResolution {
+fn chamfer_pattern_resolution() -> crate::tests::harness::oblikovati_martensite::PrismResolution {
     let mut res = certified_resolution();
     res.maximum_tolerance = 1e-4;
     res
@@ -227,7 +227,7 @@ fn rectangular_pattern_replays_chamfer_seed_feature() {
         .unwrap()
         .into_iter()
         .find(|k| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(k)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(k)
                 .ok()
                 .is_some_and(|e| e.kind == 2)
                 && base_body

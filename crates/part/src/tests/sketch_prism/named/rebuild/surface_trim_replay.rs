@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Surface Trim (plane split, region flip, analytic area reduction, #3918).
 use super::*;
-use oblikovati_martensite::PrismMeshOptions;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::PrismMeshOptions;
+use crate::tests::harness::oblikovati_model::feature::{
     hole::HoleOriginPlane,
     surface_trim::{
         ResolvedSurfaceTrimTool, SurfaceTrimDefinition, SurfaceTrimRecipe, SurfaceTrimSide,
@@ -14,13 +14,13 @@ use oblikovati_model::feature::{
     },
     work_plane::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference},
 };
-use oblikovati_model::sketch::SketchPlane;
+use crate::tests::harness::oblikovati_model::sketch::SketchPlane;
 
 fn find_vertical_side_face(
     history: &DocumentEditHistory,
-    eval: &oblikovati_model::feature::part::PartFeatureEvaluation<
+    eval: &crate::tests::harness::oblikovati_model::feature::part::PartFeatureEvaluation<
         NamedSolid,
-        oblikovati_martensite::EvaluationFailure,
+        crate::tests::harness::oblikovati_martensite::EvaluationFailure,
     >,
 ) -> (Vec<u8>, Vec<u8>) {
     // Base selected_prism_document() is a 4 x 3 x 2 cm block spanning x in [0, 4], y in [0, 3], z in [0, 2].
@@ -93,14 +93,16 @@ fn surface_trim_splits_surface_reduces_area_and_supports_region_flip() {
             let reads = def.reads();
             snapshot
                 .work_geometry
-                .append(oblikovati_model::feature::AuthoredFeature::new(
-                    id,
-                    "Work Plane1",
-                    def,
-                    reads,
-                ))
+                .append(
+                    crate::tests::harness::oblikovati_model::feature::AuthoredFeature::new(
+                        id,
+                        "Work Plane1",
+                        def,
+                        reads,
+                    ),
+                )
                 .unwrap();
-            Ok::<_, oblikovati_model::history::HistoryError>(id)
+            Ok::<_, crate::tests::harness::oblikovati_model::history::HistoryError>(id)
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -136,7 +138,7 @@ fn surface_trim_splits_surface_reduces_area_and_supports_region_flip() {
     let cut_plane = SketchPlane::from_origin_normal(
         [0.0, 1.5, 0.0],
         [0.0, -1.0, 0.0],
-        oblikovati_model::sketch::SketchPlaneOptions::default(),
+        crate::tests::harness::oblikovati_model::sketch::SketchPlaneOptions::default(),
     )
     .unwrap();
     let preview = surface_body

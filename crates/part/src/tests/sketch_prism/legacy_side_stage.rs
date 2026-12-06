@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_part::legacy::eval_source::PartEvalSnapshot;
+use crate::legacy::eval_source::PartEvalSnapshot;
 
 fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> DocumentSnapshot {
     base.parameters = staged.parameters;
@@ -10,13 +10,13 @@ fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> Documen
     base.ipart_factory = staged.ipart_factory;
     base
 }
-use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_persistence::package::{
+use crate::tests::harness::oblikovati_model::sketch::SketchEntityId;
+use crate::tests::harness::oblikovati_persistence::package::{
     LegacyExtrusionCandidate, LegacyExtrusionFaceRole, LegacyPartStageVerifier,
 };
 
 const GO_SIDE_PLANE: &[u8] = include_bytes!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
 );
 
 /// This independent Go fixture is evidence for one source, not a production qualifier.
@@ -25,7 +25,7 @@ struct TestOnlyGoSideEvidence {
 }
 impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -43,7 +43,7 @@ impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
     fn qualify_sketch(
         &self,
         _: &PartEvalSnapshot,
-        _: oblikovati_model::document_sketch::DocumentSketchId,
+        _: crate::tests::harness::oblikovati_model::document_sketch::DocumentSketchId,
     ) -> Result<(), String> {
         Ok(())
     }
@@ -82,8 +82,8 @@ impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
         key: &[u8],
         curve: SketchEntityId,
     ) -> Result<(), String> {
-        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot)
-            .map_err(|e| e.to_string())?;
+        let replay =
+            crate::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
         let body =
             retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
         let role = body.face_report(replay.history(), document, key)?.role;
@@ -118,7 +118,7 @@ fn go_side_plane_stages_and_replays_with_test_only_witness_and_qualification() {
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+            let limits = crate::legacy::eval_source::SketchSolveLimits::default();
             snapshot.sketches = snapshot
                 .sketches
                 .solve_pending_with_limits(
@@ -131,7 +131,7 @@ fn go_side_plane_stages_and_replays_with_test_only_witness_and_qualification() {
                     |_| Ok(Vec::new()),
                 )
                 .0;
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -183,7 +183,7 @@ fn go_side_stage_refuses_missing_ambiguous_or_wrong_source_lineage() {
 struct NoPrecisionSideVerifier;
 impl LegacyPartStageVerifier for NoPrecisionSideVerifier {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -250,7 +250,7 @@ impl LegacyPartStageVerifier for RejectSideTarget {
     fn qualify_sketch(
         &self,
         snapshot: &PartEvalSnapshot,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: crate::tests::harness::oblikovati_model::document_sketch::DocumentSketchId,
     ) -> Result<(), String> {
         self.0.qualify_sketch(snapshot, sketch)
     }

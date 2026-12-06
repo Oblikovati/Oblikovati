@@ -2,24 +2,26 @@
 use super::*;
 
 struct ExactCapVerifier<'a> {
-    named: &'a oblikovati_martensite::NamedPrismSnapshot,
+    named: &'a crate::tests::harness::oblikovati_martensite::NamedPrismSnapshot,
     history: &'a DocumentEditHistory,
 }
-impl oblikovati_persistence::package::LegacyCapBindingVerifier for ExactCapVerifier<'_> {
+impl crate::tests::harness::oblikovati_persistence::package::LegacyCapBindingVerifier
+    for ExactCapVerifier<'_>
+{
     fn verify(
         &self,
         key: &[u8],
-        role: oblikovati_persistence::package::LegacyExtrusionFaceRole,
+        role: crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionFaceRole,
     ) -> Result<(), String> {
         let actual = self
             .named
             .face_report(self.history, document_guid(), key)?
             .role;
         let expected = match role {
-            oblikovati_persistence::package::LegacyExtrusionFaceRole::StartCap => {
+            crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionFaceRole::StartCap => {
                 PrismFaceRole::Start
             }
-            oblikovati_persistence::package::LegacyExtrusionFaceRole::EndCap => PrismFaceRole::End,
+            crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionFaceRole::EndCap => PrismFaceRole::End,
             other => return Err(format!("role {other:?}: expected cap")),
         };
         if actual != expected {
@@ -86,7 +88,7 @@ fn go_cap_names_migrate_through_edit_undo_redo_and_reopen() {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -99,11 +101,13 @@ fn go_cap_names_migrate_through_edit_undo_redo_and_reopen() {
 }
 
 struct RejectCapVerifier;
-impl oblikovati_persistence::package::LegacyCapBindingVerifier for RejectCapVerifier {
+impl crate::tests::harness::oblikovati_persistence::package::LegacyCapBindingVerifier
+    for RejectCapVerifier
+{
     fn verify(
         &self,
         _: &[u8],
-        _: oblikovati_persistence::package::LegacyExtrusionFaceRole,
+        _: crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionFaceRole,
     ) -> Result<(), String> {
         Err("named face was not found".into())
     }
@@ -155,7 +159,7 @@ fn cap_migration_refuses_unverified_wrong_target_and_wrong_document() {
 
 #[test]
 fn cap_migration_refuses_ambiguous_source_sequences() {
-    use oblikovati_persistence::package::LegacyExtrusionCandidate;
+    use crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionCandidate;
     let history = imported_history(GO_CUBE);
     let mut candidate = DocumentPackage::decode(GO_CUBE)
         .unwrap()
@@ -184,7 +188,7 @@ fn cap_migration_refuses_ambiguous_source_sequences() {
 }
 
 const GO_CAP_PLANE: &[u8] = include_bytes!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
 );
 
 fn migrated_go_cap_plane_history() -> DocumentEditHistory {
@@ -218,8 +222,8 @@ fn migrated_go_cap_plane_history() -> DocumentEditHistory {
 }
 
 pub(super) fn assert_go_cap_offset(history: &DocumentEditHistory, expected_area: f64) {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneResolver;
     let mut evaluator =
         CertifiedNamedSolidEvaluator::new(history, document_guid(), app_resolution());
     let replay = history
@@ -256,7 +260,7 @@ fn go_cap_plane_candidate_replays_through_edit_history_and_package_reopen() {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -270,7 +274,7 @@ fn go_cap_plane_candidate_replays_through_edit_history_and_package_reopen() {
 
 #[test]
 fn cap_offset_migration_rejects_missing_ambiguous_and_unverified_planes() {
-    use oblikovati_persistence::package::LegacyFaceOffsetCandidate;
+    use crate::tests::harness::oblikovati_persistence::package::LegacyFaceOffsetCandidate;
     let base = imported_history(GO_CAP_PLANE);
     let feature = base.snapshot().work_geometry.get(FeatureId(1)).unwrap();
     let mut candidate = DocumentPackage::decode(GO_CAP_PLANE)

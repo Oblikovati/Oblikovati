@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
-fn chamfer_resolution() -> oblikovati_martensite::PrismResolution {
+fn chamfer_resolution() -> crate::tests::harness::oblikovati_martensite::PrismResolution {
     let mut res = certified_resolution();
     res.maximum_tolerance = 1e-4;
     res
 }
 
 fn certified_for_chamfer(history: &DocumentEditHistory) -> NamedPrismSnapshot {
-    oblikovati_martensite::retain_certified_named_sketch_prism(
+    crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
         history,
         document(),
         FeatureId(1),
@@ -18,7 +18,7 @@ fn certified_for_chamfer(history: &DocumentEditHistory) -> NamedPrismSnapshot {
 }
 
 fn assert_consumed_chamfer_prism(history: &DocumentEditHistory) {
-    let error = oblikovati_martensite::retain_certified_named_sketch_prism(
+    let error = crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
         history,
         document(),
         FeatureId(1),
@@ -28,8 +28,12 @@ fn assert_consumed_chamfer_prism(history: &DocumentEditHistory) {
     .expect("a consumed prism must be refused");
     assert!(error.contains("a later feature replaced it"), "{error}");
     assert!(
-        oblikovati_martensite::retain_named_sketch_prism(history, document(), FeatureId(1))
-            .is_err(),
+        crate::tests::harness::oblikovati_martensite::retain_named_sketch_prism(
+            history,
+            document(),
+            FeatureId(1)
+        )
+        .is_err(),
         "diagnostic replay must not expose a consumed prism"
     );
 }
@@ -42,7 +46,7 @@ fn named_edge_chamfer_preserves_original_and_resolves_result_names() {
     let edge = edges
         .iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -57,9 +61,10 @@ fn named_edge_chamfer_preserves_original_and_resolves_result_names() {
         .unwrap();
     assert!(names.deleted_keys().contains(edge));
     for key in names.live_keys() {
-        let kind = oblikovati_model::identity::ReferenceEnvelope::decode(key)
-            .unwrap()
-            .kind;
+        let kind =
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
+                .unwrap()
+                .kind;
         assert!(names.contains(&history, document(), key, kind).unwrap());
     }
     let original = body
@@ -81,7 +86,7 @@ fn named_edge_chamfer_rejects_invalid_inputs() {
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -151,7 +156,7 @@ fn fillet_then_chamfer_keeps_prior_names_and_changes_volume() {
 }
 
 fn opposite_cube_edges(body: &NamedPrismSnapshot, history: &DocumentEditHistory) -> Vec<Vec<u8>> {
-    use oblikovati_martensite::{PrismHistorySource, PrismSubentityRole};
+    use crate::tests::harness::oblikovati_martensite::{PrismHistorySource, PrismSubentityRole};
     let edges: Vec<_> = body
         .subentity_reference_keys(history, document())
         .unwrap()
@@ -203,11 +208,11 @@ fn chamfer_accepts_two_named_edges_and_preserves_their_deletion_history() {
 
 #[test]
 fn chamfer_replays_across_undo_redo_and_recipe_restore() {
-    use oblikovati_api::types::USER_PARAM;
-    use oblikovati_model::feature::{
+    use crate::tests::harness::oblikovati_model::feature::{
         AuthoredFeature, chamfer::ChamferDefinition, part::PartFeatureDefinition,
     };
-    use oblikovati_model::quantity::{Dimension, Quantity};
+    use crate::tests::harness::oblikovati_model::quantity::{Dimension, Quantity};
+    use oblikovati_api::types::USER_PARAM;
     let mut snapshot = cube_document();
     snapshot
         .parameters
@@ -246,7 +251,7 @@ fn chamfer_replays_across_undo_redo_and_recipe_restore() {
     assert_eq!(recipe.version, 21);
     recipe.version = 20;
     assert!(
-        oblikovati_model::feature::FeatureSequence::<PartFeatureDefinition>::from_part_recipe(
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::<PartFeatureDefinition>::from_part_recipe(
             &recipe
         )
         .is_err()
@@ -272,7 +277,7 @@ fn chamfer_replays_across_undo_redo_and_recipe_restore() {
 }
 
 fn assert_chamfer_replay(history: &DocumentEditHistory, distance: f64) {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
     let mut evaluator =
         CertifiedNamedSolidEvaluator::new(history, document(), chamfer_resolution());
     let replay = history
@@ -316,7 +321,7 @@ fn assert_chamfer_replay(history: &DocumentEditHistory, distance: f64) {
 
 #[test]
 fn impossible_chamfer_keeps_the_source_body_and_reports_failure() {
-    use oblikovati_model::feature::{
+    use crate::tests::harness::oblikovati_model::feature::{
         AuthoredFeature, FeatureEvaluationStatus, chamfer::ChamferDefinition,
         part::PartFeatureDefinition,
     };
@@ -342,11 +347,12 @@ fn impossible_chamfer_keeps_the_source_body_and_reports_failure() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    let mut evaluator = oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
-        &history,
-        document(),
-        chamfer_resolution(),
-    );
+    let mut evaluator =
+        crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
+            &history,
+            document(),
+            chamfer_resolution(),
+        );
     let replay = history
         .snapshot()
         .evaluate_part_features(&mut evaluator)

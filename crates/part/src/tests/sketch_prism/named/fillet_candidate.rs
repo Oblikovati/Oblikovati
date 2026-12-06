@@ -3,8 +3,8 @@ use super::*;
 
 #[test]
 fn exact_segment_pick_reports_named_edges_in_depth_order() {
-    use oblikovati_martensite::NamedSolid;
-    use oblikovati_model::identity::SemanticReferenceName;
+    use crate::tests::harness::oblikovati_martensite::NamedSolid;
+    use crate::tests::harness::oblikovati_model::identity::SemanticReferenceName;
     let history = owner(cube_document());
     let body = NamedSolid::Prism(Box::new(certified(&history)));
     let hits = body
@@ -65,7 +65,9 @@ fn exact_segment_pick_reports_named_edges_in_depth_order() {
 #[ignore = "manual release-mode latency measurement"]
 fn measure_named_edge_pick_latency() {
     let history = owner(cube_document());
-    let solid = oblikovati_martensite::NamedSolid::Prism(Box::new(certified(&history)));
+    let solid = crate::tests::harness::oblikovati_martensite::NamedSolid::Prism(Box::new(
+        certified(&history),
+    ));
     let segment = [[0.5, -1., -1.], [0.5, 2., 2.]];
     for _ in 0..3 {
         std::hint::black_box(
@@ -99,7 +101,7 @@ fn named_edge_builds_detached_fillet_and_retains_kernel_history() {
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -149,7 +151,7 @@ fn fillet_candidate_rejects_invalid_edge_and_radius_inputs() {
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -173,7 +175,7 @@ fn fillet_candidate_rejects_invalid_edge_and_radius_inputs() {
 
 #[test]
 fn fillet_candidate_accepts_two_separate_named_edges() {
-    use oblikovati_martensite::{PrismHistorySource, PrismSubentityRole};
+    use crate::tests::harness::oblikovati_martensite::{PrismHistorySource, PrismSubentityRole};
     let history = owner(cube_document());
     let body = certified(&history);
     let edges: Vec<_> = body
@@ -206,7 +208,7 @@ fn fillet_candidate_accepts_two_separate_named_edges() {
 
 #[test]
 fn named_fillet_result_accepts_another_edge_and_keeps_deleted_history() {
-    use oblikovati_martensite::{PrismHistorySource, PrismSubentityRole};
+    use crate::tests::harness::oblikovati_martensite::{PrismHistorySource, PrismSubentityRole};
     let history = owner(cube_document());
     let body = certified(&history);
     let edges: Vec<_> = body
@@ -249,10 +251,12 @@ fn named_fillet_result_accepts_another_edge_and_keeps_deleted_history() {
         .name_topology(&history, document(), FeatureId(3))
         .unwrap();
     let mesh = names
-        .display_triangles(oblikovati_martensite::PrismMeshOptions {
-            chord_error: 0.01,
-            angular_error: 0.2,
-        })
+        .display_triangles(
+            crate::tests::harness::oblikovati_martensite::PrismMeshOptions {
+                chord_error: 0.01,
+                angular_error: 0.2,
+            },
+        )
         .unwrap();
     assert!(!mesh.is_empty());
     assert!(
@@ -276,14 +280,14 @@ fn named_fillet_result_accepts_another_edge_and_keeps_deleted_history() {
     );
     assert!(edges.iter().all(|edge| names.deleted_keys().contains(edge)));
     for body_key in first.live_keys().iter().filter(|key| {
-        oblikovati_model::identity::ReferenceEnvelope::decode(key)
+        crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
             .unwrap()
             .kind
             == 4
     }) {
         assert!(names.contains(&history, document(), body_key, 4).unwrap());
     }
-    let solid = oblikovati_martensite::NamedSolid::Derived(Box::new(names));
+    let solid = crate::tests::harness::oblikovati_martensite::NamedSolid::Derived(Box::new(names));
     let hits = solid
         .edge_hits_on_segment(&history, document(), [[0.5, -1., -1.], [0.5, 2., 2.]])
         .unwrap();

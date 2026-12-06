@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureId,
     work_plane::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference},
 };
-fn linked_document() -> oblikovati_model::history::DocumentSnapshot {
+fn linked_document() -> crate::tests::harness::oblikovati_model::history::DocumentSnapshot {
     let mut document = selected_sketch_document();
     document
         .parameters

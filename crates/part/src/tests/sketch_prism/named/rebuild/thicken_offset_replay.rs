@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Thicken NewSolid/Join/Cut failure and OffsetSrf surface shells (#3918).
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureEvaluationStatus,
     thicken_offset::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
@@ -228,7 +228,7 @@ fn offset_surface_supports_zero_and_positive_offsets_as_surface_bodies() {
 
 #[test]
 fn thicken_rounded_cylinder_curved_chain_automatic_blending() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         document_sketch::DocumentSketchId,
         feature::{
             fillet::{FilletDefinition, FilletRecipe},
@@ -284,7 +284,8 @@ fn thicken_rounded_cylinder_curved_chain_automatic_blending() {
         .unwrap()
         .into_iter()
         .find(|k| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(k)
+                .is_ok_and(|e| e.kind == 2)
                 && cyl.subentity_point(&h1, doc, k).is_ok_and(|pt| pt[2] > 1.5)
         })
         .unwrap();
@@ -358,13 +359,14 @@ fn thicken_rounded_cylinder_curved_chain_automatic_blending() {
         after_vol > before_vol,
         "expected volume increase: before={before_vol}, after={after_vol}"
     );
-    let triangles = oblikovati_martensite::BodyPresentationSource::body_face_triangles(
-        thickened,
-        oblikovati_martensite::PrismMeshOptions {
-            chord_error: 1.0e-3,
-            angular_error: 0.1,
-        },
-    )
-    .expect("expected clean display meshing with zero defects");
+    let triangles =
+        crate::tests::harness::oblikovati_martensite::BodyPresentationSource::body_face_triangles(
+            thickened,
+            crate::tests::harness::oblikovati_martensite::PrismMeshOptions {
+                chord_error: 1.0e-3,
+                angular_error: 0.1,
+            },
+        )
+        .expect("expected clean display meshing with zero defects");
     assert!(!triangles.is_empty());
 }

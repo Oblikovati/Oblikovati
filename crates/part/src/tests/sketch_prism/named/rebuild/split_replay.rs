@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Part Modify Split (AllFaces, single face, and Solid Both/SideA/SideB, #3918).
 use super::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         split::{SplitDefinition, SplitKeepSide, SplitMode, SplitRecipe, SplitTarget, SplitTool},
@@ -29,7 +29,7 @@ fn add_crossing_line_sketch(
                 .add(id, "SplitSketch", SketchPlane::xy(), sketch)
                 .unwrap();
             solve_selected_sketches(snapshot);
-            Ok::<_, oblikovati_model::history::HistoryError>((id, line))
+            Ok::<_, crate::tests::harness::oblikovati_model::history::HistoryError>((id, line))
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -46,10 +46,14 @@ fn add_midplane(history: &mut DocumentEditHistory) -> FeatureId {
                 distance: WorkPlaneDistance::Constant(0.5),
             };
             let reads = def.reads();
-            let feature =
-                oblikovati_model::feature::AuthoredFeature::new(id, "Work Plane1", def, reads);
+            let feature = crate::tests::harness::oblikovati_model::feature::AuthoredFeature::new(
+                id,
+                "Work Plane1",
+                def,
+                reads,
+            );
             snapshot.work_geometry.append(feature).unwrap();
-            Ok::<_, oblikovati_model::history::HistoryError>(id)
+            Ok::<_, crate::tests::harness::oblikovati_model::history::HistoryError>(id)
         })
         .unwrap();
     history.commit(&token, false).unwrap();

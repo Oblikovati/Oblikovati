@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite unit and ordered replay tests for Part Surface Fit Mesh Face (#3918).
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismSurfaceKind};
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::{
+    CertifiedNamedSolidEvaluator, PrismSurfaceKind,
+};
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureEvaluationStatus,
     fit_mesh_face::{FitMeshFaceDefinition, FitMeshFaceRecipe, FitMeshFaceType},
     imported_model::{

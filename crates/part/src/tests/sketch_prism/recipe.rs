@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::retain_sketch_prism_definition;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::retain_sketch_prism_definition;
+use crate::tests::harness::oblikovati_model::feature::{
     sketch_prism::{SketchPrismDefinition, SketchPrismRecipe},
     work_geometry::DatumLength,
 };
@@ -37,7 +37,7 @@ fn restored_parameter_backed_definition_builds_current_kernel_geometry() {
     );
 }
 
-fn driven_document() -> oblikovati_model::history::DocumentSnapshot {
+fn driven_document() -> crate::tests::harness::oblikovati_model::history::DocumentSnapshot {
     let mut document = selected_sketch_document();
     document
         .parameters

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Replay a named Hole on the parameter-driven cube (#4093).
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, NamedSolid, PrismSurfaceKind};
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::{
+    CertifiedNamedSolidEvaluator, NamedSolid, PrismSurfaceKind,
+};
+use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
     hole::{HoleDefinition, HoleExtent, HolePosition, HoleRecipe},
 };
@@ -208,7 +210,7 @@ fn through_hole_replays_across_resize_undo_redo_and_native_reopen() {
         .edit(&token, |snapshot, _| {
             snapshot.parameters.set_expression(1, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -245,7 +247,9 @@ fn blind_hole_replays_with_a_flat_end() {
 
 #[test]
 fn hole_uses_the_current_body_after_a_fillet() {
-    use oblikovati_model::{feature::fillet::FilletDefinition, identity::ReferenceEnvelope};
+    use crate::tests::harness::oblikovati_model::{
+        feature::fillet::FilletDefinition, identity::ReferenceEnvelope,
+    };
     let mut history = owner(hole_document());
     let edge = certified(&history)
         .subentity_reference_keys(&history, document())
@@ -453,7 +457,7 @@ fn through_hole_keeps_face_names_across_model_scales() {
                 snapshot.parameters.set_expression(1, size_formula)?;
                 snapshot.parameters.set_expression(4, diameter_formula)?;
                 solve_selected_sketches(snapshot);
-                Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+                Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
             })
             .unwrap();
         history.commit(&token, false).unwrap();

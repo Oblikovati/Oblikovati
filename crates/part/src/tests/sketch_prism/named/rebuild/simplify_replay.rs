@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite unit and ordered replay tests for Part Simplify (#3918).
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismSurfaceKind};
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::{
+    CertifiedNamedSolidEvaluator, PrismSurfaceKind,
+};
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureEvaluationStatus,
     simplify::{
         SimplifyBodyMode, SimplifyDefinition, SimplifyEnvelopeMode, SimplifyEnvelopeType,

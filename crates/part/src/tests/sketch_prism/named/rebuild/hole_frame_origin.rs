@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::document_sketch::{
-    DocumentSketchId, SketchFrameEditDefinition, SketchFrameOrigin, SketchFrameTopologyOrigin,
+use crate::tests::harness::oblikovati_model::document_sketch::{
+    DocumentSketchId, SketchFrameOrigin, SketchFrameTopologyOrigin,
 };
-use oblikovati_model::identity::ReferenceEnvelope;
-use oblikovati_model::sketch::SketchPlane;
+use crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope;
+use crate::tests::harness::oblikovati_model::sketch::SketchPlane;
 
 #[test]
 fn hole_circular_edge_keys_resolve_to_analytic_centers() {
@@ -84,14 +84,14 @@ fn assert_origin_survives_reopen(
     for (actual, expected) in frame.recipe().origin.into_iter().zip(expected) {
         assert_analytic_scalar(actual, expected);
     }
-    assert!(matches!(
-        snapshot
-            .document_sketch_health_with_datums(sketch, &datums)
-            .unwrap(),
-        oblikovati_model::document_sketch::PlacedSketchHealth::Current(
-            oblikovati_model::document_sketch::SketchEvaluation::Numerical(diagnostics)
-        ) if diagnostics.termination == oblikovati_solve::nonlinear::SolveTermination::Converged
-    ));
+    let health = snapshot
+        .document_sketch_health_with_datums(sketch, &datums)
+        .unwrap();
+    let debug = format!("{health:?}");
+    assert!(
+        debug.contains("Current(Numerical") && debug.contains("Converged"),
+        "{debug}"
+    );
 }
 
 fn assert_origin_follows_size(
@@ -135,14 +135,9 @@ fn attach_to_edge(candidate: &mut DocumentSnapshot, sketch: DocumentSketchId, ke
         .unwrap();
     candidate
         .sketches
-        .set_frame_edit(
+        .set_frame_edit_origin(
             sketch,
-            Some(SketchFrameEditDefinition {
-                origin: Some(SketchFrameOrigin::Topology(
-                    SketchFrameTopologyOrigin::new(key).unwrap(),
-                )),
-                alignment: None,
-            }),
+            SketchFrameOrigin::Topology(SketchFrameTopologyOrigin::new(key).unwrap()),
         )
         .unwrap();
     candidate.refresh_prism_reads().unwrap();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact named rigid motion over detached prism and derived bodies (#4097).
 use super::*;
-use oblikovati_martensite::{NamedSolid, RigidMotion};
+use crate::tests::harness::oblikovati_martensite::{NamedSolid, RigidMotion};
 
 fn moved(
     body: &NamedSolid,

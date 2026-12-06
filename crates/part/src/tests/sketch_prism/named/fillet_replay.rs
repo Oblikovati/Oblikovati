@@ -9,23 +9,21 @@ mod chamfer_candidate;
 
 #[path = "fillet_candidate.rs"]
 mod candidate;
-#[path = "named_checkpoint.rs"]
-mod named_checkpoint;
-#[path = "fillet_prefix_replay.rs"]
-mod prefix_replay;
 #[path = "shell_candidate.rs"]
 mod shell_candidate;
 
 #[test]
 fn ordered_part_replay_builds_a_named_fillet() {
-    use oblikovati_model::feature::{fillet::FilletDefinition, part::PartFeatureDefinition};
+    use crate::tests::harness::oblikovati_model::feature::{
+        fillet::FilletDefinition, part::PartFeatureDefinition,
+    };
     let mut history = owner(cube_document());
     let edge = certified(&history)
         .subentity_reference_keys(&history, document())
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -41,12 +39,14 @@ fn ordered_part_replay_builds_a_named_fillet() {
             assert_eq!(id, FeatureId(2));
             snapshot
                 .work_geometry
-                .append(oblikovati_model::feature::AuthoredFeature::new(
-                    id,
-                    "Fillet",
-                    PartFeatureDefinition::Fillet(Box::new(definition)),
-                    reads,
-                ))
+                .append(
+                    crate::tests::harness::oblikovati_model::feature::AuthoredFeature::new(
+                        id,
+                        "Fillet",
+                        PartFeatureDefinition::Fillet(Box::new(definition)),
+                        reads,
+                    ),
+                )
                 .map_err(|cause| cause.to_string())?;
             Ok::<(), String>(())
         })
@@ -56,11 +56,15 @@ fn ordered_part_replay_builds_a_named_fillet() {
     assert_fillet_replay(&history, 1.);
     history.undo().unwrap();
     assert!(
-        oblikovati_martensite::retain_named_sketch_prism(&history, document(), FeatureId(1))
-            .is_ok()
+        crate::tests::harness::oblikovati_martensite::retain_named_sketch_prism(
+            &history,
+            document(),
+            FeatureId(1)
+        )
+        .is_ok()
     );
     assert!(
-        oblikovati_martensite::retain_certified_named_sketch_prism(
+        crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
             &history,
             document(),
             FeatureId(1),
@@ -84,7 +88,7 @@ fn ordered_part_replay_builds_a_named_fillet() {
         .edit(&token, |snapshot, _| {
             snapshot.parameters.set_expression(1, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -95,7 +99,7 @@ fn ordered_part_replay_builds_a_named_fillet() {
 }
 
 fn assert_consumed_prism(history: &DocumentEditHistory) {
-    let result = oblikovati_martensite::retain_certified_named_sketch_prism(
+    let result = crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
         history,
         document(),
         FeatureId(1),
@@ -104,15 +108,21 @@ fn assert_consumed_prism(history: &DocumentEditHistory) {
     let error = result.err().expect("a consumed prism must be refused");
     assert!(error.contains("a later feature replaced it"), "{error}");
     assert!(
-        oblikovati_martensite::retain_named_sketch_prism(history, document(), FeatureId(1))
-            .is_err(),
+        crate::tests::harness::oblikovati_martensite::retain_named_sketch_prism(
+            history,
+            document(),
+            FeatureId(1)
+        )
+        .is_err(),
         "diagnostic replay must not expose a consumed prism"
     );
 }
 
 fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::feature::{FeatureEvaluationStatus, work_plane::WorkPlaneFaceReference};
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_model::feature::{
+        FeatureEvaluationStatus, work_plane::WorkPlaneFaceReference,
+    };
     let mut evaluator =
         CertifiedNamedSolidEvaluator::new(history, document(), certified_resolution());
     let replay = history
@@ -183,7 +193,7 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
         .named_face_meshes(
             history,
             document(),
-            oblikovati_martensite::PrismMeshOptions {
+            crate::tests::harness::oblikovati_martensite::PrismMeshOptions {
                 chord_error: 0.01,
                 angular_error: 0.2,
             },
@@ -196,8 +206,8 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
             .collect::<Vec<_>>(),
         keys
     );
-    use oblikovati_martensite::BodyPresentationSource;
-    let options = oblikovati_martensite::PrismMeshOptions {
+    use crate::tests::harness::oblikovati_martensite::BodyPresentationSource;
+    let options = crate::tests::harness::oblikovati_martensite::PrismMeshOptions {
         chord_error: 0.01,
         angular_error: 0.2,
     };
@@ -229,9 +239,13 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
             .unwrap()
             .surface
         {
-            oblikovati_martensite::PrismSurfaceKind::Plane => plane_count += 1,
-            oblikovati_martensite::PrismSurfaceKind::Cylinder
-            | oblikovati_martensite::PrismSurfaceKind::Spline => curved_count += 1,
+            crate::tests::harness::oblikovati_martensite::PrismSurfaceKind::Plane => {
+                plane_count += 1
+            }
+            crate::tests::harness::oblikovati_martensite::PrismSurfaceKind::Cylinder
+            | crate::tests::harness::oblikovati_martensite::PrismSurfaceKind::Spline => {
+                curved_count += 1
+            }
             other => panic!("face surface {other:?}: expected plane or cylindrical representation"),
         }
     }
@@ -242,7 +256,7 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
     let edge = edges
         .iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -263,7 +277,7 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
         .unwrap();
     assert_eq!(picked, key("end", &[1]));
     assert!((distance - 2.).abs() < 1e-8);
-    let options = oblikovati_martensite::PrismMeshOptions {
+    let options = crate::tests::harness::oblikovati_martensite::PrismMeshOptions {
         chord_error: 0.01,
         angular_error: 0.2,
     };
@@ -292,7 +306,7 @@ fn fillet_topology_names_are_stable_across_radius_changes() {
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -320,12 +334,14 @@ fn fillet_topology_names_are_stable_across_radius_changes() {
             first
                 .live_keys()
                 .iter()
-                .filter(
-                    |key| oblikovati_model::identity::ReferenceEnvelope::decode(key)
-                        .unwrap()
-                        .kind
+                .filter(|key| {
+                    crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(
+                        key,
+                    )
+                    .unwrap()
+                    .kind
                         == kind
-                )
+                })
                 .count(),
             count
         );
@@ -343,7 +359,7 @@ fn fillet_names_rebuild_after_source_prism_save_and_reopen() {
             .unwrap()
             .into_iter()
             .find(|key| {
-                oblikovati_model::identity::ReferenceEnvelope::decode(key)
+                crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                     .unwrap()
                     .kind
                     == 2
@@ -359,9 +375,10 @@ fn fillet_names_rebuild_after_source_prism_save_and_reopen() {
     assert_eq!(before.live_keys(), after.live_keys());
     assert_eq!(before.deleted_keys(), after.deleted_keys());
     for key in after.live_keys() {
-        let kind = oblikovati_model::identity::ReferenceEnvelope::decode(key)
-            .unwrap()
-            .kind;
+        let kind =
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
+                .unwrap()
+                .kind;
         assert!(after.contains(&reopened, document(), key, kind).unwrap());
         assert!(before.contains(&reopened, document(), key, kind).is_err());
     }
@@ -376,7 +393,7 @@ fn fillet_candidate_rejects_stale_names_and_leaves_edited_document_usable() {
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -387,7 +404,7 @@ fn fillet_candidate_rejects_stale_names_and_leaves_edited_document_usable() {
         .edit(&token, |snapshot, _| {
             snapshot.parameters.set_expression(1, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();

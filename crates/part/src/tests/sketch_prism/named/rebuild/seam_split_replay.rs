@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify exact-topology naming and replay when a boss crosses a cylinder seam edge (#4188).
 use super::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         AuthoredFeature,

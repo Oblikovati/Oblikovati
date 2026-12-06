@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite unit and ordered replay tests for Part Surface Extend (#3918).
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         AuthoredFeature, FeatureEvaluationStatus,
@@ -271,7 +271,10 @@ fn extend_surface_edge_chain_and_to_plane_and_edit_round_trip() {
     let program_recipe = snap.work_geometry.part_recipe().unwrap();
     assert_eq!(program_recipe.version, 71);
     let restored =
-        oblikovati_model::feature::FeatureSequence::from_part_recipe(&program_recipe).unwrap();
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &program_recipe,
+        )
+        .unwrap();
     assert_eq!(restored.features().len(), 3);
 
     // Edit Extend1 to `To` XY plane (parallel to z = 2.1 cm surface -> kernel refuses cleanly).

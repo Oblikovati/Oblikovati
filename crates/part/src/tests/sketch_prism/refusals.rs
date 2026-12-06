@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::SketchPrismSelection;
-use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
+use crate::tests::harness::oblikovati_martensite::SketchPrismSelection;
+use crate::tests::harness::oblikovati_model::sketch::{Sketch2D, SketchEntityId};
 fn refusal(
-    document: &oblikovati_model::history::DocumentSnapshot,
+    document: &crate::tests::harness::oblikovati_model::history::DocumentSnapshot,
     selection: &SketchPrismSelection,
 ) -> String {
     retain_selected_sketch_prism(document, SKETCH, selection, [0., 0., 2.])
@@ -69,7 +69,7 @@ fn missing_sketch_is_a_named_owner_decline() {
     let document = selected_sketch_document();
     let error = retain_selected_sketch_prism(
         &document,
-        oblikovati_model::document_sketch::DocumentSketchId(99),
+        crate::tests::harness::oblikovati_model::document_sketch::DocumentSketchId(99),
         &selected_sketch_boundary(),
         [0., 0., 2.],
     )
@@ -103,22 +103,20 @@ fn invalid_displacement_retains_the_source_sketch_in_the_kernel_decline() {
     assert!(error.contains("nonzero profile-normal"));
 }
 
-fn distinct_endpoint_geometry(document: &oblikovati_model::history::DocumentSnapshot) -> Sketch2D {
+fn distinct_endpoint_geometry(
+    document: &crate::tests::harness::oblikovati_model::history::DocumentSnapshot,
+) -> Sketch2D {
     let mut recipe = document.sketches.get(SKETCH).unwrap().geometry().recipe();
-    recipe.points.push(oblikovati_model::sketch::SketchPoint2D {
-        id: SketchEntityId(50),
-        position: [0.; 2],
-    });
+    recipe.points.push(
+        crate::tests::harness::oblikovati_model::sketch::SketchPoint2D {
+            id: SketchEntityId(50),
+            position: [0.; 2],
+        },
+    );
     recipe.lines[0].endpoints[0] = SketchEntityId(50);
     let mut geometry = Sketch2D::from_recipe(&recipe).unwrap();
     geometry
-        .add_constraint(
-            oblikovati_model::sketch::SketchConstraintId(50),
-            oblikovati_model::sketch::PlanarConstraint::Fix {
-                point: SketchEntityId(50),
-                position: [0.; 2],
-            },
-        )
+        .add_fix_constraint(50, SketchEntityId(50), [0.; 2])
         .unwrap();
     geometry
 }

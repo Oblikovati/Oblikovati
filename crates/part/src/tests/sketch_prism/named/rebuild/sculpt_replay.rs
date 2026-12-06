@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite replay tests for Part Surface Sculpt (v73/v63, #3918).
 use super::*;
-use oblikovati_martensite::preview_sculpt_curves;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::preview_sculpt_curves;
+use crate::tests::harness::oblikovati_model::feature::{
     freeform::{
         FreeformBoxSpec, FreeformCylinderDirection, FreeformCylinderSpec, FreeformDefinition,
         FreeformPrimitive, FreeformRecipe, FreeformSphereSpec,
@@ -139,7 +139,7 @@ fn sculpt_remove_sphere_with_open_cylinder_consumes_both_and_emits_section_curve
     assert!(
         after.health().iter().all(|h| matches!(
             h.status,
-            oblikovati_model::feature::FeatureEvaluationStatus::Healthy
+            crate::tests::harness::oblikovati_model::feature::FeatureEvaluationStatus::Healthy
         )),
         "expected all features healthy after Sculpt1, got {:?}",
         after.health()
@@ -158,7 +158,11 @@ fn sculpt_remove_sphere_with_open_cylinder_consumes_both_and_emits_section_curve
         .find(|f| f.name == "Sculpt1")
         .unwrap();
     assert_eq!(sculpt_entry.definition.version, 63);
-    let restored = oblikovati_model::feature::FeatureSequence::from_part_recipe(&program).unwrap();
+    let restored =
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &program,
+        )
+        .unwrap();
     assert_eq!(
         restored.get(sculpt_id).unwrap().definition(),
         history

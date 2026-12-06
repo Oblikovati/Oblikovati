@@ -31,7 +31,7 @@ fn hide_sketch(snap: &mut PartEvalSnapshot, sketch: DocumentSketchId) {
         .or_else(|_| snap.sketches.set_spatial_visible(sketch, false));
 }
 
-fn append_def(
+pub(super) fn append_def(
     snap: &mut PartEvalSnapshot,
     ids: &mut RecipeReservations<'_>,
     name: &str,
@@ -46,7 +46,7 @@ fn append_def(
     Ok(id)
 }
 
-fn replace_def(
+pub(super) fn replace_def(
     snap: &mut PartEvalSnapshot,
     id: FeatureId,
     def: PartFeatureDefinition,

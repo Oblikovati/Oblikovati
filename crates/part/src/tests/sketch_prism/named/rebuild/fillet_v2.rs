@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify v2 Fillet geometry (variable radius, Smooth G2, multi-set, shared vertices, loops).
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
     fillet::FilletDefinition,
     fillet_options::{

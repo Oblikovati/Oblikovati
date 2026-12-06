@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Diagnostic prism queries isolate failures on independent bodies.
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, fillet::FilletDefinition, part::PartFeatureDefinition,
 };
 
@@ -17,11 +17,12 @@ fn diagnostic_refuses_only_the_body_with_uncertain_blend() {
     );
     snapshot.work_geometry.append(second).unwrap();
     let mut history = owner(snapshot);
-    let mut evaluator = oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
-        &history,
-        document(),
-        certified_resolution(),
-    );
+    let mut evaluator =
+        crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
+            &history,
+            document(),
+            certified_resolution(),
+        );
     let replay = history
         .snapshot()
         .evaluate_part_features(&mut evaluator)
@@ -36,7 +37,7 @@ fn diagnostic_refuses_only_the_body_with_uncertain_blend() {
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 2
@@ -63,22 +64,31 @@ fn diagnostic_refuses_only_the_body_with_uncertain_blend() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    let mut evaluator = oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
-        &history,
-        document(),
-        certified_resolution(),
-    );
+    let mut evaluator =
+        crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
+            &history,
+            document(),
+            certified_resolution(),
+        );
     let replay = history
         .snapshot()
         .evaluate_part_features(&mut evaluator)
         .unwrap();
     assert!(replay.body(FeatureId(3)).is_some());
     assert!(
-        oblikovati_martensite::retain_named_sketch_prism(&history, document(), FeatureId(1))
-            .is_ok()
+        crate::tests::harness::oblikovati_martensite::retain_named_sketch_prism(
+            &history,
+            document(),
+            FeatureId(1)
+        )
+        .is_ok()
     );
     assert!(
-        oblikovati_martensite::retain_named_sketch_prism(&history, document(), FeatureId(2))
-            .is_err()
+        crate::tests::harness::oblikovati_martensite::retain_named_sketch_prism(
+            &history,
+            document(),
+            FeatureId(2)
+        )
+        .is_err()
     );
 }

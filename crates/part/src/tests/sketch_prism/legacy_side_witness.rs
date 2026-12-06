@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_persistence::package::LegacySideLineageWitness;
+use crate::tests::harness::oblikovati_model::sketch::SketchEntityId;
+use crate::tests::harness::oblikovati_persistence::package::LegacySideLineageWitness;
 
 struct GoSideWitness<'a> {
     rows: &'a [GoSide],
-    named: &'a oblikovati_martensite::NamedPrismSnapshot,
+    named: &'a crate::tests::harness::oblikovati_martensite::NamedPrismSnapshot,
     history: &'a DocumentEditHistory,
 }
 impl LegacySideLineageWitness for GoSideWitness<'_> {
@@ -13,7 +13,7 @@ impl LegacySideLineageWitness for GoSideWitness<'_> {
         &self,
         legacy_key: &[u8],
         ordinal: u64,
-        _: &oblikovati_persistence::package::LegacyExtrusionCandidate,
+        _: &crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionCandidate,
     ) -> Result<SketchEntityId, String> {
         let mut rows = self
             .rows
@@ -83,7 +83,7 @@ fn go_side_names_use_external_curve_lineage_through_edit_undo_redo_and_reopen() 
                 let id = snapshot.parameters.find("size").unwrap();
                 snapshot.parameters.set_expression(id, "20 mm")?;
                 solve_selected_sketches(snapshot);
-                Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+                Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
             })
             .unwrap();
         history.commit(&token, false).unwrap();
@@ -102,7 +102,7 @@ impl LegacySideLineageWitness for InvalidCurveWitness {
         &self,
         _: &[u8],
         _: u64,
-        _: &oblikovati_persistence::package::LegacyExtrusionCandidate,
+        _: &crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionCandidate,
     ) -> Result<SketchEntityId, String> {
         Ok(SketchEntityId(999))
     }
@@ -161,7 +161,7 @@ fn side_migration_refuses_unwitnessed_or_nonboundary_lineage() {
 }
 
 const GO_SIDE_PLANE: &[u8] = include_bytes!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
 );
 
 fn migrated_side_plane_history() -> DocumentEditHistory {
@@ -206,7 +206,7 @@ fn witnessed_go_side_plane_replays_through_edit_undo_redo_and_reopen() {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();

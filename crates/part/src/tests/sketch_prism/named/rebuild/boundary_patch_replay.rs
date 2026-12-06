@@ -3,10 +3,10 @@
 #[path = "rectangular_pattern_replay.rs"]
 mod rectangular_pattern_replay;
 use super::*;
-use oblikovati_martensite::{
+use crate::tests::harness::oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, chain_sketch_boundary_loop, is_interior_diagonal_curve,
 };
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         FeatureEvaluationStatus,
@@ -155,7 +155,11 @@ fn boundary_patch_builds_five_surface_bodies_and_persists_condition_weight() {
     // Round-trip part recipe at Program v70, Source v60.
     let program = history.snapshot().work_geometry.part_recipe().unwrap();
     assert_eq!(program.version, 70);
-    let restored = oblikovati_model::feature::FeatureSequence::from_part_recipe(&program).unwrap();
+    let restored =
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &program,
+        )
+        .unwrap();
     let fifth = restored.features()[4].definition();
     let PartFeatureDefinition::BoundaryPatch(patch5) = fifth else {
         panic!("expected BoundaryPatch definition");

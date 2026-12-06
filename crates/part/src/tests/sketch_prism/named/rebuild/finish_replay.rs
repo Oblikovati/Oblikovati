@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite unit and ordered replay tests for Part Modify Finish (#3918).
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, finish_appearance_rgba};
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_martensite::{
+    CertifiedNamedSolidEvaluator, finish_appearance_rgba,
+};
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         AuthoredFeature, FeatureEvaluationStatus,
@@ -214,7 +216,11 @@ fn finish_computes_exact_1000_mm2_area_and_attaches_face_appearance_color() {
     assert_eq!(recipe.version, 65);
     let finish_recipe = recipe.features.iter().find(|f| f.id == finish_id).unwrap();
     assert_eq!(finish_recipe.definition.version, 55);
-    let restored = oblikovati_model::feature::FeatureSequence::from_part_recipe(&recipe).unwrap();
+    let restored =
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &recipe,
+        )
+        .unwrap();
     assert_eq!(restored.features().len(), 2);
 }
 
@@ -292,7 +298,7 @@ fn finish_reports_blocked_warning_when_upstream_body_is_suppressed() {
         matches!(
             &finish_health.status,
             FeatureEvaluationStatus::Failed(
-                oblikovati_model::feature::part::PartFeatureFailure::BodyReference(_)
+                crate::tests::harness::oblikovati_model::feature::part::PartFeatureFailure::BodyReference(_)
             ) | FeatureEvaluationStatus::Blocked { .. }
         ),
         "expected Finish1 warning/missing-geometry health when cylinder is suppressed, got {:?}",

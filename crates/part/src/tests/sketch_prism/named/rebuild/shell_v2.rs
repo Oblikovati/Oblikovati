@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify v2 Shell directions (Inside, Outside, Both), per-face thickness overrides, and Rounded join type.
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
     shell::{ShellDefinition, ShellDirection, ShellFaceThickness, ShellOptions, ShellType},
 };
@@ -165,7 +165,7 @@ fn shell_v2_directions_overrides_and_rounded_type() {
     let mut h5 = owner(cube_document());
     let edges = solid.edge_reference_keys(&history, document()).unwrap();
     let tok = h5.begin("Fillet1").unwrap();
-    let fdef = oblikovati_model::feature::fillet::FilletDefinition::new(
+    let fdef = crate::tests::harness::oblikovati_model::feature::fillet::FilletDefinition::new(
         key("body", &[1]),
         vec![edges[0].clone()],
         DatumLength::Constant(0.15),
@@ -180,9 +180,10 @@ fn shell_v2_directions_overrides_and_rounded_type() {
     let cyl_face = f_faces
         .iter()
         .find(|k| {
-            filleted
-                .face_topology(&h5, document(), k)
-                .is_ok_and(|t| t.surface == oblikovati_martensite::PrismSurfaceKind::Cylinder)
+            filleted.face_topology(&h5, document(), k).is_ok_and(|t| {
+                t.surface
+                    == crate::tests::harness::oblikovati_martensite::PrismSurfaceKind::Cylinder
+            })
         })
         .expect("expected cylindrical fillet face")
         .clone();

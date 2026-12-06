@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_part::legacy::eval_source::PartEvalSnapshot;
-use oblikovati_persistence::package::{
+use crate::legacy::eval_source::PartEvalSnapshot;
+use crate::tests::harness::oblikovati_persistence::package::{
     LegacyCapStageVerifier, LegacyExtrusionFaceRole, LegacyStagedFeatureIdentity,
 };
 use std::collections::BTreeMap;
@@ -18,7 +18,7 @@ fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> Documen
 struct CurrentBodyVerifier;
 impl LegacyCapStageVerifier for CurrentBodyVerifier {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -41,8 +41,8 @@ impl LegacyCapStageVerifier for CurrentBodyVerifier {
         key: &[u8],
         role: LegacyExtrusionFaceRole,
     ) -> Result<(), String> {
-        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot)
-            .map_err(|e| e.to_string())?;
+        let replay =
+            crate::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
         let body =
             retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
         let actual = body.face_report(replay.history(), document, key)?.role;
@@ -67,7 +67,7 @@ impl LegacyCapStageVerifier for TestOnlyAssumeQualified {
     fn qualify_sketch(
         &self,
         snapshot: &PartEvalSnapshot,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: crate::tests::harness::oblikovati_model::document_sketch::DocumentSketchId,
     ) -> Result<(), String> {
         assert_eq!(sketch, SKETCH);
         assert!(snapshot.require_resolved_sketch(sketch).is_ok());
@@ -93,7 +93,7 @@ impl LegacyCapStageVerifier for TestOnlyDecliningQualifier {
     fn qualify_sketch(
         &self,
         _: &PartEvalSnapshot,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: crate::tests::harness::oblikovati_model::document_sketch::DocumentSketchId,
     ) -> Result<(), String> {
         Err(format!("test-only precision decline for {sketch:?}"))
     }
@@ -110,13 +110,13 @@ impl LegacyCapStageVerifier for TestOnlyDecliningQualifier {
 }
 
 const CAP_PLANE: &[u8] = include_bytes!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
 );
 
 pub(super) fn candidate_and_base(
     bytes: &[u8],
 ) -> (
-    oblikovati_persistence::package::LegacyPartCandidate,
+    crate::tests::harness::oblikovati_persistence::package::LegacyPartCandidate,
     DocumentSnapshot,
 ) {
     let package = DocumentPackage::decode(bytes).unwrap();
@@ -172,7 +172,7 @@ fn go_cap_fixture_replays_with_test_only_assumed_precision() {
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+            let limits = crate::legacy::eval_source::SketchSolveLimits::default();
             snapshot.sketches = snapshot
                 .sketches
                 .solve_pending_with_limits(
@@ -185,7 +185,7 @@ fn go_cap_fixture_replays_with_test_only_assumed_precision() {
                     |_| Ok(Vec::new()),
                 )
                 .0;
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -341,7 +341,7 @@ fn staging_refuses_missing_duplicate_and_extra_feature_assignments() {
 #[test]
 fn staging_refuses_go_side_faces_without_source_curve_evidence() {
     let bytes = include_bytes!(
-        "../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let (candidate, base) = candidate_and_base(bytes);
     let error = candidate

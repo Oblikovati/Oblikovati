@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify v2 Chamfer geometry (distance-angle, two-distances, reversed, and exact partial-edge cut volume).
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
     chamfer::ChamferDefinition,
     chamfer_options::{ChamferDrivenDimension, ChamferMode, ChamferOptions, ChamferPartialSpec},
 };
 
-fn chamfer_resolution() -> oblikovati_martensite::PrismResolution {
+fn chamfer_resolution() -> crate::tests::harness::oblikovati_martensite::PrismResolution {
     let mut res = certified_resolution();
     res.maximum_tolerance = 1e-4;
     res

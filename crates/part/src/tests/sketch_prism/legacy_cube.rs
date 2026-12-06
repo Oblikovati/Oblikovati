@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use martensite_tkbo::profile_extrusion::{DisplayTolerance, Resolution, ToleranceCap};
-use oblikovati_martensite::{
+use crate::tests::harness::oblikovati_martensite::{
     PrismResolution, certified_sketch_regions, retain_certified_sketch_prism,
 };
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId, feature::sketch_prism::SketchPrismSelection,
     history::DocumentSnapshot,
 };
-use oblikovati_persistence::package::{
+use crate::tests::harness::oblikovati_persistence::package::{
     DocumentPackage, LegacyProfileResolver, LegacySketchCandidate,
 };
+use martensite_tkbo::profile_extrusion::{DisplayTolerance, Resolution, ToleranceCap};
 
 const GO_CUBE: &[u8] = include_bytes!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-cube-fixture/go-cube.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-cube-fixture/go-cube.obk"
 );
 
 struct GoCubeProfile;

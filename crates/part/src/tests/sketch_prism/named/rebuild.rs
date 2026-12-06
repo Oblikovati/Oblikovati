@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     part::PartFeatureDefinition, sketch_prism::SketchPrismDefinition, work_geometry::DatumLength,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 pub(super) fn holed_document(rotation: usize) -> DocumentSnapshot {
     let mut snapshot = selected_prism_document();
     add_fixed_sketch_hole(&mut snapshot);
@@ -85,22 +85,7 @@ fn restored_owner(snapshot: &DocumentSnapshot) -> DocumentEditHistory {
         parameters: reopened.restore_document_parameters().unwrap().parameters,
         sketches: reopened.restore_sketches().unwrap().sketches,
         work_geometry: reopened.restore_work_geometry().unwrap().program,
-        assets: Default::default(),
-        model_states: None,
-        ipart_factory: None,
-        assembly: None,
-        drawing: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: None,
-        sketch_settings: None,
-        properties: Default::default(),
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
+        ..DocumentSnapshot::default()
     };
     solve_selected_sketches(&mut snapshot);
     owner(snapshot)
@@ -116,8 +101,9 @@ fn saved_recipes_rebuild_the_same_keys_under_a_new_history_owner() {
     assert_faces(&after, &restored, 2.);
     assert!(before.reference_keys(&restored, document()).is_err());
 }
-pub(super) fn certified_resolution() -> oblikovati_martensite::PrismResolution {
-    oblikovati_martensite::PrismResolution {
+pub(super) fn certified_resolution() -> crate::tests::harness::oblikovati_martensite::PrismResolution
+{
+    crate::tests::harness::oblikovati_martensite::PrismResolution {
         version: 1,
         weld: 1e-6,
         sew: 1e-7,
@@ -128,7 +114,7 @@ pub(super) fn certified_resolution() -> oblikovati_martensite::PrismResolution {
     }
 }
 fn certified(history: &DocumentEditHistory) -> NamedPrismSnapshot {
-    oblikovati_martensite::retain_certified_named_sketch_prism(
+    crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
         history,
         document(),
         FeatureId(1),
@@ -137,15 +123,14 @@ fn certified(history: &DocumentEditHistory) -> NamedPrismSnapshot {
     .unwrap()
 }
 fn cube_document() -> DocumentSnapshot {
-    use oblikovati_model::sketch::{PlanarConstraint, Sketch2D};
     let mut snapshot = selected_prism_document();
-    let mut recipe = snapshot.sketches.get(SKETCH).unwrap().geometry().recipe();
-    for constraint in &mut recipe.constraints {
-        if let PlanarConstraint::Distance { parameter, .. } = &mut constraint.relation {
-            *parameter = 1;
-        }
-    }
-    let geometry = Sketch2D::from_recipe(&recipe).unwrap();
+    let geometry = snapshot
+        .sketches
+        .get(SKETCH)
+        .unwrap()
+        .geometry()
+        .with_rebound_distance_parameter(1)
+        .unwrap();
     snapshot
         .sketches
         .replace_geometry(SKETCH, geometry)
@@ -197,8 +182,8 @@ fn assert_cube(history: &DocumentEditHistory, size_cm: f64, keys: &[Vec<u8>]) {
 fn subentity_signatures(
     history: &DocumentEditHistory,
 ) -> Vec<(
-    oblikovati_martensite::PrismSubentityRole,
-    oblikovati_martensite::PrismHistorySource,
+    crate::tests::harness::oblikovati_martensite::PrismSubentityRole,
+    crate::tests::harness::oblikovati_martensite::PrismHistorySource,
 )> {
     let body = certified(history);
     let history = &body.certification().unwrap().subentities;
@@ -229,7 +214,7 @@ fn named_cube_vertices_resolve_as_exact_frame_origins() {
     let vertices: Vec<_> = keys
         .iter()
         .filter(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .unwrap()
                 .kind
                 == 3
@@ -272,7 +257,7 @@ fn one_size_parameter_drives_certified_cube_replay_and_saved_names() {
         .edit(&token, |snapshot, _| {
             snapshot.parameters.set_expression(1, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -303,7 +288,7 @@ fn certified_replay_declines_an_unknown_resolution_version() {
     let history = owner(cube_document());
     let mut resolution = certified_resolution();
     resolution.version = 2;
-    let error = oblikovati_martensite::retain_certified_named_sketch_prism(
+    let error = crate::tests::harness::oblikovati_martensite::retain_certified_named_sketch_prism(
         &history,
         document(),
         FeatureId(1),
@@ -343,9 +328,6 @@ fn certified_replay_keeps_named_faces_through_undo_redo_and_reopen() {
     assert_faces(&restored, &reopened, 3.);
 }
 
-#[path = "rebuild_projection.rs"]
-mod projection;
-
 #[test]
 fn named_prism_display_mesh_covers_each_analytic_face_once() {
     check_named_prism_mesh(owner(cube_document()), 6);
@@ -353,17 +335,18 @@ fn named_prism_display_mesh_covers_each_analytic_face_once() {
 }
 
 fn check_named_prism_mesh(history: DocumentEditHistory, expected_faces: usize) {
-    let mut evaluator = oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
-        &history,
-        document(),
-        certified_resolution(),
-    );
+    let mut evaluator =
+        crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
+            &history,
+            document(),
+            certified_resolution(),
+        );
     let replay = history
         .snapshot()
         .evaluate_part_features(&mut evaluator)
         .unwrap();
     let solid = replay.body(FeatureId(1)).unwrap();
-    let options = oblikovati_martensite::PrismMeshOptions {
+    let options = crate::tests::harness::oblikovati_martensite::PrismMeshOptions {
         chord_error: 0.01,
         angular_error: 0.2,
     };
@@ -379,7 +362,7 @@ fn check_named_prism_mesh(history: DocumentEditHistory, expected_faces: usize) {
             .collect::<Vec<_>>(),
         keys
     );
-    use oblikovati_martensite::BodyPresentationSource;
+    use crate::tests::harness::oblikovati_martensite::BodyPresentationSource;
     let ordinary = canonical_triangles(solid.body_triangles(options).unwrap());
     let named = canonical_triangles(
         meshes

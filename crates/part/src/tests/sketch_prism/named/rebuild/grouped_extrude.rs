@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify the saved recipe, certified geometry, and ownership of both Extrude solids.
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, EvaluationFailure, NamedSolid};
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_martensite::{
+    CertifiedNamedSolidEvaluator, EvaluationFailure, NamedSolid,
+};
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureEvaluationStatus,
         part::{DeleteBodyDefinition, PartFeatureEvaluation},
         sketch_prism::{SketchDirectedCurve, SketchPrismOutput, SketchPrismSelection},
     },
-    sketch::{PlanarConstraint, SketchConstraintId, SketchEntityId},
+    sketch::SketchEntityId,
 };
 use std::{collections::BTreeSet, f64::consts::PI};
 
@@ -33,24 +35,8 @@ fn grouped_document(outputs: Vec<SketchPrismOutput>) -> DocumentSnapshot {
     let position = [12., 1.];
     geometry.add_point(center, position).unwrap();
     geometry.add_circle(circle, center, 3.).unwrap();
-    geometry
-        .add_constraint(
-            SketchConstraintId(21),
-            PlanarConstraint::Fix {
-                point: center,
-                position,
-            },
-        )
-        .unwrap();
-    geometry
-        .add_constraint(
-            SketchConstraintId(22),
-            PlanarConstraint::Radius {
-                curve: circle,
-                parameter: 2,
-            },
-        )
-        .unwrap();
+    geometry.add_fix_constraint(21, center, position).unwrap();
+    geometry.add_radius_constraint(22, circle, 2).unwrap();
     snapshot
         .sketches
         .replace_geometry(SKETCH, geometry)
@@ -164,7 +150,10 @@ fn grouped_extrude_names_survive_depth_changes_package_replay_and_deletion() {
     let mut old_recipe = recipe;
     old_recipe.version = 42;
     assert!(
-        oblikovati_model::feature::FeatureSequence::from_work_plane_recipe(&old_recipe).is_err()
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_work_plane_recipe(
+            &old_recipe
+        )
+        .is_err()
     );
 
     let reopened = restored_owner(history.snapshot());

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Mark eligibility, face chaining, zero-volume rejection, and replay (#3918).
 use super::*;
-use oblikovati_martensite::{MarkEligibility, check_mark_eligibility};
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_martensite::{MarkEligibility, check_mark_eligibility};
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::mark::{
         MarkDefinition, MarkDirection, MarkGeometrySet, MarkMethod, MarkRecipe, MarkType,
@@ -16,7 +16,7 @@ fn add_open_line_sketch(history: &mut DocumentEditHistory) -> (DocumentSketchId,
         .edit(&token, |snapshot, ids| {
             let sketch_id = ids.allocate_sketch()?;
             let plane = SketchPlane::from_recipe(
-                oblikovati_model::sketch::SketchPlaneRecipe {
+                crate::tests::harness::oblikovati_model::sketch::SketchPlaneRecipe {
                     origin: [0.0, 0.0, 1.0],
                     x_axis: [1.0, 0.0, 0.0],
                     y_axis: [0.0, 1.0, 0.0],
@@ -24,7 +24,7 @@ fn add_open_line_sketch(history: &mut DocumentEditHistory) -> (DocumentSketchId,
                 SketchPlaneOptions::default(),
             )
             .unwrap();
-            let mut geometry = oblikovati_model::sketch::Sketch2D::default();
+            let mut geometry = crate::tests::harness::oblikovati_model::sketch::Sketch2D::default();
             let p0 = ids.allocate_sketch_entity()?;
             let p1 = ids.allocate_sketch_entity()?;
             let line = ids.allocate_sketch_entity()?;
@@ -36,7 +36,9 @@ fn add_open_line_sketch(history: &mut DocumentEditHistory) -> (DocumentSketchId,
                 .add(sketch_id, "Sketch2", plane, geometry)
                 .unwrap();
             solve_selected_sketches(snapshot);
-            Ok::<_, oblikovati_model::history::HistoryError>((sketch_id, line))
+            Ok::<_, crate::tests::harness::oblikovati_model::history::HistoryError>((
+                sketch_id, line,
+            ))
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -163,7 +165,9 @@ fn mark_surface_and_mark_through_replay_preserve_volume_and_produce_overlays() {
 
 #[test]
 fn mark_rejects_surface_only_zero_volume_body() {
-    use oblikovati_model::feature::unwrap::{UnwrapAlignment, UnwrapDefinition, UnwrapRecipe};
+    use crate::tests::harness::oblikovati_model::feature::unwrap::{
+        UnwrapAlignment, UnwrapDefinition, UnwrapRecipe,
+    };
     let mut history = owner(cube_document());
     let (sketch_id, line_id) = add_open_line_sketch(&mut history);
     let face_key = key("end", &[1]);

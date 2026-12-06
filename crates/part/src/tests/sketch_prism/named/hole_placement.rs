@@ -3,7 +3,7 @@
 use super::rebuild::certified_resolution;
 use super::rebuild::holed_document;
 use super::*;
-use oblikovati_martensite::NamedSolid;
+use crate::tests::harness::oblikovati_martensite::NamedSolid;
 
 fn solid(history: &DocumentEditHistory) -> NamedSolid {
     NamedSolid::Prism(Box::new(named(history)))

@@ -4,8 +4,8 @@
 //! and cross-tool `StitchDefinition` sewing of `Skin1` + an `Extrude`-derived surface (#4251, #4261).
 
 use super::*;
-use oblikovati_martensite::analyze_stitch_surfaces;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_martensite::analyze_stitch_surfaces;
+use crate::tests::harness::oblikovati_model::{
     feature::{
         stitch::{StitchDefinition, StitchRecipe},
         surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},

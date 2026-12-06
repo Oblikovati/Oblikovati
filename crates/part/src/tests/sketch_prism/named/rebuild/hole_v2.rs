@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Hole v2 seats, drill points, To Surface, and Extend Start.
 use super::*;
-use oblikovati_model::feature::hole::{
+use crate::tests::harness::oblikovati_model::feature::hole::{
     HoleDrillPoint, HoleOptions, HoleOriginPlane, HoleSeat, HoleTerminationSurface,
 };
 

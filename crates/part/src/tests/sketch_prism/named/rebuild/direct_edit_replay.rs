@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Direct Edit Martensite replay tests: Uniform/NonUniform scale, move, rotate, recipe v52/v62 (#3918).
 use super::*;
-use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
     direct_edit::{
         DirectEditCoordinateMode, DirectEditDefinition, DirectEditMode, DirectEditOperation,

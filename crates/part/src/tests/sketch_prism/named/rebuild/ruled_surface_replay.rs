@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Ruled Surface modes (Normal, Tangent, Sweep), Angle, Flip, and Edit (#3918).
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature,
     ruled_surface::{
         RuledSurfaceDefinition, RuledSurfaceRecipe, RuledSurfaceType, RuledSurfaceVector,
@@ -84,7 +84,7 @@ fn setup_offset_surface_snapshot() -> (DocumentSnapshot, Vec<u8>, Vec<Vec<u8>>) 
         .unwrap()
         .into_iter()
         .find(|key| {
-            oblikovati_model::identity::ReferenceEnvelope::decode(key)
+            crate::tests::harness::oblikovati_model::identity::ReferenceEnvelope::decode(key)
                 .is_ok_and(|env| env.kind == 2)
         })
         .unwrap();
@@ -139,7 +139,11 @@ fn ruled_surface_normal_tangent_sweep_angle_flip_and_recipe_roundtrip() {
     let recipe = snap_normal.work_geometry.part_recipe().unwrap();
     assert_eq!(recipe.version, 76);
     assert_eq!(recipe.features.last().unwrap().definition.version, 66);
-    let restored = oblikovati_model::feature::FeatureSequence::from_part_recipe(&recipe).unwrap();
+    let restored =
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &recipe,
+        )
+        .unwrap();
     assert_eq!(restored.features().len(), 3);
 
     let history = owner(snap_normal);

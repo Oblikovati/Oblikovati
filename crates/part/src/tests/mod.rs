@@ -3,6 +3,8 @@
 
 pub(crate) mod harness;
 pub(crate) mod snapshot_ops;
+pub(crate) mod snapshot_ops_ext;
+mod sketch_prism;
 
 mod circular_pattern_replay;
 mod coil;

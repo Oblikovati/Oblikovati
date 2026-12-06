@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::tests::harness::oblikovati_martensite::retain_certified_sketch_prism;
+use crate::tests::harness::oblikovati_model::feature::{
+    sketch_prism::SketchPrismDefinition, work_geometry::DatumLength,
+};
 use martensite_tkbo::profile_extrusion::{DisplayTolerance, Resolution, ToleranceCap};
-use oblikovati_martensite::retain_certified_sketch_prism;
-use oblikovati_model::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
 
 fn resolution() -> Resolution {
     Resolution::new(
@@ -106,14 +108,14 @@ fn a_new_inner_loop_invalidates_the_previous_unholed_region() {
         .unwrap();
     assert_eq!(
         error.kind(),
-        oblikovati_martensite::EvaluationFailureKind::InvalidReference
+        crate::tests::harness::oblikovati_martensite::EvaluationFailureKind::InvalidReference
     );
 }
 
 #[test]
 fn exactly_coincident_endpoint_identities_remain_in_source_lineage() {
-    use oblikovati_model::sketch::{
-        PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId, SketchPoint2D,
+    use crate::tests::harness::oblikovati_model::sketch::{
+        Sketch2D, SketchEntityId, SketchPoint2D,
     };
     let mut document = selected_sketch_document();
     let mut recipe = document.sketches.get(SKETCH).unwrap().geometry().recipe();
@@ -124,12 +126,7 @@ fn exactly_coincident_endpoint_identities_remain_in_source_lineage() {
     recipe.lines[0].endpoints[0] = SketchEntityId(50);
     let mut geometry = Sketch2D::from_recipe(&recipe).unwrap();
     geometry
-        .add_constraint(
-            SketchConstraintId(50),
-            PlanarConstraint::Coincident {
-                points: [SketchEntityId(1), SketchEntityId(50)],
-            },
-        )
+        .add_coincident_constraint(50, [SketchEntityId(1), SketchEntityId(50)])
         .unwrap();
     document
         .sketches

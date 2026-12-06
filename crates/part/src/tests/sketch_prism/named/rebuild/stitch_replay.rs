@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Surface Stitch via `BRepBuilderAPISewing` (#3918).
 use super::*;
-use oblikovati_martensite::analyze_stitch_surfaces;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_martensite::analyze_stitch_surfaces;
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureEvaluationStatus,
     stitch::{StitchDefinition, StitchRecipe},
     thicken_offset::{
@@ -155,7 +155,11 @@ fn stitch_sews_two_adjacent_zero_offset_surfaces_and_reports_exact_free_edges() 
     let program = snapshot.work_geometry.part_recipe().unwrap();
     assert_eq!(program.version, 74);
     assert_eq!(program.features[3].definition.version, 64);
-    let restored = oblikovati_model::feature::FeatureSequence::from_part_recipe(&program).unwrap();
+    let restored =
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_part_recipe(
+            &program,
+        )
+        .unwrap();
     let PartFeatureDefinition::Stitch(restored_stitch) = restored.features()[3].definition() else {
         panic!("expected restored Stitch feature");
     };

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{PrismFaceRole, retain_certified_named_sketch_prism};
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_martensite::{
+    PrismFaceRole, retain_certified_named_sketch_prism,
+};
+use crate::tests::harness::oblikovati_model::{
     feature::{AuthoredFeature, FeatureId},
     history::DocumentEditHistory,
     identity::{DocumentGuid, RecipeIdAllocator, SemanticReferenceName},
@@ -10,13 +12,13 @@ use serde::Deserialize;
 use std::collections::BTreeSet;
 
 const REORDERED: &[u8] = include_bytes!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-face-lineage/reordered.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-face-lineage/reordered.obk"
 );
 const ORIGINAL_WITNESS: &str = include_str!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-face-lineage/original.json"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-face-lineage/original.json"
 );
 const REORDERED_WITNESS: &str = include_str!(
-    "../../../../architecture/rust-port/receipts/2026-11-14-go-face-lineage/reordered.json"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-face-lineage/reordered.json"
 );
 #[derive(Debug, Deserialize, PartialEq)]
 struct GoSide {
@@ -122,7 +124,7 @@ fn go_side_witnesses_resolve_to_their_source_named_rust_faces() {
                 let id = snapshot.parameters.find("size").unwrap();
                 snapshot.parameters.set_expression(id, "20 mm")?;
                 solve_selected_sketches(snapshot);
-                Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+                Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
             })
             .unwrap();
         history.commit(&token, false).unwrap();
@@ -167,7 +169,7 @@ fn named_planar_face_frame_tracks_the_go_dependent_plane_witness() {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -232,7 +234,7 @@ fn assert_frame_values(actual: [f64; 3], expected: [f64; 3]) {
 }
 
 fn face_offset_history(key: Vec<u8>) -> DocumentEditHistory {
-    use oblikovati_model::feature::work_plane::{
+    use crate::tests::harness::oblikovati_model::feature::work_plane::{
         WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneFaceReference, WorkPlaneReference,
     };
     let base = imported_history(GO_CUBE);
@@ -253,8 +255,8 @@ fn face_offset_history(key: Vec<u8>) -> DocumentEditHistory {
     DocumentEditHistory::new(snapshot, ids).unwrap()
 }
 fn assert_face_offset(history: &DocumentEditHistory, expected_x: f64) {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneResolver;
     let mut evaluator =
         CertifiedNamedSolidEvaluator::new(history, document_guid(), app_resolution());
     let replay = history
@@ -275,7 +277,7 @@ fn face_offset_replays_from_named_body_through_edit_history_and_recipe() {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
@@ -289,8 +291,8 @@ fn face_offset_replays_from_named_body_through_edit_history_and_recipe() {
 
 #[test]
 fn face_offset_rejects_a_foreign_document_name_without_dropping_its_body() {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneResolver;
     let foreign = "11111111-2222-3333-4444-555555555555".parse().unwrap();
     let key = SemanticReferenceName::new(foreign, 1, 1, "sketch-prism", "side", &[1, 7])
         .unwrap()
@@ -309,10 +311,9 @@ fn face_offset_rejects_a_foreign_document_name_without_dropping_its_body() {
 
 #[test]
 fn ordered_recompute_moves_face_sketch_after_size_edit() {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::{
-        document_sketch::{PlacedSketchHealth, SketchEvaluation, SketchPlacement},
-        history::DocumentSketchCreation,
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_model::{
+        document_sketch::SketchPlacement, history::DocumentSketchCreation,
     };
     let history = face_offset_history(native_side_name(7));
     let mut evaluator =
@@ -351,20 +352,17 @@ fn ordered_recompute_moves_face_sketch_after_size_edit() {
             let health = updated
                 .document_sketch_health_with_datums(sketch, &datums)
                 .unwrap();
-            assert!(
-                matches!(
-                    health,
-                    PlacedSketchHealth::Current(SketchEvaluation::Numerical(_))
-                ),
-                "{health:?}"
-            );
-            Ok::<_, oblikovati_model::history::DocumentSketchCreationError>(())
+            let debug = format!("{health:?}");
+            assert!(debug.contains("Current(Numerical"), "{debug}");
+            Ok::<_, crate::tests::harness::oblikovati_model::history::DocumentSketchCreationError>(
+                (),
+            )
         })
         .unwrap();
 }
 
 fn go_face_offset_history() -> DocumentEditHistory {
-    use oblikovati_model::feature::work_plane::{
+    use crate::tests::harness::oblikovati_model::feature::work_plane::{
         WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneFaceReference, WorkPlaneReference,
     };
     let base = imported_history(GO_CUBE);
@@ -387,8 +385,8 @@ fn go_face_offset_history() -> DocumentEditHistory {
 }
 
 fn assert_go_offset_frame(history: &DocumentEditHistory, expected_x: f64) {
-    use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+    use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
+    use crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneResolver;
     let mut evaluator =
         CertifiedNamedSolidEvaluator::new(history, document_guid(), app_resolution());
     let replay = history
@@ -411,7 +409,7 @@ fn go_face_frame_tracks_fixture_through_edit_undo_redo_and_reopen() {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
             solve_selected_sketches(snapshot);
-            Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
+            Ok::<(), crate::tests::harness::oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
     history.commit(&token, false).unwrap();
