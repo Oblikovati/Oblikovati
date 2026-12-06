@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve sketches and construct solid features in program order.
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     PartFeatureProgramError,
     body_lineage::BodySlot,
     body_resolution::{resolve_body_face, resolve_body_slot},
@@ -20,7 +20,7 @@ use crate::{
 };
 use std::borrow::Cow;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn solve_feature_sketch(
         &self,
         snapshot: &mut Cow<'_, DocumentSnapshot>,
@@ -92,13 +92,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
         Ok(())
     }
-    pub(super) fn evaluate_prism<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_prism(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: &AuthoredFeature<PartFeatureDefinition>,
         definition: &SketchPrismDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         if snapshot
             .sketches
             .get(definition.sketch())
@@ -174,13 +174,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
-    fn evaluate_wrapped_cylinder_prism<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_wrapped_cylinder_prism(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchPrismDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_wrapped_cylinder(snapshot)
             .map_err(PartFeatureFailure::Inputs)?;
@@ -215,13 +215,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_replaced_body(face_slot, feature, result)
     }
 
-    pub(super) fn evaluate_loft<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_loft(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchLoftDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let sections = definition
             .resolve(snapshot, &self.datums)
             .map_err(PartFeatureFailure::LoftInput)?;
@@ -236,8 +236,8 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     fn register_new_body(
         &mut self,
         feature: FeatureId,
-        body: Body,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+        body: crate::kernel::NamedSolid,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         self.body_lineage
             .register(feature)
             .map_err(PartFeatureFailure::BodyReference)?;
@@ -245,27 +245,33 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
-    fn apply_boolean_replacement<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn apply_boolean_replacement(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         source: FeatureId,
         key: &[u8],
-        evaluate: impl FnOnce(&mut B, &Body) -> Result<Body, PartFeatureFailure<Failure>>,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+        evaluate: impl FnOnce(
+            &mut crate::kernel::PartKernelEvaluator<'_>,
+            &crate::kernel::NamedSolid,
+        ) -> Result<
+            crate::kernel::NamedSolid,
+            PartFeatureFailure<crate::kernel::EvaluationFailure>,
+        >,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
             .map_err(PartFeatureFailure::BodyReference)?;
         let result = evaluate(backend, &self.bodies[&slot])?;
         self.accept_body_replacement(backend, feature, slot, key, result)
     }
 
-    pub(super) fn evaluate_revolve<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_revolve(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchRevolveDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(|cause| PartFeatureFailure::RevolveInput(Box::new(cause)))?;
@@ -284,13 +290,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.register_new_body(feature, body)
     }
 
-    pub(super) fn evaluate_coil<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_coil(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchCoilDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::CoilInput)?;
@@ -307,12 +313,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.register_new_body(feature, body)
     }
 
-    pub(super) fn evaluate_derived_part<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_derived_part(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &DerivedPartDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition.resolve();
         if !input.include_bodies {
             return Ok(());
@@ -321,25 +327,23 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.register_new_body(feature, body)
     }
 
-    pub(super) fn evaluate_imported_model<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    pub(super) fn evaluate_imported_model(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &ImportedModelDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition.resolve();
         let body = backend.evaluate_imported_model(feature, input)?;
         self.register_new_body(feature, body)
     }
 
-    pub(super) fn evaluate_unwrap<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_unwrap(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &UnwrapDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let (target_key, target_feature) = definition.target_body();
         let slot = resolve_body_slot(
             &self.bodies,
@@ -362,13 +366,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
-    pub(super) fn evaluate_emboss<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_emboss(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchEmbossDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::EmbossInput)?;
@@ -379,13 +383,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.accept_body_replacement(backend, feature, slot, key, result)
     }
 
-    pub(super) fn evaluate_rib<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_rib(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchRibDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::RibInput)?;
@@ -396,13 +400,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.accept_body_replacement(backend, feature, slot, key, result)
     }
 
-    pub(super) fn evaluate_decal<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_decal(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchDecalDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::DecalInput)?;
@@ -413,13 +417,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.accept_body_replacement(backend, feature, slot, key, result)
     }
 
-    pub(super) fn evaluate_sweep<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_sweep(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchSweepDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(|cause| PartFeatureFailure::SweepInput(Box::new(cause)))?;

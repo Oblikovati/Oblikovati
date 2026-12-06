@@ -2,7 +2,7 @@
 //! Evaluate Part Pattern Mirror for surfacing features (`FeatureKind::Surfacing`), committing
 //! each mirrored surface as a new surface body while preserving the original (CAR-01, #4253).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure, body_lineage::BodySlot,
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
 };
 use crate::feature::{
     FeatureId,
@@ -12,16 +12,14 @@ use crate::feature::{
 };
 use std::collections::BTreeSet;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_mirror_surfacing<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_mirror_surfacing(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let mut results = Vec::with_capacity(recipe.sources.len());
         for &source_id in &recipe.sources {

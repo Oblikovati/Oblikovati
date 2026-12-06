@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Surface Trim features during ordered Part replay (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::resolve_body_slot,
 };
 use crate::{
@@ -16,13 +16,13 @@ use crate::{
     sketch::SketchPlane,
 };
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_surface_trim<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_surface_trim(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SurfaceTrimDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let target_slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,

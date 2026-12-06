@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Pattern Sketch Driven Pattern features against resolved sketch points (#3918).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::resolve_body_slot,
 };
 use crate::{
@@ -22,16 +22,14 @@ type ResolvedPrismPatternTarget<'a> = (
     ResolvedSketchDrivenPatternKind<'a>,
 );
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_sketch_driven_pattern<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_sketch_driven_pattern(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SketchDrivenPatternDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let points = self.resolve_pattern_sketch_points(snapshot, definition)?;
         let first_id = *recipe.sources.first().ok_or_else(|| {
@@ -127,7 +125,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         &self,
         snapshot: &DocumentSnapshot,
         definition: &SketchDrivenPatternDefinition,
-    ) -> Result<Vec<[f64; 3]>, PartFeatureFailure<Failure>> {
+    ) -> Result<Vec<[f64; 3]>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let entry = snapshot
             .sketches
@@ -154,12 +152,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(points)
     }
 
-    fn resolve_sketch_driven_prisms<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_sketch_driven_prisms<'a>(
         &self,
         snapshot: &'a DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         source_ids: &[FeatureId],
-    ) -> Result<ResolvedPrismPatternTarget<'a>, PartFeatureFailure<Failure>> {
+    ) -> Result<ResolvedPrismPatternTarget<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let (slot, target_keys, sources) = self.resolve_pattern_prism_sources(
             snapshot,
             backend,

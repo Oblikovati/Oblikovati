@@ -2,9 +2,10 @@
 //! Evaluate topology-aware extended Work Plane features during ordered Part replay (#3918).
 
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-    body_lineage::BodyLineageIndex, body_resolution::resolve_body_face,
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodyLineageIndex,
+    body_resolution::resolve_body_face,
 };
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::{
     feature::{
         FeatureId,
@@ -20,16 +21,14 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_work_plane_extended<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    pub(super) fn evaluate_work_plane_extended(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &PartKernelEvaluator<'_>,
         id: FeatureId,
         definition: &WorkPlaneExtendedDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         let feature = snapshot.work_geometry.get(id).map_err(|_| {
             PartFeatureFailure::Datum(Box::new(WorkGeometryError::Unavailable {
                 feature: id,
@@ -55,15 +54,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     }
 }
 
-struct PartWorkPlaneResolver<'a, B: PartFeatureEvaluator> {
+struct PartWorkPlaneResolver<'a> {
     snapshot: &'a DocumentSnapshot,
     datums: &'a WorkGeometryEvaluation,
-    bodies: &'a BTreeMap<super::body_lineage::BodySlot, B::Body>,
+    bodies: &'a BTreeMap<super::body_lineage::BodySlot, NamedSolid>,
     lineage: &'a BodyLineageIndex,
-    backend: &'a B,
+    backend: &'a PartKernelEvaluator<'a>,
 }
 
-impl<B: PartFeatureEvaluator> WorkPlaneResolver for PartWorkPlaneResolver<'_, B> {
+impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
     fn axis(&self, feature: FeatureId) -> Result<WorkAxisLine, WorkGeometryError> {
         self.datums.axis(feature)
     }
@@ -78,7 +77,7 @@ impl<B: PartFeatureEvaluator> WorkPlaneResolver for PartWorkPlaneResolver<'_, B>
     }
 }
 
-impl<B: PartFeatureEvaluator> WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_, B> {
+impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
     fn topology_vertex(
         &self,
         reference: &WorkPlaneTopologyRef,
@@ -168,11 +167,11 @@ impl<B: PartFeatureEvaluator> WorkPlaneExtendedResolver for PartWorkPlaneResolve
     }
 }
 
-fn resolve_body_entity<B: PartFeatureEvaluator, T>(
-    resolver: &PartWorkPlaneResolver<'_, B>,
+fn resolve_body_entity<T>(
+    resolver: &PartWorkPlaneResolver<'_>,
     source: FeatureId,
     key: &[u8],
-    query: impl Fn(&B::Body) -> Result<T, String>,
+    query: impl Fn(&NamedSolid) -> Result<T, String>,
 ) -> Result<T, WorkGeometryError> {
     super::body_resolution::resolve_named_entity(
         resolver.bodies,

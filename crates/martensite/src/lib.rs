@@ -32,7 +32,7 @@ pub use oblikovati_part::legacy::kernel::{
     FaceCurvatureSample, FaceDifferentialOutput, FaceProbe, FaceSecondDerivativeSample,
     FilletCandidate, FilletHistoryRecord, FilletNamedTopology, MarkEligibility, NamedEdgeHit,
     NamedFaceMesh, NamedKeyedVertexHit, NamedPrismSnapshot, NamedSolid, NamedVertexHit,
-    PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe, PrismFaceRole,
+    PartEvalCounts, PartKernelEvaluator, PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe, PrismFaceRole,
     PrismFaceTopology, PrismHistoryRelation, PrismHistorySource, PrismMeshOptions,
     PrismPresentation, PrismPresentationSource, PrismProbeDefinition, PrismProbeLoop,
     PrismProbeReport, PrismProbeSnapshot, PrismResolution, PrismResolutionPolicy,

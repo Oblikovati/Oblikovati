@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Pattern Mirror features (individual feature mirror and solid/surface mirror, #3918).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     body_lineage::BodySlot,
     body_resolution::{resolve_body_face, resolve_body_slot},
 };
@@ -20,14 +20,14 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_mirror<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_mirror(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MirrorDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let plane = self.resolve_mirror_plane(definition)?;
         match definition.mode() {
             MirrorMode::Features => {
@@ -40,7 +40,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     fn resolve_mirror_plane(
         &self,
         definition: &MirrorDefinition,
-    ) -> Result<ResolvedMirrorPlane, PartFeatureFailure<Failure>> {
+    ) -> Result<ResolvedMirrorPlane, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         match recipe.plane_ref {
             Some(MirrorPlaneRef::Origin(origin)) => Ok(ResolvedMirrorPlane {
@@ -67,13 +67,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
     }
 
-    fn evaluate_mirror_solid<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_mirror_solid(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let target_key = definition.target_body().ok_or_else(|| {
             PartFeatureFailure::BodyReference("solid mirror: expected a target solid body".into())
@@ -153,14 +153,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
-    fn evaluate_mirror_features<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_mirror_features(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         if recipe.sources.is_empty() {
             return Err(PartFeatureFailure::Unsupported(
@@ -188,20 +188,20 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.evaluate_mirror_mixed_features(snapshot, backend, feature, definition, plane)
     }
 
-    fn evaluate_mirror_mixed_features<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_mirror_mixed_features(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let ordered = order_mirror_sources(snapshot, &recipe.sources);
         let occurrence = reflection_occurrence(plane);
         let mut slot: Option<BodySlot> = None;
         let mut target_keys: Vec<Vec<u8>> = Vec::new();
-        let mut working: Option<Body> = None;
+        let mut working: Option<crate::kernel::NamedSolid> = None;
         for source_id in ordered {
             let authored = snapshot
                 .work_geometry
@@ -261,14 +261,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_mirror_feature_result(backend, feature, slot, &target_keys, result)
     }
 
-    fn commit_mirror_feature_result<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn commit_mirror_feature_result(
         &mut self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         slot: BodySlot,
         target_keys: &[Vec<u8>],
-        result: Body,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+        result: crate::kernel::NamedSolid,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         for key in target_keys {
             backend
                 .verify_body_reference(&result, key)
@@ -277,12 +277,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_replaced_body(slot, feature, result)
     }
 
-    fn mirror_source_slot<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn mirror_source_slot(
         &self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         source_id: FeatureId,
         definition: &PartFeatureDefinition,
-    ) -> Result<(BodySlot, Vec<u8>), PartFeatureFailure<Failure>> {
+    ) -> Result<(BodySlot, Vec<u8>), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let (source_feature, key) = match definition {
             PartFeatureDefinition::SketchPrism(prism) => {
                 let target = prism.boolean_target().ok_or_else(|| {
@@ -324,7 +324,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         snapshot: &'a DocumentSnapshot,
         source_id: FeatureId,
         definition: &'a PartFeatureDefinition,
-    ) -> Result<ResolvedMirrorFeatureKind<'a>, PartFeatureFailure<Failure>> {
+    ) -> Result<ResolvedMirrorFeatureKind<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         match definition {
             PartFeatureDefinition::SketchEmboss(emboss) => {
                 let resolved = emboss
@@ -379,14 +379,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
     }
 
-    fn resolve_mirror_prism_source<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_mirror_prism_source<'a>(
         &self,
         snapshot: &'a DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         source_id: FeatureId,
         prism: &'a crate::feature::sketch_prism::SketchPrismDefinition,
-        body: &Body,
-    ) -> Result<PatternPrismSource<'a>, PartFeatureFailure<Failure>> {
+        body: &crate::kernel::NamedSolid,
+    ) -> Result<PatternPrismSource<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let target = prism.boolean_target().ok_or_else(|| {
             PartFeatureFailure::Unsupported(format!(
                 "mirror source {source_id:?}: expected a Join or Cut extrusion"
@@ -410,14 +410,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         })
     }
 
-    fn evaluate_mirror_prisms<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_mirror_prisms(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let mut slot = None;
         let mut sources = Vec::new();

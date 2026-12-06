@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate isolated blend replacements before changing the current body set.
 use super::{
-    PartBlendKind, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartBlendKind, PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::resolve_body_slot,
 };
 use crate::{
@@ -17,14 +17,14 @@ struct BlendInput<'a> {
     kind: PartBlendKind,
 }
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_fillet<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_fillet(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &FilletDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::FilletInput)?;
@@ -52,13 +52,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             },
         )
     }
-    pub(super) fn evaluate_chamfer<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_chamfer(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &ChamferDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::ChamferInput)?;
@@ -86,12 +86,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             },
         )
     }
-    fn evaluate_blend<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_blend(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         input: BlendInput<'_>,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,

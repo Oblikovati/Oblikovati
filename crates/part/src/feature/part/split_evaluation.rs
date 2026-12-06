@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Modify Split features (face splits and multi-body solid splits, #3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure, body_lineage::BodySlot,
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
     body_resolution::resolve_body_slot,
 };
 use crate::{
@@ -20,14 +20,14 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_split<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_split(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SplitDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -89,10 +89,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
-    fn resolve_split_tool<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_split_tool(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         tool: &SplitTool,
     ) -> Result<ResolvedSplitTool, String> {
         match tool {
@@ -108,10 +108,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
     }
 
-    fn resolve_sketch_curve<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_sketch_curve(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         sketch_id: DocumentSketchId,
         entity: SketchEntityId,
     ) -> Result<ResolvedSplitCurve, String> {

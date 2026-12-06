@@ -116,13 +116,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .body_reference_key(self.history, self.document)
             .map_err(PartFeatureFailure::BodyReference)?
             .to_vec();
-        let prism = self
-            .prism
-            .as_mut()
+        let policy = self
+            .resolution
             .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seed = prism
-            .evaluate_prism(
+        let seed = self
+            .evaluate_certified_prism(
                 source,
+                policy,
                 ResolvedSketchPrism {
                     sketch: ResolvedDocumentSketch { ..emboss.sketch },
                     sweep_start: emboss.sketch.plane,

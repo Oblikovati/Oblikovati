@@ -4,9 +4,8 @@
 //! This telemetry is non-persisted runtime metadata stored on [`PartFeatureEvaluation`]
 //! keyed by [`FeatureId`]. It is intentionally excluded from `.opd` serialization.
 
-use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-};
+use super::{PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure};
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::{
     feature::{
         FeatureId,
@@ -67,13 +66,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             record.facet_count = facet_count;
         }
     }
+}
 
-    pub(super) fn evaluate_entry_timed<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    pub(super) fn evaluate_entry_timed(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         id: FeatureId,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         let input_cv_count = snapshot
             .work_geometry
             .get(id)

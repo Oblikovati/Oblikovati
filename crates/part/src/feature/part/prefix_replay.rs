@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Replay a candidate tail while borrowing an unchanged complete prefix.
-use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-    prefix_replay_backend::{PrefixBackend, PrefixBody},
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure};
 use crate::{
     feature::{FeatureHealthRecord, FeatureId, FeatureReplayController, FeatureReplayRange},
     history::DocumentSnapshot,
+    kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use std::borrow::Cow;
 
-/// A private candidate result that borrows its unchanged source bodies.
+/// A private candidate result replayed after an unchanged complete prefix.
 pub struct BorrowedPartReplay<'a, Body, Failure>(
-    PartFeatureEvaluation<PrefixBody<'a, Body>, Failure>,
+    PartFeatureEvaluation<Body, Failure>,
+    std::marker::PhantomData<&'a ()>,
 );
 impl<Body, Failure> BorrowedPartReplay<'_, Body, Failure> {
     /// Inspect ordered candidate health; example: `candidate.health()` after preview.
@@ -29,11 +28,11 @@ impl<Body, Failure> BorrowedPartReplay<'_, Body, Failure> {
     }
     /// Borrow a candidate body for exact validation; example: `candidate.body(feature)`.
     pub fn body(&self, feature: FeatureId) -> Option<&Body> {
-        self.0.body(feature).map(PrefixBody::get)
+        self.0.body(feature)
     }
     /// Resolve a producer through later body replacements; example: `candidate.body_from_source(feature)?`.
     pub fn body_from_source(&self, feature: FeatureId) -> Result<&Body, String> {
-        self.0.body_from_source(feature).map(PrefixBody::get)
+        self.0.body_from_source(feature)
     }
 }
 
@@ -44,7 +43,7 @@ impl<Body, Failure: Clone> BorrowedPartReplay<'_, Body, Failure> {
         &self,
         mut capture: impl FnMut(FeatureId, &Body) -> Result<Mapped, E>,
     ) -> Result<PartFeatureEvaluation<Mapped, Failure>, E> {
-        self.0.try_map_bodies(|id, body| capture(id, body.get()))
+        self.0.try_map_bodies(|id, body| capture(id, body))
     }
 }
 
@@ -107,15 +106,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     }
 }
 
-impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     /// Replay a candidate after an unchanged complete prefix, without publishing it.
     /// Example: `current.replay_candidate_tail(&candidate, &mut backend)?`.
     /// The caller must keep the original result's document and policy current.
-    pub fn replay_candidate_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn replay_candidate_tail<'a>(
         &'a self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-    ) -> Result<BorrowedPartReplay<'a, Body, Failure>, String> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>, String> {
         let source = self
             .source
             .as_deref()
@@ -141,12 +140,12 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             },
         )
     }
-    pub(super) fn replay_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn replay_tail<'a>(
         &'a self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         range: FeatureReplayRange,
-    ) -> Result<BorrowedPartReplay<'a, Body, Failure>, String> {
+    ) -> Result<BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>, String> {
         let sequence =
             super::body_dependencies::with_replacement_reads(candidate.effective_work_geometry())
                 .map_err(|error| error.to_string())?;
@@ -157,31 +156,20 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             &candidate.parameters,
         )
         .map_err(|error| error.to_string())?;
-        let mut result = self.borrow_prefix();
+        let mut result = self.clone_prefix();
         let mut candidate = Cow::Borrowed(candidate);
-        let mut backend = PrefixBackend(backend, std::marker::PhantomData);
         result
-            .replay(
-                &mut candidate,
-                &mut backend,
-                &mut controller,
-                None,
-                &mut || false,
-            )
+            .replay(&mut candidate, backend, &mut controller, None, &mut || false)
             .map_err(|error| error.to_string())?;
-        result.refresh_sketch_references(&candidate, &backend);
+        result.refresh_sketch_references(&candidate, backend);
         result.health = controller.finish().map_err(|error| error.to_string())?;
         result.source = Some(std::sync::Arc::new(candidate.as_ref().clone()));
-        Ok(BorrowedPartReplay(result))
+        Ok(BorrowedPartReplay(result, std::marker::PhantomData))
     }
-    fn borrow_prefix(&self) -> PartFeatureEvaluation<PrefixBody<'_, Body>, Failure> {
-        PartFeatureEvaluation {
+    fn clone_prefix(&self) -> Self {
+        Self {
             datums: self.datums.clone(),
-            bodies: self
-                .bodies
-                .iter()
-                .map(|(id, body)| (*id, PrefixBody::Retained(body)))
-                .collect(),
+            bodies: self.bodies.clone(),
             body_lineage: self.body_lineage.clone(),
             deleted: self.deleted.clone(),
             health: self.health.clone(),

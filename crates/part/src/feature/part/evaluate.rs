@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluator, PartFeatureProgramError,
-    body_resolution::resolve_body_face,
+    PartFeatureDefinition, PartFeatureProgramError, body_resolution::resolve_body_face,
 };
 use crate::{
     feature::{
@@ -10,6 +9,7 @@ use crate::{
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
     },
     history::DocumentSnapshot,
+    kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use std::{borrow::Cow, collections::BTreeMap};
 /// Decline a named-face query when a diagnostic evaluator cannot resolve it.
@@ -106,18 +106,6 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
         datums
     }
-    /// Resolve a prospective sketch support against this part result.
-    /// Example: `part.datum_evaluation_for_face(&backend, &reference)?` before sketch creation.
-    pub fn datum_evaluation_for_face<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
-        &self,
-        backend: &B,
-        reference: &crate::feature::work_plane::WorkPlaneFaceReference,
-    ) -> Result<WorkGeometryEvaluation, WorkGeometryError> {
-        let plane = resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)?;
-        let mut datums = self.datum_evaluation();
-        datums.insert_sketch_face(reference, plane);
-        Ok(datums)
-    }
     pub(super) fn empty() -> Self {
         Self {
             datums: WorkGeometryEvaluation::default(),
@@ -177,64 +165,78 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.bodies.remove(&feature.into())
     }
 }
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    /// Resolve a prospective sketch support against this part result.
+    /// Example: `part.datum_evaluation_for_face(&backend, &reference)?` before sketch creation.
+    pub fn datum_evaluation_for_face(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        reference: &crate::feature::work_plane::WorkPlaneFaceReference,
+    ) -> Result<WorkGeometryEvaluation, WorkGeometryError> {
+        let plane = resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)?;
+        let mut datums = self.datum_evaluation();
+        datums.insert_sketch_face(reference, plane);
+        Ok(datums)
+    }
+}
 impl DocumentSnapshot {
     /// Replay every active datum and prism input with local failure quarantine.
     /// Example: `let result = snapshot.evaluate_part_features(&mut backend)?;` never reuses last-good outputs.
-    pub fn evaluate_part_features<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_features(
         &self,
-        backend: &mut B,
-    ) -> Result<PartFeatureEvaluation<B::Body, B::Failure>, PartFeatureProgramError> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<PartFeatureEvaluation<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.evaluate_part_features_cancellable(backend, || false)
     }
     /// Poll cancellation between entries and discard an incomplete report.
     /// Example: `snapshot.evaluate_part_features_cancellable(&mut backend, || scope.is_superseded())?`.
-    pub fn evaluate_part_features_cancellable<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_features_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         mut cancelled: impl FnMut() -> bool,
-    ) -> Result<PartFeatureEvaluation<B::Body, B::Failure>, PartFeatureProgramError> {
+    ) -> Result<PartFeatureEvaluation<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.replay_part_with_sketches(backend, None, &mut cancelled)
             .map(|(result, _)| result)
     }
     /// Recompute sketches in feature order using each current datum prefix.
     /// Example: `let (part, sketches) = snapshot.recompute_part_with_sketches(&mut backend, options)?`.
-    pub fn recompute_part_with_sketches<B: PartFeatureEvaluator>(
+    pub fn recompute_part_with_sketches(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: crate::eval_source::SketchSolveLimits,
-    ) -> Result<RecomputedPart<B::Body, B::Failure>, PartFeatureProgramError> {
+    ) -> Result<RecomputedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.recompute_part_with_sketches_cancellable(backend, options, || false)
     }
     /// Recompute an ordered part and discard all results on cancellation.
     /// Example: `snapshot.recompute_part_with_sketches_cancellable(&mut backend, options, || false)?`.
-    pub fn recompute_part_with_sketches_cancellable<B: PartFeatureEvaluator>(
+    pub fn recompute_part_with_sketches_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: crate::eval_source::SketchSolveLimits,
         mut cancelled: impl FnMut() -> bool,
-    ) -> Result<RecomputedPart<B::Body, B::Failure>, PartFeatureProgramError> {
+    ) -> Result<RecomputedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         let (part, candidate) =
             self.replay_part_with_sketches(backend, Some(options), &mut cancelled)?;
         Ok((part, candidate.into_owned().sketches))
     }
-    fn replay_part_with_sketches<'a, B: PartFeatureEvaluator>(
+    fn replay_part_with_sketches<'a>(
         &'a self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
-    ) -> Result<PartReplayCandidate<'a, B::Body, B::Failure>, PartFeatureProgramError> {
+    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.replay_part_with_sketches_observed(backend, options, cancelled, &mut |_, _| {})
     }
-    pub(super) fn replay_part_with_sketches_observed<'a, B: PartFeatureEvaluator>(
+    pub(super) fn replay_part_with_sketches_observed<'a>(
         &'a self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
         observe: &mut impl FnMut(
-            &PartFeatureEvaluation<B::Body, B::Failure>,
-            &[FeatureHealthRecord<PartFeatureFailure<B::Failure>>],
+            &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+            &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
         ),
-    ) -> Result<PartReplayCandidate<'a, B::Body, B::Failure>, PartFeatureProgramError> {
+    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         let range = self.part_replay_range()?;
         let sequence =
             super::body_dependencies::with_replacement_reads(self.effective_work_geometry())?;
@@ -285,15 +287,15 @@ impl DocumentSnapshot {
         Ok((evaluation, candidate))
     }
 }
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn replay<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    pub(super) fn replay(
         &mut self,
         snapshot: &mut Cow<'_, DocumentSnapshot>,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         controller: &mut FeatureReplayController<
             '_,
             PartFeatureDefinition,
-            PartFeatureFailure<Failure>,
+            PartFeatureFailure<EvaluationFailure>,
         >,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
@@ -307,12 +309,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             &mut |_, _| {},
         )
     }
-    pub(super) fn refresh_sketch_references<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    pub(super) fn refresh_sketch_references(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &PartKernelEvaluator<'_>,
     ) {
         use crate::document_sketch::SketchPlacement;
         let mut faces = BTreeMap::new();
@@ -339,12 +339,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.datums.replace_sketch_faces(faces);
         self.datums.replace_sketch_frame_origins(origins);
     }
-    pub(super) fn evaluate_entry<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_entry(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         id: FeatureId,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         let feature = snapshot.work_geometry.get(id).map_err(|_| {
             PartFeatureFailure::Datum(Box::new(WorkGeometryError::Unavailable {
                 feature: id,

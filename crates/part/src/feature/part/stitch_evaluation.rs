@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Surface Stitch features across two or more selected surface bodies (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::resolve_body_slot,
 };
 use crate::feature::{FeatureId, stitch::StitchDefinition};
 use std::collections::BTreeSet;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_stitch<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_stitch(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &StitchDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let mut seen = BTreeSet::new();
         let mut slots = Vec::with_capacity(definition.surfaces().len());
         for (&source, key) in definition

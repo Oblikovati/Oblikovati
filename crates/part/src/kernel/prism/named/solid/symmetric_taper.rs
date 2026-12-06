@@ -230,9 +230,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             symmetric: false,
             flip_side_to_cut: false,
         };
-        let snap = match &mut self.prism {
-            Some(prism) => prism.evaluate_prism(feature, half_input)?,
-            None => self.diagnostic.evaluate_prism(feature, half_input)?,
+        let snap = match self.resolution {
+            Some(policy) => self.evaluate_certified_prism(feature, policy, half_input)?,
+            None => self.evaluate_diagnostic_prism(feature, half_input)?,
         };
         let resolution = snap.certification.as_ref().map(|e| e.resolution);
         let volume = snap.snapshot.report().properties.volume;

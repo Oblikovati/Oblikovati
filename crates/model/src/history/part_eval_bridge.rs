@@ -5,13 +5,11 @@
 use super::{DocumentEditHistory, DocumentSnapshot};
 use crate::feature::{
     FeatureReplayRange,
-    part::{
-        PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureProgramError,
-        PartReplayCheckpoints,
-    },
+    part::{PartFeatureEvaluation, PartFeatureProgramError, PartReplayCheckpoints},
 };
-use oblikovati_part::legacy::eval_source::{
-    PartEvalSnapshot, PartEvalSource, PartHistoryOwner, SketchSolveLimits,
+use oblikovati_part::legacy::{
+    eval_source::{PartEvalSnapshot, PartEvalSource, PartHistoryOwner, SketchSolveLimits},
+    kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use oblikovati_solve::nonlinear::SolveOptions;
 
@@ -106,31 +104,31 @@ impl DocumentSnapshot {
     }
 
     /// Evaluate ordered part features once.
-    pub fn evaluate_part_features<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_features(
         &self,
-        backend: &mut B,
-    ) -> Result<PartFeatureEvaluation<B::Body, B::Failure>, PartFeatureProgramError> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<PartFeatureEvaluation<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.to_part_eval_snapshot().evaluate_part_features(backend)
     }
 
     /// Evaluate ordered part features with cancellation checks.
-    pub fn evaluate_part_features_cancellable<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_features_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         cancelled: impl FnMut() -> bool,
-    ) -> Result<PartFeatureEvaluation<B::Body, B::Failure>, PartFeatureProgramError> {
+    ) -> Result<PartFeatureEvaluation<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.to_part_eval_snapshot()
             .evaluate_part_features_cancellable(backend, cancelled)
     }
 
     /// Recompute sketches and part features together in program order.
-    pub fn recompute_part_with_sketches<B: PartFeatureEvaluator>(
+    pub fn recompute_part_with_sketches(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: SolveOptions,
     ) -> Result<
         (
-            PartFeatureEvaluation<B::Body, B::Failure>,
+            PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
             crate::document_sketch::DocumentSketches,
         ),
         PartFeatureProgramError,
@@ -140,14 +138,14 @@ impl DocumentSnapshot {
     }
 
     /// Recompute sketches and part features with cancellation checks.
-    pub fn recompute_part_with_sketches_cancellable<B: PartFeatureEvaluator>(
+    pub fn recompute_part_with_sketches_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: SolveOptions,
         cancelled: impl FnMut() -> bool,
     ) -> Result<
         (
-            PartFeatureEvaluation<B::Body, B::Failure>,
+            PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
             crate::document_sketch::DocumentSketches,
         ),
         PartFeatureProgramError,
@@ -157,49 +155,37 @@ impl DocumentSnapshot {
     }
 
     /// Evaluate once and retain each ordered feature checkpoint prefix.
-    pub fn evaluate_part_with_checkpoints<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_with_checkpoints(
         &self,
-        backend: &mut B,
-    ) -> Result<PartReplayCheckpoints<B::Body, B::Failure>, PartFeatureProgramError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<PartReplayCheckpoints<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.to_part_eval_snapshot()
             .evaluate_part_with_checkpoints(backend)
     }
 
     /// Evaluate with checkpoints and cancellation checks.
-    pub fn evaluate_part_with_checkpoints_cancellable<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_with_checkpoints_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         cancelled: impl FnMut() -> bool,
-    ) -> Result<PartReplayCheckpoints<B::Body, B::Failure>, PartFeatureProgramError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+    ) -> Result<PartReplayCheckpoints<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.to_part_eval_snapshot()
             .evaluate_part_with_checkpoints_cancellable(backend, cancelled)
     }
 
     /// Recompute sketches and checkpoints together with cancellation checks.
-    pub fn recompute_part_with_checkpoints_cancellable<B: PartFeatureEvaluator>(
+    pub fn recompute_part_with_checkpoints_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: SolveOptions,
         cancelled: impl FnMut() -> bool,
     ) -> Result<
         (
-            PartReplayCheckpoints<B::Body, B::Failure>,
+            PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
             crate::document_sketch::DocumentSketches,
         ),
         PartFeatureProgramError,
-    >
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+    > {
         self.to_part_eval_snapshot()
             .recompute_part_with_checkpoints_cancellable(backend, to_limits(options), cancelled)
     }

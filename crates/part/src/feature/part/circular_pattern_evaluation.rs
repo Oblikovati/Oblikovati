@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Pattern Circular Pattern features (extrusion and non-extrusion features, #3918).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     body_lineage::BodySlot,
     body_resolution::{resolve_body_face, resolve_body_slot},
 };
@@ -22,16 +22,14 @@ use crate::{
 
 type PatternPrismSources<'a> = (BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>);
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_circular_pattern<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_circular_pattern(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &CircularPatternDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let axis = self.resolve_circular_axis(definition)?;
         let occurrences = definition
             .occurrences_on_axis(&snapshot.parameters, axis)
@@ -155,7 +153,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     fn resolve_circular_axis(
         &self,
         definition: &CircularPatternDefinition,
-    ) -> Result<ResolvedCircularAxis, PartFeatureFailure<Failure>> {
+    ) -> Result<ResolvedCircularAxis, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         match recipe.axis_ref {
             Some(CircularPatternAxisRef::Origin(origin)) => Ok(ResolvedCircularAxis {
@@ -185,7 +183,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     fn resolve_circular_point(
         &self,
         point: Option<CircularPatternPointRef>,
-    ) -> Result<Option<[f64; 3]>, PartFeatureFailure<Failure>> {
+    ) -> Result<Option<[f64; 3]>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         match point {
             None => Ok(None),
             Some(CircularPatternPointRef::OriginCenter) => Ok(Some([0.0, 0.0, 0.0])),
@@ -198,14 +196,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
     }
 
-    fn evaluate_circular_prisms<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_circular_prisms(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &CircularPatternDefinition,
         occurrences: &[ExtrusionPatternOccurrence],
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
         let (slot, target_keys, sources) = self.resolve_pattern_prism_sources(
             snapshot,
@@ -228,17 +226,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_replaced_body(slot, feature, result)
     }
 
-    pub(super) fn resolve_pattern_prism_sources<
-        'a,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    pub(super) fn resolve_pattern_prism_sources<'a>(
         &self,
         snapshot: &'a DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         source_ids: &[FeatureId],
         source_label: &str,
         pattern_label: &str,
-    ) -> Result<PatternPrismSources<'a>, PartFeatureFailure<Failure>> {
+    ) -> Result<PatternPrismSources<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let mut slot: Option<BodySlot> = None;
         let mut target_keys = Vec::with_capacity(source_ids.len());
         let mut sources = Vec::with_capacity(source_ids.len());

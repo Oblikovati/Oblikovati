@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Surface Fit Mesh Face features during ordered part replay (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::{resolve_body_face, resolve_body_frame_origin, resolve_body_slot},
 };
 use crate::{
@@ -12,15 +12,13 @@ use crate::{
     history::DocumentSnapshot,
 };
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_fit_mesh_face<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_fit_mesh_face(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &FitMeshFaceDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let target_slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -40,12 +38,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
-    pub(super) fn evaluate_datum_entry<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_datum_entry(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         id: FeatureId,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let bodies = &self.bodies;
         let lineage = &self.body_lineage;
         let resolve_face = |reference: &WorkPlaneFaceReference| {

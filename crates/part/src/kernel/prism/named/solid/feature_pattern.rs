@@ -106,13 +106,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let failure = |cause| pattern_failure(feature, cause);
-        let prism = self
-            .prism
-            .as_mut()
+        let policy = self
+            .resolution
             .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seed = prism
-            .evaluate_prism(
+        let seed = self
+            .evaluate_certified_prism(
                 source.source,
+                policy,
                 ResolvedSketchPrism {
                     sketch: ResolvedDocumentSketch {
                         ..source.prism.sketch
@@ -157,10 +157,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let wedges =
             build_chamfer_seed_wedges(self.history, self.document, body, chamfer_source, distance)
                 .map_err(failure)?;
-        let resolution = self
-            .prism
-            .as_ref()
-            .map(|p| policy_resolution(p.resolution_policy()));
+        let resolution = self.resolution.map(policy_resolution);
         let mut tools = Vec::new();
         for &occurrence in occurrences {
             let marker = occurrence_name(self.document, feature, chamfer_source, occurrence)
@@ -194,10 +191,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let base_shape = body
             .native_shape(self.history, self.document)
             .map_err(failure)?;
-        let resolution = self
-            .prism
-            .as_ref()
-            .map(|p| policy_resolution(p.resolution_policy()));
+        let resolution = self.resolution.map(policy_resolution);
         if body.is_surface() {
             return self.apply_surface_body_pattern(
                 feature,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::{resolve_body_face, resolve_body_slot},
 };
 use crate::{
@@ -25,16 +25,14 @@ type ResolvedPatternSources<'a> = (
     Vec<&'a [u8]>,
 );
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_extrusion_pattern<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_extrusion_pattern(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &PartFeatureDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let (source_ids, occurrences, rect_def) = match definition {
             PartFeatureDefinition::RectangularPattern(pattern) => (
                 &pattern.recipe().sources,
@@ -80,13 +78,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_replaced_body(slot, feature, result)
     }
 
-    fn resolve_pattern_sources<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_pattern_sources<'a>(
         &self,
         snapshot: &'a DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         source_ids: &[FeatureId],
         solid_mode: bool,
-    ) -> Result<ResolvedPatternSources<'a>, PartFeatureFailure<Failure>> {
+    ) -> Result<ResolvedPatternSources<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let mut slot = None;
         let mut sources = Vec::new();
         let mut target_keys: Vec<&'a [u8]> = Vec::new();
@@ -187,14 +185,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok((slot, sources, target_keys))
     }
 
-    fn require_common_slot<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn require_common_slot(
         &self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         slot: &mut Option<super::body_lineage::BodySlot>,
         source: FeatureId,
         target_source: FeatureId,
         target_key: &[u8],
-    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<Failure>> {
+    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let current = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -218,7 +216,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         &self,
         slot: &mut Option<super::body_lineage::BodySlot>,
         source: FeatureId,
-    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<Failure>> {
+    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let owners: Vec<_> = self.body_lineage.candidates(source).collect();
         let [current] = owners.as_slice() else {
             return Err(PartFeatureFailure::BodyReference(format!(
@@ -296,14 +294,14 @@ fn resolve_boundary(
     })
 }
 
-fn evaluate_pattern_backend<B: PartFeatureEvaluator>(
-    backend: &mut B,
+fn evaluate_pattern_backend(
+    backend: &mut crate::kernel::PartKernelEvaluator<'_>,
     feature: FeatureId,
-    body: &B::Body,
+    body: &crate::kernel::NamedSolid,
     sources: &[PatternFeatureSource<'_>],
     occurrences: &[ExtrusionPatternOccurrence],
     boundary: Option<&ResolvedPatternBoundary>,
-) -> Result<B::Body, PartFeatureFailure<B::Failure>> {
+) -> Result<crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
     let all_prisms = sources
         .iter()
         .all(|source| matches!(source, PatternFeatureSource::Prism(_)));
@@ -318,31 +316,6 @@ fn evaluate_pattern_backend<B: PartFeatureEvaluator>(
         return backend.evaluate_extrusion_pattern(feature, body, &prisms, occurrences);
     }
     backend.evaluate_feature_pattern(feature, body, sources, occurrences, boundary)
-}
-
-pub(super) fn fallback_feature_pattern<B: PartFeatureEvaluator + ?Sized>(
-    backend: &mut B,
-    feature: FeatureId,
-    body: &B::Body,
-    sources: &[PatternFeatureSource<'_>],
-    occurrences: &[ExtrusionPatternOccurrence],
-    boundary: Option<&ResolvedPatternBoundary>,
-) -> Result<B::Body, PartFeatureFailure<B::Failure>> {
-    if boundary.is_some() {
-        return Err(PartFeatureFailure::Unsupported(
-            "rectangular pattern boundary: expected a certified boundary evaluator".into(),
-        ));
-    }
-    let mut prisms = Vec::with_capacity(sources.len());
-    for source in sources {
-        let PatternFeatureSource::Prism(prism) = source else {
-            return Err(PartFeatureFailure::Unsupported(
-                "rectangular pattern: expected a generalized pattern evaluator".into(),
-            ));
-        };
-        prisms.push(clone_pattern_prism_source(prism));
-    }
-    backend.evaluate_extrusion_pattern(feature, body, &prisms, occurrences)
 }
 
 fn clone_pattern_prism_source<'a>(prism: &PatternPrismSource<'a>) -> PatternPrismSource<'a> {

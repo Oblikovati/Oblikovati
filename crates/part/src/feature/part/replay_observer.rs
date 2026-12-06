@@ -2,26 +2,26 @@
 //! Observe each completed feature boundary during ordered replay.
 use super::evaluate::require_replay_current;
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-    PartFeatureProgramError,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure, PartFeatureProgramError,
 };
 use crate::feature::{FeatureHealthRecord, FeatureReplayController, FeatureReplayStep};
 use crate::history::DocumentSnapshot;
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use std::borrow::Cow;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn replay_observed<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    pub(super) fn replay_observed(
         &mut self,
         snapshot: &mut Cow<'_, DocumentSnapshot>,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         controller: &mut FeatureReplayController<
             '_,
             PartFeatureDefinition,
-            PartFeatureFailure<Failure>,
+            PartFeatureFailure<EvaluationFailure>,
         >,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
-        observe: &mut impl FnMut(&Self, &[FeatureHealthRecord<PartFeatureFailure<Failure>>]),
+        observe: &mut impl FnMut(&Self, &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>]),
     ) -> Result<(), PartFeatureProgramError> {
         loop {
             require_replay_current(cancelled(), controller.records().len())?;

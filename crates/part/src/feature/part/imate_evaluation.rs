@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate named iMate inputs and preserve body lineage (#3918).
-use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
+use super::{PartFeatureEvaluation, PartFeatureFailure};
 use crate::feature::{FeatureId, imate::IMateDefinition};
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_imate<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_imate(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &IMateDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve()
             .map_err(PartFeatureFailure::IMateInput)?;

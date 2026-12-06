@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::{resolve_body_face, resolve_body_face_slot, resolve_body_slot},
 };
 use crate::{
@@ -17,17 +17,14 @@ use crate::{
     history::DocumentSnapshot,
 };
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn try_resolve_surface_bounds<
-        'a,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn try_resolve_surface_bounds<'a>(
         &'a self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &'a SketchPrismDefinition,
-        target_body: Option<&'a Body>,
-    ) -> Result<Option<SurfaceExtrudeBounds<'a, Body>>, PartFeatureFailure<Failure>> {
+        target_body: Option<&'a crate::kernel::NamedSolid>,
+    ) -> Result<Option<SurfaceExtrudeBounds<'a, crate::kernel::NamedSolid>>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         if let Some(SketchPrismExtent::Directional { first, second }) = definition.extent() {
             return self
                 .resolve_directional_surface_bounds(
@@ -83,18 +80,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }))
     }
 
-    fn resolve_directional_surface_bounds<
-        'a,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    fn resolve_directional_surface_bounds<'a>(
         &'a self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &'a SketchPrismDefinition,
-        target_body: Option<&'a Body>,
+        target_body: Option<&'a crate::kernel::NamedSolid>,
         first: &'a ExtrudeEndCondition,
         second: Option<&'a ExtrudeEndCondition>,
-    ) -> Result<SurfaceExtrudeBounds<'a, Body>, PartFeatureFailure<Failure>> {
+    ) -> Result<SurfaceExtrudeBounds<'a, crate::kernel::NamedSolid>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let sketch = snapshot
             .require_converged_sketch_with_datums(definition.sketch(), &self.datums)
             .map_err(|cause| {
@@ -138,16 +132,16 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn resolve_end_condition_bound<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_end_condition_bound<'a>(
         &'a self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         condition: &'a ExtrudeEndCondition,
         origin: [f64; 3],
         normal: [f64; 3],
         sign: f64,
-        target_body: Option<&'a Body>,
-    ) -> Result<SurfaceExtrudeBound<'a, Body>, PartFeatureFailure<Failure>> {
+        target_body: Option<&'a crate::kernel::NamedSolid>,
+    ) -> Result<SurfaceExtrudeBound<'a, crate::kernel::NamedSolid>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         match condition {
             ExtrudeEndCondition::Blind { distance } => {
                 let d = distance
@@ -223,9 +217,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
 
     fn require_extrude_target_body<'a>(
         &'a self,
-        target_body: Option<&'a Body>,
+        target_body: Option<&'a crate::kernel::NamedSolid>,
         label: &str,
-    ) -> Result<&'a Body, PartFeatureFailure<Failure>> {
+    ) -> Result<&'a crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         if let Some(body) = target_body {
             return Ok(body);
         }
@@ -239,11 +233,11 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         )))
     }
 
-    fn resolve_work_plane_bound<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_work_plane_bound<'a>(
         &'a self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         reference: &'a WorkPlaneReference,
-    ) -> Result<SurfaceExtrudeBound<'a, Body>, PartFeatureFailure<Failure>> {
+    ) -> Result<SurfaceExtrudeBound<'a, crate::kernel::NamedSolid>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         match reference {
             WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
                 let slot = resolve_body_face_slot(&self.bodies, &self.body_lineage, backend, face)
@@ -275,14 +269,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
     }
 
-    pub(super) fn replace_with_prism<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn replace_with_prism(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         target: &SketchPrismTarget,
         definition: &SketchPrismDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -328,16 +322,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.accept_body_replacement(backend, feature, slot, target.key(), result)
     }
 
-    pub(super) fn accept_body_replacement<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    pub(super) fn accept_body_replacement(
         &mut self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         slot: super::body_lineage::BodySlot,
         key: &[u8],
-        result: Body,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+        result: crate::kernel::NamedSolid,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         backend
             .verify_body_reference(&result, key)
             .map_err(PartFeatureFailure::BodyReference)?;

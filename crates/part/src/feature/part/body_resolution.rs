@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve an exact body or face name without accepting ambiguous matches.
-use super::{
-    PartFeatureEvaluator,
-    body_lineage::{BodyLineageIndex, BodySlot},
-};
+use super::body_lineage::{BodyLineageIndex, BodySlot};
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::feature::{
     FeatureId, work_geometry::WorkGeometryError, work_plane::WorkPlaneFaceReference,
 };
 use std::collections::BTreeMap;
 
-pub(super) fn resolve_body_slot<B: PartFeatureEvaluator>(
-    bodies: &BTreeMap<BodySlot, B::Body>,
+pub(super) fn resolve_body_slot(
+    bodies: &BTreeMap<BodySlot, NamedSolid>,
     lineage: &BodyLineageIndex,
-    backend: &B,
+    backend: &PartKernelEvaluator<'_>,
     source: FeatureId,
     key: &[u8],
 ) -> Result<BodySlot, String> {
@@ -22,10 +20,10 @@ pub(super) fn resolve_body_slot<B: PartFeatureEvaluator>(
     .map(|(id, ())| id)
 }
 
-pub(super) fn resolve_body_face_slot<B: PartFeatureEvaluator>(
-    bodies: &BTreeMap<BodySlot, B::Body>,
+pub(super) fn resolve_body_face_slot(
+    bodies: &BTreeMap<BodySlot, NamedSolid>,
     lineage: &BodyLineageIndex,
-    backend: &B,
+    backend: &PartKernelEvaluator<'_>,
     reference: &WorkPlaneFaceReference,
 ) -> Result<BodySlot, String> {
     resolve_reference(
@@ -38,10 +36,10 @@ pub(super) fn resolve_body_face_slot<B: PartFeatureEvaluator>(
     .map(|(slot, ())| slot)
 }
 
-pub(super) fn resolve_body_face<B: PartFeatureEvaluator>(
-    bodies: &BTreeMap<BodySlot, B::Body>,
+pub(super) fn resolve_body_face(
+    bodies: &BTreeMap<BodySlot, NamedSolid>,
     lineage: &BodyLineageIndex,
-    backend: &B,
+    backend: &PartKernelEvaluator<'_>,
     reference: &WorkPlaneFaceReference,
 ) -> Result<crate::sketch::SketchPlane, WorkGeometryError> {
     resolve_reference(
@@ -65,10 +63,10 @@ pub(super) fn resolve_named_entity<Body, Value>(
     resolve_reference(bodies, lineage, source, key, resolve).map(|(_, value)| value)
 }
 
-pub(super) fn resolve_body_frame_origin<B: PartFeatureEvaluator>(
-    bodies: &BTreeMap<BodySlot, B::Body>,
+pub(super) fn resolve_body_frame_origin(
+    bodies: &BTreeMap<BodySlot, NamedSolid>,
     lineage: &BodyLineageIndex,
-    backend: &B,
+    backend: &PartKernelEvaluator<'_>,
     reference: &crate::document_sketch::SketchFrameTopologyOrigin,
 ) -> Result<[f64; 3], WorkGeometryError> {
     resolve_reference(
@@ -108,16 +106,21 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
         self.bodies.insert(feature.into(), result);
         Ok(())
     }
+}
 
-    pub(super) fn replace_resolved_body<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl super::PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    pub(super) fn replace_resolved_body(
         &mut self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         feature: FeatureId,
         body_source: FeatureId,
         body_key: &[u8],
         label: &str,
-        evaluate: impl FnOnce(&mut B, &Body) -> Result<Body, super::PartFeatureFailure<Failure>>,
-    ) -> Result<(), super::PartFeatureFailure<Failure>> {
+        evaluate: impl FnOnce(
+            &mut PartKernelEvaluator<'_>,
+            &NamedSolid,
+        ) -> Result<NamedSolid, super::PartFeatureFailure<EvaluationFailure>>,
+    ) -> Result<(), super::PartFeatureFailure<EvaluationFailure>> {
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,

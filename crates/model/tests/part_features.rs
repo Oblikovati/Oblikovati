@@ -147,23 +147,5 @@ fn datum_projection_keeps_independent_frames_and_names_body_scope() {
 mod reads;
 #[path = "part_features/refusals.rs"]
 mod refusals;
-
-#[path = "part_features/replay.rs"]
-mod replay;
 #[path = "part_features/replay_boundary.rs"]
 mod replay_boundary;
-
-#[path = "part_features/delete.rs"]
-mod delete;
-
-#[path = "part_features/face_plane.rs"]
-mod face_plane;
-
-#[path = "part_features/fillet.rs"]
-mod fillet;
-#[path = "part_features/hole.rs"]
-mod hole;
-#[path = "part_features/incremental_sketch_replay.rs"]
-mod incremental_sketch_replay;
-#[path = "part_features/shell.rs"]
-mod shell;

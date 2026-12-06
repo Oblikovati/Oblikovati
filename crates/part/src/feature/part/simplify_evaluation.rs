@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Simplify body exclusion and envelope replacement during ordered part replay (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure, body_lineage::BodySlot,
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
 };
 use crate::feature::{
     FeatureId,
@@ -9,13 +9,13 @@ use crate::feature::{
 };
 use std::collections::BTreeSet;
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_simplify<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_simplify(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SimplifyDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = definition.resolve();
         let live_slots = self.ordered_live_slots();
         let mut excluded = Vec::new();
@@ -63,7 +63,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                     return Ok(());
                 }
                 let kept_slots: Vec<BodySlot> = kept.iter().map(|(slot, _)| *slot).collect();
-                let refs: Vec<&Body> = kept_slots
+                let refs: Vec<&crate::kernel::NamedSolid> = kept_slots
                     .iter()
                     .filter_map(|slot| self.bodies.get(slot))
                     .collect();

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate named Delete Face inputs before replacing a current body (#3918).
-use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
+use super::{PartFeatureEvaluation, PartFeatureFailure};
 use crate::feature::{FeatureId, delete_face::DeleteFaceDefinition};
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_delete_face<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_delete_face(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &DeleteFaceDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve()
             .map_err(PartFeatureFailure::DeleteFaceInput)?;

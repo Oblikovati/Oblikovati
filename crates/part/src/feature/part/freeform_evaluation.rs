@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Freeform features during ordered part replay (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_lineage::{BodyLineageIndex, BodySlot},
     body_resolution::resolve_body_face,
 };
@@ -15,13 +15,13 @@ use crate::{
     sketch::SketchPlane,
 };
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_freeform<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_freeform(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &FreeformDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         // An unfinished Form is actively being sculpted in the Freeform environment
         // and only publishes a solid B-rep body upon Finish Freeform.
         if !definition.is_finished() {
@@ -50,15 +50,11 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     }
 }
 
-fn resolve_freeform_plane<
-    Body,
-    Failure,
-    B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
->(
+fn resolve_freeform_plane(
     datums: &crate::feature::work_plane::WorkPlaneEvaluation,
-    bodies: &std::collections::BTreeMap<BodySlot, Body>,
+    bodies: &std::collections::BTreeMap<BodySlot, crate::kernel::NamedSolid>,
     lineage: &BodyLineageIndex,
-    backend: &B,
+    backend: &crate::kernel::PartKernelEvaluator<'_>,
     reference: &WorkPlaneReference,
 ) -> Result<SketchPlane, String> {
     match reference {

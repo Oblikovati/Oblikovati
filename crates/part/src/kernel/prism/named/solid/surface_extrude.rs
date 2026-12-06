@@ -365,13 +365,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             symmetric: false,
             flip_side_to_cut: false,
         };
-        let prism = self.prism.as_mut().ok_or_else(|| {
+        let policy = self.resolution.ok_or_else(|| {
             PartFeatureFailure::Unsupported(
                 "extrude to surface: expected certified prism replay".into(),
             )
         })?;
-        let over_prism = prism
-            .evaluate_prism(feature, over_input)
+        let over_prism = self
+            .evaluate_certified_prism(feature, policy, over_input)
             .map_err(PartFeatureFailure::Kernel)?;
         let resolution = over_prism
             .certification

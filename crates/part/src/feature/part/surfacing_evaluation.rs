@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate first-class `Surfacing` features during ordered part replay (M49 Step 2, #4251, #4261).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure, body_lineage::BodySlot,
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
 };
 use crate::{
     feature::{
@@ -11,16 +11,14 @@ use crate::{
     history::DocumentSnapshot,
 };
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_surfacing_feature<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_surfacing_feature(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = match definition.resolve_with_snapshot(snapshot, Some(feature)) {
             Ok(operation) => ResolvedSurfacingFeature { operation },
             Err(_) => definition.resolve(),

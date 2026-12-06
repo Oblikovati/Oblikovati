@@ -27,13 +27,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let sketch_id = input.sketch.sketch.id();
 
         if !multi && !flip {
-            let prism = self.prism.as_mut().ok_or_else(|| {
+            let policy = self.resolution.ok_or_else(|| {
                 PartFeatureFailure::Unsupported(format!(
                     "extrude {kind}: expected certified prism replay"
                 ))
             })?;
-            let tool = prism
-                .evaluate_prism(feature, input)
+            let tool = self
+                .evaluate_certified_prism(feature, policy, input)
                 .map_err(PartFeatureFailure::Kernel)?;
             let (candidate, properties) = body
                 .extrusion_boolean_candidate_with_properties(
@@ -54,19 +54,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
 
         let snapshots = {
-            let prism = self.prism.as_mut().ok_or_else(|| {
+            let policy = self.resolution.ok_or_else(|| {
                 PartFeatureFailure::Unsupported(format!(
                     "extrude {kind}: expected certified prism replay"
                 ))
             })?;
             if multi {
-                prism
-                    .evaluate_prism_outputs(feature, input)
+                self.evaluate_certified_prism_outputs(feature, policy, input)
                     .map_err(PartFeatureFailure::Kernel)?
             } else {
                 vec![
-                    prism
-                        .evaluate_prism(feature, input)
+                    self.evaluate_certified_prism(feature, policy, input)
                         .map_err(PartFeatureFailure::Kernel)?,
                 ]
             }

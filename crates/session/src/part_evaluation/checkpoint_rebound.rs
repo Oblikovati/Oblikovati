@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Lazy-rebind replay helpers for preserved checkpoint prefixes (#4260).
 use super::checkpoints::{PartCheckpointCandidate, PartCheckpointPrefix};
+use oblikovati_martensite::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use oblikovati_model::{
-    feature::part::{PartFeatureEvaluation, PartFeatureEvaluator},
+    feature::part::PartFeatureEvaluation,
     history::{DocumentEditHistory, DocumentSnapshot},
 };
 
-impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
+impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
     /// Replay an edited tail after rebinding only the starting boundary's bodies.
-    pub fn prepare_checkpoints_rebound<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn prepare_checkpoints_rebound(
         &self,
         history: &DocumentEditHistory,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-        rebind: impl FnMut(&Body) -> Result<Body, String>,
-    ) -> Result<Option<PartCheckpointCandidate<Body, Failure>>, String>
-    where
-        Body: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+        rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
+    ) -> Result<Option<PartCheckpointCandidate<NamedSolid, EvaluationFailure>>, String> {
         self.validate_history(history)?;
         let part_candidate = candidate.part_eval_snapshot();
         if self
@@ -48,16 +46,13 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
     }
 
     /// Replay the earliest dirty tail after rebinding only the starting boundary's bodies.
-    pub fn prepare_candidate_rebound<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn prepare_candidate_rebound(
         &self,
         history: &DocumentEditHistory,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-        rebind: impl FnMut(&Body) -> Result<Body, String>,
-    ) -> Result<Option<PartFeatureEvaluation<Body, Failure>>, String>
-    where
-        Body: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+        rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
+    ) -> Result<Option<PartFeatureEvaluation<NamedSolid, EvaluationFailure>>, String> {
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected the current owning history".into());
         }

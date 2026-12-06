@@ -27,17 +27,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(PartFeatureFailure::BodyReference)?
             .to_vec();
         let failure = |cause| pattern_failure(feature, cause);
-        let prism = self
-            .prism
-            .as_mut()
+        let policy = self
+            .resolution
             .ok_or_else(|| failure("expected certified prism replay".into()))?;
         let seeds = sources
             .iter()
             .map(|source| {
                 let seed = &source.prism;
-                prism
-                    .evaluate_prism(
-                        source.source,
+                self.evaluate_certified_prism(
+                    source.source,
+                    policy,
                         ResolvedSketchPrism {
                             sketch: ResolvedDocumentSketch { ..seed.sketch },
                             sweep_start: seed.sweep_start,

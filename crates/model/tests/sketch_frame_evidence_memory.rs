@@ -52,42 +52,18 @@ fn measure_evidence_allocation_upper_bound() {
     }
 }
 
-struct FakePartEvaluator;
-impl oblikovati_model::feature::part::PartFeatureEvaluator for FakePartEvaluator {
-    type Body = ();
-    type Failure = &'static str;
-    fn verify_body_reference(&self, _: &(), key: &[u8]) -> Result<(), String> {
-        Err(format!("body {key:?}: expected no body in this fixture"))
-    }
-    fn resolve_planar_face(&self, _: &(), key: &[u8]) -> Result<SketchPlane, String> {
-        Err(format!("face {key:?}: expected no face in this fixture"))
-    }
-    fn evaluate_blend(
-        &mut self,
-        kind: oblikovati_model::feature::part::PartBlendKind,
-        _: oblikovati_model::feature::FeatureId,
-        _: &(),
-        _: &[Vec<u8>],
-        _: f64,
-    ) -> Result<(), oblikovati_model::feature::part::PartFeatureFailure<Self::Failure>> {
-        Err(kind.unsupported())
-    }
-    fn evaluate_prism(
-        &mut self,
-        _: oblikovati_model::feature::FeatureId,
-        _: oblikovati_model::feature::sketch_prism::ResolvedSketchPrism<'_>,
-    ) -> Result<(), Self::Failure> {
-        Err("expected no prism in this fixture")
-    }
-}
 #[test]
 #[ignore = "manual Linux RSS comparison; run alone with --test-threads=1"]
 fn measure_shared_part_evidence_copies() {
     for count in [2, 128] {
         let snapshot = fixture(count);
-        let part = snapshot
-            .evaluate_part_features(&mut FakePartEvaluator)
-            .unwrap();
+        let scope = oblikovati_foundation::EvaluationScope::new(1);
+        let mut evaluator = oblikovati_part::legacy::kernel::PartKernelEvaluator::with_optional_policy(
+            &scope,
+            oblikovati_model::identity::DocumentGuid::default(),
+            None,
+        );
+        let part = snapshot.evaluate_part_features(&mut evaluator).unwrap();
         let evidence = part.datum_evaluation();
         let before = resident_kib();
         let copies: Vec<_> = (0..2048).map(|_| evidence.clone()).collect();

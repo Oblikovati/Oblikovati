@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Modify Bend Part features during ordered part replay (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::{resolve_body_face, resolve_body_slot},
 };
 use crate::{
@@ -15,14 +15,14 @@ use crate::{
 
 type BendLineGeometry = ([f64; 3], [f64; 3], [f64; 3]);
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_bend_part<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_bend_part(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &BendPartDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -56,13 +56,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_replaced_body(slot, feature, result)
     }
 
-    pub(super) fn resolve_converged_sketch_with_face<
-        'a,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    pub(super) fn resolve_converged_sketch_with_face<'a>(
         &mut self,
         snapshot: &'a DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         sketch_id: crate::document_sketch::DocumentSketchId,
         label: &str,
     ) -> Result<crate::history::ResolvedDocumentSketch<'a>, String> {
@@ -100,10 +97,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok((start, end, plane.normal()))
     }
 
-    fn resolve_bend_line<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_bend_line(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &BendPartDefinition,
     ) -> Result<BendLineGeometry, String> {
         let entity = definition.line_entity();

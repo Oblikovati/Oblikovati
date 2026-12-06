@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Retain ordered replay state before each feature without reevaluating its prefix.
 use super::{
-    BorrowedPartReplay, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-    PartFeatureProgramError,
+    BorrowedPartReplay, PartFeatureEvaluation, PartFeatureFailure, PartFeatureProgramError,
 };
 use crate::feature::FeatureHealthRecord;
 use crate::history::DocumentSnapshot;
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use std::sync::Arc;
 
 /// A checkpoint set and the solved sketches that produced it.
@@ -63,13 +63,15 @@ impl<Body, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
             .collect::<Result<_, _>>()?;
         Ok(PartReplayCheckpoints { states })
     }
+}
+impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Replay from the earliest changed boundary, retaining earlier bodies by reference.
     /// Example: `checkpoints.replay_candidate_tail(&edited, &mut backend)?`.
-    pub fn replay_candidate_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn replay_candidate_tail<'a>(
         &'a self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-    ) -> Result<BorrowedPartReplay<'a, Body, Failure>, String> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>, String> {
         let change = self
             .result()
             .replay_change(candidate)
@@ -99,15 +101,12 @@ impl<Body, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
         )
     }
     /// Replay from the earliest changed boundary after rebinding only that boundary's bodies.
-    pub fn replay_candidate_tail_rebound<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn replay_candidate_tail_rebound(
         &self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-        mut rebind: impl FnMut(&Body) -> Result<Body, String>,
-    ) -> Result<PartFeatureEvaluation<Body, Failure>, String>
-    where
-        Body: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+        mut rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
+    ) -> Result<PartFeatureEvaluation<NamedSolid, EvaluationFailure>, String> {
         let change = self
             .result()
             .replay_change(candidate)
@@ -192,54 +191,38 @@ impl<B: crate::history::PreparedPublication, F> crate::history::PreparedPublicat
 impl DocumentSnapshot {
     /// Evaluate once and retain each ordered prefix; example: `snapshot.evaluate_part_with_checkpoints(&mut backend)?`.
     /// Native bodies must clone as immutable handles, and the caller owns generation and policy checks.
-    pub fn evaluate_part_with_checkpoints<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_with_checkpoints(
         &self,
-        backend: &mut B,
-    ) -> Result<PartReplayCheckpoints<B::Body, B::Failure>, PartFeatureProgramError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<PartReplayCheckpoints<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.evaluate_part_with_checkpoints_cancellable(backend, || false)
     }
     /// Discard all checkpoints when the owning generation is cancelled.
     /// Example: `snapshot.evaluate_part_with_checkpoints_cancellable(&mut backend, || superseded())?`.
-    pub fn evaluate_part_with_checkpoints_cancellable<B: PartFeatureEvaluator>(
+    pub fn evaluate_part_with_checkpoints_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         cancelled: impl FnMut() -> bool,
-    ) -> Result<PartReplayCheckpoints<B::Body, B::Failure>, PartFeatureProgramError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+    ) -> Result<PartReplayCheckpoints<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.checkpoints_with_options(backend, None, cancelled)
             .map(|(checkpoints, _)| checkpoints)
     }
     /// Solve sketches in feature order and retain checkpoints for the solved inputs.
     /// Example: `snapshot.recompute_part_with_checkpoints_cancellable(&mut backend, options, || superseded())?`.
-    pub fn recompute_part_with_checkpoints_cancellable<B: PartFeatureEvaluator>(
+    pub fn recompute_part_with_checkpoints_cancellable(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: crate::eval_source::SketchSolveLimits,
         cancelled: impl FnMut() -> bool,
-    ) -> Result<CheckpointedPart<B::Body, B::Failure>, PartFeatureProgramError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+    ) -> Result<CheckpointedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.checkpoints_with_options(backend, Some(options), cancelled)
     }
-    fn checkpoints_with_options<B: PartFeatureEvaluator>(
+    fn checkpoints_with_options(
         &self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         mut cancelled: impl FnMut() -> bool,
-    ) -> Result<CheckpointedPart<B::Body, B::Failure>, PartFeatureProgramError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+    ) -> Result<CheckpointedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         let empty = PartFeatureEvaluation::empty();
         let source = Arc::new(self.clone());
         let mut states = vec![Arc::new(copy_state(&empty, &[], &source))];

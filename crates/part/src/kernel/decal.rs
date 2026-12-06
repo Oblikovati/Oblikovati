@@ -6,7 +6,7 @@ use crate::kernel::{
 };
 use crate::feature::{
     FeatureId,
-    part::{PartFeatureEvaluator, PartFeatureFailure},
+    part::PartFeatureFailure,
     sketch_decal::ResolvedSketchDecal,
 };
 

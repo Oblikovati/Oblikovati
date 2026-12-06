@@ -421,33 +421,18 @@ impl crate::kernel::BodyPresentationSource for NamedSolid {
     }
 }
 
-/// Evaluate certified prisms and named fillets in one ordered Part program.
-pub struct CertifiedNamedSolidEvaluator<'a> {
-    prism: Option<CertifiedNamedPrismEvaluator<'a>>,
-    diagnostic: NamedPrismEvaluator<'a>,
+/// Single concrete Part B-Rep kernel evaluator (replaces `PartFeatureEvaluator` and prism shims).
+pub struct PartKernelEvaluator<'a> {
+    pub(crate) resolution: Option<PrismResolutionPolicy>,
+    pub(crate) scope: EvaluationScope,
     pub(crate) history: &'a DocumentEditHistory,
     pub(crate) document: DocumentGuid,
     pub(crate) derived_sources:
         Option<std::collections::BTreeMap<String, crate::eval_source::PartEvalSnapshot>>,
+    pub(crate) eval_counts: PartEvalCounts,
 }
-impl<'a> CertifiedNamedSolidEvaluator<'a> {
-    /// Bind a document and resolution; example: `CertifiedNamedSolidEvaluator::new(&history, document, resolution)`.
-    pub fn new(
-        history: &'a DocumentEditHistory,
-        document: DocumentGuid,
-        resolution: PrismResolution,
-    ) -> Self {
-        Self {
-            prism: Some(CertifiedNamedPrismEvaluator::new(
-                history, document, resolution,
-            )),
-            diagnostic: NamedPrismEvaluator::new(history, document),
-            history,
-            document,
-            derived_sources: None,
-        }
-    }
-}
+/// Legacy transitional alias for `PartKernelEvaluator`.
+pub type CertifiedNamedSolidEvaluator<'a> = PartKernelEvaluator<'a>;
 
 mod blend_evaluation;
 mod circular_pattern_evaluation;
@@ -472,6 +457,8 @@ mod loft_revolve;
 mod mark_evaluation;
 mod mirror_evaluation;
 mod move_body_evaluation;
+mod prism_naming;
+pub use prism_naming::{PartEvalCounts, retain_certified_named_sketch_prism};
 mod repair_bodies_evaluation;
 mod replace_face_evaluation;
 mod ruled_surface_evaluation;

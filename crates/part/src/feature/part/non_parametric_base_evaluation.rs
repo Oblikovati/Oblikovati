@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate `NonParametricBaseFeature` during ordered part replay (ADR-0044, #4246).
-use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
+use super::{PartFeatureEvaluation, PartFeatureFailure};
 use crate::feature::{FeatureId, non_parametric_base::NonParametricBaseDefinition};
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_non_parametric_base<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_non_parametric_base(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &NonParametricBaseDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = definition.resolve();
         let result = backend.evaluate_non_parametric_base(feature, resolved)?;
         self.body_lineage

@@ -131,7 +131,6 @@ fn current_prism_result(
 mod blend;
 mod bounds;
 mod edge_pick;
-mod evaluate;
 mod face_mesh;
 mod face_pick;
 mod frame_origin;
@@ -153,10 +152,11 @@ pub use blend::{
     ThreadableFaceInfo, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgb_u8,
     finish_appearance_rgba, preview_sculpt_curves,
 };
-pub use evaluate::retain_certified_named_sketch_prism;
-use evaluate::{CertifiedNamedPrismEvaluator, NamedPrismEvaluator};
 pub use face_topology::{PrismFaceTopology, PrismSurfaceKind};
-pub use solid::{CertifiedNamedSolidEvaluator, NamedSolid, named_solid_part_properties};
+pub use solid::{
+    CertifiedNamedSolidEvaluator, NamedSolid, PartEvalCounts, PartKernelEvaluator,
+    named_solid_part_properties, retain_certified_named_sketch_prism,
+};
 #[derive(Clone, Copy)]
 struct PrismOutputName {
     feature: FeatureId,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Surface Extend features during ordered part replay (#3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::resolve_body_slot,
 };
 use crate::feature::{
@@ -14,15 +14,13 @@ use crate::feature::{
     work_plane::WorkPlaneResolver,
 };
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_extend_surface<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_extend_surface(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &ExtendSurfaceDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let target_slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -50,11 +48,11 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         self.commit_replaced_body(target_slot, feature, result)
     }
 
-    fn resolve_extend_surface_extent<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn resolve_extend_surface_extent(
         &self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &ExtendSurfaceDefinition,
-    ) -> Result<ResolvedExtendSurfaceExtent, PartFeatureFailure<Failure>> {
+    ) -> Result<ResolvedExtendSurfaceExtent, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         match definition.extent() {
             ExtendSurfaceExtent::Distance(distance) => {
                 Ok(ResolvedExtendSurfaceExtent::Distance(*distance))

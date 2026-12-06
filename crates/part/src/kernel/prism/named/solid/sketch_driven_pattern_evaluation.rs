@@ -171,13 +171,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut tools = Vec::with_capacity(sources.len() * points.len());
         for src in sources {
             let sketch_plane = src.prism.sketch.plane;
-            let prism = self
-                .prism
-                .as_mut()
+            let policy = self
+                .resolution
                 .ok_or_else(|| failure("expected certified prism replay".into()))?;
-            let seed = prism
-                .evaluate_prism(
+            let seed = self
+                .evaluate_certified_prism(
                     src.source,
+                    policy,
                     ResolvedSketchPrism {
                         sketch: ResolvedDocumentSketch { ..src.prism.sketch },
                         sweep_start: src.prism.sweep_start,

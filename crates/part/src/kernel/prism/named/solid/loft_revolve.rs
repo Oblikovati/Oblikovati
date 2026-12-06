@@ -3,38 +3,28 @@
 use super::*;
 use crate::feature::part::PartFeatureFailure;
 
-impl<'a> CertifiedNamedSolidEvaluator<'a> {
-    /// Bind the host's per-sketch resolution policy; example: `CertifiedNamedSolidEvaluator::with_policy(&history, document, policy)`.
+impl<'a> PartKernelEvaluator<'a> {
+    /// Bind the host's per-sketch resolution policy; example: `PartKernelEvaluator::with_policy(&history, document, policy)`.
     pub fn with_policy(
         history: &'a DocumentEditHistory,
         document: DocumentGuid,
         policy: PrismResolutionPolicy,
     ) -> Self {
-        Self {
-            prism: Some(CertifiedNamedPrismEvaluator::with_policy(
-                history, document, policy,
-            )),
-            diagnostic: NamedPrismEvaluator::new(history, document),
-            history,
-            document,
-            derived_sources: None,
-        }
+        Self::with_optional_policy(history, document, Some(policy))
     }
-    /// Select the host's optional resolution policy; example: `CertifiedNamedSolidEvaluator::with_optional_policy(&history, document, None)`.
+    /// Select the host's optional resolution policy; example: `PartKernelEvaluator::with_optional_policy(&history, document, None)`.
     pub fn with_optional_policy(
         history: &'a DocumentEditHistory,
         document: DocumentGuid,
         policy: Option<PrismResolutionPolicy>,
     ) -> Self {
-        match policy {
-            Some(policy) => Self::with_policy(history, document, policy),
-            None => Self {
-                prism: None,
-                diagnostic: NamedPrismEvaluator::new(history, document),
-                history,
-                document,
-                derived_sources: None,
-            },
+        Self {
+            resolution: policy,
+            scope: history.evaluation_scope(),
+            history,
+            document,
+            derived_sources: None,
+            eval_counts: PartEvalCounts::default(),
         }
     }
     /// Attach loaded source Part snapshots for Derived Part evaluation.
@@ -51,7 +41,7 @@ impl<'a> CertifiedNamedSolidEvaluator<'a> {
         self
     }
     pub(crate) fn resolution_policy(&self) -> Option<PrismResolutionPolicy> {
-        self.prism.as_ref().map(|prism| prism.resolution_policy())
+        self.resolution
     }
 }
 
@@ -61,7 +51,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: crate::feature::sketch_loft::ResolvedSketchLoft,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let Some(prism) = &self.prism else {
+        let Some(policy) = self.resolution else {
             return Err(PartFeatureFailure::Unsupported(
                 "loft: expected an explicit model resolution policy".into(),
             ));
@@ -69,7 +59,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let failure =
             |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
         let candidate =
-            crate::kernel::loft::build_loft(&input, prism.resolution_policy()).map_err(failure)?;
+            crate::kernel::loft::build_loft(&input, policy).map_err(failure)?;
         let topology = BlendNamedTopology::from_loft(
             self.history,
             self.document,
@@ -93,13 +83,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let Some(prism) = &self.prism else {
+        let Some(policy) = self.resolution else {
             return Err(PartFeatureFailure::Unsupported(
                 "revolve: expected an explicit model resolution policy".into(),
             ));
         };
         let sketch_id = input.sketch.sketch.id().0;
-        let policy = prism.resolution_policy();
         let failure =
             |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
         let topology = if input.surface {
@@ -127,6 +116,74 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 crate::kernel::EvaluationFailureKind::InvalidReference,
                 crate::kernel::EvaluationEntity::Body,
                 format!("revolve topology: {cause}"),
+            ))
+        })?;
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
+
+    pub(super) fn evaluate_named_coil(
+        &mut self,
+        feature: FeatureId,
+        input: crate::feature::sketch_coil::ResolvedSketchCoil<'_>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let Some(policy) = self.resolution else {
+            return Err(PartFeatureFailure::Unsupported(
+                "coil: expected an explicit model resolution policy".into(),
+            ));
+        };
+        let sketch_id = input.sketch.sketch.id().0;
+        let failure =
+            |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
+        let candidate = crate::kernel::coil::build_coil(input, policy).map_err(failure)?;
+        let topology = BlendNamedTopology::from_coil(
+            self.history,
+            self.document,
+            feature,
+            sketch_id,
+            candidate,
+        )
+        .map_err(|cause| {
+            failure(crate::kernel::EvaluationPhase::Naming.refused(
+                crate::kernel::EvaluationFailureKind::InvalidReference,
+                crate::kernel::EvaluationEntity::Body,
+                format!("coil topology: {cause}"),
+            ))
+        })?;
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
+
+    pub(super) fn evaluate_named_sweep(
+        &mut self,
+        feature: FeatureId,
+        input: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let Some(policy) = self.resolution else {
+            return Err(PartFeatureFailure::Unsupported(
+                "sweep: expected an explicit model resolution policy".into(),
+            ));
+        };
+        let sources = [input.profile.sketch.id().0, input.path.sketch_id().0];
+        let failure =
+            |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
+        let topology = if input.surface {
+            let candidate =
+                crate::kernel::sweep::build_surface_sweep(input, policy).map_err(failure)?;
+            BlendNamedTopology::from_surface_sweep(
+                self.history,
+                self.document,
+                feature,
+                sources,
+                candidate,
+            )
+        } else {
+            let candidate = crate::kernel::sweep::build_sweep(input, policy).map_err(failure)?;
+            BlendNamedTopology::from_sweep(self.history, self.document, feature, sources, candidate)
+        }
+        .map_err(|cause| {
+            failure(crate::kernel::EvaluationPhase::Naming.refused(
+                crate::kernel::EvaluationFailureKind::InvalidReference,
+                crate::kernel::EvaluationEntity::Body,
+                format!("sweep topology: {cause}"),
             ))
         })?;
         Ok(NamedSolid::Derived(Box::new(topology)))

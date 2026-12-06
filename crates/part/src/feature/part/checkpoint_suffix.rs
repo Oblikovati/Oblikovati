@@ -1,32 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Build a new checkpoint set from an unchanged prefix and a replayed tail.
-use super::{PartFeatureEvaluator, PartReplayCheckpoints, checkpoints::copy_state};
+use super::{PartReplayCheckpoints, checkpoints::copy_state};
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::{
     feature::{FeatureReplayController, FeatureReplayRange},
     history::DocumentSnapshot,
 };
 use std::{borrow::Cow, sync::Arc};
 
-impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
+impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Replay a changed tail and retain its new feature boundaries.
     /// Example: `old.replay_with_checkpoints(&edited, &mut backend, || false)?`.
     /// The caller must validate the source generation, policy, and sketch inputs.
-    pub fn replay_with_checkpoints<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn replay_with_checkpoints(
         &self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         cancelled: impl FnMut() -> bool,
     ) -> Result<Self, String> {
         self.replay_with_checkpoints_rebound(candidate, backend, |body| Ok(body.clone()), cancelled)
     }
     /// Replay a changed tail after rebinding only the starting boundary's bodies.
-    pub fn replay_with_checkpoints_rebound<
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    >(
+    pub fn replay_with_checkpoints_rebound(
         &self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-        mut rebind: impl FnMut(&Body) -> Result<Body, String>,
+        backend: &mut PartKernelEvaluator<'_>,
+        mut rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
         mut cancelled: impl FnMut() -> bool,
     ) -> Result<Self, String> {
         let change = self

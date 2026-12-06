@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{DocumentSession, PartEvaluationError, TransactionObserver};
+use oblikovati_martensite::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use oblikovati_model::{
-    feature::part::{PartFeatureEvaluation, PartFeatureEvaluator},
+    feature::part::PartFeatureEvaluation,
     history::{EvaluationScope, HistoryEvaluationSnapshot},
 };
 /// A request owns immutable inputs and cannot keep the source history alive.
@@ -12,11 +13,11 @@ pub struct PartEvaluationRequest {
 impl PartEvaluationRequest {
     /// Recompute sketches and part features in dependency order without adopting them.
     /// Example: `request.recompute_sketches(&mut backend, options)?`.
-    pub fn recompute_sketches<B: PartFeatureEvaluator>(
+    pub fn recompute_sketches(
         self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: oblikovati_solve::nonlinear::SolveOptions,
-    ) -> Result<CompletedPartSketchRecompute<B::Body, B::Failure>, PartEvaluationError> {
+    ) -> Result<CompletedPartSketchRecompute<NamedSolid, EvaluationFailure>, PartEvaluationError> {
         let scope = self.snapshot.scope().clone();
         let (evaluation, sketches) = self
             .snapshot
@@ -36,12 +37,12 @@ impl PartEvaluationRequest {
     pub fn is_superseded(&self) -> bool {
         self.snapshot.scope().is_superseded()
     }
-    /// Compute one complete generation through the model-owned backend interface.
+    /// Compute one complete generation through the concrete kernel evaluator.
     /// Example: `let completed = request.evaluate(&mut backend)?;` consumes the request, including cancellation.
-    pub fn evaluate<B: PartFeatureEvaluator>(
+    pub fn evaluate(
         self,
-        backend: &mut B,
-    ) -> Result<CompletedPartEvaluation<B::Body, B::Failure>, PartEvaluationError> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<CompletedPartEvaluation<NamedSolid, EvaluationFailure>, PartEvaluationError> {
         let scope = self.snapshot.scope().clone();
         let evaluation = self
             .snapshot

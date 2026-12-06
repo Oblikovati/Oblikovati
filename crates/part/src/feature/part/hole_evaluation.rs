@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate named Hole inputs before replacing a current body (#4093).
-use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
+use super::{PartFeatureEvaluation, PartFeatureFailure};
 use crate::{
     feature::{FeatureId, hole::HoleDefinition},
     history::DocumentSnapshot,
@@ -16,12 +16,12 @@ struct PlanarFaceTarget<'a> {
     prefix: &'a str,
 }
 
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     fn resolve_termination_plane(
         &self,
         surface: Option<&crate::feature::hole::HoleTerminationSurface>,
         label: &str,
-    ) -> Result<Option<PlaneOriginNormal>, PartFeatureFailure<Failure>> {
+    ) -> Result<Option<PlaneOriginNormal>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let Some(&crate::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) = surface
         else {
             return Ok(None);
@@ -35,12 +35,18 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(Some((frame.recipe().origin, frame.normal())))
     }
 
-    fn evaluate_planar_face_cut<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    fn evaluate_planar_face_cut(
         &mut self,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         target: PlanarFaceTarget<'_>,
-        apply: impl FnOnce(&mut B, &Body) -> Result<Body, PartFeatureFailure<Failure>>,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+        apply: impl FnOnce(
+            &mut crate::kernel::PartKernelEvaluator<'_>,
+            &crate::kernel::NamedSolid,
+        ) -> Result<
+            crate::kernel::NamedSolid,
+            PartFeatureFailure<crate::kernel::EvaluationFailure>,
+        >,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         self.replace_resolved_body(
             backend,
             target.feature,
@@ -60,13 +66,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         )
     }
 
-    pub(super) fn evaluate_hole<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_hole(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &HoleDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let mut input = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::HoleInput)?;
@@ -87,13 +93,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         })
     }
 
-    pub(super) fn evaluate_slot<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_slot(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &crate::feature::slot::SlotDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let mut input = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::HoleInput)?;
@@ -114,13 +120,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         })
     }
 
-    pub(super) fn evaluate_draft<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_draft(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &crate::feature::draft::DraftDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let mut input = definition
             .resolve()
             .map_err(PartFeatureFailure::DraftInput)?;
@@ -157,13 +163,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         )
     }
 
-    pub(super) fn evaluate_thread<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub(super) fn evaluate_thread(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &crate::feature::thread::ThreadDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let input = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::ThreadInput)?;

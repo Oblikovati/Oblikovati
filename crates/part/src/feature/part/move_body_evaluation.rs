@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Replace exactly one named body after a validated rigid motion (#4097).
-use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
+use super::{PartFeatureEvaluation, PartFeatureFailure};
 use crate::{
     feature::{FeatureId, move_body::MoveBodyDefinition},
     history::DocumentSnapshot,
 };
-impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn evaluate_move_body<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn evaluate_move_body(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &MoveBodyDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let motions = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::MoveBodyInput)?;

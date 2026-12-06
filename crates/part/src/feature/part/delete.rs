@@ -37,13 +37,13 @@ impl DeleteBodyDefinition {
     }
 }
 
-impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
-    pub(super) fn delete_body<B: super::PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+impl super::PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+    pub(super) fn delete_body(
         &mut self,
-        backend: &B,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &DeleteBodyDefinition,
-    ) -> Result<(), super::PartFeatureFailure<Failure>> {
+    ) -> Result<(), super::PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let source = definition.source();
         let slot = super::body_resolution::resolve_body_slot(
             &self.bodies,

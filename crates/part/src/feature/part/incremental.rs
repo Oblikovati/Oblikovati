@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Incremental checkpointed part replay skipping unchanged prefixes and independent features (#4210).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureProgramError,
-    PartReplayCheckpoints, body_dependencies, checkpoints::copy_state,
-    evaluate::require_replay_current, replay_boundary::feature_read_keys,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureProgramError, PartReplayCheckpoints,
+    body_dependencies, checkpoints::copy_state, evaluate::require_replay_current,
+    replay_boundary::feature_read_keys,
 };
 use crate::{
     document_sketch::DocumentSketches,
@@ -12,6 +12,7 @@ use crate::{
         FeatureReplayStep, FeatureSequence,
     },
     history::DocumentSnapshot,
+    kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use std::{borrow::Cow, collections::BTreeSet, sync::Arc};
 
@@ -22,16 +23,16 @@ pub struct IncrementalPartReplay<Body, Failure> {
     pub evaluated_features: usize,
 }
 
-impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
+impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Incrementally replay `candidate` reusing unchanged prefix checkpoints and independent features.
     /// Example: `previous.replay_incremental(&snapshot, &mut backend, options, || cancelled)?`.
-    pub fn replay_incremental<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn replay_incremental(
         &self,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         mut cancelled: impl FnMut() -> bool,
-    ) -> Result<IncrementalPartReplay<Body, Failure>, PartFeatureProgramError> {
+    ) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         let Some(source) = self.result().source.as_deref() else {
             return full_checkpointed(candidate, backend, options, cancelled);
         };
@@ -122,16 +123,12 @@ impl<Body: Clone, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
     }
 }
 
-fn full_checkpointed<B: PartFeatureEvaluator>(
+fn full_checkpointed(
     candidate: &DocumentSnapshot,
-    backend: &mut B,
+    backend: &mut PartKernelEvaluator<'_>,
     options: Option<crate::eval_source::SketchSolveLimits>,
     cancelled: impl FnMut() -> bool,
-) -> Result<IncrementalPartReplay<B::Body, B::Failure>, PartFeatureProgramError>
-where
-    B::Body: Clone,
-    B::Failure: Clone,
-{
+) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
     let (checkpoints, sketches) = match options {
         Some(opts) => {
             candidate.recompute_part_with_checkpoints_cancellable(backend, opts, cancelled)?
@@ -149,17 +146,13 @@ where
     })
 }
 
-fn carry_forward_unchanged<B: PartFeatureEvaluator>(
-    previous: &PartReplayCheckpoints<B::Body, B::Failure>,
+fn carry_forward_unchanged(
+    previous: &PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
     candidate: &DocumentSnapshot,
-    backend: &B,
+    backend: &PartKernelEvaluator<'_>,
     options: Option<crate::eval_source::SketchSolveLimits>,
     cancelled: &mut impl FnMut() -> bool,
-) -> Result<IncrementalPartReplay<B::Body, B::Failure>, PartFeatureProgramError>
-where
-    B::Body: Clone,
-    B::Failure: Clone,
-{
+) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
     let states = previous.states.clone();
     let mut evaluation = previous.result().clone();
     evaluation.refresh_sketch_references(candidate, backend);
