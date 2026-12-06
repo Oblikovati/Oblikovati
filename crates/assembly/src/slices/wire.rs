@@ -26,6 +26,21 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
     METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
 ];
 
+/// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
+pub(crate) fn dispatch_query(
+    doc: &AssemblyDocument,
+    method: &str,
+    _request_json: &str,
+) -> Result<String, DomainError> {
+    match method {
+        METHOD_ASSEMBLY_OCCURRENCES => handle_list(doc),
+        other => Err(wire_err(
+            "query",
+            format!("read-only Assembly wire method, got {other:?}"),
+        )),
+    }
+}
+
 /// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`].
 pub(crate) fn dispatch_wire(
     doc: &mut AssemblyDocument,

@@ -2535,10 +2535,9 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "oblikovati-api",
- "oblikovati-automation",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-session",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "oblikovati-workspace",
  "serde",
  "serde_json",
  "tempfile",
@@ -2600,6 +2599,7 @@ dependencies = [
  "oblikovati-persistence",
  "oblikovati-session",
  "oblikovati-solve",
+ "oblikovati-workspace",
  "serde",
  "serde_json",
 ]
@@ -2632,15 +2632,19 @@ name = "oblikovati-cli"
 version = "0.1.0"
 dependencies = [
  "oblikovati-api",
- "oblikovati-automation",
+ "oblikovati-assembly",
+ "oblikovati-assets",
  "oblikovati-drawing",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-part",
  "oblikovati-script",
- "oblikovati-session",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "oblikovati-workspace",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "tempfile",
 ]
 
@@ -2989,6 +2993,25 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "oblikovati-workspace"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-assembly",
+ "oblikovati-assets",
+ "oblikovati-command-core",
+ "oblikovati-drawing",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

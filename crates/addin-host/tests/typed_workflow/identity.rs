@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::identity::{DocumentGuid, GuidSource, IdentityTransitionError};
+use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 
 pub(crate) struct WorkflowGuids(pub(crate) u64);
 impl GuidSource for WorkflowGuids {

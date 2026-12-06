@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::drawing_fixture;
-use oblikovati_persistence::package::DocumentPackage;
+use oblikovati_assembly::AssemblyCodec;
+use oblikovati_foundation::{DocumentId, FileIdentityRecord};
+use oblikovati_storage::RawDocumentPackage;
 use std::{
     ffi::OsStr,
     path::Path,
@@ -20,8 +22,11 @@ fn successful(verb: &str, operands: &[&OsStr]) -> String {
     assert!(result.stderr.is_empty());
     String::from_utf8(result.stdout).unwrap()
 }
-fn package(path: &Path) -> DocumentPackage {
-    DocumentPackage::decode(&std::fs::read(path).unwrap()).unwrap()
+fn package(path: &Path) -> RawDocumentPackage {
+    RawDocumentPackage::decode(&std::fs::read(path).unwrap()).unwrap()
+}
+fn read_identity(pkg: &RawDocumentPackage) -> FileIdentityRecord {
+    serde_yaml_ng::from_value(pkg.section("identity").unwrap().clone()).unwrap()
 }
 #[test]
 fn native_save_as_captures_a_referenced_drawing_view() {
@@ -50,19 +55,16 @@ fn populated_assembly_save_as_preserves_occurrences_on_reopen() {
     let destination = directory.path().join("existing.oad");
     std::fs::write(&source, b"schemaVersion: 2\ndocumentType: 2\nmodel: {occurrences: [{name: 'Part:1', component: part.opd}]}\n").unwrap();
     let before = std::fs::read(&source).unwrap();
-    let expected = package(&source).assembly_occurrences().unwrap().unwrap();
+    let asm_src = AssemblyCodec::decode(DocumentId::new(1).unwrap(), &package(&source)).unwrap();
+    let expected = asm_src.occurrences().to_vec();
     assert_eq!(expected.len(), 1);
     assert_eq!(expected[0].name, "Part:1");
     assert_eq!(expected[0].component, "part.opd");
     std::fs::write(&destination, b"existing destination").unwrap();
     successful("save-as", &[source.as_os_str(), destination.as_os_str()]);
-    assert_eq!(
-        package(&destination)
-            .assembly_occurrences()
-            .unwrap()
-            .unwrap(),
-        expected
-    );
+    let asm_dst =
+        AssemblyCodec::decode(DocumentId::new(1).unwrap(), &package(&destination)).unwrap();
+    assert_eq!(asm_dst.occurrences(), expected.as_slice());
     assert_eq!(std::fs::read(&source).unwrap(), before);
     assert!(successful("open", &[destination.as_os_str()]).starts_with("opened assembly"));
 }
@@ -91,13 +93,13 @@ fn assert_native_round_trip(directory: &Path, kind: &str, extension: &str) {
     assert_eq!(std::fs::read(&source).unwrap(), before);
     assert_saved_transition(&package(&source), &package(&destination));
 }
-fn assert_saved_transition(source: &DocumentPackage, copied: &DocumentPackage) {
+fn assert_saved_transition(source: &RawDocumentPackage, copied: &RawDocumentPackage) {
     assert_eq!(
         copied.manifest().document_type,
         source.manifest().document_type
     );
-    let before = source.identity_record().unwrap().unwrap();
-    let after = copied.identity_record().unwrap().unwrap();
+    let before = read_identity(source);
+    let after = read_identity(copied);
     assert_eq!(after.internal_name, before.internal_name);
     assert_eq!(after.save_counter, before.save_counter + 1);
     assert_ne!(after.revision_id, before.revision_id);

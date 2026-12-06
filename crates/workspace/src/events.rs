@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Typed synchronous [`DomainEvent`] bus for cross-context notifications.
+
+use oblikovati_foundation::{DocumentId, DocumentKind};
+use serde::{Deserialize, Serialize};
+
+/// Strongly typed workspace domain event emitted on every lifecycle and model transition.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum DomainEvent {
+    DocumentOpened {
+        id: DocumentId,
+        kind: DocumentKind,
+    },
+    DocumentClosed {
+        id: DocumentId,
+        kind: DocumentKind,
+    },
+    DocumentCommitted {
+        id: DocumentId,
+        kind: DocumentKind,
+        generation: u64,
+    },
+    ActiveDocumentChanged {
+        previous: Option<DocumentId>,
+        current: Option<DocumentId>,
+    },
+    SelectionChanged {
+        count: usize,
+    },
+    CommandStarted {
+        command_id: String,
+    },
+    CommandEnded {
+        command_id: String,
+        committed: bool,
+    },
+    DownstreamInvalidated {
+        source: DocumentId,
+        source_generation: u64,
+        affected: Vec<DocumentId>,
+    },
+}
+
+/// Cursor token allowing independent subscribers to drain unseen [`DomainEvent`]s.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EventSubscription {
+    cursor: usize,
+}
+
+impl EventSubscription {
+    pub const fn cursor(self) -> usize {
+        self.cursor
+    }
+}
+
+/// Ordered synchronous event log and subscriber fan-out owned by [`crate::Workspace`].
+#[derive(Clone, Debug, Default)]
+pub struct DomainEventBus {
+    events: Vec<DomainEvent>,
+}
+
+impl DomainEventBus {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Publish one typed [`DomainEvent`] to the bus.
+    pub fn publish(&mut self, event: DomainEvent) {
+        self.events.push(event);
+    }
+
+    /// Create a subscription starting at the current end of the bus.
+    pub fn subscribe(&self) -> EventSubscription {
+        EventSubscription {
+            cursor: self.events.len(),
+        }
+    }
+
+    /// Create a subscription starting at event index 0 to replay all events.
+    pub fn subscribe_from_start(&self) -> EventSubscription {
+        EventSubscription { cursor: 0 }
+    }
+
+    /// Read all events published since `sub`'s last drain and advance its cursor.
+    pub fn drain_for(&self, sub: &mut EventSubscription) -> Vec<DomainEvent> {
+        let start = sub.cursor.min(self.events.len());
+        let slice = self.events[start..].to_vec();
+        sub.cursor = self.events.len();
+        slice
+    }
+
+    /// Inspect the complete chronological event log.
+    pub fn events(&self) -> &[DomainEvent] {
+        &self.events
+    }
+
+    /// Clear accumulated historical events.
+    pub fn clear(&mut self) {
+        self.events.clear();
+    }
+}

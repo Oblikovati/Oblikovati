@@ -165,7 +165,11 @@ pub use file_host::{
     AssemblyReferenceReport, DERIVED_COMMAND_METHODS, DOCUMENT_UPDATE_METHODS,
     DocumentObserverFactory, FILE_COMMAND_METHODS, FileHost, creation_package,
 };
-pub mod dispatch;
+pub mod dispatch {
+    pub use oblikovati_workspace::{
+        DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
+    };
+}
 mod file_queries;
 mod host;
 mod model_selection;

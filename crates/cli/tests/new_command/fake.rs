@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::identity::{DocumentGuid, GuidSource, IdentityTransitionError};
-use oblikovati_persistence::{
-    atomic::{AtomicFiles, StagedFile},
-    file_access::DocumentFiles,
-    load::PackageFileReader,
-};
+use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
+use oblikovati_storage::{AtomicFiles, DocumentFiles, PackageFileReader, StagedFile};
 use std::{
     cell::RefCell,
     io,

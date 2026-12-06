@@ -96,6 +96,17 @@ impl Sketch2D {
         )
     }
 
+    /// List `(constraint_id, parameter_id)` pairs for all radius dimensions on this sketch.
+    pub fn radius_dimension_parameters(&self) -> Vec<(u64, u64)> {
+        self.constraints()
+            .iter()
+            .filter_map(|c| match c.relation {
+                PlanarConstraint::Radius { parameter, .. } => Some((c.id.0, parameter)),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Add a control-vertex spline through `points`.
     pub fn add_control_spline(
         &mut self,

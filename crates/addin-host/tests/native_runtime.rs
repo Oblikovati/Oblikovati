@@ -2,17 +2,16 @@
 use crate::{
     compiler as fixture_compiler, isolation,
     typed_workflow::{
-        assertions::{WorkflowFiles, assert_saved_workflow},
+        assertions::{WorkflowWorkspace, assert_saved_workflow},
         identity::WorkflowGuids,
-        observations::{WorkflowFactory, WorkflowObserver},
         report::WorkflowReport,
     },
     workflow_compiler,
 };
 use oblikovati_addin_host::{AddInState, NativeAddInRuntime, NativeCompletion};
 use oblikovati_api::{Error, client::Caller, contract::AddInRegistry, types::*};
-use oblikovati_automation::{FileHost, dispatch::DispatchWakeup};
-use oblikovati_persistence::file_access::NativeDocumentFiles;
+use oblikovati_storage::NativeDocumentFiles;
+use oblikovati_workspace::{DispatchWakeup, WorkspaceHost};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -31,24 +30,21 @@ impl DispatchWakeup for NativeWakeCount {
     }
 }
 struct DocumentRuntimeOwner {
-    files: WorkflowFiles,
+    workspace: WorkflowWorkspace,
     guids: WorkflowGuids,
-    factory: WorkflowFactory,
 }
 impl DocumentRuntimeOwner {
     fn new() -> Self {
         Self {
-            files: WorkflowFiles::new(WorkflowObserver::default(), NativeDocumentFiles),
+            workspace: WorkflowWorkspace::new(NativeDocumentFiles),
             guids: WorkflowGuids(0),
-            factory: WorkflowFactory,
         }
     }
     fn wait<W: DispatchWakeup + 'static>(
         &mut self,
         runtime: &mut NativeAddInRuntime<W>,
     ) -> Result<NativeCompletion, Error> {
-        let host = FileHost::new(&mut self.files, &mut self.guids, "alpha")
-            .with_observer_factory(&mut self.factory);
+        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, "alpha");
         runtime.wait(&host)
     }
 }
@@ -119,7 +115,7 @@ fn verify_document_addin(
     assert_eq!(owner.wait(runtime).unwrap(), NativeCompletion::Finished);
     assert!(runtime.is_active(id.clone()));
     let report = verify_runtime_report(runtime, owner, &id);
-    assert_saved_workflow(&owner.files, path, &report);
+    assert_saved_workflow(&owner.workspace, path, &report);
     unsafe { runtime.start_deactivate(&id) }.unwrap();
     assert_eq!(owner.wait(runtime).unwrap(), NativeCompletion::Finished);
     assert_eq!(runtime.lifecycle_state(&id).unwrap(), AddInState::Inactive);

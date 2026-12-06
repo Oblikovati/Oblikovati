@@ -17,6 +17,8 @@ mod spec;
 mod sweep;
 mod tool;
 mod wire;
+mod wire_cut_edges;
+mod wire_ext;
 mod wire_helpers;
 mod work_axis;
 mod work_plane;
@@ -242,6 +244,14 @@ impl PartFeatureSlice {
         request_json: &str,
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, eval, method, request_json)
+    }
+
+    /// Synchronize associative `CutEdge` sketch projections in place without disturbing authored geometry.
+    pub fn sync_cut_edge_projections(
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+    ) -> Result<bool, DomainError> {
+        wire_cut_edges::sync_cut_edge_projections(doc, eval)
     }
 }
 

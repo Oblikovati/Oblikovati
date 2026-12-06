@@ -94,6 +94,15 @@ impl AssemblyCommandSlice {
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, method, request_json)
     }
+
+    /// Dispatch a read-only Assembly wire query without mutating the document.
+    pub fn dispatch_query(
+        doc: &AssemblyDocument,
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire::dispatch_query(doc, method, request_json)
+    }
 }
 
 impl CommandSlice for AssemblyCommandSlice {

@@ -11,7 +11,8 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_f64, json_name, resolve_body_and_edges, scalar, wire_err,
+            first_scalar_f64, json_datum_length, json_name, resolve_body_and_edges, scalar,
+            wire_err,
         },
     },
 };
@@ -95,8 +96,18 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (body, edges) = resolve_body_and_edges(doc, eval, v)?;
-    let radius = json_f64(v, "radius").unwrap_or(0.2);
-    let def = PartFeatureDefinition::fillet_constant(body, edges, radius)?;
+    let radius = json_datum_length(doc, v, "radius", 0.2)?;
+    let resolved = radius
+        .resolve(doc.parameters())
+        .map_err(|e| wire_err("fillet radius", e))?;
+    let mut def = PartFeatureDefinition::fillet_constant(body, edges, resolved)?;
+    if let PartFeatureDefinition::Fillet(f) = &mut def {
+        let mut recipe = f.recipe();
+        recipe.radius = radius;
+        let updated =
+            FilletDefinition::from_recipe(&recipe).map_err(|e| wire_err("fillet radius", e))?;
+        **f = updated;
+    }
     Ok((json_name(v, "Fillet"), def))
 }
 

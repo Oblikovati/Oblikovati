@@ -60,6 +60,22 @@ impl PartDocument {
             .ok_or_else(|| validation_err(format!("parameter {name:?}"), "existing parameter"))
     }
 
+    /// Replace the document's parameter sheet after a validated wire mutation.
+    pub fn replace_parameters(
+        &mut self,
+        sheet: oblikovati_parameters::ParameterSheet,
+    ) -> Result<(), DomainError> {
+        self.parameters = sheet;
+        self.on_parameters_changed(&[])?;
+        Ok(())
+    }
+
+    /// Replace the document's embedded material/appearance assets after a validated wire edit.
+    pub fn replace_assets(&mut self, assets: oblikovati_assets::DocumentAssets) {
+        self.extras.assets = assets;
+        self.bump_generation();
+    }
+
     /// Remove a user parameter if no feature references it.
     pub fn remove_parameter(&mut self, name: &str) -> Result<(), DomainError> {
         let id = self
@@ -137,6 +153,49 @@ impl PartDocument {
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
         self.bump_generation();
+        Ok(())
+    }
+
+    /// Append associative `CutEdge` projection records for one sketch.
+    pub(crate) fn append_sketch_cut_edge_projections(
+        &mut self,
+        sketch_id: DocumentSketchId,
+        added: Vec<(
+            FeatureId,
+            u32,
+            oblikovati_sketch::SketchEntityId,
+            Vec<oblikovati_sketch::SketchEntityId>,
+        )>,
+    ) -> Result<(), DomainError> {
+        self.sketches
+            .append_cut_edge_projections(sketch_id, added)
+            .map_err(|e| validation_err("append sketch cut edges", e))?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Synchronize derived associative cut-edge entities in place during evaluation
+    /// without marking the document dirty.
+    pub(crate) fn sync_sketch_cut_edges_in_place(
+        &mut self,
+        sketch_id: DocumentSketchId,
+        geometry: Sketch2D,
+        cut_edges: Vec<(
+            FeatureId,
+            u32,
+            oblikovati_sketch::SketchEntityId,
+            Vec<oblikovati_sketch::SketchEntityId>,
+        )>,
+    ) -> Result<(), DomainError> {
+        self.sketches
+            .replace_geometry(sketch_id, geometry)
+            .map_err(|e| validation_err("sync cut-edge geometry", e))?;
+        self.sketches
+            .replace_cut_edge_projections(sketch_id, cut_edges)
+            .map_err(|e| validation_err("sync cut-edge projections", e))?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation_derived();
         Ok(())
     }
 

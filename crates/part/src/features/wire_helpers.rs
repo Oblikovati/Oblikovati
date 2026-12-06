@@ -6,8 +6,11 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        FeatureId, sketch_prism::SketchPrismSelection, work_axis::WorkAxisReference,
-        work_geometry::WorkPointReference, work_plane::WorkPlaneReference,
+        FeatureId,
+        sketch_prism::SketchPrismSelection,
+        work_axis::WorkAxisReference,
+        work_geometry::{DatumLength, WorkPointReference},
+        work_plane::WorkPlaneReference,
     },
     kernel::{PrismResolution, PrismResolutionPolicy},
 };
@@ -19,7 +22,7 @@ use oblikovati_api::{
     },
     wire::{EditFeatureArgs, FeatureScalar},
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_sketch::{DocumentSketchId, WorkPlaneOrigin};
 use serde_json::Value;
 
@@ -89,8 +92,142 @@ pub(crate) fn json_name(v: &Value, fallback: &str) -> String {
         .into()
 }
 
-pub(crate) fn json_f64(v: &Value, key: &str) -> Option<f64> {
-    v.get(key).and_then(Value::as_f64).filter(|n| n.is_finite())
+pub(crate) fn json_opt_length_cm(
+    doc: &PartDocument,
+    v: &Value,
+    key: &str,
+) -> Result<Option<f64>, DomainError> {
+    let Some(raw) = v.get(key) else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    if let Some(n) = raw.as_f64() {
+        return n
+            .is_finite()
+            .then_some(Some(n))
+            .ok_or_else(|| wire_err(key, "finite length"));
+    }
+    let Some(text) = raw.as_str() else {
+        return Err(wire_err(
+            key,
+            "finite number, length expression, or parameter name",
+        ));
+    };
+    parse_length_str_cm(doc, key, text)
+}
+
+fn parse_length_str_cm(
+    doc: &PartDocument,
+    key: &str,
+    raw: &str,
+) -> Result<Option<f64>, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let qty = doc
+        .parameters()
+        .evaluate_expression(trimmed)
+        .map_err(|e| wire_err(key, e))?;
+    match qty.dimension {
+        Dimension::Length => Ok(Some(qty.value)),
+        Dimension::Unitless => Ok(Some(
+            doc.parameters()
+                .units()
+                .from_preferred(qty.value, Dimension::Length)
+                .value,
+        )),
+        other => Err(wire_err(
+            key,
+            format!("length quantity, got {other:?} for {trimmed:?}"),
+        )),
+    }
+}
+
+pub(crate) fn json_length_cm(
+    doc: &PartDocument,
+    v: &Value,
+    key: &str,
+    default: f64,
+) -> Result<f64, DomainError> {
+    Ok(json_opt_length_cm(doc, v, key)?.unwrap_or(default))
+}
+
+pub(crate) fn json_datum_length(
+    doc: &PartDocument,
+    v: &Value,
+    key: &str,
+    default: f64,
+) -> Result<DatumLength, DomainError> {
+    if let Some(text) = v.get(key).and_then(Value::as_str) {
+        let trimmed = text.trim();
+        if !trimmed.is_empty()
+            && let Some(pid) = doc.parameters().find(trimmed)
+        {
+            return Ok(DatumLength::Parameter(pid));
+        }
+    }
+    Ok(DatumLength::Constant(json_length_cm(doc, v, key, default)?))
+}
+
+pub(crate) fn json_opt_angle_rad(
+    doc: &PartDocument,
+    v: &Value,
+    key: &str,
+) -> Result<Option<f64>, DomainError> {
+    let Some(raw) = v.get(key) else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    if let Some(deg) = raw.as_f64() {
+        return deg
+            .is_finite()
+            .then_some(Some(deg.to_radians()))
+            .ok_or_else(|| wire_err(key, "finite angle"));
+    }
+    let Some(text) = raw.as_str() else {
+        return Err(wire_err(
+            key,
+            "finite degrees, angle expression, or parameter name",
+        ));
+    };
+    parse_angle_str_rad(doc, key, text)
+}
+
+fn parse_angle_str_rad(
+    doc: &PartDocument,
+    key: &str,
+    raw: &str,
+) -> Result<Option<f64>, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let qty = doc
+        .parameters()
+        .evaluate_expression(trimmed)
+        .map_err(|e| wire_err(key, e))?;
+    match qty.dimension {
+        Dimension::Angle => Ok(Some(qty.value)),
+        Dimension::Unitless => Ok(Some(qty.value.to_radians())),
+        other => Err(wire_err(
+            key,
+            format!("angle quantity, got {other:?} for {trimmed:?}"),
+        )),
+    }
+}
+
+pub(crate) fn json_angle_rad(
+    doc: &PartDocument,
+    v: &Value,
+    key: &str,
+    default_deg: f64,
+) -> Result<f64, DomainError> {
+    Ok(json_opt_angle_rad(doc, v, key)?.unwrap_or_else(|| default_deg.to_radians()))
 }
 
 pub(crate) fn json_u64(v: &Value, key: &str) -> Option<u64> {
@@ -151,10 +288,39 @@ pub(crate) fn resolve_body_and_edges(
     if !edges.is_empty() {
         return Ok((body, edges));
     }
+    let hex_edges = decode_hex_key_list(v, "edgeRefs")?;
+    if !hex_edges.is_empty() {
+        return Ok((body, hex_edges));
+    }
     Err(wire_err(
         "edgeKeys",
         "at least one base64 edge reference key",
     ))
+}
+
+fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
+    let Some(arr) = v.get(field).and_then(Value::as_array) else {
+        return Ok(Vec::new());
+    };
+    arr.iter()
+        .map(|item| {
+            let s = item
+                .as_str()
+                .ok_or_else(|| wire_err(field, "hex string"))?
+                .trim();
+            decode_hex_bytes(field, s)
+        })
+        .collect()
+}
+
+fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
+    if !s.len().is_multiple_of(2) {
+        return Err(wire_err(field, "even-length hex string"));
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| wire_err(field, e)))
+        .collect()
 }
 
 pub(crate) fn resolve_body_and_face(

@@ -19,23 +19,17 @@ fn write_source(directory: &Path, source: &str) -> std::path::PathBuf {
 #[test]
 fn headless_script_creates_replays_and_saves_a_named_fillet() {
     let directory = tempfile::tempdir().unwrap();
-    let document = saved_named_part(directory.path());
-    let guid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
-    let edge = oblikovati_model::identity::SemanticReferenceName::new(
-        guid,
-        1,
-        2,
-        "sketch-prism",
-        "start-edge-curve",
-        &[1, 101],
+    let (part, _, edge) = drawing_fixture::build_parametric_part();
+    let document = directory.path().join("named-part.opd");
+    std::fs::write(
+        &document,
+        oblikovati_part::PartCodec::save_opd(&part).unwrap(),
     )
-    .unwrap()
-    .encode()
     .unwrap();
     let key: String = edge.iter().map(|byte| format!("{byte:02x}")).collect();
     let source = format!(
         r#"local result=oblikovati.call("features.add",{{kind="fillet",args={{edgeRefs={{"{key}"}},radius="1 mm"}}}})
-assert(result.kind=="fillet" and result.healthy)
+assert(result.kind=="fillet" and (result.health == nil or result.health == ""))
 assert(not oblikovati.documents.update{{}}.requiresUpdate)
 print("fillet-ok")"#
     );
@@ -56,11 +50,8 @@ print("fillet-ok")"#
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("fillet-ok"));
-    let package =
-        oblikovati_persistence::package::DocumentPackage::decode(&std::fs::read(&saved).unwrap())
-            .unwrap();
-    let geometry = package.restore_work_geometry().unwrap();
-    assert_eq!(geometry.program.features().len(), 2);
+    let reloaded = oblikovati_part::PartCodec::load_opd(&std::fs::read(&saved).unwrap()).unwrap();
+    assert_eq!(reloaded.features().features().len(), 2);
     let reopen = write_source(
         directory.path(),
         "assert(not oblikovati.documents.update{}.requiresUpdate); print('reopened')",
@@ -78,16 +69,6 @@ print("fillet-ok")"#
         String::from_utf8_lossy(&reopened.stderr)
     );
     assert!(String::from_utf8_lossy(&reopened.stdout).contains("reopened"));
-}
-fn saved_named_part(folder: &Path) -> std::path::PathBuf {
-    let source = folder.join("named-part.opd");
-    let snapshot = drawing_fixture::prism::selected_prism_document();
-    let package = oblikovati_persistence::package::DocumentPackage::decode(b"schemaVersion: 2\ndocumentType: 1\nidentity: {internalName: 11111111-2222-3333-4444-555555555555}\n")
-        .unwrap().with_parameters(&snapshot.parameters, snapshot.parameters.units().clone()).unwrap()
-        .with_sketches(&snapshot.sketches, 1, 104).unwrap()
-        .with_work_geometry(&snapshot.work_geometry, 1).unwrap();
-    std::fs::write(&source, package.encode().unwrap()).unwrap();
-    source
 }
 
 #[test]
@@ -315,10 +296,10 @@ fn executable_lua_reads_embedded_assets_after_document_load_without_the_project(
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("portable-assets"));
 }
-fn portable_asset_package() -> oblikovati_persistence::package::DocumentPackage {
+fn portable_asset_package() -> oblikovati_storage::RawDocumentPackage {
     use oblikovati_api::types::ASSET_PROJECT;
-    use oblikovati_model::assets::DocumentAssets;
-    let catalog = oblikovati_persistence::assets::load_builtin_catalog().unwrap();
+    use oblikovati_assets::{AssetCodec, DocumentAssets};
+    let catalog = AssetCodec::load_builtin_catalog().unwrap();
     let mut assets = DocumentAssets::default();
     assets
         .embed_material(
@@ -340,12 +321,11 @@ fn portable_asset_package() -> oblikovati_persistence::package::DocumentPackage 
                 .unwrap(),
         )
         .unwrap();
-    oblikovati_persistence::package::DocumentPackage::empty(
-        oblikovati_api::types::DOCUMENT_PART,
+    let base = oblikovati_storage::RawDocumentPackage::empty(
+        oblikovati_foundation::DocumentKind::Part,
         "Portable part",
-    )
-    .with_assets(&assets)
-    .unwrap()
+    );
+    AssetCodec::with_assets(&base, &assets).unwrap()
 }
 
 #[test]
@@ -373,9 +353,8 @@ fn executable_lua_loads_and_saves_a_legacy_appearance_as_grouped_data() {
         String::from_utf8_lossy(&output.stderr)
     );
     let bytes = std::fs::read(&saved).unwrap();
-    let package = oblikovati_persistence::package::DocumentPackage::decode(&bytes).unwrap();
-    let appearance = package
-        .restore_assets()
+    let package = oblikovati_storage::RawDocumentPackage::decode(&bytes).unwrap();
+    let appearance = oblikovati_assets::AssetCodec::restore_assets(&package)
         .unwrap()
         .appearances()
         .get("old-look")
@@ -412,9 +391,8 @@ fn executable_lua_edits_and_saves_large_physical_scalars_and_visual_groups() {
         String::from_utf8_lossy(&output.stderr)
     );
     let package =
-        oblikovati_persistence::package::DocumentPackage::decode(&std::fs::read(saved).unwrap())
-            .unwrap();
-    let assets = package.restore_assets().unwrap();
+        oblikovati_storage::RawDocumentPackage::decode(&std::fs::read(saved).unwrap()).unwrap();
+    let assets = oblikovati_assets::AssetCodec::restore_assets(&package).unwrap();
     let material = assets.materials().get("portable").unwrap().info();
     assert_eq!(material.electrical.resistivity, 1e16);
     assert_eq!(material.density, 4.25);

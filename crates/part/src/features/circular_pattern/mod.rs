@@ -18,7 +18,7 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            json_f64, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
+            json_angle_rad, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
             scalar_int, wire_err,
         },
     },
@@ -121,7 +121,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let source = FeatureId(resolve_source_feature_id(doc, v)?);
-    let recipe = build_circular_recipe(source, v)?;
+    let recipe = build_circular_recipe(doc, source, v)?;
     let def = CircularPatternDefinition::new(recipe).map_err(|e| wire_err("circularPattern", e))?;
     Ok((
         json_name(v, "CircularPattern"),
@@ -130,13 +130,13 @@ pub(crate) fn wire_add(
 }
 
 fn build_circular_recipe(
+    doc: &PartDocument,
     source: FeatureId,
     v: &Value,
 ) -> Result<CircularPatternRecipe, DomainError> {
     let count = json_u64(v, "count").unwrap_or(4) as u32;
-    let deg = json_f64(v, "angleDeg").unwrap_or(360.0);
-    let angle =
-        DatumAngle::constant(deg.to_radians()).map_err(|e| wire_err("circular angle", e))?;
+    let rad = json_angle_rad(doc, v, "angleDeg", 360.0)?;
+    let angle = DatumAngle::constant(rad).map_err(|e| wire_err("circular angle", e))?;
     Ok(CircularPatternRecipe::v1(
         vec![source],
         count,

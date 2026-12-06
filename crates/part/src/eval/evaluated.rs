@@ -90,6 +90,18 @@ impl EvaluatedPart {
         self.stats
     }
 
+    pub(crate) fn evaluation(&self) -> &PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+        &self.evaluation
+    }
+
+    pub(crate) fn scope(&self) -> &EvaluationScope {
+        &self.scope
+    }
+
+    pub(crate) fn document_guid(&self) -> DocumentGuid {
+        self.document
+    }
+
     /// Inspect ordered feature health records including quarantined failures.
     pub fn health(&self) -> &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>] {
         self.evaluation.health()
@@ -176,6 +188,29 @@ impl EvaluatedPart {
         feature: FeatureId,
     ) -> Result<AnalyticBodyProperties, DomainError> {
         let body = self.require_body(feature)?;
+        let key = body
+            .body_reference_key(&self.scope, self.document)
+            .map_err(|e| eval_err("body_reference_key", e))?;
+        body.physical_properties(&self.scope, self.document, key)
+            .map_err(|e| eval_err("physical_properties", e))
+    }
+
+    /// Compute real OCCT analytic physical properties for solid body `index` (excluding surface bodies).
+    pub fn solid_body_properties(
+        &self,
+        index: usize,
+    ) -> Result<AnalyticBodyProperties, DomainError> {
+        let solids: Vec<_> = self
+            .evaluation
+            .ordered_bodies()
+            .filter(|body| !body.is_surface())
+            .collect();
+        let body = solids.get(index).copied().ok_or_else(|| {
+            eval_err(
+                format!("body index {index}"),
+                format!("0 <= index < {}", solids.len()),
+            )
+        })?;
         let key = body
             .body_reference_key(&self.scope, self.document)
             .map_err(|e| eval_err("body_reference_key", e))?;

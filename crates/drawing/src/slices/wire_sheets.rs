@@ -29,6 +29,23 @@ use oblikovati_api::{
 use oblikovati_foundation::DomainError;
 use oblikovati_part::EvaluatedPart;
 
+pub(super) fn dispatch_read_only(
+    doc: &DrawingDocument,
+    src: Option<&EvaluatedPart>,
+    method: &str,
+) -> Result<String, DomainError> {
+    match method {
+        METHOD_DRAWING_LIST_SHEETS => encode_json(&list_sheets_result(doc)?),
+        METHOD_DRAWING_STYLES_LIST_STANDARDS => handle_list_standards(doc),
+        METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE => handle_get_style(doc),
+        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc, src),
+        other => Err(wire_err(
+            "query",
+            format!("read-only drawing.* method, got {other:?}"),
+        )),
+    }
+}
+
 pub(super) fn dispatch_sheet_wire(
     doc: &mut DrawingDocument,
     method: &str,

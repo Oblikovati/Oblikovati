@@ -14,7 +14,9 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
         },
-        wire_helpers::{json_f64, json_name, resolve_body_key, scalar, scalar_f64_at, wire_err},
+        wire_helpers::{
+            json_datum_length, json_name, resolve_body_key, scalar, scalar_f64_at, wire_err,
+        },
     },
 };
 use oblikovati_api::{
@@ -109,9 +111,9 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let body = resolve_body_key(doc, eval, v)?;
-    let dx = DatumLength::Constant(json_f64(v, "dx").unwrap_or(1.0));
-    let dy = DatumLength::Constant(json_f64(v, "dy").unwrap_or(0.0));
-    let dz = DatumLength::Constant(json_f64(v, "dz").unwrap_or(0.0));
+    let dx = json_datum_length(doc, v, "dx", 1.0)?;
+    let dy = json_datum_length(doc, v, "dy", 0.0)?;
+    let dz = json_datum_length(doc, v, "dz", 0.0)?;
     let def = MoveBodyDefinition::new(body, vec![MoveBodyOperation::Translation([dx, dy, dz])])
         .map_err(|e| wire_err("moveBody", e))?;
     Ok((

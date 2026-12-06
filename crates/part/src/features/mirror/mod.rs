@@ -13,7 +13,9 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
         },
-        wire_helpers::{first_scalar_f64, json_f64, json_name, resolve_body_key, scalar, wire_err},
+        wire_helpers::{
+            first_scalar_f64, json_length_cm, json_name, resolve_body_key, scalar, wire_err,
+        },
     },
 };
 use oblikovati_api::{
@@ -104,7 +106,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let body = resolve_body_key(doc, eval, v)?;
-    let offset = json_f64(v, "planeX").unwrap_or(6.0);
+    let offset = json_length_cm(doc, v, "planeX", 6.0)?;
     let def = PartFeatureDefinition::mirror_new_solid(body, [offset, 0.0, 0.0], [1.0, 0.0, 0.0])?;
     Ok((json_name(v, "Mirror"), def))
 }

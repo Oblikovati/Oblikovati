@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Workspace Bounded Context: unified document lifecycle, `DesignProject`, `SelectionEngine`,
+//! user preferences, typed `DomainEvent` bus, cross-document evaluation propagation,
+//! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
+
+mod dispatch;
+mod events;
+mod host;
+mod open_document;
+mod preferences;
+mod project;
+mod propagation;
+mod selection;
+mod session;
+mod types;
+mod workspace;
+mod workspace_catalog;
+mod workspace_edits;
+mod workspace_io;
+mod workspace_state;
+
+#[cfg(test)]
+mod coverage_unit_tests;
+#[cfg(test)]
+mod host_unit_tests;
+#[cfg(test)]
+mod workspace_unit_tests;
+
+pub use dispatch::{
+    DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
+};
+
+pub use events::{DomainEvent, DomainEventBus, EventSubscription};
+pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use preferences::{
+    ApplicationOptions, ThemeDefinition, ThemeLibrary, UiScale, WorkspacePreferences,
+};
+pub use project::{DesignProject, ResolvedReference};
+pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
+pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
+pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
+pub use workspace::{CameraState, Workspace, WorkspaceError};

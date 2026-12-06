@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::identity::SystemGuidSource;
-use oblikovati_persistence::file_access::NativeDocumentFiles;
+use oblikovati_foundation::SystemGuidSource;
+use oblikovati_storage::NativeDocumentFiles;
 use std::{io, process::ExitCode};
 
 fn main() -> ExitCode {

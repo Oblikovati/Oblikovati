@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+//! Shared queue synchronization helpers for [`OwnerDispatch`] and [`QueuedCaller`].
+
 use super::*;
+
 impl<W: DispatchWakeup> SharedQueue<W> {
     pub(super) fn lock(&self, method: &str) -> Result<MutexGuard<'_, QueueStatus>, Error> {
         self.status.lock().map_err(|_| {
@@ -8,6 +11,7 @@ impl<W: DispatchWakeup> SharedQueue<W> {
             ))
         })
     }
+
     pub(super) fn wait_capacity<'a>(
         &self,
         status: MutexGuard<'a, QueueStatus>,
@@ -28,6 +32,7 @@ impl<W: DispatchWakeup> SharedQueue<W> {
         }
         Ok(status)
     }
+
     pub(super) fn timeout_error(&self, method: &str, accepted: bool) -> Error {
         let admission = if accepted {
             "accepted request may still execute; do not retry automatically"
@@ -39,6 +44,7 @@ impl<W: DispatchWakeup> SharedQueue<W> {
             self.timeout
         ))
     }
+
     pub(super) fn in_progress_snapshot(
         &self,
         method: &str,
@@ -49,6 +55,7 @@ impl<W: DispatchWakeup> SharedQueue<W> {
             .as_ref()
             .map(|active| (active.method.clone(), active.started.elapsed())))
     }
+
     pub(super) fn timeout_cancelled_error(
         &self,
         method: &str,
@@ -67,13 +74,14 @@ impl<W: DispatchWakeup> SharedQueue<W> {
             self.timeout
         ))
     }
+
     pub(super) fn closed_error(&self, method: &str) -> Error {
         Error(format!(
             "dispatch method {method:?}: dispatcher closed; expected a live owner"
         ))
     }
+
     pub(super) fn close(&self) {
-        // Teardown must release waiters even after gate poisoning; this lock contains no model state.
         let mut status = self
             .status
             .lock()

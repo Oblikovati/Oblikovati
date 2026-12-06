@@ -222,6 +222,10 @@ impl PartDocument {
         self.generation = self.generation.saturating_add(1);
         self.base.mark_dirty();
     }
+
+    pub(super) fn bump_generation_derived(&mut self) {
+        self.generation = self.generation.saturating_add(1);
+    }
 }
 
 impl Document for PartDocument {

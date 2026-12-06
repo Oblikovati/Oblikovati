@@ -15,7 +15,8 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_f64, json_name, resolve_profile, scalar, scalar_f64_at, wire_err,
+            first_scalar_f64, json_angle_rad, json_datum_length, json_name, resolve_profile,
+            scalar, scalar_f64_at, wire_err,
         },
     },
 };
@@ -132,9 +133,16 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (sk, sel) = resolve_profile(doc, v)?;
-    let dist = json_f64(v, "distance").unwrap_or(1.0);
-    let taper = json_f64(v, "taperDeg").unwrap_or(0.0).to_radians();
-    let def = PartFeatureDefinition::extrude_new_body(sk, sel, dist, taper)?;
+    let taper = json_angle_rad(doc, v, "taperDeg", 0.0)?;
+    let dist = json_datum_length(doc, v, "distance", 1.0)?;
+    let mut def = PartFeatureDefinition::extrude_new_body(sk, sel, 1.0, taper)?;
+    if let PartFeatureDefinition::SketchPrism(prism) = &mut def {
+        let mut recipe = prism.recipe();
+        recipe.displacement[2] = dist;
+        let updated = SketchPrismDefinition::from_recipe(&recipe)
+            .map_err(|e| wire_err("extrude distance", e))?;
+        **prism = updated;
+    }
     Ok((json_name(v, "Extrusion"), def))
 }
 
