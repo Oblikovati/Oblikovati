@@ -272,6 +272,47 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("project_hlr", e))
     }
 
+    /// Compute the exact 3D bounding-box center across all live evaluated bodies.
+    pub fn bounds_center(&self) -> Result<[f64; 3], DomainError> {
+        let shapes = self
+            .evaluation
+            .ordered_bodies()
+            .map(|b| b.native_shape(&self.scope, self.document))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| eval_err("bounds_center", e))?;
+        crate::kernel::prism::named::base_view::body_bounds_center(&shapes)
+            .map_err(|e| eval_err("bounds_center", e))
+    }
+
+    /// Project all live bodies via OCCT HLR and sample exact visible/hidden 2D polylines in model units.
+    pub fn sample_hlr_polylines(
+        &self,
+        frame: DrawingProjectionFrame,
+        deflection: f64,
+    ) -> Result<[Vec<Vec<[f64; 2]>>; 2], DomainError> {
+        let proj = self.project_hlr(frame)?;
+        let vis = self.sample_curve_list(&proj.visible, deflection)?;
+        let hid = self.sample_curve_list(&proj.hidden, deflection)?;
+        Ok([vis, hid])
+    }
+
+    fn sample_curve_list(
+        &self,
+        curves: &[crate::kernel::DrawingProjectedCurve],
+        deflection: f64,
+    ) -> Result<Vec<Vec<[f64; 2]>>, DomainError> {
+        curves
+            .iter()
+            .map(|c| {
+                c.display_parameters(&self.scope, self.document, deflection)?
+                    .into_iter()
+                    .map(|t| c.point_at(&self.scope, self.document, t))
+                    .collect()
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| eval_err("sample_hlr", e))
+    }
+
     /// Produce read-only analytic body summaries for Assembly consumers.
     pub fn assembly_body_summaries(&self) -> Result<Vec<AssemblyBodySummary>, DomainError> {
         self.evaluation
