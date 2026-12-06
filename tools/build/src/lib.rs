@@ -33,6 +33,7 @@ mod platform;
 mod pr_ready;
 mod process;
 mod quality;
+mod release;
 mod release_config;
 mod scenarios;
 mod scoped;
@@ -90,6 +91,8 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
         ["app", rest @ ..] => app::run(root, runner, rest),
         ["bdd", rest @ ..] => bdd::run(root, runner, rest),
         ["deps", rest @ ..] => deps::run(root, runner, rest),
+        ["release", rest @ ..] => release::run(root, runner, rest),
+        ["ci-native", target] => ci_native(root, runner, target),
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
@@ -201,6 +204,17 @@ fn print_version(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult
         )?
     );
     Ok(())
+}
+
+fn ci_native(root: &Path, runner: &dyn Runner, target: &str) -> BuildResult<()> {
+    if matches!(
+        target,
+        "aarch64-pc-windows-msvc" | "x86_64-apple-darwin" | "aarch64-unknown-linux-gnu"
+    ) {
+        quality::run(root, runner, "lint")?;
+        return quality::run(root, runner, "build");
+    }
+    native(root, runner)
 }
 
 fn native(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
