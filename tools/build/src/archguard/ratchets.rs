@@ -42,6 +42,11 @@ pub(crate) fn check_crate_hygiene(
     if rule.enforces_bc_strict() {
         check_unused_crate_deps_lint(package, violations)?;
     }
+    crate::deps::sync::check_member_manifest_inheritance(
+        &package.manifest_path,
+        &package.name,
+        violations,
+    )?;
     Ok(())
 }
 

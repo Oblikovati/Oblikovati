@@ -19,7 +19,7 @@ all = "warn"
 [dependencies]
 getrandom = "=0.4.3"
 maryada = "=0.2.0"
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+oblikovati-api.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 sha2 = "=0.10.9"
 uuid = { version = "=1.27.0", features = ["v5"] }

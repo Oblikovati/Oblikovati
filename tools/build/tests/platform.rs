@@ -55,7 +55,9 @@ fn universal_package_declines_the_retired_sonoma_runner() {
 fn rust_ci_runs_for_the_working_branch() {
     let workflow = include_str!("../../../.github/workflows/ci.yml");
     assert!(workflow.contains("branches: [rust, rust-work]"));
-    assert!(workflow.contains("cargo xtask native"));
+    assert!(workflow.contains("cargo xtask ci-native"));
+    assert!(workflow.contains("cargo xtask wasm-tools --check-only"));
+    assert!(workflow.contains("cargo xtask wasm-check"));
     assert!(workflow.contains("cargo xtask gate-shard"));
     assert!(workflow.contains("cargo xtask gate-merge"));
     assert!(workflow.contains("cargo xtask ci-matrix"));
@@ -97,7 +99,8 @@ fn linux_validation_uses_the_compatible_ubuntu_release() {
 #[test]
 fn development_package_accepts_the_working_branch() {
     let workflow = include_str!("../../../.github/workflows/build.yml");
-    assert!(workflow.contains("git merge-base --is-ancestor HEAD origin/rust-work"));
-    assert!(workflow.contains("cargo xtask preflight \"$mode\""));
-    assert!(workflow.contains("cargo xtask \"${args[@]}\""));
+    assert!(workflow.contains("cargo xtask release preflight \"$MODE\" --revision \"$REVISION\""));
+    assert!(workflow.contains("cargo xtask release package \"$TARGET\" \"$VERSION\""));
+    assert!(workflow.contains("cargo xtask release mac-bundle \"$VERSION\""));
+    assert!(!workflow.contains("xvfb-run"));
 }

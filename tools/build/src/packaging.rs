@@ -2,6 +2,7 @@
 
 use crate::executable_names::{CLI_BINARY, CLI_PACKAGE, GUI_BINARY, GUI_PACKAGE, binary_filename};
 use crate::{
+    display_broker::{self, DisplayCommand},
     distribution::{new_manifest, sha256},
     platform::{Platform, platform, validate_version},
     process::{BuildResult, Runner},
@@ -190,15 +191,54 @@ pub(crate) fn smoke(
             script.display()
         ));
     }
+    run_smoke_script(root, runner, platform, installed, &script)
+}
+
+fn run_smoke_script(
+    root: &Path,
+    runner: &dyn Runner,
+    platform: Platform,
+    installed: &Path,
+    script: &Path,
+) -> BuildResult<()> {
+    let args = [
+        script.to_string_lossy().into_owned(),
+        installed.to_string_lossy().into_owned(),
+    ];
+    if uses_managed_linux_smoke(root, platform) {
+        return run_linux_smoke(root, runner, installed, &args);
+    }
+    run_direct_smoke(runner, installed, &args)
+}
+
+fn uses_managed_linux_smoke(root: &Path, platform: Platform) -> bool {
+    platform.target.contains("linux") && platform.head && root.join("tools/with-xvfb.sh").is_file()
+}
+
+fn run_direct_smoke(runner: &dyn Runner, installed: &Path, args: &[String; 2]) -> BuildResult<()> {
+    let env = [("XMODIFIERS", "@im=none")];
     print!(
         "{}",
-        runner.output(
-            installed,
-            "bash",
-            &[&script.to_string_lossy(), &installed.to_string_lossy()]
-        )?
+        runner.output_env(installed, "bash", &[&args[0], &args[1]], &env)?
     );
     Ok(())
+}
+
+fn run_linux_smoke(
+    root: &Path,
+    runner: &dyn Runner,
+    installed: &Path,
+    args: &[String],
+) -> BuildResult<()> {
+    let broker = display_broker::plan_single_display(root, true, false)?;
+    let cmd = DisplayCommand {
+        root,
+        workspace: installed,
+        program: "bash",
+        args,
+        extra_env: &[("XMODIFIERS", "@im=none")],
+    };
+    display_broker::stream_with_display(runner, &broker, &cmd)
 }
 
 #[cfg(test)]

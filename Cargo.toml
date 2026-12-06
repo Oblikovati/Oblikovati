@@ -10,6 +10,32 @@ rust-version = "1.99.0"
 license = "GPL-2.0-only"
 publish = false
 
+[workspace.dependencies]
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.1.2" }
+martensite-tkbo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.4" }
+martensite-tkbrep = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkdestep = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.13.3" }
+martensite-tkdestl = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.12.2" }
+martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.5" }
+martensite-tkfillet = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.4" }
+martensite-tkg2d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkg3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkgeomalgo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tkgeombase = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tkhlr = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tkmesh = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkoffset = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.11.2" }
+martensite-tkprim = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.1" }
+martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.6.2" }
+martensite-tksketch = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.1.3" }
+martensite-tktopalgo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.3" }
+martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.8.2" }
+martensite-tkxsbase = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.10.1" }
+martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.1" }
+martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.2.1" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

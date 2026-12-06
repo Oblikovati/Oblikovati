@@ -90,10 +90,8 @@ pub(crate) fn check_packages_coverage_metrics(
 ) -> BuildResult<BTreeMap<String, f64>> {
     let report: CoverageReport =
         serde_json::from_str(json).map_err(|error| format!("coverage JSON: {error}"))?;
-    let mut totals = BTreeMap::<String, (u64, u64)>::new();
-    for file in report.data.iter().flat_map(|unit| &unit.files) {
-        add_coverage(file, workspace, &mut totals);
-    }
+    let merged = merge_normalized_files(&report, &workspace.workspace_root);
+    let totals = aggregate_package_totals(&merged, workspace);
     let mut metrics = BTreeMap::new();
     for name in packages
         .iter()
@@ -116,30 +114,64 @@ fn verify_package_coverage(name: &str, totals: &BTreeMap<String, (u64, u64)>) ->
     Ok((pct * 100.0).round() / 100.0)
 }
 
-fn add_coverage(
-    file: &CoverageFile,
+fn merge_normalized_files(
+    report: &CoverageReport,
+    workspace_root: &Path,
+) -> BTreeMap<PathBuf, (u64, u64)> {
+    let mut by_path = BTreeMap::<PathBuf, (u64, u64)>::new();
+    for file in report.data.iter().flat_map(|unit| &unit.files) {
+        let path = normalize_coverage_path(&file.filename, workspace_root);
+        let entry = by_path.entry(path).or_default();
+        entry.0 = entry.0.max(file.summary.lines.covered);
+        entry.1 = entry.1.max(file.summary.lines.count);
+    }
+    by_path
+}
+
+fn aggregate_package_totals(
+    by_path: &BTreeMap<PathBuf, (u64, u64)>,
+    workspace: &Metadata,
+) -> BTreeMap<String, (u64, u64)> {
+    let mut totals = BTreeMap::<String, (u64, u64)>::new();
+    for (path, &counts) in by_path {
+        record_file_for_packages(path, counts, workspace, &mut totals);
+    }
+    totals
+}
+
+fn record_file_for_packages(
+    path: &Path,
+    counts: (u64, u64),
     workspace: &Metadata,
     totals: &mut BTreeMap<String, (u64, u64)>,
 ) {
-    let path = normalize_coverage_path(&file.filename, &workspace.workspace_root);
-    for package in workspace
+    for pkg in workspace
         .packages
         .iter()
-        .filter(|pkg| pkg.name != "oblikovati-bdd")
+        .filter(|p| p.name != "oblikovati-bdd")
     {
-        let directory = package.manifest_path.parent().unwrap_or(Path::new("."));
-        if !path.starts_with(directory) || is_test_source(directory, &path) {
-            continue;
+        let dir = pkg.manifest_path.parent().unwrap_or(Path::new("."));
+        if path.starts_with(dir) && !is_test_source(dir, path) {
+            let total = totals.entry(pkg.name.clone()).or_default();
+            total.0 += counts.0;
+            total.1 += counts.1;
         }
-        let total = totals.entry(package.name.clone()).or_default();
-        total.0 += file.summary.lines.covered;
-        total.1 += file.summary.lines.count;
     }
 }
 
 fn normalize_coverage_path(filename: &str, workspace_root: &Path) -> PathBuf {
-    if let Some(rel) = filename.strip_prefix("/src/") {
-        return workspace_root.join(rel);
+    let raw = if let Some(rel) = filename.strip_prefix("/src/") {
+        workspace_root.join(rel)
+    } else {
+        PathBuf::from(filename)
+    };
+    let mut out = PathBuf::new();
+    for comp in raw.components() {
+        if comp == std::path::Component::ParentDir {
+            out.pop();
+        } else {
+            out.push(comp);
+        }
     }
-    PathBuf::from(filename)
+    out
 }

@@ -9,6 +9,7 @@ mod bootstrap;
 mod cargo_tree;
 mod coverage;
 mod dependencies;
+mod deps;
 mod display_broker;
 mod distribution;
 mod docs;
@@ -32,6 +33,7 @@ mod platform;
 mod pr_ready;
 mod process;
 mod quality;
+mod release;
 mod release_config;
 mod scenarios;
 mod scoped;
@@ -88,6 +90,10 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
     match arguments {
         ["app", rest @ ..] => app::run(root, runner, rest),
         ["bdd", rest @ ..] => bdd::run(root, runner, rest),
+        ["deps", rest @ ..] => deps::run(root, runner, rest),
+        ["release", rest @ ..] => release::run(root, runner, rest),
+        ["wasm-tools", rest @ ..] => wasm::install_tools(root, runner, rest),
+        ["ci-native", target] => ci_native(root, runner, target),
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
@@ -178,7 +184,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected app|bdd|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected app|bdd|deps|release|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|ci-native TARGET|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-tools [--check-only]|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }
@@ -197,6 +203,17 @@ fn print_version(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult
         )?
     );
     Ok(())
+}
+
+fn ci_native(root: &Path, runner: &dyn Runner, target: &str) -> BuildResult<()> {
+    if matches!(
+        target,
+        "aarch64-pc-windows-msvc" | "x86_64-apple-darwin" | "aarch64-unknown-linux-gnu"
+    ) {
+        quality::run(root, runner, "lint")?;
+        return quality::run(root, runner, "build");
+    }
+    native(root, runner)
 }
 
 fn native(root: &Path, runner: &dyn Runner) -> BuildResult<()> {

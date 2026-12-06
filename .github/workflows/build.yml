@@ -56,19 +56,8 @@ jobs:
         env:
           REVISION: ${{ inputs.revision }}
           GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ inputs.signed }}
-        run: |
-          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full commit SHA'; exit 1; }
-          test "$(git rev-parse HEAD)" = "$REVISION"
-          mode=build
-          if [ "$SIGNED" = true ]; then
-            git merge-base --is-ancestor HEAD origin/rust
-            mode=publish
-          else
-            git merge-base --is-ancestor HEAD origin/rust || \
-              git merge-base --is-ancestor HEAD origin/rust-work
-          fi
-          cargo xtask preflight "$mode"
+          MODE: ${{ inputs.signed && 'stable' || 'build' }}
+        run: cargo xtask release preflight "$MODE" --revision "$REVISION"
       - id: matrix
         run: echo "platforms=$(cargo xtask matrix)" >> "$GITHUB_OUTPUT"
   check:
@@ -102,15 +91,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
           VERSION: ${{ inputs.version }}
-          SIGNED: ${{ inputs.signed }}
-        run: |
-          args=(package "$TARGET" "$VERSION")
-          if [ "$SIGNED" = true ]; then args+=(--signed); fi
-          if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a -s "-screen 0 1920x1080x24" cargo xtask "${args[@]}"
-          else
-            cargo xtask "${args[@]}"
-          fi
+          SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+        run: cargo xtask release package "$TARGET" "$VERSION" ${SIGNED_FLAG:+"$SIGNED_FLAG"}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: package-${{ matrix.suffix }}
@@ -140,10 +122,6 @@ jobs:
           pattern: macos-stage-*
           path: stage-archives
           merge-multiple: true
-      - run: |
-          mkdir -p stage/macos-amd64 stage/macos-arm64
-          tar -xzf stage-archives/macos-stage-macos-amd64.tar.gz -C stage/macos-amd64
-          tar -xzf stage-archives/macos-stage-macos-arm64.tar.gz -C stage/macos-arm64
       - uses: ./.github/actions/macos-signing
         if: inputs.signed
         with:
@@ -155,11 +133,8 @@ jobs:
       - name: Merge architectures and package the app
         env:
           VERSION: ${{ inputs.version }}
-          SIGNED: ${{ inputs.signed }}
-        run: |
-          args=(mac-bundle "$VERSION")
-          if [ "$SIGNED" = true ]; then args+=(--signed); fi
-          cargo xtask "${args[@]}"
+          SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+        run: cargo xtask release mac-bundle "$VERSION" --stage-archives stage-archives ${SIGNED_FLAG:+"$SIGNED_FLAG"}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: package-macos-universal

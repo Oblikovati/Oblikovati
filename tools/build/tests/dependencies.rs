@@ -16,15 +16,20 @@ fn source_installation_refuses_ambiguous_locked_packages() {
 
 #[test]
 fn renderer_pin_rejects_local_and_changed_sources() {
+    let tree = FixtureTree::new();
+    tree.put("release.toml", include_str!("../../../release.toml"));
+    let expected_rev = crate::release_config::load(tree.root())
+        .unwrap()
+        .kernel
+        .revision;
     let mut package = LockedPackage {
         name: "martensite-vulkan".into(),
         version: "0.7.0".into(),
         source: None,
     };
-    assert!(verify_renderer_package(&package).is_err());
+    assert!(verify_renderer_package(&package, &expected_rev).is_err());
     package.source = Some("git+https://github.com/Oblikovati/Martensite#changed".into());
-    assert!(verify_renderer_package(&package).is_err());
-    let tree = FixtureTree::new();
+    assert!(verify_renderer_package(&package, &expected_rev).is_err());
     tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
     check_renderer_pin(tree.root()).unwrap();
     tree.put("Cargo.lock", "package = []");
@@ -33,6 +38,12 @@ fn renderer_pin_rejects_local_and_changed_sources() {
 
 #[test]
 fn previous_martensite_release_is_refused_for_renderer_and_sketch_packages() {
+    let tree = FixtureTree::new();
+    tree.put("release.toml", include_str!("../../../release.toml"));
+    let expected_rev = crate::release_config::load(tree.root())
+        .unwrap()
+        .kernel
+        .revision;
     let previous = "8422c9aeb9cbf89d3d286b53fa94da7b4172feef";
     for name in ["martensite-vulkan", "martensite-tkg2d"] {
         let package = LockedPackage {
@@ -42,9 +53,9 @@ fn previous_martensite_release_is_refused_for_renderer_and_sketch_packages() {
                 "git+https://github.com/Oblikovati/Martensite?rev={previous}#{previous}"
             )),
         };
-        let cause = verify_renderer_package(&package).unwrap_err();
+        let cause = verify_renderer_package(&package, &expected_rev).unwrap_err();
         assert!(cause.contains(name));
-        assert!(cause.contains("41069b3048d21bd7b475658d15d41b259b849725"));
+        assert!(cause.contains(&expected_rev));
     }
 }
 

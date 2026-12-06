@@ -85,6 +85,8 @@ pub(crate) fn check_pins(root: &Path) -> BuildResult<()> {
 /// Verify the pinned renderer SDK before using its tools.
 /// For example, call `check_renderer_pin(root)?` before locating its installer.
 pub(crate) fn check_renderer_pin(root: &Path) -> BuildResult<()> {
+    let config = crate::release_config::load(root)?;
+    validate_pin(&config.kernel)?;
     let lock = read_lockfile(&root.join("Cargo.lock"))?;
     for required in [
         "martensite-vulkan",
@@ -103,15 +105,14 @@ pub(crate) fn check_renderer_pin(root: &Path) -> BuildResult<()> {
         .iter()
         .filter(|item| item.name.starts_with("martensite-"))
     {
-        verify_renderer_package(package)?;
+        verify_renderer_package(package, &config.kernel.revision)?;
     }
     Ok(())
 }
 
-fn verify_renderer_package(package: &LockedPackage) -> BuildResult<()> {
-    const REVISION: &str = "41069b3048d21bd7b475658d15d41b259b849725";
+fn verify_renderer_package(package: &LockedPackage, revision: &str) -> BuildResult<()> {
     let expected =
-        format!("git+https://github.com/Oblikovati/Martensite?rev={REVISION}#{REVISION}");
+        format!("git+https://github.com/Oblikovati/Martensite?rev={revision}#{revision}");
     if package.source.as_deref() != Some(expected.as_str()) {
         return Err(format!(
             "renderer {} source {:?}: expected {expected}",
