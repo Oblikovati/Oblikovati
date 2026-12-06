@@ -2790,6 +2790,7 @@ dependencies = [
 name = "oblikovati-part"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "corliss",
  "martensite-tkbo",
  "martensite-tkbrep",
@@ -2818,7 +2819,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "sha2",
 ]
 
 [[package]]

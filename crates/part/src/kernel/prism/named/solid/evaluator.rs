@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bind ordered Part replay to the certified solid adapter.
 use super::*;
-use crate::kernel::{EvaluationEntity, EvaluationFailureKind, EvaluationPhase};
 use crate::{
     feature::{
         part::{PartBlendKind, PartFeatureEvaluation, PartFeatureProgramError},

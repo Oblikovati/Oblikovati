@@ -81,6 +81,15 @@ pub(super) fn resolve_body_frame_origin(
 }
 
 impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
+    /// Enumerate each live body with its producer and output slot, in Part replay order.
+    pub fn ordered_body_slots(&self) -> impl Iterator<Item = ((FeatureId, u32), &Body)> {
+        self.health.iter().flat_map(|record| {
+            self.bodies
+                .range(BodySlot::feature_range(record.feature))
+                .map(|(slot, body)| ((slot.feature, slot.output), body))
+        })
+    }
+
     /// Inspect an exact named reference in the current outputs of a producer.
     /// Example: `evaluation.inspect_body_reference(feature, key, |body| verify(body, key))?`.
     pub fn inspect_body_reference<Value>(

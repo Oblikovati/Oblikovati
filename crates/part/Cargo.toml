@@ -45,10 +45,10 @@ martensite-tkprim = { git = "https://github.com/Oblikovati/Martensite", rev = "4
 martensite-tksketch = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.1.3" }
 martensite-tktopalgo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.3" }
 martensite-tkxsbase = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.10.1" }
+base64 = "=0.22.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml_ng = "=0.10.0"
-sha2 = "=0.10.9"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 corliss = { git = "https://github.com/Oblikovati/Corliss", rev = "872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb", version = "=0.1.0" }

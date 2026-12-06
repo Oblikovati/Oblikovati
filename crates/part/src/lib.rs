@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Part Bounded Context: encapsulated `PartDocument` aggregate root, `PartFeatureGraph`,
-//! backward-compatible `.opd` codec, and single checkpointed Martensite `PartEvaluationService`.
+//! Part Bounded Context: encapsulated `PartDocument` aggregate root, real migrated
+//! `PartFeatureGraph`, lossless `.opd`/`.obk`/`.ipt` `PartCodec`, and single checkpointed
+//! Martensite `PartEvaluationService`.
 
 mod codec;
 mod compat_math;
@@ -9,7 +10,6 @@ mod document;
 mod eval;
 mod eval_source;
 mod feature;
-mod graph;
 mod ipart_factory;
 mod kernel;
 mod model_state;
@@ -75,9 +75,7 @@ mod spatial_sketch {
     pub(crate) use oblikovati_sketch::Sketch3D as SpatialSketch;
 }
 mod history {
-    pub(crate) use crate::eval_source::{
-        PartEvalSnapshot as DocumentSnapshot, SnapshotReplay,
-    };
+    pub(crate) use crate::eval_source::{PartEvalSnapshot as DocumentSnapshot, SnapshotReplay};
     pub(crate) type DocumentEditHistory = dyn oblikovati_foundation::HasEvaluationScope;
     pub(crate) type PreparedPrivateEdit<'a> = dyn crate::eval_source::PartPreparedCandidate + 'a;
     pub(crate) type PreparedDependentRefresh<'a> =
@@ -91,28 +89,32 @@ mod history {
     };
 }
 
-// --- Clean Bounded-Context Public Facade (37 items <= 40 ceiling, zero leaked Martensite handles) ---
+// --- Clean Bounded-Context Public Facade (38 items <= 40 ceiling, zero leaked Martensite handles) ---
 pub use codec::PartCodec;
 pub use design_view::{
     PartDesignView, PartDesignViewSection, PartDesignViews, SectionPlaneSpec, SectionViewMode,
 };
-pub use document::PartDocument;
+pub use document::{PartDocument, PartFeatureGraph};
 pub use eval::{
-    AssemblyBodySummary, EvaluatedPart, EvaluationStats, FeatureHealth, PartEvaluationService,
+    AssemblyBodySummary, EvaluatedPart, EvaluationStats, PartEvaluationService, PickedFace,
 };
-pub use graph::{
-    BooleanOp, ChamferRecipe, ExtendedFeatureKind, ExtrudeRecipe, FilletRecipe, HoleRecipe,
-    PartFeatureGraph, PartFeatureKind, PartFeatureNode, PartFeatureProgramRecipe,
-    PartFeatureRecipe, ScalarExpr, ShellRecipe, WorkAxisRecipe, WorkPlaneRecipe, WorkPointRecipe,
+pub use feature::{
+    AuthoredFeature, FeatureEvaluationStatus, FeatureHealthRecord,
+    part::{
+        PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
+        PartFeatureProgramRecipe,
+    },
+    sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
 };
+pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    analytic_body::AnalyticBodyProperties,
-    datums::EvaluatedDatum,
-    hlr::PartHlrProjection,
-    provenance::{BodyTessellation, CheckedSolid, ReferenceEntry},
+    AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EvaluationFailure,
+    NamedEdgeHit, NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
+    SketchRegionBoundary,
 };
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};
+pub use shape_generator::ShapeGeneratorStudy;
 
 /// Temporary narrow bridge for legacy horizontal crates (`model`, `martensite`, `persistence`)
 /// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.
