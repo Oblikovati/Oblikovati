@@ -249,3 +249,35 @@ pub(crate) fn is_raw_wire_method_literal(value: &str) -> bool {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
 }
+
+/// Detect `oblikovati_*::legacy` imports inside a `use` tree.
+pub(crate) fn use_legacy_bridge_target(tree: &UseTree) -> Option<String> {
+    let UseTree::Path(root) = tree else {
+        return None;
+    };
+    let crate_ident = root.ident.to_string();
+    if !crate_ident.starts_with("oblikovati_") {
+        return None;
+    }
+    use_tree_mentions_legacy(&root.tree).then_some(crate_ident)
+}
+
+fn use_tree_mentions_legacy(tree: &UseTree) -> bool {
+    match tree {
+        UseTree::Path(p) => p.ident == "legacy" || use_tree_mentions_legacy(&p.tree),
+        UseTree::Name(n) => n.ident == "legacy",
+        UseTree::Rename(r) => r.ident == "legacy",
+        UseTree::Group(g) => g.items.iter().any(use_tree_mentions_legacy),
+        UseTree::Glob(_) => false,
+    }
+}
+
+/// Detect `oblikovati_*::legacy::...` references in an expression or type path.
+pub(crate) fn path_legacy_bridge_target(path: &Path) -> Option<String> {
+    let first = path.segments.first()?.ident.to_string();
+    if !first.starts_with("oblikovati_") {
+        return None;
+    }
+    let has_legacy = path.segments.iter().skip(1).any(|s| s.ident == "legacy");
+    has_legacy.then_some(first)
+}

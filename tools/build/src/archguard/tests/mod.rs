@@ -314,3 +314,65 @@ fn exploit_5_feature_slice_trait_not_applicable_and_alias_bypasses() {
         assert!(err.contains(expected), "{bad}: {err}");
     }
 }
+
+#[test]
+fn legacy_bridge_enforces_strict_sketch_bc_and_blocks_non_legacy_consumers() {
+    let sketch_rule = rules::crate_rule("oblikovati-sketch").expect("sketch rule");
+    assert!(sketch_rule.enforces_bc_strict());
+    assert!(sketch_rule.enforces_cad_precision());
+    assert_eq!(sketch_rule.max_facade_items, 35);
+
+    // Non-legacy crates must be rejected if they import or reference `oblikovati_sketch::legacy`.
+    for (crate_name, dir) in [
+        ("oblikovati-part", "crates/part"),
+        ("oblikovati-gui", "crates/gui"),
+        ("oblikovati-head", "crates/head"),
+    ] {
+        let tree = FixtureTree::new();
+        empty_allowlist(&tree);
+        tree.put(
+            &format!("{dir}/src/lib.rs"),
+            "use oblikovati_sketch::legacy::sketch::Sketch2D;\n",
+        );
+        let pkg = make_pkg(&tree, crate_name, dir, vec![], &bc_manifest(crate_name));
+        let err =
+            check_workspace(tree.root(), &single_pkg_workspace(&tree, pkg), false).unwrap_err();
+        assert!(err.contains("LegacyBridge"), "{crate_name}: {err}");
+    }
+
+    // Legacy horizontal strangler crates (`oblikovati-model`) may consume `::legacy`.
+    let tree = FixtureTree::new();
+    empty_allowlist(&tree);
+    tree.put(
+        "crates/model/src/lib.rs",
+        "pub use oblikovati_sketch::legacy::sketch::*;\n",
+    );
+    let pkg = make_pkg(
+        &tree,
+        "oblikovati-model",
+        "crates/model",
+        vec![],
+        &bc_manifest("oblikovati-model"),
+    );
+    check_workspace(tree.root(), &single_pkg_workspace(&tree, pkg), false).unwrap();
+
+    // `oblikovati-sketch` allows `#[doc(hidden)] pub mod legacy` but rejects other `pub mod`.
+    let tree = FixtureTree::new();
+    empty_allowlist(&tree);
+    tree.put(
+        "crates/sketch/src/lib.rs",
+        "#[doc(hidden)]\npub mod legacy {}\n",
+    );
+    let pkg = make_pkg(
+        &tree,
+        "oblikovati-sketch",
+        "crates/sketch",
+        vec![],
+        &bc_manifest("oblikovati-sketch"),
+    );
+    let ws = single_pkg_workspace(&tree, pkg);
+    check_workspace(tree.root(), &ws, false).unwrap();
+    tree.put("crates/sketch/src/lib.rs", "pub mod legacy {}\n");
+    let err = check_workspace(tree.root(), &ws, false).unwrap_err();
+    assert!(err.contains("unrestricted `pub mod legacy`"), "{err}");
+}
