@@ -55,6 +55,20 @@ impl PartHistoryOwner for DocumentEditHistory {
     }
 }
 
+impl oblikovati_part::legacy::eval_source::PartPreparedCandidate for super::PreparedPrivateEdit<'_> {
+    fn candidate_part_snapshot(&self) -> PartEvalSnapshot {
+        self.snapshot().to_part_eval_snapshot()
+    }
+}
+
+impl oblikovati_part::legacy::eval_source::PartPreparedCandidate
+    for super::PreparedDependentRefresh<'_>
+{
+    fn candidate_part_snapshot(&self) -> PartEvalSnapshot {
+        self.snapshot().to_part_eval_snapshot()
+    }
+}
+
 impl DocumentSnapshot {
     /// Convert `oblikovati-solve` options to `oblikovati-part` scalar limits.
     pub fn part_solve_limits(options: SolveOptions) -> SketchSolveLimits {

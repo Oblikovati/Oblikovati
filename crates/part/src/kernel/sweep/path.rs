@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Lift the authored analytic curves into the path sketch's current frame.
+use super::{Entity, EvaluationFailure, Kind, Phase};
+use crate::kernel::sketch_prism::SketchDirectedCurve;
+use crate::{
+    history::ResolvedDocumentSketch,
+    sketch::{OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchPlane},
+};
+use martensite_tkbrep::{
+    brep_tools::WireExplorer,
+    topods::{Edge, Wire},
+};
+use martensite_tkernel::standard::{Failure, Handle};
+use martensite_tkg2d::geom2d::{
+    Geom2dBSplineCurve, Geom2dCircle, Geom2dCurve, Geom2dEllipse, Geom2dLine, Geom2dTrimmedCurve,
+};
+use martensite_tkgeomalgo::geom_api::to_3d;
+use martensite_tkmath::gp::{Axis2d, Axis3, Direction2, Direction3, Ellipse2, Plane3, Point2, Point3};
+use martensite_tktopalgo::brep_builder_api::{
+    BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire,
+};
+use oblikovati_sketch::SketchKernelService;
+
+pub(super) struct NativePath {
+    pub wire: Wire,
+    pub edges: Vec<(SketchEntityId, Edge)>,
+}
+
+pub(super) fn build_path(
+    source: ResolvedDocumentSketch<'_>,
+    traversal: &[SketchDirectedCurve],
+) -> Result<NativePath, EvaluationFailure> {
+    let frame = native_frame(source.plane).map_err(|cause| {
+        Phase::Placement.native(
+            Entity::Body,
+            "sweep path: expected a usable sketch frame".into(),
+            cause,
+        )
+    })?;
+    let mut maker = BRepBuilderAPIMakeWire::new();
+    let mut edges = Vec::with_capacity(traversal.len());
+    for member in traversal {
+        let edge = path_edge(source.sketch.geometry(), *member, &frame)?;
+        edges.push((
+            member.curve,
+            add_path_edge(&mut maker, member.curve, &edge)?,
+        ));
+    }
+    let wire = maker.wire().map_err(|cause| {
+        Phase::Sweep.native(
+            Entity::Body,
+            "sweep path: expected a completed connected wire".into(),
+            cause,
+        )
+    })?;
+    verify_traversal(&wire, &edges)?;
+    Ok(NativePath { wire, edges })
+}
+
+fn add_path_edge(
+    maker: &mut BRepBuilderAPIMakeWire,
+    id: SketchEntityId,
+    edge: &Edge,
+) -> Result<Edge, EvaluationFailure> {
+    maker
+        .add_edge(edge)
+        .map_err(|cause| path_failure(id, cause))?;
+    if !maker.is_done() {
+        return Err(path_input(
+            id,
+            format!(
+                "sweep path curve {id:?}, native wire status {:?}: expected a connected path",
+                maker.error(),
+            ),
+        ));
+    }
+    let joined = maker.edge();
+    if joined.orientation() != edge.orientation() {
+        return Err(path_input(
+            id,
+            "sweep path: joining reversed the authored direction".into(),
+        ));
+    }
+    Ok(joined.clone())
+}
+
+fn verify_traversal(
+    wire: &Wire,
+    edges: &[(SketchEntityId, Edge)],
+) -> Result<(), EvaluationFailure> {
+    let mut explorer = WireExplorer::with_wire(wire).map_err(traversal_failure)?;
+    for (id, edge) in edges {
+        if !explorer.more() || !explorer.current().is_equal(edge) {
+            return Err(path_input(
+                *id,
+                "sweep path: expected wire traversal in authored order and direction".into(),
+            ));
+        }
+        explorer.next().map_err(traversal_failure)?;
+    }
+    if explorer.more() {
+        return Err(Phase::Sweep.refused(
+            Kind::InvalidGeometry,
+            Entity::Body,
+            "sweep path: found unaccounted wire edges".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn traversal_failure(cause: Failure) -> EvaluationFailure {
+    Phase::Sweep.native(
+        Entity::Body,
+        "sweep path: expected complete wire traversal".into(),
+        cause,
+    )
+}
+
+fn path_edge(
+    sketch: &Sketch2D,
+    use_: SketchDirectedCurve,
+    frame: &Plane3,
+) -> Result<Edge, EvaluationFailure> {
+    let id = use_.curve;
+    let planar = build_2d_path_curve(sketch, id)?;
+    let curve = to_3d(&planar, frame).map_err(|cause| path_failure(id, cause))?;
+    let mut edge = BRepBuilderAPIMakeEdge::from_curve(&curve)
+        .and_then(|maker| maker.edge())
+        .map_err(|cause| path_failure(id, cause))?;
+    if use_.reversed {
+        edge.reverse();
+    }
+    Ok(edge)
+}
+
+fn build_2d_path_curve(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
+    let index = sketch.read_index();
+    let entity = index
+        .entity(id)
+        .map_err(|cause| path_input(id, cause.to_string()))?;
+    match entity {
+        OwnedSketchGeometry::Line(line) => build_line_2d(sketch, id, line.endpoints),
+        OwnedSketchGeometry::Circle(c) => build_circle_2d(sketch, id, c.center, c.radius),
+        OwnedSketchGeometry::Arc(a) => {
+            build_arc_2d(sketch, id, a.center, a.start, a.end, a.counter_clockwise)
+        }
+        OwnedSketchGeometry::Ellipse(e) => {
+            build_ellipse_2d(sketch, id, e.center(), e.major_axis(), e.radii())
+        }
+        OwnedSketchGeometry::Spline(_) => build_spline_2d(sketch, id),
+        _ => Err(path_input(id, format!("sweep path curve {id:?}: unsupported curve kind"))),
+    }
+}
+
+fn pt2(sketch: &Sketch2D, id: SketchEntityId, pt: SketchEntityId) -> Result<[f64; 2], EvaluationFailure> {
+    sketch
+        .point(pt)
+        .map(|p| p.position)
+        .map_err(|cause| path_input(id, cause.to_string()))
+}
+
+fn build_line_2d(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    [a, b]: [SketchEntityId; 2],
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
+    let (p0, p1) = (pt2(sketch, id, a)?, pt2(sketch, id, b)?);
+    let (dx, dy) = (p1[0] - p0[0], p1[1] - p0[1]);
+    let dir = Direction2::new(dx, dy).map_err(|c| path_input(id, c.to_string()))?;
+    let line: Handle<dyn Geom2dCurve> =
+        Handle::new(Geom2dLine::from_point(Point2::new(p0[0], p0[1]), dir)).cast();
+    let trimmed = Geom2dTrimmedCurve::new(&line, 0.0, dx.hypot(dy), true, false)
+        .map_err(|c| path_input(id, c.to_string()))?;
+    Ok(Handle::new(trimmed).cast())
+}
+
+fn build_circle_2d(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    center: SketchEntityId,
+    radius: f64,
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
+    let c = pt2(sketch, id, center)?;
+    let dir = Direction2::new(1.0, 0.0).map_err(|e| path_input(id, e.to_string()))?;
+    let circ = Geom2dCircle::from_axis(Axis2d::new(Point2::new(c[0], c[1]), dir), radius, true)
+        .map_err(|e| path_input(id, e.to_string()))?;
+    Ok(Handle::new(circ).cast())
+}
+
+fn build_arc_2d(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    center: SketchEntityId,
+    start: SketchEntityId,
+    end: SketchEntityId,
+    ccw: bool,
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
+    let (c, s, e) = (pt2(sketch, id, center)?, pt2(sketch, id, start)?, pt2(sketch, id, end)?);
+    let (sx, sy) = (s[0] - c[0], s[1] - c[1]);
+    let dir = Direction2::new(sx, sy).map_err(|err| path_input(id, err.to_string()))?;
+    let circ: Handle<dyn Geom2dCurve> = Handle::new(
+        Geom2dCircle::from_axis(Axis2d::new(Point2::new(c[0], c[1]), dir), sx.hypot(sy), ccw)
+            .map_err(|err| path_input(id, err.to_string()))?,
+    )
+    .cast();
+    let (ex, ey) = (e[0] - c[0], e[1] - c[1]);
+    let raw = (sx * ey - sy * ex).atan2(sx * ex + sy * ey);
+    let mut sweep = if ccw { raw } else { -raw };
+    if sweep <= 0.0 {
+        sweep += std::f64::consts::TAU;
+    }
+    let trimmed = Geom2dTrimmedCurve::new(&circ, 0.0, sweep, true, false)
+        .map_err(|err| path_input(id, err.to_string()))?;
+    Ok(Handle::new(trimmed).cast())
+}
+
+fn build_ellipse_2d(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    center: SketchEntityId,
+    major_axis: [f64; 2],
+    radii: [f64; 2],
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
+    let c = pt2(sketch, id, center)?;
+    let dir = Direction2::new(major_axis[0], major_axis[1]).map_err(|e| path_input(id, e.to_string()))?;
+    let conic = Ellipse2::from_x_axis(Axis2d::new(Point2::new(c[0], c[1]), dir), radii[0], radii[1], true)
+        .map_err(|e| path_input(id, e.to_string()))?;
+    Ok(Handle::new(Geom2dEllipse::from_elips2d(conic)).cast())
+}
+
+fn build_spline_2d(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
+    let Some(def) = SketchKernelService::resolve_spline_definition(sketch, id)
+        .map_err(|cause| path_input(id, cause))?
+    else {
+        return Err(path_input(id, format!("sweep path spline {id:?}: expected spline definition")));
+    };
+    let mut poles: Vec<Point2> = def.poles.iter().map(|p| Point2::new(p[0], p[1])).collect();
+    let mut knots = def.knots.clone();
+    let mut mults = def.multiplicities.clone();
+    let poles_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut poles);
+    let knots_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut knots);
+    let mults_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut mults);
+    let bspline = if let Some(weights) = def.weights.as_deref() {
+        let mut w = weights.to_vec();
+        let weights_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut w);
+        Geom2dBSplineCurve::with_weights(
+            &poles_arr,
+            &weights_arr,
+            &knots_arr,
+            &mults_arr,
+            def.degree,
+            def.periodic,
+        )
+    } else {
+        Geom2dBSplineCurve::new(&poles_arr, &knots_arr, &mults_arr, def.degree, def.periodic)
+    }
+    .map_err(|cause| path_input(id, cause.to_string()))?;
+    Ok(Handle::new(bspline).cast())
+}
+
+fn native_frame(plane: SketchPlane) -> Result<Plane3, Failure> {
+    let [x, y, z] = plane.recipe().origin;
+    let [nx, ny, nz] = plane.normal();
+    let [xx, xy, xz] = plane.recipe().x_axis;
+    Ok(Plane3::from_position(Axis3::new(
+        Point3::new(x, y, z),
+        Direction3::new(nx, ny, nz)?,
+        Direction3::new(xx, xy, xz)?,
+    )?))
+}
+
+fn path_input(id: SketchEntityId, message: String) -> EvaluationFailure {
+    Phase::Input.refused(Kind::InvalidInput, Entity::SketchEntity(id.0), message)
+}
+
+fn path_failure(id: SketchEntityId, cause: Failure) -> EvaluationFailure {
+    Phase::Sweep.native(
+        Entity::SketchEntity(id.0),
+        "sweep path: expected a connected analytic edge".into(),
+        cause,
+    )
+}
+
+pub(super) fn straight_ends(
+    input: &crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
+) -> Result<(SketchEntityId, [[f64; 3]; 2]), EvaluationFailure> {
+    let [member] = input.traversal else {
+        return Err(Phase::Input.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            "sweep: expected one straight path".into(),
+        ));
+    };
+    let Some(planar) = input.path.planar() else {
+        return Err(Phase::Input.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            "sweep: expected a planar straight path".into(),
+        ));
+    };
+    let path = planar.sketch.geometry();
+    let error =
+        |cause: crate::sketch::SketchError| path_input(member.curve, cause.to_string());
+    let line = path.line(member.curve).map_err(error)?;
+    let lift = |id| {
+        let point = path.point(id).map_err(error)?;
+        planar
+            .plane
+            .to_model(point.position)
+            .map_err(|cause| error(cause.into()))
+    };
+    let [start, end] = line.endpoints;
+    let mut ends = [lift(start)?, lift(end)?];
+    if member.reversed {
+        ends.swap(0, 1);
+    }
+    Ok((member.curve, ends))
+}
+
+pub(super) fn difference(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|axis| left[axis] - right[axis])
+}
+
+pub(super) fn dot(left: [f64; 3], right: [f64; 3]) -> f64 {
+    left.into_iter().zip(right).map(|(a, b)| a * b).sum()
+}

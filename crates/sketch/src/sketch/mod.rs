@@ -222,6 +222,16 @@ impl Sketch2D {
     pub fn constraints(&self) -> &[SketchConstraint] {
         &self.constraints
     }
+    /// Collect all authored point-to-point coincidence pairs without exposing constraint enums.
+    pub fn coincident_point_pairs(&self) -> Vec<[SketchEntityId; 2]> {
+        self.constraints
+            .iter()
+            .filter_map(|c| match c.relation {
+                PlanarConstraint::Coincident { points } => Some(points),
+                _ => None,
+            })
+            .collect()
+    }
     /// Resolve a point by local identity; example: `sketch.point(SketchEntityId(7))`.
     pub fn point(&self, id: SketchEntityId) -> Result<&SketchPoint2D, SketchError> {
         self.points

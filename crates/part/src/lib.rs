@@ -46,10 +46,13 @@ mod expression {
     pub(crate) use oblikovati_parameters::Expression;
 }
 mod identity {
-    pub(crate) use crate::prism_name::{SketchPrismReferenceRole, sketch_prism_reference_name};
+    pub(crate) use crate::prism_name::{
+        SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,
+    };
     pub(crate) use oblikovati_foundation::{
-        DocumentGuid, RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName,
-        topology_reference_document,
+        DerivedReferenceName, DocumentGuid, ExactReferenceBindings,
+        PreparedExactReferenceBindings, RecipeIdAllocator, ReferenceEnvelope,
+        SemanticReferenceName, topology_reference_document,
     };
 }
 mod sketch {
@@ -58,7 +61,7 @@ mod sketch {
     };
     pub(crate) use oblikovati_sketch::{
         OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane,
-        SketchPlaneOptions, SketchPlaneRecipe,
+        SketchPlaneOptions, SketchPlaneRecipe, SketchPoint2D,
     };
 }
 mod document_sketch {
@@ -72,12 +75,19 @@ mod spatial_sketch {
     pub(crate) use oblikovati_sketch::Sketch3D as SpatialSketch;
 }
 mod history {
-    pub(crate) use crate::eval_source::PartEvalSnapshot as DocumentSnapshot;
+    pub(crate) use crate::eval_source::{
+        PartEvalSnapshot as DocumentSnapshot, SnapshotReplay,
+    };
+    pub(crate) type DocumentEditHistory = dyn oblikovati_foundation::HasEvaluationScope;
+    pub(crate) type PreparedPrivateEdit<'a> = dyn crate::eval_source::PartPreparedCandidate + 'a;
+    pub(crate) type PreparedDependentRefresh<'a> =
+        dyn crate::eval_source::PartPreparedCandidate + 'a;
     pub(crate) use crate::sketch_placement::{
         DocumentSketchPlacementError, ResolvedDocumentSketch,
     };
     pub(crate) use oblikovati_foundation::{
-        EvaluationScope, PreparedPublication, PublicationToken,
+        EvaluationScope, EvaluationTransition, PreparedChoice, PreparedMapped, PreparedPublication,
+        PreparedValue, PublicationToken,
     };
 }
 
@@ -124,7 +134,7 @@ pub mod legacy {
         pub use crate::ipart_factory::*;
     }
     pub mod kernel {
-        pub use crate::kernel::{analytic_body, checked_shape, evaluation_failure, prism_types};
+        pub use crate::kernel::*;
     }
     pub mod model_state {
         pub use crate::model_state::*;

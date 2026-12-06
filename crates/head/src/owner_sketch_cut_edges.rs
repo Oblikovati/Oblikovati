@@ -161,7 +161,7 @@ impl_desktop_owner! {
                 continue;
             }
             for curve in body.section_curves_on_plane(session.history(), guid, plane)? {
-                curves.push((feature, curve));
+                curves.push((feature, convert_cut_edge(curve)));
             }
         }
         Ok((sketch_name, curves))
@@ -229,11 +229,33 @@ pub(in crate::owner) fn sync_cut_edge_projections_in_snapshot(
         let mut curves = Vec::new();
         for (feature, body) in &bodies {
             for curve in body.section_curves_on_plane(replay.history(), document, plane)? {
-                curves.push((*feature, curve));
+                curves.push((*feature, convert_cut_edge(curve)));
             }
         }
         Ok(curves)
     })
+}
+
+fn convert_cut_edge(curve: oblikovati_martensite::CutEdgeCurve2D) -> CutEdgeCurve2D {
+    match curve {
+        oblikovati_martensite::CutEdgeCurve2D::Line { start, end } => {
+            CutEdgeCurve2D::Line { start, end }
+        }
+        oblikovati_martensite::CutEdgeCurve2D::Circle { center, radius } => {
+            CutEdgeCurve2D::Circle { center, radius }
+        }
+        oblikovati_martensite::CutEdgeCurve2D::Arc {
+            center,
+            start,
+            end,
+            counter_clockwise,
+        } => CutEdgeCurve2D::Arc {
+            center,
+            start,
+            end,
+            counter_clockwise,
+        },
+    }
 }
 
 fn body_reference_hex(key: &[u8]) -> String {

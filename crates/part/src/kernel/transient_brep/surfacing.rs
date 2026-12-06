@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Martensite B-Rep certification and surfacing evaluation helpers for CV edits, pivot transforms,
+//! and symmetry-plane mirroring (#4249).
+
+use super::{TransientBrepRegistry, certify_shape};
+use martensite_tkgeombase::gprop::GProps;
+use martensite_tkmath::bnd::BoundingBox3;
+use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_gprop::BRepGProp};
+use oblikovati_api::wire::BrepCreateFromDefinitionResult;
+use crate::surfacing::{
+    ObjectPivot, SurfacingTransform, SymmetryPlane, mirror_brep_body_across_plane,
+    transform_brep_body,
+};
+
+/// Certified surface area, volume, and tight bounding box of a transient B-Rep body (database units `cm`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfacingBodyMetrics {
+    pub surface_area: f64,
+    pub volume: f64,
+    pub bbox_min: [f64; 3],
+    pub bbox_max: [f64; 3],
+}
+
+impl TransientBrepRegistry {
+    /// Certify a live transient B-Rep handle with `BRepCheckAnalyzer`.
+    /// Example: `registry.certify_handle(handle)?`.
+    pub fn certify_handle(&self, handle: i64) -> Result<(), String> {
+        let shape = self.shape(handle)?;
+        certify_shape(shape, &format!("transient body handle {handle}"))
+    }
+
+    /// Compute certified surface area, volume, and tight axis-aligned bounds for `handle`.
+    /// Example: `let metrics = registry.surfacing_metrics(handle)?;`.
+    pub fn surfacing_metrics(&self, handle: i64) -> Result<SurfacingBodyMetrics, String> {
+        let shape = self.shape(handle)?;
+        let mut sprops = GProps::new();
+        let surface_area = if BRepGProp::surface_properties(shape, &mut sprops, true, false).is_ok()
+        {
+            let m = sprops.mass();
+            if m.is_finite() { m.abs() } else { 0.0 }
+        } else {
+            0.0
+        };
+        let mut vprops = GProps::new();
+        let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok()
+        {
+            let m = vprops.mass();
+            if m.is_finite() { m.abs() } else { 0.0 }
+        } else {
+            0.0
+        };
+        let mut bounds = BoundingBox3::default();
+        BRepBndLib::add_optimal(shape, &mut bounds, false, false)
+            .map_err(|cause| format!("transient body {handle} bounds: {cause}"))?;
+        let limits = bounds
+            .get()
+            .map_err(|cause| format!("transient body {handle} bounds extent: {cause}"))?;
+        if limits.iter().any(|v| !v.is_finite()) {
+            return Err(format!(
+                "transient body {handle} bounds {limits:?}: expected finite coordinates"
+            ));
+        }
+        Ok(SurfacingBodyMetrics {
+            surface_area,
+            volume,
+            bbox_min: [limits[0], limits[1], limits[2]],
+            bbox_max: [limits[3], limits[4], limits[5]],
+        })
+    }
+
+    /// Apply a `SurfacingTransform` about `pivot` to a definition-backed handle and certify the resulting B-Rep.
+    /// Example: `registry.apply_surfacing_transform_to_model(handle, &pivot, transform)?`.
+    pub fn apply_surfacing_transform_to_model(
+        &mut self,
+        handle: i64,
+        pivot: &ObjectPivot,
+        transform: SurfacingTransform,
+    ) -> Result<BrepCreateFromDefinitionResult, String> {
+        let source = self.definition_for_handle(handle)?.clone();
+        let transformed = transform_brep_body(&source, pivot, transform)?;
+        self.create_from_model_definition(&transformed)
+    }
+
+    /// Mirror a definition-backed handle across `plane` and build a certified mirrored B-Rep handle.
+    /// Example: `registry.mirror_model_across_plane(handle, &SymmetryPlane::world_xz())?`.
+    pub fn mirror_model_across_plane(
+        &mut self,
+        handle: i64,
+        plane: &SymmetryPlane,
+    ) -> Result<BrepCreateFromDefinitionResult, String> {
+        let source = self.definition_for_handle(handle)?.clone();
+        let mirrored = mirror_brep_body_across_plane(&source, plane)?;
+        self.create_from_model_definition(&mirrored)
+    }
+}

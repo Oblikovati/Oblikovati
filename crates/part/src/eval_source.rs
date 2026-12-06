@@ -83,6 +83,50 @@ pub trait PartHistoryOwner: HasEvaluationScope {
     fn current_part_snapshot(&self) -> PartEvalSnapshot;
 }
 
+/// Private edit or dependent refresh candidate carrying a seal, source scope, and candidate Part snapshot.
+pub trait PartPreparedCandidate: oblikovati_foundation::SealedCandidate {
+    /// Project the candidate's staged Part evaluation snapshot.
+    fn candidate_part_snapshot(&self) -> PartEvalSnapshot;
+}
+
+/// Standalone immutable snapshot replay owner providing a live `EvaluationScope` without history mutation.
+pub struct SnapshotReplay {
+    generation: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    snapshot: PartEvalSnapshot,
+}
+
+impl SnapshotReplay {
+    /// Bind an immutable `PartEvalSnapshot` to a fresh live evaluation scope.
+    pub fn new(snapshot: &PartEvalSnapshot) -> Result<Self, String> {
+        Ok(Self {
+            generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            snapshot: snapshot.clone(),
+        })
+    }
+
+    /// Borrow self as a `HasEvaluationScope` owner.
+    pub fn history(&self) -> &Self {
+        self
+    }
+
+    /// Borrow the immutable replay snapshot.
+    pub fn snapshot(&self) -> &PartEvalSnapshot {
+        &self.snapshot
+    }
+}
+
+impl HasEvaluationScope for SnapshotReplay {
+    fn evaluation_scope(&self) -> EvaluationScope {
+        EvaluationScope::new(&self.generation, 1)
+    }
+}
+
+impl PartHistoryOwner for SnapshotReplay {
+    fn current_part_snapshot(&self) -> PartEvalSnapshot {
+        self.snapshot.clone()
+    }
+}
+
 impl PartEvalSource for PartEvalSnapshot {
     fn parameters(&self) -> &ParameterCollection<u64> {
         &self.parameters
