@@ -23,7 +23,7 @@ fail-fast = false
 
 [[profile.default.overrides]]
 # oblikovati-gui tests use headless ImGui without X11/Vulkan and run in isolated processes under nextest.
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 test-group = "display"
 
 [[profile.default.overrides]]
@@ -39,12 +39,12 @@ fail-fast = false
 
 [[profile.parallel-display.overrides]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 test-group = "display-parallel"
 
 [[profile.parallel-display.overrides]]
 platform = 'cfg(not(target_os = "linux"))'
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 test-group = "display"
 
 [[profile.parallel-display.overrides]]
@@ -53,7 +53,7 @@ threads-required = "num-cpus"
 
 [[profile.parallel-display.scripts]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 run-wrapper = "xvfb-slot"
 
 [profile.parallel-display-local]
@@ -64,12 +64,12 @@ fail-fast = false
 
 [[profile.parallel-display-local.overrides]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 test-group = "display-parallel-local"
 
 [[profile.parallel-display-local.overrides]]
 platform = 'cfg(not(target_os = "linux"))'
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 test-group = "display"
 
 [[profile.parallel-display-local.overrides]]
@@ -78,5 +78,5 @@ threads-required = "num-cpus"
 
 [[profile.parallel-display-local.scripts]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd)$/)"
 run-wrapper = "xvfb-slot"
