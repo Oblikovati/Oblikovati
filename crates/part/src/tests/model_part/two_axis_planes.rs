@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
         work_axis::{WorkAxisLine, WorkAxisReference},
@@ -192,7 +192,7 @@ fn assert_no_frame(program: &DatumProgram) {
 fn axis_frame(
     origin: [f64; 3],
     second: [f64; 3],
-) -> Result<SketchPlane, oblikovati_model::sketch::SketchError> {
+) -> Result<SketchPlane, crate::tests::harness::oblikovati_model::sketch::SketchError> {
     Ok(SketchPlane::from_axis_directions(
         origin,
         [1.0, 0.0, 0.0],

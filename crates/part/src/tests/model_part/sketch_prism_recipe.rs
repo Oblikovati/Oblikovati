@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // This model suite uses the common authored inputs without loading kernel test helpers.
-use crate::selected_sketch_prism as fixture;
-use fixture::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         FeatureReadKey,
         sketch_prism::{SketchPrismDefinition, SketchPrismRecipe},
@@ -10,6 +8,8 @@ use oblikovati_model::{
     },
     history::DocumentSnapshot,
 };
+use crate::tests::sketch_prism::fixtures as fixture;
+use fixture::*;
 fn driven_definition() -> SketchPrismDefinition {
     SketchPrismDefinition::new(
         SKETCH,
@@ -94,17 +94,26 @@ fn displacement_resolves_current_length_units_without_rewriting_sources() {
     let definition = driven_definition();
     let before = definition.recipe();
     assert_eq!(
-        definition.resolve(&document.part_eval_snapshot()).unwrap().displacement,
+        definition
+            .resolve(&document.part_eval_snapshot())
+            .unwrap()
+            .displacement,
         [0., 0., 2.]
     );
     document.parameters.set_expression(3, "25 mm").unwrap();
     assert_eq!(
-        definition.resolve(&document.part_eval_snapshot()).unwrap().displacement,
+        definition
+            .resolve(&document.part_eval_snapshot())
+            .unwrap()
+            .displacement,
         [0., 0., 2.5]
     );
     document.parameters.set_expression(3, "-3 cm").unwrap();
     assert_eq!(
-        definition.resolve(&document.part_eval_snapshot()).unwrap().displacement,
+        definition
+            .resolve(&document.part_eval_snapshot())
+            .unwrap()
+            .displacement,
         [0., 0., -3.]
     );
     assert_eq!(definition.recipe(), before);
@@ -116,7 +125,7 @@ mod refusals;
 
 #[test]
 fn cut_recipe_retains_a_body_name_and_tracks_its_producer() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         feature::FeatureId,
         identity::{SketchPrismReferenceRole, sketch_prism_reference_name},
     };
@@ -147,7 +156,7 @@ fn cut_recipe_retains_a_body_name_and_tracks_its_producer() {
 
 #[test]
 fn through_all_recipe_requires_the_body_its_extent_depends_on() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         feature::{
             FeatureId,
             sketch_prism::{SketchPrismExtent, ThroughAllDirection},
@@ -179,7 +188,7 @@ fn through_all_recipe_requires_the_body_its_extent_depends_on() {
 
 #[test]
 fn join_recipe_preserves_the_target_and_refuses_conflicting_operations() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         feature::{FeatureId, sketch_prism::PrismBoolean},
         identity::{SketchPrismReferenceRole, sketch_prism_reference_name},
     };
@@ -209,7 +218,7 @@ fn join_recipe_preserves_the_target_and_refuses_conflicting_operations() {
 
 #[test]
 fn intersection_recipe_requires_its_version_and_one_exact_target() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         feature::{FeatureId, sketch_prism::PrismBoolean},
         identity::{SketchPrismReferenceRole, sketch_prism_reference_name},
     };

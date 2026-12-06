@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureId,
     work_plane::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference},
 };
@@ -18,7 +18,13 @@ fn linked_frame_reads_and_resolution_follow_current_placement() {
     assert_resolved_origin(&definition, &document, [0., 0., 2.]);
     document.parameters.set_expression(3, "5 cm").unwrap();
     assert_resolved_origin(&definition, &document, [0., 0., 5.]);
-    assert_eq!(definition.resolve(&document.part_eval_snapshot()).unwrap().displacement[2], 5.);
+    assert_eq!(
+        definition
+            .resolve(&document.part_eval_snapshot())
+            .unwrap()
+            .displacement[2],
+        5.
+    );
 }
 
 fn linked_depth_document() -> DocumentSnapshot {

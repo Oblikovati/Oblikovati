@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         work_geometry::{DatumLength, WorkGeometryDefinition},

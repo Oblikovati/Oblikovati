@@ -2,7 +2,7 @@
 //! Integration test for G31: saving and reloading a `.opd` document with 1,000 surfacing
 //! skin bodies without hitting the YAML node-count limit (#4251, #4260).
 
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
@@ -13,7 +13,7 @@ use oblikovati_model::{
     surfacing::NurbsCurve3D,
     units::UnitsOfMeasure,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 
 fn base_package() -> DocumentPackage {
     DocumentPackage::decode(b"schemaVersion: 2\ndocumentType: 1\nmodel: {}\n").unwrap()
@@ -21,25 +21,8 @@ fn base_package() -> DocumentPackage {
 
 fn empty_snapshot() -> DocumentSnapshot {
     DocumentSnapshot {
-        work_geometry: Default::default(),
-        sketches: Default::default(),
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
-        assets: Default::default(),
-        model_states: None,
-        ipart_factory: None,
-        assembly: None,
-        drawing: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: None,
-        sketch_settings: None,
         parameters: ParameterCollection::new(UnitsOfMeasure::default()),
-        properties: Default::default(),
+        ..DocumentSnapshot::default()
     }
 }
 
@@ -85,7 +68,7 @@ fn g31_reload_opd_with_1000_surfacing_skin_bodies() {
                 let name = format!("Skin{}", idx + 1);
                 snapshot.create_surfacing_feature(&name, skin_def, ids)?;
             }
-            Ok::<_, oblikovati_model::history::HistoryError>(())
+            Ok::<_, crate::tests::harness::oblikovati_model::history::HistoryError>(())
         })
         .unwrap();
     history.commit(&tok, false).unwrap();

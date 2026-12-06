@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::document_snapshot;
-use oblikovati_api::types::USER_PARAM;
-#[path = "work_plane_flip/history.rs"]
-mod history;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         work_geometry::{DatumLength, WorkGeometryDefinition},
@@ -13,6 +9,7 @@ use oblikovati_model::{
     sketch::SketchPlane,
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn fixed_frame() -> SketchPlane {
     SketchPlane::new(

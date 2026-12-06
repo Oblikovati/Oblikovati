@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
         work_geometry::{DatumLength, WorkGeometryDefinition, WorkPointReference},
@@ -9,6 +8,7 @@ use oblikovati_model::{
     parameter::ParameterCollection,
     sketch::SketchPlane,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn source() -> WorkGeometryDefinition {
     WorkGeometryDefinition::ThroughThreePoints([
@@ -76,7 +76,7 @@ fn driver_failure_has_no_stale_frame_and_recovery_uses_current_values() {
     assert!(failed.point(FeatureId(1)).is_ok());
     assert!(matches!(
         failed.health[2].status,
-        oblikovati_model::feature::FeatureEvaluationStatus::Failed(_)
+        crate::tests::harness::oblikovati_model::feature::FeatureEvaluationStatus::Failed(_)
     ));
     assert_eq!(evaluated(&program, "4 cm").normal(), [0.0, 0.0, 1.0]);
 }

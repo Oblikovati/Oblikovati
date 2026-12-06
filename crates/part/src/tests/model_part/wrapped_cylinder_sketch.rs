@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wrapped cylindrical sketch placement, recipe versioning, and Boss/Pocket resolution tests (#4187, #4189).
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::{
         DocumentSketchId, DocumentSketches, SketchPlacement, WrappedCylinderPlacement,
     },
@@ -118,7 +118,7 @@ fn wrapped_cylinder_placement_validates_seam_and_roundtrips_recipe_v21() {
 #[test]
 fn wrapped_cylinder_prism_resolves_boss_and_flipped_pocket_and_refuses_invalid_modes() {
     let mut history = DocumentEditHistory::new(
-        crate::document_snapshot::empty_snapshot(),
+        crate::tests::harness::document_snapshot::empty_snapshot(),
         RecipeIdAllocator::default(),
     )
     .unwrap();
@@ -205,16 +205,28 @@ fn wrapped_cylinder_prism_resolves_boss_and_flipped_pocket_and_refuses_invalid_m
         .clone()
         .with_direction(SketchPrismDirection::Symmetric)
         .unwrap();
-    assert!(symmetric.resolve_wrapped_cylinder(&candidate.part_eval_snapshot()).is_err());
+    assert!(
+        symmetric
+            .resolve_wrapped_cylinder(&candidate.part_eval_snapshot())
+            .is_err()
+    );
 
     let bad_pos_cut = boss_def
         .clone()
         .with_boolean_target(PrismBoolean::Cut, named_body_key(FeatureId(1)))
         .unwrap();
-    assert!(bad_pos_cut.resolve_wrapped_cylinder(&candidate.part_eval_snapshot()).is_err());
+    assert!(
+        bad_pos_cut
+            .resolve_wrapped_cylinder(&candidate.part_eval_snapshot())
+            .is_err()
+    );
 
     let bad_neg_join = pocket_def
         .with_boolean_target(PrismBoolean::Join, named_body_key(FeatureId(1)))
         .unwrap();
-    assert!(bad_neg_join.resolve_wrapped_cylinder(&candidate.part_eval_snapshot()).is_err());
+    assert!(
+        bad_neg_join
+            .resolve_wrapped_cylinder(&candidate.part_eval_snapshot())
+            .is_err()
+    );
 }

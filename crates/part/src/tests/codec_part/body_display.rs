@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 #[test]
 fn body_display_metadata_preserves_names_styles_and_absence() {
     let bytes = b"schemaVersion: 2\ndocumentType: 1\nbodyNames: {key: Bracket, empty: '', null: null}\nbodyColorStyles: {key: blue}\n";

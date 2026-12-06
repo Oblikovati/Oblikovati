@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::document_snapshot;
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
-    document_sketch::{DocumentSketchId, SketchAxisReference, SketchOrientationDefinition},
+use crate::tests::harness::document_snapshot;
+use crate::tests::harness::oblikovati_model::{
+    document_sketch::DocumentSketchId,
     feature::{
         AuthoredFeature, FeatureEvaluationStatus, FeatureId, FeatureReadKey, FeatureSequence,
         work_axis::WorkAxisLine,
@@ -14,8 +13,9 @@ use oblikovati_model::{
     },
     history::DocumentSnapshot,
     quantity::{Dimension, Quantity},
-    sketch::{Sketch2D, SketchFrameAxis, SketchPlane},
+    sketch::{Sketch2D, SketchPlane},
 };
+use oblikovati_api::types::USER_PARAM;
 use std::error::Error;
 
 fn point_snapshot() -> DocumentSnapshot {
@@ -116,16 +116,14 @@ fn add_oriented_sketch(snapshot: &mut DocumentSnapshot) {
         .unwrap();
     snapshot
         .sketches
-        .set_orientation(DocumentSketchId(1), Some(axis_orientation()))
+        .set_axis_orientation(
+            DocumentSketchId(1),
+            crate::tests::harness::oblikovati_model::feature::work_axis::WorkAxisReference::Feature(
+                FeatureId(2),
+            ),
+            true,
+        )
         .unwrap();
-}
-fn axis_orientation() -> SketchOrientationDefinition {
-    SketchOrientationDefinition {
-        reference: SketchAxisReference::Feature(FeatureId(2)),
-        sketch_axis: SketchFrameAxis::Y,
-        reverse: false,
-        origin: None,
-    }
 }
 
 #[test]

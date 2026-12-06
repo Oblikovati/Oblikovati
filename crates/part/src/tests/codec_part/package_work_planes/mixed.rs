@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::work_axis::WorkAxisLine;
+use crate::tests::harness::oblikovati_model::feature::work_axis::WorkAxisLine;
 
 fn mixed_package() -> DocumentPackage {
     let mut program = program();
@@ -27,8 +27,8 @@ fn mixed_package_keeps_exact_axis_sources_and_one_reservation_mark() {
     assert_saved_origin(&round_trip.program);
 }
 fn assert_saved_origin(program: &FeatureSequence<WorkPlaneDefinition>) {
-    let parameters = oblikovati_model::parameter::ParameterCollection::new(
-        oblikovati_model::units::UnitsOfMeasure::default(),
+    let parameters = crate::tests::harness::oblikovati_model::parameter::ParameterCollection::new(
+        crate::tests::harness::oblikovati_model::units::UnitsOfMeasure::default(),
     );
     let evaluated = program.evaluate_work_geometry(&parameters).unwrap();
     assert_eq!(

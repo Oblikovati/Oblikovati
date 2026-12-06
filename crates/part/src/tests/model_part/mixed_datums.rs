@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::document_snapshot;
-use oblikovati_model::{
-    document_sketch::{DocumentSketchId, SketchAxisReference, SketchOrientationDefinition},
+use crate::tests::harness::document_snapshot;
+use crate::tests::harness::oblikovati_model::{
+    document_sketch::DocumentSketchId,
     feature::{
         AuthoredFeature, FeatureEvaluationStatus, FeatureId, FeatureSequence,
         work_axis::WorkAxisLine,
@@ -9,7 +9,7 @@ use oblikovati_model::{
         work_plane::{WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference, WorkPlaneResolver},
     },
     history::DocumentSnapshot,
-    sketch::{Sketch2D, SketchFrameAxis, SketchPlane},
+    sketch::{Sketch2D, SketchPlane},
 };
 use std::error::Error;
 
@@ -44,20 +44,20 @@ fn orient_sketch(snapshot: &mut DocumentSnapshot, id: u64, axis: u64) {
         .sketches
         .add_on_work_plane(id, "Sketch", FeatureId(3), Sketch2D::default())
         .unwrap();
-    let definition = SketchOrientationDefinition {
-        reference: SketchAxisReference::Feature(FeatureId(axis)),
-        sketch_axis: SketchFrameAxis::Y,
-        reverse: false,
-        origin: None,
-    };
     snapshot
         .sketches
-        .set_orientation(id, Some(definition))
+        .set_axis_orientation(
+            id,
+            crate::tests::harness::oblikovati_model::feature::work_axis::WorkAxisReference::Feature(
+                FeatureId(axis),
+            ),
+            true,
+        )
         .unwrap();
 }
 fn evaluate(
     snapshot: &DocumentSnapshot,
-) -> oblikovati_model::feature::work_geometry::WorkGeometryEvaluation {
+) -> crate::tests::harness::oblikovati_model::feature::work_geometry::WorkGeometryEvaluation {
     snapshot
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
@@ -78,7 +78,7 @@ fn one_program_produces_current_planes_and_axes_with_ordered_health() {
     );
 }
 fn assert_ordered_health(
-    evaluation: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation,
+    evaluation: &crate::tests::harness::oblikovati_model::feature::work_geometry::WorkGeometryEvaluation,
 ) {
     assert_eq!(
         evaluation

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_api::types::{MODEL_VALUE_UPPER, USER_PARAM};
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{work_plane::*, *},
     parameter::ParameterCollection,
     quantity::{Dimension, Quantity},
     sketch::SketchPlane,
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::{MODEL_VALUE_UPPER, USER_PARAM};
 use std::error::Error;
 
 mod collection;
@@ -18,7 +18,10 @@ impl WorkPlaneResolver for UnavailablePlanes {
     fn axis(
         &self,
         feature: FeatureId,
-    ) -> Result<oblikovati_model::feature::work_axis::WorkAxisLine, WorkPlaneError> {
+    ) -> Result<
+        crate::tests::harness::oblikovati_model::feature::work_axis::WorkAxisLine,
+        WorkPlaneError,
+    > {
         Err(WorkPlaneError::Unavailable {
             feature,
             expected: "axis",
@@ -40,7 +43,7 @@ impl WorkPlaneResolver for UnavailablePlanes {
 
 #[test]
 fn line_point_definition_refuses_an_unavailable_axis_resolver() {
-    use oblikovati_model::feature::{
+    use crate::tests::harness::oblikovati_model::feature::{
         work_axis::WorkAxisReference,
         work_geometry::{WorkPlaneLinePoint, WorkPointReference},
     };
@@ -399,7 +402,9 @@ fn failed_conditional_frame_is_not_adopted_and_quarantines_plane_readers() {
 
 #[test]
 fn a_parallel_plane_refuses_an_unavailable_point_with_its_identity() {
-    use oblikovati_model::feature::work_geometry::{WorkPlaneThroughPoint, WorkPointReference};
+    use crate::tests::harness::oblikovati_model::feature::work_geometry::{
+        WorkPlaneThroughPoint, WorkPointReference,
+    };
     let definition = WorkPlaneDefinition::ParallelThroughPoint(WorkPlaneThroughPoint {
         base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
         point: WorkPointReference::Feature(FeatureId(99)),

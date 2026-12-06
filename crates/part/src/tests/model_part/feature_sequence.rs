@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::{dependency::DependencyError, feature::*};
+use crate::tests::harness::oblikovati_model::{dependency::DependencyError, feature::*};
 use std::error::Error;
 
 fn plane(id: u64, keys: &[FeatureReadKey]) -> AuthoredFeature<i64> {

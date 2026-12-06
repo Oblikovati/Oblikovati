@@ -109,12 +109,15 @@ impl PartEvalSnapshot {
         def: SketchPrismDefinition,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
-        append_def(
+        let src = def.sketch();
+        let id = append_def(
             self,
             ids,
             name,
             PartFeatureDefinition::SketchPrism(Box::new(def)),
-        )
+        )?;
+        hide_sketch(self, src);
+        Ok(id)
     }
 
     pub(crate) fn create_sketch_revolve(

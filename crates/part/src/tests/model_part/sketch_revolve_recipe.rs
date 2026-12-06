@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::selected_sketch_prism as fixture;
-use fixture::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{FeatureReadKey, sketch_revolve::SketchRevolveDefinition, work_geometry::DatumAngle},
-    sketch::{PlanarConstraint, SketchConstraintId, SketchEntityId},
+    sketch::SketchEntityId,
 };
+use crate::tests::sketch_prism::fixtures as fixture;
+use fixture::*;
 
 fn definition() -> SketchRevolveDefinition {
     SketchRevolveDefinition::new(SKETCH, selected_sketch_boundary(), DatumAngle::parameter(3))
         .unwrap()
 }
 
-fn document_with_axis() -> oblikovati_model::history::DocumentSnapshot {
+fn document_with_axis() -> crate::tests::harness::oblikovati_model::history::DocumentSnapshot {
     let mut document = selected_sketch_document();
     document
         .parameters
@@ -30,22 +30,10 @@ fn document_with_axis() -> oblikovati_model::history::DocumentSnapshot {
         .set_line_centerline(SketchEntityId(200), true)
         .unwrap();
     geometry
-        .add_constraint(
-            SketchConstraintId(20),
-            PlanarConstraint::Fix {
-                point: SketchEntityId(10),
-                position: [0., -1.],
-            },
-        )
+        .add_fix_constraint(20, SketchEntityId(10), [0., -1.])
         .unwrap();
     geometry
-        .add_constraint(
-            SketchConstraintId(21),
-            PlanarConstraint::Fix {
-                point: SketchEntityId(11),
-                position: [0., 4.],
-            },
-        )
+        .add_fix_constraint(21, SketchEntityId(11), [0., 4.])
         .unwrap();
     document
         .sketches
@@ -74,7 +62,15 @@ fn resolve_reads_current_angle_and_sole_centerline() {
     assert_eq!(resolved.axis, [[0., -1.], [0., 4.]]);
     assert!((resolved.angle - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
     document.parameters.set_expression(3, "180 deg").unwrap();
-    assert!((definition().resolve(&document.part_eval_snapshot()).unwrap().angle - std::f64::consts::PI).abs() < 1e-12);
+    assert!(
+        (definition()
+            .resolve(&document.part_eval_snapshot())
+            .unwrap()
+            .angle
+            - std::f64::consts::PI)
+            .abs()
+            < 1e-12
+    );
 }
 
 #[test]

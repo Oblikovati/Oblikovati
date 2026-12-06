@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
@@ -7,12 +7,12 @@ use oblikovati_model::{
     },
     sketch::SketchEntityId,
 };
-use oblikovati_persistence::package::{
+use crate::tests::harness::oblikovati_persistence::package::{
     DocumentPackage, LegacyProfileResolver, LegacySketchCandidate,
 };
 
 const GO_CUBE: &[u8] = include_bytes!(
-    "../../../architecture/rust-port/receipts/2026-11-14-go-cube-fixture/go-cube.obk"
+    "../../../../../architecture/rust-port/receipts/2026-11-14-go-cube-fixture/go-cube.obk"
 );
 fn normalized_text(bytes: &[u8]) -> String {
     std::str::from_utf8(bytes).unwrap().replace("\r\n", "\n")
@@ -164,7 +164,7 @@ fn unconverted_model_sections_are_not_silently_ignored() {
 #[test]
 fn go_face_dependent_plane_is_prepared_without_mutating_the_package() {
     let bytes = include_bytes!(
-        "../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let package = DocumentPackage::decode(bytes).unwrap();
     let original = package.clone();
@@ -184,7 +184,7 @@ fn go_face_dependent_plane_is_prepared_without_mutating_the_package() {
 #[test]
 fn go_face_offset_is_prepared_with_its_original_reference_and_sequence() {
     let bytes = include_bytes!(
-        "../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let package = DocumentPackage::decode(bytes).unwrap();
     let candidate = package.prepare_legacy_face_offsets().unwrap();
@@ -247,7 +247,7 @@ fn face_offset_with_reference(reference: &str) -> DocumentPackage {
 #[test]
 fn go_face_offset_rejects_unsupported_values_without_mutation() {
     let bytes = include_bytes!(
-        "../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let source = normalized_text(bytes);
     for modified in [
@@ -285,7 +285,7 @@ fn absent_work_features_produce_no_face_offset_candidates() {
 #[test]
 fn face_offset_cannot_share_a_creation_sequence_with_other_nodes() {
     let bytes = include_bytes!(
-        "../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let source = normalized_text(bytes);
     for sequence in [1, 2] {
@@ -305,9 +305,9 @@ fn face_offset_cannot_share_a_creation_sequence_with_other_nodes() {
 
 #[test]
 fn face_key_identifies_the_go_extrusion_and_side_ordinal() {
-    use oblikovati_persistence::package::LegacyExtrusionFaceRole;
+    use crate::tests::harness::oblikovati_persistence::package::LegacyExtrusionFaceRole;
     let bytes = include_bytes!(
-        "../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let package = DocumentPackage::decode(bytes).unwrap();
     let candidate = package
@@ -339,7 +339,9 @@ fn face_key_rejects_malformed_wrong_kind_and_unknown_producers() {
 
 #[test]
 fn face_key_recognizes_go_caps_and_rejects_duplicate_producers() {
-    use oblikovati_persistence::package::{LegacyExtrusionCandidate, LegacyExtrusionFaceRole};
+    use crate::tests::harness::oblikovati_persistence::package::{
+        LegacyExtrusionCandidate, LegacyExtrusionFaceRole,
+    };
     let package = DocumentPackage::decode(GO_CUBE).unwrap();
     let mut candidate = package
         .prepare_legacy_part_candidate(&GoCubeProfile)
@@ -372,7 +374,7 @@ fn face_key_recognizes_go_caps_and_rejects_duplicate_producers() {
 #[test]
 fn face_offset_rejects_a_missing_or_later_extrusion_producer() {
     let bytes = include_bytes!(
-        "../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
+        "../../../../../architecture/rust-port/receipts/2026-11-14-go-dependent-face/cube-with-face-plane.obk"
     );
     let source = normalized_text(bytes);
     for invalid in [

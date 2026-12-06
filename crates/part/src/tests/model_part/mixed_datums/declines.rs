@@ -40,7 +40,7 @@ fn direct_axis_plane_query_and_invalid_saved_axis_keep_typed_causes() {
 }
 fn assert_invalid_saved_axis(definition: WorkGeometryDefinition) {
     let mut recipe = definition.recipe();
-    let oblikovati_model::feature::work_plane::WorkPlaneDefinitionRecipe::Axis(ref mut axis) =
+    let crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneDefinitionRecipe::Axis(ref mut axis) =
         recipe.definition
     else {
         panic!("expected axis recipe");

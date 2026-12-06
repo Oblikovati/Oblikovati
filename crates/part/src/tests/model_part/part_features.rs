@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::selected_sketch_prism as fixture;
-use fixture::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         part::PartFeatureDefinition,
@@ -13,6 +11,8 @@ use oblikovati_model::{
     identity::RecipeIdAllocator,
     sketch::SketchPlane,
 };
+use crate::tests::sketch_prism::fixtures as fixture;
+use fixture::*;
 fn part_document() -> DocumentSnapshot {
     let mut document = selected_sketch_document();
     document

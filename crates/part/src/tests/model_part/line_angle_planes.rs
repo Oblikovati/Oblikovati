@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
         work_axis::{WorkAxisLine, WorkAxisReference},
@@ -12,6 +11,7 @@ use oblikovati_model::{
     parameter::ParameterCollection,
     sketch::SketchPlane,
 };
+use oblikovati_api::types::USER_PARAM;
 use std::{
     error::Error,
     f64::consts::{FRAC_PI_2, PI},
@@ -258,8 +258,10 @@ fn unknown_constructor_fields_do_not_restore() {
     let mut value = serde_json::to_value(source(DatumAngle::parameter(1)).recipe()).unwrap();
     value["definition"]["AtAngleAboutAxis"]["unknown"] = true.into();
     assert!(
-        serde_json::from_value::<oblikovati_model::feature::work_plane::WorkPlaneRecipe>(value)
-            .is_err()
+        serde_json::from_value::<
+            crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneRecipe,
+        >(value)
+        .is_err()
     );
 }
 #[test]

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::selected_sketch_prism as fixture;
-use fixture::*;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, sketch_prism::SketchPrismDefinition, work_geometry::DatumLength,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     units::UnitsOfMeasure,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
+use crate::tests::sketch_prism::fixtures as fixture;
+use fixture::*;
 fn saved_part() -> DocumentPackage {
     let mut snapshot = selected_sketch_document();
     snapshot
@@ -85,22 +85,7 @@ fn restored_part_owner(package: &DocumentPackage) -> DocumentEditHistory {
         parameters: restored.parameters,
         sketches: sketches.sketches,
         work_geometry: features.program,
-        assets: Default::default(),
-        model_states: None,
-        ipart_factory: None,
-        assembly: None,
-        drawing: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: None,
-        sketch_settings: None,
-        properties: Default::default(),
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
+        ..DocumentSnapshot::default()
     };
     DocumentEditHistory::new(snapshot, restored.ids)
         .unwrap()

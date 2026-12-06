@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureEvaluationStatus, FeatureId, FeatureReadKey, FeatureSequence,
         work_geometry::{
@@ -11,6 +10,7 @@ use oblikovati_model::{
     parameter::ParameterCollection,
     sketch::SketchPlane,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn source(base: WorkPlaneReference, point: WorkPointReference) -> WorkGeometryDefinition {
     WorkGeometryDefinition::ParallelThroughPoint(WorkPlaneThroughPoint { base, point })
@@ -225,7 +225,9 @@ fn unknown_stored_source_fields_are_refused() {
     let mut value = serde_json::to_value(definition.recipe()).unwrap();
     value["definition"]["ParallelThroughPoint"]["unknown"] = true.into();
     assert!(
-        serde_json::from_value::<oblikovati_model::feature::work_plane::WorkPlaneRecipe>(value)
-            .is_err()
+        serde_json::from_value::<
+            crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneRecipe,
+        >(value)
+        .is_err()
     );
 }

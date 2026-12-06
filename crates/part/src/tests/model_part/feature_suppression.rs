@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_api::types::{MODEL_VALUE_UPPER, USER_PARAM};
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::*,
     parameter::ParameterCollection,
     quantity::{Dimension, Quantity},
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::{MODEL_VALUE_UPPER, USER_PARAM};
 use std::error::Error;
 
 mod replay;

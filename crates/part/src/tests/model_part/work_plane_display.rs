@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::document_snapshot;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         work_geometry::{DatumLength, WorkGeometryDefinition, WorkPlaneDisplaySettings},
@@ -168,6 +167,3 @@ fn display_changes_preserve_definition_reads_and_replacement_retains_settings() 
     assert_eq!(feature.reads(), &reads);
     assert!(feature.plane_display_settings().same_recipe(&settings()));
 }
-
-#[path = "work_plane_display/history.rs"]
-mod history;

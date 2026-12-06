@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Check Go visibility transfer without asserting kernel precision.
 use super::*;
-use oblikovati_model::{feature::FeatureId, history::DocumentSnapshot, identity::DocumentGuid};
-use oblikovati_persistence::package::{
+use crate::tests::harness::oblikovati_model::{
+    feature::FeatureId, history::DocumentSnapshot, identity::DocumentGuid,
+};
+use crate::tests::harness::oblikovati_persistence::package::{
     LegacyExtrusionFaceRole, LegacyPartCandidate, LegacyPartStageVerifier,
     LegacyStagedFeatureIdentity,
 };
 use std::collections::BTreeMap;
 
-use crate::selected_sketch_prism as fixture;
+use crate::tests::sketch_prism::fixtures as fixture;
 
 struct FakeCapBinding;
-impl oblikovati_persistence::package::LegacyCapBindingVerifier for FakeCapBinding {
+impl crate::tests::harness::oblikovati_persistence::package::LegacyCapBindingVerifier
+    for FakeCapBinding
+{
     fn verify(&self, _: &[u8], _: LegacyExtrusionFaceRole) -> Result<(), String> {
         Ok(())
     }
@@ -19,8 +23,11 @@ impl oblikovati_persistence::package::LegacyCapBindingVerifier for FakeCapBindin
 
 struct FakeStageVerifier;
 impl LegacyPartStageVerifier for FakeStageVerifier {
-    fn solve(&self, snapshot: &mut oblikovati_part::legacy::eval_source::PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+    fn solve(
+        &self,
+        snapshot: &mut crate::legacy::eval_source::PartEvalSnapshot,
+    ) -> Result<(), String> {
+        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -37,7 +44,7 @@ impl LegacyPartStageVerifier for FakeStageVerifier {
     }
     fn qualify_sketch(
         &self,
-        snapshot: &oblikovati_part::legacy::eval_source::PartEvalSnapshot,
+        snapshot: &crate::legacy::eval_source::PartEvalSnapshot,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
         snapshot
@@ -47,7 +54,7 @@ impl LegacyPartStageVerifier for FakeStageVerifier {
     }
     fn verify(
         &self,
-        _: &oblikovati_part::legacy::eval_source::PartEvalSnapshot,
+        _: &crate::legacy::eval_source::PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -62,7 +69,7 @@ impl LegacyPartStageVerifier for FakeStageVerifier {
 }
 fn cap_source(visibility: &str) -> String {
     let source = include_str!(
-        "../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
+        "../../../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
     )
     .replace("\r\n", "\n");
     source.replacen(
@@ -101,7 +108,7 @@ fn assert_hidden_after_recipe_roundtrip(staged: &DocumentSnapshot) {
     assert!(!staged.work_geometry.get(FeatureId(2)).unwrap().is_visible());
     let recipe = staged.work_geometry.work_geometry_recipe().unwrap();
     let restored =
-        oblikovati_model::feature::FeatureSequence::from_work_geometry_recipe(&recipe).unwrap();
+        crate::tests::harness::oblikovati_model::feature::FeatureSequence::from_work_geometry_recipe(&recipe).unwrap();
     assert!(!restored.get(FeatureId(2)).unwrap().is_visible());
 }
 

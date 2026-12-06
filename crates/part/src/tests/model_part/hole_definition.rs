@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Straight-hole authored inputs, replay dependencies, and recipe validation (#4093).
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         FeatureId, FeatureReadKey,
         hole::{HoleDefinition, HoleExtent, HolePosition, HoleRecipe},
@@ -12,6 +11,7 @@ use oblikovati_model::{
     quantity::{Dimension, Quantity},
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn document() -> DocumentGuid {
     "11111111-2222-3333-4444-555555555555".parse().unwrap()
@@ -165,7 +165,7 @@ fn hole_recipe_comparison_preserves_coordinate_signed_zero() {
 
 #[test]
 fn hole_v2_options_validate_seats_taper_tapped_and_to_surface_round_trip() {
-    use oblikovati_model::feature::hole::{
+    use crate::tests::harness::oblikovati_model::feature::hole::{
         HoleDrillPoint, HoleFastenerFit, HoleFastenerSpec, HoleKind, HoleOptions, HoleOriginPlane,
         HoleSeat, HoleTerminationSurface, HoleThreadSpec, ResolvedHoleSeat,
     };

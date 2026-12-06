@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
         work_axis::{WorkAxisLine, WorkAxisReference},
@@ -12,6 +11,7 @@ use oblikovati_model::{
     parameter::ParameterCollection,
     sketch::SketchPlane,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn source(line: WorkAxisReference, point: WorkPointReference) -> WorkGeometryDefinition {
     WorkGeometryDefinition::NormalToAxis(WorkPlaneLinePoint { line, point })
@@ -155,8 +155,10 @@ fn source_version_and_unknown_fields_are_refused() {
     let mut value = serde_json::to_value(definition.recipe()).unwrap();
     value["definition"]["NormalToAxis"]["unknown"] = true.into();
     assert!(
-        serde_json::from_value::<oblikovati_model::feature::work_plane::WorkPlaneRecipe>(value)
-            .is_err()
+        serde_json::from_value::<
+            crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneRecipe,
+        >(value)
+        .is_err()
     );
 }
 fn normal_frame(normal: [f64; 3]) -> SketchPlane {

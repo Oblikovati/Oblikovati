@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::work_axis::{WorkAxisError, WorkAxisLine, WorkAxisLineRecipe},
-    sketch::{SketchFrameAxis, SketchPlane, SketchPlaneOptions},
+    sketch::{SketchPlane, SketchPlaneOptions},
 };
 use std::error::Error;
 
@@ -70,7 +70,7 @@ fn repeated_serialized_restore_preserves_direction_bits_and_signed_origins() {
 fn checked_axis_direction_is_consumed_by_the_same_sketch_orientation_operation() {
     let axis = WorkAxisLine::new([1.0, 2.0, 3.0], [3.0, 4.0, 5.0]).unwrap();
     let oriented = SketchPlane::xy()
-        .with_orientation(axis.direction(), SketchFrameAxis::Y, false, None)
+        .with_axis_orientation(axis.direction(), true, false, None)
         .unwrap();
     assert_direction(oriented.recipe().y_axis, [0.6, 0.8, 0.0]);
     assert_direction(oriented.normal(), [0.0, 0.0, 1.0]);

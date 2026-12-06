@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ordered named body-motion input validation and dependencies (#4097).
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         FeatureId, FeatureReadKey,
         move_body::{MoveBodyDefinition, MoveBodyOperation, ResolvedBodyMotion},
@@ -10,6 +9,7 @@ use oblikovati_model::{
     identity::{DocumentGuid, SemanticReferenceName},
     parameter::ParameterCollection,
 };
+use oblikovati_api::types::USER_PARAM;
 fn key(kind: u32) -> Vec<u8> {
     let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
     SemanticReferenceName::new(doc, 2, kind, "fixture", "source", &[1])
@@ -187,7 +187,7 @@ fn recipe_round_trips_ordered_scalar_sources_and_rejects_new_versions() {
 
 #[test]
 fn v2_metadata_round_trips_and_validates_length() {
-    use oblikovati_model::feature::move_body::MoveBodyOperationMeta;
+    use crate::tests::harness::oblikovati_model::feature::move_body::MoveBodyOperationMeta;
     let ops = vec![
         MoveBodyOperation::AlongRay {
             direction: [-1., 0., 0.],

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::feature::{
+use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureId, FeatureSequence,
     work_axis::WorkAxisReference,
     work_geometry::{DatumAngle, WorkGeometryDefinition, WorkPlaneLineAngle},
     work_plane::{WorkPlaneDefinitionRecipe, WorkPlaneOrigin, WorkPlaneReference},
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 fn angle_definition(angle: DatumAngle) -> WorkGeometryDefinition {
     WorkGeometryDefinition::AtAngleAboutAxis(WorkPlaneLineAngle {
         line: WorkAxisReference::OriginX,
@@ -66,7 +66,9 @@ fn malformed_angular_sources_and_extra_constructor_fields_do_not_decode() {
     let mut source = serde_yaml_ng::to_value(definition.recipe()).unwrap();
     source["definition"]["AtAngleAboutAxis"]["unknown"] = true.into();
     assert!(
-        serde_yaml_ng::from_value::<oblikovati_model::feature::work_plane::WorkPlaneRecipe>(source)
-            .is_err()
+        serde_yaml_ng::from_value::<
+            crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneRecipe,
+        >(source)
+        .is_err()
     );
 }

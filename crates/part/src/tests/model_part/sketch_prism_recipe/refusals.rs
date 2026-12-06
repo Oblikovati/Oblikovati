@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::{feature::sketch_prism::SketchPrismCause, sketch::SketchEntityId};
+use crate::tests::harness::oblikovati_model::{
+    feature::sketch_prism::SketchPrismCause, sketch::SketchEntityId,
+};
 use std::error::Error;
 #[test]
 fn invalid_versions_identities_and_scalar_sources_fail_before_adoption() {
@@ -37,9 +39,17 @@ fn verify_invalid_scalars(baseline: &SketchPrismRecipe) {
 fn failed_wrong_unit_and_zero_current_values_never_use_last_good_depth() {
     let mut document = depth_document();
     let definition = driven_definition();
-    assert_eq!(definition.resolve(&document.part_eval_snapshot()).unwrap().displacement[2], 2.);
+    assert_eq!(
+        definition
+            .resolve(&document.part_eval_snapshot())
+            .unwrap()
+            .displacement[2],
+        2.
+    );
     document.parameters.set_expression(3, "missing").unwrap();
-    let failed = definition.resolve(&document.part_eval_snapshot()).unwrap_err();
+    let failed = definition
+        .resolve(&document.part_eval_snapshot())
+        .unwrap_err();
     assert!(matches!(
         failed.cause.as_ref(),
         SketchPrismCause::Length { axis: 2, .. }
@@ -57,7 +67,11 @@ fn missing_sketch_keeps_typed_owner_declines() {
         SketchPrismCause::Sketch(_)
     ));
     assert!(matches!(
-        missing.resolve(&document.part_eval_snapshot()).unwrap_err().cause.as_ref(),
+        missing
+            .resolve(&document.part_eval_snapshot())
+            .unwrap_err()
+            .cause
+            .as_ref(),
         SketchPrismCause::Placement(_)
     ));
 }

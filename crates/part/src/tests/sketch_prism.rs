@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-mod fixtures;
+pub(crate) mod fixtures;
 use crate::tests::harness::oblikovati_martensite::{
     PrismFaceRole, PrismMeshOptions, retain_selected_sketch_prism,
 };

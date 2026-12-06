@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_persistence::inventor_spatial::read_inventor_spatial_lines_and_points;
+use crate::tests::harness::oblikovati_persistence::inventor_spatial::read_inventor_spatial_lines_and_points;
 
 const FIXTURE: &[u8] = include_bytes!("fixtures/viewport-selection-solid.ipt");
 
@@ -50,11 +50,15 @@ fn rejects_non_inventor_bytes_without_returning_partial_geometry() {
 
 #[test]
 fn projects_fixture_sketches_with_caller_owned_ids_and_preserves_references() {
-    use oblikovati_model::document_sketch::DocumentSketchId;
-    use oblikovati_persistence::inventor_spatial::project_inventor_point_and_line_sketch;
+    use crate::tests::harness::oblikovati_model::document_sketch::DocumentSketchId;
+    use crate::tests::harness::oblikovati_persistence::inventor_spatial::project_inventor_point_and_line_sketch;
     let source = read_inventor_spatial_lines_and_points(FIXTURE).unwrap();
-    let units = oblikovati_model::units::UnitsOfMeasure::default();
-    let mut ids = oblikovati_model::identity::RecipeIdAllocator::restore(Some(1000), &[]).unwrap();
+    let units = crate::tests::harness::oblikovati_model::units::UnitsOfMeasure::default();
+    let mut ids = crate::tests::harness::oblikovati_model::identity::RecipeIdAllocator::restore(
+        Some(1000),
+        &[],
+    )
+    .unwrap();
     let first =
         project_inventor_point_and_line_sketch(DocumentSketchId(101), &source[0], &units, &mut ids)
             .unwrap();
@@ -70,12 +74,13 @@ fn projects_fixture_sketches_with_caller_owned_ids_and_preserves_references() {
     )
     .unwrap();
     assert_eq!(millimetre_working.points()[0].position, [0., 0., 20.]);
-    let mut document = oblikovati_model::document_sketch::DocumentSketches::default();
+    let mut document =
+        crate::tests::harness::oblikovati_model::document_sketch::DocumentSketches::default();
     document.add_spatial(first.clone()).unwrap();
     document.add_spatial(second.clone()).unwrap();
     assert!(
         document.same_recipe(
-            &oblikovati_model::document_sketch::DocumentSketches::from_recipe(&document.recipe())
+            &crate::tests::harness::oblikovati_model::document_sketch::DocumentSketches::from_recipe(&document.recipe())
                 .unwrap()
         )
     );
@@ -100,8 +105,10 @@ fn projects_fixture_sketches_with_caller_owned_ids_and_preserves_references() {
 
 #[test]
 fn refuses_spatial_coordinate_overflow_in_working_units() {
-    use oblikovati_model::{document_sketch::DocumentSketchId, units::UnitsOfMeasure};
-    use oblikovati_persistence::inventor_spatial::{
+    use crate::tests::harness::oblikovati_model::{
+        document_sketch::DocumentSketchId, units::UnitsOfMeasure,
+    };
+    use crate::tests::harness::oblikovati_persistence::inventor_spatial::{
         InventorSpatialPoint, InventorSpatialSketch, project_inventor_point_and_line_sketch,
     };
     let source = InventorSpatialSketch {
@@ -114,7 +121,7 @@ fn refuses_spatial_coordinate_overflow_in_working_units() {
         lines: vec![],
     };
     let units = UnitsOfMeasure::default().with_working_scale(0.1).unwrap();
-    let mut ids = oblikovati_model::identity::RecipeIdAllocator::default();
+    let mut ids = crate::tests::harness::oblikovati_model::identity::RecipeIdAllocator::default();
     let error =
         project_inventor_point_and_line_sketch(DocumentSketchId(1), &source, &units, &mut ids)
             .unwrap_err();
@@ -123,10 +130,10 @@ fn refuses_spatial_coordinate_overflow_in_working_units() {
 
 #[test]
 fn projection_rejects_invalid_references_and_exhausted_document_ids() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         document_sketch::DocumentSketchId, identity::RecipeIdAllocator, units::UnitsOfMeasure,
     };
-    use oblikovati_persistence::inventor_spatial::{
+    use crate::tests::harness::oblikovati_persistence::inventor_spatial::{
         InventorSpatialLine, InventorSpatialPoint, InventorSpatialSketch,
         project_inventor_point_and_line_sketch,
     };
@@ -177,12 +184,12 @@ fn projection_rejects_invalid_references_and_exhausted_document_ids() {
 
 #[test]
 fn fixture_spatial_records_survive_document_save_and_reopen() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         document_sketch::{DocumentSketchId, DocumentSketches},
         identity::RecipeIdAllocator,
         units::UnitsOfMeasure,
     };
-    use oblikovati_persistence::{
+    use crate::tests::harness::oblikovati_persistence::{
         inventor_spatial::project_inventor_point_and_line_sketch, package::DocumentPackage,
     };
     let sources = read_inventor_spatial_lines_and_points(FIXTURE).unwrap();
@@ -221,8 +228,8 @@ fn fixture_spatial_records_survive_document_save_and_reopen() {
 
 #[test]
 fn decodes_inventor_ipt_fixture_through_first_class_document_package() {
-    use oblikovati_model::feature::work_plane::WorkPlaneDefinition;
-    use oblikovati_persistence::{
+    use crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneDefinition;
+    use crate::tests::harness::oblikovati_persistence::{
         inventor_part::{INVENTOR_SOURCE_RESOURCE, INVENTOR_UNSUPPORTED_RESOURCE},
         package::{DocumentPackage, ResourceContents},
     };
@@ -298,7 +305,7 @@ fn decodes_inventor_ipt_fixture_through_first_class_document_package() {
 
 #[test]
 fn rejects_corrupted_ole_inventor_bytes_with_diagnostic() {
-    use oblikovati_persistence::package::DocumentPackage;
+    use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 
     let mut bogus = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".to_vec();
     bogus.extend_from_slice(b"corrupted compound payload");

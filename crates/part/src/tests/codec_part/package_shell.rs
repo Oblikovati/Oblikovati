@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Native YAML round-trip of authored Shell inputs (#4106).
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         part::PartFeatureDefinition,
@@ -10,7 +10,7 @@ use oblikovati_model::{
     identity::{DocumentGuid, SemanticReferenceName},
     sketch::SketchPlane,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 
 fn reference(kind: u32, role: &str) -> Vec<u8> {
     let document: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();

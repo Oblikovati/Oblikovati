@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::{FeatureReadFootprint, FeatureReplayRange};
+use crate::tests::harness::oblikovati_model::feature::{FeatureReadFootprint, FeatureReplayRange};
 
 #[test]
 fn associative_sketch_inputs_require_ordered_part_recompute() {
-    use oblikovati_model::{
-        document_sketch::{SketchOrientationDefinition, SketchPointProjection},
-        feature::{work_axis::WorkAxisReference, work_geometry::WorkPointReference},
-        sketch::{SketchEntityId, SketchFrameAxis},
+    use crate::tests::harness::oblikovati_model::{
+        feature::work_axis::WorkAxisReference, sketch::SketchEntityId,
     };
     let source = selected_prism_document();
     assert!(!source.sketches.requires_part_dependency_recompute());
@@ -20,27 +18,13 @@ fn associative_sketch_inputs_require_ordered_part_recompute() {
     let mut projected = source.clone();
     projected
         .sketches
-        .set_point_projections(
-            SKETCH,
-            vec![SketchPointProjection {
-                anchor: SketchEntityId(1),
-                reference: WorkPointReference::Origin,
-            }],
-        )
+        .set_origin_point_projection(SKETCH, SketchEntityId(1))
         .unwrap();
     assert!(projected.sketches.requires_part_dependency_recompute());
     let mut oriented = source;
     oriented
         .sketches
-        .set_orientation(
-            SKETCH,
-            Some(SketchOrientationDefinition {
-                reference: WorkAxisReference::OriginX,
-                sketch_axis: SketchFrameAxis::X,
-                reverse: false,
-                origin: None,
-            }),
-        )
+        .set_axis_orientation(SKETCH, WorkAxisReference::OriginX, false)
         .unwrap();
     assert!(oriented.sketches.requires_part_dependency_recompute());
 }

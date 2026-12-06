@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact Shell inputs, recipe validation and parameter dependencies (#4106).
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         FeatureId, FeatureReadKey,
         shell::{ShellDefinition, ShellDirection, ShellFaceThickness, ShellRecipe},
@@ -12,6 +11,7 @@ use oblikovati_model::{
     quantity::{Dimension, Quantity},
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::USER_PARAM;
 fn document() -> DocumentGuid {
     "11111111-2222-3333-4444-555555555555".parse().unwrap()
 }

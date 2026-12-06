@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wrapped cylindrical sketch package save/reopen roundtrip tests (#4187, #4189).
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     document_sketch::{DocumentSketchId, DocumentSketches, WrappedCylinderPlacement},
     feature::{FeatureId, work_plane::WorkPlaneFaceReference},
     identity::{DocumentGuid, SemanticReferenceName},
     sketch::{Sketch2D, SketchEntityId},
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 
 fn base_package() -> DocumentPackage {
     DocumentPackage::decode(

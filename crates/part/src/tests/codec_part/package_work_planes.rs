@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         work_plane::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference},
     },
     sketch::SketchPlane,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 fn package() -> DocumentPackage {
     DocumentPackage::decode(b"schemaVersion: 2\ndocumentType: 1\nmodel: {future: [keep]}\ndisplaySettings: {grid: true}\n").unwrap()
 }

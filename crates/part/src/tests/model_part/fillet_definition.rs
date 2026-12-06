@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored fillet references and scalar dependencies (#4045).
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         FeatureId, FeatureReadKey,
         fillet::{FilletDefinition, FilletRecipe},
@@ -12,6 +11,7 @@ use oblikovati_model::{
     quantity::{Dimension, Quantity},
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn document() -> DocumentGuid {
     "11111111-2222-3333-4444-555555555555".parse().unwrap()
@@ -133,7 +133,9 @@ fn fillet_recipe_revalidates_edges_and_refuses_unknown_fields() {
 
 #[test]
 fn chamfer_recipe_tracks_sources_and_parameter() {
-    use oblikovati_model::feature::chamfer::{ChamferDefinition, ChamferRecipe};
+    use crate::tests::harness::oblikovati_model::feature::chamfer::{
+        ChamferDefinition, ChamferRecipe,
+    };
     let definition = ChamferDefinition::new(
         body(),
         vec![edge(2, 3), edge(1, 2)],
@@ -169,7 +171,7 @@ fn chamfer_recipe_tracks_sources_and_parameter() {
 
 #[test]
 fn chamfer_rejects_bad_inputs_and_recipe_versions() {
-    use oblikovati_model::feature::chamfer::ChamferDefinition;
+    use crate::tests::harness::oblikovati_model::feature::chamfer::ChamferDefinition;
     let edge = edge(1, 2);
     for (edges, distance) in [
         (vec![], DatumLength::Constant(1.)),

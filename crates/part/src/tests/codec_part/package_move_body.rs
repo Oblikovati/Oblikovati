@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Native YAML preserves ordered body-motion drivers (#4097).
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         move_body::{MoveBodyDefinition, MoveBodyOperation},
@@ -10,7 +10,7 @@ use oblikovati_model::{
     identity::{DocumentGuid, SemanticReferenceName},
     sketch::SketchPlane,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 fn program() -> FeatureSequence<PartFeatureDefinition> {
     let mut program = FeatureSequence::default();
     program
@@ -73,7 +73,7 @@ fn motion_program_preserves_order_and_scalar_sources_through_native_yaml() {
 
 #[test]
 fn v2_motion_metadata_persists_at_program_version_83_and_source_version_73() {
-    use oblikovati_model::feature::move_body::MoveBodyOperationMeta;
+    use crate::tests::harness::oblikovati_model::feature::move_body::MoveBodyOperationMeta;
     let mut program = FeatureSequence::default();
     program
         .append(AuthoredFeature::datum(

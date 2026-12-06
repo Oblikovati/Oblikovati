@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::sketch::SketchPlane;
+use crate::tests::harness::oblikovati_model::sketch::SketchPlane;
 #[test]
 fn direction_constructor_preserves_origin_and_normalizes_extreme_axes() {
     for scale in [f64::from_bits(1), 2.0, f64::MAX] {

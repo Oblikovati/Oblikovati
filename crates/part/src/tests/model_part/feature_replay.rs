@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_model::feature::*;
+use crate::tests::harness::oblikovati_model::feature::*;
 
 mod exhaustive;
 mod prefix;

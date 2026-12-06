@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_api::types::USER_PARAM;
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
         work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
@@ -12,6 +11,7 @@ use oblikovati_model::{
     parameter::ParameterCollection,
     sketch::SketchPlane,
 };
+use oblikovati_api::types::USER_PARAM;
 
 fn source(line: WorkAxisReference, point: WorkPointReference) -> WorkGeometryDefinition {
     WorkGeometryDefinition::LineThroughPoint(WorkPlaneLinePoint { line, point })
@@ -104,7 +104,7 @@ fn collinearity_has_no_current_frame_and_valid_drivers_recover_with_saved_flip()
     assert!(failed.axis(FeatureId(1)).is_ok());
     assert!(matches!(
         failed.health[2].status,
-        oblikovati_model::feature::FeatureEvaluationStatus::Failed(_)
+        crate::tests::harness::oblikovati_model::feature::FeatureEvaluationStatus::Failed(_)
     ));
     assert_eq!(frame(&program, "7 cm").normal(), [0.0, 0.0, -1.0]);
 }
@@ -154,7 +154,7 @@ fn permanent_driver_reads_and_source_order_survive_versioned_round_trips() {
     assert!(FeatureSequence::from_work_geometry_recipe(&legacy).is_err());
     assert!(matches!(
         actual,
-        oblikovati_model::feature::work_plane::WorkPlaneDefinitionRecipe::LineThroughPoint(_)
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneDefinitionRecipe::LineThroughPoint(_)
     ));
 }
 #[test]
@@ -180,8 +180,10 @@ fn unknown_source_fields_and_wrong_source_versions_are_refused() {
     let mut value = serde_json::to_value(definition.recipe()).unwrap();
     value["definition"]["LineThroughPoint"]["unknown"] = true.into();
     assert!(
-        serde_json::from_value::<oblikovati_model::feature::work_plane::WorkPlaneRecipe>(value)
-            .is_err()
+        serde_json::from_value::<
+            crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneRecipe,
+        >(value)
+        .is_err()
     );
     let mut recipe = definition.recipe();
     recipe.version = 6;

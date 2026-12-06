@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Migrated Part bounded-context unit and B-Rep kernel test suites (`#4269`).
 
+pub(crate) mod codec_ops;
+mod codec_part;
 pub(crate) mod harness;
+mod model_part;
+mod sketch_prism;
 pub(crate) mod snapshot_ops;
 pub(crate) mod snapshot_ops_ext;
-mod sketch_prism;
 
 mod circular_pattern_replay;
 mod coil;

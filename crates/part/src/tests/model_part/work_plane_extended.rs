@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for extended Work Plane definitions (Program v68, Source v58, #3918).
 
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureSequence,
         work_axis::WorkAxisLine,
@@ -238,7 +238,7 @@ fn two_coplanar_edges_rejects_skew_lines() {
 }
 
 fn semantic_key(context: u64, kind: u32, role: &str) -> Vec<u8> {
-    oblikovati_model::identity::SemanticReferenceName::new(
+    crate::tests::harness::oblikovati_model::identity::SemanticReferenceName::new(
         "11111111-2222-3333-4444-555555555555".parse().unwrap(),
         context,
         kind,
@@ -252,8 +252,8 @@ fn semantic_key(context: u64, kind: u32, role: &str) -> Vec<u8> {
 }
 
 struct StubExtendedResolver {
-    torus_plane: oblikovati_model::sketch::SketchPlane,
-    tangent_plane: oblikovati_model::sketch::SketchPlane,
+    torus_plane: crate::tests::harness::oblikovati_model::sketch::SketchPlane,
+    tangent_plane: crate::tests::harness::oblikovati_model::sketch::SketchPlane,
 }
 
 impl WorkPlaneResolver for StubExtendedResolver {
@@ -261,74 +261,88 @@ impl WorkPlaneResolver for StubExtendedResolver {
         &self,
         _id: FeatureId,
     ) -> Result<
-        oblikovati_model::sketch::SketchPlane,
-        oblikovati_model::feature::work_plane::WorkPlaneError,
+        crate::tests::harness::oblikovati_model::sketch::SketchPlane,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
     > {
-        Ok(oblikovati_model::sketch::SketchPlane::xy())
+        Ok(crate::tests::harness::oblikovati_model::sketch::SketchPlane::xy())
     }
     fn axis(
         &self,
         _id: FeatureId,
-    ) -> Result<WorkAxisLine, oblikovati_model::feature::work_plane::WorkPlaneError> {
+    ) -> Result<
+        WorkAxisLine,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
+    > {
         Ok(WorkAxisLine::new([0.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap())
     }
     fn point(
         &self,
         _id: FeatureId,
-    ) -> Result<[f64; 3], oblikovati_model::feature::work_plane::WorkPlaneError> {
+    ) -> Result<
+        [f64; 3],
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
+    > {
         Ok([1.0, 2.0, 3.0])
     }
 }
 
-impl oblikovati_model::feature::work_plane::WorkPlaneExtendedResolver for StubExtendedResolver {
+impl crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneExtendedResolver
+    for StubExtendedResolver
+{
     fn topology_vertex(
         &self,
-        _reference: &oblikovati_model::feature::work_plane::WorkPlaneTopologyRef,
-    ) -> Result<[f64; 3], oblikovati_model::feature::work_plane::WorkPlaneError> {
+        _reference: &crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneTopologyRef,
+    ) -> Result<
+        [f64; 3],
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
+    > {
         Ok([2.0, 0.0, 0.0])
     }
     fn topology_edge(
         &self,
-        _reference: &oblikovati_model::feature::work_plane::WorkPlaneTopologyRef,
-    ) -> Result<WorkAxisLine, oblikovati_model::feature::work_plane::WorkPlaneError> {
+        _reference: &crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneTopologyRef,
+    ) -> Result<
+        WorkAxisLine,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
+    > {
         Ok(WorkAxisLine::new([2.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap())
     }
     fn torus_midplane(
         &self,
-        _surface: &oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
+        _surface: &crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
     ) -> Result<
-        oblikovati_model::sketch::SketchPlane,
-        oblikovati_model::feature::work_plane::WorkPlaneError,
+        crate::tests::harness::oblikovati_model::sketch::SketchPlane,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
     > {
         Ok(self.torus_plane)
     }
     fn tangent_through_edge(
         &self,
-        _surface: &oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
+        _surface: &crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
         _line: WorkAxisLine,
     ) -> Result<
-        oblikovati_model::sketch::SketchPlane,
-        oblikovati_model::feature::work_plane::WorkPlaneError,
+        crate::tests::harness::oblikovati_model::sketch::SketchPlane,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
     > {
         Ok(self.tangent_plane)
     }
     fn tangent_through_point(
         &self,
-        _surface: &oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
+        _surface: &crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
         _point: [f64; 3],
     ) -> Result<
-        oblikovati_model::sketch::SketchPlane,
-        oblikovati_model::feature::work_plane::WorkPlaneError,
+        crate::tests::harness::oblikovati_model::sketch::SketchPlane,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
     > {
         Ok(self.tangent_plane)
     }
     fn tangent_parallel_to_plane(
         &self,
-        _surface: &oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
-        _plane: oblikovati_model::sketch::SketchPlane,
+        _surface: &crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneSurfaceReference,
+        _plane: crate::tests::harness::oblikovati_model::sketch::SketchPlane,
     ) -> Result<
-        oblikovati_model::sketch::SketchPlane,
-        oblikovati_model::feature::work_plane::WorkPlaneError,
+        crate::tests::harness::oblikovati_model::sketch::SketchPlane,
+        crate::tests::harness::oblikovati_model::feature::work_plane::WorkPlaneError,
     > {
         Ok(self.tangent_plane)
     }
@@ -336,7 +350,7 @@ impl oblikovati_model::feature::work_plane::WorkPlaneExtendedResolver for StubEx
 
 #[test]
 fn torus_and_tangent_extended_constructors_evaluate_and_roundtrip_v68_v58() {
-    use oblikovati_model::feature::work_plane::{
+    use crate::tests::harness::oblikovati_model::feature::work_plane::{
         WorkPlaneFaceReference, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
     };
     let params = ParameterCollection::new(UnitsOfMeasure::default());
@@ -397,8 +411,8 @@ fn torus_and_tangent_extended_constructors_evaluate_and_roundtrip_v68_v58() {
     assert!(seq.same_work_plane_recipe(&restored));
 
     let resolver = StubExtendedResolver {
-        torus_plane: oblikovati_model::sketch::SketchPlane::xy(),
-        tangent_plane: oblikovati_model::sketch::SketchPlane::yz(),
+        torus_plane: crate::tests::harness::oblikovati_model::sketch::SketchPlane::xy(),
+        tangent_plane: crate::tests::harness::oblikovati_model::sketch::SketchPlane::yz(),
     };
     let torus = defs[0].evaluate(&params, &resolver).unwrap();
     assert!((torus.normal()[2].abs() - 1.0).abs() < 1e-12);
@@ -410,7 +424,7 @@ fn torus_and_tangent_extended_constructors_evaluate_and_roundtrip_v68_v58() {
 
 #[test]
 fn extended_work_plane_grounding_redefinition_and_downstream_reference() {
-    use oblikovati_model::feature::work_geometry::WorkPlaneDisplaySettings;
+    use crate::tests::harness::oblikovati_model::feature::work_geometry::WorkPlaneDisplaySettings;
     let params = ParameterCollection::new(UnitsOfMeasure::default());
     let mut seq = FeatureSequence::default();
     let initial = WorkGeometryDefinition::WorkPlaneExtended(Box::new(

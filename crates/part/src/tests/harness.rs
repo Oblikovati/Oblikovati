@@ -101,16 +101,10 @@ impl RecipeReservations<'_> {
     }
 }
 
-type HistoryFrame = (
-    String,
-    PartEvalSnapshot,
-    RecipeIdAllocator,
-    RecipeIdAllocator,
-    RecipeIdAllocator,
-    RecipeIdAllocator,
-);
+type HistoryFrame = (String, PartEvalSnapshot);
 
 /// Lightweight single-owner edit history over `PartEvalSnapshot` for Part kernel tests.
+#[derive(Debug)]
 pub(crate) struct TestHistory {
     current: PartEvalSnapshot,
     general_ids: RecipeIdAllocator,
@@ -131,6 +125,7 @@ fn clone_alloc(alloc: &RecipeIdAllocator) -> RecipeIdAllocator {
 
 impl TestHistory {
     pub(crate) fn new(snapshot: PartEvalSnapshot, ids: RecipeIdAllocator) -> Result<Self, String> {
+        snapshot.validate_prism_reads().map_err(|e| e.to_string())?;
         let feat_max = snapshot
             .work_geometry
             .features()
@@ -209,14 +204,7 @@ impl TestHistory {
     }
 
     pub(crate) fn begin(&mut self, label: &str) -> Result<u64, String> {
-        self.staged = Some((
-            label.to_owned(),
-            self.current.clone(),
-            clone_alloc(&self.general_ids),
-            clone_alloc(&self.feature_ids),
-            clone_alloc(&self.sketch_ids),
-            clone_alloc(&self.entity_ids),
-        ));
+        self.staged = Some((label.to_owned(), self.current.clone()));
         Ok(1)
     }
 
@@ -225,24 +213,21 @@ impl TestHistory {
         _token: &u64,
         f: impl FnOnce(&mut PartEvalSnapshot, &mut RecipeReservations<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
-        let (_, snap, gids, fids, sids, eids) = self.staged.as_mut().expect("begin before edit");
+        let (_, snap) = self.staged.as_mut().expect("begin before edit");
         let mut res = RecipeReservations {
-            general_ids: gids,
-            feature_ids: fids,
-            sketch_ids: sids,
-            entity_ids: eids,
+            general_ids: &mut self.general_ids,
+            feature_ids: &mut self.feature_ids,
+            sketch_ids: &mut self.sketch_ids,
+            entity_ids: &mut self.entity_ids,
         };
         f(snap, &mut res)
     }
 
     pub(crate) fn commit(&mut self, _token: &u64, _noop: bool) -> Result<(), String> {
-        let (label, next, ng, nf, ns, ne) = self.staged.take().ok_or("no active transaction")?;
+        let (label, mut next) = self.staged.take().ok_or("no active transaction")?;
+        next.refresh_prism_reads().map_err(|e| e.to_string())?;
         let prev = std::mem::replace(&mut self.current, next);
-        let pg = std::mem::replace(&mut self.general_ids, ng);
-        let pf = std::mem::replace(&mut self.feature_ids, nf);
-        let ps = std::mem::replace(&mut self.sketch_ids, ns);
-        let pe = std::mem::replace(&mut self.entity_ids, ne);
-        self.undo_stack.push((label, prev, pg, pf, ps, pe));
+        self.undo_stack.push((label, prev));
         self.redo_stack.clear();
         self.bump_epoch();
         Ok(())
@@ -285,27 +270,33 @@ impl TestHistory {
     }
 
     pub(crate) fn undo(&mut self) -> Result<String, String> {
-        let (label, prev, pg, pf, ps, pe) = self.undo_stack.pop().ok_or("nothing to undo")?;
+        let (label, prev) = self.undo_stack.pop().ok_or("nothing to undo")?;
         let cur = std::mem::replace(&mut self.current, prev);
-        let cg = std::mem::replace(&mut self.general_ids, pg);
-        let cf = std::mem::replace(&mut self.feature_ids, pf);
-        let cs = std::mem::replace(&mut self.sketch_ids, ps);
-        let ce = std::mem::replace(&mut self.entity_ids, pe);
-        self.redo_stack.push((label.clone(), cur, cg, cf, cs, ce));
+        self.redo_stack.push((label.clone(), cur));
         self.bump_epoch();
         Ok(label)
     }
 
     pub(crate) fn redo(&mut self) -> Result<String, String> {
-        let (label, next, ng, nf, ns, ne) = self.redo_stack.pop().ok_or("nothing to redo")?;
+        let (label, next) = self.redo_stack.pop().ok_or("nothing to redo")?;
         let cur = std::mem::replace(&mut self.current, next);
-        let cg = std::mem::replace(&mut self.general_ids, ng);
-        let cf = std::mem::replace(&mut self.feature_ids, nf);
-        let cs = std::mem::replace(&mut self.sketch_ids, ns);
-        let ce = std::mem::replace(&mut self.entity_ids, ne);
-        self.undo_stack.push((label.clone(), cur, cg, cf, cs, ce));
+        self.undo_stack.push((label.clone(), cur));
         self.bump_epoch();
         Ok(label)
+    }
+
+    pub(super) fn clear_staged(&mut self) {
+        self.staged = None;
+    }
+
+    pub(super) fn set_feature_high_water(
+        &mut self,
+        hw: u64,
+    ) -> Result<(), oblikovati_foundation::RecipeIdError> {
+        let cur = self.feature_high_water();
+        let existing: Vec<u64> = if cur > 0 { vec![cur] } else { Vec::new() };
+        self.feature_ids = RecipeIdAllocator::restore(Some(hw), &existing)?;
+        Ok(())
     }
 
     fn bump_epoch(&mut self) {
@@ -329,6 +320,10 @@ impl TestDocumentPackage {
         &self.0
     }
 
+    pub(super) fn from_part(pkg: crate::codec::sections::PartPackage) -> Self {
+        Self(pkg)
+    }
+
     pub(crate) fn empty(doc_type: i32, display_name: &str) -> Self {
         let kind = match doc_type {
             2 => DocumentKind::Assembly,
@@ -341,6 +336,10 @@ impl TestDocumentPackage {
     }
 
     pub(crate) fn decode(bytes: &[u8]) -> Result<Self, oblikovati_storage::PackageCodecError> {
+        if bytes.starts_with(b"\xD0\xCF\x11\xE0") {
+            return crate::codec::sections::inventor_part::decode_inventor_part_package(bytes)
+                .map(Self);
+        }
         RawDocumentPackage::decode(bytes)
             .map(crate::codec::sections::PartPackage::from_raw)
             .map(Self)
@@ -443,6 +442,8 @@ pub(crate) mod oblikovati_martensite {
 }
 
 pub(crate) mod oblikovati_persistence {
+    pub(crate) use crate::codec::sections::inventor_part;
+    pub(crate) use crate::codec::sections::inventor_spatial;
     pub(crate) mod package {
         pub(crate) use super::super::TestDocumentPackage as DocumentPackage;
         pub(crate) use crate::codec::sections::*;
@@ -465,6 +466,7 @@ pub(crate) mod oblikovati_model {
     pub(crate) use crate::surfacing;
     pub(crate) use crate::units;
     pub(crate) use crate::vec3;
+    pub(crate) use oblikovati_foundation as dependency;
     pub(crate) mod spatial_sketch {
         pub(crate) use crate::spatial_sketch::SpatialSketch;
     }

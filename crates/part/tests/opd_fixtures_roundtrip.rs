@@ -44,6 +44,7 @@ fn all_44_tracked_opd_and_obk_fixtures_round_trip_losslessly_at_value_level() {
         "test-utilities/fixtures",
         "architecture/rust-port/receipts",
         "crates/persistence/tests/fixtures",
+        "crates/part/src/tests/codec_part/fixtures",
     ] {
         collect_part_files(&root.join(rel), &mut files);
     }

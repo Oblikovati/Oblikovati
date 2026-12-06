@@ -2,7 +2,7 @@
 //! Persistence, undo/redo, suppress/unsuppress, and construction-plane promotion tests
 //! for first-class M49 `Surfacing` features (#4251, #4261).
 
-use oblikovati_model::{
+use crate::tests::harness::oblikovati_model::{
     feature::{
         AuthoredFeature,
         part::PartFeatureDefinition,
@@ -15,7 +15,7 @@ use oblikovati_model::{
     surfacing::{ConstructionPlaneAid, NurbsCurve3D},
     units::UnitsOfMeasure,
 };
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 
 fn base_package() -> DocumentPackage {
     DocumentPackage::decode(b"schemaVersion: 2\ndocumentType: 1\nmodel: {}\n").unwrap()
@@ -23,25 +23,8 @@ fn base_package() -> DocumentPackage {
 
 fn empty_snapshot() -> DocumentSnapshot {
     DocumentSnapshot {
-        work_geometry: Default::default(),
-        sketches: Default::default(),
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
-        assets: Default::default(),
-        model_states: None,
-        ipart_factory: None,
-        assembly: None,
-        drawing: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: None,
-        sketch_settings: None,
         parameters: ParameterCollection::new(UnitsOfMeasure::default()),
-        properties: Default::default(),
+        ..DocumentSnapshot::default()
     }
 }
 
@@ -193,7 +176,7 @@ fn surfacing_features_and_promoted_construction_plane_round_trip_in_opd_with_und
 
 #[test]
 fn step7b_remaining_surfacing_features_round_trip_in_opd() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         feature::surfacing_feature::{SubdEdgeCrease, SurfaceTrimTool},
         surfacing::{
             ContinuityOrder,
@@ -364,7 +347,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
 
 #[test]
 fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
-    use oblikovati_model::{
+    use crate::tests::harness::oblikovati_model::{
         feature::surfacing_feature::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind},
         surfacing::{mesh::TriangleMesh, primary_surfaces::primitive_plane},
     };

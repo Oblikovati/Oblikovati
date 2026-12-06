@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::origin_visibility::{OriginItem, OriginVisibility};
-use oblikovati_persistence::package::DocumentPackage;
+use crate::tests::harness::oblikovati_model::origin_visibility::{OriginItem, OriginVisibility};
+use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
 
 #[test]
 fn origin_visibility_round_trips_without_losing_other_sections() {
