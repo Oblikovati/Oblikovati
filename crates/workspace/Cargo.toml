@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-workspace"
+description = "Workspace Bounded Context: unified document lifecycle, DesignProject, SelectionEngine, DomainEvent bus, cross-document evaluation propagation, owner dispatch queue, and complete WorkspaceHost"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oblikovati-api.workspace = true
+oblikovati-assets = { path = "../assets" }
+oblikovati-command-core = { path = "../command-core" }
+oblikovati-drawing = { path = "../drawing" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-parameters = { path = "../parameters" }
+oblikovati-part = { path = "../part" }
+oblikovati-assembly = { path = "../assembly" }
+oblikovati-sketch = { path = "../sketch" }
+oblikovati-storage = { path = "../storage" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_yaml_ng = "=0.10.0"

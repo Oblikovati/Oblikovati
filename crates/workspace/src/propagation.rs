@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Cross-document dependency graph and generation-stamped evaluation snapshot cache.
+
+use oblikovati_assembly::{
+    AssemblyDocument, AssemblyEvaluationService, ComponentSnapshotRegistry, EvaluatedAssembly,
+};
+use oblikovati_drawing::{DrawingDocument, DrawingProjectionService, ProjectedDrawingView};
+use oblikovati_foundation::{DocumentId, DomainError};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService};
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    sync::Arc,
+};
+
+/// Directed reference from an upstream source document to a downstream consumer document.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct DependencyEdge {
+    pub source: DocumentId,
+    pub consumer: DocumentId,
+    pub reference: String,
+}
+
+/// Summary of downstream documents refreshed after an upstream commit, undo, or redo.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DownstreamRefreshReport {
+    pub source: Option<DocumentId>,
+    pub source_generation: u64,
+    pub refreshed_assemblies: Vec<DocumentId>,
+    pub refreshed_drawings: Vec<DocumentId>,
+}
+
+impl DownstreamRefreshReport {
+    pub fn affected_documents(&self) -> Vec<DocumentId> {
+        let mut all = self.refreshed_assemblies.clone();
+        for id in &self.refreshed_drawings {
+            if !all.contains(id) {
+                all.push(*id);
+            }
+        }
+        all
+    }
+}
+
+/// Cross-document dependency graph + immutable generation-stamped evaluation snapshot cache.
+pub struct WorkspaceDependencies {
+    edges: BTreeSet<DependencyEdge>,
+    part_services: BTreeMap<DocumentId, PartEvaluationService>,
+    assembly_services: BTreeMap<DocumentId, AssemblyEvaluationService>,
+    part_snapshots: BTreeMap<DocumentId, Arc<EvaluatedPart>>,
+    assembly_snapshots: BTreeMap<DocumentId, Arc<EvaluatedAssembly>>,
+    drawing_views: BTreeMap<DocumentId, Vec<ProjectedDrawingView>>,
+    drawing_source_generations: BTreeMap<DocumentId, u64>,
+}
+
+impl Default for WorkspaceDependencies {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl WorkspaceDependencies {
+    pub fn new() -> Self {
+        Self {
+            edges: BTreeSet::new(),
+            part_services: BTreeMap::new(),
+            assembly_services: BTreeMap::new(),
+            part_snapshots: BTreeMap::new(),
+            assembly_snapshots: BTreeMap::new(),
+            drawing_views: BTreeMap::new(),
+            drawing_source_generations: BTreeMap::new(),
+        }
+    }
+
+    /// Record a directed dependency edge `source -> consumer` keyed by `reference`.
+    pub fn link(&mut self, source: DocumentId, consumer: DocumentId, reference: impl Into<String>) {
+        if source == consumer {
+            return;
+        }
+        self.edges.insert(DependencyEdge {
+            source,
+            consumer,
+            reference: reference.into(),
+        });
+    }
+
+    /// Remove all edges and cached evaluation artifacts involving `id`.
+    pub fn remove_document(&mut self, id: DocumentId) {
+        self.edges.retain(|e| e.source != id && e.consumer != id);
+        self.part_services.remove(&id);
+        self.assembly_services.remove(&id);
+        self.part_snapshots.remove(&id);
+        self.assembly_snapshots.remove(&id);
+        self.drawing_views.remove(&id);
+        self.drawing_source_generations.remove(&id);
+    }
+
+    /// List all registered cross-document dependency edges.
+    pub fn edges(&self) -> Vec<DependencyEdge> {
+        self.edges.iter().cloned().collect()
+    }
+
+    /// Return all direct and transitive consumers of `source` in breadth-first topological order.
+    pub fn transitive_consumers(&self, source: DocumentId) -> Vec<DocumentId> {
+        let mut visited = BTreeSet::new();
+        let mut queue = VecDeque::from([source]);
+        let mut ordered = Vec::new();
+        while let Some(current) = queue.pop_front() {
+            for edge in self.edges.iter().filter(|e| e.source == current) {
+                if visited.insert(edge.consumer) {
+                    ordered.push(edge.consumer);
+                    queue.push_back(edge.consumer);
+                }
+            }
+        }
+        ordered
+    }
+
+    /// Return the direct upstream source linked to `consumer`, if any.
+    pub fn primary_source_of(&self, consumer: DocumentId) -> Option<DocumentId> {
+        self.edges
+            .iter()
+            .find(|e| e.consumer == consumer)
+            .map(|e| e.source)
+    }
+
+    /// Borrow the latest immutable evaluated Part snapshot for `id`.
+    pub fn part_snapshot(&self, id: DocumentId) -> Option<&Arc<EvaluatedPart>> {
+        self.part_snapshots.get(&id)
+    }
+
+    /// Borrow the latest immutable evaluated Assembly snapshot for `id`.
+    pub fn assembly_snapshot(&self, id: DocumentId) -> Option<&Arc<EvaluatedAssembly>> {
+        self.assembly_snapshots.get(&id)
+    }
+
+    /// Borrow the latest projected Drawing views for `id`.
+    pub fn drawing_views(&self, id: DocumentId) -> Option<&[ProjectedDrawingView]> {
+        self.drawing_views.get(&id).map(Vec::as_slice)
+    }
+
+    /// Return the upstream source generation stamped when `drawing_id` was last projected.
+    pub fn drawing_source_generation(&self, drawing_id: DocumentId) -> Option<u64> {
+        self.drawing_source_generations.get(&drawing_id).copied()
+    }
+
+    /// Borrow or lazily create the per-document [`PartEvaluationService`].
+    pub fn part_service_mut(&mut self, id: DocumentId) -> &mut PartEvaluationService {
+        self.part_services.entry(id).or_insert_with(|| {
+            PartEvaluationService::with_policy(oblikovati_drawing::modelling_policy())
+        })
+    }
+
+    /// Evaluate `doc` and cache its immutable `Arc<EvaluatedPart>` snapshot.
+    #[allow(clippy::arc_with_non_send_sync)]
+    pub fn evaluate_part(
+        &mut self,
+        id: DocumentId,
+        doc: &mut PartDocument,
+    ) -> Result<Arc<EvaluatedPart>, DomainError> {
+        let evaluated = self.part_service_mut(id).evaluate(doc)?;
+        let snapshot = Arc::new(evaluated);
+        self.part_snapshots.insert(id, Arc::clone(&snapshot));
+        Ok(snapshot)
+    }
+
+    /// Evaluate `assembly` against currently cached upstream Part and sub-assembly snapshots.
+    pub fn evaluate_assembly(
+        &mut self,
+        id: DocumentId,
+        doc: &AssemblyDocument,
+    ) -> Result<Arc<EvaluatedAssembly>, DomainError> {
+        let registry = self.build_component_registry(id);
+        let service = self.assembly_services.entry(id).or_default();
+        let evaluated = service.evaluate_full(doc, &registry)?;
+        self.assembly_snapshots.insert(id, Arc::clone(&evaluated));
+        Ok(evaluated)
+    }
+
+    /// Project all active-sheet views of `drawing` from its linked Part or Assembly snapshot.
+    pub fn project_drawing(
+        &mut self,
+        drawing_id: DocumentId,
+        doc: &DrawingDocument,
+    ) -> Result<Vec<ProjectedDrawingView>, DomainError> {
+        let Some(source_id) = self.primary_source_of(drawing_id) else {
+            return Ok(Vec::new());
+        };
+        let (views, src_gen) = self.project_from_source(doc, source_id)?;
+        self.drawing_views.insert(drawing_id, views.clone());
+        self.drawing_source_generations.insert(drawing_id, src_gen);
+        Ok(views)
+    }
+
+    fn project_from_source(
+        &self,
+        doc: &DrawingDocument,
+        source_id: DocumentId,
+    ) -> Result<(Vec<ProjectedDrawingView>, u64), DomainError> {
+        if let Some(part) = self.part_snapshots.get(&source_id) {
+            let views = project_sheet_part(doc, part)?;
+            return Ok((views, part.generation()));
+        }
+        if let Some(asm) = self.assembly_snapshots.get(&source_id) {
+            let views = project_sheet_assembly(doc, asm)?;
+            return Ok((views, asm.generation()));
+        }
+        Ok((Vec::new(), 0))
+    }
+
+    fn build_component_registry(&self, consumer: DocumentId) -> ComponentSnapshotRegistry {
+        let mut registry = ComponentSnapshotRegistry::new();
+        for edge in self.edges.iter().filter(|e| e.consumer == consumer) {
+            self.insert_component_snapshot(&mut registry, edge);
+        }
+        registry
+    }
+
+    fn insert_component_snapshot(
+        &self,
+        registry: &mut ComponentSnapshotRegistry,
+        edge: &DependencyEdge,
+    ) {
+        if let Some(part) = self.part_snapshots.get(&edge.source) {
+            registry.insert_part(&edge.reference, Arc::clone(part));
+        } else if let Some(asm) = self.assembly_snapshots.get(&edge.source) {
+            registry.insert_assembly(&edge.reference, Arc::clone(asm));
+        }
+    }
+}
+
+fn project_sheet_part(
+    doc: &DrawingDocument,
+    part: &EvaluatedPart,
+) -> Result<Vec<ProjectedDrawingView>, DomainError> {
+    let active = &doc.sheets()[doc.active_sheet()];
+    active
+        .views
+        .iter()
+        .map(|view| DrawingProjectionService::project_part(view, part))
+        .collect()
+}
+
+fn project_sheet_assembly(
+    doc: &DrawingDocument,
+    asm: &EvaluatedAssembly,
+) -> Result<Vec<ProjectedDrawingView>, DomainError> {
+    let active = &doc.sheets()[doc.active_sheet()];
+    active
+        .views
+        .iter()
+        .map(|view| DrawingProjectionService::project_assembly(view, asm))
+        .collect()
+}
