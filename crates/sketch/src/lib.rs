@@ -83,25 +83,22 @@ mod feature {
     }
 }
 
-// --- Clean Bounded-Context Public Facade (33 items <= 35 ceiling) ---
+// --- Clean Bounded-Context Public Facade (35 items <= 35 ceiling) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
-    DocumentSketchId, DocumentSketches, SketchPlaneLookupError, SketchPlaneResolver,
-    WorkPlaneOrigin,
+    DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
+    SketchFrameTopologyOrigin, SketchPlacement, SketchPlaneLookupError, SketchPlaneResolver,
+    SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
 };
-pub use kernel::{
-    PlanarSplineDefinition, PlanarSplineSample, SketchKernelService, SketchPickWitness,
-    SolvedSketchCurve, SolvedSketchProfile,
-};
+pub use kernel::{PlanarSplineDefinition, PlanarSplineSample, SketchKernelService};
 pub use settings::{SketchInferenceError, SketchSettingsService};
 pub use sketch::{
-    Sketch2D, SketchError, SketchFrameAlignment, SketchFrameAxis, SketchPlane, SketchPlaneOptions,
-    SketchPlaneRecipe,
+    OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
+    SketchPoint2D,
 };
 pub use slices::{
     SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice, SketchEvalContext,
-    SketchEvalOutput, SketchToolKind, SketchToolRecipe, SketchToolSlice, register_sketch_bindings,
-    register_sketch_slices, register_sketch_tool_factories,
+    SketchToolKind, SketchToolRecipe, SketchToolSlice,
 };
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 
