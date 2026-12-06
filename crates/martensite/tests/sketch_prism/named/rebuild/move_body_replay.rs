@@ -131,7 +131,7 @@ fn candidate_tail_moves_a_retained_body_without_mutating_the_prefix() {
     let mut backend =
         CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());
     let resumed = prefix
-        .replay_candidate_tail(&candidate, &mut backend)
+        .replay_candidate_tail(&candidate.part_eval_snapshot(), &mut backend)
         .unwrap();
     let moved = resumed.body(FeatureId(2)).expect("moved candidate");
     let face = key("end", &[1]);

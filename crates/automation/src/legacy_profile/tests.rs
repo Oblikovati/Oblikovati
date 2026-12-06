@@ -63,16 +63,33 @@ impl LegacyProfileOrderWitness for GoOracleWitness {
 
 struct TestOnlyAssumedPrecision;
 impl LegacyCapStageVerifier for TestOnlyAssumedPrecision {
-    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
-        fixture::solve_selected_sketches(snapshot);
+    fn solve(
+        &self,
+        snapshot: &mut oblikovati_model::history::PartEvalSnapshot,
+    ) -> Result<(), String> {
+        let limits = oblikovati_model::history::SketchSolveLimits::default();
+        let (solved, _) = snapshot.sketches.solve_pending_with_limits(
+            &snapshot.parameters,
+            limits.max_iterations,
+            limits.max_trial_steps,
+            limits.relative_tolerance,
+            limits.rank_tolerance,
+            || false,
+            |_| Ok(Vec::new()),
+        );
+        snapshot.sketches = solved;
         Ok(())
     }
-    fn qualify_sketch(&self, _: &DocumentSnapshot, _: DocumentSketchId) -> Result<(), String> {
+    fn qualify_sketch(
+        &self,
+        _: &oblikovati_model::history::PartEvalSnapshot,
+        _: DocumentSketchId,
+    ) -> Result<(), String> {
         Ok(())
     }
     fn verify(
         &self,
-        _: &DocumentSnapshot,
+        _: &oblikovati_model::history::PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -83,12 +100,15 @@ impl LegacyCapStageVerifier for TestOnlyAssumedPrecision {
 }
 struct NoProductionPrecision;
 impl LegacyCapStageVerifier for NoProductionPrecision {
-    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
+    fn solve(
+        &self,
+        snapshot: &mut oblikovati_model::history::PartEvalSnapshot,
+    ) -> Result<(), String> {
         TestOnlyAssumedPrecision.solve(snapshot)
     }
     fn verify(
         &self,
-        _: &DocumentSnapshot,
+        _: &oblikovati_model::history::PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -190,8 +210,9 @@ fn test_policy() -> PrismResolutionPolicy {
 fn duplicate_certified_region_matches_are_rejected() {
     let (package, base) = source(ORIGINAL);
     let sketch = package.prepare_legacy_sketch_candidate().unwrap();
+    let part_base = base.part_eval_snapshot();
     let snapshot = sketch
-        .prepare_qualified_profile(&base, DocumentSketchId(1), &TestOnlyAssumedPrecision)
+        .prepare_qualified_profile(&part_base, DocumentSketchId(1), &TestOnlyAssumedPrecision)
         .unwrap();
     let regions =
         certified_sketch_regions_with_policy(&snapshot, DocumentSketchId(1), test_policy())

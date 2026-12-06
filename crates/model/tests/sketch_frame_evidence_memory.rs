@@ -57,12 +57,14 @@ fn measure_evidence_allocation_upper_bound() {
 fn measure_shared_part_evidence_copies() {
     for count in [2, 128] {
         let snapshot = fixture(count);
-        let scope = oblikovati_foundation::EvaluationScope::new(1);
-        let mut evaluator = oblikovati_part::legacy::kernel::PartKernelEvaluator::with_optional_policy(
-            &scope,
-            oblikovati_model::identity::DocumentGuid::default(),
-            None,
-        );
+        let owner = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(1));
+        let scope = oblikovati_foundation::EvaluationScope::new(&owner, 1);
+        let guid: oblikovati_model::identity::DocumentGuid =
+            "11111111-2222-3333-4444-555555555555".parse().unwrap();
+        let mut evaluator =
+            oblikovati_part::legacy::kernel::PartKernelEvaluator::with_optional_policy(
+                &scope, guid, None,
+            );
         let part = snapshot.evaluate_part_features(&mut evaluator).unwrap();
         let evidence = part.datum_evaluation();
         let before = resident_kib();

@@ -18,7 +18,7 @@ fn linked_frame_reads_and_resolution_follow_current_placement() {
     assert_resolved_origin(&definition, &document, [0., 0., 2.]);
     document.parameters.set_expression(3, "5 cm").unwrap();
     assert_resolved_origin(&definition, &document, [0., 0., 5.]);
-    assert_eq!(definition.resolve(&document).unwrap().displacement[2], 5.);
+    assert_eq!(definition.resolve(&document.part_eval_snapshot()).unwrap().displacement[2], 5.);
 }
 
 fn linked_depth_document() -> DocumentSnapshot {
@@ -45,7 +45,7 @@ fn assert_resolved_origin(
 ) {
     assert_eq!(
         definition
-            .resolve(document)
+            .resolve(&document.part_eval_snapshot())
             .unwrap()
             .sketch
             .plane
@@ -91,7 +91,8 @@ fn assert_offset_span(
     snapshot: &DocumentSnapshot,
     [offset, depth]: [f64; 2],
 ) {
-    let input = definition.resolve(snapshot).unwrap();
+    let part_snap = snapshot.part_eval_snapshot();
+    let input = definition.resolve(&part_snap).unwrap();
     assert_eq!(input.sketch.plane.recipe().origin, [0.; 3]);
     assert!((input.sweep_start.recipe().origin[2] - offset).abs() < 1e-12);
     assert!((input.displacement[2] - depth).abs() < 1e-12);

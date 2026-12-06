@@ -173,7 +173,8 @@ fn wrapped_cylinder_prism_resolves_boss_and_flipped_pocket_and_refuses_invalid_m
         ],
     )
     .unwrap();
-    let resolved_boss = boss_def.resolve_wrapped_cylinder(&candidate).unwrap();
+    let part_snap = candidate.part_eval_snapshot();
+    let resolved_boss = boss_def.resolve_wrapped_cylinder(&part_snap).unwrap();
     assert_eq!(resolved_boss.kind, WrappedCylinderExtrudeKind::Boss);
     assert_eq!(resolved_boss.depth, 1.5);
 
@@ -182,7 +183,8 @@ fn wrapped_cylinder_prism_resolves_boss_and_flipped_pocket_and_refuses_invalid_m
         .clone()
         .with_direction(SketchPrismDirection::Negative)
         .unwrap();
-    let resolved_pocket = pocket_def.resolve_wrapped_cylinder(&candidate).unwrap();
+    let part_snap = candidate.part_eval_snapshot();
+    let resolved_pocket = pocket_def.resolve_wrapped_cylinder(&part_snap).unwrap();
     assert_eq!(resolved_pocket.kind, WrappedCylinderExtrudeKind::Pocket);
     assert_eq!(resolved_pocket.depth, 1.5);
 
@@ -192,7 +194,7 @@ fn wrapped_cylinder_prism_resolves_boss_and_flipped_pocket_and_refuses_invalid_m
         .unwrap();
     assert_eq!(
         explicit_cut
-            .resolve_wrapped_cylinder(&candidate)
+            .resolve_wrapped_cylinder(&candidate.part_eval_snapshot())
             .unwrap()
             .kind,
         WrappedCylinderExtrudeKind::Pocket
@@ -203,16 +205,16 @@ fn wrapped_cylinder_prism_resolves_boss_and_flipped_pocket_and_refuses_invalid_m
         .clone()
         .with_direction(SketchPrismDirection::Symmetric)
         .unwrap();
-    assert!(symmetric.resolve_wrapped_cylinder(&candidate).is_err());
+    assert!(symmetric.resolve_wrapped_cylinder(&candidate.part_eval_snapshot()).is_err());
 
     let bad_pos_cut = boss_def
         .clone()
         .with_boolean_target(PrismBoolean::Cut, named_body_key(FeatureId(1)))
         .unwrap();
-    assert!(bad_pos_cut.resolve_wrapped_cylinder(&candidate).is_err());
+    assert!(bad_pos_cut.resolve_wrapped_cylinder(&candidate.part_eval_snapshot()).is_err());
 
     let bad_neg_join = pocket_def
         .with_boolean_target(PrismBoolean::Join, named_body_key(FeatureId(1)))
         .unwrap();
-    assert!(bad_neg_join.resolve_wrapped_cylinder(&candidate).is_err());
+    assert!(bad_neg_join.resolve_wrapped_cylinder(&candidate.part_eval_snapshot()).is_err());
 }

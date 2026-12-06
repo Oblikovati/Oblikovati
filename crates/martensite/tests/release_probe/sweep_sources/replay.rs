@@ -39,7 +39,7 @@ fn named_sweep_replays_through_creation_history_path_edit_and_reopen() {
         replay_candidate.sketches.set_visible(sketch, true).unwrap();
     }
     let tail = prefix
-        .replay_candidate_tail(&replay_candidate, &mut backend)
+        .replay_candidate_tail(&replay_candidate.part_eval_snapshot(), &mut backend)
         .unwrap();
     assert_eq!(tail.body_count(), 1);
     let original = named(&history, document, feature);

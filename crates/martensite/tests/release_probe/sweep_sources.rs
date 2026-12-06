@@ -34,7 +34,8 @@ fn surface_sweep_resolves_sources_and_retains_trim_and_face_roles() {
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
         .unwrap();
-    let input = sweep.resolve(&snapshot, &datums).unwrap();
+    let part_snap = snapshot.part_eval_snapshot();
+    let input = sweep.resolve(&part_snap, &datums).unwrap();
     let result = build_surface_sweep(input, resolution()).unwrap();
     let [(role, face)] = result.faces() else {
         panic!("expected one swept face");
@@ -65,7 +66,8 @@ fn surface_sweep_refuses_fixed_orientation_until_it_can_preserve_the_trims() {
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
         .unwrap();
-    let input = sweep.resolve(&snapshot, &datums).unwrap();
+    let part_snap = snapshot.part_eval_snapshot();
+    let input = sweep.resolve(&part_snap, &datums).unwrap();
     let failure = build_surface_sweep(input, resolution())
         .err()
         .expect("expected unsupported surface orientation");
@@ -120,7 +122,7 @@ fn disconnected_authored_path_cannot_return_a_partial_solid() {
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
         .unwrap();
-    let failure = build_sweep(sweep.resolve(&snapshot, &datums).unwrap(), resolution())
+    let failure = build_sweep(sweep.resolve(&snapshot.part_eval_snapshot(), &datums).unwrap(), resolution())
         .err()
         .expect("expected a disconnected-path failure");
     assert_eq!(
@@ -141,7 +143,7 @@ fn saved_sweep_declines_a_replaced_path_even_at_identical_coordinates() {
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
         .unwrap();
-    let error = sweep.resolve(&snapshot, &datums).unwrap_err().to_string();
+    let error = sweep.resolve(&snapshot.part_eval_snapshot(), &datums).unwrap_err().to_string();
     assert!(
         error.contains("DocumentSketchId(2)") && error.contains("SketchEntityId(7)"),
         "{error}"
@@ -250,7 +252,8 @@ fn assert_sweep(snapshot: &DocumentSnapshot, sweep: &SketchSweepDefinition, heig
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
         .unwrap();
-    let input = sweep.resolve(snapshot, &datums).unwrap();
+    let part_snap = snapshot.part_eval_snapshot();
+    let input = sweep.resolve(&part_snap, &datums).unwrap();
     let result = build_sweep(input, resolution()).unwrap();
     assert_eq!(result.reported_surface_error(), 0.);
     assert!(result.achieved_tolerance().edge <= 1e-6);
@@ -301,7 +304,7 @@ fn fixed_orientation_translates_along_an_oblique_straight_path() {
         .evaluate_work_geometry(&snapshot.parameters)
         .unwrap();
     let fixed = sweep.with_fixed_orientation();
-    let body = build_sweep(fixed.resolve(&snapshot, &datums).unwrap(), resolution()).unwrap();
+    let body = build_sweep(fixed.resolve(&snapshot.part_eval_snapshot(), &datums).unwrap(), resolution()).unwrap();
     let result = body.properties().unwrap();
     assert!((result.volume - 0.75 * PI).abs() < 1e-8);
     for (current, expected) in result.centroid.into_iter().zip([1., 0., 1.5]) {

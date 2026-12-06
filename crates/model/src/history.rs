@@ -95,6 +95,7 @@ mod navigation;
 mod navigation_capture;
 mod part_design_view_ids;
 mod part_eval_bridge;
+pub use part_eval_bridge::{PartEvalSnapshot, SketchSolveLimits};
 mod part_view_display;
 pub use part_view_display::{PartViewDisplayState, PartViewDisplayTransition};
 mod sketch_edit_history;

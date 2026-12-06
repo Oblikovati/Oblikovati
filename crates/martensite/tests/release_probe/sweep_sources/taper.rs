@@ -20,7 +20,8 @@ fn signed_taper_and_zero_resolve_from_the_saved_angle() {
         let restored =
             SketchSweepDefinition::from_recipe(serde_json::from_slice(&bytes).unwrap()).unwrap();
         assert!(authored.same_recipe(&restored));
-        let input = restored.resolve(&snapshot, &datums).unwrap();
+        let part_snap = snapshot.part_eval_snapshot();
+        let input = restored.resolve(&part_snap, &datums).unwrap();
         assert_eq!(input.taper, angle);
         let result = build_sweep(input, resolution()).unwrap();
         let end_radius = 0.5 + 3. * angle.tan();
@@ -50,7 +51,7 @@ fn taper_refuses_a_collapsed_section() {
     let authored = sweep
         .with_taper(DatumAngle::constant(-0.2).unwrap())
         .unwrap();
-    let result = build_sweep(authored.resolve(&snapshot, &datums).unwrap(), resolution());
+    let result = build_sweep(authored.resolve(&snapshot.part_eval_snapshot(), &datums).unwrap(), resolution());
     let error = result
         .err()
         .expect("expected the collapsed section to fail");
@@ -75,7 +76,7 @@ fn off_center_twist_is_declined_and_zero_preserves_the_supported_path() {
     let twist = sweep
         .with_twist(DatumAngle::constant(PI / 2.).unwrap())
         .unwrap();
-    let failed = build_sweep(twist.resolve(&snapshot, &datums).unwrap(), resolution());
+    let failed = build_sweep(twist.resolve(&snapshot.part_eval_snapshot(), &datums).unwrap(), resolution());
     let error = failed
         .err()
         .expect("expected an off-center axis to require a rotational sweep");
@@ -125,7 +126,8 @@ fn taper_parameter_changes_geometry_without_replacing_its_source() {
             .work_geometry
             .evaluate_work_geometry(&source.parameters)
             .unwrap();
-        let input = authored.resolve(source, &datums).unwrap();
+        let part_snap = source.part_eval_snapshot();
+        let input = authored.resolve(&part_snap, &datums).unwrap();
         let volume = build_sweep(input, resolution())
             .unwrap()
             .properties()

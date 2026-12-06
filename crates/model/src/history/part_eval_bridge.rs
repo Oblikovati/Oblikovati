@@ -7,8 +7,9 @@ use crate::feature::{
     FeatureReplayRange,
     part::{PartFeatureEvaluation, PartFeatureProgramError, PartReplayCheckpoints},
 };
+pub use oblikovati_part::legacy::eval_source::{PartEvalSnapshot, SketchSolveLimits};
 use oblikovati_part::legacy::{
-    eval_source::{PartEvalSnapshot, PartEvalSource, PartHistoryOwner, SketchSolveLimits},
+    eval_source::{PartEvalSource, PartHistoryOwner},
     kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use oblikovati_solve::nonlinear::SolveOptions;

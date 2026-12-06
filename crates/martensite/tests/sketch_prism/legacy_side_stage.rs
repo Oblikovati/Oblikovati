@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use oblikovati_part::legacy::eval_source::PartEvalSnapshot;
+
+fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> DocumentSnapshot {
+    base.parameters = staged.parameters;
+    base.sketches = staged.sketches;
+    base.work_geometry = staged.work_geometry;
+    base.model_states = staged.model_states;
+    base.ipart_factory = staged.ipart_factory;
+    base
+}
 use oblikovati_model::sketch::SketchEntityId;
 use oblikovati_persistence::package::{
     LegacyExtrusionCandidate, LegacyExtrusionFaceRole, LegacyPartStageVerifier,
@@ -14,20 +24,20 @@ struct TestOnlyGoSideEvidence {
     rows: Vec<GoSide>,
 }
 impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
-    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
-        solve_selected_sketches(snapshot);
+    fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
+        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
         Ok(())
     }
     fn qualify_sketch(
         &self,
-        _: &DocumentSnapshot,
+        _: &PartEvalSnapshot,
         _: oblikovati_model::document_sketch::DocumentSketchId,
     ) -> Result<(), String> {
         Ok(())
     }
     fn verify(
         &self,
-        _: &DocumentSnapshot,
+        _: &PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -54,18 +64,15 @@ impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
     }
     fn verify_side(
         &self,
-        snapshot: &DocumentSnapshot,
+        snapshot: &PartEvalSnapshot,
         document: DocumentGuid,
         feature: FeatureId,
         key: &[u8],
         curve: SketchEntityId,
     ) -> Result<(), String> {
-        let ids = RecipeIdAllocator::restore(None, snapshot.parameters.ids())
-            .map_err(|e| e.to_string())?;
-        let history = DocumentEditHistory::new(snapshot.clone(), ids).map_err(|e| e.to_string())?;
-        let body =
-            retain_certified_named_sketch_prism(&history, document, feature, app_resolution())?;
-        let role = body.face_report(&history, document, key)?.role;
+        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
+        let body = retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
+        let role = body.face_report(replay.history(), document, key)?.role;
         if role != PrismFaceRole::ProfileEdge(curve.0) {
             return Err(format!("face role {role:?}: expected curve {curve:?}"));
         }
@@ -82,21 +89,22 @@ fn go_side_plane_stages_and_replays_with_test_only_witness_and_qualification() {
     };
     let staged = candidate
         .stage_part_program(
-            &base,
+            &base.part_eval_snapshot(),
             document_guid(),
             &super::legacy_cap_stage::identity_mapping(),
             &verifier,
         )
         .unwrap();
-    let ids = RecipeIdAllocator::restore(None, staged.parameters.ids()).unwrap();
-    let mut history = DocumentEditHistory::new(staged, ids).unwrap();
+    let staged_doc = apply_staged(base.clone(), staged);
+    let ids = RecipeIdAllocator::restore(None, staged_doc.parameters.ids()).unwrap();
+    let mut history = DocumentEditHistory::new(staged_doc, ids).unwrap();
     assert_go_offset_frame(&history, 1.5);
     let token = history.begin("size").unwrap();
     history
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            solve_selected_sketches(snapshot);
+            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
             Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
@@ -135,7 +143,7 @@ fn go_side_stage_refuses_missing_ambiguous_or_wrong_source_lineage() {
     for (rows, expected) in cases {
         let error = candidate
             .stage_part_program(
-                &base,
+                &base.part_eval_snapshot(),
                 document_guid(),
                 &super::legacy_cap_stage::identity_mapping(),
                 &TestOnlyGoSideEvidence { rows },
@@ -148,13 +156,13 @@ fn go_side_stage_refuses_missing_ambiguous_or_wrong_source_lineage() {
 
 struct NoPrecisionSideVerifier;
 impl LegacyPartStageVerifier for NoPrecisionSideVerifier {
-    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
-        solve_selected_sketches(snapshot);
+    fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
+        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
         Ok(())
     }
     fn verify(
         &self,
-        _: &DocumentSnapshot,
+        _: &PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -178,7 +186,7 @@ fn side_stage_declines_before_lineage_without_qualified_precision() {
     let before = base.clone();
     let error = candidate
         .stage_part_program(
-            &base,
+            &base.part_eval_snapshot(),
             document_guid(),
             &super::legacy_cap_stage::identity_mapping(),
             &NoPrecisionSideVerifier,
@@ -198,19 +206,19 @@ fn side_stage_declines_before_lineage_without_qualified_precision() {
 
 struct RejectSideTarget(TestOnlyGoSideEvidence);
 impl LegacyPartStageVerifier for RejectSideTarget {
-    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
+    fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
         self.0.solve(snapshot)
     }
     fn qualify_sketch(
         &self,
-        snapshot: &DocumentSnapshot,
+        snapshot: &PartEvalSnapshot,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
     ) -> Result<(), String> {
         self.0.qualify_sketch(snapshot, sketch)
     }
     fn verify(
         &self,
-        _: &DocumentSnapshot,
+        _: &PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -228,7 +236,7 @@ impl LegacyPartStageVerifier for RejectSideTarget {
     }
     fn verify_side(
         &self,
-        _: &DocumentSnapshot,
+        _: &PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -248,7 +256,7 @@ fn side_stage_refuses_unverified_current_target_without_mutating_the_source() {
     });
     let error = candidate
         .stage_part_program(
-            &base,
+            &base.part_eval_snapshot(),
             document_guid(),
             &super::legacy_cap_stage::identity_mapping(),
             &verifier,

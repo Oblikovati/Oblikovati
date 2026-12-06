@@ -37,9 +37,9 @@ fn verify_invalid_scalars(baseline: &SketchPrismRecipe) {
 fn failed_wrong_unit_and_zero_current_values_never_use_last_good_depth() {
     let mut document = depth_document();
     let definition = driven_definition();
-    assert_eq!(definition.resolve(&document).unwrap().displacement[2], 2.);
+    assert_eq!(definition.resolve(&document.part_eval_snapshot()).unwrap().displacement[2], 2.);
     document.parameters.set_expression(3, "missing").unwrap();
-    let failed = definition.resolve(&document).unwrap_err();
+    let failed = definition.resolve(&document.part_eval_snapshot()).unwrap_err();
     assert!(matches!(
         failed.cause.as_ref(),
         SketchPrismCause::Length { axis: 2, .. }
@@ -57,7 +57,7 @@ fn missing_sketch_keeps_typed_owner_declines() {
         SketchPrismCause::Sketch(_)
     ));
     assert!(matches!(
-        missing.resolve(&document).unwrap_err().cause.as_ref(),
+        missing.resolve(&document.part_eval_snapshot()).unwrap_err().cause.as_ref(),
         SketchPrismCause::Placement(_)
     ));
 }
@@ -88,7 +88,7 @@ fn wrong_unit_and_zero_current_depth_are_named_refusals() {
     document.parameters.set_expression(3, "3 deg").unwrap();
     assert!(
         definition
-            .resolve(&document)
+            .resolve(&document.part_eval_snapshot())
             .unwrap_err()
             .to_string()
             .contains("finite Length")
@@ -96,7 +96,7 @@ fn wrong_unit_and_zero_current_depth_are_named_refusals() {
     document.parameters.set_expression(3, "0 cm").unwrap();
     assert!(
         definition
-            .resolve(&document)
+            .resolve(&document.part_eval_snapshot())
             .unwrap_err()
             .to_string()
             .contains("nonzero profile-normal")
@@ -109,7 +109,7 @@ fn stale_geometry_keeps_the_typed_owner_decline() {
     document.parameters.set_expression(1, "6 cm").unwrap();
     assert!(matches!(
         driven_definition()
-            .resolve(&document)
+            .resolve(&document.part_eval_snapshot())
             .unwrap_err()
             .cause
             .as_ref(),

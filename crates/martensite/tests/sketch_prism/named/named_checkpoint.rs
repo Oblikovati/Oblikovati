@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact named bodies survive a clean checkpoint within one history generation.
 use super::*;
-use oblikovati_martensite::PartKernelEvaluator;
+use oblikovati_martensite::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use oblikovati_model::feature::fillet::FilletDefinition;
 use oblikovati_session::{
     DocumentSession, TransactionObserver,
@@ -74,7 +74,7 @@ fn changed_named_fillet_replays_from_the_prism_checkpoint() {
     replace_fillet(&mut candidate, definition(edge.clone(), 0.15)).unwrap();
     let mut resumed_backend = counting(&history);
     let replay = checkpoints
-        .replay_candidate_tail(&candidate, &mut resumed_backend)
+        .replay_candidate_tail(&candidate.part_eval_snapshot(), &mut resumed_backend)
         .unwrap();
     let mut full_backend = counting(&history);
     let full = candidate.evaluate_part_features(&mut full_backend).unwrap();
@@ -98,14 +98,14 @@ fn changed_named_fillet_replays_from_the_prism_checkpoint() {
     drop(replay);
     let mut first_backend = counting(&history);
     let first = checkpoints
-        .replay_with_checkpoints(&candidate, &mut first_backend, || false)
+        .replay_with_checkpoints(&candidate.part_eval_snapshot(), &mut first_backend, || false)
         .unwrap();
     assert_eq!((first_backend.eval_counts().prisms, first_backend.eval_counts().blends), (0, 1));
     let mut second_candidate = candidate.clone();
     replace_fillet(&mut second_candidate, definition(edge, 0.2)).unwrap();
     let mut second_backend = counting(&history);
     let second = first
-        .replay_with_checkpoints(&second_candidate, &mut second_backend, || false)
+        .replay_with_checkpoints(&second_candidate.part_eval_snapshot(), &mut second_backend, || false)
         .unwrap();
     assert_eq!((second_backend.eval_counts().prisms, second_backend.eval_counts().blends), (0, 1));
     let mut baseline = counting(&history);
@@ -379,7 +379,7 @@ fn parameter_driven_fillet_reuses_named_prism_checkpoint() {
     candidate.parameters.set_expression(4, "1.5 mm").unwrap();
     let mut incremental = counting(&history);
     let replay = checkpoints
-        .replay_with_checkpoints(&candidate, &mut incremental, || false)
+        .replay_with_checkpoints(&candidate.part_eval_snapshot(), &mut incremental, || false)
         .unwrap();
     let mut baseline = counting(&history);
     let full = candidate.evaluate_part_features(&mut baseline).unwrap();

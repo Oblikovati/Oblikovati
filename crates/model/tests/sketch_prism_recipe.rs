@@ -94,17 +94,17 @@ fn displacement_resolves_current_length_units_without_rewriting_sources() {
     let definition = driven_definition();
     let before = definition.recipe();
     assert_eq!(
-        definition.resolve(&document).unwrap().displacement,
+        definition.resolve(&document.part_eval_snapshot()).unwrap().displacement,
         [0., 0., 2.]
     );
     document.parameters.set_expression(3, "25 mm").unwrap();
     assert_eq!(
-        definition.resolve(&document).unwrap().displacement,
+        definition.resolve(&document.part_eval_snapshot()).unwrap().displacement,
         [0., 0., 2.5]
     );
     document.parameters.set_expression(3, "-3 cm").unwrap();
     assert_eq!(
-        definition.resolve(&document).unwrap().displacement,
+        definition.resolve(&document.part_eval_snapshot()).unwrap().displacement,
         [0., 0., -3.]
     );
     assert_eq!(definition.recipe(), before);

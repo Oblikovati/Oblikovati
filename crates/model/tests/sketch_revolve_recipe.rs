@@ -69,11 +69,12 @@ fn recipe_round_trip_keeps_only_authored_revolve_inputs() {
 fn resolve_reads_current_angle_and_sole_centerline() {
     let mut document = document_with_axis();
     let revolve = definition();
-    let resolved = revolve.resolve(&document).unwrap();
+    let part_snap = document.part_eval_snapshot();
+    let resolved = revolve.resolve(&part_snap).unwrap();
     assert_eq!(resolved.axis, [[0., -1.], [0., 4.]]);
     assert!((resolved.angle - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
     document.parameters.set_expression(3, "180 deg").unwrap();
-    assert!((definition().resolve(&document).unwrap().angle - std::f64::consts::PI).abs() < 1e-12);
+    assert!((definition().resolve(&document.part_eval_snapshot()).unwrap().angle - std::f64::consts::PI).abs() < 1e-12);
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn resolve_declines_a_sketch_without_a_centerline() {
         .unwrap();
     assert!(
         definition()
-            .resolve(&document)
+            .resolve(&document.part_eval_snapshot())
             .unwrap_err()
             .to_string()
             .contains("exactly one owned centerline")

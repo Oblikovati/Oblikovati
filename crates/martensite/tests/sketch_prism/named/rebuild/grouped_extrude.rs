@@ -189,7 +189,7 @@ fn grouped_extrude_names_survive_depth_changes_package_replay_and_deletion() {
         ))
         .unwrap();
     let result = checkpoints
-        .replay_with_checkpoints(&candidate, &mut evaluator(&reopened), || false)
+        .replay_with_checkpoints(&candidate.part_eval_snapshot(), &mut evaluator(&reopened), || false)
         .unwrap();
     let result = result.result();
     assert_eq!(result.deleted_body(FeatureId(2)), Some(second.as_slice()));

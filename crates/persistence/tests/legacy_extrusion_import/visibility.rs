@@ -19,13 +19,25 @@ impl oblikovati_persistence::package::LegacyCapBindingVerifier for FakeCapBindin
 
 struct FakeStageVerifier;
 impl LegacyPartStageVerifier for FakeStageVerifier {
-    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
-        fixture::solve_selected_sketches(snapshot);
+    fn solve(&self, snapshot: &mut oblikovati_part::legacy::eval_source::PartEvalSnapshot) -> Result<(), String> {
+        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        snapshot.sketches = snapshot
+            .sketches
+            .solve_pending_with_limits(
+                &snapshot.parameters,
+                limits.max_iterations,
+                limits.max_trial_steps,
+                limits.relative_tolerance,
+                limits.rank_tolerance,
+                || false,
+                |_| Ok(Vec::new()),
+            )
+            .0;
         Ok(())
     }
     fn qualify_sketch(
         &self,
-        snapshot: &DocumentSnapshot,
+        snapshot: &oblikovati_part::legacy::eval_source::PartEvalSnapshot,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
         snapshot
@@ -35,7 +47,7 @@ impl LegacyPartStageVerifier for FakeStageVerifier {
     }
     fn verify(
         &self,
-        _: &DocumentSnapshot,
+        _: &oblikovati_part::legacy::eval_source::PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],
@@ -109,9 +121,10 @@ fn hidden_go_face_plane_is_retained_in_the_staged_recipe() {
         .prepare_legacy_part_candidate(&GoCubeProfile)
         .unwrap();
     let document = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let base = candidate_base(&candidate);
     let staged = candidate
         .stage_part_program(
-            &candidate_base(&candidate),
+            &base.part_eval_snapshot(),
             document,
             &identities(),
             &FakeStageVerifier,
@@ -122,7 +135,11 @@ fn hidden_go_face_plane_is_retained_in_the_staged_recipe() {
         .migrate_cap_offset(3, document, target, &FakeCapBinding)
         .unwrap_err();
     assert!(error.to_string().contains("retains visibility"));
-    assert_hidden_after_recipe_roundtrip(&staged);
+    let mut staged_doc = base;
+    staged_doc.work_geometry = staged.work_geometry;
+    staged_doc.sketches = staged.sketches;
+    staged_doc.parameters = staged.parameters;
+    assert_hidden_after_recipe_roundtrip(&staged_doc);
     assert_eq!(package, original);
 }
 #[test]

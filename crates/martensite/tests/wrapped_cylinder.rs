@@ -269,8 +269,9 @@ fn wrapped_cylinder_boss_and_seam_crossing_preview_and_commit_match_analytic_vol
             .evaluate_part_features(&mut eval_backend)
             .unwrap();
         let support_body = eval.body(cyl_feature).unwrap();
+        let part_snap = history.snapshot().part_eval_snapshot();
         let resolved = boss_def
-            .resolve_wrapped_cylinder(history.snapshot())
+            .resolve_wrapped_cylinder(&part_snap)
             .unwrap();
         let preview = preview_wrapped_cylinder_extrusion(
             support_body,
@@ -284,8 +285,9 @@ fn wrapped_cylinder_boss_and_seam_crossing_preview_and_commit_match_analytic_vol
         .unwrap();
         assert!(!preview.faces.is_empty(), "expected non-empty boss preview");
         // Cancellation refuses cleanly before publishing.
+        let part_snap_cancel = history.snapshot().part_eval_snapshot();
         let resolved_cancel = boss_def
-            .resolve_wrapped_cylinder(history.snapshot())
+            .resolve_wrapped_cylinder(&part_snap_cancel)
             .unwrap();
         assert!(
             preview_wrapped_cylinder_extrusion(
@@ -369,8 +371,9 @@ fn wrapped_cylinder_flipped_pocket_cuts_analytic_volume_and_refuses_invalid_cut(
             .evaluate_part_features(&mut eval_backend)
             .unwrap();
         let support_body = eval.body(cyl_feature).unwrap();
+        let part_snap = history.snapshot().part_eval_snapshot();
         let resolved = pocket_def
-            .resolve_wrapped_cylinder(history.snapshot())
+            .resolve_wrapped_cylinder(&part_snap)
             .unwrap();
         let preview = preview_wrapped_cylinder_extrusion(
             support_body,
