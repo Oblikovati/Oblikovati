@@ -3,7 +3,7 @@ use oblikovati_api::types::USER_PARAM;
 use oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
-        work_axis::{WorkAxisLine, WorkAxisReference},
+        work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
         work_geometry::{
             DatumLength, WorkGeometryDefinition, WorkPlaneLinePoint, WorkPointReference,
         },

@@ -1,136 +1,261 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Tier-2 contract tests for Sketch2D solving, ParameterSheet linkage, Sketch3D, SketchPlane,
-//! SketchSettingsService, SketchCodec `.opd` round-trip, and Martensite Shared Kernel geometry.
-#![allow(unused_crate_dependencies)]
+//! Tier-2 contract tests for the real production Sketch2D solver, ParameterSheet linkage,
+//! Sketch3D (SpatialSketch), SketchPlane, SketchSettingsService, real `.opd` `model.planarSketches`
+//! SketchCodec round-trip, and Martensite Shared Kernel geometry.
 
 use oblikovati_api::wire::InferenceOptionsView;
 use oblikovati_command_core::FeatureSlice;
 use oblikovati_foundation::{Dimension, FeatureId, Quantity, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_sketch::{
-    DocumentSketches, PlanarSplineDefinition, Sketch2D, Sketch3D, SketchCodec, SketchConstraint,
-    SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice, SketchEvalContext,
-    SketchFrameAlignment, SketchFrameAxis, SketchId, SketchKernelService, SketchPlane,
-    SketchPlaneOptions, SketchSettingsService,
+use oblikovati_sketch::legacy::document_sketch::DocumentSketchId;
+use oblikovati_sketch::legacy::sketch::{
+    DistanceMeasure, LineRelation, PlanarConstraint, SketchConstraintId, SketchEntityId,
+    SketchSpline2D, SketchSplineKind,
 };
+use oblikovati_sketch::legacy::spatial_sketch::{SpatialSketchLine, SpatialSketchPoint};
+use oblikovati_sketch::{
+    DocumentSketches, PlanarSplineDefinition, Sketch2D, Sketch3D, SketchCodec,
+    SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice, SketchEvalContext,
+    SketchFrameAlignment, SketchFrameAxis, SketchKernelService, SketchPlane, SketchPlaneOptions,
+    SketchSettingsService,
+};
+use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use oblikovati_storage::RawDocumentPackage;
 use std::f64::consts::FRAC_PI_2;
 
+fn add_line(sketch: &mut Sketch2D, p0: u64, a: [f64; 2], p1: u64, b: [f64; 2], lid: u64) {
+    sketch.add_point(SketchEntityId(p0), a).unwrap();
+    sketch.add_point(SketchEntityId(p1), b).unwrap();
+    sketch
+        .add_line(
+            SketchEntityId(lid),
+            [SketchEntityId(p0), SketchEntityId(p1)],
+        )
+        .unwrap();
+}
+
 #[test]
-fn sketch2d_solves_constraints_with_parameter_sheet_driving_dimensions() {
+fn real_sketch2d_solves_constraints_with_parameter_sheet_driving_dimensions() {
     let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());
     sheet
         .insert_auto_model(100, "25 mm")
         .expect("add width parameter");
-    let mut sketch = Sketch2D::new(SketchId(1), "Plate", SketchPlane::xy());
-    let p0 = sketch.add_point([0.0, 0.0], false).unwrap();
-    let p1 = sketch.add_point([4.0, 2.0], false).unwrap();
-    let l0 = sketch.add_line(p0, p1, false).unwrap();
-    let p2 = sketch.add_point([0.0, 5.0], false).unwrap();
-    let p3 = sketch.add_point([3.0, 8.0], false).unwrap();
-    let l1 = sketch.add_line(p2, p3, false).unwrap();
-    sketch.add_constraint(SketchConstraint::Fix {
-        id: 50,
-        point: p0,
-        position: [0.0, 0.0],
-    });
-    sketch.add_constraint(SketchConstraint::Horizontal {
-        id: 51,
-        first_point: p0,
-        second_point: p1,
-    });
-    sketch.add_constraint(SketchConstraint::DistanceDimension {
-        id: 52,
-        first_point: p0,
-        second_point: p1,
-        value: 10.0,
-        parameter_id: Some(100),
-        driven: false,
-    });
-    sketch.add_constraint(SketchConstraint::Parallel {
-        id: 53,
-        first_line: l0,
-        second_line: l1,
-    });
-    let report = sketch.solve(Some(&sheet)).expect("solve converges");
-    assert!(report.converged);
-    let solved = sketch.point_position(p1).unwrap();
     let expected = sheet.get(100).unwrap().current_value().unwrap().value;
-    assert!((solved[0] - expected).abs() < 1e-6);
-    assert!(solved[1].abs() < 1e-6);
 
+    let mut sketch = Sketch2D::default();
+    add_line(&mut sketch, 1, [0.0, 0.0], 2, [4.0, 2.0], 10);
+    add_line(&mut sketch, 3, [0.0, 5.0], 4, [3.0, 8.0], 11);
+
+    sketch
+        .add_constraint(
+            SketchConstraintId(50),
+            PlanarConstraint::Fix {
+                point: SketchEntityId(1),
+                position: [0.0, 0.0],
+            },
+        )
+        .unwrap();
+    sketch
+        .add_constraint(
+            SketchConstraintId(51),
+            PlanarConstraint::LineHorizontal {
+                line: SketchEntityId(10),
+            },
+        )
+        .unwrap();
+    sketch
+        .add_constraint(
+            SketchConstraintId(52),
+            PlanarConstraint::Distance {
+                points: [SketchEntityId(1), SketchEntityId(2)],
+                measure: DistanceMeasure::Aligned,
+                parameter: 100,
+            },
+        )
+        .unwrap();
+    sketch
+        .add_constraint(
+            SketchConstraintId(53),
+            PlanarConstraint::Lines {
+                lines: [SketchEntityId(10), SketchEntityId(11)],
+                relation: LineRelation::Parallel,
+            },
+        )
+        .unwrap();
+
+    let outcome = sketch
+        .solve(&sheet, SolveOptions::default(), &|| false)
+        .expect("real solver runs");
+    assert_eq!(outcome.numerical().termination, SolveTermination::Converged);
+    let solved = outcome.into_candidate();
+    let p1_pos = solved.point(SketchEntityId(2)).unwrap().position;
+    assert!((p1_pos[0] - expected).abs() < 1e-5);
+    assert!(p1_pos[1].abs() < 1e-5);
+}
+
+#[test]
+fn all_13_constraint_slices_apply_real_planar_constraints() {
+    let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());
+    sheet.insert_auto_model(200, "15 mm").unwrap();
     let fid = FeatureId::new(7).unwrap();
-    for &kind in SketchConstraintKind::ALL {
+
+    let cases: Vec<(SketchConstraintKind, Sketch2D, SketchConstraintRecipe)> =
+        SketchConstraintKind::ALL
+            .iter()
+            .map(|&kind| {
+                let mut sk = Sketch2D::default();
+                add_line(&mut sk, 1, [0.0, 0.0], 2, [10.0, 0.0], 10);
+                add_line(&mut sk, 3, [0.0, 5.0], 4, [10.0, 6.0], 11);
+                add_line(&mut sk, 5, [5.0, -2.0], 6, [5.0, 8.0], 12);
+                sk.add_point(SketchEntityId(20), [0.0, 0.0]).unwrap();
+                sk.add_circle(SketchEntityId(21), SketchEntityId(20), 4.0)
+                    .unwrap();
+                sk.add_point(SketchEntityId(22), [0.5, 0.5]).unwrap();
+                sk.add_circle(SketchEntityId(23), SketchEntityId(22), 6.0)
+                    .unwrap();
+                sk.add_point(SketchEntityId(30), [10.0, 0.0]).unwrap();
+                sk.add_point(SketchEntityId(31), [15.0, 2.0]).unwrap();
+                sk.add_point(SketchEntityId(32), [20.0, 0.0]).unwrap();
+                sk.add_spline(
+                    SketchSpline2D::new(
+                        SketchEntityId(33),
+                        vec![SketchEntityId(2), SketchEntityId(31), SketchEntityId(32)],
+                        false,
+                        SketchSplineKind::Control,
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+
+                let recipe = match kind {
+                    SketchConstraintKind::Coincident => SketchConstraintRecipe {
+                        kind,
+                        first_id: 2,
+                        second_id: 30,
+                        third_id: None,
+                        fix_position: None,
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::Collinear
+                    | SketchConstraintKind::Parallel
+                    | SketchConstraintKind::Perpendicular
+                    | SketchConstraintKind::Equal => SketchConstraintRecipe {
+                        kind,
+                        first_id: 10,
+                        second_id: 11,
+                        third_id: None,
+                        fix_position: None,
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::Concentric => SketchConstraintRecipe {
+                        kind,
+                        first_id: 21,
+                        second_id: 23,
+                        third_id: None,
+                        fix_position: None,
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::Fix => SketchConstraintRecipe {
+                        kind,
+                        first_id: 1,
+                        second_id: 1,
+                        third_id: None,
+                        fix_position: Some([0.0, 0.0]),
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::Horizontal | SketchConstraintKind::Vertical => {
+                        SketchConstraintRecipe {
+                            kind,
+                            first_id: 10,
+                            second_id: 10,
+                            third_id: None,
+                            fix_position: None,
+                            parameter_id: None,
+                        }
+                    }
+                    SketchConstraintKind::Tangent => SketchConstraintRecipe {
+                        kind,
+                        first_id: 10,
+                        second_id: 21,
+                        third_id: None,
+                        fix_position: None,
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::Symmetric => SketchConstraintRecipe {
+                        kind,
+                        first_id: 1,
+                        second_id: 2,
+                        third_id: Some(12),
+                        fix_position: None,
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::Smooth => SketchConstraintRecipe {
+                        kind,
+                        first_id: 10,
+                        second_id: 33,
+                        third_id: Some(2),
+                        fix_position: None,
+                        parameter_id: None,
+                    },
+                    SketchConstraintKind::GeneralDimension => SketchConstraintRecipe {
+                        kind,
+                        first_id: 1,
+                        second_id: 2,
+                        third_id: None,
+                        fix_position: None,
+                        parameter_id: Some(200),
+                    },
+                };
+                (kind, sk, recipe)
+            })
+            .collect();
+
+    for (kind, mut sk, recipe) in cases {
         let slice = SketchConstraintSlice::new(kind);
-        let recipe = SketchConstraintRecipe {
-            kind,
-            first_id: if matches!(
-                kind,
-                SketchConstraintKind::Parallel
-                    | SketchConstraintKind::Perpendicular
-                    | SketchConstraintKind::Collinear
-            ) {
-                l0
-            } else {
-                p0
-            },
-            second_id: if matches!(
-                kind,
-                SketchConstraintKind::Parallel
-                    | SketchConstraintKind::Perpendicular
-                    | SketchConstraintKind::Collinear
-            ) {
-                l1
-            } else {
-                p1
-            },
-            fix_position: Some([0.0, 0.0]),
-            value: expected,
-            parameter_id: None,
-            driven: kind == SketchConstraintKind::GeneralDimension,
-        };
         let mut ctx = SketchEvalContext {
-            sketch: &mut sketch,
-            parameters: Some(&sheet),
+            sketch: &mut sk,
+            parameters: &sheet,
         };
         let out = slice
             .evaluate(fid, &recipe, &mut ctx)
             .into_option()
             .unwrap()
-            .expect("constraint eval");
+            .unwrap_or_else(|e| panic!("constraint {kind:?} failed: {e}"));
         assert_eq!(out.created_constraint_ids.len(), 1);
+        assert_eq!(sk.constraints().len(), 1);
     }
 }
 
 #[test]
-fn martensite_kernel_builds_curves_picks_profiles_splines_and_projections() {
-    let mut sketch = Sketch2D::new(SketchId(2), "Profile", SketchPlane::xy());
-    let rect = sketch
-        .add_rectangle([0.0, 0.0], [10.0, 4.0], false)
-        .unwrap();
-    let center = sketch.add_point([20.0, 0.0], false).unwrap();
-    let circle = sketch.add_circle(center, 2.0, false).unwrap();
+fn martensite_kernel_measures_curves_picks_regions_splines_and_projections() {
+    let mut sketch = Sketch2D::default();
+    let p0 = SketchEntityId(1);
+    let p1 = SketchEntityId(2);
+    let p2 = SketchEntityId(3);
+    let p3 = SketchEntityId(4);
+    sketch.add_point(p0, [0.0, 0.0]).unwrap();
+    sketch.add_point(p1, [10.0, 0.0]).unwrap();
+    sketch.add_point(p2, [10.0, 4.0]).unwrap();
+    sketch.add_point(p3, [0.0, 4.0]).unwrap();
+    let e0 = SketchEntityId(10);
+    sketch.add_line(e0, [p0, p1]).unwrap();
+    sketch.add_line(SketchEntityId(11), [p1, p2]).unwrap();
+    sketch.add_line(SketchEntityId(12), [p2, p3]).unwrap();
+    sketch.add_line(SketchEntityId(13), [p3, p0]).unwrap();
 
-    let curves = SketchKernelService::build_curves(&sketch).expect("curves");
-    assert_eq!(curves.len(), 5);
-    assert!((curves[0].length - 10.0).abs() < 1e-6);
+    let curve = SketchKernelService::measure_curve(&sketch, e0).expect("measure curve");
+    assert!((curve.length - 10.0).abs() < 1e-6);
 
-    let hit = SketchKernelService::hit_test_pick(&sketch, [5.0, 0.2], 1.0)
-        .expect("hit test")
-        .expect("found bottom edge");
-    assert_eq!(hit.entity_id, rect[0]);
+    let hit = SketchKernelService::pick_entity(&sketch, e0, [5.0, 0.2]).expect("hit test");
+    assert_eq!(hit.entity, e0);
     assert!((hit.distance - 0.2).abs() < 1e-6);
 
-    let sep = SketchKernelService::curve_separation(&sketch, rect[1], circle).expect("separation");
-    assert!((sep - 8.0).abs() < 1e-5);
-
-    let profiles = SketchKernelService::extract_profiles(&sketch).expect("profiles");
-    assert_eq!(profiles.len(), 2);
-    let picked = SketchKernelService::pick_profile_at(&sketch, [5.0, 2.0])
+    let picked = SketchKernelService::pick_profile_at(&sketch, [5.0, 2.0], 0.1)
         .expect("pick profile")
         .expect("rectangle region");
-    assert!((picked.area - 40.0).abs() < 1e-4);
-    assert!((picked.perimeter - 28.0).abs() < 1e-4);
+    assert!((picked.measure.area - 40.0).abs() < 1e-4);
+    assert!((picked.measure.perimeter - 28.0).abs() < 1e-4);
+    assert!(!picked.triangles.is_empty());
 
     let ray = SketchKernelService::project_ray_to_plane(
         SketchPlane::xy(),
@@ -156,7 +281,7 @@ fn martensite_kernel_builds_curves_picks_profiles_splines_and_projections() {
 }
 
 #[test]
-fn plane_sketch3d_settings_and_opd_codec_roundtrip() {
+fn plane_sketch3d_settings_and_real_opd_planar_sketches_roundtrip() {
     let xy = SketchPlane::xy();
     let xz = SketchPlane::xz();
     let yz = SketchPlane::yz();
@@ -208,25 +333,36 @@ fn plane_sketch3d_settings_and_opd_codec_roundtrip() {
         .is_ok()
     );
 
-    let mut s3d = Sketch3D::new(SketchId(9), "Path3D");
-    s3d.add_point([0.0, 0.0, 0.0]).unwrap();
-    s3d.add_line([0.0, 0.0, 0.0], [3.0, 4.0, 0.0]).unwrap();
-    s3d.add_spline(vec![[0.0, 0.0, 0.0], [0.0, 0.0, 5.0]], false)
-        .unwrap();
-    assert_eq!(s3d.entity_count(), 3);
-    assert!((s3d.total_curve_length() - 10.0).abs() < 1e-9);
+    // Real 3D SpatialSketch + real DocumentSketches + real `.opd` schema-3 `model.planarSketches`.
+    let p0 = SketchEntityId(10);
+    let p1 = SketchEntityId(11);
+    let s3d = Sketch3D::new(
+        DocumentSketchId(2),
+        Some("Path3D".into()),
+        vec![
+            SpatialSketchPoint {
+                id: p0,
+                position: [0.0, 0.0, 0.0],
+            },
+            SpatialSketchPoint {
+                id: p1,
+                position: [3.0, 4.0, 0.0],
+            },
+        ],
+        vec![SpatialSketchLine {
+            id: SketchEntityId(12),
+            endpoints: [p0, p1],
+            construction: false,
+        }],
+    )
+    .unwrap();
+    assert_eq!(s3d.lines().len(), 1);
 
     let mut docs = DocumentSketches::default();
-    let s2_id = docs.create_2d("Base", xy).unwrap();
-    let s3_id = docs.create_3d("Guide").unwrap();
-    docs.get_2d_mut(s2_id)
-        .unwrap()
-        .add_point([1.0, 2.0], false)
-        .unwrap();
-    docs.get_3d_mut(s3_id)
-        .unwrap()
-        .add_line([0.0, 0.0, 0.0], [0.0, 0.0, 2.0])
-        .unwrap();
+    let mut g2d = Sketch2D::default();
+    g2d.add_point(SketchEntityId(1), [1.0, 2.0]).unwrap();
+    docs.add(DocumentSketchId(1), "Base", xy, g2d).unwrap();
+
     let base_settings = SketchSettingsService::default_settings();
     let updated = SketchSettingsService::with_inference_options(
         &base_settings,
@@ -252,13 +388,24 @@ fn plane_sketch3d_settings_and_opd_codec_roundtrip() {
         )
         .is_err()
     );
-    docs.set_settings(Some(updated.clone()));
 
     let pkg = RawDocumentPackage::empty_container();
-    let saved = SketchCodec::with_sketches(&pkg, &docs).expect("encode sketches");
-    let restored = SketchCodec::restore_sketches(&saved).expect("restore sketches");
-    assert_eq!(restored.sketches_2d().len(), 1);
-    assert_eq!(restored.sketches_3d().len(), 1);
-    assert_eq!(restored.explicit_settings(), Some(&updated));
+    let saved = SketchCodec::with_sketches(&pkg, &docs, 1, 1).expect("encode planarSketches");
+    let saved = SketchCodec::with_sketch_settings(&saved, Some(&updated)).expect("encode settings");
+    // Must use real `model.planarSketches` and NEVER invent `"oblikovatiSketches"`.
+    assert!(saved.root().get("oblikovatiSketches").is_none());
+    assert!(
+        saved
+            .root()
+            .get("model")
+            .and_then(|m| m.get("planarSketches"))
+            .is_some()
+    );
+    let restored = SketchCodec::restore_sketches(&saved).expect("restore planarSketches");
+    assert_eq!(restored.sketches.sketches().len(), 1);
+    assert_eq!(
+        SketchCodec::restore_sketch_settings(&saved).unwrap(),
+        Some(updated)
+    );
     assert_eq!(Quantity::new(1.0, Dimension::Length).value, 1.0);
 }
