@@ -75,6 +75,21 @@ impl DocumentSketches {
         self.sketches[index].evaluation = None;
         Ok(())
     }
+
+    /// Replace only the authored frame origin on `id` without constructing `SketchFrameEditDefinition`.
+    pub fn set_frame_edit_origin(
+        &mut self,
+        id: DocumentSketchId,
+        origin: SketchFrameOrigin,
+    ) -> Result<(), SketchError> {
+        self.set_frame_edit(
+            id,
+            Some(SketchFrameEditDefinition {
+                origin: Some(origin),
+                alignment: None,
+            }),
+        )
+    }
 }
 impl SketchFrameEditDefinition {
     fn validate(&self) -> Result<(), SketchError> {

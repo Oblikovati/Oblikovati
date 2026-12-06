@@ -38,6 +38,7 @@ pub use circular_pattern::{
 };
 mod compile;
 mod constraint;
+mod part_helpers;
 mod construction;
 mod owned_relation;
 pub use owned_relation::SketchOwnedRelation;
