@@ -5,6 +5,6 @@
   "format": ["rust"],
   "reporters": ["console", "json"],
   "output": "target/quality/duplication",
-  "ignore": ["**/target/**", "**/tests/**", "**/node_modules/**"],
+  "ignore": ["**/target/**", "**/tests/**", "**/node_modules/**", ".slim/worktrees/**"],
   "ignorePattern": ["#\\[cfg\\(test\\)\\][\\s\\S]*$"]
 }

@@ -10,7 +10,7 @@ if [ -z "$staged" ]; then
     exit 0
 fi
 
-# Collect staged .rs and .md paths for xtask docs.
+# Collect staged .rs and .md paths for unified xtask docs (Rust/MD checks + markdownlint-cli2).
 set --
 while IFS= read -r file; do
     case "$file" in
@@ -22,18 +22,4 @@ EOF
 
 if [ "$#" -gt 0 ]; then
     cargo xtask docs "$@"
-fi
-
-# Collect staged .md paths for markdownlint-cli2.
-set --
-while IFS= read -r file; do
-    case "$file" in
-        *.md) set -- "$@" "$file" ;;
-    esac
-done <<EOF
-$staged
-EOF
-
-if [ "$#" -gt 0 ]; then
-    npm exec --offline -- markdownlint-cli2 -- "$@"
 fi

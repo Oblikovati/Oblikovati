@@ -78,6 +78,7 @@ mod dimension_focus_contract;
 mod document_sketch;
 mod domain_solve_kernel_contract;
 mod go_spline_recipe;
+mod part_helpers_and_validation;
 mod pattern_and_codec_contract;
 mod placement_preview;
 mod planar_curve_boundary;

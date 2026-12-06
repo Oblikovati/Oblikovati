@@ -61,18 +61,32 @@ pub(crate) fn has_bdd_package(workspace: &Metadata) -> bool {
 }
 
 pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()> {
+    let packages: Vec<String> = workspace
+        .packages
+        .iter()
+        .filter(|pkg| pkg.name != "oblikovati-bdd")
+        .map(|pkg| pkg.name.clone())
+        .collect();
+    check_packages_coverage(json, workspace, &packages)
+}
+
+/// Verify strictly `>80%` production-only line coverage for the requested workspace packages.
+pub(crate) fn check_packages_coverage(
+    json: &str,
+    workspace: &Metadata,
+    packages: &[String],
+) -> BuildResult<()> {
     let report: CoverageReport =
         serde_json::from_str(json).map_err(|error| format!("coverage JSON: {error}"))?;
     let mut totals = BTreeMap::<String, (u64, u64)>::new();
     for file in report.data.iter().flat_map(|unit| &unit.files) {
         add_coverage(file, workspace, &mut totals);
     }
-    for package in workspace
-        .packages
+    for name in packages
         .iter()
-        .filter(|pkg| pkg.name != "oblikovati-bdd")
+        .filter(|name| name.as_str() != "oblikovati-bdd")
     {
-        verify_package_coverage(&package.name, &totals)?;
+        verify_package_coverage(name, &totals)?;
     }
     Ok(())
 }
