@@ -100,6 +100,16 @@ impl DrawingCommandSlice {
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, source_part, method, request_json)
     }
+
+    /// Dispatch a read-only `drawing.*` wire query without mutating the document.
+    pub fn dispatch_query(
+        doc: &DrawingDocument,
+        source_part: Option<&EvaluatedPart>,
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire::dispatch_query(doc, source_part, method, request_json)
+    }
 }
 
 impl CommandSlice for DrawingCommandSlice {

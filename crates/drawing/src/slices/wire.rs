@@ -74,6 +74,19 @@ const SHEET_WIRE_METHODS: [&str; 7] = [
     METHOD_DRAWING_ADD_DEFAULT_BORDER,
 ];
 
+/// Dispatch a read-only `drawing.*` wire query without mutating [`DrawingDocument`].
+pub(crate) fn dispatch_query(
+    doc: &DrawingDocument,
+    source_part: Option<&EvaluatedPart>,
+    method: &str,
+    _request_json: &str,
+) -> Result<String, DomainError> {
+    match method {
+        METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
+        _ => crate::slices::wire_sheets::dispatch_read_only(doc, source_part, method),
+    }
+}
+
 /// Dispatch one canonical `drawing.*` wire request against a live [`DrawingDocument`].
 pub(crate) fn dispatch_wire(
     doc: &mut DrawingDocument,
