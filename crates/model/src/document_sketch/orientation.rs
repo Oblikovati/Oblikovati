@@ -101,12 +101,12 @@ pub(super) fn orient_current(
     let Some(definition) = orientation else {
         return Ok(base);
     };
-    base.with_orientation(
+    Ok(base.with_orientation(
         resolve_axis_reference(definition.reference, axes)?,
         definition.sketch_axis,
         definition.reverse,
         definition.origin,
-    )
+    )?)
 }
 pub(super) fn same_orientation(
     first: Option<SketchOrientationDefinition>,

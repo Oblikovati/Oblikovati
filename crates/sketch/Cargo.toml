@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-sketch"
+description = "2D/3D parametric sketch domain, Martensite profile/curve kernel, private .opd sketch codecs, and exhaustive vertical sketch tool/constraint FeatureSlices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+oblikovati-command-core = { path = "../command-core" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-parameters = { path = "../parameters" }
+oblikovati-solve = { path = "../solve" }
+oblikovati-storage = { path = "../storage" }
+martensite-tkbo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.9.4" }
+martensite-tkbrep = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.5" }
+martensite-tkg2d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkg3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
+martensite-tkgeomalgo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tkgeombase = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.3" }
+martensite-tktopalgo = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.5.3" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "=0.10.0"

@@ -131,7 +131,7 @@ fn shifted_frame(plane: SketchPlane, distance: f64) -> Result<SketchPlane, WorkP
     let mut recipe = plane.recipe();
     let normal = plane.normal();
     recipe.origin = std::array::from_fn(|axis| recipe.origin[axis] + normal[axis] * distance);
-    SketchPlane::from_recipe(recipe, plane.options()).map_err(WorkPlaneError::Frame)
+    SketchPlane::from_recipe(recipe, plane.options()).map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn plane_offset_value(
@@ -174,7 +174,7 @@ fn repositioned_frame(
 ) -> Result<SketchPlane, WorkPlaneError> {
     let mut recipe = plane.recipe();
     recipe.origin = position;
-    SketchPlane::from_recipe(recipe, plane.options()).map_err(WorkPlaneError::Frame)
+    SketchPlane::from_recipe(recipe, plane.options()).map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn three_point_frame(
@@ -187,7 +187,7 @@ fn three_point_frame(
         points[2].position(resolver)?,
         Default::default(),
     )
-    .map_err(WorkPlaneError::Frame)
+    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn line_point_frame(
@@ -201,7 +201,7 @@ fn line_point_frame(
         source.point.position(resolver)?,
         Default::default(),
     )
-    .map_err(WorkPlaneError::Frame)
+    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn normal_axis_frame(
@@ -211,7 +211,7 @@ fn normal_axis_frame(
     let normal = source.line.line(resolver)?.direction();
     let origin = source.point.position(resolver)?;
     SketchPlane::from_origin_normal(origin, normal, Default::default())
-        .map_err(WorkPlaneError::Frame)
+        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn two_axis_frame(
@@ -226,7 +226,7 @@ fn two_axis_frame(
         second.direction(),
         Default::default(),
     )
-    .map_err(WorkPlaneError::Frame)
+    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn line_angle_frame(
@@ -238,5 +238,5 @@ fn line_angle_frame(
     let base = source.base.frame(resolver)?;
     let radians = source.angle.resolve(parameters)?;
     base.at_angle_about_axis(line.origin(), line.direction(), radians)
-        .map_err(WorkPlaneError::Frame)
+        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }

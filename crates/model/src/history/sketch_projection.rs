@@ -114,7 +114,7 @@ impl DocumentSnapshot {
         let placed = self
             .sketches
             .get(sketch)
-            .map_err(DocumentSketchPlacementError::Sketch)?;
+            .map_err(|cause| DocumentSketchPlacementError::Sketch(cause.into()))?;
         project_current_point(placed, datums, reference)
     }
     /// Inspect retained solve evidence against current parameters and projected anchors.
@@ -182,7 +182,7 @@ fn project_current_point(
     let model_position = resolve_projection_source(sketch, reference, datums)?;
     let local_position = plane
         .to_sketch(model_position)
-        .map_err(DocumentSketchPlacementError::Sketch)?;
+        .map_err(|cause| DocumentSketchPlacementError::Sketch(cause.into()))?;
     Ok(ResolvedSketchPointProjection {
         reference,
         model_position,

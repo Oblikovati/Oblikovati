@@ -56,7 +56,7 @@ impl WorkPlaneResolver for NamedFaceResolver {
             [0., 1., 0.],
             Default::default(),
         )
-        .map_err(WorkPlaneError::Frame)
+        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
     }
 }
 #[test]

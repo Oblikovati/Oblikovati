@@ -2742,6 +2742,7 @@ dependencies = [
  "oblikovati-model",
  "oblikovati-persistence",
  "oblikovati-session",
+ "oblikovati-sketch",
  "oblikovati-solve",
  "serde",
  "serde_json",
@@ -2760,6 +2761,7 @@ dependencies = [
  "oblikovati-command-core",
  "oblikovati-foundation",
  "oblikovati-parameters",
+ "oblikovati-sketch",
  "oblikovati-solve",
  "serde",
  "serde_json",
@@ -2792,6 +2794,7 @@ dependencies = [
  "oblikovati-assets",
  "oblikovati-model",
  "oblikovati-parameters",
+ "oblikovati-sketch",
  "oblikovati-storage",
  "serde",
  "serde_yaml_ng",
@@ -2823,6 +2826,30 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "oblikovati-sketch"
+version = "0.1.0"
+dependencies = [
+ "martensite-tkbo",
+ "martensite-tkbrep",
+ "martensite-tkernel",
+ "martensite-tkg2d",
+ "martensite-tkg3d",
+ "martensite-tkgeomalgo",
+ "martensite-tkgeombase",
+ "martensite-tkmath",
+ "martensite-tktopalgo",
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-solve",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

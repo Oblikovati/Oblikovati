@@ -159,3 +159,11 @@ impl From<SolveError> for SketchError {
         Self::Numerical(cause)
     }
 }
+impl From<oblikovati_sketch::SketchError> for SketchError {
+    fn from(cause: oblikovati_sketch::SketchError) -> Self {
+        match cause {
+            oblikovati_sketch::SketchError::Solver(solve) => Self::Numerical(solve),
+            other => Self::Definition(other.to_string()),
+        }
+    }
+}

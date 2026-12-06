@@ -24,7 +24,7 @@ impl WorkGeometryResult {
             return plane
                 .flipped_normal()
                 .map(Self::Plane)
-                .map_err(WorkGeometryError::Frame);
+                .map_err(|cause| WorkGeometryError::Frame(cause.into()));
         }
         Ok(self)
     }

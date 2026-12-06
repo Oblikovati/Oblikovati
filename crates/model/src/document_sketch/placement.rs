@@ -92,7 +92,7 @@ impl SketchPlacement {
             &recipe.wrapped_cylinder,
         ) {
             (Some(frame), Some(options), None, None, None, None) => {
-                SketchPlane::from_recipe(frame, options).map(Self::Fixed)
+                Ok(SketchPlane::from_recipe(frame, options).map(Self::Fixed)?)
             }
             (None, None, Some(feature), None, None, None) if version >= 2 && feature.0 != 0 => {
                 Ok(Self::WorkPlane(feature))

@@ -152,7 +152,7 @@ impl SketchFrameEditDefinition {
             .alignment
             .map(|axis| axis.resolve(resolver))
             .transpose()?;
-        base.with_frame_edit(origin, alignment)
+        Ok(base.with_frame_edit(origin, alignment)?)
     }
 }
 impl SketchFrameAxisEdit {

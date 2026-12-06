@@ -14,7 +14,7 @@ pub(super) fn go_prism_frame(native: SketchPlane) -> Result<SketchPlane, WorkPla
     let x_axis = cross(normal, seed);
     let y_axis = cross(normal, x_axis);
     SketchPlane::from_directions(native.recipe().origin, x_axis, y_axis, native.options())
-        .map_err(WorkPlaneError::Frame)
+        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 use crate::vec3::cross;
