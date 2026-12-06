@@ -7,8 +7,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CLEAN_DIRS: &[&str] = &["target/xtask", "target/dist", "target", "dist", "stage"];
-
 /// Parse CLI args and reclaim post-release build storage (`target/`, `dist/`, `stage/`, merged release worktrees).
 pub(crate) fn run_clean_cli(root: &Path, runner: &dyn Runner, rest: &[&str]) -> BuildResult<()> {
     let dry_run = match rest {
@@ -20,18 +18,50 @@ pub(crate) fn run_clean_cli(root: &Path, runner: &dyn Runner, rest: &[&str]) -> 
             ));
         }
     };
-    run_clean(root, runner, dry_run)
+    let exe = std::env::current_exe().ok();
+    run_clean_with_exe(root, runner, dry_run, exe.as_deref())
 }
 
-/// Remove build/distribution artifacts and clean, merged `release-*` worktrees.
-pub(crate) fn run_clean(root: &Path, runner: &dyn Runner, dry_run: bool) -> BuildResult<()> {
-    for rel in CLEAN_DIRS {
-        remove_dir_if_present(&root.join(rel), dry_run)?;
+/// Remove build/distribution artifacts (preserving active `target/xtask`) and clean, merged `release-*` worktrees.
+pub(crate) fn run_clean_with_exe(
+    root: &Path,
+    runner: &dyn Runner,
+    dry_run: bool,
+    current_exe: Option<&Path>,
+) -> BuildResult<()> {
+    clean_target_dir(root, dry_run, current_exe)?;
+    for rel in ["dist", "stage"] {
+        remove_path_if_present(&root.join(rel), dry_run)?;
     }
     clean_release_worktrees(root, runner, dry_run)
 }
 
-fn remove_dir_if_present(path: &Path, dry_run: bool) -> BuildResult<()> {
+fn clean_target_dir(root: &Path, dry_run: bool, current_exe: Option<&Path>) -> BuildResult<()> {
+    let target = root.join("target");
+    if !target.exists() {
+        return Ok(());
+    }
+    let preserve_xtask =
+        cfg!(windows) || current_exe.is_some_and(|exe| exe.starts_with(target.join("xtask")));
+    if !preserve_xtask {
+        return remove_path_if_present(&target, dry_run);
+    }
+    clean_target_siblings(&target, dry_run)
+}
+
+fn clean_target_siblings(target: &Path, dry_run: bool) -> BuildResult<()> {
+    for entry in fs::read_dir(target).map_err(|e| format!("read {}: {e}", target.display()))? {
+        let path = entry.map_err(|e| format!("read target entry: {e}"))?.path();
+        if path.file_name().is_some_and(|name| name == "xtask") {
+            println!("Preserving active {}", path.display());
+            continue;
+        }
+        remove_path_if_present(&path, dry_run)?;
+    }
+    Ok(())
+}
+
+fn remove_path_if_present(path: &Path, dry_run: bool) -> BuildResult<()> {
     if !path.exists() {
         return Ok(());
     }
@@ -40,16 +70,22 @@ fn remove_dir_if_present(path: &Path, dry_run: bool) -> BuildResult<()> {
         return Ok(());
     }
     println!("Removing {}", path.display());
-    fs::remove_dir_all(path).map_err(|err| format!("remove {}: {err}", path.display()))
+    if path.is_dir() {
+        fs::remove_dir_all(path).map_err(|err| format!("remove {}: {err}", path.display()))
+    } else {
+        fs::remove_file(path).map_err(|err| format!("remove {}: {err}", path.display()))
+    }
 }
 
 fn clean_release_worktrees(root: &Path, runner: &dyn Runner, dry_run: bool) -> BuildResult<()> {
     let wt_root = root.join(".slim/worktrees");
-    if !wt_root.is_dir() {
-        return Ok(());
+    if wt_root.is_dir() {
+        for dir in release_worktree_dirs(&wt_root)? {
+            maybe_remove_worktree(root, runner, &dir, dry_run)?;
+        }
     }
-    for dir in release_worktree_dirs(&wt_root)? {
-        maybe_remove_worktree(root, runner, &dir, dry_run)?;
+    if !dry_run {
+        execute(runner, root, &["git", "worktree", "prune"])?;
     }
     Ok(())
 }
@@ -81,10 +117,29 @@ fn maybe_remove_worktree(
         println!("Skipping dirty release worktree {}", dir.display());
         return Ok(());
     }
+    if !is_worktree_merged(root, runner, dir) {
+        println!("Skipping unmerged release worktree {}", dir.display());
+        return Ok(());
+    }
     if dry_run {
         println!("[dry-run] would remove release worktree {}", dir.display());
         return Ok(());
     }
     let dir_str = dir.to_string_lossy();
     execute(runner, root, &["git", "worktree", "remove", &dir_str])
+}
+
+fn is_worktree_merged(root: &Path, runner: &dyn Runner, dir: &Path) -> bool {
+    let Ok(head) = runner.output(dir, "git", &["rev-parse", "HEAD"]) else {
+        return false;
+    };
+    let sha = head.trim();
+    if sha.is_empty() {
+        return false;
+    }
+    ["origin/rust", "origin/rust-work"].iter().any(|branch| {
+        runner
+            .output(root, "git", &["merge-base", "--is-ancestor", sha, branch])
+            .is_ok()
+    })
 }

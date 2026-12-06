@@ -71,9 +71,15 @@ fn require_changelog_entries(root: &Path) -> BuildResult<()> {
     let has_entry = text
         .lines()
         .map(str::trim)
+        .skip_while(|line| *line != "## [Unreleased]")
+        .skip(1)
+        .take_while(|line| !line.starts_with("## ["))
         .any(|line| line.starts_with("- "));
     if !has_entry {
-        return Err("CHANGELOG.md: expected at least one changelog entry before release".into());
+        return Err(
+            "CHANGELOG.md: expected at least one entry under `## [Unreleased]` before release"
+                .into(),
+        );
     }
     Ok(())
 }

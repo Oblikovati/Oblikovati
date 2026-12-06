@@ -18,6 +18,13 @@ fn release_preflight_checks_changelog_clean_tree_and_revision() {
 
     fixture.tree.put(
         "CHANGELOG.md",
+        "## [Unreleased]\n\n## [0.1.0] - 2026-11-01\n\n### Added\n\n- Old release\n",
+    );
+    let empty_err = run(root, &fixture, &["preflight", "stable"]).unwrap_err();
+    assert!(empty_err.contains("## [Unreleased]"), "{empty_err}");
+
+    fixture.tree.put(
+        "CHANGELOG.md",
         "## [Unreleased]\n\n### Added\n\n- Release item\n",
     );
     let head = "c".repeat(40);
@@ -202,29 +209,56 @@ fn release_rehearse_and_clean_verify_archives_and_reclaim_storage() {
     );
 
     let clean_tree = FixtureTree::new();
-    clean_tree.put("target/xtask/bin", "a");
+    clean_tree.put("target/xtask/debug/oblikovati-build", "bin");
+    clean_tree.put("target/dist/pkg.tar.gz", "pkg");
     clean_tree.put("dist/archive.tar.gz", "b");
     clean_tree.put("stage/tmp", "c");
-    clean_tree.put(".slim/worktrees/release-v1/README.md", "r");
+    clean_tree.put(".slim/worktrees/release-merged/README.md", "r");
+    clean_tree.put(".slim/worktrees/release-unmerged/README.md", "u");
+
     let r_dry = FakeRunner::default();
-    r_dry.replies.borrow_mut().push_back(Ok(String::new()));
+    r_dry.replies.borrow_mut().extend([
+        Ok(String::new()),
+        Ok("a".repeat(40)),
+        Ok(String::new()),
+        Ok(String::new()),
+        Ok("b".repeat(40)),
+        Err("not ancestor".into()),
+        Err("not ancestor".into()),
+    ]);
     run(clean_tree.root(), &r_dry, &["clean", "--dry-run"]).unwrap();
     assert!(clean_tree.root().join("dist/archive.tar.gz").is_file());
 
+    let active_exe = clean_tree
+        .root()
+        .join("target/xtask/debug/oblikovati-build");
     let r_real = FakeRunner::default();
-    r_real
-        .replies
-        .borrow_mut()
-        .extend([Ok(String::new()), Ok(String::new())]);
-    run(clean_tree.root(), &r_real, &["clean"]).unwrap();
-    assert!(!clean_tree.root().join("target").exists());
+    r_real.replies.borrow_mut().extend([
+        Ok(String::new()),
+        Ok("a".repeat(40)),
+        Ok(String::new()),
+        Ok(String::new()),
+        Ok(String::new()),
+        Ok("b".repeat(40)),
+        Err("not ancestor".into()),
+        Err("not ancestor".into()),
+        Ok(String::new()),
+    ]);
+    clean::run_clean_with_exe(clean_tree.root(), &r_real, false, Some(&active_exe)).unwrap();
+    assert!(active_exe.is_file());
+    assert!(!clean_tree.root().join("target/dist").exists());
     assert!(!clean_tree.root().join("dist").exists());
     assert!(!clean_tree.root().join("stage").exists());
+    let calls = r_real.calls.borrow();
     assert!(
-        r_real
-            .calls
-            .borrow()
+        calls
             .iter()
-            .any(|c| c.contains(&"worktree".into()) && c.contains(&"remove".into()))
+            .any(|c| c.contains(&"remove".into()) && c.iter().any(|a| a.contains("release-merged")))
     );
+    assert!(
+        !calls
+            .iter()
+            .any(|c| c.iter().any(|a| a.contains("release-unmerged")))
+    );
+    assert!(calls.iter().any(|c| c == &["git", "worktree", "prune"]));
 }
