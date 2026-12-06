@@ -50,6 +50,84 @@ pub fn project_section_assembly(
     project_section_from_meshes(view, parent_scale, spec, style, &raw).map_err(section_err)
 }
 
+const CUT_SEG_MIN_DIST2: f64 = 1.0e-4;
+const FACING_HIDDEN_TOL: f64 = -1.0e-4;
+const BOUNDARY_MIN_DIST2: f64 = 0.25;
+
+struct SectionProjector {
+    origin: [f64; 3],
+    plane_origin: [f64; 3],
+    basis: [[f64; 3]; 3],
+    scale_mm: f64,
+    center_mm: [f64; 2],
+    rot: (f64, f64),
+    max_depth_cm: Option<f64>,
+    include_hidden: bool,
+    wireframe: bool,
+    slice_only: bool,
+}
+
+impl SectionProjector {
+    fn new(
+        view: &DrawingBaseViewDefinition,
+        parent_scale: f64,
+        spec: &DrawingSectionSpec,
+        style: DrawingViewStyle,
+        origin: [f64; 3],
+    ) -> Result<Self, String> {
+        let basis = section_basis(view, spec)?;
+        let plane_origin = cutting_plane_origin(origin, parent_scale, spec, basis);
+        Ok(Self::from_frame(
+            view,
+            spec,
+            style,
+            [origin, plane_origin],
+            basis,
+        ))
+    }
+
+    fn from_frame(
+        view: &DrawingBaseViewDefinition,
+        spec: &DrawingSectionSpec,
+        style: DrawingViewStyle,
+        [origin, plane_origin]: [[f64; 3]; 2],
+        basis: [[f64; 3]; 3],
+    ) -> Self {
+        Self {
+            origin,
+            plane_origin,
+            basis,
+            scale_mm: view.scale * 10.0,
+            center_mm: [view.center_x_mm, view.center_y_mm],
+            rot: view.rotation_deg.to_radians().sin_cos(),
+            max_depth_cm: section_depth_limit(spec),
+            include_hidden: !matches!(style, HIDDEN_LINE_REMOVED_VIEW_STYLE | SHADED_VIEW_STYLE),
+            wireframe: style == WIREFRAME_VIEW_STYLE,
+            slice_only: spec.include_slice && spec.slice_whole_part,
+        }
+    }
+
+    fn project(&self, p: [f64; 3]) -> [f64; 2] {
+        let rel = sub(p, self.origin);
+        let px = dot(rel, self.basis[0]) * self.scale_mm;
+        let py = -dot(rel, self.basis[1]) * self.scale_mm;
+        let (sin, cos) = self.rot;
+        [
+            self.center_mm[0] + (px * cos - py * sin),
+            self.center_mm[1] + (px * sin + py * cos),
+        ]
+    }
+}
+
+#[derive(Default)]
+struct SectionAccum {
+    cut_segments_2d: Vec<[[f64; 2]; 2]>,
+    lines: Vec<SavedDrawingLine>,
+    shaded: Vec<ShadedDrawingTriangle>,
+    seen_edges: Vec<[[f64; 2]; 2]>,
+    max_depth_mm: f64,
+}
+
 /// Pure 3D cutting-plane slicing, cross-hatching, and slab projection from pre-tessellated triangles.
 pub fn project_section_from_meshes(
     view: &DrawingBaseViewDefinition,
@@ -59,31 +137,28 @@ pub fn project_section_from_meshes(
     raw_triangles: &[[[f64; 3]; 3]],
 ) -> Result<SectionProjectionOutput, String> {
     if raw_triangles.is_empty() {
-        return Ok(SectionProjectionOutput {
-            lines: Vec::new(),
-            shaded_triangles: Vec::new(),
-            max_depth_mm: 0.0,
-        });
+        return Ok(empty_section_output());
     }
     let origin = triangles_center(raw_triangles);
-    let basis = section_basis(view, spec)?;
-    let plane_origin = cutting_plane_origin(origin, parent_scale, spec, basis);
-    let max_depth_cm = match spec.depth_mode {
+    let proj = SectionProjector::new(view, parent_scale, spec, style, origin)?;
+    Ok(slice_and_project_triangles(raw_triangles, &proj))
+}
+
+fn empty_section_output() -> SectionProjectionOutput {
+    SectionProjectionOutput {
+        lines: Vec::new(),
+        shaded_triangles: Vec::new(),
+        max_depth_mm: 0.0,
+    }
+}
+
+fn section_depth_limit(spec: &DrawingSectionSpec) -> Option<f64> {
+    match spec.depth_mode {
         SectionDepthMode::Full => None,
         SectionDepthMode::Distance => {
             Some((spec.depth_distance_mm / 10.0).max(MIN_SECTION_DEPTH_CM))
         }
-    };
-    Ok(slice_and_project_triangles(
-        raw_triangles,
-        view,
-        spec,
-        style,
-        origin,
-        plane_origin,
-        basis,
-        max_depth_cm,
-    ))
+    }
 }
 
 fn section_err(detail: String) -> DomainError {
@@ -96,12 +171,10 @@ fn section_err(detail: String) -> DomainError {
 fn triangles_center(tris: &[[[f64; 3]; 3]]) -> [f64; 3] {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
-    for tri in tris {
-        for p in tri {
-            for axis in 0..3 {
-                min[axis] = min[axis].min(p[axis]);
-                max[axis] = max[axis].max(p[axis]);
-            }
+    for p in tris.iter().flatten() {
+        for axis in 0..3 {
+            min[axis] = min[axis].min(p[axis]);
+            max[axis] = max[axis].max(p[axis]);
         }
     }
     std::array::from_fn(|axis| 0.5 * (min[axis] + max[axis]))
@@ -141,106 +214,117 @@ fn cutting_plane_origin(
     ]
 }
 
-#[allow(clippy::too_many_arguments)]
 fn slice_and_project_triangles(
     triangles: &[[[f64; 3]; 3]],
-    view: &DrawingBaseViewDefinition,
-    spec: &DrawingSectionSpec,
-    style: DrawingViewStyle,
-    origin: [f64; 3],
-    plane_origin: [f64; 3],
-    [x_axis, y_axis, z_axis]: [[f64; 3]; 3],
-    max_depth_cm: Option<f64>,
+    proj: &SectionProjector,
 ) -> SectionProjectionOutput {
-    let (sin, cos) = view.rotation_deg.to_radians().sin_cos();
-    let project = |p: [f64; 3]| -> [f64; 2] {
-        let rel = sub(p, origin);
-        let px = dot(rel, x_axis) * view.scale * 10.0;
-        let py = -dot(rel, y_axis) * view.scale * 10.0;
-        [
-            view.center_x_mm + (px * cos - py * sin),
-            view.center_y_mm + (px * sin + py * cos),
-        ]
-    };
-    let include_hidden = !matches!(style, HIDDEN_LINE_REMOVED_VIEW_STYLE | SHADED_VIEW_STYLE);
-    let mut cut_segments_2d: Vec<[[f64; 2]; 2]> = Vec::new();
-    let mut lines = Vec::new();
-    let mut shaded = Vec::new();
-    let mut max_depth_mm = 0.0_f64;
-    let mut seen_edges: Vec<[[f64; 2]; 2]> = Vec::new();
-
+    let mut acc = SectionAccum::default();
     for &tri in triangles {
-        if let Some([a, b]) = intersect_triangle_plane(tri, plane_origin, z_axis) {
-            let pa = project(a);
-            let pb = project(b);
-            if dist2(pa, pb) > 1e-4 {
-                cut_segments_2d.push([pa, pb]);
-                lines.push(SavedDrawingLine {
-                    points: vec![pa, pb],
-                    hidden: false,
-                });
-            }
-        }
-        if spec.include_slice && spec.slice_whole_part {
-            continue;
-        }
-        let poly = clip_polygon_halfspace(&tri, plane_origin, z_axis, 0.0, true);
-        if poly.len() < 3 {
-            continue;
-        }
-        let poly = match max_depth_cm {
-            Some(depth) => clip_polygon_halfspace(&poly, plane_origin, z_axis, -depth, false),
-            None => poly,
-        };
-        if poly.len() < 3 {
-            continue;
-        }
-        let normal = normalize(cross(sub(tri[1], tri[0]), sub(tri[2], tri[0])));
-        let facing = dot(normal, z_axis);
-        let is_hidden = facing < -1e-4;
-        for &vertex in &poly {
-            let depth_mm = -dot(sub(vertex, plane_origin), z_axis) * 10.0;
-            if depth_mm.is_finite() {
-                max_depth_mm = max_depth_mm.max(depth_mm);
-            }
-        }
-        for i in 1..(poly.len() - 1) {
-            let pts = [project(poly[0]), project(poly[i]), project(poly[i + 1])];
-            if !is_hidden {
-                let shade = (0.45 + 0.45 * facing.abs()) as f32;
-                shaded.push(ShadedDrawingTriangle { points: pts, shade });
-            }
-        }
-        if !is_hidden || include_hidden {
-            let mark_hidden = is_hidden && style != WIREFRAME_VIEW_STYLE;
-            for idx in 0..poly.len() {
-                let a3 = poly[idx];
-                let b3 = poly[(idx + 1) % poly.len()];
-                // Keep outer silhouette / boundary edges aligned with the face boundary.
-                let pa = project(a3);
-                let pb = project(b3);
-                if dist2(pa, pb) > 0.25 && !edge_seen(&seen_edges, pa, pb) {
-                    seen_edges.push([pa, pb]);
-                    lines.push(SavedDrawingLine {
-                        points: vec![pa, pb],
-                        hidden: mark_hidden,
-                    });
-                }
-            }
-        }
+        process_section_triangle(tri, proj, &mut acc);
     }
+    append_hatch_lines(&mut acc);
+    SectionProjectionOutput {
+        lines: acc.lines,
+        shaded_triangles: acc.shaded,
+        max_depth_mm: acc.max_depth_mm,
+    }
+}
 
-    for hatch in build_hatch_lines(&cut_segments_2d) {
-        lines.push(SavedDrawingLine {
-            points: vec![hatch[0], hatch[1]],
+fn process_section_triangle(tri: [[f64; 3]; 3], proj: &SectionProjector, acc: &mut SectionAccum) {
+    record_cut_segment(tri, proj, acc);
+    if proj.slice_only {
+        return;
+    }
+    let Some(poly) = clip_slab_polygon(tri, proj) else {
+        return;
+    };
+    let normal = normalize(cross(sub(tri[1], tri[0]), sub(tri[2], tri[0])));
+    let facing = dot(normal, proj.basis[2]);
+    let is_hidden = facing < FACING_HIDDEN_TOL;
+    update_max_depth(&poly, proj, &mut acc.max_depth_mm);
+    if !is_hidden {
+        push_shaded_polygon(&poly, facing, proj, &mut acc.shaded);
+    }
+    if !is_hidden || proj.include_hidden {
+        push_boundary_edges(&poly, is_hidden && !proj.wireframe, proj, acc);
+    }
+}
+
+fn record_cut_segment(tri: [[f64; 3]; 3], proj: &SectionProjector, acc: &mut SectionAccum) {
+    let Some([a, b]) = intersect_triangle_plane(tri, proj.plane_origin, proj.basis[2]) else {
+        return;
+    };
+    let (pa, pb) = (proj.project(a), proj.project(b));
+    if dist2(pa, pb) > CUT_SEG_MIN_DIST2 {
+        acc.cut_segments_2d.push([pa, pb]);
+        acc.lines.push(SavedDrawingLine {
+            points: vec![pa, pb],
             hidden: false,
         });
     }
+}
 
-    SectionProjectionOutput {
-        lines,
-        shaded_triangles: shaded,
-        max_depth_mm,
+fn clip_slab_polygon(tri: [[f64; 3]; 3], proj: &SectionProjector) -> Option<Vec<[f64; 3]>> {
+    let z = proj.basis[2];
+    let poly = clip_polygon_halfspace(&tri, proj.plane_origin, z, 0.0, true);
+    if poly.len() < 3 {
+        return None;
+    }
+    let poly = match proj.max_depth_cm {
+        Some(depth) => clip_polygon_halfspace(&poly, proj.plane_origin, z, -depth, false),
+        None => poly,
+    };
+    (poly.len() >= 3).then_some(poly)
+}
+
+fn update_max_depth(poly: &[[f64; 3]], proj: &SectionProjector, max_depth_mm: &mut f64) {
+    for &vertex in poly {
+        let depth_mm = -dot(sub(vertex, proj.plane_origin), proj.basis[2]) * 10.0;
+        if depth_mm.is_finite() {
+            *max_depth_mm = max_depth_mm.max(depth_mm);
+        }
+    }
+}
+
+fn push_shaded_polygon(
+    poly: &[[f64; 3]],
+    facing: f64,
+    proj: &SectionProjector,
+    shaded: &mut Vec<ShadedDrawingTriangle>,
+) {
+    let shade = (0.45 + 0.45 * facing.abs()) as f32;
+    let p0 = proj.project(poly[0]);
+    for i in 1..(poly.len() - 1) {
+        let pts = [p0, proj.project(poly[i]), proj.project(poly[i + 1])];
+        shaded.push(ShadedDrawingTriangle { points: pts, shade });
+    }
+}
+
+fn push_boundary_edges(
+    poly: &[[f64; 3]],
+    mark_hidden: bool,
+    proj: &SectionProjector,
+    acc: &mut SectionAccum,
+) {
+    for idx in 0..poly.len() {
+        let pa = proj.project(poly[idx]);
+        let pb = proj.project(poly[(idx + 1) % poly.len()]);
+        if dist2(pa, pb) > BOUNDARY_MIN_DIST2 && !edge_seen(&acc.seen_edges, pa, pb) {
+            acc.seen_edges.push([pa, pb]);
+            acc.lines.push(SavedDrawingLine {
+                points: vec![pa, pb],
+                hidden: mark_hidden,
+            });
+        }
+    }
+}
+
+fn append_hatch_lines(acc: &mut SectionAccum) {
+    for hatch in build_hatch_lines(&acc.cut_segments_2d) {
+        acc.lines.push(SavedDrawingLine {
+            points: vec![hatch[0], hatch[1]],
+            hidden: false,
+        });
     }
 }
 

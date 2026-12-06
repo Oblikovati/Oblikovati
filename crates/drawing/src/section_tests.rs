@@ -71,26 +71,22 @@ fn finite_depth_clips_back_wall_triangles() {
     let basis = section_basis(&view, &full_spec).unwrap();
     let plane = cutting_plane_origin(origin, 1.0, &full_spec, basis);
 
-    let full = slice_and_project_triangles(
-        &tris,
+    let full_proj = SectionProjector::from_frame(
         &view,
         &full_spec,
         HIDDEN_LINE_VIEW_STYLE,
-        origin,
-        plane,
+        [origin, plane],
         basis,
-        None,
     );
-    let finite = slice_and_project_triangles(
-        &tris,
+    let full = slice_and_project_triangles(&tris, &full_proj);
+    let finite_proj = SectionProjector::from_frame(
         &view,
         &dist_spec,
         HIDDEN_LINE_VIEW_STYLE,
-        origin,
-        plane,
+        [origin, plane],
         basis,
-        Some(1.0),
     );
+    let finite = slice_and_project_triangles(&tris, &finite_proj);
     assert!(
         full.max_depth_mm > finite.max_depth_mm + 5.0,
         "expected full depth ({}) > finite depth ({})",
