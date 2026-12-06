@@ -38,8 +38,22 @@
 
 ## Testing instructions
 
-- Tests run with a single command: `cargo test`. `make gate` runs the full
-  gate over all discovered workspaces; run it before the first push and before each PR and batch.
+- Use `cargo xtask` / `make` exclusively for builds, tests, lint, coverage,
+  duplication, docs, and git verification — do not improvise raw `cargo`,
+  `cargo llvm-cov`, `jscpd`, or `markdownlint-cli2` commands directly.
+- Inner-loop TDD commands: `cargo xtask doctor` (environment diagnostics),
+  `cargo xtask tools` (idempotent pinned tools + `.githooks`),
+  `cargo xtask worktree new|list|clean` (isolated target dir + shared `kache`),
+  `cargo xtask affected [--base <ref>] [--json]` (reverse Cargo DAG impact),
+  `cargo xtask check|build|test|lint|cov|dup|verify` with `-p <crate>` or
+  `--affected` (`make verify` runs `cargo xtask verify --affected`),
+  `cargo xtask docs [--changed] [paths...]`, `cargo xtask slice-audit`, and
+  `cargo xtask git-check [--base <ref>]`.
+- Headless crates run in parallel via `nextest` without `$DISPLAY` or `Xvfb`;
+  display isolation is required/provisioned only for crates declaring
+  `requires-display = true` (plus `oblikovati-head`).
+- `make gate` runs the full gate over all discovered workspaces; run it before
+  the first push and before each PR and batch.
 - On headless Linux, `make gate-xvfb` starts Xvfb and Openbox. Install Xvfb,
   xauth, Openbox, and xprop before running the gate. Native frame resize and
   maximize scenarios require the window manager to handle the application's

@@ -15,6 +15,7 @@ mod env;
 mod executable_names;
 mod fetched_source;
 mod gate_shards;
+mod git_check;
 pub mod impact;
 mod kache;
 mod linux;
@@ -31,6 +32,7 @@ mod scenarios;
 mod scoped;
 mod script_docs;
 mod signing;
+mod slice_audit;
 mod tree;
 mod version;
 mod wasm;
@@ -83,10 +85,11 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
+        ["git-check", rest @ ..] => git_check::run(root, runner, rest),
         ["docs", rest @ ..] => docs::run(root, runner, rest),
         [
             task @ ("archguard" | "native" | "gate" | "tools" | "cache-tools" | "script-docs"
-            | "script-docs-check" | "wasm-check" | "wasm-build"),
+            | "script-docs-check" | "slice-audit" | "wasm-check" | "wasm-build"),
         ] => local_task(task, root, runner),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => release_task(arguments, root, runner),
@@ -109,6 +112,7 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
         "cache-tools" => kache::install(root, runner),
         "script-docs" => script_docs::write(root, runner),
         "script-docs-check" => script_docs::check(root, runner),
+        "slice-audit" => slice_audit::run(root, runner),
         "wasm-check" => wasm::check(root, runner),
         "wasm-build" => wasm::build(root, runner),
         _ => Err(format!(

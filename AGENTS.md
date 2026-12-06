@@ -129,6 +129,13 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   validated kernel gaps in `Oblikovati/Martensite` issues for the kernel agent.
 - Follow the milestone queue. Treat a binding, a unit test, and a passed native
   scenario as separate evidence. Keep test sources and receipts revisioned.
+- Use `cargo xtask` / `make` exclusively for builds, tests, linting, coverage,
+  duplication, docs, worktrees, and git checks instead of invoking raw `cargo`,
+  `cargo llvm-cov`, `jscpd`, or `markdownlint-cli2` commands directly:
+  `cargo xtask doctor`, `cargo xtask tools`, `cargo xtask worktree new|list|clean`,
+  `cargo xtask affected [--json]`, `cargo xtask check|build|test|lint|cov|dup|verify`
+  with `-p <crate>` or `--affected` (`make verify`), `cargo xtask docs [--changed]`,
+  `cargo xtask slice-audit`, and `cargo xtask git-check`.
 
 ## Integration workflow
 
