@@ -7,12 +7,8 @@ use oblikovati_api::{
     ffi,
     wire::*,
 };
-use oblikovati_automation::{
-    DocumentObserverFactory, FileHost,
-    dispatch::{DispatchWakeup, OwnerDispatch, owner_dispatch},
-};
-use oblikovati_persistence::file_access::NativeDocumentFiles;
-use oblikovati_session::files::FileWorkspace;
+use oblikovati_storage::NativeDocumentFiles;
+use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, WorkspaceHost, owner_dispatch};
 use std::{
     path::Path,
     sync::{
@@ -22,18 +18,17 @@ use std::{
     thread,
     time::Duration,
 };
-pub(crate) mod observations;
-use observations::{WorkflowFactory, WorkflowObserver};
 mod transport;
 use transport::NativeCallbackCaller;
 pub(crate) mod assertions;
 pub(crate) mod report;
 #[path = "typed_workflow/client.rs"]
 mod workflow;
-use assertions::{WorkflowFiles, assert_saved_workflow};
+use assertions::{WorkflowWorkspace, assert_saved_workflow};
 use workflow::WorkflowReport;
 pub(crate) mod identity;
 use identity::WorkflowGuids;
+
 struct WorkflowWake(Sender<()>);
 impl DispatchWakeup for WorkflowWake {
     fn wake(&self) -> Result<(), String> {
@@ -53,7 +48,7 @@ fn typed_client_creates_constrained_part_edits_undoes_and_reopens_via_native_cal
     let mut runtime = WorkflowOwner::new();
     runtime.drive(&worker, &awake, &mut owner);
     let report = worker.join().unwrap();
-    assert_saved_workflow(&runtime.files, &path, &report);
+    assert_saved_workflow(&runtime.workspace, &path, &report);
     verify_loaded_workflow(&binding, &awake, &mut owner, &mut runtime, directory.path());
     assert_eq!(binding.buffer_counts().outstanding, 0);
     binding.close();
@@ -69,16 +64,14 @@ fn start_workflow(
 }
 
 struct WorkflowOwner {
-    files: WorkflowFiles,
+    workspace: WorkflowWorkspace,
     guids: WorkflowGuids,
-    factory: WorkflowFactory,
 }
 impl WorkflowOwner {
     fn new() -> Self {
         Self {
-            files: WorkflowFiles::new(WorkflowObserver::default(), NativeDocumentFiles),
+            workspace: WorkflowWorkspace::new(NativeDocumentFiles),
             guids: WorkflowGuids(0),
-            factory: WorkflowFactory,
         }
     }
     fn drive<T>(
@@ -100,8 +93,7 @@ impl WorkflowOwner {
         if awake.recv_timeout(Duration::from_millis(20)).is_err() {
             return;
         }
-        let host = FileHost::new(&mut self.files, &mut self.guids, "test")
-            .with_observer_factory(&mut self.factory);
+        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, "test");
         assert!(owner.drain(8, &host).unwrap() > 0);
     }
 }
@@ -128,6 +120,7 @@ fn verify_loaded_workflow(
         );
     }
 }
+
 fn verify_loaded_library(
     binding: &HostCallbackBinding,
     awake: &mpsc::Receiver<()>,
@@ -146,10 +139,11 @@ fn verify_loaded_library(
     runtime.drive(&activation, awake, owner);
     let mut addin = activation.join().unwrap();
     let report = loaded_report(&mut addin);
-    assert_saved_workflow(&runtime.files, path, &report);
+    assert_saved_workflow(&runtime.workspace, path, &report);
     unsafe { addin.deactivate() }.unwrap();
     report
 }
+
 fn loaded_report(addin: &mut oblikovati_addin_host::LoadedAddIn) -> workflow::WorkflowReport {
     assert_eq!(addin.metadata().major, oblikovati_api::API_MAJOR);
     assert_eq!(addin.metadata().minor, oblikovati_api::API_MINOR);

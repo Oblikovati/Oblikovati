@@ -17,6 +17,7 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+oblikovati-workspace = { path = "../workspace" }
 oblikovati-assets = { path = "../assets" }
 oblikovati-drawing = { path = "../drawing" }
 oblikovati-parameters = { path = "../parameters" }
