@@ -112,13 +112,11 @@ fn maybe_remove_worktree(
     dir: &Path,
     dry_run: bool,
 ) -> BuildResult<()> {
-    let status = runner.output(dir, "git", &["status", "--porcelain"])?;
-    if !status.trim().is_empty() {
-        println!("Skipping dirty release worktree {}", dir.display());
-        return Ok(());
-    }
-    if !is_worktree_merged(root, runner, dir) {
-        println!("Skipping unmerged release worktree {}", dir.display());
+    if !is_clean_worktree(runner, dir)? || !is_worktree_merged(root, runner, dir) {
+        println!(
+            "Skipping active/unmerged release worktree {}",
+            dir.display()
+        );
         return Ok(());
     }
     if dry_run {
@@ -127,6 +125,11 @@ fn maybe_remove_worktree(
     }
     let dir_str = dir.to_string_lossy();
     execute(runner, root, &["git", "worktree", "remove", &dir_str])
+}
+
+fn is_clean_worktree(runner: &dyn Runner, dir: &Path) -> BuildResult<bool> {
+    let status = runner.output(dir, "git", &["status", "--porcelain"])?;
+    Ok(status.trim().is_empty())
 }
 
 fn is_worktree_merged(root: &Path, runner: &dyn Runner, dir: &Path) -> bool {

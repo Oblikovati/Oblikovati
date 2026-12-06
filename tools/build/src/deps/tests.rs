@@ -180,7 +180,7 @@ fn deps_bump_updates_release_and_workspace_manifests_for_api_and_martensite() {
 
     let new_kern_rev = "2".repeat(40);
     let ws_before = read_text(&tree.root().join("Cargo.toml")).unwrap();
-    let martensite_pkgs: Vec<serde_json::Value> = ws_before
+    let kernel_pkgs: Vec<serde_json::Value> = ws_before
         .lines()
         .filter_map(|l| l.trim_start().split_once('='))
         .map(|(k, _)| k.trim())
@@ -189,7 +189,7 @@ fn deps_bump_updates_release_and_workspace_manifests_for_api_and_martensite() {
         .collect();
     let catalog = serde_json::json!({
         "source_workspace": {"revision": new_kern_rev},
-        "packages": martensite_pkgs
+        "packages": kernel_pkgs
     })
     .to_string();
     let runner2 = FakeRunner::default();

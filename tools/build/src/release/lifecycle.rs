@@ -64,22 +64,32 @@ pub(crate) fn run_mac_bundle_cli(
 fn parse_mac_bundle_args(rest: &[&str]) -> BuildResult<(bool, Option<PathBuf>)> {
     let (mut signed, mut archives, mut idx) = (false, None, 0);
     while idx < rest.len() {
-        match rest[idx] {
-            "--signed" => {
-                signed = true;
-                idx += 1;
-            }
-            "--stage-archives" => {
-                let dir = rest
-                    .get(idx + 1)
-                    .ok_or("release mac-bundle --stage-archives: expected directory")?;
-                archives = Some(PathBuf::from(dir));
-                idx += 2;
-            }
-            other => return Err(format!("release mac-bundle {other:?}: unexpected flag")),
-        }
+        idx = consume_mac_bundle_arg(rest, idx, &mut signed, &mut archives)?;
     }
     Ok((signed, archives))
+}
+
+fn consume_mac_bundle_arg(
+    rest: &[&str],
+    idx: usize,
+    signed: &mut bool,
+    archives: &mut Option<PathBuf>,
+) -> BuildResult<usize> {
+    if rest[idx] == "--signed" {
+        *signed = true;
+        return Ok(idx + 1);
+    }
+    if rest[idx] != "--stage-archives" {
+        return Err(format!(
+            "release mac-bundle {:?}: unexpected flag",
+            rest[idx]
+        ));
+    }
+    let dir = rest
+        .get(idx + 1)
+        .ok_or("release mac-bundle --stage-archives: expected dir")?;
+    *archives = Some(PathBuf::from(dir));
+    Ok(idx + 2)
 }
 
 /// Extract downloaded `macos-stage-macos-{amd64,arm64}.tar.gz` archives into `stage/`.

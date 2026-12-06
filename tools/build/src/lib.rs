@@ -184,7 +184,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected app|bdd|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected app|bdd|deps|release|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|ci-native TARGET|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-tools [--check-only]|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }

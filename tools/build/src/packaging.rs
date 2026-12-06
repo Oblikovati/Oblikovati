@@ -205,19 +205,22 @@ fn run_smoke_script(
         script.to_string_lossy().into_owned(),
         installed.to_string_lossy().into_owned(),
     ];
-    let managed = platform.target.contains("linux")
-        && platform.head
-        && root.join("tools/with-xvfb.sh").is_file();
-    if managed {
+    if uses_managed_linux_smoke(root, platform) {
         return run_linux_smoke(root, runner, installed, &args);
     }
-    let out = runner.output_env(
-        installed,
-        "bash",
-        &[&args[0], &args[1]],
-        &[("XMODIFIERS", "@im=none")],
-    )?;
-    print!("{out}");
+    run_direct_smoke(runner, installed, &args)
+}
+
+fn uses_managed_linux_smoke(root: &Path, platform: Platform) -> bool {
+    platform.target.contains("linux") && platform.head && root.join("tools/with-xvfb.sh").is_file()
+}
+
+fn run_direct_smoke(runner: &dyn Runner, installed: &Path, args: &[String; 2]) -> BuildResult<()> {
+    let env = [("XMODIFIERS", "@im=none")];
+    print!(
+        "{}",
+        runner.output_env(installed, "bash", &[&args[0], &args[1]], &env)?
+    );
     Ok(())
 }
 

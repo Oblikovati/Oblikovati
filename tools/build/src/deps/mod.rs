@@ -2,6 +2,7 @@
 //! Single-source dependency pin verification, security audit, and atomic bump (`cargo xtask deps`).
 
 pub(crate) mod audit;
+pub(crate) mod bump;
 pub(crate) mod sync;
 
 use crate::process::{BuildResult, Runner};
@@ -22,7 +23,7 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResul
             let opts = parse_check_args(rest)?;
             check(root, runner, &opts)
         }
-        ["bump", target, version, revision] => sync::bump(root, runner, target, version, revision),
+        ["bump", target, version, revision] => bump::bump(root, runner, target, version, revision),
         _ => Err(format!(
             "deps {args:?}: expected `check [--online] [--skip-advisories] [--strict-advisories]` or `bump <api|martensite> <version> <revision>`"
         )),
