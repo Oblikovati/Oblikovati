@@ -43,8 +43,7 @@ single-capture format. The `--capture` option applies only to ordinary scenarios
 During the weekly source sync, compare the live directory with the inventory:
 
 ```sh
-python3 tools/bdd/inventory.py /mnt/vininas-projects/MCAD-Scenarios \
-  --baseline architecture/rust-port/bdd-source-inventory.json
+cargo xtask bdd sync /mnt/vininas-projects/MCAD-Scenarios
 ```
 
 The inventory compares file content hashes, not modification times. It reports
@@ -80,7 +79,7 @@ the baseline-field check treats a mismatch as missing evidence. Keep the old
 baseline details and review record for inspection. Update the baseline hash
 only after checking the evidence against the current source.
 
-Run `python3 -B tools/bdd/behavior_cli.py report` after updating the pin. This
+Run `cargo xtask bdd report` after updating the pin. This
 regenerates the scenario inventory from the pinned checkout and compares every
 field, including inherited capture tags, with the checked-in inventory. A
 successful discovery inventory alone does not check those fields. Regenerate
@@ -93,11 +92,11 @@ workspace and repository checks. A failed stage still fails the gate.
 
 Choose the next ready item in milestone order. Record its scope, problem, and
 dependencies in a GitHub issue. Assign each scenario in the classification
-file and link the issue. Run `python3 -B tools/bdd/behavior_cli.py queue`
+file and link the issue. Run `cargo xtask bdd queue`
 to see open scenario work grouped by milestone and feature. The queue includes
 blocked work, stale evidence, and missing R0 baseline fields; it does not assert
 that dependencies are ready. Unclassified scenarios are counted separately.
-Use `behavior_cli.py backlog` for feature-wide totals.
+Use `cargo xtask bdd backlog` for feature-wide totals.
 Use the Go source as a design reference and implement through the shared Rust
 host operations. Add the appropriate model and host tests, then drive the native
 window with mouse and keyboard for UI behavior. Close test windows afterward.
@@ -168,95 +167,66 @@ Retain a checked receipt and its artifacts as described in
    and the saved Cucumber JSON and JUnit report locations.
 4. Remaining gaps, failures, or links to scenario and kernel defect records.
 
-For a focused native run, set `OBK_BDD_FEATURE` to the feature folder and, when
-needed, `OBK_BDD_SCENARIO` to a scenario-name substring. The latter is a filter,
-not an exact identifier; inspect the report to identify every executed case.
-For example, after configuring the local Vulkan runtime and an Xvfb display:
+For a focused native run, pass `--area`, `--feature`, and (when needed)
+`--scenario` to `cargo xtask bdd run`. The command allocates a guaranteed-fresh
+`OBK_BDD_REPORTS` directory under `target/benchmarks/<area>/`, enforces
+`--test-threads=1` and `XMODIFIERS=@im=none`, selects the hardware Vulkan GPU
+locally (or pinned Lavapipe with `--software-vulkan`), and manages the display
+or compositor harness automatically:
 
 ```sh
-export OBK_BDD_ROOT=/path/to/MCAD-Scenarios
-export OBK_BDD_REPORTS=/absolute/path/to/unique-report-directory
-export CARGO_TARGET_DIR=/absolute/path/to/this-worktree-target
-export OBK_BDD_FEATURE=pattern-rectangular
-cargo test --locked -p oblikovati-head --lib \
-  sketch_scenarios_use_the_native_window -- --nocapture
+cargo xtask bdd run --area sketch --feature pattern-rectangular
+cargo xtask bdd run --area solid-model --feature extrude --scenario "blind"
 ```
 
-Use `sketch_step_binding_diagnostic` in place of the native test name to
-find undefined or ambiguous steps without opening a window. It writes
-`step-bindings.json` for the selected sketch feature. With no feature
-filter, it reports the same feature set as the native sketch runner.
+Use `cargo xtask bdd steps` to find undefined or ambiguous steps without
+opening a window (`step-bindings.json` is written to a fresh report folder):
+
+```sh
+cargo xtask bdd steps --area sketch --feature pattern-rectangular
+cargo xtask bdd steps --area application
+```
+
 A successful diagnostic only confirms that it wrote a valid report.
 Use the native benchmark to verify behavior.
 
-On Linux, use the private desktop runner for Main Window Frame. It starts
-Xvfb, Openbox, tint2 and AT-SPI and enables accessibility in the test session.
-Install those tools and the Python GI bindings for AT-SPI first.
+For live foreground desktop and MCPBridge screenshot verification, launch the
+application through `cargo xtask app` (pass `--headless-display` to force
+managed Xvfb+Openbox and `--mcp-bridge` to allocate and print `OBK_MCP_ADDR`):
 
 ```sh
-OBK_BDD_ROOT=/path/to/MCAD-Scenarios \
-OBK_BDD_REPORTS=/absolute/path/to/unique-report-directory \
-VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json \
-XMODIFIERS=@im=none \
-  crates/head/tests/accessibility_atspi/frame_run.sh
+cargo xtask app --mcp-bridge --open path/to/part.opd
+cargo xtask app --headless-display --mcp-bridge
 ```
 
-For the Main Window Frame application-bar cases, pass `--wayland` with
-`WAYLAND_DISPLAY` set to the compositor socket. This runs the Home and
-Part examples on that compositor with a private accessibility bus. The
-AT-SPI client checks window-relative bounds on Wayland and screen bounds
-on X11.
+On Linux, use the `--compositor` flag on `cargo xtask bdd run` to manage
+private X11/Xvfb, Wayland Weston, Wayland Labwc (+Waybar), or AT-SPI desktop
+sessions with automatic child-process cleanup:
 
-For the maximize and restore scenarios, start a private Weston desktop
-compositor with `--debug` and a top panel on its single output. Set
-`OBK_BDD_WESTON_DEBUG` to the `weston-debug` executable and select the
-scenario with `OBK_BDD_SCENARIO`. The tests compare the application view's
-global bounds in Weston's scene graph. The button scenario also derives
-the work area from the output and panel bounds.
+```sh
+cargo xtask bdd run --area application --feature main-window-frame --compositor atspi
+cargo xtask bdd run --area application --feature main-window-frame --compositor wayland-weston --scenario "Maximize"
+cargo xtask bdd run --area application --feature main-window-frame --compositor wayland-labwc --taskbar --scenario "Minimize and return from the taskbar"
+```
 
-For the window-move scenario, use a private Xvfb display with Openbox
-and run Weston's desktop shell fullscreen with its X11 backend at scale
-1. Keep both `DISPLAY` and `WAYLAND_DISPLAY` when running the native
-benchmark directly, with `OBK_BDD_WESTON_DEBUG` and
-`OBK_BDD_WESTON_NESTED_X11=1` set. XTest sends the drag to the compositor,
-which delivers native Wayland pointer events to the application.
+The AT-SPI harness starts Xvfb, Openbox, tint2, and AT-SPI (install those tools
+and Python GI bindings first) and checks screen bounds on X11 or
+window-relative bounds on Wayland.
 
-Use that nested setup for the maximized-edge case. The test compares the
-global frame bounds before and after the left-edge drag and checks Restore.
-The custom Close case uses that setup to click Close and Cancel at their
-rendered positions in the compositor. The fixture keeps the working file
-and compares its bytes after Cancel.
-
-The same nested setup runs the perimeter-resize outline. Give the Weston
-output room for a 30-pixel drag on every edge. Run
+For nested Weston runs (`--compositor wayland-weston`), the harness starts a
+private Weston compositor with `--debug` inside Xvfb, sets
+`OBK_BDD_WESTON_DEBUG` and `OBK_BDD_WESTON_NESTED_X11=1`, and tears down all
+processes on exit or signal. For perimeter-resize cursor tests, run
 `python3 crates/head/tests/application/main-window-frame/cursor_theme.py "$XCURSOR_PATH"`
-with `XCURSOR_PATH` set to a private directory, and set `XCURSOR_THEME=oblikovati-frame`
-for the application process. The fixture gives each resize icon a distinct
-buffer width. The test reads the displayed cursor surface from Weston.
+and set `XCURSOR_THEME=oblikovati-frame`. Stock Weston 13 ignores xdg-toplevel
+minimum size during desktop-shell resize; apply the
+[private Weston 13 test patch](receipts/2026-11-26-wayland-minimum-frame-4063/weston-13-min-size.patch)
+before building Weston for the overshoot scenario (while
+`native_close_at_minimum_size_exits_with_a_clean_part` runs on stock Weston).
 
-For the minimum-size scenario, set `binding-modifier=super` in Weston's
-`[shell]` section so the test can reactivate Oblikovati with Super+Tab.
-Stock Weston 13 ignores the xdg-toplevel minimum size during a desktop-shell
-resize. Apply the [private Weston 13 test patch](receipts/2026-11-26-wayland-minimum-frame-4063/weston-13-min-size.patch)
-to its source before building the compositor for the overshoot scenario.
-The separate `native_close_at_minimum_size_exits_with_a_clean_part` test
-drags directly to the minimum dimensions and runs on stock Weston.
-
-For the desktop Close shortcut on Wayland, run
-`crates/head/tests/application/main-window-frame/labwc_run.sh` with Labwc
-available. The runner opens a private nested Labwc session and binds
-Alt+F4 to the compositor's Close action. Set `WAYLAND_DEBUG=client` to
-record the incoming `xdg_toplevel.close` event. For Application Closing
-scenarios that use Alt+F4, set `OBK_BDD_FEATURE=application-closing`
-and select the case with `OBK_BDD_SCENARIO`.
-
-For the minimize-and-return outline, run the same Labwc runner with
-`OBK_BDD_LABWC_TASKBAR=1` and
-`OBK_BDD_SCENARIO='Minimize and return from the taskbar'`. Install Waybar
-with its `wlr/taskbar` module or set `WAYBAR_BIN` to a local executable.
-The fixture displays one task button and styles its active and minimized
-states distinctly. The test samples the displayed button before clicking it,
-then checks the restored window and document state.
+For nested Labwc runs (`--compositor wayland-labwc`), the harness binds Alt+F4
+to Close and adds Waybar when `--taskbar` is passed (install Waybar with its
+`wlr/taskbar` module or set `WAYBAR_BIN`).
 
 The Linux docking-system restart scenario also starts the desktop executable
 twice. Build `oblikovati` from the same source as the test, and set
@@ -279,11 +249,10 @@ directory under `architecture/rust-port/receipts` and run on a configured
 display. For example, on Linux with Lavapipe:
 
 ```sh
-VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
-xvfb-run -a -s '-screen 0 1600x1200x24' \
-  python3 -B tools/bdd/live_capture_check.py \
+cargo xtask bdd capture \
+  --scenario-id scenario:233169e6ac19c7ddb757045b4193b135178c2e3e5089bebbc1fc574f8784e861 \
   --output architecture/rust-port/receipts/UNIQUE_RUN \
-  --renderer 'Vulkan Lavapipe under Xvfb'
+  --renderer 'Vulkan Hardware GPU under Xvfb'
 ```
 
 The check restores a temporary pinned checkout, runs the native scenario,
@@ -293,7 +262,7 @@ reviewed declaration.
 
 ## Diagnose a feature
 
-Set `OBK_BDD_DIAGNOSTIC=1` on the focused command to write `gap-report.json`.
+Pass `--diagnostic` on `cargo xtask bdd run` to write `gap-report.json`.
 The runner uses the native window and continues after a failed or unbound step.
 It marks subsequent step results as tainted because the earlier failure may have
 changed the world. The report includes the exact feature text and is discarded
@@ -301,14 +270,12 @@ if that source changes during the run. Ambiguous bindings and window setup
 failures have their own classifications. A fixture tag alone does not establish
 that a fixture is missing; investigate fixture failures before classifying them.
 
-Diagnostic results are for sizing work. Run the normal command without
-`OBK_BDD_DIAGNOSTIC` to collect acceptance evidence.
+Diagnostic results are for sizing work. Run `cargo xtask bdd run` without
+`--diagnostic` to collect acceptance evidence.
 
-To select a solid-model feature, set `OBK_BDD_AREA=solid-model` and use
-`application_scenarios_use_the_native_window` with `OBK_BDD_FEATURE`. The
-runner uses the same native window and step registry. Unbound steps still fail
-normal acceptance. Unset `OBK_BDD_AREA` to restore the application default;
-sketch features use the separate sketch runner.
+Use `--area solid-model` with `--feature` to select solid-model features,
+`--area application` for application features, and `--area sketch` for sketch
+features.
 
 ## Inventory scenario declarations
 
@@ -338,7 +305,8 @@ files used for the run; a changed supporting file requires review as well.
 To inspect the live source and its recorded full-feature runs, use:
 
 ```sh
-python3 -B tools/bdd/feature_progress.py /mnt/vininas-projects/MCAD-Scenarios
+cargo xtask bdd progress /mnt/vininas-projects/MCAD-Scenarios
+cargo xtask bdd progress
 ```
 
 The report includes the current SHA-256 of each `.feature` file, its scenario
