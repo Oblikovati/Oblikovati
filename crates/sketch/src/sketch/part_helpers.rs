@@ -3,8 +3,12 @@
 
 use super::{
     DistanceMeasure, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId, SketchError,
-    SketchSpline2D, SketchSplineKind,
+    SketchFrameAxis, SketchPlane, SketchSpline2D, SketchSplineKind,
 };
+use crate::document_sketch::{
+    DocumentSketchId, DocumentSketches, SketchOrientationDefinition, SketchPointProjection,
+};
+use oblikovati_foundation::{WorkAxisReference, WorkPointReference};
 
 impl Sketch2D {
     /// Add a fixed-point constraint by numeric ID.
@@ -116,5 +120,63 @@ impl Sketch2D {
             }
         }
         Self::from_recipe(&recipe)
+    }
+}
+
+impl SketchPlane {
+    /// Align this plane's X (`y_axis = false`) or Y (`y_axis = true`) axis to `direction`.
+    pub fn with_axis_orientation(
+        &self,
+        direction: [f64; 3],
+        y_axis: bool,
+        reverse: bool,
+        origin: Option<[f64; 3]>,
+    ) -> Result<Self, SketchError> {
+        let axis = if y_axis {
+            SketchFrameAxis::Y
+        } else {
+            SketchFrameAxis::X
+        };
+        self.with_orientation(direction, axis, reverse, origin)
+    }
+}
+
+impl DocumentSketches {
+    /// Attach an associative X (`y_axis = false`) or Y (`y_axis = true`) orientation axis to `id`.
+    pub fn set_axis_orientation(
+        &mut self,
+        id: DocumentSketchId,
+        reference: WorkAxisReference,
+        y_axis: bool,
+    ) -> Result<(), SketchError> {
+        let sketch_axis = if y_axis {
+            SketchFrameAxis::Y
+        } else {
+            SketchFrameAxis::X
+        };
+        self.set_orientation(
+            id,
+            Some(SketchOrientationDefinition {
+                reference,
+                sketch_axis,
+                reverse: false,
+                origin: None,
+            }),
+        )
+    }
+
+    /// Attach an associative origin point projection on `id` anchored at `anchor`.
+    pub fn set_origin_point_projection(
+        &mut self,
+        id: DocumentSketchId,
+        anchor: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.set_point_projections(
+            id,
+            vec![SketchPointProjection {
+                anchor,
+                reference: WorkPointReference::Origin,
+            }],
+        )
     }
 }
