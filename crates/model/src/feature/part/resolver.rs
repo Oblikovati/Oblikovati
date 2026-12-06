@@ -23,3 +23,20 @@ impl<Body, Failure> WorkPlaneResolver for PartFeatureEvaluation<Body, Failure> {
         self.datums.point(feature)
     }
 }
+
+impl<Body, Failure> crate::document_sketch::SketchPlaneResolver
+    for PartFeatureEvaluation<Body, Failure>
+{
+    fn resolve_plane(
+        &self,
+        feature: FeatureId,
+    ) -> Result<crate::sketch::SketchPlane, crate::document_sketch::SketchPlaneLookupError> {
+        self.datums.resolve_plane(feature)
+    }
+    fn resolve_face(
+        &self,
+        reference: &crate::feature::work_plane::WorkPlaneFaceReference,
+    ) -> Result<crate::sketch::SketchPlane, crate::document_sketch::SketchPlaneLookupError> {
+        self.datums.resolve_face(reference)
+    }
+}

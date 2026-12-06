@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Direct Martensite Shared Kernel facade for 2D sketch splines, projections, curves, and profiles.
-//! No `martensite-*` types cross this module's public boundary.
+//! Direct Martensite Shared Kernel facade for 2D sketch curves, splines, picking,
+//! ray projection, and bounded profile regions. No `martensite-*` types cross this boundary.
 
-mod curves;
-mod planar_spline;
-mod profiles;
-mod projection;
+pub(crate) mod planar_curve;
+pub(crate) mod planar_spline;
+pub(crate) mod projection;
+pub(crate) mod sketch_region;
 
-pub use curves::{SketchPickWitness, SolvedSketchCurve};
+pub use planar_curve::sketch::{
+    SketchCurveFailure, SketchCurveMeasure as SolvedSketchCurve,
+    SketchEntityPickWitness as SketchPickWitness,
+};
 pub use planar_spline::{PlanarSplineDefinition, PlanarSplineSample};
-pub use profiles::SolvedSketchProfile;
+pub use sketch_region::{SketchRegionFailure, SketchRegionPick as SolvedSketchProfile};
 
-use crate::{error::SketchError, plane::SketchPlane, sketch2d::Sketch2D};
+use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane};
 
-/// Service facade wrapping Martensite 2D sketch evaluation, curve picking, and profile extraction.
+/// Service facade wrapping Martensite 2D sketch evaluation, picking, and region extraction.
 pub struct SketchKernelService;
 
 impl SketchKernelService {
@@ -39,39 +42,34 @@ impl SketchKernelService {
         planar_spline::evaluate_planar_spline(definition, parameter, left_offset)
     }
 
-    /// Evaluate all non-construction 2D curves in `sketch` via Martensite.
-    pub fn build_curves(sketch: &Sketch2D) -> Result<Vec<SolvedSketchCurve>, SketchError> {
-        curves::build_curves(sketch)
-    }
-
-    /// Find the closest 2D curve entity within `max_distance` of `point`.
-    pub fn hit_test_pick(
+    /// Measure one authored 2D sketch curve using exact Martensite analytic evaluation.
+    pub fn measure_curve(
         sketch: &Sketch2D,
-        point: [f64; 2],
-        max_distance: f64,
-    ) -> Result<Option<SketchPickWitness>, SketchError> {
-        curves::hit_test_pick(sketch, point, max_distance)
+        entity: SketchEntityId,
+    ) -> Result<SolvedSketchCurve, SketchCurveFailure> {
+        planar_curve::sketch::measure_sketch_curve(sketch, entity)
     }
 
-    /// Compute the minimum analytic separation between two 2D curve entities via `ExtremaCurveCurve`.
-    pub fn curve_separation(
+    /// Compute the closest analytic witness on one authored 2D sketch entity.
+    pub fn pick_entity(
         sketch: &Sketch2D,
-        first_id: u64,
-        second_id: u64,
-    ) -> Result<f64, SketchError> {
-        curves::curve_separation(sketch, first_id, second_id)
+        entity: SketchEntityId,
+        query: [f64; 2],
+    ) -> Result<SketchPickWitness, SketchCurveFailure> {
+        planar_curve::sketch::nearest_sketch_entity_candidate(
+            sketch,
+            entity,
+            query,
+            planar_curve::PlanarPickOptionsV1::default(),
+        )
     }
 
-    /// Extract all bounded 2D profile regions from `sketch` via Martensite `BuilderFace`.
-    pub fn extract_profiles(sketch: &Sketch2D) -> Result<Vec<SolvedSketchProfile>, SketchError> {
-        profiles::extract_profiles(sketch)
-    }
-
-    /// Pick the smallest bounded 2D profile region containing `point`.
+    /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.
     pub fn pick_profile_at(
         sketch: &Sketch2D,
         point: [f64; 2],
-    ) -> Result<Option<SolvedSketchProfile>, SketchError> {
-        profiles::pick_profile_at(sketch, point)
+        tolerance: f64,
+    ) -> Result<Option<SolvedSketchProfile>, SketchRegionFailure> {
+        sketch_region::sketch_region_pick_near_excluding(sketch, point, tolerance, &[])
     }
 }

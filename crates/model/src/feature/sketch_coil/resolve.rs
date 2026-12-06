@@ -2,7 +2,10 @@
 //! Resolve authored Coil inputs against current sketch geometry, datums, and parameters.
 use super::*;
 use crate::{
-    feature::{FeatureReadFootprint, work_geometry::WorkGeometryEvaluation},
+    feature::{
+        FeatureReadFootprint, work_axis::WorkAxisReferenceExt,
+        work_geometry::WorkGeometryEvaluation,
+    },
     history::{DocumentSnapshot, ResolvedDocumentSketch},
 };
 

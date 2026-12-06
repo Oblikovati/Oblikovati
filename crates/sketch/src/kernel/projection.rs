@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::plane::SketchPlane;
+use crate::sketch::SketchPlane;
 use martensite_tkgeombase::int_ana::IntConicQuad;
 use martensite_tkmath::gp::{Direction3, Line3, Plane3, Point3};
 

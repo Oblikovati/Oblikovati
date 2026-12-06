@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{DatumLength, DatumLengthError, WorkGeometryError};
-use crate::{feature::FeatureId, parameter::ParameterCollection};
+use crate::parameter::ParameterCollection;
 use std::{error::Error, fmt};
 
 /// A current datum point identified independently of collection order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum WorkPointReference {
-    Origin,
-    Feature(FeatureId),
-}
+pub use oblikovati_foundation::WorkPointReference;
 /// Ordered stable point references determine the directed axis; no evaluated positions are stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,9 +18,17 @@ pub struct WorkPointCoordinateError {
     pub component: usize,
     pub cause: DatumLengthError,
 }
-impl WorkPointReference {
+/// Extension resolving a [`WorkPointReference`] through a [`WorkPlaneResolver`].
+pub trait WorkPointReferenceExt {
     /// Resolve the current point or the document origin; example: `reference.position(&evaluation)?`.
-    pub fn position(
+    fn position(
+        self,
+        evaluation: &impl crate::feature::work_plane::WorkPlaneResolver,
+    ) -> Result<[f64; 3], WorkGeometryError>;
+}
+
+impl WorkPointReferenceExt for WorkPointReference {
+    fn position(
         self,
         evaluation: &impl crate::feature::work_plane::WorkPlaneResolver,
     ) -> Result<[f64; 3], WorkGeometryError> {

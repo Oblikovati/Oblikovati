@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Private `.opd` persistence codec facade owned by `oblikovati-sketch`.
+//! Private `.opd` persistence codec facade owned by `oblikovati-sketch` (`model.planarSketches`,
+//! legacy `model.sketches` import candidate, and `sketchSettings`).
 
+mod legacy_sketch;
 mod settings;
+mod sketches;
 
-use crate::document::DocumentSketches;
+pub use legacy_sketch::LegacySketchCandidate;
+pub use sketches::RestoredDocumentSketches;
+
+use crate::{document_sketch::DocumentSketches, reservations::SketchReservationMarks};
 use oblikovati_api::types::SketchSettings;
 use oblikovati_storage::{PackageCodecError, RawDocumentPackage};
 
-const SKETCHES_SECTION_KEY: &str = "oblikovatiSketches";
-
-/// Service facade encoding and restoring sketch sections on [`RawDocumentPackage`].
+/// Service facade encoding and restoring canonical `.opd` sketch sections on [`RawDocumentPackage`].
 pub struct SketchCodec;
 
 impl SketchCodec {
@@ -28,36 +32,36 @@ impl SketchCodec {
         settings::with_sketch_settings(package, value)
     }
 
-    /// Restore a [`DocumentSketches`] aggregate from the package's sketch section.
+    /// Restore schema-3 `model.planarSketches` and permanent reservation allocators.
     pub fn restore_sketches(
         package: &RawDocumentPackage,
-    ) -> Result<DocumentSketches, PackageCodecError> {
-        let mut restored = match package
-            .root()
-            .get(SKETCHES_SECTION_KEY)
-            .filter(|v| !v.is_null())
-        {
-            Some(section) => serde_yaml_ng::from_value(section.clone()).map_err(|err| {
-                PackageCodecError(format!("{SKETCHES_SECTION_KEY} decode failed: {err}"))
-            })?,
-            None => DocumentSketches::default(),
-        };
-        restored.set_settings(Self::restore_sketch_settings(package)?);
-        Ok(restored)
+    ) -> Result<RestoredDocumentSketches, PackageCodecError> {
+        sketches::restore_sketches(package)
     }
 
-    /// Write a [`DocumentSketches`] aggregate and its explicit `sketchSettings` into a package.
+    /// Write `model.planarSketches` with monotonic high-water marks without dropping other sections.
     pub fn with_sketches(
         package: &RawDocumentPackage,
-        sketches: &DocumentSketches,
+        value: &DocumentSketches,
+        sketch_high_water: u64,
+        entity_high_water: u64,
     ) -> Result<RawDocumentPackage, PackageCodecError> {
-        let mut updated = Self::with_sketch_settings(package, sketches.explicit_settings())?;
-        let encoded = serde_yaml_ng::to_value(sketches).map_err(|err| {
-            PackageCodecError(format!("{SKETCHES_SECTION_KEY} encode failed: {err}"))
-        })?;
-        updated
-            .root_mut()
-            .insert(SKETCHES_SECTION_KEY.into(), encoded);
-        Ok(updated)
+        sketches::with_sketches(package, value, sketch_high_water, entity_high_water)
+    }
+
+    /// Write `model.planarSketches` with explicit permanent reservation marks.
+    pub fn with_sketch_reservations(
+        package: &RawDocumentPackage,
+        value: &DocumentSketches,
+        marks: SketchReservationMarks,
+    ) -> Result<RawDocumentPackage, PackageCodecError> {
+        sketches::with_sketch_reservations(package, value, marks)
+    }
+
+    /// Convert supported legacy `model.sketches` without mutating or adopting the source package.
+    pub fn prepare_legacy_sketch_candidate(
+        package: &RawDocumentPackage,
+    ) -> Result<LegacySketchCandidate, PackageCodecError> {
+        legacy_sketch::prepare_legacy_sketch_candidate(package)
     }
 }

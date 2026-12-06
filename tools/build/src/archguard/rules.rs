@@ -129,10 +129,11 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             30,
         ),
     ),
+    // CAD Bounded Context with explicit transitional strangler bridge retired in T10 (#4273).
     (
         "oblikovati-sketch",
-        bc_rule(
-            &[
+        CrateRule {
+            normal_deps: &[
                 "oblikovati-api",
                 "oblikovati-foundation",
                 "oblikovati-storage",
@@ -140,10 +141,16 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-command-core",
                 "oblikovati-solve",
             ],
-            true,
-            true,
-            40,
-        ),
+            dev_deps: &[],
+            build_deps: &[],
+            allows_martensite: true,
+            is_bounded_context: true,
+            is_cad_bounded_context: true,
+            transitional_strangler: true,
+            forbids_imgui: true,
+            max_facade_items: 40,
+            max_path_escapes: 0,
+        },
     ),
     (
         "oblikovati-part",

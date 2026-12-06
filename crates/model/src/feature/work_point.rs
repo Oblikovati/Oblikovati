@@ -4,7 +4,7 @@ use crate::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
         FeatureReadFootprint, FeatureReadKey,
-        work_axis::{WorkAxisLine, WorkAxisReference},
+        work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
         work_geometry::{DatumLength, WorkGeometryError, plane_key, validate_position},
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
     },

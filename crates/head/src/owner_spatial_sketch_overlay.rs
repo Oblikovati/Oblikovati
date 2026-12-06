@@ -2,7 +2,7 @@
 //! Viewport overlays for 3D Sketch Line triad, plane markers, Ortho guides, and segments.
 use super::line::SpatialLineToolState;
 use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::work_plane::WorkPlaneResolver,
+    document_sketch::{DocumentSketchId, SketchPlaneResolver},
     history::DocumentSnapshot, theme::Rgba,
 };
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
@@ -76,7 +76,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
     axes: &mut Vec<ViewportDatumAxis>,
     planes: &mut Vec<ViewportDatumPlane>,
     snapshot: &DocumentSnapshot,
-    plane_resolver: Option<&dyn WorkPlaneResolver>,
+    plane_resolver: Option<&dyn SketchPlaneResolver>,
     active_spatial: Option<DocumentSketchId>,
     state: &SpatialLineToolState,
 ) {
@@ -268,7 +268,7 @@ fn append_saved_spatial_lines(
 fn append_visible_planar_sketches(
     axes: &mut Vec<ViewportDatumAxis>,
     snapshot: &DocumentSnapshot,
-    plane_resolver: Option<&dyn WorkPlaneResolver>,
+    plane_resolver: Option<&dyn SketchPlaneResolver>,
     state: &SpatialLineToolState,
 ) {
     for sketch in snapshot.sketches.sketches() {

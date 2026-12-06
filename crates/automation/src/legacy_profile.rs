@@ -8,7 +8,7 @@ use oblikovati_model::{
     history::DocumentSnapshot,
 };
 use oblikovati_persistence::package::{
-    LegacyCapStageVerifier, LegacyProfileResolver, LegacySketchCandidate,
+    LegacyCapStageVerifier, LegacyProfileResolver, LegacySketchCandidate, LegacySketchCandidateExt,
 };
 
 /// Supply independently established source boundaries for a Go profile index.

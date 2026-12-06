@@ -6,7 +6,7 @@ use super::pick::ray_distance_to_point;
 use oblikovati_gui::GuiSpatialPlanarSelectionKind;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
-    feature::work_plane::WorkPlaneResolver,
+    document_sketch::SketchPlaneResolver,
     history::DocumentSnapshot,
     sketch::SketchEntityId,
     spatial_sketch::{SpatialSketch, SpatialSketchDimension, SpatialSketchDimensionKind},
@@ -79,7 +79,7 @@ pub(in crate::owner) fn ray_hits_spatial_dimension(
 
 pub(in crate::owner) fn pick_visible_planar_entity(
     snapshot: &DocumentSnapshot,
-    planes: Option<&dyn WorkPlaneResolver>,
+    planes: Option<&dyn SketchPlaneResolver>,
     ray: [[f64; 3]; 2],
     tol: f64,
 ) -> Option<(DocumentSketchId, u64, GuiSpatialPlanarSelectionKind, String)> {

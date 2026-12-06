@@ -19,7 +19,8 @@ mod interests;
 mod ipart_factory;
 mod legacy_cap_stage;
 pub use legacy_cap_stage::{
-    LegacyCapStageVerifier, LegacyPartStageVerifier, LegacyStagedFeatureIdentity,
+    LegacyCapStageVerifier, LegacyPartStageVerifier, LegacySketchCandidateExt,
+    LegacyStagedFeatureIdentity,
 };
 mod legacy_face_offset;
 pub use legacy_face_offset::LegacyFaceOffsetCandidate;

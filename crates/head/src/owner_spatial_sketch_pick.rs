@@ -129,7 +129,7 @@ impl SpatialCandidateEntry {
 use super::overlay::plane_normal;
 use oblikovati_gui::GuiSpatialCandidateKind;
 use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::work_plane::WorkPlaneResolver,
+    document_sketch::{DocumentSketchId, SketchPlaneResolver},
     history::DocumentSnapshot, sketch::SketchEntityId,
 };
 
@@ -144,7 +144,7 @@ pub(in crate::owner) struct ResolvedLinePick {
 #[allow(clippy::too_many_arguments)]
 pub(in crate::owner) fn resolve_line_pick(
     snapshot: &DocumentSnapshot,
-    planes: Option<&dyn WorkPlaneResolver>,
+    planes: Option<&dyn SketchPlaneResolver>,
     active_id: DocumentSketchId,
     ray: [[f64; 3]; 2],
     tol: f64,
@@ -237,7 +237,7 @@ pub(in crate::owner) fn resolve_line_pick(
 
 pub(in crate::owner) fn collect_candidates_near(
     snapshot: &DocumentSnapshot,
-    planes: Option<&dyn WorkPlaneResolver>,
+    planes: Option<&dyn SketchPlaneResolver>,
     active_id: DocumentSketchId,
     target: [f64; 3],
     tol: f64,
@@ -407,7 +407,7 @@ pub(in crate::owner) fn collect_candidates_near(
 
 pub(in crate::owner) fn append_ray_cross_sketch_candidates(
     snapshot: &DocumentSnapshot,
-    planes: Option<&dyn WorkPlaneResolver>,
+    planes: Option<&dyn SketchPlaneResolver>,
     active_id: DocumentSketchId,
     ray: [[f64; 3]; 2],
     tol: f64,
