@@ -18,7 +18,19 @@ fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> Documen
 struct CurrentBodyVerifier;
 impl LegacyCapStageVerifier for CurrentBodyVerifier {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
+        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        snapshot.sketches = snapshot
+            .sketches
+            .solve_pending_with_limits(
+                &snapshot.parameters,
+                limits.max_iterations,
+                limits.max_trial_steps,
+                limits.relative_tolerance,
+                limits.rank_tolerance,
+                || false,
+                |_| Ok(Vec::new()),
+            )
+            .0;
         Ok(())
     }
     fn verify(
@@ -29,8 +41,10 @@ impl LegacyCapStageVerifier for CurrentBodyVerifier {
         key: &[u8],
         role: LegacyExtrusionFaceRole,
     ) -> Result<(), String> {
-        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
-        let body = retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
+        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot)
+            .map_err(|e| e.to_string())?;
+        let body =
+            retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
         let actual = body.face_report(replay.history(), document, key)?.role;
         let expected = match role {
             LegacyExtrusionFaceRole::StartCap => PrismFaceRole::Start,
@@ -158,7 +172,19 @@ fn go_cap_fixture_replays_with_test_only_assumed_precision() {
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
+            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+            snapshot.sketches = snapshot
+                .sketches
+                .solve_pending_with_limits(
+                    &snapshot.parameters,
+                    limits.max_iterations,
+                    limits.max_trial_steps,
+                    limits.relative_tolerance,
+                    limits.rank_tolerance,
+                    || false,
+                    |_| Ok(Vec::new()),
+                )
+                .0;
             Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
@@ -265,7 +291,12 @@ fn staging_refuses_unsolved_or_mutated_source_without_changing_the_base() {
     for verifier in [&NoSolve as &dyn LegacyCapStageVerifier, &TamperingSolve] {
         assert!(
             candidate
-                .stage_cap_program(&base.part_eval_snapshot(), document_guid(), &identity_mapping(), verifier)
+                .stage_cap_program(
+                    &base.part_eval_snapshot(),
+                    document_guid(),
+                    &identity_mapping(),
+                    verifier
+                )
                 .is_err()
         );
         assert!(base.same_metadata_recipe(&original));
@@ -296,7 +327,12 @@ fn staging_refuses_missing_duplicate_and_extra_feature_assignments() {
     for mapping in [missing, duplicate, extra] {
         assert!(
             candidate
-                .stage_cap_program(&base.part_eval_snapshot(), document_guid(), &mapping, &CurrentBodyVerifier)
+                .stage_cap_program(
+                    &base.part_eval_snapshot(),
+                    document_guid(),
+                    &mapping,
+                    &CurrentBodyVerifier
+                )
                 .is_err()
         );
     }

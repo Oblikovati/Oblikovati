@@ -262,9 +262,13 @@ fn standard_base_view_centers_and_scales_current_cube_on_sheet() {
         oblikovati_martensite::drawing_base_view_bodies(&history, document(), &[&body], &invalid)
             .is_err()
     );
-    let view =
-        oblikovati_martensite::drawing_base_view_bodies(&history, document(), &[&body], &definition)
-            .unwrap();
+    let view = oblikovati_martensite::drawing_base_view_bodies(
+        &history,
+        document(),
+        &[&body],
+        &definition,
+    )
+    .unwrap();
     let parameter = view.curves.visible[0]
         .parameter_range(&history, document())
         .unwrap()[0];

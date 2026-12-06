@@ -25,7 +25,19 @@ struct TestOnlyGoSideEvidence {
 }
 impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
+        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        snapshot.sketches = snapshot
+            .sketches
+            .solve_pending_with_limits(
+                &snapshot.parameters,
+                limits.max_iterations,
+                limits.max_trial_steps,
+                limits.relative_tolerance,
+                limits.rank_tolerance,
+                || false,
+                |_| Ok(Vec::new()),
+            )
+            .0;
         Ok(())
     }
     fn qualify_sketch(
@@ -70,8 +82,10 @@ impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
         key: &[u8],
         curve: SketchEntityId,
     ) -> Result<(), String> {
-        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
-        let body = retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
+        let replay = oblikovati_part::legacy::eval_source::SnapshotReplay::new(snapshot)
+            .map_err(|e| e.to_string())?;
+        let body =
+            retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
         let role = body.face_report(replay.history(), document, key)?.role;
         if role != PrismFaceRole::ProfileEdge(curve.0) {
             return Err(format!("face role {role:?}: expected curve {curve:?}"));
@@ -104,7 +118,19 @@ fn go_side_plane_stages_and_replays_with_test_only_witness_and_qualification() {
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
+            let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+            snapshot.sketches = snapshot
+                .sketches
+                .solve_pending_with_limits(
+                    &snapshot.parameters,
+                    limits.max_iterations,
+                    limits.max_trial_steps,
+                    limits.relative_tolerance,
+                    limits.rank_tolerance,
+                    || false,
+                    |_| Ok(Vec::new()),
+                )
+                .0;
             Ok::<(), oblikovati_model::parameter::ParameterError<u64>>(())
         })
         .unwrap();
@@ -157,7 +183,19 @@ fn go_side_stage_refuses_missing_ambiguous_or_wrong_source_lineage() {
 struct NoPrecisionSideVerifier;
 impl LegacyPartStageVerifier for NoPrecisionSideVerifier {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default(); snapshot.sketches = snapshot.sketches.solve_pending_with_limits(&snapshot.parameters, limits.max_iterations, limits.max_trial_steps, limits.relative_tolerance, limits.rank_tolerance, || false, |_| Ok(Vec::new())).0;
+        let limits = oblikovati_part::legacy::eval_source::SketchSolveLimits::default();
+        snapshot.sketches = snapshot
+            .sketches
+            .solve_pending_with_limits(
+                &snapshot.parameters,
+                limits.max_iterations,
+                limits.max_trial_steps,
+                limits.relative_tolerance,
+                limits.rank_tolerance,
+                || false,
+                |_| Ok(Vec::new()),
+            )
+            .0;
         Ok(())
     }
     fn verify(

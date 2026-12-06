@@ -19,6 +19,8 @@ mod shape_generator;
 mod sketch_placement;
 mod sketch_projection;
 mod surfacing;
+#[cfg(test)]
+mod tests;
 mod tolerances;
 
 // Internal private module aliases preserving moved `crate::*` paths without importing `oblikovati_sketch::legacy`.
