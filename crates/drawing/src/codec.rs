@@ -73,19 +73,11 @@ impl DrawingCodec {
         doc: &DrawingDocument,
         saved_views: Option<&SavedDrawingViews>,
     ) -> Result<RawDocumentPackage, DomainError> {
-        let mut pkg = RawDocumentPackage::empty(
-            DocumentKind::Drawing,
-            doc.base().metadata().display_name.clone(),
-        );
-        let mapping = drawing_mapping(doc)?;
+        let mut pkg = base_drawing_package(doc);
+        let merged = merge_recipe_into_model(&pkg, &drawing_mapping(doc)?);
         pkg.root_mut()
-            .insert("model".into(), Value::Mapping(mapping));
-        if let Some(views) = saved_views {
-            views.validate_for_document(doc)?;
-            let yaml = serde_yaml_ng::to_string(views).map_err(|e| codec_err("savedViews", e))?;
-            pkg = pkg.with_stream(DRAWING_VIEWS_SECTION, yaml.as_bytes());
-        }
-        Ok(pkg)
+            .insert("model".into(), Value::Mapping(merged));
+        write_saved_views_stream(pkg, doc, saved_views)
     }
 
     /// Decode a [`RawDocumentPackage`] into a validated [`DrawingDocument`].
@@ -95,10 +87,13 @@ impl DrawingCodec {
     ) -> Result<DrawingDocument, DomainError> {
         require_drawing_type(pkg)?;
         let recipe = decode_recipe(pkg)?;
-        let mut doc = DrawingDocument::from_recipe(recipe).map_err(|e| codec_err("recipe", e))?;
-        doc.base_mut().metadata_mut().display_name = pkg.manifest().display_name.clone();
-        let _ = id;
-        Ok(doc)
+        DrawingDocument::from_restored(
+            id,
+            pkg.manifest().display_name.clone(),
+            recipe,
+            Some(pkg.clone()),
+        )
+        .map_err(|e| codec_err("recipe", e))
     }
 
     /// Decode and validate the optional saved presentation view stream from a package.
@@ -114,6 +109,46 @@ impl DrawingCodec {
         views.validate_for_document(doc)?;
         Ok(Some(views))
     }
+}
+
+fn base_drawing_package(doc: &DrawingDocument) -> RawDocumentPackage {
+    let mut pkg = doc.preserved_package().cloned().unwrap_or_else(|| {
+        RawDocumentPackage::empty(
+            DocumentKind::Drawing,
+            doc.base().metadata().display_name.clone(),
+        )
+    });
+    pkg.manifest_mut().display_name = doc.base().metadata().display_name.clone();
+    pkg
+}
+
+fn merge_recipe_into_model(pkg: &RawDocumentPackage, recipe: &Mapping) -> Mapping {
+    let mut model = pkg
+        .root()
+        .get("model")
+        .and_then(Value::as_mapping)
+        .cloned()
+        .unwrap_or_default();
+    for key in RECIPE_FIELDS {
+        model.remove(*key);
+    }
+    for (k, v) in recipe {
+        model.insert(k.clone(), v.clone());
+    }
+    model
+}
+
+fn write_saved_views_stream(
+    pkg: RawDocumentPackage,
+    doc: &DrawingDocument,
+    saved_views: Option<&SavedDrawingViews>,
+) -> Result<RawDocumentPackage, DomainError> {
+    let Some(views) = saved_views else {
+        return Ok(pkg.without_stream(DRAWING_VIEWS_SECTION));
+    };
+    views.validate_for_document(doc)?;
+    let yaml = serde_yaml_ng::to_string(views).map_err(|e| codec_err("savedViews", e))?;
+    Ok(pkg.with_stream(DRAWING_VIEWS_SECTION, yaml.as_bytes()))
 }
 
 fn require_drawing_type(pkg: &RawDocumentPackage) -> Result<(), DomainError> {

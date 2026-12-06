@@ -27,6 +27,18 @@ impl DrawingDocument {
         doc
     }
 
+    pub(crate) fn from_restored(
+        id: DocumentId,
+        display_name: impl Into<String>,
+        recipe: super::DrawingRecipe,
+        preserved: Option<oblikovati_storage::RawDocumentPackage>,
+    ) -> Result<Self, DrawingError> {
+        let mut doc = Self::from_recipe(recipe)?;
+        doc.replace_base(DocumentBase::new(id, display_name));
+        doc.set_preserved_package(preserved);
+        Ok(doc)
+    }
+
     /// Append an authored annotation; example: `drawing.add_annotation_definition(0, annotation)?`.
     pub fn add_annotation_definition(
         &mut self,

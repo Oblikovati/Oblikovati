@@ -9,6 +9,7 @@ use super::{
 pub struct DrawingDocument {
     base: oblikovati_foundation::DocumentBase,
     recipe: DrawingRecipe,
+    preserved_package: Option<oblikovati_storage::RawDocumentPackage>,
 }
 impl Default for DrawingDocument {
     fn default() -> Self {
@@ -28,6 +29,7 @@ impl DrawingDocument {
                 sheet_formats: Vec::new(),
                 dimension_styles: Vec::new(),
             },
+            preserved_package: None,
         }
     }
     /// Admit an owned recipe only after checking every sheet and view definition.
@@ -37,7 +39,17 @@ impl DrawingDocument {
         Ok(Self {
             base: super::document_trait::default_drawing_base(),
             recipe,
+            preserved_package: None,
         })
+    }
+    pub(crate) fn preserved_package(&self) -> Option<&oblikovati_storage::RawDocumentPackage> {
+        self.preserved_package.as_ref()
+    }
+    pub(crate) fn set_preserved_package(
+        &mut self,
+        pkg: Option<oblikovati_storage::RawDocumentPackage>,
+    ) {
+        self.preserved_package = pkg;
     }
     pub(super) fn document_base(&self) -> &oblikovati_foundation::DocumentBase {
         &self.base
@@ -53,6 +65,7 @@ impl DrawingDocument {
         &self.recipe
     }
     pub(super) fn recipe_mut(&mut self) -> &mut DrawingRecipe {
+        self.base.mark_dirty();
         &mut self.recipe
     }
     /// Read the active built-in preset. Example: `drawing.standard_style().visible_line_mm`.
@@ -69,6 +82,7 @@ impl DrawingDocument {
                 DrawingError(format!("drafting standard {name:?}: expected iso or ansi"))
             })?;
         self.recipe.standard = preset.standard;
+        self.base.mark_dirty();
         Ok(())
     }
     /// Read ordered sheets; example: `drawing.sheets()[0].name`.
@@ -139,6 +153,7 @@ impl DrawingDocument {
             )));
         }
         self.recipe.model_reference = name.into();
+        self.base.mark_dirty();
         Ok(())
     }
     /// Make an existing sheet active; example: `drawing.set_active_sheet(0)?`.
@@ -150,6 +165,7 @@ impl DrawingDocument {
             )));
         }
         self.recipe.active_sheet = index;
+        self.base.mark_dirty();
         Ok(())
     }
     /// Append a checked sheet and activate it; example: `drawing.add_sheet(DrawingSheetRecipe::a3_landscape("Second"))?`.
@@ -179,6 +195,7 @@ impl DrawingDocument {
         }
         self.recipe.sheets.push(sheet);
         self.recipe.active_sheet = self.recipe.sheets.len() - 1;
+        self.base.mark_dirty();
         Ok(())
     }
     /// Register or replace a reusable format. Example: `drawing.define_sheet_format(format)?`.
@@ -194,6 +211,7 @@ impl DrawingDocument {
         } else {
             self.recipe.sheet_formats.push(format);
         }
+        self.base.mark_dirty();
         Ok(())
     }
     /// Append a copy of a named format. Example: `drawing.add_sheet_using_format("Plate", "A2 Grid")?`.
@@ -225,6 +243,7 @@ impl DrawingDocument {
         }
         self.recipe.sheets.remove(index);
         self.recipe.active_sheet = self.recipe.active_sheet.min(self.recipe.sheets.len() - 1);
+        self.base.mark_dirty();
         Ok(())
     }
     /// Append an authored base-view definition; the host must project real geometry before presenting it.
@@ -456,10 +475,12 @@ impl DrawingDocument {
         sheet: usize,
     ) -> Result<&mut DrawingSheetRecipe, DrawingError> {
         let count = self.recipe.sheets.len();
-        self.recipe
-            .sheets
-            .get_mut(sheet)
-            .ok_or_else(|| DrawingError(format!("sheet index {sheet}: expected below {count}")))
+        let target =
+            self.recipe.sheets.get_mut(sheet).ok_or_else(|| {
+                DrawingError(format!("sheet index {sheet}: expected below {count}"))
+            })?;
+        self.base.mark_dirty();
+        Ok(target)
     }
 }
 pub(super) use super::break_view::view_index;
