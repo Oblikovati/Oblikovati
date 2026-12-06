@@ -1,11 +1,76 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::{
-    process::BuildResult,
+    impact,
+    process::{BuildResult, Runner, execute},
     tree::{read_text, source_files},
 };
 use regex::Regex;
 use std::{collections::BTreeMap, path::Path};
+
+/// Unified `cargo xtask docs [--changed [--base <ref>]] [paths...]` running Rust/MD + markdownlint checks.
+pub(crate) fn run(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResult<()> {
+    match args {
+        [] => {
+            check(root)?;
+            run_markdownlint(root, runner, &[])
+        }
+        ["--changed"] => check_changed(root, runner, None),
+        ["--changed", "--base", base] => check_changed(root, runner, Some(base)),
+        paths => {
+            check_paths(root, paths)?;
+            let md: Vec<&str> = paths
+                .iter()
+                .copied()
+                .filter(|p| p.ends_with(".md") && resolve_path(root, p).is_file())
+                .collect();
+            if md.is_empty() {
+                return Ok(());
+            }
+            run_markdownlint(root, runner, &md)
+        }
+    }
+}
+
+/// Validate changed Rust and Markdown files plus `markdownlint-cli2` on changed Markdown files.
+pub(crate) fn check_changed(
+    root: &Path,
+    runner: &dyn Runner,
+    base: Option<&str>,
+) -> BuildResult<()> {
+    let (_, files) = impact::collect_changed_files(root, runner, base)?;
+    let refs: Vec<&str> = files.iter().map(String::as_str).collect();
+    if refs.is_empty() {
+        return Ok(());
+    }
+    check_paths(root, &refs)?;
+    let md: Vec<&str> = refs
+        .into_iter()
+        .filter(|p| p.ends_with(".md") && resolve_path(root, p).is_file())
+        .collect();
+    if md.is_empty() {
+        return Ok(());
+    }
+    run_markdownlint(root, runner, &md)
+}
+
+fn run_markdownlint(root: &Path, runner: &dyn Runner, md_paths: &[&str]) -> BuildResult<()> {
+    let mut cmd = vec!["npm", "exec", "--offline", "--", "markdownlint-cli2"];
+    if !md_paths.is_empty() {
+        cmd.push("--");
+        cmd.extend_from_slice(md_paths);
+    }
+    execute(runner, root, &cmd)
+}
+
+fn resolve_path(root: &Path, raw: &str) -> std::path::PathBuf {
+    let path = Path::new(raw);
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        root.join(path)
+    }
+}
 
 pub(crate) fn check(root: &Path) -> BuildResult<()> {
     for path in source_files(root)? {
@@ -28,6 +93,16 @@ pub(crate) fn check_paths(root: &Path, paths: &[&str]) -> BuildResult<()> {
         if full.is_file() {
             check_path(&full)?;
         }
+    }
+    if !root.join("LICENSE").is_file() {
+        return Err("LICENSE: required GPL-2.0 text is missing".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn check_dir(root: &Path, dir: &Path) -> BuildResult<()> {
+    for path in source_files(dir)? {
+        check_path(&path)?;
     }
     if !root.join("LICENSE").is_file() {
         return Err("LICENSE: required GPL-2.0 text is missing".into());

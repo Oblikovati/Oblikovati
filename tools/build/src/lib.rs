@@ -28,6 +28,7 @@ mod process;
 mod quality;
 mod release_config;
 mod scenarios;
+mod scoped;
 mod script_docs;
 mod signing;
 mod tree;
@@ -59,6 +60,12 @@ pub fn run(arguments: &[String], root: &Path) -> Result<(), String> {
 fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     match arguments {
         [task @ ("build" | "test" | "lint")] => quality::run(root, runner, task),
+        [task @ ("check" | "cov" | "dup" | "verify"), rest @ ..] => {
+            scoped::run(root, runner, task, rest)
+        }
+        [task @ ("build" | "test" | "lint"), rest @ ..] if !rest.is_empty() => {
+            scoped::run(root, runner, task, rest)
+        }
         ["gui"] => quality::gui(root, runner),
         ["matrix"] => print_matrix(),
         ["ci-matrix"] => print_ci_matrix(),
@@ -76,10 +83,10 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
-        ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
+        ["docs", rest @ ..] => docs::run(root, runner, rest),
         [
-            task @ ("archguard" | "native" | "gate" | "docs" | "tools" | "cache-tools"
-            | "script-docs" | "script-docs-check" | "wasm-check" | "wasm-build"),
+            task @ ("archguard" | "native" | "gate" | "tools" | "cache-tools" | "script-docs"
+            | "script-docs-check" | "wasm-check" | "wasm-build"),
         ] => local_task(task, root, runner),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => release_task(arguments, root, runner),
@@ -98,7 +105,6 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
         "archguard" => archguard::check(root, runner),
         "native" => native(root, runner),
         "gate" => quality::gate(root, runner),
-        "docs" => docs::check(root),
         "tools" => bootstrap::install_all(root, runner),
         "cache-tools" => kache::install(root, runner),
         "script-docs" => script_docs::write(root, runner),
