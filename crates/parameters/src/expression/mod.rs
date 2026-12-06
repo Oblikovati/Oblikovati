@@ -13,7 +13,7 @@ mod rename;
 mod token;
 
 pub use binding::BoundExpression;
-pub use conditional::ConditionalValue;
+pub use conditional::{ConditionalValue, conditional_expression};
 pub use error::ExpressionError;
 use node::Node;
 use oblikovati_foundation::{Quantity, UnitsOfMeasure};

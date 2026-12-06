@@ -5,6 +5,7 @@
 mod allocation;
 mod attachment;
 mod attribute;
+mod datum_refs;
 mod dependency;
 mod diagnostics;
 mod document;
@@ -34,6 +35,10 @@ pub use attachment::{
 pub use attribute::{
     AttributeAnchor, AttributeError, AttributeMatch, AttributeTarget, DocumentAttributes,
     ObjectAttribute, ObjectAttributeSet,
+};
+pub use datum_refs::{
+    DatumFeatureId, FeatureReadFootprint, FeatureReadKey, SharedCause, WorkAxisReference,
+    WorkPlaneFaceReference, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
