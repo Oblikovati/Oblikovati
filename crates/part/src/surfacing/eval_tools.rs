@@ -188,11 +188,9 @@ pub fn compute_mesh_mass_properties(mesh: &TriangleMesh) -> MassPropertiesReport
 }
 
 /// Extract zero-crossing silhouette (`N · view_dir = 0`) curve-on-surface polylines.
-pub fn extract_horizon_cos(
-    patch: &NurbsSurfacePatch,
-    view_dir: [f64; 3],
-) -> Vec<CurveOnSurface2D> {
-    let v = vec3::normalize(view_dir, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, 0.0, 1.0]);
+pub fn extract_horizon_cos(patch: &NurbsSurfacePatch, view_dir: [f64; 3]) -> Vec<CurveOnSurface2D> {
+    let v =
+        vec3::normalize(view_dir, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, 0.0, 1.0]);
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
     let nu = 24usize;
@@ -303,7 +301,8 @@ pub fn evaluate_wad_impact_curve(
             let p = patch.eval(u, v);
             let step = vec3::dist(prev, p);
             if wad + step >= target_wad {
-                let frac = ((target_wad - wad) / step.max(crate::tolerances::DIRECTION_TOL)).clamp(0.0, 1.0);
+                let frac = ((target_wad - wad) / step.max(crate::tolerances::DIRECTION_TOL))
+                    .clamp(0.0, 1.0);
                 hit = vec3::lerp(prev, p, frac);
                 break;
             }
@@ -322,7 +321,8 @@ pub fn evaluate_points_to_plane(
     origin: [f64; 3],
     normal: [f64; 3],
 ) -> PlaneDeviationResult {
-    let unit_n = vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, 0.0, 1.0]);
+    let unit_n =
+        vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, 0.0, 1.0]);
     let mut min_s = f64::INFINITY;
     let mut max_s = f64::NEG_INFINITY;
     let mut sum_s = 0.0_f64;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Build and check a Loft body from its authored circle sections.
+use crate::feature::sketch_loft::{ResolvedLoftCircle, ResolvedSketchLoft, SketchLoftOutput};
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
@@ -15,9 +16,6 @@ use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Point3};
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIThruSections;
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire,
-};
-use crate::feature::sketch_loft::{
-    ResolvedLoftCircle, ResolvedSketchLoft, SketchLoftOutput,
 };
 
 #[path = "loft_conditioned.rs"]
@@ -102,8 +100,11 @@ pub(crate) fn build_loft(
         .map_err(|cause| native(Phase::Loft, "result body", cause))?;
     require_body_kind(&shape, solid)?;
     crate::kernel::checked_shape::require_geometry(&shape, "loft result")?;
-    let achieved =
-        crate::kernel::checked_shape::measured_tolerances(&shape, resolution.maximum_tolerance, "loft")?;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(
+        &shape,
+        resolution.maximum_tolerance,
+        "loft",
+    )?;
     let first_wall = wall(&mut maker, &first_edge)?;
     for edge in edges.skip(1) {
         if !first_wall.is_same(&wall(&mut maker, edge)?) {

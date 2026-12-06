@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact document-scoped names for copied extrusion edges and vertices.
 use super::*;
+use crate::identity::{ReferenceEnvelope, SemanticReferenceName};
 use martensite_tkbrep::{brep::BRepTool, topods};
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::brep_gprop::BRepGProp;
-use crate::identity::{ReferenceEnvelope, SemanticReferenceName};
 
 #[derive(Clone)]
 pub(super) struct BoundSubentity {

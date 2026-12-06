@@ -185,9 +185,10 @@ pub(crate) fn exact_rational_arc_3d(
     if !sweep_rad.is_finite() || sweep_rad.abs() <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("circular arc sweep {sweep_rad}: expected non-zero"));
     }
-    let n = vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "arc normal is degenerate".to_string())?;
-    let ux =
-        vec3::normalize(x_axis, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "arc x_axis is degenerate".to_string())?;
+    let n = vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL)
+        .ok_or_else(|| "arc normal is degenerate".to_string())?;
+    let ux = vec3::normalize(x_axis, crate::tolerances::SINGULARITY_TOL)
+        .ok_or_else(|| "arc x_axis is degenerate".to_string())?;
     let uy = vec3::normalize(vec3::cross(n, ux), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| "arc frame is degenerate".to_string())?;
 
@@ -246,10 +247,10 @@ pub(crate) fn exact_rational_circle_3d(
     if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("circle radius {radius}: expected positive"));
     }
-    let n =
-        vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "circle normal is degenerate".to_string())?;
-    let ux =
-        vec3::normalize(x_axis, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "circle x_axis is degenerate".to_string())?;
+    let n = vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL)
+        .ok_or_else(|| "circle normal is degenerate".to_string())?;
+    let ux = vec3::normalize(x_axis, crate::tolerances::SINGULARITY_TOL)
+        .ok_or_else(|| "circle x_axis is degenerate".to_string())?;
     let uy = vec3::normalize(vec3::cross(n, ux), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| "circle frame is degenerate".to_string())?;
     let p = |dx: f64, dy: f64| {
@@ -304,8 +305,11 @@ fn arc2d_to_nurbs(
     let signed_sweep = if ccw { sweep } else { -sweep };
     let center_3d = to_3d(plane, c);
     let start_3d = to_3d(plane, s);
-    let x_axis = vec3::normalize(vec3::sub(start_3d, center_3d), crate::tolerances::SINGULARITY_TOL)
-        .ok_or_else(|| "2D arc start coincides with center".to_string())?;
+    let x_axis = vec3::normalize(
+        vec3::sub(start_3d, center_3d),
+        crate::tolerances::SINGULARITY_TOL,
+    )
+    .ok_or_else(|| "2D arc start coincides with center".to_string())?;
     exact_rational_arc_3d(center_3d, plane.normal(), x_axis, r, signed_sweep).map(Some)
 }
 

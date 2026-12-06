@@ -65,7 +65,9 @@ impl FreeformThickenOp {
                 self.body_index
             ));
         }
-        if !self.thickness_cm.is_finite() || self.thickness_cm <= crate::tolerances::COARSE_SOLVER_TOL {
+        if !self.thickness_cm.is_finite()
+            || self.thickness_cm <= crate::tolerances::COARSE_SOLVER_TOL
+        {
             return Err(format!(
                 "freeform thicken thickness {}: expected positive finite length",
                 self.thickness_cm

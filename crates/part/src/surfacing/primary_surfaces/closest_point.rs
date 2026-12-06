@@ -140,12 +140,12 @@ impl NurbsSurfacePatch {
                 let d = h_vv + lambda * scale;
                 let det = a * d - h_uv * h_uv;
                 let (step_u, step_v) = if det.abs() > crate::tolerances::SQUARED_PARAMETRIC_TOL {
-                    (
-                        (-g_u * d + g_v * h_uv) / det,
-                        (-g_v * a + g_u * h_uv) / det,
-                    )
+                    ((-g_u * d + g_v * h_uv) / det, (-g_v * a + g_u * h_uv) / det)
                 } else {
-                    (-g_u / (scale * (1.0 + lambda)), -g_v / (scale * (1.0 + lambda)))
+                    (
+                        -g_u / (scale * (1.0 + lambda)),
+                        -g_v / (scale * (1.0 + lambda)),
+                    )
                 };
                 if !step_u.is_finite() || !step_v.is_finite() {
                     lambda = (lambda * 10.0).min(1e12);

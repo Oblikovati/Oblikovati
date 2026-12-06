@@ -296,8 +296,9 @@ pub(crate) fn build_fillet_patch_and_stations(
         mid_r
     };
 
-    let stations = match trace_fillet_stations_symmetric(spec, sign_a, sign_b, initial_r, n_stations)
-    {
+    let stations = match trace_fillet_stations_symmetric(
+        spec, sign_a, sign_b, initial_r, n_stations,
+    ) {
         Ok(stations) => stations,
         Err(err) if err.contains("No fillet: sets do not meet within radius") => {
             if let Some((fa, fb)) = spec.probe_working_flip_combination(

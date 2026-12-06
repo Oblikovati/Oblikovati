@@ -245,17 +245,14 @@ type PreparedPrismParts = (
     crate::history::PreparedValue<CapturedPrism>,
     (
         crate::identity::PreparedExactReferenceBindings<Option<PrismFaceRole>>,
-        Option<
-            crate::identity::PreparedExactReferenceBindings<subentities::BoundSubentity>,
-        >,
+        Option<crate::identity::PreparedExactReferenceBindings<subentities::BoundSubentity>>,
     ),
 );
 type PreparedBlendParts = (
     crate::history::PreparedValue<blend::CapturedBlendTopology>,
     crate::identity::PreparedExactReferenceBindings<Shape>,
 );
-type PreparedSolidParts =
-    crate::history::PreparedChoice<PreparedPrismParts, PreparedBlendParts>;
+type PreparedSolidParts = crate::history::PreparedChoice<PreparedPrismParts, PreparedBlendParts>;
 
 impl CapturedPrism {
     fn prepare(
@@ -299,9 +296,7 @@ pub(super) fn prepare_index<T>(
         Some(refresh) => crate::identity::PreparedExactReferenceBindings::for_dependent(
             refresh, document, entries,
         ),
-        None => crate::identity::PreparedExactReferenceBindings::new(
-            candidate, document, entries,
-        ),
+        None => crate::identity::PreparedExactReferenceBindings::new(candidate, document, entries),
     }
 }
 
@@ -429,8 +424,8 @@ fn with_full_named_replay<T>(
     ) -> Result<T, String>,
 ) -> Result<T, String> {
     use crate::feature::FeatureEvaluationStatus;
-    let replay = crate::history::SnapshotReplay::new(snapshot)
-        .map_err(|error| error.to_string())?;
+    let replay =
+        crate::history::SnapshotReplay::new(snapshot).map_err(|error| error.to_string())?;
     let mut evaluator =
         CertifiedNamedSolidEvaluator::with_optional_policy(replay.history(), document, policy);
     let checkpoints = replay

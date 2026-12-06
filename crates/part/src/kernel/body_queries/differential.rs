@@ -4,6 +4,11 @@
 
 use super::require_finite_point;
 use crate::kernel::NamedSolid;
+use crate::{
+    history::DocumentEditHistory,
+    identity::DocumentGuid,
+    vec3::{cross as cross3, dot as dot3},
+};
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -12,11 +17,6 @@ use martensite_tkbrep::{
 use martensite_tkg3d::{
     adaptor3d::{Adaptor3dCurve, Adaptor3dSurface},
     top_abs::Orientation,
-};
-use crate::{
-    history::DocumentEditHistory,
-    identity::DocumentGuid,
-    vec3::{cross as cross3, dot as dot3},
 };
 
 /// Edge evaluation modes matching `Oblikovati.API` `wire.EdgeEval*`.
@@ -112,14 +112,18 @@ impl NamedSolid {
             EDGE_EVAL_POINT => {
                 for &t in param_inputs {
                     require_finite_scalar(t, "parameter")?;
-                    let p = curve.value(t).map_err(|cause| format!("edgeEvaluate point: {cause}"))?;
+                    let p = curve
+                        .value(t)
+                        .map_err(|cause| format!("edgeEvaluate point: {cause}"))?;
                     points.extend_from_slice(&[p.x(), p.y(), p.z()]);
                 }
             }
             EDGE_EVAL_TANGENT => {
                 for &t in param_inputs {
                     require_finite_scalar(t, "parameter")?;
-                    let (p, d1) = curve.d1(t).map_err(|cause| format!("edgeEvaluate tangent: {cause}"))?;
+                    let (p, d1) = curve
+                        .d1(t)
+                        .map_err(|cause| format!("edgeEvaluate tangent: {cause}"))?;
                     points.extend_from_slice(&[p.x(), p.y(), p.z()]);
                     tangents.extend_from_slice(&[d1.x(), d1.y(), d1.z()]);
                 }
@@ -127,8 +131,9 @@ impl NamedSolid {
             EDGE_EVAL_SECOND_DERIVATIVE => {
                 for &t in param_inputs {
                     require_finite_scalar(t, "parameter")?;
-                    let (p, d1, d2) =
-                        curve.d2(t).map_err(|cause| format!("edgeEvaluate secondDerivative: {cause}"))?;
+                    let (p, d1, d2) = curve
+                        .d2(t)
+                        .map_err(|cause| format!("edgeEvaluate secondDerivative: {cause}"))?;
                     points.extend_from_slice(&[p.x(), p.y(), p.z()]);
                     tangents.extend_from_slice(&[d1.x(), d1.y(), d1.z()]);
                     second_derivatives.extend_from_slice(&[d2.x(), d2.y(), d2.z()]);
@@ -137,8 +142,9 @@ impl NamedSolid {
             EDGE_EVAL_CURVATURE => {
                 for &t in param_inputs {
                     require_finite_scalar(t, "parameter")?;
-                    let (p, d1, d2) =
-                        curve.d2(t).map_err(|cause| format!("edgeEvaluate curvature: {cause}"))?;
+                    let (p, d1, d2) = curve
+                        .d2(t)
+                        .map_err(|cause| format!("edgeEvaluate curvature: {cause}"))?;
                     let t_vec = [d1.x(), d1.y(), d1.z()];
                     let d2_vec = [d2.x(), d2.y(), d2.z()];
                     let (kappa, normal) = curve_curvature_and_normal(t_vec, d2_vec);

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified sketch regions reported with source curve identities rather than native handles.
 use super::*;
-use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet, ProfileLoop};
-use martensite_tkg3d::top_abs::State;
-use martensite_tkmath::gp::Point3;
-use martensite_tktopalgo::brep_class::BRepClassFaceClassifier;
 use crate::{
     feature::work_geometry::WorkGeometryEvaluation, history::ResolvedDocumentSketch,
     sketch::SketchEntityId,
 };
+use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet, ProfileLoop};
+use martensite_tkg3d::top_abs::State;
+use martensite_tkmath::gp::Point3;
+use martensite_tktopalgo::brep_class::BRepClassFaceClassifier;
 #[path = "region_input.rs"]
 pub mod input;
 
@@ -68,10 +68,7 @@ fn line_uses(
             let geometry = index
                 .entity(curve.curve)
                 .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(curve.curve.0), cause))?;
-            if !matches!(
-                geometry,
-                crate::sketch::OwnedSketchGeometry::Line(_)
-            ) {
+            if !matches!(geometry, crate::sketch::OwnedSketchGeometry::Line(_)) {
                 return Err(Phase::Input.refused(
                     Kind::Unsupported,
                     Entity::SketchEntity(curve.curve.0),

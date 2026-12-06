@@ -109,7 +109,7 @@ impl SketchKernelService {
             &curve,
             carrier.first_parameter(),
             carrier.last_parameter(),
-            crate::tolerances::CONFUSION_TOL,
+            0.0,
             &mut bounds,
         )
         .map_err(|cause| cause.to_string())?;

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Detached rounded/rectangular machined Slot cuts with exact Boolean provenance.
 use super::*;
+use crate::{
+    feature::slot::{ResolvedSlotSeat, SlotShape},
+    identity::DerivedReferenceName,
+};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Point3, Vector3};
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIThruSections;
@@ -8,10 +12,6 @@ use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon,
     BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire,
-};
-use crate::{
-    feature::slot::{ResolvedSlotSeat, SlotShape},
-    identity::DerivedReferenceName,
 };
 
 const EXTEND_START_CLEARANCE: f64 = 0.4;
@@ -160,7 +160,9 @@ pub(crate) fn build_slot_tools(
             let top_l = length + (top_w - width);
             let top_wire = build_slot_wire(&frame, shape, top_l, top_w, -extra)?;
             let bot_wire = build_slot_wire(&frame, shape, length, width, cone_h)?;
-            let tol = resolution.map_or(crate::tolerances::COARSE_SOLVER_TOL, |r| r.maximum_tolerance);
+            let tol = resolution.map_or(crate::tolerances::COARSE_SOLVER_TOL, |r| {
+                r.maximum_tolerance
+            });
             let mut loft = BRepOffsetAPIThruSections::new(true, true, tol);
             loft.add_wire(&top_wire);
             loft.add_wire(&bot_wire);

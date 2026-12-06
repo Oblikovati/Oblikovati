@@ -7,6 +7,10 @@ use super::draft_fallback_geom::{
 };
 use super::solid_boolean::{BooleanTool, build_boolean_candidate, entities};
 use super::*;
+use crate::{
+    feature::{FeatureId, sketch_prism::PrismBoolean},
+    identity::DerivedReferenceName,
+};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPICut;
 use martensite_tkbrep::brep::BRepTool;
 use martensite_tkbrep::topexp::{self, Explorer};
@@ -14,10 +18,6 @@ use martensite_tkbrep::topods::{self, Shape};
 use martensite_tkbrep::toptools::IndexedDataMapOfShapeListOfShape;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Direction3, Plane3};
-use crate::{
-    feature::{FeatureId, sketch_prism::PrismBoolean},
-    identity::DerivedReferenceName,
-};
 
 /// Try to construct a topology-changing draft by building exact analytic drafted wedges,
 /// clipping convex corners, and fusing them with `body` when `BRepOffsetAPIDraftAngle` fails.

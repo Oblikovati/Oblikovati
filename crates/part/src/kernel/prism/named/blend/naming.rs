@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assign names from exact history and named incident entities (#4045).
 use super::*;
+use crate::identity::{DerivedReferenceName, ExactReferenceBindings};
 use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
-use crate::identity::{DerivedReferenceName, ExactReferenceBindings};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Immutable shared payload of a validated blend/derived body (#4260).
@@ -25,8 +25,7 @@ pub struct BlendNamedData {
     pub(super) cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
     pub(super) cached_body_properties:
         std::sync::Arc<std::sync::OnceLock<crate::kernel::AnalyticBodyProperties>>,
-    pub(super) cached_topology_summary:
-        std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
+    pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
 }
 
 /// Exact live, split and deleted names for a validated candidate result.

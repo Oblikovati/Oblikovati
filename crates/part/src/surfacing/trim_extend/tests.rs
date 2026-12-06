@@ -341,17 +341,18 @@ fn plane_trim_keep_inside_keeps_negative_side_and_keep_outside_keeps_positive_si
     let outside = trim_surface_by_plane(&plane, origin, normal, TrimKeepRegion::KeepOutside)
         .expect("keepOutside");
 
-    let eval_signed_dists = |body: &crate::feature::non_parametric_base::BrepBodyModel| -> Vec<f64> {
-        body.faces[0].loops[0]
-            .uses
-            .iter()
-            .map(|u| {
-                let p0 = &u.pcurve.as_ref().expect("pcurve").poles[0];
-                let pt = plane.eval(p0.x, p0.y);
-                vec3::dot(vec3::sub(pt, origin), normal)
-            })
-            .collect()
-    };
+    let eval_signed_dists =
+        |body: &crate::feature::non_parametric_base::BrepBodyModel| -> Vec<f64> {
+            body.faces[0].loops[0]
+                .uses
+                .iter()
+                .map(|u| {
+                    let p0 = &u.pcurve.as_ref().expect("pcurve").poles[0];
+                    let pt = plane.eval(p0.x, p0.y);
+                    vec3::dot(vec3::sub(pt, origin), normal)
+                })
+                .collect()
+        };
 
     let in_dists = eval_signed_dists(&inside);
     assert!(

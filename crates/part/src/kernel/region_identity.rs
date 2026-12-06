@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve saved boundary lineage against the kernel's current region arrangement.
-use martensite_tkbo::profile_extrusion::{LoopUse, PlanarRegion, PlanarRegionSet, RegionId};
 use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
+use martensite_tkbo::profile_extrusion::{LoopUse, PlanarRegion, PlanarRegionSet, RegionId};
 use std::{error::Error, fmt};
 
 /// A saved region boundary did not resolve to exactly one current region.

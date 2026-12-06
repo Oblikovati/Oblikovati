@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic bounding box/cylinder envelope construction and size queries for Part Simplify (#3918).
 use super::*;
+use crate::feature::simplify::SimplifyEnvelopeType;
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::{
     bnd::BoundingBox3,
@@ -13,7 +14,6 @@ use martensite_tktopalgo::{
     brep_bnd_lib::BRepBndLib,
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
 };
-use crate::feature::simplify::SimplifyEnvelopeType;
 
 impl NamedSolid {
     /// Compute the exact analytic axis-aligned bounding box `[xmin, ymin, zmin, xmax, ymax, zmax]` in model units (cm).

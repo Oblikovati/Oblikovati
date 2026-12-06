@@ -94,7 +94,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
                         rotated[1] - seed_anchor[1],
                         rotated[2] - seed_anchor[2],
                     ];
-                    if (delta[0].powi(2) + delta[1].powi(2) + delta[2].powi(2)).sqrt() < crate::tolerances::DIRECTION_TOL {
+                    if (delta[0].powi(2) + delta[1].powi(2) + delta[2].powi(2)).sqrt()
+                        < crate::tolerances::DIRECTION_TOL
+                    {
                         crate::kernel::RigidMotion::Rotation {
                             origin: axis.origin,
                             direction: axis.direction,

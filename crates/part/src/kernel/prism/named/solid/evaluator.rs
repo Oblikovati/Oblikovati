@@ -67,22 +67,42 @@ impl PartKernelEvaluator<'_> {
                 .map(|_| ()),
         }
     }
-    pub fn resolve_planar_face(&self, body: &NamedSolid, key: &[u8]) -> Result<SketchPlane, String> {
+    pub fn resolve_planar_face(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<SketchPlane, String> {
         match body {
             NamedSolid::Prism(body) => body.face_plane(self.history, self.document, key),
             NamedSolid::Derived(body) => body.face_plane(self.history, self.document, key),
         }
     }
-    pub(crate) fn resolve_frame_origin(&self, body: &NamedSolid, key: &[u8]) -> Result<[f64; 3], String> {
+    pub(crate) fn resolve_frame_origin(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<[f64; 3], String> {
         body.frame_origin(self.history, self.document, key)
     }
-    pub(crate) fn resolve_topology_point(&self, body: &NamedSolid, key: &[u8]) -> Result<[f64; 3], String> {
+    pub(crate) fn resolve_topology_point(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<[f64; 3], String> {
         body.resolve_topology_point(self.history, self.document, key)
     }
-    pub(crate) fn resolve_straight_edge(&self, body: &NamedSolid, key: &[u8]) -> Result<WorkAxisLine, String> {
+    pub(crate) fn resolve_straight_edge(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<WorkAxisLine, String> {
         body.resolve_straight_edge(self.history, self.document, key)
     }
-    pub(crate) fn resolve_torus_midplane(&self, body: &NamedSolid, key: &[u8]) -> Result<SketchPlane, String> {
+    pub(crate) fn resolve_torus_midplane(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<SketchPlane, String> {
         body.resolve_torus_midplane(self.history, self.document, key)
     }
     pub(crate) fn resolve_tangent_plane_through_point(
@@ -229,17 +249,18 @@ impl PartKernelEvaluator<'_> {
     ) -> Result<(f64, f64), String> {
         self.named_prism_through_all_span(body, plane, direction)
     }
-    pub(crate) fn verify_face_reference(&self, body: &NamedSolid, key: &[u8]) -> Result<(), String> {
+    pub(crate) fn verify_face_reference(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<(), String> {
         body.named_face_shape(self.history, self.document, key)
             .map(|_| ())
     }
     pub(crate) fn evaluate_prism_to_surface(
         &mut self,
         feature: FeatureId,
-        target: Option<(
-            &NamedSolid,
-            crate::feature::sketch_prism::PrismBoolean,
-        )>,
+        target: Option<(&NamedSolid, crate::feature::sketch_prism::PrismBoolean)>,
         input: ResolvedSketchPrism<'_>,
         bounds: crate::feature::sketch_prism::SurfaceExtrudeBounds<'_, NamedSolid>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
@@ -439,7 +460,13 @@ impl PartKernelEvaluator<'_> {
         self.record_evaluation();
         self.evaluate_named_sculpt(feature, target, surfaces, input)
     }
-    pub(crate) fn evaluate_shell(&mut self, f: FeatureId, b: &NamedSolid, openings: &[Vec<u8>], i: crate::feature::shell::ResolvedShell) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    pub(crate) fn evaluate_shell(
+        &mut self,
+        f: FeatureId,
+        b: &NamedSolid,
+        openings: &[Vec<u8>],
+        i: crate::feature::shell::ResolvedShell,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         self.evaluate_named_shell(f, b, openings, i)
     }
@@ -447,12 +474,19 @@ impl PartKernelEvaluator<'_> {
         self.named_body_bounding_diagonal(body)
     }
     pub(crate) fn body_face_count(&self, body: &NamedSolid) -> usize {
-        body.face_reference_keys(self.history, self.document).map_or(0, |keys| keys.len())
+        body.face_reference_keys(self.history, self.document)
+            .map_or(0, |keys| keys.len())
     }
     pub(crate) fn body_facet_count(&self, _body: &NamedSolid) -> usize {
         0
     }
-    pub(crate) fn evaluate_simplify_envelope(&mut self, f: FeatureId, b: &[&NamedSolid], o: u32, t: crate::feature::simplify::SimplifyEnvelopeType) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    pub(crate) fn evaluate_simplify_envelope(
+        &mut self,
+        f: FeatureId,
+        b: &[&NamedSolid],
+        o: u32,
+        t: crate::feature::simplify::SimplifyEnvelopeType,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         self.evaluate_named_simplify_envelope(f, b, o, t)
     }

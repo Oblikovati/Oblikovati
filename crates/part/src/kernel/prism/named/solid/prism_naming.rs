@@ -50,7 +50,11 @@ impl PartKernelEvaluator<'_> {
         let sketch = input.sketch.sketch.id();
         let snapshot = crate::kernel::sketch_prism::evaluate_resolved_prism(input)
             .map_err(|cause| cause.for_feature(feature))?;
-        let output = PrismOutputName { feature, sketch, slot: 0 };
+        let output = PrismOutputName {
+            feature,
+            sketch,
+            slot: 0,
+        };
         self.attach_verified_prism(output, snapshot)
             .map_err(|cause| cause.for_feature(feature))
     }
@@ -64,7 +68,11 @@ impl PartKernelEvaluator<'_> {
         let sketch = input.sketch.sketch.id();
         let (result, resolution) =
             crate::kernel::sketch_prism::certified::evaluate_feature(input, policy, feature)?;
-        let output = PrismOutputName { feature, sketch, slot: 0 };
+        let output = PrismOutputName {
+            feature,
+            sketch,
+            slot: 0,
+        };
         self.name_certified_prism(output, result, resolution)
     }
 
@@ -84,7 +92,11 @@ impl PartKernelEvaluator<'_> {
         slots
             .zip(bodies)
             .map(|(slot, body)| {
-                let output = PrismOutputName { feature, sketch, slot };
+                let output = PrismOutputName {
+                    feature,
+                    sketch,
+                    slot,
+                };
                 self.name_certified_prism(output, body, resolution)
             })
             .collect()

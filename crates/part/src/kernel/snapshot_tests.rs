@@ -124,7 +124,7 @@ fn verify_face_tolerance_isolation(source: &Shape, frozen: &Shape) {
 }
 #[test]
 fn detached_copies_match_occt_properties_and_unique_topology_for_scaled_reversed_inputs() {
-    let corpus = include_str!("snapshot/occt-8.0.0.csv");
+    let corpus = include_str!("snapshot-occt-8.0.0.csv");
     assert_eq!(corpus.lines().count(), 6);
     for line in corpus.lines() {
         let expected: Vec<f64> = line

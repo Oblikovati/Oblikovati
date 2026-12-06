@@ -2,16 +2,16 @@
 //! Chamfer wedge reconstruction and transformed boolean tool builders for Rectangular Pattern (#3918).
 use super::*;
 use crate::kernel::prism::named::blend::extrusion_boolean::BooleanTool;
+use crate::{
+    feature::move_body::ResolvedBodyMotion,
+    identity::{DerivedReferenceName, ReferenceEnvelope},
+};
 use martensite_tkbrep::{brep::BRepTool, topexp, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Point3, Vector3};
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon, BRepBuilderAPITransform,
-};
-use crate::{
-    feature::move_body::ResolvedBodyMotion,
-    identity::{DerivedReferenceName, ReferenceEnvelope},
 };
 
 pub(super) fn build_chamfer_seed_wedges(
@@ -87,7 +87,9 @@ fn wedge_from_chamfer_face(
         (y_axis, v_span, x_axis, u_span)
     };
     let half_w = 0.5 * short_span;
-    let eps = 1.0e-3_f64.min(distance * 0.1).max(crate::tolerances::COARSE_SOLVER_TOL);
+    let eps = 1.0e-3_f64
+        .min(distance * 0.1)
+        .max(crate::tolerances::COARSE_SOLVER_TOL);
     let start_center = add3(center, scale3(long_axis, -(0.5 * long_span + eps)));
     let q0 = add3(start_center, scale3(short_axis, -(half_w + eps)));
     let q1 = add3(start_center, scale3(short_axis, half_w + eps));

@@ -3,9 +3,7 @@ use super::*;
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     history::DocumentSnapshot,
-    parameter::ParameterCollection,
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
-    units::UnitsOfMeasure,
 };
 
 fn test_policy() -> crate::kernel::PrismResolutionPolicy {
@@ -71,29 +69,21 @@ fn ray_at(x: f64, y: f64) -> [[f64; 3]; 2] {
 fn intersecting_regions_and_closed_loop_perimeters_pick_accurately() {
     let mut snapshot = DocumentSnapshot {
         sketches: intersecting_sketches(),
-        parameters: ParameterCollection::new(UnitsOfMeasure::default()),
-        work_geometry: Default::default(),
-        assets: Default::default(),
-        assembly: None,
-        drawing: None,
-        model_states: None,
-        ipart_factory: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: None,
-        sketch_settings: None,
-        properties: Default::default(),
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
+        ..Default::default()
     };
+    let limits = crate::eval_source::SketchSolveLimits::default();
     snapshot.sketches = snapshot
         .sketches
-        .solve_pending(&snapshot.parameters, Default::default(), || false)
-        .candidate;
+        .solve_pending_with_limits(
+            &snapshot.parameters,
+            limits.max_iterations,
+            limits.max_trial_steps,
+            limits.relative_tolerance,
+            limits.rank_tolerance,
+            || false,
+            |_| Ok(Vec::new()),
+        )
+        .0;
     let resolved = || {
         snapshot
             .require_converged_resolved_sketch(DocumentSketchId(1))

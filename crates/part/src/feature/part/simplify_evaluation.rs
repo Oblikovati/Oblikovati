@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Simplify body exclusion and envelope replacement during ordered part replay (#3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::feature::{
     FeatureId,
     simplify::{SimplifyBodyMode, SimplifyDefinition, SimplifyEnvelopeMode},

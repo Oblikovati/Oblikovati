@@ -2,6 +2,7 @@
 //! Convert one atomic planar face from an intersecting sketch into a single-cell `SketchProfile`.
 use super::regions::{SketchRegionBoundary, SketchRegionCurveUse};
 use super::*;
+use crate::sketch::SketchEntityId;
 use martensite_tkbo::profile_extrusion::{
     ArcSense, ProfileCurve, ProfileCurveId, ProfileVertex, ProfileVertexId, SketchProfile,
 };
@@ -16,7 +17,6 @@ use martensite_tkg3d::{
     top_abs::{Orientation, ShapeEnum},
 };
 use martensite_tkmath::geom_abs::CurveType;
-use crate::sketch::SketchEntityId;
 use std::collections::BTreeMap;
 
 pub(super) fn face_to_single_profile(
@@ -156,7 +156,9 @@ impl CellProfileBuilder {
                         Phase::Profile.native(Entity::Body, "edge circle".into(), cause)
                     })?;
                     let center = [circle.location().x(), circle.location().y()];
-                    if (last - first - std::f64::consts::TAU).abs() <= crate::tolerances::COARSE_SOLVER_TOL {
+                    if (last - first - std::f64::consts::TAU).abs()
+                        <= crate::tolerances::COARSE_SOLVER_TOL
+                    {
                         self.curves.push(ProfileCurve::Circle {
                             id: curve_id,
                             center,

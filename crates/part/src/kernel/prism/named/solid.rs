@@ -193,13 +193,13 @@ impl NamedSolid {
             Self::Prism(body) => body
                 .reference_keys(history, document)?
                 .into_iter()
-                .filter_map(|key| {
-                    match crate::identity::ReferenceEnvelope::decode(&key) {
+                .filter_map(
+                    |key| match crate::identity::ReferenceEnvelope::decode(&key) {
                         Ok(envelope) if envelope.kind == 1 => Some(Ok(key)),
                         Ok(_) => None,
                         Err(cause) => Some(Err(cause.to_string())),
-                    }
-                })
+                    },
+                )
                 .collect(),
             Self::Derived(body) => body.keys_of_kinds(history, document, &[1]),
         }

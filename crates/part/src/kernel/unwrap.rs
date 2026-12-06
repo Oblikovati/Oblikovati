@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Unwrap evaluation: unfold selected solid faces into an oriented planar surface shell.
+use crate::feature::{
+    FeatureId,
+    part::PartFeatureFailure,
+    unwrap::{ResolvedUnwrap, UnwrapAlignment},
+};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
@@ -9,11 +14,6 @@ use martensite_tkmath::{bnd::BoundingBox3, gp::Point3};
 use martensite_tktopalgo::{
     brep_bnd_lib::BRepBndLib,
     brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon},
-};
-use crate::feature::{
-    FeatureId,
-    part::PartFeatureFailure,
-    unwrap::{ResolvedUnwrap, UnwrapAlignment},
 };
 
 impl CertifiedNamedSolidEvaluator<'_> {

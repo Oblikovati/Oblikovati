@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic source conversion in authored order; unsupported curves decline before construction.
 use super::super::*;
+use crate::sketch::{OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchPlane};
 use martensite_tkbo::profile_extrusion::{
     ArcSense, ProfileCurve, ProfileCurveId, ProfilePlane, ProfileVertex, ProfileVertexId,
     SketchProfile,
 };
-use crate::sketch::{OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchPlane};
 use std::collections::BTreeMap;
 
 pub fn profile(
@@ -130,7 +130,9 @@ fn spline_curve(
         return Err(unsupported(id));
     };
     let Some(def) = oblikovati_sketch::SketchKernelService::resolve_spline_definition(sketch, id)
-        .map_err(|cause| Phase::Input.refused(Kind::InvalidInput, Entity::SketchEntity(id.0), cause))?
+        .map_err(|cause| {
+        Phase::Input.refused(Kind::InvalidInput, Entity::SketchEntity(id.0), cause)
+    })?
     else {
         return Err(unsupported(id));
     };

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Persist document-owned iPart factory tables in their own schema-2 YAML section.
 use super::*;
-use oblikovati_api::types::DOCUMENT_PART;
 use crate::ipart_factory::IpartFactory;
+use oblikovati_api::types::DOCUMENT_PART;
 
 const SECTION: &str = "partIpartFactory";
 

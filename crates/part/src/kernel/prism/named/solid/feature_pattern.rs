@@ -256,8 +256,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             Ok(())
         };
 
-        let mut base_copy = crate::kernel::checked_shape::copy_shape(base_shape, "surface pattern seed")
-            .map_err(|e| failure(e.to_string()))?;
+        let mut base_copy =
+            crate::kernel::checked_shape::copy_shape(base_shape, "surface pattern seed")
+                .map_err(|e| failure(e.to_string()))?;
         add_faces(
             base_copy.shape().map_err(|e| failure(e.to_string()))?,
             &mut combined,

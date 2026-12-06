@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Symmetric (mid-plane) tapered extrusion built by fusing two opposite tapered halves (#4231).
 use super::{blend::extrusion_boolean::BooleanTool, extrude_trim_helpers::*, *};
-use martensite_tkbrep::topods::Shape;
 use crate::{
     feature::sketch_prism::{PrismBoolean, ResolvedSketchPrism, SketchPrismSelection},
     identity::{
@@ -9,6 +8,7 @@ use crate::{
     },
     sketch::SketchPlane,
 };
+use martensite_tkbrep::topods::Shape;
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_symmetric_tapered_prism(

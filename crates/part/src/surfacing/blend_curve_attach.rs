@@ -114,11 +114,7 @@ pub fn closest_curve_endpoints(
             CurveEnd::Start,
             vec3::dist(pa_start, pb_start),
         ),
-        (
-            CurveEnd::Start,
-            CurveEnd::End,
-            vec3::dist(pa_start, pb_end),
-        ),
+        (CurveEnd::Start, CurveEnd::End, vec3::dist(pa_start, pb_end)),
     ];
 
     let mut best = (CurveEnd::End, CurveEnd::Start);

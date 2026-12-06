@@ -13,12 +13,12 @@ use crate::kernel::{
     EvaluationPhase as Phase, FaceProbe, PlanarProfileLoop, ReleaseProbeProperties,
     TopologySummary,
 };
+use crate::sketch::SketchPlane;
 use martensite_tkbrep::{topexp, topods::Shape, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis1, Direction3, Point3};
 use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeRevol, BRepPrimAPIMakeSweep};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::sketch::SketchPlane;
 pub use solid::{RevolveCandidate, SurfaceRevolveCandidate, build_revolve, build_surface_revolve};
 use std::f64::consts::TAU;
 

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate named Replace Face inputs and resolve replacement face bodies before replacing a current body (#3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
 use crate::feature::{FeatureId, replace_face::ReplaceFaceDefinition};
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Surface Extend features during ordered part replay (#3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
 use crate::feature::{
     FeatureId,
     extend_surface::{
@@ -52,7 +49,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         &self,
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &ExtendSurfaceDefinition,
-    ) -> Result<ResolvedExtendSurfaceExtent, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<ResolvedExtendSurfaceExtent, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         match definition.extent() {
             ExtendSurfaceExtent::Distance(distance) => {
                 Ok(ResolvedExtendSurfaceExtent::Distance(*distance))

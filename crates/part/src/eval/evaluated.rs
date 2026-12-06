@@ -173,21 +173,31 @@ impl EvaluatedPart {
         direction: [f64; 3],
     ) -> Result<Option<PickedFace>, DomainError> {
         let mut best: Option<PickedFace> = None;
-        for ((feature_id, output_slot), body) in self.evaluation.ordered_body_slots() {
-            if let Some((face_key, depth)) = body
-                .face_key_on_line(&self.scope, self.document, [origin, direction])
-                .map_err(|e| eval_err("pick_face", e))?
-                && best.as_ref().is_none_or(|b| depth < b.depth)
+        for (slot, body) in self.evaluation.ordered_body_slots() {
+            if let Some(hit) = self.pick_body_face(slot, body, [origin, direction])?
+                && best.as_ref().is_none_or(|b| hit.depth < b.depth)
             {
-                best = Some(PickedFace {
-                    feature_id,
-                    output_slot,
-                    face_key,
-                    depth,
-                });
+                best = Some(hit);
             }
         }
         Ok(best)
+    }
+
+    fn pick_body_face(
+        &self,
+        (feature_id, output_slot): (FeatureId, u32),
+        body: &NamedSolid,
+        ray: [[f64; 3]; 2],
+    ) -> Result<Option<PickedFace>, DomainError> {
+        let hit = body
+            .face_key_on_line(&self.scope, self.document, ray)
+            .map_err(|e| eval_err("pick_face", e))?;
+        Ok(hit.map(|(face_key, depth)| PickedFace {
+            feature_id,
+            output_slot,
+            face_key,
+            depth,
+        }))
     }
 
     /// Analytic B-Rep ray-edge picking across all live bodies; returns `None` in empty space.

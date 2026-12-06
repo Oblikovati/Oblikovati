@@ -189,9 +189,15 @@ fn rebuild_surface_once(
         None
     };
 
-    let rebuilt =
-        NurbsSurfacePatch::new(target_u_deg, target_v_deg, u_knots, v_knots, cv_grid, weights)
-            .map_err(|e| e.to_string())?;
+    let rebuilt = NurbsSurfacePatch::new(
+        target_u_deg,
+        target_v_deg,
+        u_knots,
+        v_knots,
+        cv_grid,
+        weights,
+    )
+    .map_err(|e| e.to_string())?;
 
     // Measure max Euclidean deviation on a dense check grid.
     let cu = (target_u_spans * 4 + 1).max(17);

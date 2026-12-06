@@ -14,10 +14,10 @@ fn named_members_and_active_selection_round_trip() {
 }
 #[test]
 fn authored_property_cells_survive_native_yaml_round_trip() {
-    use oblikovati_api::types::{ModelStatePropertyKey, Variant, VariantValue};
     use crate::model_state::{
         ModelStatePropertyBase, ModelStatePropertyTable, ModelStatePropertyValue,
     };
+    use oblikovati_api::types::{ModelStatePropertyKey, Variant, VariantValue};
     let package = DocumentPackage::empty(DOCUMENT_PART, "Part");
     let mut members = ModelStateMembers::default();
     members.insert(2, "Review").unwrap();
@@ -43,9 +43,9 @@ fn authored_property_cells_survive_native_yaml_round_trip() {
     }]);
     members.set_property_table(table).unwrap();
     members
-        .set_table_columns(vec![
-            crate::model_state::ModelStateTableColumn::Property(key.clone()),
-        ])
+        .set_table_columns(vec![crate::model_state::ModelStateTableColumn::Property(
+            key.clone(),
+        )])
         .unwrap();
     let encoded = package
         .with_model_states(Some(&members))

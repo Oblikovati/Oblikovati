@@ -324,8 +324,8 @@ fn validate_solved_sources(
         }
         current.geometry.points = original.geometry.points.clone();
     }
-    let restored = crate::document_sketch::DocumentSketches::from_recipe(&after)
-        .map_err(failure)?;
+    let restored =
+        crate::document_sketch::DocumentSketches::from_recipe(&after).map_err(failure)?;
     if !base.sketches.same_recipe(&restored) {
         return Err(failure(
             "solver output: expected unchanged sketch sources apart from solved point positions",

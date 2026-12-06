@@ -21,10 +21,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
 pub(super) fn to_rigid_motion(motion: &ResolvedBodyMotion) -> crate::kernel::RigidMotion {
     match motion {
         ResolvedBodyMotion::Translation(vector) => crate::kernel::RigidMotion::Translation(*vector),
-        ResolvedBodyMotion::Reflection { origin, normal } => crate::kernel::RigidMotion::Reflection {
-            origin: *origin,
-            normal: *normal,
-        },
+        ResolvedBodyMotion::Reflection { origin, normal } => {
+            crate::kernel::RigidMotion::Reflection {
+                origin: *origin,
+                normal: *normal,
+            }
+        }
         ResolvedBodyMotion::Rotation {
             origin,
             direction,

@@ -4,6 +4,15 @@ use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
     EvaluationFailureKind, EvaluationPhase, NamedSolid,
 };
+use crate::{
+    feature::{
+        FeatureId,
+        part::PartFeatureFailure,
+        sketch_prism::PrismBoolean,
+        sketch_rib::{ResolvedSketchRib, RibDirection, RibThickenSide},
+    },
+    sketch::{SketchEntityId, SketchPlane},
+};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::{
     bnd::BoundingBox3,
@@ -17,15 +26,6 @@ use martensite_tktopalgo::{
         BRepBuilderAPIMakeVertex,
     },
     brep_extrema::BRepExtremaDistShapeShape,
-};
-use crate::{
-    feature::{
-        FeatureId,
-        part::PartFeatureFailure,
-        sketch_prism::PrismBoolean,
-        sketch_rib::{ResolvedSketchRib, RibDirection, RibThickenSide},
-    },
-    sketch::{SketchEntityId, SketchPlane},
 };
 
 const BOUNDS_EPS: f64 = 1e-4;

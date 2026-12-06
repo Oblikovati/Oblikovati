@@ -23,14 +23,14 @@ pub use regions::{
 pub(crate) mod certified;
 mod incidence;
 pub(crate) mod profile_extent;
+pub use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
+use crate::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismProbeDefinition, PrismProbeSnapshot,
 };
-pub use certified::retain_certified_sketch_prism;
-pub use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
-use crate::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
 use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot};
+pub use certified::retain_certified_sketch_prism;
 pub use profile_extent::{SketchProfileExtent, sketch_profile_extent};
 /// Consume current converged geometry and placement before retaining a diagnostic prism.
 /// Example: `retain_selected_sketch_prism(&snapshot, sketch_id, &selection, [0., 0., 2.])?`.
@@ -87,9 +87,10 @@ pub(crate) fn evaluate_resolved_prism(
         resolved.displacement,
     )
     .map_err(|error| error.for_sketch(sketch_id, format!("document sketch {:?}", sketch_id)))?;
-    crate::kernel::prism::build_prism(&native, resolved.sweep_start, resolved.taper_radians).map_err(
-        |error| error.for_sketch(sketch_id, format!("document sketch {:?} prism", sketch_id)),
-    )
+    crate::kernel::prism::build_prism(&native, resolved.sweep_start, resolved.taper_radians)
+        .map_err(|error| {
+            error.for_sketch(sketch_id, format!("document sketch {:?} prism", sketch_id))
+        })
 }
 
 fn selected_definition(

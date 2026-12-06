@@ -94,7 +94,8 @@ impl PrismResolutionPolicy {
         match policy {
             Self::Fixed(resolution) => Ok(resolution),
             Self::ModelRelative { .. } => {
-                let extent = crate::kernel::sketch_prism::profile_extent::resolved_profile_extent(sketch)?;
+                let extent =
+                    crate::kernel::sketch_prism::profile_extent::resolved_profile_extent(sketch)?;
                 policy.for_size(extent.diagonal).map_err(|cause| {
                     crate::kernel::EvaluationPhase::Input
                         .refused(

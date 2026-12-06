@@ -273,11 +273,14 @@ fn point_in_circumcircle(p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> 
     let (ax, ay) = (a[0] - p[0], a[1] - p[1]);
     let (bx, by) = (b[0] - p[0], b[1] - p[1]);
     let (cx, cy) = (c[0] - p[0], c[1] - p[1]);
-    let det = (ax * ax + ay * ay) * (bx * cy - cx * by)
-        - (bx * bx + by * by) * (ax * cy - cx * ay)
+    let det = (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay)
         + (cx * cx + cy * cy) * (ax * by - bx * ay);
     let area = orient2d(a, b, c);
-    if area > 0.0 { det > crate::tolerances::SINGULARITY_TOL } else { det < -crate::tolerances::SINGULARITY_TOL }
+    if area > 0.0 {
+        det > crate::tolerances::SINGULARITY_TOL
+    } else {
+        det < -crate::tolerances::SINGULARITY_TOL
+    }
 }
 
 #[cfg(test)]

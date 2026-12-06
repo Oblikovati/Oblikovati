@@ -219,7 +219,10 @@ impl MarkDefinition {
     }
 
     /// Collect feature and sketch read dependencies; example: `mark.reads(snapshot)?`.
-    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(&self, snapshot: &S) -> Result<FeatureReadFootprint, String> {
+    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
+        &self,
+        snapshot: &S,
+    ) -> Result<FeatureReadFootprint, String> {
         let part = snapshot.to_part_eval_snapshot();
         let snapshot = &part;
         let mut keys = BTreeSet::new();
@@ -329,7 +332,8 @@ fn sample_one_curve_2d(
             .point(arc.end)
             .map_err(|cause| format!("mark arc {curve_id:?}: {cause}"))?
             .position;
-        let radius = ((start[0] - center[0]).hypot(start[1] - center[1])).max(crate::tolerances::DIRECTION_TOL);
+        let radius = ((start[0] - center[0]).hypot(start[1] - center[1]))
+            .max(crate::tolerances::DIRECTION_TOL);
         let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
         let mut a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
         if arc.counter_clockwise {

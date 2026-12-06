@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{
-    PartFeatureDefinition, PartFeatureProgramError, body_resolution::resolve_body_face,
-};
+use super::{PartFeatureDefinition, PartFeatureProgramError, body_resolution::resolve_body_face};
 use crate::{
     feature::{
         FeatureHealthRecord, FeatureId, FeatureReplayController,
@@ -27,7 +25,8 @@ impl PartBlendKind {
     /// Decline an unavailable operation; example: `kind.unsupported()`.
     pub fn unsupported<Failure>(self) -> PartFeatureFailure<Failure> {
         let kind = match self {
-            Self::Fillet => "fillet", Self::Chamfer => "chamfer",
+            Self::Fillet => "fillet",
+            Self::Chamfer => "chamfer",
         };
         PartFeatureFailure::Unsupported(format!(
             "{kind}: expected an available named-edge evaluator"
@@ -224,7 +223,8 @@ impl DocumentSnapshot {
         backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
-    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
+    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError>
+    {
         self.replay_part_with_sketches_observed(backend, options, cancelled, &mut |_, _| {})
     }
     pub(super) fn replay_part_with_sketches_observed<'a>(
@@ -236,7 +236,8 @@ impl DocumentSnapshot {
             &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
             &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
         ),
-    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
+    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError>
+    {
         let range = self.part_replay_range()?;
         let sequence =
             super::body_dependencies::with_replacement_reads(self.effective_work_geometry())?;
@@ -452,42 +453,34 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             PartFeatureDefinition::ExtendSurface(definition) => {
                 self.evaluate_extend_surface(backend, id, definition)
             }
-            PartFeatureDefinition::BoundaryPatch(definition) => {
-                self.evaluate_boundary_patch(snapshot, backend, id, definition)
+            PartFeatureDefinition::BoundaryPatch(d) => {
+                self.evaluate_boundary_patch(snapshot, backend, id, d)
             }
-            PartFeatureDefinition::RuledSurface(definition) => {
-                self.evaluate_ruled_surface(backend, id, definition)
+            PartFeatureDefinition::RuledSurface(d) => self.evaluate_ruled_surface(backend, id, d),
+            PartFeatureDefinition::FitMeshFace(d) => self.evaluate_fit_mesh_face(backend, id, d),
+            PartFeatureDefinition::BendPart(d) => self.evaluate_bend_part(snapshot, backend, id, d),
+            PartFeatureDefinition::Freeform(d) => self.evaluate_freeform(backend, id, d),
+            PartFeatureDefinition::NonParametricBase(d) => {
+                self.evaluate_non_parametric_base(backend, id, d)
             }
-            PartFeatureDefinition::FitMeshFace(definition) => {
-                self.evaluate_fit_mesh_face(backend, id, definition)
+            PartFeatureDefinition::Surfacing(d) => {
+                self.evaluate_surfacing_feature(snapshot, backend, id, d)
             }
-            PartFeatureDefinition::BendPart(definition) => {
-                self.evaluate_bend_part(snapshot, backend, id, definition)
+            PartFeatureDefinition::Simplify(d) => self.evaluate_simplify(backend, id, d),
+            PartFeatureDefinition::Mirror(d) => self.evaluate_mirror(snapshot, backend, id, d),
+            PartFeatureDefinition::CircularPattern(d) => {
+                self.evaluate_circular_pattern(snapshot, backend, id, d)
             }
-            PartFeatureDefinition::Freeform(def) => self.evaluate_freeform(backend, id, def),
-            PartFeatureDefinition::NonParametricBase(def) => {
-                self.evaluate_non_parametric_base(backend, id, def)
-            }
-            PartFeatureDefinition::Surfacing(def) => {
-                self.evaluate_surfacing_feature(snapshot, backend, id, def)
-            }
-            PartFeatureDefinition::Simplify(def) => self.evaluate_simplify(backend, id, def),
-            PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
-            PartFeatureDefinition::CircularPattern(def) => {
-                self.evaluate_circular_pattern(snapshot, backend, id, def)
-            }
-            PartFeatureDefinition::SketchDrivenPattern(def) => {
-                self.evaluate_sketch_driven_pattern(snapshot, backend, id, def)
+            PartFeatureDefinition::SketchDrivenPattern(d) => {
+                self.evaluate_sketch_driven_pattern(snapshot, backend, id, d)
             }
             PartFeatureDefinition::RepairBodies(d) => self.evaluate_repair_bodies(backend, id, d),
-            definition @ PartFeatureDefinition::RectangularPattern(_) => {
-                self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
+            d @ PartFeatureDefinition::RectangularPattern(_) => {
+                self.evaluate_extrusion_pattern(snapshot, backend, id, d)
             }
-            PartFeatureDefinition::Shell(definition) => {
-                self.evaluate_shell(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::WorkPlaneExtended(definition) => {
-                self.evaluate_work_plane_extended(snapshot, backend, id, definition)
+            PartFeatureDefinition::Shell(d) => self.evaluate_shell(snapshot, backend, id, d),
+            PartFeatureDefinition::WorkPlaneExtended(d) => {
+                self.evaluate_work_plane_extended(snapshot, backend, id, d)
             }
             _ => self.evaluate_datum_entry(snapshot, backend, id),
         }

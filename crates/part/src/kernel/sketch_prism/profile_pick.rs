@@ -3,7 +3,7 @@
 use super::intersecting::ResolvedRegionList;
 use super::regions::{classify_region_list, input, resolved_region_list};
 use super::*;
-use oblikovati_sketch::SketchKernelService;
+use crate::{history::ResolvedDocumentSketch, sketch::SketchEntityId};
 use martensite_tkbo::profile_extrusion::{
     PlanarRegion, ProfileCurve, ProfileCurveId, ProfileVertexId, SketchProfile,
     build_planar_regions,
@@ -21,7 +21,7 @@ use martensite_tkg3d::{
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::gp::Point3;
 use martensite_tktopalgo::{brep_class::BRepClassFaceClassifier, brep_gprop::BRepGProp};
-use crate::{history::ResolvedDocumentSketch, sketch::SketchEntityId};
+use oblikovati_sketch::SketchKernelService;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Result of hovering or clicking a sketch during feature profile selection.
@@ -120,8 +120,13 @@ pub fn pick_sketch_profile_with_triangles(
     ray: [[f64; 3]; 2],
     perimeter_tolerance: f64,
     options: crate::kernel::PrismMeshOptions,
-) -> Result<Option<(SketchProfilePickTarget, Vec<crate::kernel::prism::DisplayTriangle>)>, EvaluationFailure>
-{
+) -> Result<
+    Option<(
+        SketchProfilePickTarget,
+        Vec<crate::kernel::prism::DisplayTriangle>,
+    )>,
+    EvaluationFailure,
+> {
     let Some((target, all_regions)) =
         pick_profile_with_regions(sketch, policy, ray, perimeter_tolerance)?
     else {
@@ -407,7 +412,13 @@ fn analytic_interior_point(
             continue;
         }
         let unit = [perp[0] / len, perp[1] / len, perp[2] / len];
-        for step in [1e-2, 1e-3, 1e-4, crate::tolerances::COARSE_SOLVER_TOL, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL] {
+        for step in [
+            1e-2,
+            1e-3,
+            1e-4,
+            crate::tolerances::COARSE_SOLVER_TOL,
+            crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+        ] {
             for sign in [1., -1.] {
                 let candidate = Point3::new(
                     mid.x() + sign * step * unit[0],

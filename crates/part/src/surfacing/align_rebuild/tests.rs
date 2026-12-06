@@ -408,7 +408,10 @@ fn b2_b3_mismatched_span_align_g1_g2_and_low_cross_degree_elevation() {
         33,
     )
     .expect("cont G1");
-    assert!(cont_g1.meets(ContinuityOrder::G1Tangent, tol), "{cont_g1:?}");
+    assert!(
+        cont_g1.meets(ContinuityOrder::G1Tangent, tol),
+        "{cont_g1:?}"
+    );
 
     let (aligned_g2, rep_g2) = align_surface_edge_with_report(
         &hood,

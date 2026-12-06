@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{section_body::bind_named_faces_section_body, *};
-use crate::kernel::coil::{CoilCandidate, CoilFaceRole};
 use crate::identity::SemanticReferenceName;
+use crate::kernel::coil::{CoilCandidate, CoilFaceRole};
 
 impl BlendNamedTopology {
     pub(in crate::kernel::prism::named) fn from_coil(

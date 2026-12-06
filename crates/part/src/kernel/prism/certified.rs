@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Released region and extrusion operations, retaining measured tolerance and source lineage.
 use super::*;
+use crate::feature::sketch_prism::SketchPrismSelection;
 use martensite_tkbo::profile_extrusion::{
     ExtrudeOptions, HistoryRole, HistorySource, OperationResult, PlanarRegion, Resolution,
     ResultEntity, SketchProfile, ToleranceCap, extrude,
 };
-use crate::feature::sketch_prism::SketchPrismSelection;
 use std::collections::BTreeSet;
 
 /// A validated solid and its measured maximum vertex, edge and face tolerances.
@@ -221,8 +221,11 @@ fn retain_result(
         {
             record.point = super::provenance::representative(shape, "taper topology")?;
         }
-        let achieved =
-            crate::kernel::checked_shape::measured_tolerances(&tapered.shape, maximum, "extrusion taper")?;
+        let achieved = crate::kernel::checked_shape::measured_tolerances(
+            &tapered.shape,
+            maximum,
+            "extrusion taper",
+        )?;
         let (body, subentity_shapes) = snapshot::capture_prism_with_subentities(
             &tapered.shape,
             &tapered.faces,

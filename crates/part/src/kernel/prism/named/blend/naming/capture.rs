@@ -25,8 +25,9 @@ impl CapturedBlendTopology {
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        let bindings =
-            crate::kernel::prism::named::captured::prepare_index(candidate, dependent, document, entries)?;
+        let bindings = crate::kernel::prism::named::captured::prepare_index(
+            candidate, dependent, document, entries,
+        )?;
         Ok((
             crate::history::PreparedValue::new(candidate, self),
             bindings,

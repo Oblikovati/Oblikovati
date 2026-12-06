@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Emboss evaluation on top of the named sketch-prism Boolean pipeline.
-use crate::kernel::{
-    CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure, EvaluationFailureKind,
-    EvaluationPhase, NamedSolid,
-};
 use crate::feature::{
     FeatureId,
     part::PartFeatureFailure,
     sketch_emboss::{EmbossType, ResolvedSketchEmboss},
     sketch_prism::{PrismBoolean, ResolvedSketchPrism, ThroughAllDirection},
+};
+use crate::kernel::{
+    CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure, EvaluationFailureKind,
+    EvaluationPhase, NamedSolid,
 };
 
 const PLANE_INTERIOR_EPS: f64 = 1e-6;

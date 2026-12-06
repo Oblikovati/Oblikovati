@@ -11,6 +11,17 @@ use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
 };
+use crate::{
+    feature::{
+        FeatureId,
+        freeform::{
+            FreeformBoxDirection, ResolvedFreeform, ResolvedFreeformBox, ResolvedFreeformPrimitive,
+            ResolvedFreeformQuadball, ResolvedFreeformSphere, ResolvedFreeformTorus,
+        },
+        part::PartFeatureFailure,
+    },
+    sketch::SketchPlane,
+};
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topexp::Explorer,
@@ -26,17 +37,6 @@ use martensite_tkprim::brep_prim_api::{
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
     brep_check::BRepCheckAnalyzer,
-};
-use crate::{
-    feature::{
-        FeatureId,
-        freeform::{
-            FreeformBoxDirection, ResolvedFreeform, ResolvedFreeformBox, ResolvedFreeformPrimitive,
-            ResolvedFreeformQuadball, ResolvedFreeformSphere, ResolvedFreeformTorus,
-        },
-        part::PartFeatureFailure,
-    },
-    sketch::SketchPlane,
 };
 
 impl CertifiedNamedSolidEvaluator<'_> {
@@ -236,7 +236,8 @@ pub(super) fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), 
     }
     let props = crate::kernel::analytic_body::volume_integrals(shape, label)?;
     let summary = crate::kernel::analytic_body::geometry_integrals(&props, label)?;
-    if !summary.volume.is_finite() || summary.volume <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+    if !summary.volume.is_finite() || summary.volume <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Err(format!(
             "{label} volume {}: expected positive finite solid volume",
             summary.volume

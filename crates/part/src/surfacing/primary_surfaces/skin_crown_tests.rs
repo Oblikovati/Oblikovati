@@ -85,7 +85,10 @@ fn skin_crown_flip_shape_and_position_control_surface_geometry_with_serde_defaul
     let z_base = base.eval(0.5, 0.5)[2];
     let z_flip = flipped.eval(0.5, 0.5)[2];
     assert!((z_base.abs() - 2.0).abs() < 1e-9);
-    assert!((z_base + z_flip).abs() < 1e-9, "Crown Flip must negate bulge");
+    assert!(
+        (z_base + z_flip).abs() < 1e-9,
+        "Crown Flip must negate bulge"
+    );
 
     // Shifted crown reaches exact height at v=0.25 and has its apex closer to section 0 (y < 5).
     let pt_shifted = shifted.eval(0.5, 0.25);

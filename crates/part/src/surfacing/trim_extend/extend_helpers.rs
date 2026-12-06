@@ -74,8 +74,8 @@ pub(crate) fn extend_u_max_circular(
     let nu = patch.poles_u();
     let nv = patch.poles_v();
     let p = patch.u_degree;
-    let avg_speed = (derivs.iter().map(|(d1, _)| vec3::norm(*d1)).sum::<f64>() / nv as f64)
-        .max(TANGENT_EPS);
+    let avg_speed =
+        (derivs.iter().map(|(d1, _)| vec3::norm(*d1)).sum::<f64>() / nv as f64).max(TANGENT_EPS);
     let du_ext = distance / avg_speed;
     let (_, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();

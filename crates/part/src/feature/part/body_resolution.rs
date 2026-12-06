@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve an exact body or face name without accepting ambiguous matches.
 use super::body_lineage::{BodyLineageIndex, BodySlot};
-use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::feature::{
     FeatureId, work_geometry::WorkGeometryError, work_plane::WorkPlaneFaceReference,
 };
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use std::collections::BTreeMap;
 
 pub(super) fn resolve_body_slot(
@@ -128,7 +128,8 @@ impl super::PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         evaluate: impl FnOnce(
             &mut PartKernelEvaluator<'_>,
             &NamedSolid,
-        ) -> Result<NamedSolid, super::PartFeatureFailure<EvaluationFailure>>,
+        )
+            -> Result<NamedSolid, super::PartFeatureFailure<EvaluationFailure>>,
     ) -> Result<(), super::PartFeatureFailure<EvaluationFailure>> {
         let slot = resolve_body_slot(
             &self.bodies,

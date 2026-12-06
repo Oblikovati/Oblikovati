@@ -272,7 +272,10 @@ fn require_positive(value: f64, label: &str) -> Result<f64, String> {
 }
 
 fn require_angle(value: f64) -> Result<f64, String> {
-    if !value.is_finite() || value <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL || value >= MAX_BEND_ANGLE_RAD {
+    if !value.is_finite()
+        || value <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        || value >= MAX_BEND_ANGLE_RAD
+    {
         return Err(format!(
             "bend part angle {value} rad: expected a finite angle in (0, 2*pi)"
         ));

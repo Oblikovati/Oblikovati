@@ -15,9 +15,7 @@ pub mod part_design_views;
 pub mod shape_generator;
 pub mod work_planes;
 
-pub(crate) use oblikovati_foundation::{
-    DocumentResource as PackageResource, ResourceContents,
-};
+pub(crate) use oblikovati_foundation::{DocumentResource as PackageResource, ResourceContents};
 pub(crate) use oblikovati_sketch::{LegacySketchCandidate, SketchCodec};
 pub(crate) use oblikovati_storage::{PackageCodecError, PackageManifest, RawDocumentPackage};
 pub(crate) use serde_yaml_ng::{Mapping, Value};
@@ -43,7 +41,12 @@ pub(crate) mod sketches {
     }
 }
 
-pub(crate) mod validation {}
+pub(crate) mod validation {
+    #[cfg(test)]
+    pub(crate) fn validate_root(_root: &super::Mapping) -> Result<(), super::PackageCodecError> {
+        Ok(())
+    }
+}
 
 /// Thin wrapper over `RawDocumentPackage` + resources used by the migrated Part section codecs.
 #[derive(Clone, Debug, PartialEq)]
@@ -146,12 +149,8 @@ impl PartPackage {
         sketch_high_water: u64,
         entity_high_water: u64,
     ) -> Result<Self, PackageCodecError> {
-        let raw = SketchCodec::with_sketches(
-            &self.raw,
-            sketches,
-            sketch_high_water,
-            entity_high_water,
-        )?;
+        let raw =
+            SketchCodec::with_sketches(&self.raw, sketches, sketch_high_water, entity_high_water)?;
         Ok(Self {
             raw,
             resources: self.resources.clone(),
@@ -159,7 +158,9 @@ impl PartPackage {
     }
 
     /// Prepare legacy schema-1/2 sketch candidates via `oblikovati-sketch::SketchCodec`.
-    pub fn prepare_legacy_sketch_candidate(&self) -> Result<LegacySketchCandidate, PackageCodecError> {
+    pub fn prepare_legacy_sketch_candidate(
+        &self,
+    ) -> Result<LegacySketchCandidate, PackageCodecError> {
         SketchCodec::prepare_legacy_sketch_candidate(&self.raw)
     }
 }

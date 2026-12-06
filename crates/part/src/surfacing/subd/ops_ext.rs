@@ -248,7 +248,9 @@ pub fn subd_check_model(cage: &SubdCage) -> SubdModelCheckReport {
         let mut unique = BTreeSet::new();
         let valid_indices =
             face.len() >= 3 && face.iter().all(|&vi| vi < v_count && unique.insert(vi));
-        if !valid_indices || face_area_norm(face, &cage.vertices) < crate::tolerances::SINGULARITY_TOL {
+        if !valid_indices
+            || face_area_norm(face, &cage.vertices) < crate::tolerances::SINGULARITY_TOL
+        {
             degenerate_faces.push(fi);
         }
         if face.len() >= 2 {

@@ -18,7 +18,11 @@ fn ui_compare_sec4_four_edit_points_chord_natural_cubic_matches_alias_structure(
     };
     let curve = spec.build().expect("chord natural cubic edit-point curve");
     assert_eq!(curve.degree, 3);
-    assert_eq!(curve.control_points.len(), 6, "Alias produces 6 CVs for 4 EPs");
+    assert_eq!(
+        curve.control_points.len(),
+        6,
+        "Alias produces 6 CVs for 4 EPs"
+    );
     // 3 spans => clamped knots [0,0,0,0, u1, u2, 1,1,1,1] (10 knots total).
     assert_eq!(curve.knots.len(), 10);
     let params = edit_point_parameters(&pts, KnotSpacing::Chord).expect("chord params");
@@ -41,7 +45,10 @@ fn ui_compare_sec4_four_edit_points_chord_natural_cubic_matches_alias_structure(
         (len_cm - 10.476).abs() < 0.10,
         "expected chord natural cubic length close to Alias 10.476 cm, got {len_cm:.6} cm"
     );
-    assert!(len_cm < 10.55, "must eliminate old 10.982 cm overshoot (got {len_cm:.6} cm)");
+    assert!(
+        len_cm < 10.55,
+        "must eliminate old 10.982 cm overshoot (got {len_cm:.6} cm)"
+    );
 
     // True curve Y bounds match Alias [-5.949, -3.841] cm within 0.05 mm.
     let mut y_min = f64::INFINITY;
@@ -72,23 +79,13 @@ fn knot_spacing_and_progressive_degree_affect_cv_and_ep_curves_with_serde_defaul
     assert_ne!(chord.knots, uniform.knots);
 
     // Progressive degree allows 2 or 3 CVs when target degree is 3.
-    let two_pt_prog = NurbsCurve3D::from_cvs_with_options(
-        3,
-        cvs[..2].to_vec(),
-        None,
-        KnotSpacing::Chord,
-        true,
-    )
-    .expect("progressive 2-CV");
+    let two_pt_prog =
+        NurbsCurve3D::from_cvs_with_options(3, cvs[..2].to_vec(), None, KnotSpacing::Chord, true)
+            .expect("progressive 2-CV");
     assert_eq!(two_pt_prog.degree, 1);
-    let three_pt_prog = NurbsCurve3D::from_cvs_with_options(
-        3,
-        cvs[..3].to_vec(),
-        None,
-        KnotSpacing::Chord,
-        true,
-    )
-    .expect("progressive 3-CV");
+    let three_pt_prog =
+        NurbsCurve3D::from_cvs_with_options(3, cvs[..3].to_vec(), None, KnotSpacing::Chord, true)
+            .expect("progressive 3-CV");
     assert_eq!(three_pt_prog.degree, 2);
     // Non-progressive rejects < degree + 1 CVs.
     assert!(
@@ -97,16 +94,14 @@ fn knot_spacing_and_progressive_degree_affect_cv_and_ep_curves_with_serde_defaul
     );
 
     // Backwards-compatible serde defaults when new fields are omitted.
-    let legacy_cv: CvCurveSpec = serde_json::from_str(
-        r#"{"degree":3,"controlPoints":[[0,0,0],[1,1,0],[2,1,0],[3,0,0]]}"#,
-    )
-    .expect("deserialize legacy CvCurveSpec");
+    let legacy_cv: CvCurveSpec =
+        serde_json::from_str(r#"{"degree":3,"controlPoints":[[0,0,0],[1,1,0],[2,1,0],[3,0,0]]}"#)
+            .expect("deserialize legacy CvCurveSpec");
     assert_eq!(legacy_cv.knot_spacing, KnotSpacing::Chord);
     assert!(!legacy_cv.progressive_degree);
-    let legacy_ep: EditPointCurveSpec = serde_json::from_str(
-        r#"{"degree":3,"editPoints":[[0,0,0],[1,1,0],[2,0,0],[3,1,0]]}"#,
-    )
-    .expect("deserialize legacy EditPointCurveSpec");
+    let legacy_ep: EditPointCurveSpec =
+        serde_json::from_str(r#"{"degree":3,"editPoints":[[0,0,0],[1,1,0],[2,0,0],[3,1,0]]}"#)
+            .expect("deserialize legacy EditPointCurveSpec");
     assert_eq!(legacy_ep.knot_spacing, KnotSpacing::Chord);
     assert!(!legacy_ep.progressive_degree);
 }

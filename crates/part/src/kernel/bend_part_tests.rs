@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::geom::build_bent_solid;
-use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
 use crate::feature::bend_part::{BendDirection, BendSide, ResolvedBendPart};
+use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
 use std::f64::consts::FRAC_PI_2;
 
 fn block_40x30x20_cm() -> martensite_tkbrep::topods::Shape {

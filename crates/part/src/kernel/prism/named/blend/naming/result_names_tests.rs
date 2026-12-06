@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 use crate::identity::SemanticReferenceName;
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
 #[test]
 fn split_descendants_use_exact_boundary_history_independent_of_result_order() {
@@ -115,7 +115,5 @@ fn oversized_split_ancestry_uses_a_stable_distinguishing_witness() {
     assert_eq!(keys[0], reversed[1]);
     assert_eq!(keys[1], reversed[0]);
     assert_ne!(keys[0], keys[1]);
-    assert!(
-        encode_split_names(&parent, &[first.clone(), first], document, feature, 1).is_err()
-    );
+    assert!(encode_split_names(&parent, &[first.clone(), first], document, feature, 1).is_err());
 }

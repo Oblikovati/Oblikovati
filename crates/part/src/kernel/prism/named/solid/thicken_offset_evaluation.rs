@@ -2,9 +2,7 @@
 //! Evaluate Part Modify Thicken/Offset features during ordered part replay (#3918).
 use super::super::blend::extrusion_boolean::BooleanFailure;
 use super::*;
-use crate::feature::thicken_offset::{
-    ResolvedThickenOffset, ThickenBoolean, ThickenOutputMode,
-};
+use crate::feature::thicken_offset::{ResolvedThickenOffset, ThickenBoolean, ThickenOutputMode};
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_thicken_offset(

@@ -9,6 +9,7 @@ use super::thicken_offset_chain::{
     collect_shapes, ensure_positive_solid, planar_outward_normal, translate_shape,
 };
 use super::*;
+use crate::feature::{FeatureId, replace_face::ResolvedReplaceFace};
 use martensite_tkbo::{
     bop_algo::Operation,
     brep_algo_api::{BRepAlgoAPIBooleanOperation, BRepAlgoAPISplitter},
@@ -21,7 +22,6 @@ use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::{
     brep_builder_api::BRepBuilderAPIMakeShape, brep_check::BRepCheckAnalyzer,
 };
-use crate::feature::{FeatureId, replace_face::ResolvedReplaceFace};
 use std::collections::BTreeSet;
 
 impl NamedSolid {
@@ -138,8 +138,9 @@ fn copy_replacement_faces(
     let mut out = Vec::with_capacity(new_face_keys.len());
     for (owner, key) in new_bodies.iter().zip(new_face_keys) {
         let source = owner.native_face(history, document, key)?;
-        let mut copier = crate::kernel::checked_shape::copy_shape(source, "replace face new surface")
-            .map_err(|cause| cause.to_string())?;
+        let mut copier =
+            crate::kernel::checked_shape::copy_shape(source, "replace face new surface")
+                .map_err(|cause| cause.to_string())?;
         let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
         out.push(copied);
     }
@@ -259,7 +260,9 @@ fn replace_planar_faces(
         );
     }
     let (t_min, t_max) = signed_plane_distances(existing_box, p_new, n_new, alignment);
-    if t_min.abs() < crate::tolerances::CONFUSION_TOL && t_max.abs() < crate::tolerances::CONFUSION_TOL {
+    if t_min.abs() < crate::tolerances::CONFUSION_TOL
+        && t_max.abs() < crate::tolerances::CONFUSION_TOL
+    {
         return Err(
             "Create Replace Face feature failed: replacement surface is coplanar with the selected face"
                 .into(),

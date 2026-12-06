@@ -2,7 +2,9 @@
 //! Part evaluation snapshot, trait seam (`PartEvalSource`), and sketch solve limits.
 
 use crate::{
-    feature::{FeatureId, FeatureSequence, FeatureSequenceError, work_geometry::WorkGeometryDefinition},
+    feature::{
+        FeatureId, FeatureSequence, FeatureSequenceError, work_geometry::WorkGeometryDefinition,
+    },
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
 };

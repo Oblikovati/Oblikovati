@@ -21,7 +21,13 @@ pub(super) fn with_replacement_reads(
         if matches!(feature.definition(), PartFeatureDefinition::Surfacing(_)) {
             surfacing_ids.insert(id);
         }
-        track_replacement(&mut owners, &names, &surfacing_ids, id, feature.definition());
+        track_replacement(
+            &mut owners,
+            &names,
+            &surfacing_ids,
+            id,
+            feature.definition(),
+        );
         names.insert(feature.name(), id);
     }
     for (id, definition, extended) in updates {

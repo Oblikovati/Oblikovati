@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact edge-to-segment queries for viewport selection (#4045).
 use super::*;
+use crate::identity::ReferenceEnvelope;
 use martensite_tkmath::gp::Point3;
 use martensite_tktopalgo::{
     brep_builder_api::BRepBuilderAPIMakeEdge, brep_extrema::BRepExtremaDistShapeShape,
 };
-use crate::identity::ReferenceEnvelope;
 
 /// One named edge's minimum distance to a finite view segment.
 #[derive(Clone, Debug, PartialEq)]

@@ -81,7 +81,9 @@ pub fn trim_surface_with_uv_loop(
                 &make_face,
             )?;
             let shells = (0..outside_faces.len())
-                .map(|i| BrepShellModel { faces: vec![i as i32] })
+                .map(|i| BrepShellModel {
+                    faces: vec![i as i32],
+                })
                 .collect();
             (outside_faces, shells)
         }
@@ -96,7 +98,9 @@ pub fn trim_surface_with_uv_loop(
             )?;
             all_faces.extend(outside_faces);
             let shells = (0..all_faces.len())
-                .map(|i| BrepShellModel { faces: vec![i as i32] })
+                .map(|i| BrepShellModel {
+                    faces: vec![i as i32],
+                })
                 .collect();
             (all_faces, shells)
         }
@@ -253,13 +257,7 @@ pub(super) fn validate_and_normalize_uv_loop(
     Ok(pts)
 }
 
-fn is_strictly_interior(
-    pts: &[[f64; 2]],
-    u_min: f64,
-    u_max: f64,
-    v_min: f64,
-    v_max: f64,
-) -> bool {
+fn is_strictly_interior(pts: &[[f64; 2]], u_min: f64, u_max: f64, v_min: f64, v_max: f64) -> bool {
     pts.iter().all(|p| {
         p[0] > u_min + DOMAIN_TOL
             && p[0] < u_max - DOMAIN_TOL

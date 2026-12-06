@@ -4,9 +4,6 @@ use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
 };
-use martensite_tkbrep::topods::Shape;
-use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use crate::{
     feature::{
         FeatureId,
@@ -16,6 +13,9 @@ use crate::{
     history::SnapshotReplay,
     identity::DocumentGuid,
 };
+use martensite_tkbrep::topods::Shape;
+use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 
 const SOURCE_DOC_GUID: &str = "00000000-0000-4000-8000-00000000d3a1";
 const SCALE_EPSILON: f64 = 1e-12;

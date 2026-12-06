@@ -7,6 +7,11 @@ use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
 };
+use crate::{
+    feature::{FeatureId, fit_mesh_face::ResolvedFitMeshFace, part::PartFeatureFailure},
+    history::DocumentEditHistory,
+    identity::DocumentGuid,
+};
 use geom::{FacetGeometry, build_fitted_surface_shell};
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -14,11 +19,6 @@ use martensite_tkbrep::{
     topods::{self, Shape},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
-use crate::{
-    feature::{FeatureId, fit_mesh_face::ResolvedFitMeshFace, part::PartFeatureFailure},
-    history::DocumentEditHistory,
-    identity::DocumentGuid,
-};
 use std::collections::{BTreeSet, VecDeque};
 
 const POINT_NEAR_TOL: f64 = 1.0e-4;

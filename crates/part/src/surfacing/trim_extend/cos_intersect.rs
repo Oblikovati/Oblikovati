@@ -28,9 +28,12 @@ pub fn surface_plane_intersection_cos(
             "plane origin and normal must have finite coordinates".into(),
         ));
     }
-    let n_unit = vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
-        TrimExtendError::InvalidInput(format!("plane normal {plane_normal:?}: must be non-zero"))
-    })?;
+    let n_unit =
+        vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
+            TrimExtendError::InvalidInput(format!(
+                "plane normal {plane_normal:?}: must be non-zero"
+            ))
+        })?;
 
     let segments = marching_squares_segments(patch, plane_origin, n_unit);
     if segments.is_empty() {
@@ -104,8 +107,7 @@ pub fn surface_plane_section_curve(
         ));
     }
     let eff_degree = degree.clamp(1, (pts.len() - 1).min(7));
-    NurbsCurve3D::interpolate_edit_points(eff_degree, &pts)
-        .map_err(TrimExtendError::GeometryError)
+    NurbsCurve3D::interpolate_edit_points(eff_degree, &pts).map_err(TrimExtendError::GeometryError)
 }
 
 fn signed_plane_dist(p: [f64; 3], origin: [f64; 3], normal_unit: [f64; 3]) -> f64 {
@@ -218,8 +220,10 @@ fn refine_plane_uv(
 ) -> [f64; 2] {
     let (u_min, u_max) = patch.u_domain();
     let (v_min, v_max) = patch.v_domain();
-    let pin_u = (uv[0] - u_min).abs() < crate::tolerances::DIRECTION_TOL || (uv[0] - u_max).abs() < crate::tolerances::DIRECTION_TOL;
-    let pin_v = (uv[1] - v_min).abs() < crate::tolerances::DIRECTION_TOL || (uv[1] - v_max).abs() < crate::tolerances::DIRECTION_TOL;
+    let pin_u = (uv[0] - u_min).abs() < crate::tolerances::DIRECTION_TOL
+        || (uv[0] - u_max).abs() < crate::tolerances::DIRECTION_TOL;
+    let pin_v = (uv[1] - v_min).abs() < crate::tolerances::DIRECTION_TOL
+        || (uv[1] - v_max).abs() < crate::tolerances::DIRECTION_TOL;
     for _ in 0..20 {
         let f = signed_plane_dist(patch.eval(uv[0], uv[1]), origin, normal_unit);
         if f.abs() < NEWTON_TOL {

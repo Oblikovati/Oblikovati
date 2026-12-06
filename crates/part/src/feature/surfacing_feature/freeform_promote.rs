@@ -237,7 +237,8 @@ fn orthonormal_basis(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
     } else {
         [1.0, 0.0, 0.0]
     };
-    let u = vec3::normalize(vec3::cross(hint, n), crate::tolerances::SINGULARITY_TOL).unwrap_or([1.0, 0.0, 0.0]);
+    let u = vec3::normalize(vec3::cross(hint, n), crate::tolerances::SINGULARITY_TOL)
+        .unwrap_or([1.0, 0.0, 0.0]);
     let v = vec3::cross(n, u);
     (u, v)
 }

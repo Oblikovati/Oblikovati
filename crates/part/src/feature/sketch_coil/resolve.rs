@@ -146,7 +146,10 @@ impl SketchCoilDefinition {
     }
 
     /// Attribute sketch, axis, Boolean target, and parameter dependencies.
-    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(&self, snapshot: &S) -> Result<FeatureReadFootprint, String> {
+    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
+        &self,
+        snapshot: &S,
+    ) -> Result<FeatureReadFootprint, String> {
         let part = snapshot.to_part_eval_snapshot();
         let snapshot = &part;
         let sketch = snapshot

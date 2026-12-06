@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic cylindrical support coordinates and seam-continuous ray hits (#4187, #4189).
-use martensite_tksketch::surface_sketch::NormalSense;
 use crate::feature::sketch_prism::WrappedCylinderExtrudeKind;
+use martensite_tksketch::surface_sketch::NormalSense;
 
 /// Analytic cylindrical face support in developed `(arc_length, axial)` coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]

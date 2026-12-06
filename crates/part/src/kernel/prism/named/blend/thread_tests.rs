@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::feature::thread::{ThreadHandedness, ThreadSpecification};
 use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeCone;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::feature::thread::{ThreadHandedness, ThreadSpecification};
 
 #[test]
 fn cone_face_detected_as_external_conical_and_rejects_jis_pipe_display() {

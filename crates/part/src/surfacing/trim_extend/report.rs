@@ -34,10 +34,7 @@ pub fn compute_trim_report(body: &BrepBodyModel) -> TrimReport {
     let mut hole_loop_count = 0usize;
     let mut trimmed_area_mm2 = 0.0_f64;
     let mut untrimmed_area_mm2 = 0.0_f64;
-    let first_bspline = body
-        .faces
-        .first()
-        .and_then(|f| f.surface.bspline.as_ref());
+    let first_bspline = body.faces.first().and_then(|f| f.surface.bspline.as_ref());
     let shared_base_surface = body.faces.len() > 1
         && first_bspline.is_some()
         && body
@@ -68,8 +65,7 @@ pub fn compute_trim_report(body: &BrepBodyModel) -> TrimReport {
             .filter_map(extract_loop_uv_polygon)
             .collect();
 
-        let (face_untrimmed, face_trimmed) =
-            integrate_face_area(&patch, outer.as_deref(), &holes);
+        let (face_untrimmed, face_trimmed) = integrate_face_area(&patch, outer.as_deref(), &holes);
         trimmed_area_mm2 += face_trimmed;
         if !shared_base_surface || idx == 0 {
             untrimmed_area_mm2 += face_untrimmed;

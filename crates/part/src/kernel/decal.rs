@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Decal evaluation: verify target face and sketch image, preserving solid lineage.
+use crate::feature::{FeatureId, part::PartFeatureFailure, sketch_decal::ResolvedSketchDecal};
 use crate::kernel::{
     CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure, EvaluationFailureKind,
     EvaluationPhase, NamedSolid, RigidMotion,
-};
-use crate::feature::{
-    FeatureId,
-    part::PartFeatureFailure,
-    sketch_decal::ResolvedSketchDecal,
 };
 
 impl CertifiedNamedSolidEvaluator<'_> {

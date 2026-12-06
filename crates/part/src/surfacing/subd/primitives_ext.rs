@@ -163,7 +163,10 @@ pub fn subd_torus_cage(
     major_segs: usize,
     minor_segs: usize,
 ) -> Result<SubdCage, SubdError> {
-    if !major_r.is_finite() || !minor_r.is_finite() || minor_r <= crate::tolerances::DIRECTION_TOL || major_r <= minor_r + crate::tolerances::DIRECTION_TOL
+    if !major_r.is_finite()
+        || !minor_r.is_finite()
+        || minor_r <= crate::tolerances::DIRECTION_TOL
+        || major_r <= minor_r + crate::tolerances::DIRECTION_TOL
     {
         return Err(SubdError::InvalidCage(format!(
             "torus requires finite major_r > minor_r > 0, got major_r={major_r}, minor_r={minor_r}"

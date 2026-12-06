@@ -94,12 +94,14 @@ impl DocumentSnapshot {
             .effective_work_geometry()
             .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches);
         placed.resolve_selected_projections_with(anchors, |reference, anchor| {
-            let eval = datums.as_ref().map_err(|cause| SketchError::ProjectionSource {
-                point: anchor,
-                cause: oblikovati_foundation::SharedCause::new(
-                    DocumentSketchPlacementError::Replay(cause.clone()),
-                ),
-            })?;
+            let eval = datums
+                .as_ref()
+                .map_err(|cause| SketchError::ProjectionSource {
+                    point: anchor,
+                    cause: oblikovati_foundation::SharedCause::new(
+                        DocumentSketchPlacementError::Replay(cause.clone()),
+                    ),
+                })?;
             projection_anchor(placed, eval, reference, anchor)
         })
     }

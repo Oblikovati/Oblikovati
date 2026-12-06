@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate isolated blend replacements before changing the current body set.
 use super::{
-    PartBlendKind, PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
+    PartBlendKind, PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot,
 };
 use crate::{
     feature::{FeatureId, chamfer::ChamferDefinition, fillet::FilletDefinition},

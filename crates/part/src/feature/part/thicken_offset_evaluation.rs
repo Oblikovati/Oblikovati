@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Modify Thicken/Offset features (solid NewSolid/Boolean and surface OffsetSrf, #3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
 use crate::feature::{FeatureId, thicken_offset::ThickenOffsetDefinition};
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {

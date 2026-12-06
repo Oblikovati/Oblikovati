@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite certified B-rep surface shell builder for Part Freeform Plane (#3918).
+use crate::feature::freeform::ResolvedFreeformPlane;
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topods::{Shape, Shell},
@@ -9,7 +10,6 @@ use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon},
     brep_check::BRepCheckAnalyzer,
 };
-use crate::feature::freeform::ResolvedFreeformPlane;
 
 pub(super) fn build_freeform_plane_face(
     spec: &ResolvedFreeformPlane,

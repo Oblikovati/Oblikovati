@@ -5,8 +5,8 @@ use std::f64::consts::PI;
 
 #[test]
 fn automotive_flange_matches_exact_length_and_draft_angle() {
-    let base = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 5.0)
-        .expect("base plane");
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 5.0).expect("base plane");
     let spec = FlangeSpec {
         base_surface: base,
         edge: SurfaceEdgeSide::VMax,
@@ -25,8 +25,8 @@ fn automotive_flange_matches_exact_length_and_draft_angle() {
 
 #[test]
 fn surface_normal_flange_with_crown_and_flip_builds_cleanly() {
-    let base = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 8.0, 4.0)
-        .expect("base plane");
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 8.0, 4.0).expect("base plane");
     let spec = FlangeSpec {
         base_surface: base,
         edge: SurfaceEdgeSide::UMax,

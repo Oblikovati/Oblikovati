@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::sketch::SketchEntityId;
 use martensite_tkbo::profile_extrusion::{
     DisplayTolerance, ProfileCurve, ProfileCurveId, ProfilePlane, ProfileVertex, ProfileVertexId,
     Resolution, SketchProfile, ToleranceCap, build_planar_regions,
 };
-use crate::sketch::SketchEntityId;
 
 fn ring(first: u64, coordinates: [[f64; 2]; 4]) -> (Vec<ProfileVertex>, Vec<ProfileCurve>) {
     let vertices = coordinates

@@ -74,8 +74,7 @@ fn mirror_plane_reverses_u_poles_and_preserves_outward_normal() {
         mirrored.poles[1].y,
         mirrored.poles[1].z,
     ];
-    let n =
-        vec3::normalize(vec3::cross(vec3::sub(p10, p00), vec3::sub(p01, p00)), EPS).unwrap();
+    let n = vec3::normalize(vec3::cross(vec3::sub(p10, p00), vec3::sub(p01, p00)), EPS).unwrap();
     assert!((n[2] - 1.0).abs() < 1e-12, "expected +Z normal, got {n:?}");
     // Weights swapped along U alongside poles: [2.0, 2.5, 1.0, 1.5]
     assert_eq!(mirrored.weights.unwrap(), vec![2.0, 2.5, 1.0, 1.5]);

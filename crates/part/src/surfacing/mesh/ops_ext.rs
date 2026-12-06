@@ -109,8 +109,14 @@ pub fn mesh_cut_with_plane(
 
     let pos_raw = TriangleMesh::new(pos_verts, pos_tris)?;
     let neg_raw = TriangleMesh::new(neg_verts, neg_tris)?;
-    let pos = remove_degenerate_triangles(&weld_duplicate_vertices(&pos_raw, crate::tolerances::DIRECTION_TOL)?, crate::tolerances::ULTRA_FINE_TOL)?;
-    let neg = remove_degenerate_triangles(&weld_duplicate_vertices(&neg_raw, crate::tolerances::DIRECTION_TOL)?, crate::tolerances::ULTRA_FINE_TOL)?;
+    let pos = remove_degenerate_triangles(
+        &weld_duplicate_vertices(&pos_raw, crate::tolerances::DIRECTION_TOL)?,
+        crate::tolerances::ULTRA_FINE_TOL,
+    )?;
+    let neg = remove_degenerate_triangles(
+        &weld_duplicate_vertices(&neg_raw, crate::tolerances::DIRECTION_TOL)?,
+        crate::tolerances::ULTRA_FINE_TOL,
+    )?;
     Ok((pos, neg))
 }
 

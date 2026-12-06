@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::{feature::sketch_prism::SketchDirectedCurve, sketch::SketchEntityId};
 use martensite_tkbo::profile_extrusion::{
     DisplayTolerance, ProfileCurve, ProfileCurveId, ProfilePlane, ProfileVertex, ProfileVertexId,
     ToleranceCap,
 };
-use crate::{feature::sketch_prism::SketchDirectedCurve, sketch::SketchEntityId};
 
 fn square(size: f64) -> (SketchProfile, SketchPrismSelection) {
     square_at(size, [0., 0.], 0)

@@ -92,7 +92,10 @@ impl SketchRevolveDefinition {
     }
 
     /// Attribute sketch, Boolean target, and angle dependencies; example: `definition.reads(&snapshot)?`.
-    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(&self, snapshot: &S) -> Result<FeatureReadFootprint, SketchRevolveError> {
+    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
+        &self,
+        snapshot: &S,
+    ) -> Result<FeatureReadFootprint, SketchRevolveError> {
         let part = snapshot.to_part_eval_snapshot();
         let snapshot = &part;
         let sketch = snapshot

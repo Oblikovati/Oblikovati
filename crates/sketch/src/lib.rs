@@ -97,9 +97,7 @@ pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
     SketchPlaneRecipe, SketchPoint2D,
 };
-pub use slices::{
-    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
-};
+pub use slices::{SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice};
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 
 /// Transitional Strangler-Fig bridge for staying legacy crates (`model`, `persistence`,

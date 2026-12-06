@@ -2,6 +2,7 @@
 //! Exact plane-solid sectioning for 2D Sketch Project Cut Edges.
 use super::NamedSolid;
 use crate::kernel::body_queries::{collect_unique_shapes, sample_edge_polyline};
+use crate::{history::DocumentEditHistory, identity::DocumentGuid, sketch::SketchPlane};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISection;
 use martensite_tkbrep::{brep_adaptor::BRepAdaptorCurve, topods};
 use martensite_tkg3d::{adaptor3d::Adaptor3dCurve, top_abs::ShapeEnum};
@@ -9,7 +10,6 @@ use martensite_tkmath::{
     geom_abs::CurveType,
     gp::{Direction3, Plane3, Point3},
 };
-use crate::{history::DocumentEditHistory, identity::DocumentGuid, sketch::SketchPlane};
 
 /// Planar section curve produced by intersecting a solid body with a sketch plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,7 +74,10 @@ fn extract_edge_curves(
     let last = adaptor
         .last_parameter()
         .map_err(|cause| cause.to_string())?;
-    if !first.is_finite() || !last.is_finite() || (last - first).abs() < crate::tolerances::DIRECTION_TOL {
+    if !first.is_finite()
+        || !last.is_finite()
+        || (last - first).abs() < crate::tolerances::DIRECTION_TOL
+    {
         return Ok(());
     }
     match adaptor.get_type().map_err(|cause| cause.to_string())? {

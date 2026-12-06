@@ -3,10 +3,10 @@
 //! (e.g. SubD-to-NURBS bicubic patch meshes) using `BRepBuilderAPIFastSewing` (#4257).
 
 use super::nurbs::build_bspline_surface;
+use crate::feature::non_parametric_base::BrepBodyModel;
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIFastSewing;
-use crate::feature::non_parametric_base::BrepBodyModel;
 
 const FAST_SEW_TOL: f64 = 1e-5;
 

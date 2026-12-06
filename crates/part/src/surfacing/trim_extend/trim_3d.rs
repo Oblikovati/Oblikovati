@@ -46,7 +46,9 @@ pub fn validate_cos_encloses_region(
 ) -> Result<(), TrimExtendError> {
     let (u_min, u_max) = patch.u_domain();
     let (v_min, v_max) = patch.v_domain();
-    let diag = (u_max - u_min).hypot(v_max - v_min).max(crate::tolerances::DIRECTION_TOL);
+    let diag = (u_max - u_min)
+        .hypot(v_max - v_min)
+        .max(crate::tolerances::DIRECTION_TOL);
     let samples = (cos.control_points.len() * 2).clamp(32, 96);
     let uv_pts = sample_cos_uv(cos, patch, samples);
     if uv_pts.len() < 2 {
@@ -107,9 +109,12 @@ pub fn trim_surface_by_plane(
     plane_normal: [f64; 3],
     keep: TrimKeepRegion,
 ) -> Result<BrepBodyModel, TrimExtendError> {
-    let n_unit = vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
-        TrimExtendError::InvalidInput(format!("plane normal {plane_normal:?}: must be non-zero"))
-    })?;
+    let n_unit =
+        vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
+            TrimExtendError::InvalidInput(format!(
+                "plane normal {plane_normal:?}: must be non-zero"
+            ))
+        })?;
     let cos = surface_plane_intersection_cos(patch, plane_origin, n_unit)?;
     trim_surface_by_cos(patch, &cos, keep, Some((plane_origin, n_unit)))
 }
@@ -122,7 +127,9 @@ fn trim_surface_by_cos(
 ) -> Result<BrepBodyModel, TrimExtendError> {
     let (u_min, u_max) = patch.u_domain();
     let (v_min, v_max) = patch.v_domain();
-    let diag = (u_max - u_min).hypot(v_max - v_min).max(crate::tolerances::DIRECTION_TOL);
+    let diag = (u_max - u_min)
+        .hypot(v_max - v_min)
+        .max(crate::tolerances::DIRECTION_TOL);
     let samples = (cos.control_points.len() * 2).clamp(32, 96);
     let uv_pts = sample_cos_uv(cos, patch, samples);
     if uv_pts.len() < 2 {

@@ -72,7 +72,11 @@ pub(super) fn closest_param_on_curve_norm(curve: &NurbsCurve3D, target: [f64; 3]
         let g = vec3::dot(diff, ders[1]);
         let c1_sq = vec3::dot(ders[1], ders[1]);
         let h = c1_sq + vec3::dot(diff, ders[2]);
-        let denom = if h > crate::tolerances::ULTRA_FINE_TOL { h } else { c1_sq };
+        let denom = if h > crate::tolerances::ULTRA_FINE_TOL {
+            h
+        } else {
+            c1_sq
+        };
         if denom <= crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
@@ -127,11 +131,7 @@ pub(super) fn estimate_edge_param_range(
         let proj = closest_param_on_curve_norm(master_bdy, ps);
         let d_end = vec3::dist(ps, pe);
         let d_proj = vec3::dist(ps, master_bdy.eval(tm0 + proj * (tm1 - tm0)));
-        if d_proj < 0.5 * d_end {
-            proj
-        } else {
-            end_norm
-        }
+        if d_proj < 0.5 * d_end { proj } else { end_norm }
     };
 
     let s_m0 = snap_or_project(ps0, e0, pe0);
@@ -318,7 +318,9 @@ pub(super) fn refine_slave_to_match_master_edge(
     for &kv in &m_along_knots[(m_along_deg + 1)..m_along_poles] {
         let norm = (kv - m_min) / m_span;
         let s_s = (norm - s_m0) / (s_m1 - s_m0);
-        if s_s <= crate::tolerances::COARSE_SOLVER_TOL || s_s >= 1.0 - crate::tolerances::COARSE_SOLVER_TOL {
+        if s_s <= crate::tolerances::COARSE_SOLVER_TOL
+            || s_s >= 1.0 - crate::tolerances::COARSE_SOLVER_TOL
+        {
             continue;
         }
         if let Some(last) = master_interior
@@ -353,10 +355,7 @@ pub(super) fn refine_slave_to_match_master_edge(
 
 /// Compute maximum displacement between `before` and `after` patches (CV-wise if grids match,
 /// otherwise sampled across the parametric domain).
-pub(super) fn max_patch_displacement(
-    before: &NurbsSurfacePatch,
-    after: &NurbsSurfacePatch,
-) -> f64 {
+pub(super) fn max_patch_displacement(before: &NurbsSurfacePatch, after: &NurbsSurfacePatch) -> f64 {
     if before.poles_u() == after.poles_u() && before.poles_v() == after.poles_v() {
         let mut max_d = 0.0_f64;
         for (row_old, row_new) in before.cv_grid.iter().zip(after.cv_grid.iter()) {

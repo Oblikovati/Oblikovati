@@ -324,7 +324,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &'a DocumentSnapshot,
         source_id: FeatureId,
         definition: &'a PartFeatureDefinition,
-    ) -> Result<ResolvedMirrorFeatureKind<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<ResolvedMirrorFeatureKind<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         match definition {
             PartFeatureDefinition::SketchEmboss(emboss) => {
                 let resolved = emboss

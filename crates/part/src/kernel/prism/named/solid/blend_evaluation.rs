@@ -90,7 +90,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let tool = tool
             .sweep_boolean_tool(self.history, self.document)
-            .map_err(|message| fail(crate::kernel::EvaluationFailureKind::InvalidResult, message))?;
+            .map_err(|message| {
+                fail(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+            })?;
         let candidate = body
             .boolean_tools(
                 self.history,
@@ -110,7 +112,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             })?;
         let named = candidate
             .name_topology(self.history, self.document, feature)
-            .map_err(|message| fail(crate::kernel::EvaluationFailureKind::InvalidResult, message))?;
+            .map_err(|message| {
+                fail(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+            })?;
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 

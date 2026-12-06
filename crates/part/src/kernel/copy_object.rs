@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Part Modify Copy Object B-rep evaluation into surface and composite shells (#3918).
+use crate::feature::{
+    FeatureId,
+    copy_object::{CopyObjectMethod, CopyObjectOutput, ResolvedCopyObject},
+    part::PartFeatureFailure,
+};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid, PrismResolution,
@@ -10,11 +15,6 @@ use martensite_tkbrep::{
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::feature::{
-    FeatureId,
-    copy_object::{CopyObjectMethod, CopyObjectOutput, ResolvedCopyObject},
-    part::PartFeatureFailure,
-};
 
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate a Copy Object feature into an isolated Martensite surface or composite shell.

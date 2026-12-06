@@ -4,6 +4,10 @@ use super::{
     split_tool::{body_bounds_center_and_extent, build_plane_tool},
     *,
 };
+use crate::feature::{
+    FeatureId,
+    surface_trim::{ResolvedSurfaceTrim, ResolvedSurfaceTrimTool, SurfaceTrimSide},
+};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISplitter;
 use martensite_tkbrep::{
     topexp,
@@ -14,10 +18,6 @@ use martensite_tkernel::ncollection::List;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp};
-use crate::feature::{
-    FeatureId,
-    surface_trim::{ResolvedSurfaceTrim, ResolvedSurfaceTrimTool, SurfaceTrimSide},
-};
 
 /// Tessellated candidate halves and cutting plane frame for interactive Trim Surface preview.
 #[derive(Clone, Debug)]
@@ -66,7 +66,10 @@ impl NamedSolid {
             SurfaceTrimSide::Positive => (halves.negative_shell, halves.negative_area),
             SurfaceTrimSide::Negative => (halves.positive_shell, halves.positive_area),
         };
-        if !(kept_area.is_finite() && kept_area > 0.0 && kept_area < halves.before_area - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL) {
+        if !(kept_area.is_finite()
+            && kept_area > 0.0
+            && kept_area < halves.before_area - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
+        {
             return Err(format!(
                 "surface trim kept area {kept_area} from {}: expected strictly reduced positive area",
                 halves.before_area
@@ -106,16 +109,20 @@ impl NamedSolid {
         let target_shape = self.native_shape(history, document)?;
         let built_tool = build_trim_tool(target_shape, tool_body, history, document, tool)?;
         let halves = split_surface_shell(target_shape, &built_tool)?;
-        let positive_triangles =
-            crate::kernel::prism::mesh::body_face_display_triangles(&halves.positive_shell, options)?
-                .into_iter()
-                .flatten()
-                .collect();
-        let negative_triangles =
-            crate::kernel::prism::mesh::body_face_display_triangles(&halves.negative_shell, options)?
-                .into_iter()
-                .flatten()
-                .collect();
+        let positive_triangles = crate::kernel::prism::mesh::body_face_display_triangles(
+            &halves.positive_shell,
+            options,
+        )?
+        .into_iter()
+        .flatten()
+        .collect();
+        let negative_triangles = crate::kernel::prism::mesh::body_face_display_triangles(
+            &halves.negative_shell,
+            options,
+        )?
+        .into_iter()
+        .flatten()
+        .collect();
         Ok(SurfaceTrimRegionPreview {
             positive_triangles,
             negative_triangles,
@@ -150,8 +157,9 @@ fn build_trim_tool(
             })?;
             let plane = body.face_plane(history, document, face_key)?;
             let source_face = body.native_face(history, document, face_key)?;
-            let mut copier = crate::kernel::checked_shape::copy_shape(source_face, "surface trim tool")
-                .map_err(|cause| cause.to_string())?;
+            let mut copier =
+                crate::kernel::checked_shape::copy_shape(source_face, "surface trim tool")
+                    .map_err(|cause| cause.to_string())?;
             let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
             Ok(BuiltTrimTool {
                 surface: copied,

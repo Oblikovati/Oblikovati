@@ -8,6 +8,15 @@ use super::{
     strokes::decode_hex_key,
 };
 use crate::kernel::NamedSolid;
+use crate::{
+    feature::non_parametric_base::{
+        BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepEdgeUseModel, BrepFaceModel,
+        BrepLoopModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel, BrepVertexModel,
+        BrepWireModel,
+    },
+    history::DocumentEditHistory,
+    identity::{DocumentGuid, ReferenceEnvelope},
+};
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -19,15 +28,6 @@ use martensite_tkg3d::{
     top_abs::{Orientation, ShapeEnum},
 };
 use martensite_tkmath::geom_abs::{CurveType, SurfaceType};
-use crate::{
-    feature::non_parametric_base::{
-        BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepEdgeUseModel, BrepFaceModel,
-        BrepLoopModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel, BrepVertexModel,
-        BrepWireModel,
-    },
-    history::DocumentEditHistory,
-    identity::{DocumentGuid, ReferenceEnvelope},
-};
 /// Exact edge curve read-back payload matching `Oblikovati.API` `wire.BodyEdgeGeometryResult`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BodyEdgeGeometryOutput {
@@ -444,11 +444,7 @@ fn is_face_trimmed(face: &Face, loops: &[BrepLoopModel]) -> bool {
     !matches!(adaptor.get_type(), Ok(SurfaceType::BSplineSurface)) && !loops.is_empty()
 }
 
-fn find_vertex_index(
-    vertex_shapes: &[Shape],
-    target: &Shape,
-    vertices: &[BrepVertexModel],
-) -> i32 {
+fn find_vertex_index(vertex_shapes: &[Shape], target: &Shape, vertices: &[BrepVertexModel]) -> i32 {
     if let Some(pos) = vertex_shapes.iter().position(|v| v.is_same(target)) {
         return pos as i32;
     }

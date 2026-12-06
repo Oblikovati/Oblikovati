@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact analytic vertex, edge, and revolved-surface axis queries for Work Axis (#3918).
 use super::*;
+use crate::feature::work_axis::WorkAxisLine;
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -12,7 +13,6 @@ use martensite_tkg3d::{
     top_abs::ShapeEnum,
 };
 use martensite_tkmath::geom_abs::{CurveType, SurfaceType};
-use crate::feature::work_axis::WorkAxisLine;
 
 /// One exact solid vertex hit against a forward viewport ray.
 #[derive(Clone, Copy, Debug, PartialEq)]

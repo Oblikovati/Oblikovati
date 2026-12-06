@@ -125,7 +125,10 @@ pub(crate) fn make_curves_compatible(
     for (ek, _) in &elevated {
         let (uk, um) = compress_knots(ek);
         for (&k, &m) in uk.iter().zip(&um) {
-            if let Some(entry) = merged.iter_mut().find(|(mk, _)| (*mk - k).abs() <= crate::tolerances::DIRECTION_TOL) {
+            if let Some(entry) = merged
+                .iter_mut()
+                .find(|(mk, _)| (*mk - k).abs() <= crate::tolerances::DIRECTION_TOL)
+            {
                 entry.1 = entry.1.max(m);
             } else {
                 merged.push((k, m));

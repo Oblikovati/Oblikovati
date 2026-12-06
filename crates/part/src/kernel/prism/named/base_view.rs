@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Standard drawing views retain exact curves and map them to sheet coordinates.
 use super::{DrawingProjection, DrawingProjectionFrame, NamedPrismSnapshot, NamedSolid};
+use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 use martensite_tkmath::bnd::BoundingBox3;
 use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
 use oblikovati_api::types::*;
-use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 
 /// Auxiliary projection frame `(normal, x_direction)` for non-standard drawing views.
 #[derive(Clone, Copy, Debug, PartialEq)]

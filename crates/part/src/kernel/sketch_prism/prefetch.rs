@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Concurrent pre-warming of independent canonical 2D sketch region proofs during cold replay (#4217).
 use super::{intersecting::ResolvedRegionList, region_cache};
+use crate::{feature::part::PartFeatureDefinition, history::DocumentSnapshot, sketch::SketchPlane};
 use martensite_tkbo::profile_extrusion::{ProfileCurve, Resolution, SketchProfile};
-use crate::{
-    feature::part::PartFeatureDefinition, history::DocumentSnapshot, sketch::SketchPlane,
-};
 use std::{
     collections::BTreeSet,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},

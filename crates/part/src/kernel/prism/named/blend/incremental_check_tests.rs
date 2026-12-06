@@ -6,14 +6,12 @@ use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
 #[test]
 fn incremental_per_face_volume_matches_full_analytic_properties() {
-    let box_shape = BRepPrimAPIMakeBox::from_points(
-        Point3::new(-2.0, -3.0, -1.0),
-        Point3::new(4.0, 5.0, 7.0),
-    )
-    .expect("box")
-    .shape()
-    .expect("box shape")
-    .clone();
+    let box_shape =
+        BRepPrimAPIMakeBox::from_points(Point3::new(-2.0, -3.0, -1.0), Point3::new(4.0, 5.0, 7.0))
+            .expect("box")
+            .shape()
+            .expect("box shape")
+            .clone();
     let full_box =
         crate::kernel::checked_shape::analytic_properties(&box_shape, "full box").expect("full");
     let (inc_box, cache) =
@@ -34,10 +32,10 @@ fn incremental_per_face_volume_matches_full_analytic_properties() {
     let cut = BRepAlgoAPICut::from_shapes(&copied_box, &cyl).expect("cut");
     let cut_shape = cut.shape().to_shape();
 
-    let full_cut =
-        crate::kernel::checked_shape::analytic_properties(&cut_shape, "full cut").expect("full cut");
-    let (inc_cut, _) = incremental_analytic_properties(&cut_shape, Some(&remapped), "inc cut")
-        .expect("inc cut");
+    let full_cut = crate::kernel::checked_shape::analytic_properties(&cut_shape, "full cut")
+        .expect("full cut");
+    let (inc_cut, _) =
+        incremental_analytic_properties(&cut_shape, Some(&remapped), "inc cut").expect("inc cut");
     assert!(
         (inc_cut.volume - full_cut.volume).abs() < 1e-4,
         "volume mismatch: inc={} full={}",

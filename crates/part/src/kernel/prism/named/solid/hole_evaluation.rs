@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construct a named Hole cut during ordered part replay (#4093).
 use super::*;
+use crate::feature::hole::{HoleTerminationSurface, ResolvedHole};
 use martensite_tkmath::bnd::BoundingBox3;
 use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
-use crate::feature::hole::{HoleTerminationSurface, ResolvedHole};
 
 impl NamedSolid {
     /// Read measured body tolerances when available; example: `body.achieved_tolerance()` after Hole.

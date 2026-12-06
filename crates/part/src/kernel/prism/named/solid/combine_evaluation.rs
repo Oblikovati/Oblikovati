@@ -34,7 +34,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             })?;
         let named = candidate
             .name_topology(self.history, self.document, feature)
-            .map_err(|message| failure(crate::kernel::EvaluationFailureKind::InvalidResult, message))?;
+            .map_err(|message| {
+                failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+            })?;
         self.verify_and_return(base, NamedSolid::Derived(Box::new(named)))
     }
 }

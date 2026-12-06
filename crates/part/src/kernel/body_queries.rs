@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Body-level geometric queries, validation, tessellation, and topology inspection (#4217).
 use crate::kernel::{NamedSolid, checked_shape};
+use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 use martensite_tkbrep::{
     brep::BRepTool,
     topexp::Explorer,
@@ -27,7 +28,6 @@ use oblikovati_api::wire::{
     BodyRangeBoxResult, BodyShellsResult, BodyWiresResult, FaceShellInfo, FacetSetResult,
     ProblemEntityInfo, ValidateBodyResult, WireInfo,
 };
-use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 
 mod differential;
 mod evaluate;
@@ -44,9 +44,7 @@ pub use differential::{
     FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample, FaceDifferentialOutput,
     FaceSecondDerivativeSample, compute_surface_curvature, curve_curvature_and_normal,
 };
-pub use geometry_readback::{
-    BodyEdgeGeometryOutput, BodyFaceGeometryOutput, shape_to_brep_model,
-};
+pub use geometry_readback::{BodyEdgeGeometryOutput, BodyFaceGeometryOutput, shape_to_brep_model};
 pub(crate) use strokes::sample_edge_polyline;
 
 impl NamedSolid {
@@ -449,7 +447,9 @@ fn wire_is_planar(wire: &Shape) -> Result<bool, String> {
     let Some(n) = normal else {
         return Ok(true);
     };
-    Ok(pts.iter().all(|&p| dot3(sub3(p, p0), n).abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL))
+    Ok(pts
+        .iter()
+        .all(|&p| dot3(sub3(p, p0), n).abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL))
 }
 
 pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), String> {

@@ -281,7 +281,12 @@ pub(crate) fn incremental_analytic_properties(
         } else {
             let mut fp = GProps::new();
             let status = BRepGProp::volume_properties_gk_plane(
-                face, &mut fp, xy_plane, crate::tolerances::COARSE_SOLVER_TOL, false, flags,
+                face,
+                &mut fp,
+                xy_plane,
+                crate::tolerances::COARSE_SOLVER_TOL,
+                false,
+                flags,
             );
             match status {
                 Ok(err) if err >= 0.0 => fp,

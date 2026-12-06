@@ -3,14 +3,14 @@
 //! and symmetry-plane mirroring (#4249).
 
 use super::{TransientBrepRegistry, certify_shape};
-use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::bnd::BoundingBox3;
-use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_gprop::BRepGProp};
-use oblikovati_api::wire::BrepCreateFromDefinitionResult;
 use crate::surfacing::{
     ObjectPivot, SurfacingTransform, SymmetryPlane, mirror_brep_body_across_plane,
     transform_brep_body,
 };
+use martensite_tkgeombase::gprop::GProps;
+use martensite_tkmath::bnd::BoundingBox3;
+use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_gprop::BRepGProp};
+use oblikovati_api::wire::BrepCreateFromDefinitionResult;
 
 /// Certified surface area, volume, and tight bounding box of a transient B-Rep body (database units `cm`).
 #[derive(Clone, Copy, Debug, PartialEq)]

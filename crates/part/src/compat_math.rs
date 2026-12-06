@@ -48,40 +48,19 @@ pub(crate) fn lerp(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
 }
 
 pub(crate) fn normalize_direction(v: [f64; 3]) -> Result<[f64; 3], oblikovati_sketch::SketchError> {
-    if !v.iter().all(|c| c.is_finite()) {
-        return Err(oblikovati_sketch::SketchError::Definition(format!(
-            "direction {v:?}: expected finite components"
-        )));
-    }
-    let len = norm(v);
-    if len <= crate::tolerances::SINGULARITY_TOL {
-        return Err(oblikovati_sketch::SketchError::Definition(format!(
-            "direction {v:?}: expected nonzero length"
-        )));
-    }
-    Ok([v[0] / len, v[1] / len, v[2] / len])
+    oblikovati_sketch::SketchPlane::normalize_direction(v)
 }
 
 pub(crate) fn require_unit(
     v: [f64; 3],
     tol: f64,
 ) -> Result<[f64; 3], oblikovati_sketch::SketchError> {
-    if !v.iter().all(|c| c.is_finite()) {
-        return Err(oblikovati_sketch::SketchError::Definition(format!(
-            "unit direction {v:?}: expected finite components"
-        )));
-    }
-    let len = norm(v);
-    if (len - 1.0).abs() > tol {
-        return Err(oblikovati_sketch::SketchError::Definition(format!(
-            "unit direction {v:?} (length {len}): expected unit vector within {tol}"
-        )));
-    }
+    oblikovati_sketch::SketchPlane::require_unit(v, tol)?;
     Ok(v)
 }
 
 pub(crate) fn point_difference(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    sub(a, b)
+    oblikovati_sketch::SketchPlane::point_difference(a, b)
 }
 
 pub(crate) fn same_components(a: [f64; 3], b: [f64; 3]) -> bool {

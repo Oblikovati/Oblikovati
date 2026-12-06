@@ -166,11 +166,7 @@ impl StageWorkspaceState {
             self.prompt_kind = Some(StagePromptKind::SaveUntitledStage);
             return Err(StagePromptKind::SaveUntitledStage);
         }
-        let members = self
-            .stages
-            .iter()
-            .filter_map(|s| s.path.clone())
-            .collect();
+        let members = self.stages.iter().filter_map(|s| s.path.clone()).collect();
         self.stage_sets
             .insert(path.into(), StageSetManifest { members });
         self.prompt_kind = None;
@@ -179,10 +175,7 @@ impl StageWorkspaceState {
 
     /// Request File -> New; returns `Ok(true)` if cleared immediately, or `Err(SaveDiscardCancel)` if dirty.
     pub fn request_file_new(&mut self) -> Result<bool, StagePromptKind> {
-        let dirty = self
-            .stages
-            .get(self.active_stage)
-            .is_some_and(|s| s.dirty);
+        let dirty = self.stages.get(self.active_stage).is_some_and(|s| s.dirty);
         if dirty {
             self.prompt_kind = Some(StagePromptKind::SaveDiscardCancel);
             Err(StagePromptKind::SaveDiscardCancel)

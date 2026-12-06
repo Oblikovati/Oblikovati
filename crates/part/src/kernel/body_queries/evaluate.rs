@@ -2,6 +2,10 @@
 //! Batched face evaluation, convexity edges, and transient-key binding (#4217).
 use super::{collect_unique_shapes, hex_key, require_finite_point};
 use crate::kernel::NamedSolid;
+use crate::{
+    history::DocumentEditHistory,
+    identity::{DocumentGuid, ReferenceEnvelope},
+};
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -16,10 +20,6 @@ use oblikovati_api::wire::{
     BindTransientKeyResult, ConvexityEdgesResult, FACE_EVAL_CLOSEST_POINT,
     FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM, FACE_EVAL_TANGENTS, FaceEvaluateResult,
     TopologyRef,
-};
-use crate::{
-    history::DocumentEditHistory,
-    identity::{DocumentGuid, ReferenceEnvelope},
 };
 
 const DOMAIN_CLAMP: f64 = 1e6;

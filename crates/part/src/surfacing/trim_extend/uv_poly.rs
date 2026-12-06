@@ -9,7 +9,10 @@ pub(super) const DEDUP_TOL: f64 = 1e-7;
 pub(super) fn subdivide_polygon(poly: &[[f64; 2]], patch: &NurbsSurfacePatch) -> Vec<[f64; 2]> {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
-    let max_step = 0.05 * (u1 - u0).hypot(v1 - v0).max(crate::tolerances::DIRECTION_TOL);
+    let max_step = 0.05
+        * (u1 - u0)
+            .hypot(v1 - v0)
+            .max(crate::tolerances::DIRECTION_TOL);
     let mut out = Vec::with_capacity(poly.len() * 2);
     for i in 0..poly.len() {
         let a = poly[i];
@@ -141,15 +144,11 @@ pub(super) fn clip_polygon_convex_or_bbox(
             let s_in = cross_2d(c1, c2, s) >= -crate::tolerances::STRICT_GEOMETRIC_TOL;
             let e_in = cross_2d(c1, c2, e) >= -crate::tolerances::STRICT_GEOMETRIC_TOL;
             if e_in {
-                if !s_in
-                    && let Some(pt) = intersect_line_seg(s, e, c1, c2)
-                {
+                if !s_in && let Some(pt) = intersect_line_seg(s, e, c1, c2) {
                     push_dedup(&mut output, pt);
                 }
                 push_dedup(&mut output, e);
-            } else if s_in
-                && let Some(pt) = intersect_line_seg(s, e, c1, c2)
-            {
+            } else if s_in && let Some(pt) = intersect_line_seg(s, e, c1, c2) {
                 push_dedup(&mut output, pt);
             }
         }
@@ -164,12 +163,7 @@ fn cross_2d(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
-fn intersect_line_seg(
-    s: [f64; 2],
-    e: [f64; 2],
-    c1: [f64; 2],
-    c2: [f64; 2],
-) -> Option<[f64; 2]> {
+fn intersect_line_seg(s: [f64; 2], e: [f64; 2], c1: [f64; 2], c2: [f64; 2]) -> Option<[f64; 2]> {
     let ds = [e[0] - s[0], e[1] - s[1]];
     let dc = [c2[0] - c1[0], c2[1] - c1[1]];
     let denom = ds[0] * dc[1] - ds[1] * dc[0];
@@ -198,8 +192,8 @@ pub(super) fn point_in_polygon(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
     for i in 0..n {
         let (xi, yi) = (poly[i][0], poly[i][1]);
         let (xj, yj) = (poly[j][0], poly[j][1]);
-        let intersects = ((yi > pt[1]) != (yj > pt[1]))
-            && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi);
+        let intersects =
+            ((yi > pt[1]) != (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi);
         if intersects {
             inside = !inside;
         }
@@ -228,7 +222,9 @@ pub(super) fn sample_cos_uv(
 pub(super) fn is_closed_uv_curve(pts: &[[f64; 2]], patch: &NurbsSurfacePatch) -> bool {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
-    let diag = (u1 - u0).hypot(v1 - v0).max(crate::tolerances::DIRECTION_TOL);
+    let diag = (u1 - u0)
+        .hypot(v1 - v0)
+        .max(crate::tolerances::DIRECTION_TOL);
     let tol = (1e-3 * diag).max(1e-4);
     pts.len() >= 4 && hypot2(pts[0], *pts.last().expect("non-empty")) <= tol
 }

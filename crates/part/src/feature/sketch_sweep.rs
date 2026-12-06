@@ -272,7 +272,10 @@ impl SketchSweepDefinition {
     }
 
     /// Read both sketches and their upstream dependencies. Example: `sweep.reads(&snapshot)?`.
-    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(&self, snapshot: &S) -> Result<FeatureReadFootprint, SketchSweepError> {
+    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
+        &self,
+        snapshot: &S,
+    ) -> Result<FeatureReadFootprint, SketchSweepError> {
         let part = snapshot.to_part_eval_snapshot();
         let snapshot = &part;
         let mut keys = self.source_reads().keys().clone();

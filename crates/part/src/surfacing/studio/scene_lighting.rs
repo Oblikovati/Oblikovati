@@ -206,7 +206,8 @@ impl StudioVisualizationState {
     pub fn enable_hardware_shade(&mut self) {
         self.hardware_shade_on = true;
         let has_selected = self.lights.iter().any(|l| l.selected);
-        self.using_default_head_light = self.light_source_mode == "Selected Lights" && !has_selected;
+        self.using_default_head_light =
+            self.light_source_mode == "Selected Lights" && !has_selected;
     }
 
     /// Toggle Hidden Line display mode.
@@ -239,10 +240,9 @@ impl StudioVisualizationState {
         self.light_editor_mixed_fields.clear();
         if selected.len() > 1 {
             let first_i = selected[0].intensity;
-            if selected
-                .iter()
-                .any(|l| (l.intensity - first_i).abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-            {
+            if selected.iter().any(|l| {
+                (l.intensity - first_i).abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+            }) {
                 self.light_editor_mixed_fields
                     .insert("Intensity".into(), "—".into());
             }

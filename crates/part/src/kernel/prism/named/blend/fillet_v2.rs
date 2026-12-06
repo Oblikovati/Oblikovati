@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended v2 Fillet construction (variable radius, G2 continuity, edge sets, corner setbacks).
 use super::*;
+use crate::feature::fillet_options::{FilletContinuity, FilletMode, ResolvedFillet};
 use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
 use martensite_tkmath::{geom_abs::Shape as Continuity, gp::Point2};
-use crate::feature::fillet_options::{FilletContinuity, FilletMode, ResolvedFillet};
 
 impl NamedPrismSnapshot {
     pub(in crate::kernel::prism::named) fn fillet_v2_candidate(

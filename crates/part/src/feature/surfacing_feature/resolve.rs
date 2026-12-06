@@ -101,11 +101,13 @@ impl SurfacingFeatureDefinition {
 
     /// Re-resolve referenced upstream curves, surfaces, work planes, and parameter expressions
     /// against `snapshot` (strictly before `self_id`) to produce an up-to-date `SurfacingOperation`.
-    pub fn resolve_with_snapshot(
+    pub fn resolve_with_snapshot<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
-        snapshot: &DocumentSnapshot,
+        snapshot: &S,
         self_id: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
+        let part = snapshot.to_part_eval_snapshot();
+        let snapshot = &part;
         let mut op = self.recipe.operation.clone();
         let refs = &self.recipe.input_refs;
         if !refs.sketch_curve_refs.is_empty()

@@ -94,7 +94,10 @@ impl PrismTaper {
             .shape()
             .cloned()
             .map_err(|cause| native(Phase::Prism, Entity::Body, "tapered prism", cause))?;
-        crate::kernel::checked_shape::require_geometry(&shape, &format!("tapered extrusion ({context})"))?;
+        crate::kernel::checked_shape::require_geometry(
+            &shape,
+            &format!("tapered extrusion ({context})"),
+        )?;
         let props = crate::kernel::checked_shape::analytic_properties(
             &shape,
             &format!("tapered extrusion ({context})"),

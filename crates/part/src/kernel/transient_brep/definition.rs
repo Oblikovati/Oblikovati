@@ -8,6 +8,9 @@ use super::{
         make_trimmed_nurbs_face, make_untrimmed_nurbs_face,
     },
 };
+use crate::feature::non_parametric_base::{
+    BrepBodyModel, BrepEdgeModel, BrepFaceModel, BrepLoopModel,
+};
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topods::{Compound, Edge, Face, Shape, Shell, Vertex, Wire},
@@ -24,9 +27,6 @@ use martensite_tktopalgo::brep_builder_api::{
 use oblikovati_api::{
     types::BrepBodyDefinition,
     wire::{BrepBodyStats, BrepCreateFromDefinitionResult},
-};
-use crate::feature::non_parametric_base::{
-    BrepBodyModel, BrepEdgeModel, BrepFaceModel, BrepLoopModel,
 };
 
 impl TransientBrepRegistry {
@@ -134,7 +134,9 @@ fn build_single_edge(e: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String
             let circ = Circle3::new(frame, e.curve.radius).map_err(|cause| cause.to_string())?;
             let a0 = e.curve.start_angle;
             let a1 = a0 + e.curve.sweep_angle;
-            if e.curve.sweep_angle.abs() >= 2.0 * std::f64::consts::PI - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+            if e.curve.sweep_angle.abs()
+                >= 2.0 * std::f64::consts::PI - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+            {
                 BRepBuilderAPIMakeEdge::from_circ(circ)
                     .map_err(|cause| format!("definition circle edge: {cause}"))?
                     .edge()
@@ -437,7 +439,13 @@ fn sew_faces(faces: &[Face]) -> Result<Shape, String> {
             .map_err(|cause| cause.to_string())?;
         return Ok(Shape::from(shell));
     }
-    let mut sewing = BRepBuilderAPISewing::new(crate::tolerances::COARSE_SOLVER_TOL, true, true, true, false);
+    let mut sewing = BRepBuilderAPISewing::new(
+        crate::tolerances::COARSE_SOLVER_TOL,
+        true,
+        true,
+        true,
+        false,
+    );
     for f in faces {
         sewing
             .add(&Shape::from(f.clone()))

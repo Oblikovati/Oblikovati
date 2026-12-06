@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate detached solid Booleans and carry input lineage into the result.
 use super::*;
+use crate::feature::sketch_prism::PrismBoolean;
 use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOperation};
 use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkernel::ncollection::List;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::brep_gprop::BRepGProp;
-use crate::feature::sketch_prism::PrismBoolean;
 
 pub(crate) struct BooleanTool {
     pub shape: Shape,
@@ -62,8 +62,9 @@ pub(super) fn build_boolean_candidate_with_properties(
     cached_before: Option<&crate::kernel::ReleaseProbeProperties>,
     cached_face_volumes: Option<&incremental_check::FaceVolumeCache>,
 ) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
-    let mut copier = crate::kernel::checked_shape::copy_shape(input.body, &format!("{operation} input"))
-        .map_err(|error| error.to_string())?;
+    let mut copier =
+        crate::kernel::checked_shape::copy_shape(input.body, &format!("{operation} input"))
+            .map_err(|error| error.to_string())?;
     let copied = copy_named_sources(&mut copier, input.source)?;
     let remapped_face_volumes =
         cached_face_volumes.map(|cache| cache.remap_through_copy(&mut copier));
@@ -177,8 +178,10 @@ fn checked_boolean(
     };
     let before = match cached_before {
         Some(properties) => properties.clone(),
-        None => crate::kernel::checked_shape::analytic_properties(target, &format!("{operation} input"))
-            .map_err(|error| error.to_string())?,
+        None => {
+            crate::kernel::checked_shape::analytic_properties(target, &format!("{operation} input"))
+                .map_err(|error| error.to_string())?
+        }
     };
     let (after, next_face_volumes) = incremental_check::incremental_analytic_properties(
         &result,
@@ -197,7 +200,8 @@ fn checked_boolean(
         );
         if kind == PrismBoolean::Cut
             && after.volume > 0.
-            && (after.volume - before.volume).abs() <= crate::tolerances::DIRECTION_TOL * before.volume.max(1.)
+            && (after.volume - before.volume).abs()
+                <= crate::tolerances::DIRECTION_TOL * before.volume.max(1.)
         {
             // A touching tool can imprint edges without removing material. The accepted
             // target retains its original topology when the candidate is discarded.

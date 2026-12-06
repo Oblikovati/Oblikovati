@@ -6,11 +6,11 @@ use super::{
     ShapeEnum, SweepFaceRole, history_failure, path, require_surface_error, resolved_regions,
     selected_region, side_history, sweep_failure, verify_faces,
 };
+use crate::feature::sketch_sweep::SketchSweepOrientation;
 use martensite_tkbrep::brep::BRepTool;
 use martensite_tkbrep::{brep_tools::outer_wire, topods};
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::feature::sketch_sweep::SketchSweepOrientation;
 
 /// Checked surface topology and the history reported for its faces and trim wires.
 pub struct SurfaceSweepCandidate {

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Surface Sculpt features during ordered Part replay (#3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
 use crate::feature::{FeatureId, sculpt::SculptDefinition};
 use std::collections::BTreeSet;
 

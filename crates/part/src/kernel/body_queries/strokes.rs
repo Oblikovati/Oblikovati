@@ -2,6 +2,7 @@
 //! Wireframe stroke sampling and single-face tessellation queries (#4217).
 use super::{collect_unique_shapes, extract_facets};
 use crate::kernel::{NamedSolid, checked_shape};
+use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::BRepAdaptorCurve,
@@ -16,7 +17,6 @@ use martensite_tkmath::geom_abs;
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 use oblikovati_api::wire::{FacetSetResult, StrokeSetResult};
-use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 
 const MAX_STROKE_POINTS: u32 = 4096;
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cylindrical/conical face analysis and compatibility validation for Part Modify Thread (#3918).
+use crate::feature::thread::ResolvedThread;
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Shape},
@@ -10,7 +11,6 @@ use martensite_tkg3d::{
 };
 use martensite_tkmath::{geom_abs::SurfaceType, gp::Point3};
 use martensite_tktopalgo::brep_class3d::BRepClass3dSolidClassifier;
-use crate::feature::thread::ResolvedThread;
 
 pub(crate) use super::thread_overlay::build_thread_overlay_triangles;
 
@@ -140,7 +140,9 @@ pub(crate) fn validate_thread_compatibility(
     info: &ThreadableFaceInfo,
     input: &ResolvedThread,
 ) -> Result<(), String> {
-    if !info.full_depth_cm.is_finite() || info.full_depth_cm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+    if !info.full_depth_cm.is_finite()
+        || info.full_depth_cm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Err(format!(
             "thread face length {}: expected a finite positive face length",
             info.full_depth_cm
@@ -210,10 +212,15 @@ fn face_points_inward(
             p[2] - eps * r_hat[2],
         );
         if let Ok(mut classifier) = BRepClass3dSolidClassifier::with_shape(solid)
-            && classifier.perform(&p_out, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL).is_ok()
+            && classifier
+                .perform(&p_out, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
+                .is_ok()
         {
             let out_state = classifier.state();
-            if classifier.perform(&p_in, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL).is_ok() {
+            if classifier
+                .perform(&p_in, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
+                .is_ok()
+            {
                 let in_state = classifier.state();
                 if out_state == State::In && in_state != State::In {
                     return Ok(true);

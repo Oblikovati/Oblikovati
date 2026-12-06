@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometry and lineage helpers for Part Pattern Mirror B-rep evaluation (#3918).
 use super::super::*;
+use crate::{
+    feature::{
+        FeatureId,
+        draft::{DraftMode, DraftPartingTool, ResolvedDraft},
+        mirror::ResolvedMirrorPlane,
+    },
+    identity::ReferenceEnvelope,
+};
 use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOperation};
 use martensite_tkbrep::{
     topexp,
@@ -11,14 +19,6 @@ use martensite_tkernel::ncollection::List;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
-use crate::{
-    feature::{
-        FeatureId,
-        draft::{DraftMode, DraftPartingTool, ResolvedDraft},
-        mirror::ResolvedMirrorPlane,
-    },
-    identity::ReferenceEnvelope,
-};
 
 pub(super) fn mirror_failure(
     feature: FeatureId,

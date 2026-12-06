@@ -11,13 +11,11 @@ fn roles_encode_the_existing_semantic_names_and_validate_sources() {
         (SketchPrismReferenceRole::Side(9), 1, "side", vec![7, 9]),
     ] {
         let actual =
-            sketch_prism_reference_name(document, FeatureId(3), DocumentSketchId(7), role)
-                .unwrap();
-        let expected =
-            SemanticReferenceName::new(document, 3, kind, "sketch-prism", tag, &sources)
-                .unwrap()
-                .encode()
-                .unwrap();
+            sketch_prism_reference_name(document, FeatureId(3), DocumentSketchId(7), role).unwrap();
+        let expected = SemanticReferenceName::new(document, 3, kind, "sketch-prism", tag, &sources)
+            .unwrap()
+            .encode()
+            .unwrap();
         assert_eq!(actual, expected);
     }
     assert!(

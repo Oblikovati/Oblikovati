@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::sketch::SketchEllipse2D;
 #[test]
 fn analytic_curve_conversion_keeps_positions_sweep_and_authored_order() {
     let mut sketch = Sketch2D::default();
@@ -19,10 +18,7 @@ fn analytic_curve_conversion_keeps_positions_sweep_and_authored_order() {
         )
         .unwrap();
     sketch
-        .add_ellipse(
-            SketchEllipse2D::new(SketchEntityId(13), SketchEntityId(1), [1., 0.], [3., 1.])
-                .unwrap(),
-        )
+        .add_ellipse_xy(SketchEntityId(13), SketchEntityId(1), [1., 0.], [3., 1.])
         .unwrap();
     let (input, _) = profile(&sketch, SketchPlane::xy()).unwrap();
     assert!(matches!(

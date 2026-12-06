@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Pattern Mirror for surfacing features (`FeatureKind::Surfacing`), committing
 //! each mirrored surface as a new surface body while preserving the original (CAR-01, #4253).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::feature::{
     FeatureId,
     mirror::{

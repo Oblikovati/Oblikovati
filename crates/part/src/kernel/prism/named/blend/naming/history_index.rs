@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! O(1) `is_same`-indexed history and incidence lookups for blend naming (#4217).
 use super::*;
-use martensite_tkbrep::toptools::IndexedMapOfShape;
 use crate::identity::ReferenceEnvelope;
+use martensite_tkbrep::toptools::IndexedMapOfShape;
 
 pub(super) struct HistoryIndex<'a> {
     history: &'a [BlendHistoryRecord],

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Enrich planar-region certification declines with authored sketch entity IDs and positions.
 use super::*;
+use crate::sketch::SketchEntityId;
 use martensite_tkbo::profile_extrusion::{
     ArcSense, DeclineCause, PlanarProofWorkLimit, PlanarRegionSet, PlanarRegionWorkFailure,
     ProfileCurve, ProfileCurveId, ProfileVertexId, Resolution, SketchProfile,
     build_planar_regions_with_work,
 };
-use crate::sketch::SketchEntityId;
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
 

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Build certified helical and spiral Coil solids from a resolved sketch profile and axis.
+use crate::feature::{
+    sketch_coil::{CoilHandedness, ResolvedSketchCoil},
+    sketch_prism::SketchPrismSelection,
+};
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
@@ -25,10 +29,6 @@ use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire},
     brep_gprop::BRepGProp,
-};
-use crate::feature::{
-    sketch_coil::{CoilHandedness, ResolvedSketchCoil},
-    sketch_prism::SketchPrismSelection,
 };
 use std::f64::consts::TAU;
 
@@ -126,8 +126,11 @@ pub fn build_coil(
         .cloned()
         .map_err(|cause| coil_failure("expected coil solid shape", cause))?;
     require_solid(&shape)?;
-    let achieved =
-        crate::kernel::checked_shape::measured_tolerances(&shape, resolution.maximum_tolerance, "coil")?;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(
+        &shape,
+        resolution.maximum_tolerance,
+        "coil",
+    )?;
     let faces = face_history(&mut pipe, region)?;
     verify_faces(&shape, &faces)?;
     Ok(CoilCandidate {
@@ -204,8 +207,12 @@ fn build_spine_wire(
     for (index, pt) in points.into_iter().enumerate() {
         arr[(index + 1) as i32] = pt;
     }
-    let mut interp = Interpolate::new(&Handle::new(HArray1::from_owned(arr)), false, crate::tolerances::CONFUSION_TOL)
-        .map_err(|cause| coil_failure("expected spine spline interpolator", cause))?;
+    let mut interp = Interpolate::new(
+        &Handle::new(HArray1::from_owned(arr)),
+        false,
+        crate::tolerances::CONFUSION_TOL,
+    )
+    .map_err(|cause| coil_failure("expected spine spline interpolator", cause))?;
     interp
         .perform()
         .map_err(|cause| coil_failure("expected spine spline interpolation", cause))?;
@@ -292,7 +299,9 @@ fn selected_region<'a>(
     let mut matches = regions
         .into_iter()
         .flat_map(|set| set.regions())
-        .filter(|region| crate::kernel::sketch_prism::regions::matches_region_selection(region, selection));
+        .filter(|region| {
+            crate::kernel::sketch_prism::regions::matches_region_selection(region, selection)
+        });
     if let (Some(region), None) = (matches.next(), matches.next()) {
         return Ok(region);
     }

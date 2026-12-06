@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate first-class `Surfacing` features during ordered part replay (M49 Step 2, #4251, #4261).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::{
     feature::{
         FeatureId,

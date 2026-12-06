@@ -4,6 +4,10 @@ use super::{
     split_tool::{BuiltSplitTool, build_section_edges, build_split_tool},
     *,
 };
+use crate::{
+    feature::split::{ResolvedSplit, ResolvedSplitTarget, SplitKeepSide, SplitMode},
+    identity::DerivedReferenceName,
+};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISplitter;
 use martensite_tkbrep::{topexp, topods, toptools::IndexedMapOfShape};
 use martensite_tkernel::ncollection::List;
@@ -11,10 +15,6 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{
     brep_builder_api::BRepBuilderAPIMakeSolid, brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp,
-};
-use crate::{
-    feature::split::{ResolvedSplit, ResolvedSplitTarget, SplitKeepSide, SplitMode},
-    identity::DerivedReferenceName,
 };
 
 impl NamedPrismSnapshot {
@@ -53,8 +53,8 @@ pub(super) fn build_split_candidates(
         inherited_deleted,
         inherited_splits,
     } = input;
-    let mut copier =
-        crate::kernel::checked_shape::copy_shape(body, "split input").map_err(|cause| cause.to_string())?;
+    let mut copier = crate::kernel::checked_shape::copy_shape(body, "split input")
+        .map_err(|cause| cause.to_string())?;
     let sources = copy_named_sources(&mut copier, source)?;
     let copied_body = copier.shape().map_err(|cause| cause.to_string())?.clone();
     let built_tool = build_split_tool(&copied_body, &resolved.tool)?;
@@ -150,8 +150,9 @@ fn build_face_split_candidate(
     let solid = solid_from_shells(&split_shells)?;
     validate_solid(&solid, "split faces")?;
 
-    let before = crate::kernel::checked_shape::analytic_properties(copied_body, "split faces input")
-        .map_err(|cause| cause.to_string())?;
+    let before =
+        crate::kernel::checked_shape::analytic_properties(copied_body, "split faces input")
+            .map_err(|cause| cause.to_string())?;
     let after = crate::kernel::checked_shape::analytic_properties(&solid, "split faces result")
         .map_err(|cause| cause.to_string())?;
     let vol_tol = 1e-4 * before.volume.abs().max(1.0);
@@ -216,8 +217,9 @@ fn build_solid_split_candidates(
             solids.len()
         ));
     }
-    let before = crate::kernel::checked_shape::analytic_properties(copied_body, "split solid input")
-        .map_err(|cause| cause.to_string())?;
+    let before =
+        crate::kernel::checked_shape::analytic_properties(copied_body, "split solid input")
+            .map_err(|cause| cause.to_string())?;
     let mut classified = Vec::with_capacity(2);
     let mut total_vol = 0.0;
     for solid in solids {
@@ -300,7 +302,8 @@ fn solid_from_shells(shells: &[Shape]) -> Result<Shape, String> {
 }
 
 fn validate_solid(solid: &Shape, label: &str) -> Result<(), String> {
-    crate::kernel::checked_shape::require_geometry(solid, label).map_err(|cause| cause.to_string())?;
+    crate::kernel::checked_shape::require_geometry(solid, label)
+        .map_err(|cause| cause.to_string())?;
     let valid = BRepCheckAnalyzer::new(solid, true, false, false)
         .and_then(|analyzer| analyzer.is_valid())
         .map_err(|cause| format!("{label} BRepCheck failed: {cause}"))?;

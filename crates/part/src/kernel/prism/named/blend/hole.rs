@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Detached cylindrical, seated, and drill-point cuts with exact Boolean provenance for Hole (#4093).
 use super::*;
+use crate::{
+    feature::hole::{HoleDrillPoint, ResolvedHoleSeat},
+    identity::DerivedReferenceName,
+};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis1, Axis2, Direction3, Point3};
 use martensite_tkprim::{
@@ -12,10 +16,6 @@ use martensite_tktopalgo::{
         BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon, BRepBuilderAPIMakeShape,
     },
     brep_lib,
-};
-use crate::{
-    feature::hole::{HoleDrillPoint, ResolvedHoleSeat},
-    identity::DerivedReferenceName,
 };
 
 const EXTEND_START_CLEARANCE: f64 = 0.4;

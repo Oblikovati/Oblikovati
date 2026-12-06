@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use martensite_tkmath::gp::{Axis2, Circle3, Direction3};
-use martensite_tktopalgo::brep_builder_api::{
-    BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeVertex,
-};
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeVertex};
 
 #[test]
 fn circular_arc_uses_analytic_center_not_bounds_center() {

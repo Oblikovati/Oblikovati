@@ -3,6 +3,7 @@
 use super::intersecting_cells::face_to_single_profile;
 use super::regions::{SketchRegionBoundary, region_boundary};
 use super::*;
+use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
 use crate::kernel::RegionSelectionError;
 use martensite_tkbo::{
     bop_algo::BuilderFace,
@@ -29,7 +30,6 @@ use martensite_tktopalgo::{
     brep_lib,
     brep_top_adaptor::BRepTopAdaptorFClass2d,
 };
-use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
 use std::collections::BTreeMap;
 
 /// tol:native 2D face classification tolerance on the intrinsic sketch plane.

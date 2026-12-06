@@ -59,7 +59,9 @@ pub(super) fn subtract_notch_from_outer(
             continue;
         }
         let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
-        if let Some(same_dir) = boundary_edge_same_direction(mid, [b[0] - a[0], b[1] - a[1]], notch_ccw) {
+        if let Some(same_dir) =
+            boundary_edge_same_direction(mid, [b[0] - a[0], b[1] - a[1]], notch_ccw)
+        {
             if !same_dir {
                 edges.push((a, b));
             }
@@ -152,11 +154,7 @@ pub(super) fn point_on_polygon_boundary(p: [f64; 2], poly: &[[f64; 2]]) -> bool 
     false
 }
 
-fn boundary_edge_same_direction(
-    mid: [f64; 2],
-    dir: [f64; 2],
-    poly: &[[f64; 2]],
-) -> Option<bool> {
+fn boundary_edge_same_direction(mid: [f64; 2], dir: [f64; 2], poly: &[[f64; 2]]) -> Option<bool> {
     let n = poly.len();
     for i in 0..n {
         let c = poly[i];
@@ -184,7 +182,9 @@ fn segment_intersection_params(
     let diff = [b0[0] - a0[0], b0[1] - a0[1]];
     let t = (diff[0] * db[1] - diff[1] * db[0]) / denom;
     let u = (diff[0] * da[1] - diff[1] * da[0]) / denom;
-    if (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&t) && (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&u) {
+    if (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&t)
+        && (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&u)
+    {
         Some((t.clamp(0.0, 1.0), u.clamp(0.0, 1.0)))
     } else {
         None

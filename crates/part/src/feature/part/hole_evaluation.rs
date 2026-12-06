@@ -21,7 +21,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         &self,
         surface: Option<&crate::feature::hole::HoleTerminationSurface>,
         label: &str,
-    ) -> Result<Option<PlaneOriginNormal>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<Option<PlaneOriginNormal>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         let Some(&crate::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) = surface
         else {
             return Ok(None);

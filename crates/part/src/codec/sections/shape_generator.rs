@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Optional top-level `shapeGenerator` document package section (#3918).
 use super::*;
-use oblikovati_api::types::DOCUMENT_PART;
 use crate::shape_generator::ShapeGeneratorStudy;
+use oblikovati_api::types::DOCUMENT_PART;
 
 const SECTION: &str = "shapeGenerator";
 

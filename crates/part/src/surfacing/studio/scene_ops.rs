@@ -237,7 +237,10 @@ impl StudioSceneState {
     }
 
     /// Confirm Delete Active, removing all selected curves and surfaces from scene and layers.
-    pub fn confirm_delete_active(&mut self, layers: &mut DisplayLayerManager) -> Result<usize, String> {
+    pub fn confirm_delete_active(
+        &mut self,
+        layers: &mut DisplayLayerManager,
+    ) -> Result<usize, String> {
         if self.pending_confirmation.take().as_deref() != Some("Delete active?") {
             return Err("no pending Delete active confirmation".to_string());
         }
@@ -277,9 +280,8 @@ impl StudioSceneState {
         {
             self.anim_object_x = ch.eval_at(self.current_frame);
         }
-        self.anim_channels.retain(|c| {
-            !(c.object == object && axis_prefix.is_none_or(|p| c.axis.starts_with(p)))
-        });
+        self.anim_channels
+            .retain(|c| !(c.object == object && axis_prefix.is_none_or(|p| c.axis.starts_with(p))));
     }
 
     /// Delete projective textures, optionally removing parent shaders unless still connected.

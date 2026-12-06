@@ -285,7 +285,10 @@ impl SketchPrismDefinition {
     }
     /// Attribute the sketch, placement, dimensions and displacement sources in the current document.
     /// Example: `definition.reads(&snapshot)?` for the shared feature graph.
-    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(&self, snapshot: &S) -> Result<FeatureReadFootprint, SketchPrismError> {
+    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
+        &self,
+        snapshot: &S,
+    ) -> Result<FeatureReadFootprint, SketchPrismError> {
         let part = snapshot.to_part_eval_snapshot();
         let snapshot = &part;
         let sketch = snapshot

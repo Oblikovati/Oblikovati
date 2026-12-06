@@ -308,27 +308,26 @@ pub(super) fn named_face_display_triangles(
     validate_options(options)?;
     let chord = effective_chord_error(body, options.chord_error);
     let owned_copy;
-    let (shape, target_faces): (&Shape, Vec<Shape>) =
-        if has_compatible_triangulation(body, chord) {
-            (body, faces.to_vec())
-        } else {
-            let mut copier = crate::kernel::checked_shape::copy_shape(body, "named face display")
-                .map_err(|cause| cause.to_string())?;
-            let mut copied = Vec::with_capacity(faces.len());
-            for face in faces {
-                let mapped = copier.modified(face).map_err(|cause| cause.to_string())?;
-                if mapped.len() != 1 {
-                    return Err(format!(
-                        "named face copies {}: expected one face",
-                        mapped.len()
-                    ));
-                }
-                copied.push(mapped.first().expect("one verified face").clone());
+    let (shape, target_faces): (&Shape, Vec<Shape>) = if has_compatible_triangulation(body, chord) {
+        (body, faces.to_vec())
+    } else {
+        let mut copier = crate::kernel::checked_shape::copy_shape(body, "named face display")
+            .map_err(|cause| cause.to_string())?;
+        let mut copied = Vec::with_capacity(faces.len());
+        for face in faces {
+            let mapped = copier.modified(face).map_err(|cause| cause.to_string())?;
+            if mapped.len() != 1 {
+                return Err(format!(
+                    "named face copies {}: expected one face",
+                    mapped.len()
+                ));
             }
-            owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
-            mesh_shape(&owned_copy, options)?;
-            (&owned_copy, copied)
-        };
+            copied.push(mapped.first().expect("one verified face").clone());
+        }
+        owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
+        mesh_shape(&owned_copy, options)?;
+        (&owned_copy, copied)
+    };
     let body_faces = snapshot::BodyFaceIndex::new(shape)?;
     if complete && faces.len() != body_faces.count() {
         return Err(format!(
@@ -396,7 +395,8 @@ fn transformed_normal(
     let direction = direction.transformed(transform);
     let normal = [direction.x(), direction.y(), direction.z()];
     let length = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
-    (length.is_finite() && length > crate::tolerances::SINGULARITY_TOL).then(|| normal.map(|v| v / length))
+    (length.is_finite() && length > crate::tolerances::SINGULARITY_TOL)
+        .then(|| normal.map(|v| v / length))
 }
 fn flat_unit_normal([a, b, c]: [[f64; 3]; 3]) -> [f64; 3] {
     let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];

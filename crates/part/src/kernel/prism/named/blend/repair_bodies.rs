@@ -6,15 +6,15 @@ use super::repair_bodies_diag::{
 };
 use super::thicken_offset_chain::collect_shapes;
 use super::*;
+use crate::feature::{
+    FeatureId,
+    repair_bodies::{RepairBodyOperation, ResolvedRepairBodies},
+};
 use crate::kernel::prism::mesh::{DisplayTriangle, PrismMeshOptions};
 use martensite_tkbrep::topods::{self, Builder, Shape, Shell, Solid};
 use martensite_tkernel::message::ProgressRange;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeSolid, BRepBuilderAPISewing};
-use crate::feature::{
-    FeatureId,
-    repair_bodies::{RepairBodyOperation, ResolvedRepairBodies},
-};
 
 impl NamedSolid {
     /// Evaluate ordered Repair Bodies operations on this body while preserving its lineage key.
@@ -27,8 +27,9 @@ impl NamedSolid {
         input: &ResolvedRepairBodies,
     ) -> Result<NamedSolid, String> {
         let base_shape = self.repair_native_shape();
-        let mut copier = crate::kernel::checked_shape::copy_shape(base_shape, "repair bodies input")
-            .map_err(|cause| cause.to_string())?;
+        let mut copier =
+            crate::kernel::checked_shape::copy_shape(base_shape, "repair bodies input")
+                .map_err(|cause| cause.to_string())?;
         let mut shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
 
         for op in &input.operations {

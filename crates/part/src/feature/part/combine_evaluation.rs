@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate multi-body Part Modify Combine features with optional tool-body retention (#3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
 use crate::feature::{FeatureId, combine::CombineDefinition};
 use std::collections::BTreeSet;
 

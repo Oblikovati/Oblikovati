@@ -70,7 +70,8 @@ fn symmetry_layer_defaults_json_and_work_plane_round_trip() {
         layer
     );
     let bad_p = r#"{"origin":[0,0,0],"normal":[0,1,0],"extra":1}"#;
-    let bad_l = r#"{"layerName":"L","enabled":true,"plane":{"origin":[0,0,0],"normal":[0,1,0]},"bogus":1}"#;
+    let bad_l =
+        r#"{"layerName":"L","enabled":true,"plane":{"origin":[0,0,0],"normal":[0,1,0]},"bogus":1}"#;
     assert!(serde_json::from_str::<SymmetryPlane>(bad_p).is_err());
     assert!(serde_json::from_str::<SymmetryLayerState>(bad_l).is_err());
 

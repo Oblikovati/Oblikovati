@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Project supported Corliss part features (extrusions) into document feature sequences.
 
-use super::inventor_error;
 use super::super::PackageCodecError;
-use corliss::model::part::{FeatureExtent, FeatureExtrusion, FeatureKind, FeatureOperation, Part};
+use super::inventor_error;
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     feature::{
@@ -15,6 +14,7 @@ use crate::{
     identity::RecipeIdAllocator,
     sketch::{Sketch2D, SketchEntityId},
 };
+use corliss::model::part::{FeatureExtent, FeatureExtrusion, FeatureKind, FeatureOperation, Part};
 use std::collections::BTreeMap;
 
 pub(super) fn project_part_features(

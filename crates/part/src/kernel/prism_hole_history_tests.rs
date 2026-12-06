@@ -59,7 +59,8 @@ fn copied_sketch_prism_cut_preserves_original_face_lineage() {
     }
     let original =
         crate::kernel::checked_shape::analytic_properties(&source.shape, "source prism").unwrap();
-    let drilled = crate::kernel::checked_shape::analytic_properties(cut.shape(), "drilled prism").unwrap();
+    let drilled =
+        crate::kernel::checked_shape::analytic_properties(cut.shape(), "drilled prism").unwrap();
     assert!((original.volume - 1000.).abs() < 1e-6);
     assert!((drilled.volume - (1000. - 10. * std::f64::consts::PI)).abs() < 1e-6);
 }

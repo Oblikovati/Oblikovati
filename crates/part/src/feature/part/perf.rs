@@ -192,4 +192,3 @@ pub fn surfacing_input_cv_count(operation: &SurfacingOperation) -> usize {
         SurfacingOperation::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
     }
 }
-

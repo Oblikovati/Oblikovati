@@ -294,7 +294,10 @@ pub fn slice_mesh_with_plane(
             segments.push(seg);
         }
     }
-    Ok(chain_segments_into_polylines(&segments, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL))
+    Ok(chain_segments_into_polylines(
+        &segments,
+        crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+    ))
 }
 
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {

@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Convert current document-owned sketch identities to the released profile operation.
 use super::*;
+use crate::feature::FeatureId;
+use crate::feature::sketch_prism::ResolvedSketchPrism;
 use martensite_tkbo::profile_extrusion::{
     ProfileCurve, ProfileCurveId, ProfileVertex, ProfileVertexId, Resolution,
 };
-use crate::feature::FeatureId;
-use crate::feature::sketch_prism::ResolvedSketchPrism;
 use std::collections::BTreeMap;
 
 pub(crate) fn evaluate_feature(
     input: ResolvedSketchPrism<'_>,
     resolution: crate::kernel::PrismResolutionPolicy,
     feature: FeatureId,
-) -> Result<(crate::kernel::CertifiedPrismSnapshot, crate::kernel::PrismResolution), EvaluationFailure> {
+) -> Result<
+    (
+        crate::kernel::CertifiedPrismSnapshot,
+        crate::kernel::PrismResolution,
+    ),
+    EvaluationFailure,
+> {
     let sketch = input.sketch.sketch.id();
     let resolution = resolution
         .for_sketch(&input.sketch)
@@ -70,7 +76,13 @@ pub(crate) fn evaluate_feature_outputs(
     input: ResolvedSketchPrism<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
     feature: FeatureId,
-) -> Result<(Vec<crate::kernel::CertifiedPrismSnapshot>, crate::kernel::PrismResolution), EvaluationFailure> {
+) -> Result<
+    (
+        Vec<crate::kernel::CertifiedPrismSnapshot>,
+        crate::kernel::PrismResolution,
+    ),
+    EvaluationFailure,
+> {
     let sketch = input.sketch.sketch.id();
     let failure =
         |cause: EvaluationFailure| cause.with_sketch_identity(sketch).for_feature(feature);
@@ -78,8 +90,8 @@ pub(crate) fn evaluate_feature_outputs(
     let plane = input.sweep_start;
     let (profile, sources) =
         super::regions::input::profile(input.sketch.sketch.geometry(), plane).map_err(failure)?;
-    let vector =
-        crate::kernel::prism::placement::model_displacement(plane, input.displacement).map_err(failure)?;
+    let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)
+        .map_err(failure)?;
     let taper = crate::kernel::prism::PrismTaper::new(plane, vector, input.taper_radians);
     let selections = std::iter::once(input.selection).chain(
         input

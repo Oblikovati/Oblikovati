@@ -254,10 +254,16 @@ impl StudioCameraController {
     /// Track (pan) horizontally along the camera's right vector by `delta_mm`.
     pub fn track_right(&mut self, delta_mm: f64) {
         self.history.push(self.camera);
-        let forward = vec3::normalize(vec3::sub(self.camera.target, self.camera.eye), crate::tolerances::SINGULARITY_TOL)
-            .unwrap_or([0.0, 1.0, 0.0]);
-        let right = vec3::normalize(vec3::cross(forward, self.camera.up), crate::tolerances::SINGULARITY_TOL)
-            .unwrap_or([1.0, 0.0, 0.0]);
+        let forward = vec3::normalize(
+            vec3::sub(self.camera.target, self.camera.eye),
+            crate::tolerances::SINGULARITY_TOL,
+        )
+        .unwrap_or([0.0, 1.0, 0.0]);
+        let right = vec3::normalize(
+            vec3::cross(forward, self.camera.up),
+            crate::tolerances::SINGULARITY_TOL,
+        )
+        .unwrap_or([1.0, 0.0, 0.0]);
         let shift = vec3::scale(right, delta_mm);
         self.camera.eye = vec3::add(self.camera.eye, shift);
         self.camera.target = vec3::add(self.camera.target, shift);
@@ -269,7 +275,8 @@ impl StudioCameraController {
         let rel = vec3::sub(self.camera.eye, self.camera.target);
         let dist = vec3::norm(rel);
         let new_dist = (dist * scale_factor).max(MIN_DOLLY_DISTANCE_MM);
-        let dir = vec3::normalize(rel, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, -1.0, 0.0]);
+        let dir =
+            vec3::normalize(rel, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, -1.0, 0.0]);
         self.camera.eye = vec3::add(self.camera.target, vec3::scale(dir, new_dist));
     }
 
@@ -296,8 +303,11 @@ impl StudioCameraController {
     /// Twist (roll) camera up vector about the view direction by `angle_deg`.
     pub fn twist(&mut self, angle_deg: f64) {
         self.history.push(self.camera);
-        let view_dir = vec3::normalize(vec3::sub(self.camera.target, self.camera.eye), crate::tolerances::SINGULARITY_TOL)
-            .unwrap_or([0.0, 1.0, 0.0]);
+        let view_dir = vec3::normalize(
+            vec3::sub(self.camera.target, self.camera.eye),
+            crate::tolerances::SINGULARITY_TOL,
+        )
+        .unwrap_or([0.0, 1.0, 0.0]);
         self.camera.up = rotate_around_axis(self.camera.up, view_dir, angle_deg.to_radians());
     }
 
@@ -350,8 +360,11 @@ impl StudioCameraController {
             0.5 * (min[1] + max[1]),
             0.5 * (min[2] + max[2]),
         ];
-        let dir = vec3::normalize(vec3::sub(self.camera.eye, self.camera.target), crate::tolerances::SINGULARITY_TOL)
-            .unwrap_or([0.0, -1.0, 0.0]);
+        let dir = vec3::normalize(
+            vec3::sub(self.camera.eye, self.camera.target),
+            crate::tolerances::SINGULARITY_TOL,
+        )
+        .unwrap_or([0.0, -1.0, 0.0]);
         let diag = vec3::dist(min, max).max(10.0);
         self.history.push(self.camera);
         self.camera.target = center;

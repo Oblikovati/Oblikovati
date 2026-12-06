@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construct cutting surfaces and section edges for Martensite B-rep Split (#3918).
+use crate::{
+    feature::split::{ResolvedSplitCurve, ResolvedSplitTool},
+    sketch::SketchPlane,
+};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISection;
 use martensite_tkbrep::{topexp, topods::Shape, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -14,10 +18,6 @@ use martensite_tktopalgo::{
         BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon,
         BRepBuilderAPIMakeShape, BRepBuilderAPITransform,
     },
-};
-use crate::{
-    feature::split::{ResolvedSplitCurve, ResolvedSplitTool},
-    sketch::SketchPlane,
 };
 
 /// A built cutting tool surface along with its reference plane `(origin, normal)` for side classification.

@@ -206,7 +206,10 @@ fn merge_param_grids(stations: &[f64], gen_v: &[f64]) -> (Vec<f64>, Vec<usize>, 
     merged.sort_by(|a, b| a.total_cmp(b));
     let mut unique: Vec<f64> = Vec::with_capacity(merged.len());
     for v in merged {
-        if unique.last().is_none_or(|&prev| (v - prev).abs() > crate::tolerances::DIRECTION_TOL) {
+        if unique
+            .last()
+            .is_none_or(|&prev| (v - prev).abs() > crate::tolerances::DIRECTION_TOL)
+        {
             unique.push(v);
         }
     }

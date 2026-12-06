@@ -78,7 +78,9 @@ impl PartEvaluationService {
 
     /// Number of retained per-feature prefix checkpoints currently cached.
     pub fn checkpoint_count(&self) -> usize {
-        self.checkpoints.as_ref().map_or(0, PartReplayCheckpoints::len)
+        self.checkpoints
+            .as_ref()
+            .map_or(0, PartReplayCheckpoints::len)
     }
 
     /// Return the latest published evaluation if it still matches `generation`.
@@ -166,43 +168,20 @@ impl PartEvaluationService {
         guid: DocumentGuid,
         derived: &std::collections::BTreeMap<String, PartEvalSnapshot>,
         snapshot: &PartEvalSnapshot,
-    ) -> Result<
-        (
-            PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
-            oblikovati_sketch::DocumentSketches,
-            u64,
-            usize,
-        ),
-        DomainError,
-    > {
+    ) -> Result<ReplayOutput, DomainError> {
         let scope = self.current_scope();
         let mut kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
         if !derived.is_empty() {
             kernel = kernel.with_derived_sources(derived);
         }
-        let limits = SketchSolveLimits::default();
-        if let Some(prev) = self.checkpoints.as_ref().filter(|_| self.document_guid == Some(guid)) {
-            let inc = prev
-                .replay_incremental(snapshot, &mut kernel, Some(limits), || false)
-                .map_err(|e| DomainError::Validation {
-                    subject: "incremental part replay".into(),
-                    expected: e.to_string(),
-                })?;
-            return Ok((
-                inc.checkpoints,
-                inc.sketches,
-                kernel.eval_counts().total as u64,
-                inc.evaluated_features,
-            ));
+        if let Some(prev) = self
+            .checkpoints
+            .as_ref()
+            .filter(|_| self.document_guid == Some(guid))
+        {
+            return replay_from_checkpoints(prev, snapshot, &mut kernel);
         }
-        let (checkpoints, sketches) = snapshot
-            .recompute_part_with_checkpoints_cancellable(&mut kernel, limits, || false)
-            .map_err(|e| DomainError::Validation {
-                subject: "part replay".into(),
-                expected: e.to_string(),
-            })?;
-        let evaluated = checkpoints.result().health().len();
-        Ok((checkpoints, sketches, kernel.eval_counts().total as u64, evaluated))
+        replay_full(snapshot, &mut kernel)
     }
 
     fn build_result(
@@ -211,13 +190,7 @@ impl PartEvaluationService {
         checkpoints: &PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
         evaluated_features: usize,
     ) -> EvaluatedPart {
-        let total = checkpoints.result().health().len();
-        let stats = EvaluationStats {
-            evaluated_features,
-            reused_prefix_features: total.saturating_sub(evaluated_features),
-            cache_hit: evaluated_features == 0,
-            total_service_evaluations: self.total_feature_evaluations,
-        };
+        let stats = self.make_stats(checkpoints.result().health().len(), evaluated_features);
         EvaluatedPart::new(
             doc.generation(),
             doc.guid(),
@@ -226,5 +199,63 @@ impl PartEvaluationService {
             checkpoints.result().clone(),
             stats,
         )
+    }
+
+    fn make_stats(&self, total: usize, evaluated_features: usize) -> EvaluationStats {
+        EvaluationStats {
+            evaluated_features,
+            reused_prefix_features: total.saturating_sub(evaluated_features),
+            cache_hit: evaluated_features == 0,
+            total_service_evaluations: self.total_feature_evaluations,
+        }
+    }
+}
+
+type ReplayOutput = (
+    PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+    oblikovati_sketch::DocumentSketches,
+    u64,
+    usize,
+);
+
+fn replay_from_checkpoints(
+    prev: &PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+    snapshot: &PartEvalSnapshot,
+    kernel: &mut PartKernelEvaluator<'_>,
+) -> Result<ReplayOutput, DomainError> {
+    let inc = prev
+        .replay_incremental(snapshot, kernel, Some(SketchSolveLimits::default()), || {
+            false
+        })
+        .map_err(|e| replay_err("incremental part replay", e))?;
+    Ok((
+        inc.checkpoints,
+        inc.sketches,
+        kernel.eval_counts().total as u64,
+        inc.evaluated_features,
+    ))
+}
+
+fn replay_full(
+    snapshot: &PartEvalSnapshot,
+    kernel: &mut PartKernelEvaluator<'_>,
+) -> Result<ReplayOutput, DomainError> {
+    let limits = SketchSolveLimits::default();
+    let (checkpoints, sketches) = snapshot
+        .recompute_part_with_checkpoints_cancellable(kernel, limits, || false)
+        .map_err(|e| replay_err("part replay", e))?;
+    let evaluated = checkpoints.result().health().len();
+    Ok((
+        checkpoints,
+        sketches,
+        kernel.eval_counts().total as u64,
+        evaluated,
+    ))
+}
+
+fn replay_err(subject: &str, err: impl std::fmt::Display) -> DomainError {
+    DomainError::Validation {
+        subject: subject.into(),
+        expected: err.to_string(),
     }
 }

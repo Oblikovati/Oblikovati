@@ -232,6 +232,57 @@ impl Sketch2D {
             })
             .collect()
     }
+    /// Add an ellipse by center, major-axis direction, and `[major, minor]` radii.
+    pub fn add_ellipse_xy(
+        &mut self,
+        id: SketchEntityId,
+        center: SketchEntityId,
+        major_axis: [f64; 2],
+        radii: [f64; 2],
+    ) -> Result<(), SketchError> {
+        self.add_ellipse(SketchEllipse2D::new(id, center, major_axis, radii)?)
+    }
+    /// Add a point-to-point coincidence constraint without exposing `PlanarConstraint`.
+    pub fn add_coincident_points(
+        &mut self,
+        constraint_id: u64,
+        a: SketchEntityId,
+        b: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::Coincident { points: [a, b] },
+        )
+    }
+    /// Ground a point at its current coordinates without exposing `PlanarConstraint`.
+    pub fn add_ground_point(
+        &mut self,
+        constraint_id: u64,
+        point: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        let pt = *self.point(point)?;
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::Ground { points: vec![pt] },
+        )
+    }
+    /// Add an aligned distance dimension driven by parameter `parameter_id`.
+    pub fn add_distance_parameter(
+        &mut self,
+        constraint_id: u64,
+        a: SketchEntityId,
+        b: SketchEntityId,
+        parameter_id: u64,
+    ) -> Result<(), SketchError> {
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::Distance {
+                points: [a, b],
+                parameter: parameter_id,
+                measure: DistanceMeasure::Aligned,
+            },
+        )
+    }
     /// Resolve a point by local identity; example: `sketch.point(SketchEntityId(7))`.
     pub fn point(&self, id: SketchEntityId) -> Result<&SketchPoint2D, SketchError> {
         self.points

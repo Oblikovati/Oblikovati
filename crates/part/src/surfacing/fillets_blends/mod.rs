@@ -101,7 +101,8 @@ impl SurfaceFilletSpec {
                 }
             }
         }
-        if let Some((fa, fb)) = self.probe_working_flip_combination(&candidates, initial_r, n_stations)
+        if let Some((fa, fb)) =
+            self.probe_working_flip_combination(&candidates, initial_r, n_stations)
         {
             return Err(format!(
                 "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"

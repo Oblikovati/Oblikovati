@@ -4,8 +4,8 @@
 
 use super::curve_edit::{collocation_matrix, greville_abscissae};
 use super::surface_align_helpers::{
-    DERIV_EPS, boundary_derivative_matrix, continuity_rank, edge_curve_end, edge_layout,
-    end_param, estimate_cross_scale, read_boundary_row, write_boundary_row,
+    DERIV_EPS, boundary_derivative_matrix, continuity_rank, edge_curve_end, edge_layout, end_param,
+    estimate_cross_scale, read_boundary_row, write_boundary_row,
 };
 use super::surface_align_refine::{
     closest_param_on_curve_norm, estimate_edge_param_range, extract_boundary_curve,
@@ -295,8 +295,10 @@ pub fn align_surface_edge_with_options(
         }
         if rank >= 2 {
             let scaled_d2 = vec3::scale(dm[2], lambda_t * lambda_t * options.curvature_scale);
-            let tangent_tension =
-                vec3::scale(dm[1], sigma * lambda_t * (options.curvature_scale - 1.0) * 0.5);
+            let tangent_tension = vec3::scale(
+                dm[1],
+                sigma * lambda_t * (options.curvature_scale - 1.0) * 0.5,
+            );
             f_target[2] = vec3::add(scaled_d2, tangent_tension);
         }
         if rank >= 3 {

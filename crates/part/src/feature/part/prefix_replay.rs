@@ -159,7 +159,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let mut result = self.clone_prefix();
         let mut candidate = Cow::Borrowed(candidate);
         result
-            .replay(&mut candidate, backend, &mut controller, None, &mut || false)
+            .replay(&mut candidate, backend, &mut controller, None, &mut || {
+                false
+            })
             .map_err(|error| error.to_string())?;
         result.refresh_sketch_references(&candidate, backend);
         result.health = controller.finish().map_err(|error| error.to_string())?;

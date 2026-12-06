@@ -4,6 +4,7 @@ use super::{
     section_body::{bind_named_faces_and_edges_section_body, incident_names},
     *,
 };
+use crate::identity::SemanticReferenceName;
 use crate::kernel::revolve::{RevolveCandidate, RevolveFaceRole, SurfaceRevolveCandidate};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -12,7 +13,6 @@ use martensite_tkbrep::{
 };
 use martensite_tkg3d::adaptor3d::{Adaptor3dCurve, Adaptor3dSurface};
 use martensite_tkmath::geom_abs::{CurveType, SurfaceType};
-use crate::identity::SemanticReferenceName;
 
 impl BlendNamedTopology {
     pub(in crate::kernel::prism::named) fn from_revolve(

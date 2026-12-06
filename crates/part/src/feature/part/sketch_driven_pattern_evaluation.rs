@@ -157,7 +157,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &'a DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         source_ids: &[FeatureId],
-    ) -> Result<ResolvedPrismPatternTarget<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<ResolvedPrismPatternTarget<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         let (slot, target_keys, sources) = self.resolve_pattern_prism_sources(
             snapshot,
             backend,

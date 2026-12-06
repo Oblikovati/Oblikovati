@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validation for bottom-up `BrepBodyModel` graphs including explicit NURBS (#4217, #4246).
 use super::nurbs::{validate_bspline_curve, validate_bspline_curve2d, validate_bspline_surface};
+use crate::feature::non_parametric_base::{BrepBodyModel, BrepCurveModel, BrepSurfaceModel};
 use oblikovati_api::types::BrepDefinitionIssue;
-use crate::feature::non_parametric_base::{
-    BrepBodyModel, BrepCurveModel, BrepSurfaceModel,
-};
 
 fn issue(path: impl Into<String>, problem: impl Into<String>) -> BrepDefinitionIssue {
     BrepDefinitionIssue {

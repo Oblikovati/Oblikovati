@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Detached blend construction and exact kernel history (#4045, #4046).
 use super::*;
+use crate::identity::ReferenceEnvelope;
 use martensite_tkfillet::{
     brep_fillet_api::{BRepFilletAPIMakeChamfer, BRepFilletAPIMakeFillet},
     chfi3d::FilletShape,
 };
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPICopy, BRepBuilderAPIMakeShape};
-use crate::identity::ReferenceEnvelope;
 mod chamfer_v2;
 mod combine;
 mod delete_face;

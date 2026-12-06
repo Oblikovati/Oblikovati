@@ -125,7 +125,8 @@ fn pca_uv_parameterization(points: &[[f64; 3]]) -> Result<Vec<[f64; 2]>, MeshErr
     }
     let s_span = s_max - s_min;
     let t_span = t_max - t_min;
-    if s_span <= crate::tolerances::SINGULARITY_TOL || t_span <= crate::tolerances::SINGULARITY_TOL {
+    if s_span <= crate::tolerances::SINGULARITY_TOL || t_span <= crate::tolerances::SINGULARITY_TOL
+    {
         return Err(MeshError::SingularFit(format!(
             "degenerate point cloud UV span ({s_span:.3e}, {t_span:.3e})"
         )));
@@ -351,7 +352,9 @@ fn closest_distance_from_seed(
         } else {
             break;
         }
-        if step_u.abs() < crate::tolerances::DIRECTION_TOL && step_v.abs() < crate::tolerances::DIRECTION_TOL {
+        if step_u.abs() < crate::tolerances::DIRECTION_TOL
+            && step_v.abs() < crate::tolerances::DIRECTION_TOL
+        {
             break;
         }
     }

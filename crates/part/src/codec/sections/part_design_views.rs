@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Persist part view recipes without changing unrelated document sections (#4118).
 use super::*;
+use crate::design_view::PartDesignViews;
+use crate::identity::RecipeIdAllocator;
 use oblikovati_api::contract::PartDesignView as _;
 use oblikovati_api::types::DOCUMENT_PART;
-use crate::identity::RecipeIdAllocator;
-use crate::design_view::PartDesignViews;
 
 const SECTION: &str = "partDesignViews";
 

@@ -10,8 +10,7 @@ fn a_face_outline_is_the_facet_sides_only_one_facet_uses() {
     };
     let outline = face.boundary_segments();
     assert_eq!(outline.len(), 4, "{outline:?}");
-    let is_diagonal =
-        |[from, to]: &[[f64; 3]; 2]| (*from, *to) == (a, c) || (*from, *to) == (c, a);
+    let is_diagonal = |[from, to]: &[[f64; 3]; 2]| (*from, *to) == (a, c) || (*from, *to) == (c, a);
     assert!(!outline.iter().any(is_diagonal), "{outline:?}");
 }
 

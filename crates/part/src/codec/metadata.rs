@@ -2,19 +2,21 @@
 //! Lossless `DocumentBase` metadata codecs (`properties`, `attributes`, `attachments`,
 //! `interests`, `namedViews`, `resources`, `previewPicture`, `identity`) over `RawDocumentPackage`.
 
+#[path = "metadata_attachments.rs"]
+mod attachments;
+
+use attachments::{restore_attachments, restore_resources, write_attachments, write_resources};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
     json::Bytes,
     types::{DocumentInterestRecord, INTEREST_NONE, INTERESTED, ProjectionTypeEnum, VariantValue},
 };
 use oblikovati_foundation::{
-    AttachmentContents, DocumentAttachments, DocumentBase, DocumentGuid, DocumentInterests,
-    DocumentProperties, DocumentResource, NamedViewCamera, NamedViews, ResourceContents,
+    DocumentBase, DocumentGuid, DocumentInterests, DocumentProperties, NamedViewCamera, NamedViews,
 };
 use oblikovati_storage::{PackageCodecError, RawDocumentPackage, decode_base64};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
-use std::collections::BTreeMap;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -51,28 +53,6 @@ struct StoredInterest {
 }
 
 #[derive(Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-struct StoredAttachment {
-    name: String,
-    kind: String,
-    full_file_name: String,
-    resource_id: String,
-    payload: String,
-    last_known_file_time: String,
-    browser_visible: bool,
-}
-
-#[derive(Default, Deserialize, Serialize)]
-#[serde(default)]
-struct StoredResource {
-    #[serde(rename = "type")]
-    kind: String,
-    encoding: String,
-    origin: String,
-    value: String,
-}
-
-#[derive(Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 struct StoredIdentity {
     internal_name: String,
@@ -81,6 +61,7 @@ struct StoredIdentity {
 pub(super) struct RestoredBaseMetadata {
     pub(super) named_views: NamedViews,
     pub(super) preview_picture: Option<Vec<u8>>,
+    pub(super) preview_picture_raw: Option<Value>,
     pub(super) attributes_raw: Option<Value>,
 }
 
@@ -88,24 +69,32 @@ pub(super) fn restore_into_base(
     pkg: &RawDocumentPackage,
     base: &mut DocumentBase,
 ) -> Result<RestoredBaseMetadata, PackageCodecError> {
-    let manifest = pkg.manifest();
+    populate_base_metadata(pkg, base)?;
+    if let Some(g) = restore_guid(pkg)? {
+        base.set_guid(g);
+    }
+    base.mark_clean();
+    let (preview_picture, preview_picture_raw) = restore_preview_picture(pkg)?;
+    Ok(RestoredBaseMetadata {
+        named_views: restore_named_views(pkg)?,
+        preview_picture,
+        preview_picture_raw,
+        attributes_raw: pkg.root().get("attributes").cloned(),
+    })
+}
+
+fn populate_base_metadata(
+    pkg: &RawDocumentPackage,
+    base: &mut DocumentBase,
+) -> Result<(), PackageCodecError> {
     let meta = base.metadata_mut();
-    meta.display_name = manifest.display_name.clone();
-    meta.sub_type = manifest.sub_type.clone();
+    meta.display_name = pkg.manifest().display_name.clone();
+    meta.sub_type = pkg.manifest().sub_type.clone();
     meta.properties = restore_properties(pkg)?;
     meta.interests = restore_interests(pkg)?;
     meta.attachments = restore_attachments(pkg)?;
     meta.resources = restore_resources(pkg)?;
-    let guid = restore_guid(pkg)?;
-    if let Some(g) = guid {
-        base.set_guid(g);
-    }
-    base.mark_clean();
-    Ok(RestoredBaseMetadata {
-        named_views: restore_named_views(pkg)?,
-        preview_picture: restore_preview_picture(pkg)?,
-        attributes_raw: pkg.root().get("attributes").cloned(),
-    })
+    Ok(())
 }
 
 pub(super) fn capture_from_base(
@@ -113,21 +102,26 @@ pub(super) fn capture_from_base(
     base: &DocumentBase,
     named_views: &NamedViews,
     preview_picture: Option<&[u8]>,
+    preview_picture_raw: Option<&Value>,
     attributes_raw: Option<&Value>,
 ) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut root = pkg.root().clone();
-    write_manifest_fields(&mut root, base);
-    write_properties(&mut root, &base.metadata().properties)?;
-    write_interests(&mut root, &base.metadata().interests)?;
-    write_attachments(&mut root, &base.metadata().attachments)?;
-    write_resources(&mut root, &base.metadata().resources)?;
+    write_base_sections(&mut root, base)?;
     write_named_views(&mut root, named_views)?;
-    write_preview_picture(&mut root, preview_picture);
+    write_preview_picture(&mut root, preview_picture, preview_picture_raw);
     write_attributes(&mut root, attributes_raw);
     let mut manifest = pkg.manifest().clone();
     manifest.display_name = base.metadata().display_name.clone();
     manifest.sub_type = base.metadata().sub_type.clone();
     RawDocumentPackage::from_parts(manifest, root)
+}
+
+fn write_base_sections(root: &mut Mapping, base: &DocumentBase) -> Result<(), PackageCodecError> {
+    write_manifest_fields(root, base);
+    write_properties(root, &base.metadata().properties)?;
+    write_interests(root, &base.metadata().interests)?;
+    write_attachments(root, &base.metadata().attachments)?;
+    write_resources(root, &base.metadata().resources)
 }
 
 fn write_manifest_fields(root: &mut Mapping, base: &DocumentBase) {
@@ -183,18 +177,7 @@ fn write_properties(
     root: &mut Mapping,
     props: &DocumentProperties,
 ) -> Result<(), PackageCodecError> {
-    let mut records = Vec::new();
-    for set in props.sets() {
-        for prop in set.properties() {
-            let (kind, value) = encode_property_value(&prop.value)?;
-            records.push(PropertyRecipe {
-                set: set.name.clone(),
-                name: prop.name.clone(),
-                kind: kind.into(),
-                value,
-            });
-        }
-    }
+    let records = collect_property_records(props)?;
     if records.is_empty() {
         return Ok(());
     }
@@ -211,8 +194,26 @@ fn write_properties(
     Ok(())
 }
 
+fn collect_property_records(
+    props: &DocumentProperties,
+) -> Result<Vec<PropertyRecipe>, PackageCodecError> {
+    let mut records = Vec::new();
+    for set in props.sets() {
+        for prop in set.properties() {
+            let (kind, value) = encode_property_value(&prop.value)?;
+            records.push(PropertyRecipe {
+                set: set.name.clone(),
+                name: prop.name.clone(),
+                kind: kind.into(),
+                value,
+            });
+        }
+    }
+    Ok(records)
+}
+
 fn decode_property_value(rec: &PropertyRecipe) -> Result<VariantValue, PackageCodecError> {
-    match rec.kind.as_str() {
+    let parsed = match rec.kind.as_str() {
         "boolean" => parse_bool(&rec.value).map(VariantValue::Boolean),
         "integer" => rec.value.parse().ok().map(VariantValue::Integer),
         "double" => rec
@@ -222,13 +223,18 @@ fn decode_property_value(rec: &PropertyRecipe) -> Result<VariantValue, PackageCo
             .filter(|v| v.is_finite())
             .map(VariantValue::Double),
         "string" => Some(VariantValue::String(rec.value.clone())),
-        "bytes" => {
-            let bytes = decode_base64(&rec.name, &rec.value)?;
-            Some(VariantValue::Bytes(Bytes((!bytes.is_empty()).then_some(bytes))))
-        }
+        "bytes" => Some(decode_bytes_property(&rec.name, &rec.value)?),
         _ => None,
-    }
-    .ok_or_else(|| PackageCodecError::new(format!("invalid property {}/{}", rec.set, rec.name)))
+    };
+    parsed
+        .ok_or_else(|| PackageCodecError::new(format!("invalid property {}/{}", rec.set, rec.name)))
+}
+
+fn decode_bytes_property(name: &str, value: &str) -> Result<VariantValue, PackageCodecError> {
+    let bytes = decode_base64(name, value)?;
+    Ok(VariantValue::Bytes(Bytes(
+        (!bytes.is_empty()).then_some(bytes),
+    )))
 }
 
 fn encode_property_value(val: &VariantValue) -> Result<(&'static str, String), PackageCodecError> {
@@ -237,8 +243,12 @@ fn encode_property_value(val: &VariantValue) -> Result<(&'static str, String), P
         VariantValue::Integer(i) => Ok(("integer", i.to_string())),
         VariantValue::Double(d) if d.is_finite() => Ok(("double", d.to_string())),
         VariantValue::String(s) => Ok(("string", s.clone())),
-        VariantValue::Bytes(b) => Ok(("bytes", STANDARD.encode(b.0.as_deref().unwrap_or_default()))),
-        other => Err(PackageCodecError::new(format!("unsupported property {other:?}"))),
+        VariantValue::Bytes(b) => {
+            Ok(("bytes", STANDARD.encode(b.0.as_deref().unwrap_or_default())))
+        }
+        other => Err(PackageCodecError::new(format!(
+            "unsupported property {other:?}"
+        ))),
     }
 }
 
@@ -291,38 +301,38 @@ fn restore_interests(pkg: &RawDocumentPackage) -> Result<DocumentInterests, Pack
     let stored: Vec<StoredInterest> = decode_opt_vec(pkg.root().get("interests"))?;
     let mut interests = DocumentInterests::default();
     for s in stored {
-        let strength = match s.interest_type.as_str() {
-            "" | "interested" => INTERESTED,
-            "notInterested" => INTEREST_NONE,
-            other => return Err(PackageCodecError::new(format!("invalid interest {other:?}"))),
-        };
-        let record = DocumentInterestRecord {
-            client_id: s.client_id,
-            name: s.name,
-            interest_type: strength,
-            data_version: s.data_version,
-            client_data: s.client_data,
-        };
-        interests.put(record).map_err(codec_err)?;
+        interests.put(decode_interest(s)?).map_err(codec_err)?;
     }
     Ok(interests)
 }
 
-fn write_interests(root: &mut Mapping, interests: &DocumentInterests) -> Result<(), PackageCodecError> {
+fn decode_interest(s: StoredInterest) -> Result<DocumentInterestRecord, PackageCodecError> {
+    let strength = match s.interest_type.as_str() {
+        "" | "interested" => INTERESTED,
+        "notInterested" => INTEREST_NONE,
+        other => {
+            return Err(PackageCodecError::new(format!(
+                "invalid interest {other:?}"
+            )));
+        }
+    };
+    Ok(DocumentInterestRecord {
+        client_id: s.client_id,
+        name: s.name,
+        interest_type: strength,
+        data_version: s.data_version,
+        client_data: s.client_data,
+    })
+}
+
+fn write_interests(
+    root: &mut Mapping,
+    interests: &DocumentInterests,
+) -> Result<(), PackageCodecError> {
     if interests.records().is_empty() {
         return Ok(());
     }
-    let records: Vec<StoredInterest> = interests
-        .records()
-        .iter()
-        .map(|r| StoredInterest {
-            client_id: r.client_id.clone(),
-            name: r.name.clone(),
-            interest_type: if r.interest_type == INTERESTED { "interested" } else { "notInterested" }.into(),
-            data_version: r.data_version,
-            client_data: r.client_data.clone(),
-        })
-        .collect();
+    let records: Vec<StoredInterest> = interests.records().iter().map(encode_interest).collect();
     root.insert(
         "interests".into(),
         serde_yaml_ng::to_value(records).map_err(codec_err)?,
@@ -330,141 +340,42 @@ fn write_interests(root: &mut Mapping, interests: &DocumentInterests) -> Result<
     Ok(())
 }
 
-fn restore_attachments(pkg: &RawDocumentPackage) -> Result<DocumentAttachments, PackageCodecError> {
-    let records: Vec<StoredAttachment> = decode_opt_vec(pkg.root().get("attachments"))?;
-    let mut attachments = DocumentAttachments::default();
-    for r in records {
-        let contents = decode_attachment_contents(&r)?;
-        attachments
-            .restore(&r.name, &r.full_file_name, contents, r.browser_visible)
-            .map_err(codec_err)?;
-    }
-    Ok(attachments)
-}
-
-fn decode_attachment_contents(r: &StoredAttachment) -> Result<AttachmentContents, PackageCodecError> {
-    match r.kind.as_str() {
-        "generic" => Ok(AttachmentContents::Generic),
-        "embedded" => Ok(AttachmentContents::Embedded {
-            resource_id: r.resource_id.parse().map_err(codec_err)?,
-            bytes: decode_base64(&r.name, &r.payload)?,
-        }),
-        "linked" => Ok(AttachmentContents::Linked { last_known: None }),
-        other => Err(PackageCodecError::new(format!("invalid attachment kind {other:?}"))),
-    }
-}
-
-fn write_attachments(
-    root: &mut Mapping,
-    attachments: &DocumentAttachments,
-) -> Result<(), PackageCodecError> {
-    if attachments.entries().is_empty() {
-        return Ok(());
-    }
-    let records: Vec<StoredAttachment> = attachments
-        .entries()
-        .iter()
-        .map(encode_attachment)
-        .collect();
-    root.insert(
-        "attachments".into(),
-        serde_yaml_ng::to_value(records).map_err(codec_err)?,
-    );
-    Ok(())
-}
-
-fn encode_attachment(a: &oblikovati_foundation::FileAttachment) -> StoredAttachment {
-    let mut rec = StoredAttachment {
-        name: a.name().into(),
-        full_file_name: a.full_file_name().into(),
-        browser_visible: a.browser_visible(),
-        ..Default::default()
+fn encode_interest(r: &DocumentInterestRecord) -> StoredInterest {
+    let interest_type = if r.interest_type == INTERESTED {
+        "interested"
+    } else {
+        "notInterested"
     };
-    match a.contents() {
-        AttachmentContents::Generic => rec.kind = "generic".into(),
-        AttachmentContents::Linked { .. } => rec.kind = "linked".into(),
-        AttachmentContents::Embedded { resource_id, bytes } => {
-            rec.kind = "embedded".into();
-            rec.resource_id = resource_id.to_string();
-            rec.payload = STANDARD.encode(bytes);
-        }
+    StoredInterest {
+        client_id: r.client_id.clone(),
+        name: r.name.clone(),
+        interest_type: interest_type.into(),
+        data_version: r.data_version,
+        client_data: r.client_data.clone(),
     }
-    rec
 }
 
-fn restore_resources(
+fn restore_preview_picture(
     pkg: &RawDocumentPackage,
-) -> Result<BTreeMap<String, DocumentResource>, PackageCodecError> {
-    let Some(section) = pkg.root().get("resources").filter(|v| !v.is_null()) else {
-        return Ok(BTreeMap::new());
-    };
-    let raw: BTreeMap<String, StoredResource> =
-        serde_yaml_ng::from_value(section.clone()).map_err(codec_err)?;
-    raw.into_iter()
-        .map(|(k, v)| decode_resource(&k, v).map(|r| (k, r)))
-        .collect()
-}
-
-fn decode_resource(name: &str, rec: StoredResource) -> Result<DocumentResource, PackageCodecError> {
-    let contents = match rec.encoding.as_str() {
-        "utf8" => ResourceContents::Utf8(rec.value),
-        "base64" => ResourceContents::Binary(decode_base64(name, &rec.value)?),
-        "embedded" => ResourceContents::Embedded,
-        other => return Err(PackageCodecError::new(format!("invalid resource encoding {other:?}"))),
-    };
-    Ok(DocumentResource {
-        kind: rec.kind,
-        origin: rec.origin,
-        contents,
-    })
-}
-
-fn write_resources(
-    root: &mut Mapping,
-    resources: &BTreeMap<String, DocumentResource>,
-) -> Result<(), PackageCodecError> {
-    if resources.is_empty() {
-        return Ok(());
-    }
-    let stored: BTreeMap<String, StoredResource> = resources
-        .iter()
-        .map(|(k, v)| (k.clone(), encode_resource(v)))
-        .collect();
-    root.insert(
-        "resources".into(),
-        serde_yaml_ng::to_value(stored).map_err(codec_err)?,
-    );
-    Ok(())
-}
-
-fn encode_resource(res: &DocumentResource) -> StoredResource {
-    let (encoding, value) = match &res.contents {
-        ResourceContents::Utf8(text) => ("utf8", text.clone()),
-        ResourceContents::Binary(bytes) => ("base64", STANDARD.encode(bytes)),
-        ResourceContents::Embedded => ("embedded", String::new()),
-    };
-    StoredResource {
-        kind: res.kind.clone(),
-        encoding: encoding.into(),
-        origin: res.origin.clone(),
-        value,
-    }
-}
-
-fn restore_preview_picture(pkg: &RawDocumentPackage) -> Result<Option<Vec<u8>>, PackageCodecError> {
+) -> Result<(Option<Vec<u8>>, Option<Value>), PackageCodecError> {
     let Some(val) = pkg.root().get("previewPicture").filter(|v| !v.is_null()) else {
-        return Ok(None);
+        return Ok((None, None));
     };
-    if let Some(text) = val.as_str() {
-        return decode_base64("previewPicture", text).map(Some);
+    if let Some(rgb) = val.get("rgb").and_then(Value::as_str) {
+        let bytes = decode_base64("previewPicture", rgb)?;
+        return Ok((Some(bytes), Some(val.clone())));
     }
-    serde_yaml_ng::from_value::<Vec<u8>>(val.clone())
-        .map(Some)
-        .map_err(codec_err)
+    if let Some(text) = val.as_str() {
+        return Ok((Some(decode_base64("previewPicture", text)?), None));
+    }
+    let bytes: Vec<u8> = serde_yaml_ng::from_value(val.clone()).map_err(codec_err)?;
+    Ok((Some(bytes), None))
 }
 
-fn write_preview_picture(root: &mut Mapping, preview: Option<&[u8]>) {
-    if let Some(bytes) = preview {
+fn write_preview_picture(root: &mut Mapping, preview: Option<&[u8]>, raw: Option<&Value>) {
+    if let Some(val) = raw {
+        root.insert("previewPicture".into(), val.clone());
+    } else if let Some(bytes) = preview {
         root.insert("previewPicture".into(), STANDARD.encode(bytes).into());
     }
 }

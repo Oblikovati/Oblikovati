@@ -5,6 +5,10 @@ use super::{
     history_failure, path, sweep_failure,
 };
 use crate::kernel::PrismResolution;
+use crate::{
+    feature::sketch_sweep::ResolvedSketchSweep, sketch::SketchEntityId,
+    spatial_sketch::SpatialSketch,
+};
 use martensite_tkbrep::topods::{Edge, Shape, Wire};
 use martensite_tkernel::{
     message::ProgressRange,
@@ -18,11 +22,6 @@ use martensite_tkoffset::brep_offset_api::BRepOffsetAPIMakePipeShell;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire,
-};
-use crate::{
-    feature::sketch_sweep::ResolvedSketchSweep,
-    sketch::SketchEntityId,
-    spatial_sketch::SpatialSketch,
 };
 
 /// Build a checked solid by sweeping the resolved profile along a 3D helical path.
@@ -118,8 +117,12 @@ fn build_helix_wire(
     for (index, [x, y, z]) in raw.into_iter().enumerate() {
         arr[(index + 1) as i32] = Point3::new(x, y, z);
     }
-    let mut interp = Interpolate::new(&Handle::new(HArray1::from_owned(arr)), false, crate::tolerances::CONFUSION_TOL)
-        .map_err(|cause| sweep_failure("expected helical spine interpolator", cause))?;
+    let mut interp = Interpolate::new(
+        &Handle::new(HArray1::from_owned(arr)),
+        false,
+        crate::tolerances::CONFUSION_TOL,
+    )
+    .map_err(|cause| sweep_failure("expected helical spine interpolator", cause))?;
     interp
         .perform()
         .map_err(|cause| sweep_failure("expected helical spine interpolation", cause))?;

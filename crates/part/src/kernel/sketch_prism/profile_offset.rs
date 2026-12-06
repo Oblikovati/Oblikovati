@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{DocumentSketchId, regions::resolved_regions};
 use crate::kernel::PrismResolutionPolicy;
+use crate::sketch::SketchPlane;
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::BRepAdaptorCurve,
@@ -15,7 +16,6 @@ use martensite_tkg3d::{
 use martensite_tkmath::geom_abs::{CurveType, JoinType};
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIMakeOffset;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::sketch::SketchPlane;
 
 /// Offset the certified outer boundary and author a polyline witness for each result wire.
 /// Example: `offset_sketch_profile(snapshot, id, policy, 0, 0.1, 8)?`.

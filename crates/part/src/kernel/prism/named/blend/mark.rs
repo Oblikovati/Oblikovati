@@ -2,6 +2,11 @@
 //! Eligibility queries, B-rep connected face chaining, and curve imprint overlays for Part Modify Mark (#3918).
 use super::NamedSolid;
 use crate::kernel::DisplayTriangle;
+use crate::{
+    feature::mark::{MarkType, ResolvedMark},
+    history::DocumentEditHistory,
+    identity::DocumentGuid,
+};
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topexp,
@@ -11,11 +16,6 @@ use martensite_tkbrep::{
 use martensite_tkg3d::{
     adaptor3d::Adaptor3dSurface,
     top_abs::{Orientation, ShapeEnum},
-};
-use crate::{
-    feature::mark::{MarkType, ResolvedMark},
-    history::DocumentEditHistory,
-    identity::DocumentGuid,
 };
 use std::collections::VecDeque;
 

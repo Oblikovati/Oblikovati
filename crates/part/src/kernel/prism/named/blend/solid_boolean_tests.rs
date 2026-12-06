@@ -85,7 +85,8 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
         )
         .is_err()
     );
-    let properties = crate::kernel::checked_shape::analytic_properties(&result, "cut result").unwrap();
+    let properties =
+        crate::kernel::checked_shape::analytic_properties(&result, "cut result").unwrap();
     assert!((properties.volume - 6.).abs() < 1e-10);
     assert_eq!(
         entities(&result, ShapeEnum::Face)

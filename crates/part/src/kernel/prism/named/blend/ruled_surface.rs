@@ -3,6 +3,10 @@
 use super::extrusion_boolean::BooleanFailure;
 use super::thicken_offset_chain::{collect_shapes, planar_outward_normal};
 use super::*;
+use crate::feature::{
+    FeatureId,
+    ruled_surface::{ResolvedRuledSurface, RuledSurfaceType},
+};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topods::{self, Builder, Shape, Shell},
@@ -18,10 +22,6 @@ use martensite_tkmath::{
 };
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_builder_api::BRepBuilderAPIMakeShape};
-use crate::feature::{
-    FeatureId,
-    ruled_surface::{ResolvedRuledSurface, RuledSurfaceType},
-};
 use std::collections::{BTreeSet, VecDeque};
 
 /// World-space direction arrow for live Ruled Surface preview feedback.
@@ -45,8 +45,7 @@ impl NamedSolid {
             .subentity_reference_keys(history, document)?
             .into_iter()
             .filter(|key| {
-                crate::identity::ReferenceEnvelope::decode(key)
-                    .is_ok_and(|env| env.kind == 2)
+                crate::identity::ReferenceEnvelope::decode(key).is_ok_and(|env| env.kind == 2)
             })
             .collect();
         edge_keys.sort();
@@ -169,8 +168,9 @@ impl NamedSolid {
         let sweep_vector = self
             .resolve_sweep_vector(history, document, input)
             .map_err(BooleanFailure::Refused)?;
-        let mut copier = crate::kernel::checked_shape::copy_shape(body_shape, "ruled surface input")
-            .map_err(|cause| BooleanFailure::Refused(cause.to_string()))?;
+        let mut copier =
+            crate::kernel::checked_shape::copy_shape(body_shape, "ruled surface input")
+                .map_err(|cause| BooleanFailure::Refused(cause.to_string()))?;
 
         let mut shell = Shell::default();
         let builder = Builder;
@@ -464,5 +464,6 @@ use crate::vec3::cross;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (len.is_finite() && len > crate::tolerances::SINGULARITY_TOL).then(|| [v[0] / len, v[1] / len, v[2] / len])
+    (len.is_finite() && len > crate::tolerances::SINGULARITY_TOL)
+        .then(|| [v[0] / len, v[1] / len, v[2] / len])
 }

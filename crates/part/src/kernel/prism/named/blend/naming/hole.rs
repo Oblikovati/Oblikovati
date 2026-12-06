@@ -22,7 +22,9 @@ impl BlendNamedTopology {
         })
     }
 
-    pub(in crate::kernel::prism::named) fn achieved_tolerance(&self) -> Option<PrismAchievedTolerance> {
+    pub(in crate::kernel::prism::named) fn achieved_tolerance(
+        &self,
+    ) -> Option<PrismAchievedTolerance> {
         self.achieved_tolerance
     }
     pub(in crate::kernel::prism::named) fn hole_candidate(

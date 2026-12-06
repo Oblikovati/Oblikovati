@@ -257,7 +257,10 @@ pub(super) fn try_coaxial_rounded_cylinder_blend(
     }
     let new_radius = cyl.radius() + signed_offset;
     let new_fillet = tor.minor_radius() + signed_offset;
-    if new_radius <= crate::tolerances::COARSE_SOLVER_TOL || new_fillet <= crate::tolerances::COARSE_SOLVER_TOL || new_fillet >= new_radius - crate::tolerances::COARSE_SOLVER_TOL {
+    if new_radius <= crate::tolerances::COARSE_SOLVER_TOL
+        || new_fillet <= crate::tolerances::COARSE_SOLVER_TOL
+        || new_fillet >= new_radius - crate::tolerances::COARSE_SOLVER_TOL
+    {
         return Ok(None);
     }
     // Compute axial extent of the source body along `cyl_dir`.
@@ -361,7 +364,8 @@ pub(super) fn ensure_positive_solid(shape: Shape, label: &str) -> Result<Shape, 
     } else {
         solid
     };
-    crate::kernel::checked_shape::require_geometry(&solid, label).map_err(|cause| cause.to_string())?;
+    crate::kernel::checked_shape::require_geometry(&solid, label)
+        .map_err(|cause| cause.to_string())?;
     Ok(solid)
 }
 

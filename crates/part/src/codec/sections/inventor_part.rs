@@ -18,15 +18,15 @@ pub const INVENTOR_UNSUPPORTED_RESOURCE: &str = "inventor/unsupported";
 /// Example: `let package = decode_inventor_part_package(&ipt_bytes)?;`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode_inventor_part_package(bytes: &[u8]) -> Result<DocumentPackage, PackageCodecError> {
+    use crate::{
+        document_sketch::DocumentSketches, feature::FeatureSequence, identity::RecipeIdAllocator,
+        units::UnitsOfMeasure,
+    };
     use corliss::{
         Document, DocumentKind,
         model::{Model, Part},
     };
     use oblikovati_api::types::DOCUMENT_PART;
-    use crate::{
-        document_sketch::DocumentSketches, feature::FeatureSequence, identity::RecipeIdAllocator,
-        units::UnitsOfMeasure,
-    };
 
     let document = Document::from_bytes(bytes)
         .map_err(|error| inventor_error(format!("Inventor compound file: {error}")))?;
@@ -116,9 +116,7 @@ fn assemble_package(
     sketches: &crate::document_sketch::DocumentSketches,
     sketch_ids: &crate::identity::RecipeIdAllocator,
     entity_ids: &crate::identity::RecipeIdAllocator,
-    program: &crate::feature::FeatureSequence<
-        crate::feature::work_plane::WorkPlaneDefinition,
-    >,
+    program: &crate::feature::FeatureSequence<crate::feature::work_plane::WorkPlaneDefinition>,
     feature_ids: &crate::identity::RecipeIdAllocator,
     unsupported: &[String],
 ) -> Result<DocumentPackage, PackageCodecError> {

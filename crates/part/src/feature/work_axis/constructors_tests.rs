@@ -36,14 +36,12 @@ fn plane_intersection_resolves_origin_planes_and_offset_planes() {
 #[test]
 fn normal_to_plane_and_parallel_to_line_validate_inputs() {
     let normal =
-        WorkAxisLine::normal_to_plane_through_point(SketchPlane::xy(), [2.0, -3.0, 5.0])
-            .unwrap();
+        WorkAxisLine::normal_to_plane_through_point(SketchPlane::xy(), [2.0, -3.0, 5.0]).unwrap();
     assert_eq!(normal.origin(), [2.0, -3.0, 5.0]);
     assert_eq!(normal.direction(), [0.0, 0.0, 1.0]);
 
     let z_axis = WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap();
-    let parallel =
-        WorkAxisLine::parallel_to_line_through_point(z_axis, [1.5, -2.0, 4.0]).unwrap();
+    let parallel = WorkAxisLine::parallel_to_line_through_point(z_axis, [1.5, -2.0, 4.0]).unwrap();
     assert_eq!(parallel.origin(), [1.5, -2.0, 4.0]);
     assert_eq!(parallel.direction(), [0.0, 0.0, 1.0]);
 

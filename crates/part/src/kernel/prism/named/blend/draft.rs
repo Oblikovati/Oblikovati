@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Detached face-draft construction using Martensite `BRepOffsetAPIDraftAngle` (#3918).
 use super::*;
+use crate::feature::draft::{DraftAngleMode, DraftMode, validate_angle_deg};
 use martensite_tkbrep::topods;
 use martensite_tkernel::message::ProgressRange;
 use martensite_tkmath::gp::{Direction3, Plane3, Point3};
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIDraftAngle;
 use martensite_tktopalgo::brep_check::BRepCheckAnalyzer;
-use crate::feature::draft::{DraftAngleMode, DraftMode, validate_angle_deg};
 use std::collections::BTreeSet;
 
 /// Resolved inputs for detached Martensite face-draft construction.

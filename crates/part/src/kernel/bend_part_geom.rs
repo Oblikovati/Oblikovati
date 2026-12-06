@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure Martensite B-rep geometry builder for Part Modify Bend Part (#3918).
+use crate::feature::bend_part::{BendDirection, BendSide, ResolvedBendPart};
 use martensite_tkbo::{
     bop_algo::Operation,
     brep_algo_api::{BRepAlgoAPIBooleanOperation, BRepAlgoAPISplitter},
@@ -26,7 +27,6 @@ use martensite_tktopalgo::{
     },
     brep_gprop::BRepGProp,
 };
-use crate::feature::bend_part::{BendDirection, BendSide, ResolvedBendPart};
 
 const CUT_PLANE_TOL: f64 = 1.0e-3;
 
@@ -374,7 +374,10 @@ fn cut_height_bounds(faces: &[Shape], frame: &BendFrame) -> Result<(f64, f64), S
             h_max = h_max.max(h);
         }
     }
-    if !h_min.is_finite() || !h_max.is_finite() || h_max <= h_min + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+    if !h_min.is_finite()
+        || !h_max.is_finite()
+        || h_max <= h_min + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Err("bend part: cross-section has degenerate thickness along sketch normal".into());
     }
     Ok((h_min, h_max))

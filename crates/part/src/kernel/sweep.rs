@@ -10,6 +10,10 @@ use crate::kernel::{
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
     ReleaseProbeProperties, sketch_prism::regions::resolved_regions,
 };
+use crate::{
+    feature::{sketch_prism::SketchPrismSelection, sketch_sweep::ResolvedSketchSweep},
+    sketch::SketchEntityId,
+};
 use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkernel::standard::Failure;
@@ -17,10 +21,6 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIMakePipe;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::{
-    feature::{sketch_prism::SketchPrismSelection, sketch_sweep::ResolvedSketchSweep},
-    sketch::SketchEntityId,
-};
 pub use surface::{SurfaceSweepCandidate, build_surface_sweep};
 
 /// Source roles from the native sweep, independent of result enumeration.
@@ -71,8 +71,7 @@ pub fn build_sweep(
     policy: PrismResolutionPolicy,
 ) -> Result<SweepCandidate, EvaluationFailure> {
     let resolution = policy.for_sketch(&input.profile)?;
-    if let crate::feature::sketch_sweep::ResolvedSweepPath::Spatial(spatial) = input.path
-    {
+    if let crate::feature::sketch_sweep::ResolvedSweepPath::Spatial(spatial) = input.path {
         return spatial::build_spatial_sweep(input, spatial, resolution);
     }
     if input.orientation == crate::feature::sketch_sweep::SketchSweepOrientation::Fixed {
@@ -117,8 +116,11 @@ fn checked_candidate(
 ) -> Result<SweepCandidate, EvaluationFailure> {
     require_solid(&shape)?;
     require_surface_error(surface_error, resolution.maximum_tolerance)?;
-    let achieved =
-        crate::kernel::checked_shape::measured_tolerances(&shape, resolution.maximum_tolerance, "sweep")?;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(
+        &shape,
+        resolution.maximum_tolerance,
+        "sweep",
+    )?;
     verify_faces(&shape, &faces)?;
     Ok(SweepCandidate {
         shape,

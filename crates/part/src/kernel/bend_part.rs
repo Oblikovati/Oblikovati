@@ -3,11 +3,11 @@
 #[path = "bend_part_geom.rs"]
 mod geom;
 
+use crate::feature::{FeatureId, bend_part::ResolvedBendPart, part::PartFeatureFailure};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
 };
-use crate::feature::{FeatureId, bend_part::ResolvedBendPart, part::PartFeatureFailure};
 
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate a Bend Part feature by splitting the solid at the bend plane, constructing

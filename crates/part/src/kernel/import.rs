@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified STL and STEP exchange inspection and Martensite shape import.
+use crate::feature::{
+    FeatureId,
+    imported_model::{ImportedFileKind, ResolvedImportedModel},
+    part::PartFeatureFailure,
+};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
@@ -13,11 +18,6 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use martensite_tkxsbase::{if_select::IFSelectReturnStatus, xs_control::XSControlReaderOps};
-use crate::feature::{
-    FeatureId,
-    imported_model::{ImportedFileKind, ResolvedImportedModel},
-    part::PartFeatureFailure,
-};
 use std::path::Path;
 
 const SCALE_EPSILON: f64 = 1e-12;

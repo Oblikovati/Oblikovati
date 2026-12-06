@@ -284,12 +284,10 @@ fn solve_ball_station(
         let (ua, va) = if sweep_u_a { (t, x0) } else { (x0, t) };
         eval_offset_point(sa, ua, va, sign_a, radius)
     };
-    let eval_ob = |ub: f64, vb: f64| -> Option<[f64; 3]> {
-        eval_offset_point(sb, ub, vb, sign_b, radius)
-    };
-    let eval_f = |v: [f64; 3]| -> Option<[f64; 3]> {
-        Some(vec3::sub(eval_oa(v[0])?, eval_ob(v[1], v[2])?))
-    };
+    let eval_ob =
+        |ub: f64, vb: f64| -> Option<[f64; 3]> { eval_offset_point(sb, ub, vb, sign_b, radius) };
+    let eval_f =
+        |v: [f64; 3]| -> Option<[f64; 3]> { Some(vec3::sub(eval_oa(v[0])?, eval_ob(v[1], v[2])?)) };
 
     let h = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     for _ in 0..24 {
@@ -364,8 +362,12 @@ fn solve_ball_station(
 
     let (ua, va) = if sweep_u_a { (t, x[0]) } else { (x[0], t) };
     let (ub, vb) = (x[1], x[2]);
-    let (pa, raw_na) = sa.eval_point_and_normal(ua, va).ok_or("degenerate normal_a")?;
-    let (pb, raw_nb) = sb.eval_point_and_normal(ub, vb).ok_or("degenerate normal_b")?;
+    let (pa, raw_na) = sa
+        .eval_point_and_normal(ua, va)
+        .ok_or("degenerate normal_a")?;
+    let (pb, raw_nb) = sb
+        .eval_point_and_normal(ub, vb)
+        .ok_or("degenerate normal_b")?;
     let na = vec3::scale(raw_na, sign_a);
     let nb = vec3::scale(raw_nb, sign_b);
     let center = vec3::scale(
@@ -475,25 +477,21 @@ pub(crate) fn closest_surface_uv(surf: &NurbsSurfacePatch, target: [f64; 3]) -> 
     (u, v)
 }
 
+fn det3(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
+    a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+        + a[2] * (b[0] * c[1] - b[1] * c[0])
+}
+
 fn solve_3x3(m: [[f64; 3]; 3], b: [f64; 3]) -> Option<[f64; 3]> {
-    let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    let det = det3(m[0], m[1], m[2]);
     if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
         return None;
     }
     let inv = 1.0 / det;
-    let x0 = (b[0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (b[1] * m[2][2] - m[1][2] * b[2])
-        + m[0][2] * (b[1] * m[2][1] - m[1][1] * b[2]))
-        * inv;
-    let x1 = (m[0][0] * (b[1] * m[2][2] - m[1][2] * b[2])
-        - b[0] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-        + m[0][2] * (m[1][0] * b[2] - b[1] * m[2][0]))
-        * inv;
-    let x2 = (m[0][0] * (m[1][1] * b[2] - b[1] * m[2][1])
-        - m[0][1] * (m[1][0] * b[2] - b[1] * m[2][0])
-        + b[0] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
-        * inv;
-    Some([x0, x1, x2])
+    let c = |j: usize| [m[0][j], m[1][j], m[2][j]];
+    Some([
+        det3(b, c(1), c(2)) * inv,
+        det3(c(0), b, c(2)) * inv,
+        det3(c(0), c(1), b) * inv,
+    ])
 }

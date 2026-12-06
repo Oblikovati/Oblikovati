@@ -47,8 +47,14 @@ fn closest_endpoint_attachment_avoids_reverse_loop_when_second_curve_is_reversed
     let tol = ClassAContinuityTolerances::default();
     let ja = measure_curve_junction_continuity(&curve_a, res.end_a, &res.curve, CurveEnd::Start);
     let jb = measure_curve_junction_continuity(&res.curve, CurveEnd::End, &curve_b, res.end_b);
-    assert!(ja.satisfies(ContinuityOrder::G1Tangent, tol), "start G1 failed: {ja:?}");
-    assert!(jb.satisfies(ContinuityOrder::G1Tangent, tol), "end G1 failed: {jb:?}");
+    assert!(
+        ja.satisfies(ContinuityOrder::G1Tangent, tol),
+        "start G1 failed: {ja:?}"
+    );
+    assert!(
+        jb.satisfies(ContinuityOrder::G1Tangent, tol),
+        "end G1 failed: {jb:?}"
+    );
 }
 
 #[test]
@@ -88,21 +94,36 @@ fn independent_start_g1_end_g2_and_legacy_serde_fallback_work() {
     let tol = ClassAContinuityTolerances::default();
     let ja = measure_curve_junction_continuity(&curve_a, res.end_a, &res.curve, CurveEnd::Start);
     let jb = measure_curve_junction_continuity(&res.curve, CurveEnd::End, &curve_b, res.end_b);
-    assert!(ja.satisfies(ContinuityOrder::G1Tangent, tol), "start G1: {ja:?}");
-    assert!(jb.satisfies(ContinuityOrder::G2Curvature, tol), "end G2: {jb:?}");
+    assert!(
+        ja.satisfies(ContinuityOrder::G1Tangent, tol),
+        "start G1: {ja:?}"
+    );
+    assert!(
+        jb.satisfies(ContinuityOrder::G2Curvature, tol),
+        "end G2: {jb:?}"
+    );
 
     // Legacy JSON with single continuity + scale falls back cleanly.
     let legacy: BlendBetweenCurvesOptions =
         serde_json::from_str(r#"{"continuity":"g2Curvature","scale":1.5}"#)
             .expect("deserialize legacy BlendBetweenCurvesOptions");
-    assert_eq!(legacy.effective_start_continuity(), ContinuityOrder::G2Curvature);
-    assert_eq!(legacy.effective_end_continuity(), ContinuityOrder::G2Curvature);
+    assert_eq!(
+        legacy.effective_start_continuity(),
+        ContinuityOrder::G2Curvature
+    );
+    assert_eq!(
+        legacy.effective_end_continuity(),
+        ContinuityOrder::G2Curvature
+    );
     assert!((legacy.effective_start_scale() - 1.5).abs() < 1e-12);
     assert!((legacy.effective_end_scale() - 1.5).abs() < 1e-12);
 
     // Empty JSON defaults to Alias G1Tangent / 1.0 scale.
     let empty: BlendBetweenCurvesOptions = serde_json::from_str("{}").expect("empty defaults");
-    assert_eq!(empty.effective_start_continuity(), ContinuityOrder::G1Tangent);
+    assert_eq!(
+        empty.effective_start_continuity(),
+        ContinuityOrder::G1Tangent
+    );
     assert_eq!(empty.effective_end_continuity(), ContinuityOrder::G1Tangent);
     assert!((empty.effective_start_scale() - 1.0).abs() < 1e-12);
     assert!((empty.effective_end_scale() - 1.0).abs() < 1e-12);

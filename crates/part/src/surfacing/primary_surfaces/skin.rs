@@ -141,10 +141,14 @@ pub fn skin_surface_with_options(
             SkinCrownMode::Off => {
                 build_ruled_two_section(&compat, u_degree, u_knots, v_knots, any_rational)
             }
-            SkinCrownMode::Proportional(v) | SkinCrownMode::Absolute(v) if v.abs() <= crate::tolerances::SINGULARITY_TOL => {
+            SkinCrownMode::Proportional(v) | SkinCrownMode::Absolute(v)
+                if v.abs() <= crate::tolerances::SINGULARITY_TOL =>
+            {
                 build_ruled_two_section(&compat, u_degree, u_knots, v_knots, any_rational)
             }
-            crown => build_crowned_two_section(&compat, u_degree, u_knots, any_rational, crown, options),
+            crown => {
+                build_crowned_two_section(&compat, u_degree, u_knots, any_rational, crown, options)
+            }
         };
     }
 
@@ -331,7 +335,8 @@ fn sections_match_endpoints(sections: &[NurbsCurve3D]) -> bool {
     let (l0, l1) = last.domain();
     vec_dist(first.eval(f0), last.eval(l0)) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
         && vec_dist(first.eval(f1), last.eval(l1)) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-        && vec_dist(first.eval(0.5 * (f0 + f1)), last.eval(0.5 * (l0 + l1))) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        && vec_dist(first.eval(0.5 * (f0 + f1)), last.eval(0.5 * (l0 + l1)))
+            < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
 }
 
 fn reverse_curve(curve: &NurbsCurve3D) -> NurbsCurve3D {

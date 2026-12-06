@@ -51,7 +51,9 @@ fn make_domed_nurbs_face() -> Shape {
             } else {
                 0.0
             };
-            poles.set_value(iu, iv, Point3::new(x, y, z)).expect("set pole");
+            poles
+                .set_value(iu, iv, Point3::new(x, y, z))
+                .expect("set pole");
         }
     }
     let k_slice = [0.0, 1.0];
@@ -60,9 +62,8 @@ fn make_domed_nurbs_face() -> Shape {
     let vk = Array1::from_shared(&k_slice, 1);
     let um = Array1::from_shared(&m_slice, 1);
     let vm = Array1::from_shared(&m_slice, 1);
-    let surf =
-        GeomBSplineSurface::new(&poles, (&uk, &um), (&vk, &vm), (3, 3), (false, false))
-            .expect("bspline");
+    let surf = GeomBSplineSurface::new(&poles, (&uk, &um), (&vk, &vm), (3, 3), (false, false))
+        .expect("bspline");
     let handle = martensite_tkernel::standard::Handle::new(surf).cast();
     let face = BRepBuilderAPIMakeFace::from_surface(&handle, 1e-6)
         .expect("make face")

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Part member recipes are retained independently from assembly representation tuples.
 use super::*;
-use oblikovati_api::types::DOCUMENT_PART;
 use crate::model_state::ModelStateMembers;
+use oblikovati_api::types::DOCUMENT_PART;
 const SECTION: &str = "partModelStates";
 impl DocumentPackage {
     /// Restore validated part members, supplying Primary for older part files.

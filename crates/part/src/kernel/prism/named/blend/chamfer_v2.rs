@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended v2 Chamfer construction (distance-and-angle, two-distances, partial-edge cut wedges, #4046).
 use super::*;
-use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkmath::gp::{Point3, Vector3};
-use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon};
 use crate::{
     feature::chamfer_options::{ChamferMode, ChamferPartialSpec, ResolvedChamfer},
     identity::DerivedReferenceName,
 };
+use martensite_tkg3d::top_abs::ShapeEnum;
+use martensite_tkmath::gp::{Point3, Vector3};
+use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon};
 
 impl NamedPrismSnapshot {
     pub(in crate::kernel::prism::named) fn chamfer_v2_candidate(

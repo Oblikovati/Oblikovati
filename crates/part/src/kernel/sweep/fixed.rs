@@ -5,11 +5,11 @@ use super::{
     path::{difference, dot, straight_ends},
     resolved_regions, selected_region, sweep_failure,
 };
+use crate::feature::sketch_sweep::ResolvedSketchSweep;
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::Vector3;
 use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakePrism, BRepPrimAPIMakeSweep};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::feature::sketch_sweep::ResolvedSketchSweep;
 
 pub(super) fn build(
     input: ResolvedSketchSweep<'_>,

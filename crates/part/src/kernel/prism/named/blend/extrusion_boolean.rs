@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 pub(crate) use super::solid_boolean::{BooleanFailure, BooleanTool};
 use super::*;
-use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 use crate::feature::sketch_prism::PrismBoolean;
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 
 impl NamedSolid {
     pub(in crate::kernel::prism::named) fn extrusion_boolean_candidate_with_properties(

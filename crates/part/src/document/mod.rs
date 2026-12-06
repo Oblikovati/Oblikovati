@@ -42,6 +42,7 @@ pub(crate) struct RestoredPartFields {
     pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,
     pub(crate) preview_picture: Option<Vec<u8>>,
+    pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
 }
@@ -65,6 +66,7 @@ pub struct PartDocument {
     pub(super) named_views: NamedViews,
     pub(super) body_names: BTreeMap<String, String>,
     pub(super) preview_picture: Option<Vec<u8>>,
+    pub(super) preview_picture_raw: Option<Value>,
     attributes_raw: Option<Value>,
     preserved_package: Option<RawDocumentPackage>,
     pub(super) derived_sources: BTreeMap<String, PartEvalSnapshot>,
@@ -78,32 +80,10 @@ impl PartDocument {
     }
 
     /// Construct a fresh Part document with explicit display units.
-    pub fn with_units(
-        id: DocumentId,
-        display_name: impl Into<String>,
-        units: UnitsOfMeasure,
-    ) -> Self {
-        let mut base = DocumentBase::new(id, display_name);
+    pub fn with_units(id: DocumentId, name: impl Into<String>, units: UnitsOfMeasure) -> Self {
+        let mut base = DocumentBase::new(id, name);
         base.set_guid(default_guid_for_id(id));
-        Self {
-            base,
-            parameters: ParameterSheet::new(units),
-            sketches: DocumentSketches::default(),
-            features: PartFeatureGraph::default(),
-            assets: DocumentAssets::default(),
-            model_states: ModelStateMembers::default(),
-            design_views: PartDesignViews::default(),
-            origin_visibility: OriginVisibility::default(),
-            ipart_factory: None,
-            shape_generator: None,
-            named_views: NamedViews::default(),
-            body_names: BTreeMap::new(),
-            preview_picture: None,
-            attributes_raw: None,
-            preserved_package: None,
-            derived_sources: BTreeMap::new(),
-            generation: 1,
-        }
+        Self::from_parts(base, ParameterSheet::new(units), Default::default())
     }
 
     pub(crate) fn restore(mut fields: RestoredPartFields) -> Self {
@@ -125,11 +105,37 @@ impl PartDocument {
             named_views: fields.named_views,
             body_names: fields.body_names,
             preview_picture: fields.preview_picture,
+            preview_picture_raw: fields.preview_picture_raw,
             attributes_raw: fields.attributes_raw,
             preserved_package: fields.preserved_package,
             derived_sources: BTreeMap::new(),
             generation: 1,
         }
+    }
+
+    fn from_parts(
+        base: DocumentBase,
+        parameters: ParameterSheet,
+        sketches: DocumentSketches,
+    ) -> Self {
+        Self::restore(RestoredPartFields {
+            base,
+            parameters,
+            sketches,
+            features: PartFeatureGraph::default(),
+            assets: DocumentAssets::default(),
+            model_states: ModelStateMembers::default(),
+            design_views: PartDesignViews::default(),
+            origin_visibility: OriginVisibility::default(),
+            ipart_factory: None,
+            shape_generator: None,
+            named_views: NamedViews::default(),
+            body_names: BTreeMap::new(),
+            preview_picture: None,
+            preview_picture_raw: None,
+            attributes_raw: None,
+            preserved_package: None,
+        })
     }
 
     pub fn guid(&self) -> DocumentGuid {
@@ -188,6 +194,10 @@ impl PartDocument {
 
     pub const fn generation(&self) -> u64 {
         self.generation
+    }
+
+    pub(crate) fn preview_picture_raw(&self) -> Option<&Value> {
+        self.preview_picture_raw.as_ref()
     }
 
     pub(crate) fn attributes_raw(&self) -> Option<&Value> {

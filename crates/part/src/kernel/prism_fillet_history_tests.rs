@@ -68,7 +68,8 @@ fn verify_chamfer_edge(source: &Shape, edge_index: usize) {
 
 fn verify_chamfer_geometry(source: &Shape, result: &Shape) {
     crate::kernel::checked_shape::require_geometry(result, "chamfer probe result").unwrap();
-    let actual = crate::kernel::checked_shape::analytic_properties(result, "chamfer probe result").unwrap();
+    let actual =
+        crate::kernel::checked_shape::analytic_properties(result, "chamfer probe result").unwrap();
     let original =
         crate::kernel::checked_shape::analytic_properties(source, "chamfer probe input").unwrap();
     assert!((actual.volume - 980.).abs() < 1e-6);
@@ -117,8 +118,10 @@ fn copy_prism_and_edge(source: &Shape, edge_index: usize) -> (Shape, Shape) {
 
 fn verify_copy_volumes(source: &Shape, result: &Shape) {
     crate::kernel::checked_shape::require_geometry(result, "fillet probe result").unwrap();
-    let actual = crate::kernel::checked_shape::analytic_properties(result, "fillet probe result").unwrap();
-    let original = crate::kernel::checked_shape::analytic_properties(source, "fillet probe input").unwrap();
+    let actual =
+        crate::kernel::checked_shape::analytic_properties(result, "fillet probe result").unwrap();
+    let original =
+        crate::kernel::checked_shape::analytic_properties(source, "fillet probe input").unwrap();
     let expected = 1000. - (4. - std::f64::consts::PI) * 10.;
     assert!((actual.volume - expected).abs() < 1e-6);
     assert!((original.volume - 1000.).abs() < 1e-6);

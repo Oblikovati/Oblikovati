@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Topology queries for Fillet v2 selection modes (shared vertices, loops, solid edge groups, partial probe).
 use super::*;
+use crate::identity::ReferenceEnvelope;
 use martensite_tkbrep::{
     brep::BRepTool,
     topexp, topods,
     toptools::{IndexedDataMapOfShapeListOfShape, IndexedMapOfShape},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
-use crate::identity::ReferenceEnvelope;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Named vertex shared by 3 or more selected edges for Corner Setbacks.

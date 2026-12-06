@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use martensite_tkbrep::topods::Shape;
 use crate::{
     document_sketch::DocumentSketchId,
     feature::FeatureId,
@@ -10,6 +9,7 @@ use crate::{
         sketch_prism_output_reference_name,
     },
 };
+use martensite_tkbrep::topods::Shape;
 
 /// Retained exact geometry and current semantic names; native handles remain private.
 #[derive(Clone)]
@@ -68,10 +68,7 @@ pub fn retain_named_sketch_prism<H: crate::eval_source::PartHistoryOwner + ?Size
 
 fn require_diagnostic_blend_certainty(
     snapshot: &crate::history::DocumentSnapshot,
-    evaluation: &crate::feature::part::PartFeatureEvaluation<
-        NamedSolid,
-        EvaluationFailure,
-    >,
+    evaluation: &crate::feature::part::PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     source: FeatureId,
 ) -> Result<(), String> {
     use crate::feature::FeatureEvaluationStatus;
@@ -108,10 +105,7 @@ fn diagnostic_blend_source(
 }
 
 fn current_prism_result(
-    evaluation: crate::feature::part::PartFeatureEvaluation<
-        NamedSolid,
-        EvaluationFailure,
-    >,
+    evaluation: crate::feature::part::PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     feature: FeatureId,
 ) -> Result<NamedPrismSnapshot, String> {
     if evaluation.body(feature).is_none() && evaluation.body_from_source(feature).is_ok() {

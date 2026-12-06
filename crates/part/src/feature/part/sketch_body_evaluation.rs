@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve sketches and construct solid features in program order.
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
-    PartFeatureProgramError,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure, PartFeatureProgramError,
     body_lineage::BodySlot,
     body_resolution::{resolve_body_face, resolve_body_slot},
     evaluate::require_replay_current,

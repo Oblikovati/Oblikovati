@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite certified B-rep solid builder for Part Freeform Thicken (#3918).
+use crate::feature::freeform::{ResolvedFreeformPlane, ResolvedFreeformThicken};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkernel::message::ProgressRange;
 use martensite_tkmath::gp::Vector3;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::feature::freeform::{ResolvedFreeformPlane, ResolvedFreeformThicken};
 
 /// Compute the 3D sweep vector (in cm) for thickening a planar Freeform surface.
 /// When an explicit axis is coplanar with the surface (e.g. X Axis on XY Plane),

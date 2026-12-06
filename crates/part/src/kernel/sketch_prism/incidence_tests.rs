@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::sketch::SketchConstraintId;
 
 fn points(positions: &[[f64; 2]]) -> Sketch2D {
     let mut sketch = Sketch2D::default();
@@ -13,12 +12,7 @@ fn points(positions: &[[f64; 2]]) -> Sketch2D {
 }
 fn coincide(sketch: &mut Sketch2D, constraint: u64, a: u64, b: u64) {
     sketch
-        .add_constraint(
-            SketchConstraintId(constraint),
-            PlanarConstraint::Coincident {
-                points: [SketchEntityId(a), SketchEntityId(b)],
-            },
-        )
+        .add_coincident_points(constraint, SketchEntityId(a), SketchEntityId(b))
         .unwrap();
 }
 #[test]

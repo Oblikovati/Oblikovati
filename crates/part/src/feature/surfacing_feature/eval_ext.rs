@@ -133,7 +133,9 @@ pub(super) fn eval_deform_surface(
         }
     };
 
-    if r_min <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL && r_max >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+    if r_min <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        && r_max >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Ok(deformed);
     }
     blend_deform_range(

@@ -81,7 +81,8 @@ impl ShellOptions {
             && !self.allow_approximation
             && self.approximation_type == ShellApproximationType::Mean
             && self.approximation_tolerance == ShellApproximationTolerance::Optimized
-            && (self.approximation_percent - default_approx_percent()).abs() <= crate::tolerances::DIRECTION_TOL
+            && (self.approximation_percent - default_approx_percent()).abs()
+                <= crate::tolerances::DIRECTION_TOL
     }
 }
 

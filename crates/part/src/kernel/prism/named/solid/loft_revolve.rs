@@ -58,8 +58,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let failure =
             |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
-        let candidate =
-            crate::kernel::loft::build_loft(&input, policy).map_err(failure)?;
+        let candidate = crate::kernel::loft::build_loft(&input, policy).map_err(failure)?;
         let topology = BlendNamedTopology::from_loft(
             self.history,
             self.document,
@@ -102,7 +101,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 candidate,
             )
         } else {
-            let candidate = crate::kernel::revolve::build_revolve(input, policy).map_err(failure)?;
+            let candidate =
+                crate::kernel::revolve::build_revolve(input, policy).map_err(failure)?;
             BlendNamedTopology::from_revolve(
                 self.history,
                 self.document,
@@ -207,7 +207,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let tool = tool
             .sweep_boolean_tool(self.history, self.document)
-            .map_err(|message| failure(crate::kernel::EvaluationFailureKind::InvalidResult, message))?;
+            .map_err(|message| {
+                failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+            })?;
         let candidate = body
             .boolean_tools(
                 self.history,
@@ -227,7 +229,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             })?;
         let named = candidate
             .name_topology(self.history, self.document, feature)
-            .map_err(|message| failure(crate::kernel::EvaluationFailureKind::InvalidResult, message))?;
+            .map_err(|message| {
+                failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+            })?;
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }

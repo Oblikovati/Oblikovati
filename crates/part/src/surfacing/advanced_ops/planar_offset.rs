@@ -255,7 +255,10 @@ fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, Stri
             }
             pts.push(p);
         }
-        if pts.len() >= 2 && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0])) <= crate::tolerances::SOLVER_RELATIVE_TOL {
+        if pts.len() >= 2
+            && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0]))
+                <= crate::tolerances::SOLVER_RELATIVE_TOL
+        {
             pts.pop();
         }
     } else {

@@ -125,7 +125,10 @@ pub fn break_curve_at_inflections(
                 }
             }
             let root = 0.5 * (lo + hi);
-            if roots.last().is_none_or(|&r| (root - r).abs() > crate::tolerances::COARSE_SOLVER_TOL * span) {
+            if roots
+                .last()
+                .is_none_or(|&r| (root - r).abs() > crate::tolerances::COARSE_SOLVER_TOL * span)
+            {
                 roots.push(root);
             }
         }
@@ -228,7 +231,9 @@ pub fn combine_curves(
     for i in 0..=table_n {
         let u = ua0 + (ua1 - ua0) * (i as f64 / table_n as f64);
         let ca = vec3::dot(curve_xy.eval(u), c_hat);
-        if ca >= b_min - crate::tolerances::DIRECTION_TOL && ca <= b_max + crate::tolerances::DIRECTION_TOL {
+        if ca >= b_min - crate::tolerances::DIRECTION_TOL
+            && ca <= b_max + crate::tolerances::DIRECTION_TOL
+        {
             a_in_range.push(u);
         }
     }

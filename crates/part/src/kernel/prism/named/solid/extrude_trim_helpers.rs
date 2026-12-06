@@ -5,6 +5,11 @@ use super::{
     hole_evaluation::analytic_bounds,
     *,
 };
+use crate::{
+    feature::sketch_prism::{PrismBoolean, SurfaceExtrudeBound, SurfaceExtrudeBounds},
+    identity::{DerivedReferenceName, SketchPrismReferenceRole, sketch_prism_reference_name},
+    sketch::SketchPlane,
+};
 use martensite_tkbo::brep_algo_api::{
     BRepAlgoAPICommon, BRepAlgoAPICut, BRepAlgoAPIFuse, BRepAlgoAPISplitter,
 };
@@ -16,11 +21,6 @@ use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
     brep_check::BRepCheckAnalyzer,
-};
-use crate::{
-    feature::sketch_prism::{PrismBoolean, SurfaceExtrudeBound, SurfaceExtrudeBounds},
-    identity::{DerivedReferenceName, SketchPrismReferenceRole, sketch_prism_reference_name},
-    sketch::SketchPlane,
 };
 
 pub(super) fn build_flip_side_cut_shape(

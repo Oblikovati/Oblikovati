@@ -214,7 +214,10 @@ fn s21_extend_along_edge_and_merge_toggle_and_s28_fair_uv_options() {
     .build_patch()
     .expect("fair neither U nor V");
     assert!(fair_u.cv_grid[1][1][2] < noisy.cv_grid[1][1][2]);
-    assert!((fair_none.cv_grid[1][1][2] - noisy.cv_grid[1][1][2]).abs() < crate::tolerances::SINGULARITY_TOL);
+    assert!(
+        (fair_none.cv_grid[1][1][2] - noisy.cv_grid[1][1][2]).abs()
+            < crate::tolerances::SINGULARITY_TOL
+    );
 }
 
 #[test]

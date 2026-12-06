@@ -10,7 +10,8 @@ use crate::surfacing::primary_surfaces::primitive_plane;
 use crate::surfacing::trim_extend::trim::signed_area_2d;
 
 fn plane_100x100() -> crate::surfacing::primary_surfaces::NurbsSurfacePatch {
-    primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 100.0, 100.0).expect("100x100 plane")
+    primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 100.0, 100.0)
+        .expect("100x100 plane")
 }
 
 #[test]
@@ -105,9 +106,8 @@ fn gap15_and_gap16_overshoot_arch_notch_and_chained_double_arch_plus_interior_ho
 
     // Chained rear wheel arch overshooting v < 0: u in [0.7, 0.9], v in [0.0, 0.25] (area 0.05).
     let rear_arch = [[0.7, -0.05], [0.9, -0.05], [0.9, 0.25], [0.7, 0.25]];
-    let after_both =
-        trim_body_with_uv_loop(&after_front, &rear_arch, TrimKeepRegion::KeepOutside)
-            .expect("chained rear arch");
+    let after_both = trim_body_with_uv_loop(&after_front, &rear_arch, TrimKeepRegion::KeepOutside)
+        .expect("chained rear arch");
     assert_eq!(after_both.faces.len(), 1);
     assert_eq!(after_both.faces[0].loops.len(), 1);
 

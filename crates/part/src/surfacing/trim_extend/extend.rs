@@ -6,7 +6,8 @@
 use super::{
     TrimExtendError,
     extend_helpers::{
-        extend_u_max_along_edge, extend_u_max_circular, reverse_u_preserving_domain, transpose_patch,
+        extend_u_max_along_edge, extend_u_max_circular, reverse_u_preserving_domain,
+        transpose_patch,
     },
     solve_dense_system,
 };

@@ -88,7 +88,10 @@ impl NurbsSurfacePatch {
                         w_row.len()
                     )));
                 }
-                if w_row.iter().any(|&w| !w.is_finite() || w <= crate::tolerances::SINGULARITY_TOL) {
+                if w_row
+                    .iter()
+                    .any(|&w| !w.is_finite() || w <= crate::tolerances::SINGULARITY_TOL)
+                {
                     return Err(PrimarySurfaceError::InvalidInput(format!(
                         "weights row {iu} contains non-positive or non-finite weight"
                     )));

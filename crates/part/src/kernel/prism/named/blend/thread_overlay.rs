@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cosmetic helical/annular thread display overlay generation for cylindrical and conical faces (#3918).
 use super::thread::{ThreadableFaceInfo, cross3, dot3, normalize3, point_coords, radial_distance};
+use crate::feature::thread::{ResolvedThread, ThreadHandedness, ThreadSpecification};
 use crate::kernel::DisplayTriangle;
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Shape},
 };
 use martensite_tkg3d::adaptor3d::Adaptor3dSurface;
-use crate::feature::thread::{ResolvedThread, ThreadHandedness, ThreadSpecification};
 use std::f64::consts::TAU;
 
 /// Build cosmetic thread indicator bands on a cylindrical or conical face spanning

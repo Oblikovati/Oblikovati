@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! NURBS curve, 2D pcurve, and surface extraction + analytic-to-NURBS promotion (ADR-0044, G1).
 
+use crate::feature::non_parametric_base::{
+    BsplineCurve2dModel, BsplineCurveModel, BsplinePoint2, BsplinePoint3, BsplineSurfaceModel,
+};
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -20,12 +23,11 @@ use martensite_tkmath::{
     convert::ParameterisationType,
     geom_abs::{CurveType, SurfaceType},
 };
-use crate::feature::non_parametric_base::{
-    BsplineCurve2dModel, BsplineCurveModel, BsplinePoint2, BsplinePoint3, BsplineSurfaceModel,
-};
 
 /// Convert a Martensite `GeomBSplineCurve` into an ADR-0044 `BsplineCurveModel` (cm).
-pub(crate) fn bspline_curve_to_model(curve: &GeomBSplineCurve) -> Result<BsplineCurveModel, String> {
+pub(crate) fn bspline_curve_to_model(
+    curve: &GeomBSplineCurve,
+) -> Result<BsplineCurveModel, String> {
     let degree = curve.degree();
     let nb_poles = curve.nb_poles();
     let mut poles = Vec::with_capacity(nb_poles.max(0) as usize);
@@ -212,8 +214,9 @@ pub(crate) fn face_to_bspline_model(
         return bspline_surface_to_model(bs);
     }
     let bounded: Handle<dyn GeomSurface> = {
-        let trimmed = GeomRectangularTrimmedSurface::new(&geom_surf, (u0, u1), (v0, v1), (true, true))
-            .map_err(|cause| format!("face trim to NURBS: {cause}"))?;
+        let trimmed =
+            GeomRectangularTrimmedSurface::new(&geom_surf, (u0, u1), (v0, v1), (true, true))
+                .map_err(|cause| format!("face trim to NURBS: {cause}"))?;
         Handle::new(trimmed).cast()
     };
     let bs_handle = geom_convert::surface_to_bspline_surface(&bounded)

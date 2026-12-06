@@ -65,7 +65,10 @@ impl CertifiedPlanePlacement {
         })?;
         let dot = normal_dir.dot(x_dir).abs();
         let angular_limit = if resolution.angular.is_finite() && resolution.angular > 0. {
-            resolution.angular.sin().max(crate::tolerances::SINGULARITY_TOL)
+            resolution
+                .angular
+                .sin()
+                .max(crate::tolerances::SINGULARITY_TOL)
         } else {
             crate::tolerances::DIRECTION_TOL
         };

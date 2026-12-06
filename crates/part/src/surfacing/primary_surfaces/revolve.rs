@@ -24,7 +24,10 @@ pub fn revolve_nurbs_surface(
     axis_dir: [f64; 3],
     angle_rad: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if !angle_rad.is_finite() || angle_rad <= crate::tolerances::DIRECTION_TOL || angle_rad > TAU + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+    if !angle_rad.is_finite()
+        || angle_rad <= crate::tolerances::DIRECTION_TOL
+        || angle_rad > TAU + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Err(PrimarySurfaceError::InvalidInput(format!(
             "revolve angle {angle_rad} must be in (0, 2*pi]"
         )));

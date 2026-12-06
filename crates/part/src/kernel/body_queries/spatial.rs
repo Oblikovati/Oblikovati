@@ -2,6 +2,10 @@
 //! Spatial body queries: locateUsingPoint, findUsingRay, minimumDistance (#4217).
 use super::{hex_key, require_finite_point};
 use crate::kernel::NamedSolid;
+use crate::{
+    history::DocumentEditHistory,
+    identity::{DocumentGuid, ReferenceEnvelope},
+};
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
     topexp,
@@ -17,10 +21,6 @@ use martensite_tktopalgo::{
 };
 use oblikovati_api::wire::{
     FindUsingRayResult, LocateUsingPointResult, LocatedEntityInfo, MinimumDistanceResult,
-};
-use crate::{
-    history::DocumentEditHistory,
-    identity::{DocumentGuid, ReferenceEnvelope},
 };
 
 impl NamedSolid {
@@ -256,8 +256,11 @@ impl NamedSolid {
         if !self.is_surface() {
             for &pt in points {
                 let p = Point3::new(pt[0], pt[1], pt[2]);
-                if let Ok(cls) = BRepClass3dSolidClassifier::with_point(shape, &p, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-                    && matches!(cls.state(), State::In | State::On)
+                if let Ok(cls) = BRepClass3dSolidClassifier::with_point(
+                    shape,
+                    &p,
+                    crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+                ) && matches!(cls.state(), State::In | State::On)
                 {
                     return Ok(MinimumDistanceResult { distance: 0.0 });
                 }

@@ -50,9 +50,8 @@ mod identity {
         SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,
     };
     pub(crate) use oblikovati_foundation::{
-        DerivedReferenceName, DocumentGuid, ExactReferenceBindings,
-        PreparedExactReferenceBindings, RecipeIdAllocator, ReferenceEnvelope,
-        SemanticReferenceName, topology_reference_document,
+        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, PreparedExactReferenceBindings,
+        RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
     };
 }
 mod sketch {
@@ -101,8 +100,7 @@ pub use eval::{
 pub use feature::{
     AuthoredFeature, FeatureEvaluationStatus, FeatureHealthRecord,
     part::{
-        PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
-        PartFeatureProgramRecipe,
+        PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure, PartFeatureProgramRecipe,
     },
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
 };

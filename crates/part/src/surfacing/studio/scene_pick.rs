@@ -3,9 +3,7 @@
 //! visible/template/reference/subd picking, CV grow/shrink, and curve-chain selection (#4248, #4260, #4261).
 
 use super::DisplayLayerManager;
-use crate::surfacing::{
-    NurbsCurve3D, primary_surfaces::NurbsSurfacePatch, subd::SubdCage,
-};
+use crate::surfacing::{NurbsCurve3D, primary_surfaces::NurbsSurfacePatch, subd::SubdCage};
 use crate::vec3;
 use std::collections::{BTreeMap, BTreeSet};
 

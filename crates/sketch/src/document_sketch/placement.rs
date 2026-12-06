@@ -260,10 +260,7 @@ impl PlacedSketch {
     pub fn needs_datum_placement(&self, owned_axes: bool) -> bool {
         let needs_axis = owned_axes
             && self.orientation().is_some_and(|definition| {
-                matches!(
-                    definition.reference,
-                    super::SketchAxisReference::Feature(_)
-                )
+                matches!(definition.reference, super::SketchAxisReference::Feature(_))
             });
         needs_axis
             || (owned_axes && self.frame_edit().is_some_and(|edit| edit.requires_datums()))

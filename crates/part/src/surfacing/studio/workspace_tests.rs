@@ -198,9 +198,14 @@ fn stage_workspace_pdm_and_bridges() {
     let mut stages = StageWorkspaceState::default();
     let layers = DisplayLayerManager::new();
     let bookmarks = super::BookmarkManager::new();
-    let blob = StageWorkspaceState::build_blob(vec!["hood".into()], &layers, &bookmarks, 1).unwrap();
-    stages.saved_blobs.insert("hood_01.wire".into(), blob.clone());
-    stages.saved_blobs.insert("hood_02.wire".into(), blob.clone());
+    let blob =
+        StageWorkspaceState::build_blob(vec!["hood".into()], &layers, &bookmarks, 1).unwrap();
+    stages
+        .saved_blobs
+        .insert("hood_01.wire".into(), blob.clone());
+    stages
+        .saved_blobs
+        .insert("hood_02.wire".into(), blob.clone());
     assert_eq!(stages.next_increment_name("hood_01.wire"), "hood_03.wire");
 
     stages.stage_sets.insert(
@@ -212,7 +217,10 @@ fn stage_workspace_pdm_and_bridges() {
     assert_eq!(stages.open_stage_set("set.obkstages").unwrap(), 1);
     assert_eq!(stages.missing_stage_members, vec!["missing.wire"]);
     stages.stages[0].dirty = true;
-    assert_eq!(stages.request_file_new(), Err(StagePromptKind::SaveDiscardCancel));
+    assert_eq!(
+        stages.request_file_new(),
+        Err(StagePromptKind::SaveDiscardCancel)
+    );
 
     let mut pdm = PdmVaultSession {
         client_installed: true,

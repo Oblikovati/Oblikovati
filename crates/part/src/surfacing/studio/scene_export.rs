@@ -141,7 +141,9 @@ pub fn patch_unit_normal(patch: &NurbsSurfacePatch, u: f64, v: f64) -> [f64; 3] 
 }
 
 /// Export a triangle mesh for rapid prototyping, checking watertightness via boundary extraction.
-pub fn export_mesh_rapid_prototype(mesh: &TriangleMesh) -> Result<RapidPrototypeExportResult, String> {
+pub fn export_mesh_rapid_prototype(
+    mesh: &TriangleMesh,
+) -> Result<RapidPrototypeExportResult, String> {
     let boundaries = mesh_extract_boundaries(mesh).map_err(|e| e.to_string())?;
     if boundaries.is_empty() {
         Ok(RapidPrototypeExportResult::WatertightObj(mesh.to_obj_str()))
@@ -192,7 +194,10 @@ pub fn export_subd_cage_usda(cage: &SubdCage) -> String {
         indices.push(format!("{a}, {b}"));
         sharpnesses.push(format!("{sharp:.3}"));
     }
-    usda.push_str(&format!("    int[] creaseIndices = [{}]\n", indices.join(", ")));
+    usda.push_str(&format!(
+        "    int[] creaseIndices = [{}]\n",
+        indices.join(", ")
+    ));
     usda.push_str(&format!(
         "    float[] creaseSharpnesses = [{}]\n}}\n",
         sharpnesses.join(", ")

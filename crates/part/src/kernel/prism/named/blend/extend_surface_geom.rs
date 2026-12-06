@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Planar face boundary extraction and half-plane edge extension geometry (#3918).
 use super::thicken_offset_chain::collect_shapes;
+use crate::feature::extend_surface::{ExtendSurfaceMethod, ResolvedExtendSurfaceExtent};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topods::{self, Shape},
@@ -11,7 +12,6 @@ use martensite_tkg3d::{
 };
 use martensite_tkmath::{geom_abs::SurfaceType, gp::Point3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon};
-use crate::feature::extend_surface::{ExtendSurfaceMethod, ResolvedExtendSurfaceExtent};
 
 pub(super) const ENDPOINT_TOL: f64 = 1.0e-4;
 

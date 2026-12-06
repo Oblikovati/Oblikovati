@@ -4,6 +4,10 @@
 
 use super::eval_helpers::prism_failure_kind;
 use super::*;
+use crate::feature::{
+    FeatureId, non_parametric_base::NonParametricBaseOutputType, part::PartFeatureFailure,
+    surfacing_feature::ResolvedSurfacingFeature,
+};
 use crate::kernel::{
     BlendNamedTopology, EvaluationFailureKind,
     transient_brep::{build_model_definition_shape, certify_shape},
@@ -14,10 +18,6 @@ use martensite_tkbrep::{
     topods::{Shape, Shell},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
-use crate::feature::{
-    FeatureId, non_parametric_base::NonParametricBaseOutputType, part::PartFeatureFailure,
-    surfacing_feature::ResolvedSurfacingFeature,
-};
 
 fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
     if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {

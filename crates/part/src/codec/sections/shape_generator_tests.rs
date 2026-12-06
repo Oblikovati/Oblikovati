@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_api::types::DOCUMENT_DRAWING;
 use crate::shape_generator::{
     MassTargetMode, StudyConstraint, StudyConstraintKind, StudyLoad, StudyLoadKind,
 };
+use oblikovati_api::types::DOCUMENT_DRAWING;
 
 #[test]
 fn round_trips_shape_generator_study_in_part_package() {

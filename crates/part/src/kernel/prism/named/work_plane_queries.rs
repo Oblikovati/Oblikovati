@@ -2,17 +2,17 @@
 //! Exact analytic B-rep topology queries for Work Plane creation and picking (#3918).
 
 use super::*;
+use crate::{
+    feature::work_axis::WorkAxisLine,
+    identity::ReferenceEnvelope,
+    sketch::{SketchPlane, SketchPlaneOptions},
+};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topods,
 };
 use martensite_tkg3d::adaptor3d::{Adaptor3dCurve, Adaptor3dSurface};
 use martensite_tkmath::geom_abs::{CurveType, SurfaceType};
-use crate::{
-    feature::work_axis::WorkAxisLine,
-    identity::ReferenceEnvelope,
-    sketch::{SketchPlane, SketchPlaneOptions},
-};
 
 /// One named B-rep vertex hit along a viewport picking ray.
 #[derive(Clone, Debug, PartialEq)]
@@ -197,7 +197,9 @@ impl NamedSolid {
             SurfaceType::Cylinder => {
                 let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
                 let axis_dir = *cyl.position().direction().coordinates();
-                if dot3(axis_dir, line.direction()).abs() < 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+                if dot3(axis_dir, line.direction()).abs()
+                    < 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+                {
                     return Err(
                         "tangent through edge: expected edge parallel to cylinder axis".into(),
                     );
@@ -357,5 +359,6 @@ use crate::vec3::norm as len3;
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let length = len3(v);
-    (length.is_finite() && length > crate::tolerances::SINGULARITY_TOL).then(|| scale3(v, 1.0 / length))
+    (length.is_finite() && length > crate::tolerances::SINGULARITY_TOL)
+        .then(|| scale3(v, 1.0 / length))
 }

@@ -4,6 +4,10 @@ use super::{
     RevolveFaceRole, cap_lineage, model_axis, require_completed, require_face,
     require_face_coverage,
 };
+use crate::feature::{
+    sketch_prism::SketchPrismSelection,
+    sketch_revolve::{ResolvedSketchRevolve, SketchRevolveDirection},
+};
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
@@ -20,10 +24,6 @@ use martensite_tkprim::{
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
     brep_lib,
-};
-use crate::feature::{
-    sketch_prism::SketchPrismSelection,
-    sketch_revolve::{ResolvedSketchRevolve, SketchRevolveDirection},
 };
 use std::f64::consts::TAU;
 
@@ -446,8 +446,11 @@ fn checked_candidate(
         ));
     }
     crate::kernel::checked_shape::require_geometry(&shape, "revolve result")?;
-    let achieved =
-        crate::kernel::checked_shape::measured_tolerances(&shape, resolution.maximum_tolerance, "revolve")?;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(
+        &shape,
+        resolution.maximum_tolerance,
+        "revolve",
+    )?;
     Ok(RevolveCandidate {
         shape,
         faces,

@@ -3,9 +3,9 @@
 use super::extend_surface_geom::{edge_endpoints, extend_planar_face, points_near};
 use super::thicken_offset_chain::collect_shapes;
 use super::*;
+use crate::feature::{FeatureId, extend_surface::ResolvedExtendSurface};
 use martensite_tkbrep::topods::{Builder, Shape, Shell};
 use martensite_tkg3d::top_abs::ShapeEnum;
-use crate::feature::{FeatureId, extend_surface::ResolvedExtendSurface};
 use std::collections::{BTreeSet, VecDeque};
 
 impl NamedSolid {

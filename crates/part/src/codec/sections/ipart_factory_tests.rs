@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_api::types::DOCUMENT_DRAWING;
 use crate::ipart_factory::IPART_SUPPRESS;
+use oblikovati_api::types::DOCUMENT_DRAWING;
 
 #[test]
 fn ipart_factory_round_trips_through_native_yaml() {

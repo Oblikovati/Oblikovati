@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Part Freeform Cylinder B-rep solid (capped) and surface shell (open) evaluation (#3918).
+use crate::feature::freeform::{FreeformCylinderDirection, ResolvedFreeformCylinder};
 use martensite_tkbrep::{
     brep::BRepBuilder,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -21,7 +22,6 @@ use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeCylinder;
 use martensite_tktopalgo::{
     brep_builder_api::BRepBuilderAPIMakeShape, brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp,
 };
-use crate::feature::freeform::{FreeformCylinderDirection, ResolvedFreeformCylinder};
 
 /// Build a certified Freeform Cylinder as a rounded solid (when capped) or open shell (when uncapped).
 pub(super) fn build_freeform_cylinder(spec: &ResolvedFreeformCylinder) -> Result<Shape, String> {

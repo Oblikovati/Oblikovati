@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construct a circular surface with a weighted tangent at its first section.
 use super::*;
+use crate::feature::sketch_loft::LoftTakeoffCondition;
 use martensite_tkbrep::{
     topexp,
     topods::{Builder, Shell},
@@ -9,7 +10,6 @@ use martensite_tkernel::{ncollection::Array1, standard::Handle};
 use martensite_tkg3d::geom::{GeomBezierCurve, GeomCurve};
 use martensite_tkmath::gp::Axis1;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeRevol;
-use crate::feature::sketch_loft::LoftTakeoffCondition;
 
 pub(super) fn build(
     first: &ResolvedLoftCircle,
@@ -55,8 +55,11 @@ pub(super) fn build(
         one_face_shell(&wall).map_err(|cause| native(Phase::Loft, "conditioned shell", cause))?;
     require_body_kind(&shape, false)?;
     crate::kernel::checked_shape::require_geometry(&shape, "conditioned Loft result")?;
-    let achieved =
-        crate::kernel::checked_shape::measured_tolerances(&shape, resolution.maximum_tolerance, "loft")?;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(
+        &shape,
+        resolution.maximum_tolerance,
+        "loft",
+    )?;
     verify_faces(&shape, &[&wall])?;
     let [first, last] = [
         topexp::first_vertex(&meridian, true),

@@ -16,14 +16,12 @@ fn box_vertices_and_straight_edge_axes_resolve_analytically() {
     assert_eq!(hits[0].position, [2.0, 3.0, 4.0]);
     assert!(hits[0].distance < 1e-12);
 
-    let line_edge: Shape = BRepBuilderAPIMakeEdge::from_points(
-        Point3::new(1.0, 2.0, 0.0),
-        Point3::new(1.0, 2.0, 5.0),
-    )
-    .unwrap()
-    .edge()
-    .unwrap()
-    .into();
+    let line_edge: Shape =
+        BRepBuilderAPIMakeEdge::from_points(Point3::new(1.0, 2.0, 0.0), Point3::new(1.0, 2.0, 5.0))
+            .unwrap()
+            .edge()
+            .unwrap()
+            .into();
     let resolved = analytic_edge_axis(&line_edge).unwrap().unwrap();
     assert_eq!(resolved.kind, AnalyticEdgeAxisKind::Straight);
     assert!((resolved.line.direction()[2].abs() - 1.0).abs() < 1e-12);

@@ -84,7 +84,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         source_ids: &[FeatureId],
         solid_mode: bool,
-    ) -> Result<ResolvedPatternSources<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<ResolvedPatternSources<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         let mut slot = None;
         let mut sources = Vec::new();
         let mut target_keys: Vec<&'a [u8]> = Vec::new();
@@ -192,7 +193,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         source: FeatureId,
         target_source: FeatureId,
         target_key: &[u8],
-    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         let current = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -216,7 +218,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         &self,
         slot: &mut Option<super::body_lineage::BodySlot>,
         source: FeatureId,
-    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<super::body_lineage::BodySlot, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         let owners: Vec<_> = self.body_lineage.candidates(source).collect();
         let [current] = owners.as_slice() else {
             return Err(PartFeatureFailure::BodyReference(format!(

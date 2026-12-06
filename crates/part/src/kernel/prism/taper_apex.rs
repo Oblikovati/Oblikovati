@@ -213,7 +213,8 @@ fn try_build_pyramid_apex(
     let apex_vertex = vtx_maker
         .vertex()
         .map_err(|cause| native_err("pyramid taper apex vertex read", cause))?;
-    let mut loft = BRepOffsetAPIThruSections::new(true, true, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
+    let mut loft =
+        BRepOffsetAPIThruSections::new(true, true, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     loft.add_wire(&start_wire);
     loft.add_vertex(&apex_vertex)
         .map_err(|cause| native_err("pyramid taper add apex", cause))?;

@@ -65,10 +65,7 @@ impl WorkGeometryEvaluation {
         }
         Ok(())
     }
-    pub fn require_model_source(
-        &self,
-        snapshot: &DocumentSnapshot,
-    ) -> Result<(), SketchError> {
+    pub fn require_model_source(&self, snapshot: &DocumentSnapshot) -> Result<(), SketchError> {
         let current = match &self.source_evidence {
             Some(EvaluationSource::Datum {
                 program,

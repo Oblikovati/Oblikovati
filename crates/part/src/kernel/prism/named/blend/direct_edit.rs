@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Detached Direct Edit B-rep transformations with exact topology history (#3918).
 use super::*;
-use martensite_tkmath::gp::{Axis1, Direction3, GeneralTransform3, Point3, Transform3};
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuilderAPITransform};
 use crate::feature::direct_edit::{
     DirectEditOperationKind, DirectEditScaleMode, ResolvedDirectEdit,
 };
+use martensite_tkmath::gp::{Axis1, Direction3, GeneralTransform3, Point3, Transform3};
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuilderAPITransform};
 
 const SCALE_EPSILON: f64 = 1e-12;
 const LINEAR_EPSILON: f64 = 1e-12;
@@ -118,7 +118,10 @@ fn apply_operation(
             }
             let center = super::bounds::shape_bounds_center(shape)?;
             let bounds = shape_extent(shape)?;
-            let max_dim = bounds.into_iter().fold(0.0_f64, f64::max).max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
+            let max_dim = bounds
+                .into_iter()
+                .fold(0.0_f64, f64::max)
+                .max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
             let factor = ((max_dim + 2.0 * offset) / max_dim).max(0.05);
             let mut trsf = Transform3::default();
             trsf.set_scale(Point3::new(center[0], center[1], center[2]), factor)

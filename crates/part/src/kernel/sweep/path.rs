@@ -15,7 +15,9 @@ use martensite_tkg2d::geom2d::{
     Geom2dBSplineCurve, Geom2dCircle, Geom2dCurve, Geom2dEllipse, Geom2dLine, Geom2dTrimmedCurve,
 };
 use martensite_tkgeomalgo::geom_api::to_3d;
-use martensite_tkmath::gp::{Axis2d, Axis3, Direction2, Direction3, Ellipse2, Plane3, Point2, Point3};
+use martensite_tkmath::gp::{
+    Axis2d, Axis3, Direction2, Direction3, Ellipse2, Plane3, Point2, Point3,
+};
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire,
 };
@@ -151,11 +153,18 @@ fn build_2d_path_curve(
             build_ellipse_2d(sketch, id, e.center(), e.major_axis(), e.radii())
         }
         OwnedSketchGeometry::Spline(_) => build_spline_2d(sketch, id),
-        _ => Err(path_input(id, format!("sweep path curve {id:?}: unsupported curve kind"))),
+        _ => Err(path_input(
+            id,
+            format!("sweep path curve {id:?}: unsupported curve kind"),
+        )),
     }
 }
 
-fn pt2(sketch: &Sketch2D, id: SketchEntityId, pt: SketchEntityId) -> Result<[f64; 2], EvaluationFailure> {
+fn pt2(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    pt: SketchEntityId,
+) -> Result<[f64; 2], EvaluationFailure> {
     sketch
         .point(pt)
         .map(|p| p.position)
@@ -198,7 +207,11 @@ fn build_arc_2d(
     end: SketchEntityId,
     ccw: bool,
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
-    let (c, s, e) = (pt2(sketch, id, center)?, pt2(sketch, id, start)?, pt2(sketch, id, end)?);
+    let (c, s, e) = (
+        pt2(sketch, id, center)?,
+        pt2(sketch, id, start)?,
+        pt2(sketch, id, end)?,
+    );
     let (sx, sy) = (s[0] - c[0], s[1] - c[1]);
     let dir = Direction2::new(sx, sy).map_err(|err| path_input(id, err.to_string()))?;
     let circ: Handle<dyn Geom2dCurve> = Handle::new(
@@ -225,9 +238,15 @@ fn build_ellipse_2d(
     radii: [f64; 2],
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
     let c = pt2(sketch, id, center)?;
-    let dir = Direction2::new(major_axis[0], major_axis[1]).map_err(|e| path_input(id, e.to_string()))?;
-    let conic = Ellipse2::from_x_axis(Axis2d::new(Point2::new(c[0], c[1]), dir), radii[0], radii[1], true)
-        .map_err(|e| path_input(id, e.to_string()))?;
+    let dir =
+        Direction2::new(major_axis[0], major_axis[1]).map_err(|e| path_input(id, e.to_string()))?;
+    let conic = Ellipse2::from_x_axis(
+        Axis2d::new(Point2::new(c[0], c[1]), dir),
+        radii[0],
+        radii[1],
+        true,
+    )
+    .map_err(|e| path_input(id, e.to_string()))?;
     Ok(Handle::new(Geom2dEllipse::from_elips2d(conic)).cast())
 }
 
@@ -238,7 +257,10 @@ fn build_spline_2d(
     let Some(def) = SketchKernelService::resolve_spline_definition(sketch, id)
         .map_err(|cause| path_input(id, cause))?
     else {
-        return Err(path_input(id, format!("sweep path spline {id:?}: expected spline definition")));
+        return Err(path_input(
+            id,
+            format!("sweep path spline {id:?}: expected spline definition"),
+        ));
     };
     let mut poles: Vec<Point2> = def.poles.iter().map(|p| Point2::new(p[0], p[1])).collect();
     let mut knots = def.knots.clone();
@@ -305,15 +327,11 @@ pub(super) fn straight_ends(
         ));
     };
     let path = planar.sketch.geometry();
-    let error =
-        |cause: crate::sketch::SketchError| path_input(member.curve, cause.to_string());
+    let error = |cause: crate::sketch::SketchError| path_input(member.curve, cause.to_string());
     let line = path.line(member.curve).map_err(error)?;
     let lift = |id| {
         let point = path.point(id).map_err(error)?;
-        planar
-            .plane
-            .to_model(point.position)
-            .map_err(error)
+        planar.plane.to_model(point.position).map_err(error)
     };
     let [start, end] = line.endpoints;
     let mut ends = [lift(start)?, lift(end)?];

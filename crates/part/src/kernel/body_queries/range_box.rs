@@ -17,9 +17,7 @@ use martensite_tkmath::{
     poly::mesh_purpose,
 };
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
-use martensite_tktopalgo::{
-    brep_bnd_lib::BRepBndLib, brep_builder_api::BRepBuilderAPIMakeShape,
-};
+use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_builder_api::BRepBuilderAPIMakeShape};
 use oblikovati_api::wire::BodyRangeBoxResult;
 
 /// Compute tight axis-aligned bounds `[xmin, ymin, zmin, xmax, ymax, zmax]` for a surface or wire
@@ -122,8 +120,8 @@ fn precise_evaluated_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String> {
     let mut acc = AabbAcc::new();
     let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
     if !faces.is_empty() {
-        let mut copier = checked_shape::copy_shape(shape, "body.rangeBox.precise")
-            .map_err(|c| c.to_string())?;
+        let mut copier =
+            checked_shape::copy_shape(shape, "body.rangeBox.precise").map_err(|c| c.to_string())?;
         let copied = copier.shape().map_err(|c| c.to_string())?.clone();
         let mesher = BRepMeshIncrementalMesh::with_shape(&copied, 0.001, true, 0.2, false)
             .map_err(|cause| format!("body rangeBox (precise mesh): {cause}"))?;
@@ -204,7 +202,10 @@ fn accumulate_precise_edges(shape: &Shape, acc: &mut AabbAcc) -> Result<(), Stri
         let (Ok(t0), Ok(t1)) = (curve.first_parameter(), curve.last_parameter()) else {
             continue;
         };
-        if !t0.is_finite() || !t1.is_finite() || (t1 - t0).abs() <= crate::tolerances::SINGULARITY_TOL {
+        if !t0.is_finite()
+            || !t1.is_finite()
+            || (t1 - t0).abs() <= crate::tolerances::SINGULARITY_TOL
+        {
             continue;
         }
         sample_curve_tight(&curve, t0, t1, acc);

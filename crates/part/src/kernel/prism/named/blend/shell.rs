@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact directional and per-face override Shell candidates with named opening faces (#4106).
 use super::*;
+use crate::feature::shell::{ResolvedShell, ShellDirection, ShellOptions, ShellType};
 use martensite_tkernel::message::ProgressRange;
 use martensite_tkmath::geom_abs::JoinType;
 use martensite_tkoffset::brep_offset::{BRepOffsetMakeOffset, MakeOffsetOptions};
-use crate::feature::shell::{ResolvedShell, ShellDirection, ShellOptions, ShellType};
 use std::collections::BTreeSet;
 
 pub(super) fn uniform_inside_shell(thickness: f64) -> ResolvedShell {
@@ -154,7 +154,8 @@ fn run_single_shell(
         ));
     }
     let shape = maker.shape().clone();
-    crate::kernel::checked_shape::require_geometry(&shape, "shell").map_err(|cause| cause.to_string())?;
+    crate::kernel::checked_shape::require_geometry(&shape, "shell")
+        .map_err(|cause| cause.to_string())?;
     let records = offset_history_records(&mut maker, sources)?;
     Ok((shape, records))
 }

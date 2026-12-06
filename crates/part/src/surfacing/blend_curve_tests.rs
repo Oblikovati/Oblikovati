@@ -87,10 +87,8 @@ fn asymmetric_blend_supports_mixed_continuity_and_scales() {
     let blend = build_blend_curve(&spec).expect("mixed blend");
     assert_eq!(blend.degree, 5);
     let tol = ClassAContinuityTolerances::default();
-    let ja =
-        measure_curve_junction_continuity(&curve_a, CurveEnd::End, &blend, CurveEnd::Start);
-    let jb =
-        measure_curve_junction_continuity(&blend, CurveEnd::End, &curve_b, CurveEnd::Start);
+    let ja = measure_curve_junction_continuity(&curve_a, CurveEnd::End, &blend, CurveEnd::Start);
+    let jb = measure_curve_junction_continuity(&blend, CurveEnd::End, &curve_b, CurveEnd::Start);
     assert!(ja.satisfies(ContinuityOrder::G1Tangent, tol));
     assert!(jb.satisfies(ContinuityOrder::G2Curvature, tol));
 }

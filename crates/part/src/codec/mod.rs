@@ -41,12 +41,9 @@ impl PartCodec {
 
 impl DocumentPackageCodec for PartDocument {
     fn encode_package(&self) -> Result<RawDocumentPackage, PackageCodecError> {
-        let base_pkg = self
-            .preserved_package()
-            .cloned()
-            .unwrap_or_else(|| {
-                RawDocumentPackage::empty(DocumentKind::Part, &self.base().metadata().display_name)
-            });
+        let base_pkg = self.preserved_package().cloned().unwrap_or_else(|| {
+            RawDocumentPackage::empty(DocumentKind::Part, &self.base().metadata().display_name)
+        });
         let pkg = encode_core_sections(&base_pkg, self)?;
         let pkg = encode_part_sections(pkg, self)?;
         metadata::capture_from_base(
@@ -54,6 +51,7 @@ impl DocumentPackageCodec for PartDocument {
             self.base(),
             self.named_views(),
             self.preview_picture(),
+            self.preview_picture_raw(),
             self.attributes_raw(),
         )
     }
@@ -61,29 +59,30 @@ impl DocumentPackageCodec for PartDocument {
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
         require_part_kind(package)?;
         let part_pkg = PartPackage::from_raw(package.clone());
-        let restored_params = ParameterCodec::restore_document_parameters(package)?;
+        let params = ParameterCodec::restore_document_parameters(package)?;
         let (sketches, sketch_hw, entity_hw) = decode_sketches_compat(package)?;
-        let assets = AssetCodec::restore_assets(package)?;
         let (features, feature_hw) = decode_features_compat(&part_pkg)?;
-        let mut base = build_restored_base(
-            package,
-            &restored_params.ids,
-            &sketches,
-            &features,
-            feature_hw.max(sketch_hw).max(entity_hw),
-        )?;
-        let restored_meta = metadata::restore_into_base(package, &mut base)?;
-        decode_part_fields(
-            &part_pkg,
+        let hw = feature_hw.max(sketch_hw).max(entity_hw);
+        let mut base = build_restored_base(package, &params.ids, &sketches, &features, hw)?;
+        let meta = metadata::restore_into_base(package, &mut base)?;
+        let assets = AssetCodec::restore_assets(package)?;
+        let core = DecodedCore {
             base,
-            restored_params.parameters,
+            parameters: params.parameters,
             sketches,
             features,
             assets,
-            restored_meta,
-            package.clone(),
-        )
+        };
+        decode_part_fields(&part_pkg, core, meta, package.clone())
     }
+}
+
+struct DecodedCore {
+    base: DocumentBase,
+    parameters: oblikovati_parameters::ParameterSheet,
+    sketches: oblikovati_sketch::DocumentSketches,
+    features: FeatureSequence<PartFeatureDefinition>,
+    assets: oblikovati_assets::DocumentAssets,
 }
 
 fn encode_core_sections(
@@ -97,8 +96,8 @@ fn encode_core_sections(
     )?;
     if !has_legacy_go_sketches(&pkg) || !doc.sketches().sketches().is_empty() {
         let mark = doc.base().reservations().high_water();
-        let sketch_hw = doc.sketches().sketch_ids().into_iter().max().unwrap_or(0).max(mark);
-        let entity_hw = doc.sketches().entity_ids().into_iter().max().unwrap_or(0).max(mark);
+        let sketch_hw = max_id_or(doc.sketches().sketch_ids().into_iter(), mark);
+        let entity_hw = max_id_or(doc.sketches().entity_ids().into_iter(), mark);
         pkg = SketchCodec::with_sketches(&pkg, doc.sketches(), sketch_hw, entity_hw)?;
     }
     AssetCodec::with_assets(&pkg, doc.assets())
@@ -111,19 +110,20 @@ fn encode_part_sections(
     let mut part_pkg = PartPackage::from_raw(pkg);
     if !has_legacy_go_features(&part_pkg.raw) || !doc.features().features().is_empty() {
         let mark = doc.base().reservations().high_water();
-        let feature_hw = doc
-            .features()
-            .features()
-            .iter()
-            .map(|f| f.id().0)
-            .max()
-            .unwrap_or(0)
-            .max(mark);
-        part_pkg = part_pkg.with_work_geometry(doc.features(), feature_hw)?;
+        let hw = max_id_or(doc.features().features().iter().map(|f| f.id().0), mark);
+        part_pkg = part_pkg.with_work_geometry(doc.features(), hw)?;
     }
-    part_pkg = part_pkg.with_model_states(Some(doc.model_states()))?;
-    part_pkg = part_pkg.with_part_design_views(Some(doc.design_views()))?;
-    part_pkg = part_pkg.with_origin_visibility(doc.origin_visibility())?;
+    part_pkg = part_pkg
+        .with_model_states(Some(doc.model_states()))?
+        .with_part_design_views(Some(doc.design_views()))?
+        .with_origin_visibility(doc.origin_visibility())?;
+    encode_optional_sections(part_pkg, doc)
+}
+
+fn encode_optional_sections(
+    mut part_pkg: PartPackage,
+    doc: &PartDocument,
+) -> Result<RawDocumentPackage, PackageCodecError> {
     if let Some(factory) = doc.ipart_factory() {
         part_pkg = part_pkg.with_ipart_factory(Some(factory))?;
     }
@@ -136,26 +136,36 @@ fn encode_part_sections(
     Ok(part_pkg.raw)
 }
 
-#[allow(clippy::too_many_arguments)]
+fn max_id_or(ids: impl Iterator<Item = u64>, floor: u64) -> u64 {
+    ids.max().unwrap_or(0).max(floor)
+}
+
 fn decode_part_fields(
     part_pkg: &PartPackage,
-    mut base: DocumentBase,
-    parameters: oblikovati_parameters::ParameterSheet,
-    sketches: oblikovati_sketch::DocumentSketches,
-    features: FeatureSequence<PartFeatureDefinition>,
-    assets: oblikovati_assets::DocumentAssets,
+    mut core: DecodedCore,
     meta: metadata::RestoredBaseMetadata,
     preserved_package: RawDocumentPackage,
 ) -> Result<PartDocument, PackageCodecError> {
     let design_views = part_pkg
-        .restore_part_design_views(base.reservations_mut())?
+        .restore_part_design_views(core.base.reservations_mut())?
         .unwrap_or_default();
-    let fields = RestoredPartFields {
-        base,
-        parameters,
-        sketches,
-        features,
-        assets,
+    let fields = build_restored_fields(part_pkg, core, design_views, meta, preserved_package)?;
+    Ok(PartDocument::restore(fields))
+}
+
+fn build_restored_fields(
+    part_pkg: &PartPackage,
+    core: DecodedCore,
+    design_views: crate::design_view::PartDesignViews,
+    meta: metadata::RestoredBaseMetadata,
+    preserved_package: RawDocumentPackage,
+) -> Result<RestoredPartFields, PackageCodecError> {
+    Ok(RestoredPartFields {
+        base: core.base,
+        parameters: core.parameters,
+        sketches: core.sketches,
+        features: core.features,
+        assets: core.assets,
         model_states: part_pkg.restore_model_states()?.unwrap_or_default(),
         design_views,
         origin_visibility: part_pkg.restore_origin_visibility()?,
@@ -164,10 +174,10 @@ fn decode_part_fields(
         named_views: meta.named_views,
         body_names: part_pkg.restore_body_names()?,
         preview_picture: meta.preview_picture,
+        preview_picture_raw: meta.preview_picture_raw,
         attributes_raw: meta.attributes_raw,
         preserved_package: Some(preserved_package),
-    };
-    Ok(PartDocument::restore(fields))
+    })
 }
 
 fn decode_sketches_compat(
@@ -236,13 +246,28 @@ fn build_restored_base(
     features: &FeatureSequence<PartFeatureDefinition>,
     high_water: u64,
 ) -> Result<DocumentBase, PackageCodecError> {
-    let mut live: Vec<u64> = sketches.sketch_ids();
-    live.extend(sketches.entity_ids());
-    live.extend(features.features().iter().map(|f| f.id().0));
-    let mark = live.iter().copied().max().unwrap_or(0).max(param_ids.high_water()).max(high_water);
+    let live = collect_live_ids(sketches, features);
+    let mark = live
+        .last()
+        .copied()
+        .unwrap_or(0)
+        .max(param_ids.high_water())
+        .max(high_water);
     let doc_id = DocumentId::new(1).map_err(|e| PackageCodecError::new(e.to_string()))?;
     let mut base = DocumentBase::new(doc_id, package.manifest().display_name.clone());
-    *base.reservations_mut() =
-        RecipeIdAllocator::restore(Some(mark), &live).map_err(|e| PackageCodecError::new(e.to_string()))?;
+    *base.reservations_mut() = RecipeIdAllocator::restore(Some(mark), &live)
+        .map_err(|e| PackageCodecError::new(e.to_string()))?;
     Ok(base)
+}
+
+fn collect_live_ids(
+    sketches: &oblikovati_sketch::DocumentSketches,
+    features: &FeatureSequence<PartFeatureDefinition>,
+) -> Vec<u64> {
+    let mut live = sketches.sketch_ids();
+    live.extend(sketches.entity_ids());
+    live.extend(features.features().iter().map(|f| f.id().0));
+    live.sort_unstable();
+    live.dedup();
+    live
 }

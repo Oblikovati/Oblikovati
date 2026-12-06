@@ -2,6 +2,10 @@
 //! Detached B-rep Sculpt evaluation and intersection-curve preview (#3918).
 use super::thicken_offset_chain::{collect_shapes, ensure_positive_solid};
 use super::*;
+use crate::feature::{
+    FeatureId,
+    sculpt::{ResolvedSculpt, SculptOperation, SculptSurfaceSide},
+};
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPISection, BRepAlgoAPISplitter};
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorCurve,
@@ -16,10 +20,6 @@ use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeSolid, BRepBuilderAPISewing},
     brep_check::BRepCheckAnalyzer,
     brep_gprop::BRepGProp,
-};
-use crate::feature::{
-    FeatureId,
-    sculpt::{ResolvedSculpt, SculptOperation, SculptSurfaceSide},
 };
 
 /// Exact B-rep intersection curves computed for Sculpt live preview.
@@ -177,8 +177,9 @@ fn select_sculpt_result_shape(
             Ok(None)
         }
         (SculptOperation::Remove, SculptSurfaceSide::Direction2) | (SculptOperation::Fill, _) => {
-            let mut copier = crate::kernel::checked_shape::copy_shape(target_shape, "sculpt target")
-                .map_err(|cause| cause.to_string())?;
+            let mut copier =
+                crate::kernel::checked_shape::copy_shape(target_shape, "sculpt target")
+                    .map_err(|cause| cause.to_string())?;
             let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
             Ok(Some(copied))
         }
@@ -282,7 +283,10 @@ fn sample_edge_polyline(shape: &Shape, segments: usize) -> Option<Vec<[f64; 3]>>
     let adaptor = BRepAdaptorCurve::with_edge(&e).ok()?;
     let first = adaptor.first_parameter().ok()?;
     let last = adaptor.last_parameter().ok()?;
-    if !(first.is_finite() && last.is_finite() && (last - first).abs() > crate::tolerances::DIRECTION_TOL) {
+    if !(first.is_finite()
+        && last.is_finite()
+        && (last - first).abs() > crate::tolerances::DIRECTION_TOL)
+    {
         return None;
     }
     let steps = segments.max(2);

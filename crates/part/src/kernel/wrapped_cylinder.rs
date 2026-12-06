@@ -4,6 +4,18 @@ use crate::kernel::{
     BlendNamedTopology, EvaluationEntity, EvaluationFailure, EvaluationFailureKind,
     EvaluationPhase, NamedSolid, PrismMeshOptions, PrismPresentation, PrismResolutionPolicy,
 };
+use crate::{
+    feature::{
+        FeatureId,
+        sketch_prism::{
+            ResolvedWrappedCylinderPrism, SketchDirectedCurve, SketchPrismSelection,
+            WrappedCylinderExtrudeKind,
+        },
+    },
+    history::DocumentEditHistory,
+    identity::DocumentGuid,
+    sketch::SketchPlane,
+};
 use martensite_tkbo::profile_extrusion::{
     LoopUse, PlanarProofWorkLimit, ProfileCurveId, ProfileLoop, Resolution,
 };
@@ -20,18 +32,6 @@ use martensite_tksketch::surface_sketch::{
     CylinderFeatureKind, NormalSense, SurfaceRegionId, WrappedNormalOptions, WrappedNormalRequest,
     WrappedRegionSelection, WrappedVolumePolicy,
     attachment::{CylinderFaceAttachment, FaceAttachmentId, OutOfSupportPolicy, SupportRevision},
-};
-use crate::{
-    feature::{
-        FeatureId,
-        sketch_prism::{
-            ResolvedWrappedCylinderPrism, SketchDirectedCurve, SketchPrismSelection,
-            WrappedCylinderExtrudeKind,
-        },
-    },
-    history::DocumentEditHistory,
-    identity::DocumentGuid,
-    sketch::SketchPlane,
 };
 
 #[path = "wrapped_cylinder_support.rs"]
@@ -212,13 +212,15 @@ pub fn preview_wrapped_cylinder_extrusion(
             format!("wrapped cylinder preview export: {cause}"),
         )
     })?;
-    crate::kernel::prism::mesh::derive_shape_presentation(&native.bodies, mesh_options).map_err(|cause| {
-        EvaluationPhase::Prism.refused(
-            EvaluationFailureKind::Kernel,
-            EvaluationEntity::Body,
-            format!("wrapped cylinder preview mesh: {cause}"),
-        )
-    })
+    crate::kernel::prism::mesh::derive_shape_presentation(&native.bodies, mesh_options).map_err(
+        |cause| {
+            EvaluationPhase::Prism.refused(
+                EvaluationFailureKind::Kernel,
+                EvaluationEntity::Body,
+                format!("wrapped cylinder preview mesh: {cause}"),
+            )
+        },
+    )
 }
 
 /// Commit a validated wrapped cylindrical Boss or Pocket through `CylinderFaceAttachment::apply_wrapped_profile_with_cancel`.
@@ -299,15 +301,11 @@ impl crate::kernel::CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         body: &NamedSolid,
         input: ResolvedWrappedCylinderPrism<'_>,
-    ) -> Result<NamedSolid, crate::feature::part::PartFeatureFailure<EvaluationFailure>>
-    {
+    ) -> Result<NamedSolid, crate::feature::part::PartFeatureFailure<EvaluationFailure>> {
         let Some(policy) = self.resolution_policy() else {
-            return Err(
-                crate::feature::part::PartFeatureFailure::Unsupported(
-                    "wrapped cylinder extrusion: expected an explicit model resolution policy"
-                        .into(),
-                ),
-            );
+            return Err(crate::feature::part::PartFeatureFailure::Unsupported(
+                "wrapped cylinder extrusion: expected an explicit model resolution policy".into(),
+            ));
         };
         evaluate_wrapped_cylinder_extrusion(
             body,
@@ -329,8 +327,10 @@ fn build_wrapped_request(
     revision: u64,
     policy: PrismResolutionPolicy,
 ) -> Result<WrappedNormalRequest, EvaluationFailure> {
-    let (profile, _) =
-        crate::kernel::sketch_prism::regions::input::profile(input.sketch.geometry(), SketchPlane::xy())?;
+    let (profile, _) = crate::kernel::sketch_prism::regions::input::profile(
+        input.sketch.geometry(),
+        SketchPlane::xy(),
+    )?;
     let normal = info.normal_sense(input.kind);
     let support = attachment
         .extrusion_support(

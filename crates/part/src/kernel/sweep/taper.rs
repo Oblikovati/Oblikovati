@@ -3,11 +3,11 @@
 use super::path::{difference, dot, straight_ends};
 use super::{Entity, EvaluationFailure, Kind, Phase, SweepFaceRole, sweep_failure};
 use crate::kernel::PrismResolution;
+use crate::{feature::sketch_sweep::ResolvedSketchSweep, sketch::SketchEntityId};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3};
 use martensite_tkprim::{brep_prim::BRepPrimOneAxis, brep_prim_api::BRepPrimAPIMakeCone};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::{feature::sketch_sweep::ResolvedSketchSweep, sketch::SketchEntityId};
 
 pub(super) fn build(
     input: ResolvedSketchSweep<'_>,

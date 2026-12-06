@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Part `NonParametricBaseFeature` replay evaluation (ADR-0044, #4246).
 
+use crate::feature::{
+    FeatureId, non_parametric_base::ResolvedNonParametricBase, part::PartFeatureFailure,
+};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
     transient_brep::{build_model_definition_shape, certify_shape},
-};
-use crate::feature::{
-    FeatureId, non_parametric_base::ResolvedNonParametricBase, part::PartFeatureFailure,
 };
 
 impl CertifiedNamedSolidEvaluator<'_> {

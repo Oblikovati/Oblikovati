@@ -24,7 +24,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &'a SketchPrismDefinition,
         target_body: Option<&'a crate::kernel::NamedSolid>,
-    ) -> Result<Option<SurfaceExtrudeBounds<'a, crate::kernel::NamedSolid>>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<
+        Option<SurfaceExtrudeBounds<'a, crate::kernel::NamedSolid>>,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
         if let Some(SketchPrismExtent::Directional { first, second }) = definition.extent() {
             return self
                 .resolve_directional_surface_bounds(
@@ -88,7 +91,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         target_body: Option<&'a crate::kernel::NamedSolid>,
         first: &'a ExtrudeEndCondition,
         second: Option<&'a ExtrudeEndCondition>,
-    ) -> Result<SurfaceExtrudeBounds<'a, crate::kernel::NamedSolid>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<
+        SurfaceExtrudeBounds<'a, crate::kernel::NamedSolid>,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
         let sketch = snapshot
             .require_converged_sketch_with_datums(definition.sketch(), &self.datums)
             .map_err(|cause| {
@@ -141,7 +147,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         normal: [f64; 3],
         sign: f64,
         target_body: Option<&'a crate::kernel::NamedSolid>,
-    ) -> Result<SurfaceExtrudeBound<'a, crate::kernel::NamedSolid>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<
+        SurfaceExtrudeBound<'a, crate::kernel::NamedSolid>,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
         match condition {
             ExtrudeEndCondition::Blind { distance } => {
                 let d = distance
@@ -219,7 +228,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         &'a self,
         target_body: Option<&'a crate::kernel::NamedSolid>,
         label: &str,
-    ) -> Result<&'a crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<&'a crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
         if let Some(body) = target_body {
             return Ok(body);
         }
@@ -237,7 +247,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         &'a self,
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         reference: &'a WorkPlaneReference,
-    ) -> Result<SurfaceExtrudeBound<'a, crate::kernel::NamedSolid>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<
+        SurfaceExtrudeBound<'a, crate::kernel::NamedSolid>,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
         match reference {
             WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
                 let slot = resolve_body_face_slot(&self.bodies, &self.body_lineage, backend, face)

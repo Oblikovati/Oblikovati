@@ -199,10 +199,7 @@ impl<Definition> FeatureSequence<Definition> {
 }
 
 impl<Definition: Clone> FeatureSequence<Definition> {
-    pub fn with_effective_suppression(
-        &self,
-        resolve: impl Fn(FeatureId, bool) -> bool,
-    ) -> Self {
+    pub fn with_effective_suppression(&self, resolve: impl Fn(FeatureId, bool) -> bool) -> Self {
         if self
             .features
             .iter()

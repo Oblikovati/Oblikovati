@@ -77,6 +77,7 @@ impl PartDocument {
         self.sketches
             .add(sketch_id, name, plane, geometry)
             .map_err(|e| validation_err("add sketch", e))?;
+        self.solve_dirty_sketches()?;
         self.bump_generation();
         Ok(sketch_id)
     }
@@ -93,6 +94,7 @@ impl PartDocument {
         self.sketches
             .add_on_face(sketch_id, name, face, geometry)
             .map_err(|e| validation_err("add sketch on face", e))?;
+        self.solve_dirty_sketches()?;
         self.bump_generation();
         Ok(sketch_id)
     }
@@ -120,6 +122,7 @@ impl PartDocument {
             .replace_geometry(sketch_id, geometry)
             .map_err(|e| validation_err("replace sketch geometry", e))?;
         self.solve_dirty_sketches()?;
+        self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(())
     }
@@ -138,22 +141,21 @@ impl PartDocument {
     pub fn append_feature(
         &mut self,
         name: &str,
-        definition: PartFeatureDefinition,
+        def: PartFeatureDefinition,
     ) -> Result<FeatureId, DomainError> {
-        invariants::validate_feature_reads(
-            &definition,
-            &self.features,
-            &self.sketches,
-            &self.parameters,
-        )?;
+        self.validate_reads(&def)?;
         let id = FeatureId(self.allocate_id()?);
-        let reads = definition.reads();
-        let authored = AuthoredFeature::new(id, name, definition, reads);
+        let reads = def.reads();
         self.features
-            .append(authored)
+            .append(AuthoredFeature::new(id, name, def, reads))
             .map_err(|e| validation_err("append feature", e))?;
+        self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(id)
+    }
+
+    fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
+        invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
     }
 
     /// Replace an existing feature's definition after validating its read dependencies.
@@ -172,6 +174,7 @@ impl PartDocument {
         self.features
             .replace(id, definition, reads)
             .map_err(|e| validation_err("replace feature", e))?;
+        self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(())
     }
@@ -240,6 +243,7 @@ impl PartDocument {
     /// Set or replace the document preview picture bytes.
     pub fn set_preview_picture(&mut self, bytes: Option<Vec<u8>>) {
         self.preview_picture = bytes;
+        self.preview_picture_raw = None;
         self.bump_generation();
     }
 
@@ -255,6 +259,37 @@ impl PartDocument {
             .activate(member_id)
             .map_err(|e| validation_err("activate model state", e))?;
         self.bump_generation();
+        Ok(())
+    }
+
+    /// Discover all bounded planar regions in `sketch_id` using real ADR-0041 Martensite extraction.
+    pub fn discover_sketch_profiles(
+        &self,
+        sketch_id: DocumentSketchId,
+        policy: crate::kernel::PrismResolutionPolicy,
+    ) -> Result<Vec<crate::kernel::SketchRegionBoundary>, DomainError> {
+        let mut snapshot = self.to_eval_snapshot();
+        let limits = crate::eval_source::SketchSolveLimits::default();
+        let (solved, _) = snapshot.sketches.solve_pending_with_limits(
+            &snapshot.parameters,
+            limits.max_iterations,
+            limits.max_trial_steps,
+            limits.relative_tolerance,
+            limits.rank_tolerance,
+            || false,
+            |_| Ok(Vec::new()),
+        );
+        snapshot.sketches = solved;
+        crate::kernel::certified_sketch_regions_with_policy(&snapshot, sketch_id, policy)
+            .map_err(|e| validation_err("discover_sketch_profiles", e))
+    }
+
+    fn refresh_feature_reads(&mut self) -> Result<(), DomainError> {
+        let mut snapshot = self.to_eval_snapshot();
+        snapshot
+            .refresh_prism_reads()
+            .map_err(|e| validation_err("refresh feature reads", e))?;
+        self.features = snapshot.work_geometry;
         Ok(())
     }
 }

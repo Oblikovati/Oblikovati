@@ -29,9 +29,7 @@ pub use animation::{ALL_TRANSFORM_CHANNELS, StudioAnimationState};
 pub use camera::{
     BookmarkManager, CameraBookmark, TurntableAnimationSpec, interpolate_named_views,
 };
-pub use display::{
-    StudioDisplayState, StudioObjectKind, StudioSceneObject, StudioViewportWindow,
-};
+pub use display::{StudioDisplayState, StudioObjectKind, StudioSceneObject, StudioViewportWindow};
 pub use layer_ops::{LayerAssignUndoRecord, LayerFolder, LayerWorkspaceState};
 pub use layers::{
     DEFAULT_LAYER_ID, DEFAULT_LAYER_NAME, DisplayLayer, DisplayLayerManager, LayerPickState,

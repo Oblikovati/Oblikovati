@@ -5,6 +5,10 @@ use crate::kernel::{
     body_queries::{collect_unique_shapes, count_unique_shapes, hex_key, require_finite_point},
     checked_shape,
 };
+use crate::{
+    feature::non_parametric_base::BrepBodyModel, history::DocumentEditHistory,
+    identity::DocumentGuid,
+};
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut, BRepAlgoAPIFuse};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -19,10 +23,6 @@ use martensite_tktopalgo::{
     brep_gprop::BRepGProp,
 };
 use oblikovati_api::wire::{BrepBodyStats, BrepHandleResult, CreatePrimitiveArgs};
-use crate::{
-    feature::non_parametric_base::BrepBodyModel, history::DocumentEditHistory,
-    identity::DocumentGuid,
-};
 use std::collections::BTreeMap;
 
 mod bspline_shell;

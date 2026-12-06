@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Explicit NURBS surface, 3D curve, and 2D pcurve builders for Martensite B-Rep (ADR-0044, #4246).
 
+use crate::feature::non_parametric_base::{
+    BsplineCurve2dModel, BsplineCurveModel, BsplineSurfaceModel,
+};
 use martensite_tkbrep::topods::{Edge, Shape, Wire};
 use martensite_tkernel::{
     ncollection::{Array1, Array2},
@@ -13,9 +16,6 @@ use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeFace},
     brep_check::BRepCheckAnalyzer,
     brep_lib::build_curves3d_default,
-};
-use crate::feature::non_parametric_base::{
-    BsplineCurve2dModel, BsplineCurveModel, BsplineSurfaceModel,
 };
 
 const KNOT_MERGE_TOL: f64 = 1e-12;

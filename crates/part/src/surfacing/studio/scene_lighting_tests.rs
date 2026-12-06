@@ -26,8 +26,17 @@ fn mixed_lights_hide_spot_fields_and_show_dash() {
         ..Default::default()
     };
     vis.open_light_editor();
-    assert!(!vis.light_editor_visible_fields.iter().any(|f| f == "Cone Angle"));
-    assert_eq!(vis.light_editor_mixed_fields.get("Intensity").map(String::as_str), Some("—"));
+    assert!(
+        !vis.light_editor_visible_fields
+            .iter()
+            .any(|f| f == "Cone Angle")
+    );
+    assert_eq!(
+        vis.light_editor_mixed_fields
+            .get("Intensity")
+            .map(String::as_str),
+        Some("—")
+    );
 }
 
 #[test]

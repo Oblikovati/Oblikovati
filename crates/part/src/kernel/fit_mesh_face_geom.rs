@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic and Bezier B-rep surface fitting for Part Surface Fit Mesh Face (#3918).
+use crate::feature::fit_mesh_face::FitMeshFaceType;
 use martensite_tkbrep::topods::Shape;
 use martensite_tkernel::{ncollection::Array2, standard::Handle};
 use martensite_tkg3d::geom::{GeomBezierSurface, GeomSurface};
 use martensite_tkmath::gp::{Axis3, Cone3, Cylinder3, Direction3, Point3, Sphere3, Torus3};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeFace;
-use crate::feature::fit_mesh_face::FitMeshFaceType;
 
 const MIN_SPAN: f64 = 1.0e-5;
 const DEGEN_TOL: f64 = 1.0e-6;

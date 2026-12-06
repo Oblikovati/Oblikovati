@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Project Corliss 2D planar and 3D spatial sketches into document-owned sketch models.
 
-use super::inventor_error;
+use super::super::PackageCodecError;
 use super::super::inventor_spatial::{
     project_inventor_point_and_line_sketch, read_inventor_spatial_lines_and_points,
 };
-use super::super::PackageCodecError;
-use corliss::model::part::{Part, Sketch};
+use super::inventor_error;
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     identity::RecipeIdAllocator,
     sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPlaneOptions},
     units::UnitsOfMeasure,
 };
+use corliss::model::part::{Part, Sketch};
 use std::collections::BTreeMap;
 
 const POINT_MERGE_TOLERANCE: f64 = 1e-6;

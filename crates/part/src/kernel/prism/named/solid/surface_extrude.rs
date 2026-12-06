@@ -4,7 +4,6 @@ use super::{
     blend::extrusion_boolean::BooleanTool, eval_helpers::prism_refusal, extrude_trim_helpers::*,
     hole_evaluation::analytic_bounds, *,
 };
-use martensite_tkbrep::topods::Shape;
 use crate::{
     feature::sketch_prism::{
         PrismBoolean, ResolvedSketchPrism, SketchPrismDirection, SketchPrismSelection,
@@ -12,6 +11,7 @@ use crate::{
     },
     sketch::SketchPlane,
 };
+use martensite_tkbrep::topods::Shape;
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_prism_to_surface(
@@ -172,8 +172,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         margin: f64,
         plane_half_size: f64,
         is_cut: bool,
-    ) -> Result<(Shape, Option<crate::kernel::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
-    {
+    ) -> Result<
+        (Shape, Option<crate::kernel::PrismResolution>),
+        PartFeatureFailure<EvaluationFailure>,
+    > {
         let fail = |message: String| prism_refusal(feature, message);
         let sign1 = if bounds.direction == SketchPrismDirection::Negative {
             -1.0
@@ -234,8 +236,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         margin: f64,
         plane_half_size: f64,
         is_cut: bool,
-    ) -> Result<(Shape, Option<crate::kernel::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
-    {
+    ) -> Result<
+        (Shape, Option<crate::kernel::PrismResolution>),
+        PartFeatureFailure<EvaluationFailure>,
+    > {
         let fail = |message: String| prism_refusal(feature, message);
         let [b_lo, b_hi] =
             bound_z_interval(self.history, self.document, origin, normal, bound).map_err(fail)?;
@@ -288,8 +292,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         z_max: f64,
         margin: f64,
         plane_half_size: f64,
-    ) -> Result<(Shape, Option<crate::kernel::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
-    {
+    ) -> Result<
+        (Shape, Option<crate::kernel::PrismResolution>),
+        PartFeatureFailure<EvaluationFailure>,
+    > {
         let fail = |message: String| prism_refusal(feature, message);
         let is_from_to = bounds.from.is_some() && bounds.to.is_some();
         let (ext_lo, ext_hi) = if is_from_to {
@@ -344,8 +350,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         sketch_plane: SketchPlane,
         ext_lo: f64,
         ext_hi: f64,
-    ) -> Result<(Shape, Option<crate::kernel::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
-    {
+    ) -> Result<
+        (Shape, Option<crate::kernel::PrismResolution>),
+        PartFeatureFailure<EvaluationFailure>,
+    > {
         let fail = |message: String| prism_refusal(feature, message);
         let (sweep_start, dz) = if input.taper_radians != 0.0 && ext_lo < 0.0 && ext_hi == 0.0 {
             (sketch_plane, ext_lo)

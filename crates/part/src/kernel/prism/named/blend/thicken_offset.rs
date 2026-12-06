@@ -6,6 +6,11 @@ use super::thicken_offset_chain::{
     try_coaxial_rounded_cylinder_blend,
 };
 use super::*;
+use crate::feature::{
+    FeatureId,
+    sketch_prism::PrismBoolean,
+    thicken_offset::{ResolvedThickenOffset, ThickenBoolean, ThickenDirection, ThickenOutputMode},
+};
 use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOperation};
 use martensite_tkbrep::topods::{Builder, Shape, Shell};
 use martensite_tkernel::ncollection::List;
@@ -16,11 +21,6 @@ use martensite_tkoffset::brep_offset_api::{
 };
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-use crate::feature::{
-    FeatureId,
-    sketch_prism::PrismBoolean,
-    thicken_offset::{ResolvedThickenOffset, ThickenBoolean, ThickenDirection, ThickenOutputMode},
-};
 
 impl NamedSolid {
     pub(in crate::kernel::prism::named) fn evaluate_thicken_offset_result(
@@ -191,8 +191,9 @@ impl NamedSolid {
             }
             current = ensure_positive_solid(boolean.shape().clone(), "thicken blend result")?;
         }
-        let after = crate::kernel::checked_shape::analytic_properties(&current, "thicken blend result")
-            .map_err(|cause| cause.to_string())?;
+        let after =
+            crate::kernel::checked_shape::analytic_properties(&current, "thicken blend result")
+                .map_err(|cause| cause.to_string())?;
         if !(after.volume.is_finite() && after.volume > before.volume) {
             return Err(format!(
                 "thicken automatic blending volume {} <= {} (tool_vols={tool_vols:?})",
@@ -227,8 +228,9 @@ impl NamedSolid {
         face_keys: &[Vec<u8>],
     ) -> Result<Vec<Shape>, String> {
         let body_shape = self.native_shape(history, document)?;
-        let mut copier = crate::kernel::checked_shape::copy_shape(body_shape, "thicken/offset input")
-            .map_err(|cause| cause.to_string())?;
+        let mut copier =
+            crate::kernel::checked_shape::copy_shape(body_shape, "thicken/offset input")
+                .map_err(|cause| cause.to_string())?;
         let mut out = Vec::with_capacity(face_keys.len());
         for key in face_keys {
             let source = self.native_face(history, document, key)?;

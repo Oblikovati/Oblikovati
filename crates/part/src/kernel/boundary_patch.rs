@@ -5,6 +5,11 @@ mod chain;
 
 pub use chain::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
 
+use crate::feature::{
+    FeatureId,
+    boundary_patch::{BoundaryCurveRef, ResolvedBoundaryPatch},
+    part::PartFeatureFailure,
+};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid,
@@ -14,11 +19,6 @@ use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Ellipse3, Point3};
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon,
     BRepBuilderAPIMakeWire,
-};
-use crate::feature::{
-    FeatureId,
-    boundary_patch::{BoundaryCurveRef, ResolvedBoundaryPatch},
-    part::PartFeatureFailure,
 };
 
 const POINT_TOL: f64 = 1e-5;
@@ -306,10 +306,7 @@ pub(crate) fn wrap_face_as_shell(face: Shape) -> Result<Shape, String> {
     Ok(shape)
 }
 
-fn sketch_axis2(
-    plane: crate::sketch::SketchPlane,
-    center_2d: [f64; 2],
-) -> Result<Axis2, String> {
+fn sketch_axis2(plane: crate::sketch::SketchPlane, center_2d: [f64; 2]) -> Result<Axis2, String> {
     let origin = plane.to_model(center_2d).map_err(|e| e.to_string())?;
     let n = plane.normal();
     let x = plane.recipe().x_axis;

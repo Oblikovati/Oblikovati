@@ -2,6 +2,7 @@
 //! B-rep surface sewing via `BRepBuilderAPISewing` with edge-condition classification (#3918).
 use super::thicken_offset_chain::{collect_shapes, ensure_positive_solid};
 use super::*;
+use crate::feature::{FeatureId, stitch::ResolvedStitch};
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::BRepAdaptorCurve,
@@ -16,7 +17,6 @@ use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeSolid, BRepBuilderAPISewing},
     brep_gprop::BRepGProp,
 };
-use crate::feature::{FeatureId, stitch::ResolvedStitch};
 
 /// One remaining free boundary edge after B-rep surface sewing.
 #[derive(Clone, Debug, PartialEq)]
@@ -127,7 +127,13 @@ fn perform_sewing(
             "stitch tolerance {tolerance_cm}: expected a finite positive tolerance in cm"
         ));
     }
-    let mut sewing = BRepBuilderAPISewing::new(tolerance_cm.max(crate::tolerances::CONFUSION_TOL), true, true, true, false);
+    let mut sewing = BRepBuilderAPISewing::new(
+        tolerance_cm.max(crate::tolerances::CONFUSION_TOL),
+        true,
+        true,
+        true,
+        false,
+    );
     for shape in shapes {
         sewing
             .add(shape)
