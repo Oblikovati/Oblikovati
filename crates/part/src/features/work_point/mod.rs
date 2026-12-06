@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
+
+use crate::feature::work_geometry::{DatumLength, WorkPointReference};
+use crate::features::spec::{
+    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+};
+use oblikovati_api::{
+    types::SMALL_ICON_BUTTON,
+    wire::{
+        METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_WORK_POINTS_CREATE,
+        METHOD_WORK_POINTS_LIST,
+    },
+};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_foundation::Dimension;
+use oblikovati_parameters::ParameterSheet;
+
+const WIRE: &[WireEndpoint] = &[
+    WireEndpoint::host_command(METHOD_WORK_POINTS_CREATE, "Create a Work Point"),
+    WireEndpoint::host_query(METHOD_WORK_POINTS_LIST, "List Work Points"),
+    WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Work Point feature"),
+    WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Work Point feature"),
+];
+
+const COORD_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::Quantity {
+        id: "x",
+        label: "X",
+        dimension: Dimension::Length,
+        default_expr: "0 cm",
+    },
+    FieldBlueprint::Quantity {
+        id: "y",
+        label: "Y",
+        dimension: Dimension::Length,
+        default_expr: "0 cm",
+    },
+    FieldBlueprint::Quantity {
+        id: "z",
+        label: "Z",
+        dimension: Dimension::Length,
+        default_expr: "0 cm",
+    },
+    FieldBlueprint::Choice {
+        id: "frame",
+        label: "Coordinate Frame",
+        options: &["ModelOrigin", "ActiveUcs"],
+        default_selected: "ModelOrigin",
+        radio: false,
+    },
+];
+
+const REF_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::Selector {
+        id: "reference",
+        label: "Reference Point / Vertex",
+        kind: SelectorKind::Vertex,
+        min_count: 1,
+        max_count: Some(1),
+    },
+    FieldBlueprint::Choice {
+        id: "mode",
+        label: "Associativity",
+        options: &["Associative", "Grounded"],
+        default_selected: "Associative",
+        radio: true,
+    },
+];
+
+const COORD_SEC: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "work_point_coordinates",
+    title: "Work Point by Coordinates",
+    collapsed: false,
+    fields: COORD_FIELDS,
+}];
+
+const REF_SEC: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "work_point_reference",
+    title: "Work Point at Reference",
+    collapsed: false,
+    fields: REF_FIELDS,
+}];
+
+pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
+    meta: PartSliceMeta {
+        command_id: "WorkPoint.Coordinates",
+        label: "Work Point",
+        tab: "3D Model",
+        category: "Work Features",
+        alias: "WPT",
+        primary_word: "WORKPOINT",
+        aliases: &["WPOINT", "WPCOORD"],
+        syntax: "WORKPOINT <x,y,z> [ModelOrigin|ActiveUcs]",
+        prompt: "Enter work point coordinates",
+        options: &["ModelOrigin", "ActiveUcs"],
+        default_chord: None,
+        button_style: SMALL_ICON_BUTTON,
+        min_picks: 0,
+        supports_dim_input: true,
+        wire_endpoints: WIRE,
+    },
+    sections: COORD_SEC,
+    primary_quantity_id: Some("x"),
+};
+
+pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
+    meta: PartSliceMeta {
+        command_id: "WorkPoint.AtReference",
+        label: "Work Point at Reference",
+        tab: "3D Model",
+        category: "Work Features",
+        alias: "WPR",
+        primary_word: "POINTATREF",
+        aliases: &["WPREF"],
+        syntax: "POINTATREF (point) [Associative|Grounded]",
+        prompt: "Select reference point or vertex",
+        options: &["Associative", "Grounded"],
+        default_chord: None,
+        button_style: SMALL_ICON_BUTTON,
+        min_picks: 1,
+        supports_dim_input: false,
+        wire_endpoints: WIRE,
+    },
+    sections: REF_SEC,
+    primary_quantity_id: None,
+};
+
+pub(crate) fn hydrate_coordinates(
+    coords: &[DatumLength; 3],
+    params: &ParameterSheet,
+) -> InitialPanelValues {
+    let mut values = InitialPanelValues::new();
+    let x = coords[0].resolve(params).unwrap_or(0.0);
+    let y = coords[1].resolve(params).unwrap_or(0.0);
+    let z = coords[2].resolve(params).unwrap_or(0.0);
+    values.insert("x".into(), PanelValue::Expression(format!("{x:.4} cm")));
+    values.insert("y".into(), PanelValue::Expression(format!("{y:.4} cm")));
+    values.insert("z".into(), PanelValue::Expression(format!("{z:.4} cm")));
+    values
+}
+
+pub(crate) fn hydrate_at_reference(reference: WorkPointReference) -> InitialPanelValues {
+    let mut values = InitialPanelValues::new();
+    values.insert(
+        "reference".into(),
+        PanelValue::Selection(vec![format!("{reference:?}")]),
+    );
+    values
+}
