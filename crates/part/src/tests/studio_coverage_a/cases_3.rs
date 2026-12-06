@@ -3,19 +3,21 @@ use super::*;
 
 #[test]
 fn workspace_windows_listers_sbd_shelves_stages_and_variants() {
-    let mut win = StudioWindowsState::default();
-    win.canvases = vec![
-        StudioCanvasEntry {
-            name: "Side".into(),
-            visible: true,
-            source_modified_after_import: true,
-        },
-        StudioCanvasEntry {
-            name: "Top".into(),
-            visible: false,
-            source_modified_after_import: false,
-        },
-    ];
+    let mut win = StudioWindowsState {
+        canvases: vec![
+            StudioCanvasEntry {
+                name: "Side".into(),
+                visible: true,
+                source_modified_after_import: true,
+            },
+            StudioCanvasEntry {
+                name: "Top".into(),
+                visible: false,
+                source_modified_after_import: false,
+            },
+        ],
+        ..Default::default()
+    };
     let rows = win.open_canvas_lister().to_vec();
     assert_eq!(rows[0].2.as_deref(), Some("File out-of-date"));
     assert_eq!(rows[1].2, None);

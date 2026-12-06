@@ -38,9 +38,9 @@ pub use circular_pattern::{
 };
 mod compile;
 mod constraint;
-mod part_helpers;
 mod construction;
 mod owned_relation;
+mod part_helpers;
 pub use owned_relation::SketchOwnedRelation;
 mod corner_component;
 mod corner_predicate;

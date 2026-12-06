@@ -193,12 +193,7 @@ fn axis_frame(
     origin: [f64; 3],
     second: [f64; 3],
 ) -> Result<SketchPlane, crate::tests::harness::oblikovati_model::sketch::SketchError> {
-    Ok(SketchPlane::from_axis_directions(
-        origin,
-        [1.0, 0.0, 0.0],
-        second,
-        Default::default(),
-    )?)
+    SketchPlane::from_axis_directions(origin, [1.0, 0.0, 0.0], second, Default::default())
 }
 
 fn assert_invalid_dependencies(program: &mut DatumProgram) {
