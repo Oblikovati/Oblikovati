@@ -261,13 +261,16 @@ fn run_display_workspace(
     let ws = split.workspace;
     run_display_cov(ctx, ws, &report, &split.display, broker)?;
     record_workspace_cov(&report, ws, &split.display, metrics)?;
-    nextest::run_display_doctests(
-        ctx.root,
-        ctx.runner,
-        &ws.workspace_root,
-        &split.display,
-        broker,
-    )
+    run_display_docs(ctx, ws, &split.display, broker)
+}
+
+fn run_display_docs(
+    ctx: &GateCtx<'_>,
+    ws: &Metadata,
+    crates: &[String],
+    broker: &BrokerPlan,
+) -> BuildResult<()> {
+    nextest::run_display_doctests(ctx.root, ctx.runner, &ws.workspace_root, crates, broker)
 }
 
 fn run_display_cov(

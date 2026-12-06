@@ -188,21 +188,21 @@ fn resolve_renderer(
     if software_vulkan && caps.lavapipe_icds.is_empty() {
         return Err("--software-vulkan requested, but no Lavapipe Vulkan ICD was found".into());
     }
-    let want_sw =
-        software_vulkan || (caps.is_ci && caps.explicit_vk_icd.is_none()) || !caps.has_hardware_gpu;
-    if want_sw && !caps.lavapipe_icds.is_empty() {
+    if wants_software_vulkan(caps, software_vulkan) && !caps.lavapipe_icds.is_empty() {
         let icd = (software_vulkan || caps.explicit_vk_icd.is_none())
             .then(|| join_icd_paths(&caps.lavapipe_icds));
         return Ok(("lavapipe", icd));
     }
-    Ok((
-        if caps.has_hardware_gpu {
-            "hardware"
-        } else {
-            "default"
-        },
-        None,
-    ))
+    let mode = if caps.has_hardware_gpu {
+        "hardware"
+    } else {
+        "default"
+    };
+    Ok((mode, None))
+}
+
+fn wants_software_vulkan(caps: &HostCapabilities, software_vulkan: bool) -> bool {
+    software_vulkan || (caps.is_ci && caps.explicit_vk_icd.is_none()) || !caps.has_hardware_gpu
 }
 
 fn resolve_display(caps: &HostCapabilities) -> BuildResult<(&'static str, usize, bool)> {
