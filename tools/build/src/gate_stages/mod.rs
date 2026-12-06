@@ -205,16 +205,17 @@ fn run_headless_workspace(
     let ws = split.workspace;
     if !split.headless.is_empty() {
         let excludes = headless_excludes(ws, &split.display);
-        let report = ctx
-            .root
-            .join(format!("target/quality/coverage-headless-{index}.json"));
-        write_text(&report, "")?;
+        let report = prepare_cov_report(ctx.root, "headless", index)?;
         nextest::run_headless_coverage(ctx.runner, &ws.workspace_root, &report, &excludes)?;
-        let cov =
-            coverage::check_packages_coverage_metrics(&read_text(&report)?, ws, &split.headless)?;
-        metrics.extend(cov);
+        record_workspace_cov(&report, ws, &split.headless, metrics)?;
     }
     quality::doctests(ctx.runner, &ws.workspace_root)
+}
+
+fn prepare_cov_report(root: &Path, tier: &str, index: usize) -> BuildResult<std::path::PathBuf> {
+    let report = root.join(format!("target/quality/coverage-{tier}-{index}.json"));
+    write_text(&report, "")?;
+    Ok(report)
 }
 
 fn headless_excludes(workspace: &Metadata, display_crates: &[String]) -> Vec<String> {
@@ -255,20 +256,27 @@ fn run_display_workspace(
     if split.display.is_empty() {
         return Ok(());
     }
-    let report = ctx
-        .root
-        .join(format!("target/quality/coverage-display-{index}.json"));
-    write_text(&report, "")?;
+    let report = prepare_cov_report(ctx.root, "display", index)?;
     let ws = split.workspace;
+    run_display_cov(ctx, ws, &report, &split.display, broker)?;
+    record_workspace_cov(&report, ws, &split.display, metrics)
+}
+
+fn run_display_cov(
+    ctx: &GateCtx<'_>,
+    ws: &Metadata,
+    report: &Path,
+    crates: &[String],
+    broker: &BrokerPlan,
+) -> BuildResult<()> {
     nextest::run_display_coverage(
         ctx.root,
         ctx.runner,
         &ws.workspace_root,
-        &report,
-        &split.display,
+        report,
+        crates,
         broker,
-    )?;
-    record_workspace_cov(&report, ws, &split.display, metrics)
+    )
 }
 
 fn record_workspace_cov(
