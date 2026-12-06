@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
-use crate::feature::work_geometry::{DatumLength, WorkPointReference};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+pub(crate) mod wire;
+
+use crate::{
+    feature::part::PartFeatureDefinition,
+    features::spec::{
+        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+        expr_val, panel_map, sel_val,
+    },
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
@@ -12,7 +17,7 @@ use oblikovati_api::{
         METHOD_WORK_POINTS_LIST,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -102,6 +107,10 @@ pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: COORD_SEC,
     primary_quantity_id: Some("x"),
+    require_positive_primary: false,
+    hydrate_edit: hydrate_coordinates,
+    scalars: wire::coord_scalars,
+    apply_edit: wire::edit_coordinates,
 };
 
 pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
@@ -124,27 +133,30 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: REF_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_at_reference,
+    scalars: wire::ref_scalars,
+    apply_edit: wire::edit_at_reference,
 };
 
-pub(crate) fn hydrate_coordinates(
-    coords: &[DatumLength; 3],
-    params: &ParameterSheet,
-) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let x = coords[0].resolve(params).unwrap_or(0.0);
-    let y = coords[1].resolve(params).unwrap_or(0.0);
-    let z = coords[2].resolve(params).unwrap_or(0.0);
-    values.insert("x".into(), PanelValue::Expression(format!("{x:.4} cm")));
-    values.insert("y".into(), PanelValue::Expression(format!("{y:.4} cm")));
-    values.insert("z".into(), PanelValue::Expression(format!("{z:.4} cm")));
-    values
+fn hydrate_coordinates(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::Point(coords) = def else {
+        return InitialPanelValues::new();
+    };
+    let [x, y, z] = coords.map(|c| c.resolve(params).unwrap_or(0.0));
+    panel_map([
+        ("x", expr_val(x, "cm")),
+        ("y", expr_val(y, "cm")),
+        ("z", expr_val(z, "cm")),
+    ])
 }
 
-pub(crate) fn hydrate_at_reference(reference: WorkPointReference) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    values.insert(
-        "reference".into(),
-        PanelValue::Selection(vec![format!("{reference:?}")]),
-    );
-    values
+fn hydrate_at_reference(
+    def: &PartFeatureDefinition,
+    _params: &ParameterSheet,
+) -> InitialPanelValues {
+    let PartFeatureDefinition::PointAtReference(r) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([("reference", sel_val(vec![format!("{r:?}")]))])
 }

@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shared wire parsing, scalar, reference, and profile/body lookup helpers used by
+//! vertically colocated `crates/part/src/features/<name>/` slices.
+
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        FeatureId, sketch_prism::SketchPrismSelection, work_axis::WorkAxisReference,
+        work_geometry::WorkPointReference, work_plane::WorkPlaneReference,
+    },
+    kernel::{PrismResolution, PrismResolutionPolicy},
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use oblikovati_api::{
+    types::{
+        WORK_REF_CENTER, WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS,
+        WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
+    },
+    wire::{EditFeatureArgs, FeatureScalar},
+};
+use oblikovati_foundation::DomainError;
+use oblikovati_sketch::{DocumentSketchId, WorkPlaneOrigin};
+use serde_json::Value;
+
+pub(crate) fn wire_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
+    DomainError::Validation {
+        subject: subject.into(),
+        expected: detail.to_string(),
+    }
+}
+
+pub(crate) fn require_non_empty_edit(req: &EditFeatureArgs) -> Result<(), DomainError> {
+    let has_scalars = !req.scalars.as_deref().unwrap_or_default().is_empty();
+    let has_repick = !req.repick.as_deref().unwrap_or_default().is_empty();
+    let has_args = req.args.0.as_ref().is_some_and(|v| !v.is_null());
+    if has_scalars || has_repick || has_args {
+        return Ok(());
+    }
+    Err(wire_err(
+        "edit feature",
+        "at least one scalar, repick, or args patch",
+    ))
+}
+
+pub(crate) fn first_scalar_f64(req: &EditFeatureArgs) -> Result<f64, DomainError> {
+    scalar_f64_at(req, 0).ok_or_else(|| wire_err("edit scalars", "numeric scalar at index 0"))
+}
+
+pub(crate) fn scalar_f64_at(req: &EditFeatureArgs, idx: i64) -> Option<f64> {
+    req.scalars
+        .as_deref()?
+        .iter()
+        .find(|s| s.index == idx)
+        .and_then(|s| parse_leading_f64(&s.value))
+}
+
+pub(crate) fn parse_leading_f64(raw: &str) -> Option<f64> {
+    raw.split_whitespace()
+        .next()?
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+}
+
+pub(crate) fn scalar(index: i64, label: &str, unit: &str, value: f64) -> FeatureScalar {
+    FeatureScalar {
+        index,
+        label: label.into(),
+        unit: unit.into(),
+        value,
+        integer: false,
+        expression: String::new(),
+        parameter_id: 0,
+    }
+}
+
+pub(crate) fn scalar_int(index: i64, label: &str, value: f64) -> FeatureScalar {
+    FeatureScalar {
+        integer: true,
+        ..scalar(index, label, "", value)
+    }
+}
+
+pub(crate) fn json_name(v: &Value, fallback: &str) -> String {
+    v.get("name")
+        .and_then(Value::as_str)
+        .unwrap_or(fallback)
+        .into()
+}
+
+pub(crate) fn json_f64(v: &Value, key: &str) -> Option<f64> {
+    v.get(key).and_then(Value::as_f64).filter(|n| n.is_finite())
+}
+
+pub(crate) fn json_u64(v: &Value, key: &str) -> Option<u64> {
+    v.get(key).and_then(Value::as_u64)
+}
+
+pub(crate) fn json_bool(v: &Value, key: &str) -> Option<bool> {
+    v.get(key).and_then(Value::as_bool)
+}
+
+pub(crate) fn json_str_list(v: &Value, key: &str) -> Result<Vec<String>, DomainError> {
+    let arr = v
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| wire_err(key, "non-empty string array"))?;
+    arr.iter()
+        .map(|item| {
+            item.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| wire_err(key, "string element"))
+        })
+        .collect()
+}
+
+pub(crate) fn resolve_profile(
+    doc: &PartDocument,
+    v: &Value,
+) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
+    let sk = DocumentSketchId(json_u64(v, "sketch").ok_or_else(|| wire_err("profile", "sketch"))?);
+    let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
+    let regions = doc.discover_sketch_profiles(sk, default_policy())?;
+    let region = regions
+        .get(idx)
+        .ok_or_else(|| wire_err("profile", "valid discovered sketch profile"))?;
+    Ok((sk, region.selection()))
+}
+
+pub(crate) fn resolve_body_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<Vec<u8>, DomainError> {
+    if let Some(raw) = v.get("bodyKey").and_then(Value::as_str) {
+        return STANDARD.decode(raw).map_err(|e| wire_err("bodyKey", e));
+    }
+    let evaluated = eval.evaluate(doc)?;
+    let fid = FeatureId(json_u64(v, "bodyFeature").unwrap_or_else(|| last_feature_id(doc)));
+    evaluated.body_reference_key(fid)
+}
+
+pub(crate) fn resolve_body_and_edges(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(Vec<u8>, Vec<Vec<u8>>), DomainError> {
+    let body = resolve_body_key(doc, eval, v)?;
+    let edges = decode_key_list(v, "edgeKeys")?;
+    if !edges.is_empty() {
+        return Ok((body, edges));
+    }
+    Err(wire_err(
+        "edgeKeys",
+        "at least one base64 edge reference key",
+    ))
+}
+
+pub(crate) fn resolve_body_and_face(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(Vec<u8>, Vec<u8>), DomainError> {
+    let body = resolve_body_key(doc, eval, v)?;
+    let raw = v
+        .get("faceKey")
+        .and_then(Value::as_str)
+        .ok_or_else(|| wire_err("faceKey", "base64 face reference key"))?;
+    let face = STANDARD.decode(raw).map_err(|e| wire_err("faceKey", e))?;
+    Ok((body, face))
+}
+
+fn decode_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
+    let Some(arr) = v.get(field).and_then(Value::as_array) else {
+        return Ok(Vec::new());
+    };
+    arr.iter()
+        .map(|item| {
+            let s = item
+                .as_str()
+                .ok_or_else(|| wire_err(field, "base64 string"))?;
+            STANDARD.decode(s).map_err(|e| wire_err(field, e))
+        })
+        .collect()
+}
+
+pub(crate) fn resolve_source_feature_id(doc: &PartDocument, v: &Value) -> Result<u64, DomainError> {
+    if let Some(id) = json_u64(v, "sourceFeature") {
+        return Ok(id);
+    }
+    let last = last_feature_id(doc);
+    (last != 0)
+        .then_some(last)
+        .ok_or_else(|| wire_err("sourceFeature", "existing feature id"))
+}
+
+fn last_feature_id(doc: &PartDocument) -> u64 {
+    doc.features().features().last().map_or(0, |f| f.id().0)
+}
+
+pub(crate) fn plane_ref(raw: &str) -> Result<WorkPlaneReference, DomainError> {
+    match raw {
+        WORK_REF_XY_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XY)),
+        WORK_REF_XZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XZ)),
+        WORK_REF_YZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::YZ)),
+        other => parse_datum_id(other, "plane/").map(WorkPlaneReference::Feature),
+    }
+}
+
+pub(crate) fn axis_ref(raw: &str) -> Result<WorkAxisReference, DomainError> {
+    match raw {
+        WORK_REF_X_AXIS => Ok(WorkAxisReference::OriginX),
+        WORK_REF_Y_AXIS => Ok(WorkAxisReference::OriginY),
+        WORK_REF_Z_AXIS => Ok(WorkAxisReference::OriginZ),
+        other => parse_datum_id(other, "axis/").map(WorkAxisReference::Feature),
+    }
+}
+
+pub(crate) fn point_ref(raw: &str) -> Result<WorkPointReference, DomainError> {
+    if raw == WORK_REF_CENTER {
+        return Ok(WorkPointReference::Origin);
+    }
+    parse_datum_id(raw, "point/").map(WorkPointReference::Feature)
+}
+
+fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
+    let digits = raw.strip_prefix(prefix).unwrap_or(raw);
+    digits
+        .parse::<u64>()
+        .map(FeatureId)
+        .map_err(|_| wire_err(prefix, format!("valid datum ref {raw:?}")))
+}
+
+pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {
+    let Some(slice) = raw else {
+        return Ok(default);
+    };
+    let arr = <[f64; 3]>::try_from(slice).map_err(|_| wire_err("vec3", "3 finite f64 values"))?;
+    if arr.iter().any(|v| !v.is_finite()) {
+        return Err(wire_err("vec3", "finite coordinates"));
+    }
+    Ok(arr)
+}
+
+fn default_policy() -> PrismResolutionPolicy {
+    let reference = PrismResolution {
+        version: 1,
+        weld: crate::tolerances::COARSE_SOLVER_TOL,
+        sew: crate::tolerances::COARSE_SOLVER_TOL,
+        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+        display_chordal: 1.0e-2,
+        display_angular: 0.25,
+        maximum_tolerance: 1.0e-2,
+    };
+    PrismResolutionPolicy::ModelRelative {
+        reference,
+        reference_size: 10.0,
+        minimum_size: 1.0e-2,
+    }
+}

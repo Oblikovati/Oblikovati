@@ -1,17 +1,36 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Pattern.Rectangular` (alias `"RPAT"`).
+//! Vertical `FeatureSlice` for `Pattern.Rectangular` (alias `"RPAT"`).
 
-use crate::feature::rectangular_pattern::RectangularPatternDefinition;
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint, expr_val,
-    panel_map, sel_val,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        FeatureId,
+        part::PartFeatureDefinition,
+        rectangular_pattern::{RectangularPatternDefinition, RectangularPatternRecipe},
+    },
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::{
+            json_f64, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
+            scalar_int, wire_err,
+        },
+    },
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
-    wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET,
+    },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
+use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Rectangular Pattern feature"),
@@ -87,23 +106,94 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: Some("spacing1"),
+    require_positive_primary: true,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`RectangularPatternDefinition`].
-pub(crate) fn hydrate_edit(def: &RectangularPatternDefinition) -> InitialPanelValues {
-    let r = def.recipe();
+pub(crate) fn wire_add(
+    doc: &PartDocument,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let source = FeatureId(resolve_source_feature_id(doc, v)?);
+    let count = json_u64(v, "count").unwrap_or(2) as u32;
+    let step = json_f64(v, "spacing").unwrap_or(1.5);
+    let def = PartFeatureDefinition::rectangular_pattern_solid(source, count, [step, 0.0, 0.0])?;
+    Ok((json_name(v, "RectangularPattern"), def))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::RectangularPattern(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let r = d.recipe();
     let sources = r
         .sources
         .iter()
         .map(|id| format!("feature:{}", id.0))
         .collect();
-    let step1 = crate::vec3::norm(r.steps[0]);
-    let step2 = crate::vec3::norm(r.steps[1]);
     panel_map([
         ("sources", sel_val(sources)),
         ("count1", PanelValue::Expression(r.counts[0].to_string())),
-        ("spacing1", expr_val(step1, "cm")),
+        ("spacing1", expr_val(crate::vec3::norm(r.steps[0]), "cm")),
         ("count2", PanelValue::Expression(r.counts[1].to_string())),
-        ("spacing2", expr_val(step2, "cm")),
+        ("spacing2", expr_val(crate::vec3::norm(r.steps[1]), "cm")),
     ])
+}
+
+fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::RectangularPattern(d) = def else {
+        return Vec::new();
+    };
+    let r = d.recipe();
+    vec![
+        scalar(0, "Spacing", "cm", crate::vec3::norm(r.steps[0])),
+        scalar_int(1, "Count", r.counts[0] as f64),
+    ]
+}
+
+fn apply_edit(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::RectangularPattern(d) = def else {
+        return Err(wire_err("edit rectPattern", "RectangularPattern"));
+    };
+    let mut recipe = d.recipe().clone();
+    apply_rect_scalars(&mut recipe, req)?;
+    let updated = RectangularPatternDefinition::from_parts(recipe)
+        .map_err(|e| wire_err("edit rectPattern", e))?;
+    Ok(PartFeatureDefinition::RectangularPattern(Box::new(updated)))
+}
+
+fn apply_rect_scalars(
+    recipe: &mut RectangularPatternRecipe,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let (step, count) = (scalar_f64_at(req, 0), scalar_f64_at(req, 1));
+    if step.is_none() && count.is_none() {
+        return Err(wire_err("edit rectPattern", "scalar 0 or 1"));
+    }
+    if let Some(new_step) = step {
+        recipe.steps[0] = scale_along_direction(recipe.steps[0], new_step);
+    }
+    if let Some(cnt) = count {
+        recipe.counts[0] = cnt.round().max(1.0) as u32;
+    }
+    Ok(())
+}
+
+fn scale_along_direction(current: [f64; 3], magnitude: f64) -> [f64; 3] {
+    let len = crate::vec3::norm(current);
+    if len > crate::tolerances::DIRECTION_TOL {
+        return [
+            current[0] / len * magnitude,
+            current[1] / len * magnitude,
+            current[2] / len * magnitude,
+        ];
+    }
+    [magnitude, 0.0, 0.0]
 }

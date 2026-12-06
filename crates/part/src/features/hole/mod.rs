@@ -1,18 +1,36 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Modify.Hole` (alias `"H"`, shortcut `"Shift+H"`).
+//! Vertical `FeatureSlice` for `Modify.Hole` (alias `"H"`, shortcut `"Shift+H"`).
 
-use crate::feature::hole::{HoleDefinition, HoleExtent};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint, expr_val,
-    panel_map, sel_val,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        hole::{HoleDefinition, HoleExtent, HoleOptions, HolePosition, HoleRecipe},
+        part::PartFeatureDefinition,
+        work_geometry::DatumLength,
+    },
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::{
+            first_scalar_f64, json_f64, json_name, resolve_body_and_face, scalar, scalar_f64_at,
+            wire_err,
+        },
+    },
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
-    wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET,
+    },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Hole feature"),
@@ -83,24 +101,95 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: Some("diameter"),
+    require_positive_primary: true,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`HoleDefinition`].
-pub(crate) fn hydrate_edit(def: &HoleDefinition, params: &ParameterSheet) -> InitialPanelValues {
-    let r = def.recipe();
-    let diameter = r.diameter.resolve(params).unwrap_or(0.6);
-    let (term, depth) = match &r.extent {
-        HoleExtent::ThroughAll => ("ThroughAll", 1.0),
-        HoleExtent::Distance(d) => ("Distance", d.resolve(params).unwrap_or(1.0)),
-        HoleExtent::ToSurface(_) => ("ToSurface", 1.0),
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let (body, face) = resolve_body_and_face(doc, eval, v)?;
+    let recipe = hole_recipe(body, face, v);
+    let def = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("hole", e))?;
+    Ok((
+        json_name(v, "Hole"),
+        PartFeatureDefinition::Hole(Box::new(def)),
+    ))
+}
+
+fn hole_recipe(body: Vec<u8>, face: Vec<u8>, v: &Value) -> HoleRecipe {
+    let diameter = DatumLength::Constant(json_f64(v, "diameter").unwrap_or(0.6));
+    let extent = match json_f64(v, "depth") {
+        Some(d) => HoleExtent::Distance(DatumLength::Constant(d)),
+        None => HoleExtent::ThroughAll,
     };
+    HoleRecipe {
+        version: 1,
+        body,
+        face,
+        position: HolePosition::FaceCentroid,
+        diameter,
+        extent,
+        options: HoleOptions::default(),
+    }
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::Hole(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let r = d.recipe();
+    let diameter = r.diameter.resolve(params).unwrap_or(0.6);
+    let (term, depth) = hole_termination(&r.extent, params);
+    let placement = format!("face:body:{}", d.body_source().0);
     panel_map([
-        (
-            "placement",
-            sel_val(vec![format!("face:body:{}", def.body_source().0)]),
-        ),
+        ("placement", sel_val(vec![placement])),
         ("diameter", expr_val(diameter, "cm")),
         ("termination", PanelValue::Choice(term.into())),
         ("depth", expr_val(depth, "cm")),
     ])
+}
+
+fn hole_termination(extent: &HoleExtent, params: &ParameterSheet) -> (&'static str, f64) {
+    match extent {
+        HoleExtent::ThroughAll => ("ThroughAll", 1.0),
+        HoleExtent::Distance(len) => ("Distance", len.resolve(params).unwrap_or(1.0)),
+        HoleExtent::ToSurface(_) => ("ToSurface", 1.0),
+    }
+}
+
+fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Hole(d) = def else {
+        return Vec::new();
+    };
+    let r = d.recipe();
+    let dia = r.diameter.resolve(params).unwrap_or(0.0);
+    let mut out = vec![scalar(0, "Diameter", "cm", dia)];
+    if let HoleExtent::Distance(depth) = r.extent {
+        let len = depth.resolve(params).unwrap_or(0.0);
+        out.push(scalar(1, "Depth", "cm", len));
+    }
+    out
+}
+
+fn apply_edit(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::Hole(d) = def else {
+        return Err(wire_err("edit hole", "Hole definition"));
+    };
+    let mut recipe = d.recipe();
+    recipe.diameter = DatumLength::Constant(first_scalar_f64(req)?);
+    if let Some(depth) = scalar_f64_at(req, 1) {
+        recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth));
+    }
+    let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
+    Ok(PartFeatureDefinition::Hole(Box::new(updated)))
 }

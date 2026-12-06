@@ -1,17 +1,39 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Create.Loft` (alias `"LOFT"`, wire `KIND_LOFT`).
+//! Vertical `FeatureSlice` for `Create.Loft` (alias `"LOFT"`, wire `KIND_LOFT`).
 
-use crate::feature::sketch_loft::{SketchLoftDefinition, SketchLoftOutput};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint, panel_map,
-    sel_val,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        part::PartFeatureDefinition,
+        sketch_loft::{
+            LoftTakeoffCondition, SketchLoftDefinition, SketchLoftOutput, SketchLoftPlacedSection,
+            SketchLoftRecipe, SketchLoftSection,
+        },
+    },
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            panel_map, sel_val,
+        },
+        wire_helpers::{
+            json_bool, json_name, json_u64, scalar, scalar_f64_at, scalar_int, wire_err,
+        },
+    },
+    sketch::SketchEntityId,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
-    wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET,
+    },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::DocumentSketchId;
+use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Loft feature (KIND_LOFT)"),
@@ -93,32 +115,169 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: Some("takeoff_weight"),
+    require_positive_primary: true,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`SketchLoftDefinition`].
-pub(crate) fn hydrate_edit(def: &SketchLoftDefinition) -> InitialPanelValues {
-    let r = def.recipe();
-    let picks = r
-        .sections
-        .iter()
-        .map(|s| format!("sketch:{}:circle:{}", s.sketch.0, s.circle.0))
-        .collect();
-    let output = match r.output {
-        SketchLoftOutput::Solid => "Solid",
-        SketchLoftOutput::Surface => "Surface",
+pub(crate) fn wire_add(v: &Value) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let sections = [
+        parse_section(v, "sketch1", "circle1")?,
+        parse_section(v, "sketch2", "circle2")?,
+    ];
+    let output = loft_output(json_bool(v, "surface").unwrap_or(false));
+    let recipe = SketchLoftRecipe {
+        sections,
+        output,
+        center_line: None,
+        placed: None,
+        takeoff: None,
     };
-    let pos = r.placed.map_or(0.5, |p| p.position);
-    let weight = r.takeoff.map_or(1.0, |t| t.weight);
+    let def = SketchLoftDefinition::from_recipe(recipe).map_err(|e| wire_err("loft", e))?;
+    Ok((
+        json_name(v, "Loft"),
+        PartFeatureDefinition::SketchLoft(Box::new(def)),
+    ))
+}
+
+fn loft_output(surface: bool) -> SketchLoftOutput {
+    if surface {
+        SketchLoftOutput::Surface
+    } else {
+        SketchLoftOutput::Solid
+    }
+}
+
+fn parse_section(v: &Value, sk_key: &str, cir_key: &str) -> Result<SketchLoftSection, DomainError> {
+    let sketch = DocumentSketchId(json_u64(v, sk_key).ok_or_else(|| wire_err("loft", sk_key))?);
+    let circle = SketchEntityId(json_u64(v, cir_key).ok_or_else(|| wire_err("loft", cir_key))?);
+    Ok(SketchLoftSection { sketch, circle })
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::SketchLoft(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let r = d.recipe();
+    let picks = loft_section_tags(r);
+    let output = if r.output == SketchLoftOutput::Surface {
+        "Surface"
+    } else {
+        "Solid"
+    };
+    let placed = format!("{:.4}", r.placed.map_or(0.5, |p| p.position));
+    let takeoff = format!("{:.4}", r.takeoff.map_or(1.0, |t| t.weight));
     panel_map([
         ("sections", sel_val(picks)),
         ("output", PanelValue::Choice(output.into())),
-        (
-            "placed_position",
-            PanelValue::Expression(format!("{pos:.4}")),
-        ),
-        (
-            "takeoff_weight",
-            PanelValue::Expression(format!("{weight:.4}")),
-        ),
+        ("placed_position", PanelValue::Expression(placed)),
+        ("takeoff_weight", PanelValue::Expression(takeoff)),
     ])
+}
+
+fn loft_section_tags(r: &SketchLoftRecipe) -> Vec<String> {
+    r.sections
+        .iter()
+        .map(|s| format!("sketch:{}:circle:{}", s.sketch.0, s.circle.0))
+        .collect()
+}
+
+fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::SketchLoft(d) = def else {
+        return Vec::new();
+    };
+    let r = d.recipe();
+    if let Some(takeoff) = r.takeoff {
+        return vec![scalar(0, "Takeoff Weight", "", takeoff.weight)];
+    }
+    if let Some(placed) = r.placed {
+        return vec![scalar(0, "Placed Scale", "", placed.area_scale)];
+    }
+    vec![scalar_int(
+        0,
+        "Section 1 Sketch",
+        r.sections[0].sketch.0 as f64,
+    )]
+}
+
+fn apply_edit(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::SketchLoft(d) = def else {
+        return Err(wire_err("edit loft", "SketchLoft definition"));
+    };
+    let mut recipe = d.recipe().clone();
+    let mut mutated = apply_loft_args(&mut recipe, req.args.0.as_ref())?;
+    mutated |= apply_loft_scalars(&mut recipe, req)?;
+    if !mutated {
+        return Err(wire_err("edit loft", "loft args or compatible scalar edit"));
+    }
+    let updated =
+        SketchLoftDefinition::from_recipe(recipe).map_err(|e| wire_err("edit loft", e))?;
+    Ok(PartFeatureDefinition::SketchLoft(Box::new(updated)))
+}
+
+fn apply_loft_args(
+    recipe: &mut SketchLoftRecipe,
+    args: Option<&Value>,
+) -> Result<bool, DomainError> {
+    let Some(v) = args.filter(|v| !v.is_null()) else {
+        return Ok(false);
+    };
+    let mut changed = apply_loft_surface_arg(recipe, v);
+    if json_bool(v, "swapSections").unwrap_or(false) {
+        recipe.sections.swap(0, 1);
+        changed = true;
+    }
+    if v.get("sketch2").is_some() && v.get("circle2").is_some() {
+        recipe.sections[1] = parse_section(v, "sketch2", "circle2")?;
+        changed = true;
+    }
+    Ok(changed)
+}
+
+fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {
+    let Some(surface) = json_bool(v, "surface") else {
+        return false;
+    };
+    recipe.output = loft_output(surface);
+    if !surface {
+        recipe.takeoff = None;
+    }
+    true
+}
+
+fn apply_loft_scalars(
+    recipe: &mut SketchLoftRecipe,
+    req: &EditFeatureArgs,
+) -> Result<bool, DomainError> {
+    let Some(weight) = scalar_f64_at(req, 0) else {
+        return Ok(false);
+    };
+    if recipe.center_line.is_some() {
+        let pos = scalar_f64_at(req, 1).unwrap_or(0.5);
+        recipe.placed = Some(SketchLoftPlacedSection::new(pos, weight).map_err(loft_err)?);
+        return Ok(true);
+    }
+    apply_surface_takeoff(recipe, weight)
+}
+
+fn apply_surface_takeoff(recipe: &mut SketchLoftRecipe, weight: f64) -> Result<bool, DomainError> {
+    if recipe.output != SketchLoftOutput::Surface {
+        return Err(wire_err(
+            "edit loft",
+            "surface output or center line required",
+        ));
+    }
+    let deg = recipe.takeoff.map_or(90.0, |t| t.angle_degrees);
+    recipe.takeoff = Some(LoftTakeoffCondition::new(deg, weight).map_err(loft_err)?);
+    Ok(true)
+}
+
+fn loft_err(err: impl std::fmt::Display) -> DomainError {
+    wire_err("edit loft", err)
 }

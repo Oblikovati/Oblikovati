@@ -17,13 +17,13 @@ mod spec;
 mod sweep;
 mod tool;
 mod wire;
-mod wire_add;
-mod wire_datums;
-mod wire_edit;
+mod wire_helpers;
 mod work_axis;
 mod work_plane;
 mod work_point;
 
+#[cfg(test)]
+mod edit_tests;
 #[cfg(test)]
 mod tests;
 
@@ -120,35 +120,47 @@ impl PartFeatureKind {
 
     /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.
     pub const fn from_definition(def: &PartFeatureDefinition) -> Option<Self> {
-        match def {
-            PartFeatureDefinition::SketchPrism(_) => Some(Self::Extrude),
-            PartFeatureDefinition::SketchRevolve(_) => Some(Self::Revolve),
-            PartFeatureDefinition::SketchSweep(_) => Some(Self::Sweep),
-            PartFeatureDefinition::SketchLoft(_) => Some(Self::Loft),
-            PartFeatureDefinition::Fillet(_) => Some(Self::Fillet),
-            PartFeatureDefinition::Chamfer(_) => Some(Self::Chamfer),
-            PartFeatureDefinition::Hole(_) => Some(Self::Hole),
-            PartFeatureDefinition::Shell(_) => Some(Self::Shell),
-            PartFeatureDefinition::MoveBody(_) => Some(Self::MoveBody),
-            PartFeatureDefinition::DeleteBody(_) => Some(Self::DeleteBody),
-            PartFeatureDefinition::RectangularPattern(_) => Some(Self::RectangularPattern),
-            PartFeatureDefinition::CircularPattern(_) => Some(Self::CircularPattern),
-            PartFeatureDefinition::Mirror(_) => Some(Self::Mirror),
-            PartFeatureDefinition::Offset { .. } => Some(Self::WorkPlaneOffset),
-            PartFeatureDefinition::ParallelThroughPoint(_) => {
-                Some(Self::WorkPlaneParallelThroughPoint)
-            }
-            PartFeatureDefinition::ThroughThreePoints(_) => Some(Self::WorkPlaneThroughThreePoints),
-            PartFeatureDefinition::LineThroughPoint(_) => Some(Self::WorkPlaneLineThroughPoint),
-            PartFeatureDefinition::NormalToAxis(_) => Some(Self::WorkPlaneNormalToAxis),
-            PartFeatureDefinition::AtAngleAboutAxis(_) => Some(Self::WorkPlaneAtAngleAboutAxis),
-            PartFeatureDefinition::ThroughTwoAxes(_) => Some(Self::WorkPlaneThroughTwoAxes),
-            PartFeatureDefinition::Axis(_) => Some(Self::WorkAxisLine),
-            PartFeatureDefinition::AxisThroughPoints(_) => Some(Self::WorkAxisThroughPoints),
-            PartFeatureDefinition::Point(_) => Some(Self::WorkPointCoordinates),
-            PartFeatureDefinition::PointAtReference(_) => Some(Self::WorkPointAtReference),
-            _ => None,
+        if let Some(kind) = solid_kind_from_def(def) {
+            return Some(kind);
         }
+        datum_kind_from_def(def)
+    }
+}
+
+const fn solid_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+    match def {
+        PartFeatureDefinition::SketchPrism(_) => Some(PartFeatureKind::Extrude),
+        PartFeatureDefinition::SketchRevolve(_) => Some(PartFeatureKind::Revolve),
+        PartFeatureDefinition::SketchSweep(_) => Some(PartFeatureKind::Sweep),
+        PartFeatureDefinition::SketchLoft(_) => Some(PartFeatureKind::Loft),
+        PartFeatureDefinition::Fillet(_) => Some(PartFeatureKind::Fillet),
+        PartFeatureDefinition::Chamfer(_) => Some(PartFeatureKind::Chamfer),
+        PartFeatureDefinition::Hole(_) => Some(PartFeatureKind::Hole),
+        PartFeatureDefinition::Shell(_) => Some(PartFeatureKind::Shell),
+        PartFeatureDefinition::MoveBody(_) => Some(PartFeatureKind::MoveBody),
+        PartFeatureDefinition::DeleteBody(_) => Some(PartFeatureKind::DeleteBody),
+        PartFeatureDefinition::RectangularPattern(_) => Some(PartFeatureKind::RectangularPattern),
+        PartFeatureDefinition::CircularPattern(_) => Some(PartFeatureKind::CircularPattern),
+        PartFeatureDefinition::Mirror(_) => Some(PartFeatureKind::Mirror),
+        _ => None,
+    }
+}
+
+const fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+    use PartFeatureDefinition as D;
+    match def {
+        D::Offset { .. } => Some(PartFeatureKind::WorkPlaneOffset),
+        D::ParallelThroughPoint(_) => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
+        D::ThroughThreePoints(_) => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
+        D::LineThroughPoint(_) => Some(PartFeatureKind::WorkPlaneLineThroughPoint),
+        D::NormalToAxis(_) => Some(PartFeatureKind::WorkPlaneNormalToAxis),
+        D::AtAngleAboutAxis(_) => Some(PartFeatureKind::WorkPlaneAtAngleAboutAxis),
+        D::ThroughTwoAxes(_) => Some(PartFeatureKind::WorkPlaneThroughTwoAxes),
+        D::Axis(_) => Some(PartFeatureKind::WorkAxisLine),
+        D::AxisThroughPoints(_) => Some(PartFeatureKind::WorkAxisThroughPoints),
+        D::Point(_) => Some(PartFeatureKind::WorkPointCoordinates),
+        D::PointAtReference(_) => Some(PartFeatureKind::WorkPointAtReference),
+        _ => None,
     }
 }
 
@@ -210,19 +222,16 @@ impl PartFeatureSlice {
         let authored = doc
             .features()
             .get(part_id)
-            .map_err(|e| wire_add::wire_err("edit_tool", e))?;
+            .map_err(|e| wire_helpers::wire_err("edit_tool", e))?;
         let def = authored.definition();
         let kind = PartFeatureKind::from_definition(def)
-            .ok_or_else(|| wire_add::wire_err("edit_tool", "supported PartFeatureKind"))?;
-        let initial = hydrate_edit_values(kind, def, doc);
+            .ok_or_else(|| wire_helpers::wire_err("edit_tool", "supported PartFeatureKind"))?;
+        let spec = spec_for(kind);
+        let initial = (spec.hydrate_edit)(def, doc.parameters());
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,
         };
-        Ok(Box::new(PartInteractiveTool::new(
-            spec_for(kind),
-            mode,
-            initial,
-        )))
+        Ok(Box::new(PartInteractiveTool::new(spec, mode, initial)))
     }
 
     /// Dispatch one canonical `oblikovati_api::wire::METHOD_*` request against `doc` and `eval`.
@@ -296,42 +305,94 @@ fn evaluate_part_slice(
     ctx: &mut (&mut PartDocument, &mut PartEvaluationService),
 ) -> Result<EvaluatedPart, DomainError> {
     if PartFeatureKind::from_definition(recipe) != Some(expected_kind) {
-        return Err(DomainError::Validation {
-            subject: "partFeature.kind".into(),
-            expected: format!("{expected_kind:?}"),
-        });
+        let exp = format!("{expected_kind:?}");
+        return Err(wire_helpers::wire_err("partFeature.kind", exp));
     }
     let (doc, eval) = ctx;
-    let part_id = PartFeatureId(feature_id.raw());
-    if doc.features().get(part_id).is_ok() {
-        doc.replace_feature(part_id, recipe.clone())?;
-    } else {
-        let name = format!(
-            "{} {}",
-            expected_kind.label(),
-            doc.features().features().len() + 1
-        );
-        doc.append_feature(&name, recipe.clone())?;
-    }
+    upsert_feature(doc, expected_kind, PartFeatureId(feature_id.raw()), recipe)?;
     eval.evaluate(doc)
 }
 
+fn upsert_feature(
+    doc: &mut PartDocument,
+    kind: PartFeatureKind,
+    id: PartFeatureId,
+    recipe: &PartFeatureDefinition,
+) -> Result<(), DomainError> {
+    if doc.features().get(id).is_ok() {
+        doc.replace_feature(id, recipe.clone())?;
+        return Ok(());
+    }
+    let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
+    doc.append_feature(&name, recipe.clone())?;
+    Ok(())
+}
+
 /// Exhaustive compile-time dispatch covering 100% of `PartFeatureKind` variants (zero wildcards).
-const fn spec_for(kind: PartFeatureKind) -> &'static PartSliceSpec {
+pub(crate) const fn spec_for(kind: PartFeatureKind) -> &'static PartSliceSpec {
+    use PartFeatureKind as K;
+    match kind {
+        K::Extrude | K::Revolve | K::Sweep | K::Loft => sketched_spec(kind),
+        K::Fillet | K::Chamfer | K::Hole | K::Shell | K::MoveBody | K::DeleteBody => mod_spec(kind),
+        K::RectangularPattern | K::CircularPattern | K::Mirror => pattern_spec(kind),
+        K::WorkPlaneOffset
+        | K::WorkPlaneParallelThroughPoint
+        | K::WorkPlaneThroughThreePoints
+        | K::WorkPlaneLineThroughPoint
+        | K::WorkPlaneNormalToAxis
+        | K::WorkPlaneAtAngleAboutAxis
+        | K::WorkPlaneThroughTwoAxes
+        | K::WorkAxisLine
+        | K::WorkAxisThroughPoints
+        | K::WorkPointCoordinates
+        | K::WorkPointAtReference => datum_spec(kind),
+    }
+}
+
+const fn datum_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
+    use PartFeatureKind as K;
+    match kind {
+        K::WorkAxisLine
+        | K::WorkAxisThroughPoints
+        | K::WorkPointCoordinates
+        | K::WorkPointAtReference => axis_point_spec(kind),
+        _ => plane_spec(kind),
+    }
+}
+
+const fn sketched_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
     match kind {
         PartFeatureKind::Extrude => &extrude::SPEC,
         PartFeatureKind::Revolve => &revolve::SPEC,
         PartFeatureKind::Sweep => &sweep::SPEC,
         PartFeatureKind::Loft => &loft::SPEC,
+        _ => unreachable!(),
+    }
+}
+
+const fn mod_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
+    match kind {
         PartFeatureKind::Fillet => &fillet::SPEC,
         PartFeatureKind::Chamfer => &chamfer::SPEC,
         PartFeatureKind::Hole => &hole::SPEC,
         PartFeatureKind::Shell => &shell::SPEC,
         PartFeatureKind::MoveBody => &move_body::SPEC,
         PartFeatureKind::DeleteBody => &delete_body::SPEC,
+        _ => unreachable!(),
+    }
+}
+
+const fn pattern_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
+    match kind {
         PartFeatureKind::RectangularPattern => &rectangular_pattern::SPEC,
         PartFeatureKind::CircularPattern => &circular_pattern::SPEC,
         PartFeatureKind::Mirror => &mirror::SPEC,
+        _ => unreachable!(),
+    }
+}
+
+const fn plane_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
+    match kind {
         PartFeatureKind::WorkPlaneOffset => &work_plane::OFFSET_SPEC,
         PartFeatureKind::WorkPlaneParallelThroughPoint => &work_plane::PARALLEL_SPEC,
         PartFeatureKind::WorkPlaneThroughThreePoints => &work_plane::THREE_POINTS_SPEC,
@@ -339,133 +400,16 @@ const fn spec_for(kind: PartFeatureKind) -> &'static PartSliceSpec {
         PartFeatureKind::WorkPlaneNormalToAxis => &work_plane::NORMAL_AXIS_SPEC,
         PartFeatureKind::WorkPlaneAtAngleAboutAxis => &work_plane::ANGLE_AXIS_SPEC,
         PartFeatureKind::WorkPlaneThroughTwoAxes => &work_plane::TWO_AXES_SPEC,
+        _ => unreachable!(),
+    }
+}
+
+const fn axis_point_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
+    match kind {
         PartFeatureKind::WorkAxisLine => &work_axis::LINE_SPEC,
         PartFeatureKind::WorkAxisThroughPoints => &work_axis::THROUGH_POINTS_SPEC,
         PartFeatureKind::WorkPointCoordinates => &work_point::COORDINATES_SPEC,
         PartFeatureKind::WorkPointAtReference => &work_point::AT_REFERENCE_SPEC,
-    }
-}
-
-/// Exhaustive Browser Edit hydration covering 100% of `PartFeatureKind` variants.
-fn hydrate_edit_values(
-    kind: PartFeatureKind,
-    def: &PartFeatureDefinition,
-    doc: &PartDocument,
-) -> InitialPanelValues {
-    match kind {
-        PartFeatureKind::Extrude
-        | PartFeatureKind::Revolve
-        | PartFeatureKind::Sweep
-        | PartFeatureKind::Loft
-        | PartFeatureKind::Fillet
-        | PartFeatureKind::Chamfer
-        | PartFeatureKind::Hole
-        | PartFeatureKind::Shell
-        | PartFeatureKind::MoveBody
-        | PartFeatureKind::DeleteBody
-        | PartFeatureKind::RectangularPattern
-        | PartFeatureKind::CircularPattern
-        | PartFeatureKind::Mirror => hydrate_solid_edit(kind, def, doc),
-        PartFeatureKind::WorkPlaneOffset
-        | PartFeatureKind::WorkPlaneParallelThroughPoint
-        | PartFeatureKind::WorkPlaneThroughThreePoints
-        | PartFeatureKind::WorkPlaneLineThroughPoint
-        | PartFeatureKind::WorkPlaneNormalToAxis
-        | PartFeatureKind::WorkPlaneAtAngleAboutAxis
-        | PartFeatureKind::WorkPlaneThroughTwoAxes
-        | PartFeatureKind::WorkAxisLine
-        | PartFeatureKind::WorkAxisThroughPoints
-        | PartFeatureKind::WorkPointCoordinates
-        | PartFeatureKind::WorkPointAtReference => hydrate_datum_edit(kind, def, doc),
-    }
-}
-
-fn hydrate_solid_edit(
-    kind: PartFeatureKind,
-    def: &PartFeatureDefinition,
-    doc: &PartDocument,
-) -> InitialPanelValues {
-    let params = doc.parameters();
-    match (kind, def) {
-        (PartFeatureKind::Extrude, PartFeatureDefinition::SketchPrism(d)) => {
-            extrude::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::Revolve, PartFeatureDefinition::SketchRevolve(d)) => {
-            revolve::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::Sweep, PartFeatureDefinition::SketchSweep(d)) => {
-            sweep::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::Loft, PartFeatureDefinition::SketchLoft(d)) => loft::hydrate_edit(d),
-        (PartFeatureKind::Fillet, PartFeatureDefinition::Fillet(d)) => {
-            fillet::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::Chamfer, PartFeatureDefinition::Chamfer(d)) => {
-            chamfer::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::Hole, PartFeatureDefinition::Hole(d)) => hole::hydrate_edit(d, params),
-        (PartFeatureKind::Shell, PartFeatureDefinition::Shell(d)) => shell::hydrate_edit(d, params),
-        (PartFeatureKind::MoveBody, PartFeatureDefinition::MoveBody(d)) => {
-            move_body::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::DeleteBody, PartFeatureDefinition::DeleteBody(d)) => {
-            delete_body::hydrate_edit(d)
-        }
-        (PartFeatureKind::RectangularPattern, PartFeatureDefinition::RectangularPattern(d)) => {
-            rectangular_pattern::hydrate_edit(d)
-        }
-        (PartFeatureKind::CircularPattern, PartFeatureDefinition::CircularPattern(d)) => {
-            circular_pattern::hydrate_edit(d, params)
-        }
-        (PartFeatureKind::Mirror, PartFeatureDefinition::Mirror(d)) => mirror::hydrate_edit(d),
-        _ => InitialPanelValues::new(),
-    }
-}
-
-fn hydrate_datum_edit(
-    kind: PartFeatureKind,
-    def: &PartFeatureDefinition,
-    doc: &PartDocument,
-) -> InitialPanelValues {
-    let params = doc.parameters();
-    match (kind, def) {
-        (PartFeatureKind::WorkPlaneOffset, PartFeatureDefinition::Offset { base, distance }) => {
-            work_plane::hydrate_offset(base, *distance, params)
-        }
-        (
-            PartFeatureKind::WorkPlaneParallelThroughPoint,
-            PartFeatureDefinition::ParallelThroughPoint(d),
-        ) => work_plane::hydrate_parallel(d),
-        (
-            PartFeatureKind::WorkPlaneThroughThreePoints,
-            PartFeatureDefinition::ThroughThreePoints(pts),
-        ) => work_plane::hydrate_three_points(pts),
-        (
-            PartFeatureKind::WorkPlaneLineThroughPoint,
-            PartFeatureDefinition::LineThroughPoint(d),
-        )
-        | (PartFeatureKind::WorkPlaneNormalToAxis, PartFeatureDefinition::NormalToAxis(d)) => {
-            work_plane::hydrate_line_point(d)
-        }
-        (
-            PartFeatureKind::WorkPlaneAtAngleAboutAxis,
-            PartFeatureDefinition::AtAngleAboutAxis(d),
-        ) => work_plane::hydrate_angle_axis(d, params),
-        (PartFeatureKind::WorkPlaneThroughTwoAxes, PartFeatureDefinition::ThroughTwoAxes(axes)) => {
-            work_plane::hydrate_two_axes(axes)
-        }
-        (PartFeatureKind::WorkAxisLine, PartFeatureDefinition::Axis(d)) => {
-            work_axis::hydrate_line(d)
-        }
-        (PartFeatureKind::WorkAxisThroughPoints, PartFeatureDefinition::AxisThroughPoints(d)) => {
-            work_axis::hydrate_through_points(d)
-        }
-        (PartFeatureKind::WorkPointCoordinates, PartFeatureDefinition::Point(coords)) => {
-            work_point::hydrate_coordinates(coords, params)
-        }
-        (PartFeatureKind::WorkPointAtReference, PartFeatureDefinition::PointAtReference(r)) => {
-            work_point::hydrate_at_reference(*r)
-        }
-        _ => InitialPanelValues::new(),
+        _ => unreachable!(),
     }
 }

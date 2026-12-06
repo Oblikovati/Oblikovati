@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Typed wire create, list, scalar, and edit handlers for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
+
+use crate::{
+    document::PartDocument,
+    eval::{EvaluatedPart, PartEvaluationService},
+    feature::{FeatureId, part::PartFeatureDefinition, work_geometry::DatumLength},
+    features::wire_helpers::{
+        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
+    },
+};
+use oblikovati_api::{
+    types::{WORK_POINT_ON_POINT, WORK_POINT_POSITION},
+    wire::{
+        CreateWorkPointArgs, CreateWorkPointResult, EditFeatureArgs, FeatureScalar,
+        ListWorkPointsResult, WorkPointInfo,
+    },
+};
+use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
+
+/// Handle `METHOD_WORK_POINTS_CREATE` with real evaluated point geometry and health.
+pub(crate) fn create(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: &CreateWorkPointArgs,
+) -> Result<CreateWorkPointResult, DomainError> {
+    let def = parse_point_def(req)?;
+    let name = format!("Work Point {}", doc.features().features().len() + 1);
+    let id = doc.append_feature(&name, def)?;
+    let evaluated = eval.evaluate(doc)?;
+    let (healthy, reason) = point_health(&evaluated, id);
+    Ok(CreateWorkPointResult {
+        index: id.0 as i64,
+        ref_: format!("point/{}", id.0),
+        name,
+        healthy,
+        reason,
+    })
+}
+
+/// Handle `METHOD_WORK_POINTS_LIST` with real evaluated positions, constructor kinds, and health.
+pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkPointsResult {
+    let points = doc
+        .features()
+        .features()
+        .iter()
+        .filter(|f| f.definition().kind() == "work-point")
+        .map(|f| point_info(f.id(), f.name(), f.definition(), eval))
+        .collect();
+    ListWorkPointsResult {
+        points: Some(points),
+    }
+}
+
+pub(crate) fn coord_scalars(
+    def: &PartFeatureDefinition,
+    params: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Point(c) = def else {
+        return Vec::new();
+    };
+    vec![
+        scalar(0, "X", "cm", c[0].resolve(params).unwrap_or(0.0)),
+        scalar(1, "Y", "cm", c[1].resolve(params).unwrap_or(0.0)),
+        scalar(2, "Z", "cm", c[2].resolve(params).unwrap_or(0.0)),
+    ]
+}
+
+pub(crate) fn ref_scalars(
+    _def: &PartFeatureDefinition,
+    _params: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    Vec::new()
+}
+
+pub(crate) fn edit_coordinates(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::Point(coords) = def else {
+        return Err(wire_err("edit workPoint", "Point definition"));
+    };
+    apply_point_scalars(*coords, req).map(PartFeatureDefinition::Point)
+}
+
+fn apply_point_scalars(
+    mut coords: [DatumLength; 3],
+    req: &EditFeatureArgs,
+) -> Result<[DatumLength; 3], DomainError> {
+    let mut changed = false;
+    for (idx, slot) in coords.iter_mut().enumerate() {
+        if let Some(val) = scalar_f64_at(req, idx as i64) {
+            *slot = DatumLength::Constant(val);
+            changed = true;
+        }
+    }
+    changed
+        .then_some(coords)
+        .ok_or_else(|| wire_err("edit workPoint", "coordinate scalar 0..=2"))
+}
+
+pub(crate) fn edit_at_reference(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let args = req
+        .args
+        .0
+        .as_ref()
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err("edit workPoint", "args with refs [pointRef]"))?;
+    let refs = json_str_list(args, "refs")?;
+    let [r] = refs.as_slice() else {
+        return Err(wire_err("edit workPoint", "1 point ref"));
+    };
+    Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
+}
+
+fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, DomainError> {
+    match req.kind.as_str() {
+        "" => parse_point_coords(req.at.as_deref()),
+        k if k == WORK_POINT_POSITION.0 => parse_point_coords(req.at.as_deref()),
+        k if k == WORK_POINT_ON_POINT.0 => parse_on_point(req.refs.as_deref().unwrap_or(&[])),
+        other => Err(wire_err(
+            "create point kind",
+            format!("supported kind, got {other:?}"),
+        )),
+    }
+}
+
+fn parse_point_coords(raw: Option<&[f64]>) -> Result<PartFeatureDefinition, DomainError> {
+    let coords = vec3_from(raw, [0.0, 0.0, 0.0])?;
+    Ok(PartFeatureDefinition::Point(
+        coords.map(DatumLength::Constant),
+    ))
+}
+
+fn parse_on_point(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+    let [r] = refs else {
+        return Err(wire_err("create point onPoint", "1 point ref"));
+    };
+    Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
+}
+
+fn point_info(
+    id: FeatureId,
+    name: &str,
+    def: &PartFeatureDefinition,
+    eval: &EvaluatedPart,
+) -> WorkPointInfo {
+    let (position, healthy, reason) = point_eval_fields(eval, id);
+    WorkPointInfo {
+        index: id.0 as i64,
+        name: name.into(),
+        ref_: format!("point/{}", id.0),
+        position,
+        visible: true,
+        healthy,
+        reason,
+        kind: point_wire_kind(def).into(),
+        ..WorkPointInfo::default()
+    }
+}
+
+fn point_eval_fields(eval: &EvaluatedPart, id: FeatureId) -> (Option<Vec<f64>>, bool, String) {
+    match eval.datum_point(id) {
+        Ok(p) => (Some(p.to_vec()), true, String::new()),
+        Err(err) => (None, false, err.to_string()),
+    }
+}
+
+fn point_wire_kind(def: &PartFeatureDefinition) -> &'static str {
+    match def {
+        PartFeatureDefinition::PointAtReference(_) => WORK_POINT_ON_POINT.0.as_ref(),
+        _ => WORK_POINT_POSITION.0.as_ref(),
+    }
+}
+
+fn point_health(eval: &EvaluatedPart, id: FeatureId) -> (bool, String) {
+    match eval.datum_point(id) {
+        Ok(_) => (true, String::new()),
+        Err(err) => (false, err.to_string()),
+    }
+}

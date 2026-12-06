@@ -1,17 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Modify.Shell` (alias `"SH"`).
+//! Vertical `FeatureSlice` for `Modify.Shell` (alias `"SH"`).
 
-use crate::feature::shell::{ShellDefinition, ShellDirection};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        part::PartFeatureDefinition,
+        shell::{ShellDefinition, ShellDirection},
+        work_geometry::DatumLength,
+    },
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::{
+            first_scalar_f64, json_f64, json_name, resolve_body_and_face, scalar, wire_err,
+        },
+    },
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
-    wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET,
+    },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Shell feature"),
@@ -69,26 +87,66 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: Some("thickness"),
+    require_positive_primary: true,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`ShellDefinition`].
-pub(crate) fn hydrate_edit(def: &ShellDefinition, params: &ParameterSheet) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let recipe = def.recipe();
-    let thickness = def.resolved_thickness(params).unwrap_or(0.2);
-    let dir = match recipe.direction {
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let (body, face) = resolve_body_and_face(doc, eval, v)?;
+    let thickness = json_f64(v, "thickness").unwrap_or(0.2);
+    let def = PartFeatureDefinition::shell_open_faces(body, vec![face], thickness)?;
+    Ok((json_name(v, "Shell"), def))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::Shell(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let thickness = d.resolved_thickness(params).unwrap_or(0.2);
+    let dir = match d.recipe().direction {
         ShellDirection::Inside => "Inside",
         ShellDirection::Outside => "Outside",
         ShellDirection::Both => "Both",
     };
-    let faces = (0..def.openings().len().max(1))
+    let faces = (0..d.openings().len().max(1))
         .map(|i| format!("face:{i}"))
         .collect();
-    values.insert("remove_faces".into(), PanelValue::Selection(faces));
-    values.insert(
-        "thickness".into(),
-        PanelValue::Expression(format!("{thickness:.4} cm")),
-    );
-    values.insert("direction".into(), PanelValue::Choice(dir.into()));
-    values
+    panel_map([
+        ("remove_faces", sel_val(faces)),
+        ("thickness", expr_val(thickness, "cm")),
+        ("direction", PanelValue::Choice(dir.into())),
+    ])
+}
+
+fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Shell(d) = def else {
+        return Vec::new();
+    };
+    vec![scalar(
+        0,
+        "Thickness",
+        "cm",
+        d.resolved_thickness(params).unwrap_or(0.0),
+    )]
+}
+
+fn apply_edit(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::Shell(d) = def else {
+        return Err(wire_err("edit shell", "Shell definition"));
+    };
+    let mut recipe = d.recipe();
+    recipe.thickness = DatumLength::Constant(first_scalar_f64(req)?);
+    let updated = ShellDefinition::from_recipe(&recipe).map_err(|e| wire_err("edit shell", e))?;
+    Ok(PartFeatureDefinition::Shell(Box::new(updated)))
 }

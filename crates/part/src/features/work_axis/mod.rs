@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkAxis.Line` and `WorkAxis.ThroughPoints`.
 
-use crate::feature::{work_axis::WorkAxisLine, work_geometry::WorkAxisPoints};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+pub(crate) mod wire;
+
+use crate::{
+    feature::part::PartFeatureDefinition,
+    features::spec::{
+        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+        expr_val, panel_map, sel_val,
+    },
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
@@ -11,8 +16,9 @@ use oblikovati_api::{
         METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_WORK_AXES_CREATE, METHOD_WORK_AXES_LIST,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
+use oblikovati_parameters::ParameterSheet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_WORK_AXES_CREATE, "Create a Work Axis"),
@@ -54,7 +60,7 @@ const THROUGH_POINTS_FIELDS: &[FieldBlueprint] = &[
         id: "points",
         label: "Two Points",
         kind: SelectorKind::Vertex,
-        min_count: 1,
+        min_count: 2,
         max_count: Some(2),
     },
     FieldBlueprint::Choice {
@@ -100,6 +106,10 @@ pub(crate) const LINE_SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: LINE_SEC,
     primary_quantity_id: Some("origin_x"),
+    require_positive_primary: false,
+    hydrate_edit: hydrate_line,
+    scalars: wire::line_scalars,
+    apply_edit: wire::edit_line,
 };
 
 pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -116,40 +126,39 @@ pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["Forward", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: POINTS_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_through_points,
+    scalars: wire::points_scalars,
+    apply_edit: wire::edit_through_points,
 };
 
-pub(crate) fn hydrate_line(def: &WorkAxisLine) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let o = def.origin();
-    values.insert(
-        "origin_x".into(),
-        PanelValue::Expression(format!("{:.4} cm", o[0])),
-    );
-    values.insert(
-        "origin_y".into(),
-        PanelValue::Expression(format!("{:.4} cm", o[1])),
-    );
-    values.insert(
-        "origin_z".into(),
-        PanelValue::Expression(format!("{:.4} cm", o[2])),
-    );
-    values
+fn hydrate_line(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::Axis(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let o = d.origin();
+    panel_map([
+        ("origin_x", expr_val(o[0], "cm")),
+        ("origin_y", expr_val(o[1], "cm")),
+        ("origin_z", expr_val(o[2], "cm")),
+    ])
 }
 
-pub(crate) fn hydrate_through_points(def: &WorkAxisPoints) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    values.insert(
-        "points".into(),
-        PanelValue::Selection(vec![
-            format!("{:?}", def.first),
-            format!("{:?}", def.second),
-        ]),
-    );
-    values
+fn hydrate_through_points(
+    def: &PartFeatureDefinition,
+    _params: &ParameterSheet,
+) -> InitialPanelValues {
+    let PartFeatureDefinition::AxisThroughPoints(d) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([(
+        "points",
+        sel_val(vec![format!("{:?}", d.first), format!("{:?}", d.second)]),
+    )])
 }

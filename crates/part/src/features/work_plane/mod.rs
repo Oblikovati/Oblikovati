@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPlane.Offset` and all 6 datum plane constructors.
 
-use crate::feature::{
-    work_axis::WorkAxisReference,
-    work_geometry::{
-        WorkPlaneLineAngle, WorkPlaneLinePoint, WorkPlaneThroughPoint, WorkPointReference,
+pub(crate) mod wire;
+
+use crate::{
+    feature::part::PartFeatureDefinition,
+    features::spec::{
+        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+        expr_val, panel_map, sel_val,
     },
-    work_plane::{WorkPlaneDistance, WorkPlaneReference},
-};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
@@ -18,7 +17,7 @@ use oblikovati_api::{
         METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -65,7 +64,7 @@ const PARALLEL_FIELDS: &[FieldBlueprint] = &[
         id: "point",
         label: "Through Point",
         kind: SelectorKind::Vertex,
-        min_count: 0,
+        min_count: 1,
         max_count: Some(1),
     },
     FieldBlueprint::Choice {
@@ -82,7 +81,7 @@ const THREE_POINTS_FIELDS: &[FieldBlueprint] = &[
         id: "points",
         label: "Three Points",
         kind: SelectorKind::Vertex,
-        min_count: 1,
+        min_count: 3,
         max_count: Some(3),
     },
     FieldBlueprint::Choice {
@@ -106,7 +105,7 @@ const LINE_POINT_FIELDS: &[FieldBlueprint] = &[
         id: "point",
         label: "Point",
         kind: SelectorKind::Vertex,
-        min_count: 0,
+        min_count: 1,
         max_count: Some(1),
     },
     FieldBlueprint::Choice {
@@ -130,7 +129,7 @@ const ANGLE_AXIS_FIELDS: &[FieldBlueprint] = &[
         id: "base_plane",
         label: "Reference Plane",
         kind: SelectorKind::WorkPlane,
-        min_count: 0,
+        min_count: 1,
         max_count: Some(1),
     },
     FieldBlueprint::Quantity {
@@ -153,7 +152,7 @@ const TWO_AXES_FIELDS: &[FieldBlueprint] = &[
         id: "axes",
         label: "Two Axes",
         kind: SelectorKind::Axis,
-        min_count: 1,
+        min_count: 2,
         max_count: Some(2),
     },
     FieldBlueprint::Choice {
@@ -234,6 +233,10 @@ pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: OFFSET_SEC,
     primary_quantity_id: Some("distance"),
+    require_positive_primary: false,
+    hydrate_edit: hydrate_offset,
+    scalars: wire::offset_scalars,
+    apply_edit: wire::edit_offset,
 };
 
 pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
@@ -250,12 +253,16 @@ pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["Parallel", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: PARALLEL_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_parallel,
+    scalars: wire::ref_plane_scalars,
+    apply_edit: wire::edit_parallel,
 };
 
 pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -272,12 +279,16 @@ pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["RightHanded", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 3,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: THREE_PT_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_three_points,
+    scalars: wire::ref_plane_scalars,
+    apply_edit: wire::edit_three_points,
 };
 
 pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
@@ -294,12 +305,16 @@ pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["Default", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: LINE_PT_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_line_point,
+    scalars: wire::ref_plane_scalars,
+    apply_edit: wire::edit_line_point,
 };
 
 pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -316,12 +331,16 @@ pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["Default", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: NORMAL_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_line_point,
+    scalars: wire::ref_plane_scalars,
+    apply_edit: wire::edit_normal_axis,
 };
 
 pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -338,12 +357,16 @@ pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["CounterClockwise", "Clockwise"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: true,
         wire_endpoints: WIRE,
     },
     sections: ANGLE_SEC,
     primary_quantity_id: Some("angle"),
+    require_positive_primary: false,
+    hydrate_edit: hydrate_angle_axis,
+    scalars: wire::angle_scalars,
+    apply_edit: wire::edit_angle_axis,
 };
 
 pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
@@ -360,89 +383,81 @@ pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
         options: &["RightHanded", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: TWO_AXES_SEC,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit: hydrate_two_axes,
+    scalars: wire::ref_plane_scalars,
+    apply_edit: wire::edit_two_axes,
 };
 
-pub(crate) fn hydrate_offset(
-    base: &WorkPlaneReference,
-    dist: WorkPlaneDistance,
-    params: &ParameterSheet,
+fn hydrate_offset(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::Offset { base, distance } = def else {
+        return InitialPanelValues::new();
+    };
+    let d = distance.resolve(params).unwrap_or(1.0);
+    panel_map([
+        ("base_plane", sel_val(vec![format!("{base:?}")])),
+        ("distance", expr_val(d, "cm")),
+    ])
+}
+
+fn hydrate_parallel(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::ParallelThroughPoint(d) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([
+        ("base_plane", sel_val(vec![format!("{:?}", d.base)])),
+        ("point", sel_val(vec![format!("{:?}", d.point)])),
+    ])
+}
+
+fn hydrate_three_points(
+    def: &PartFeatureDefinition,
+    _params: &ParameterSheet,
 ) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let d = dist.resolve(params).unwrap_or(1.0);
-    values.insert(
-        "base_plane".into(),
-        PanelValue::Selection(vec![format!("{base:?}")]),
-    );
-    values.insert(
-        "distance".into(),
-        PanelValue::Expression(format!("{d:.4} cm")),
-    );
-    values
+    let PartFeatureDefinition::ThroughThreePoints(pts) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([(
+        "points",
+        sel_val(pts.iter().map(|p| format!("{p:?}")).collect()),
+    )])
 }
 
-pub(crate) fn hydrate_parallel(def: &WorkPlaneThroughPoint) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    values.insert(
-        "base_plane".into(),
-        PanelValue::Selection(vec![format!("{:?}", def.base)]),
-    );
-    values.insert(
-        "point".into(),
-        PanelValue::Selection(vec![format!("{:?}", def.point)]),
-    );
-    values
+fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let (PartFeatureDefinition::LineThroughPoint(d) | PartFeatureDefinition::NormalToAxis(d)) = def
+    else {
+        return InitialPanelValues::new();
+    };
+    panel_map([
+        ("axis", sel_val(vec![format!("{:?}", d.line)])),
+        ("point", sel_val(vec![format!("{:?}", d.point)])),
+    ])
 }
 
-pub(crate) fn hydrate_three_points(pts: &[WorkPointReference; 3]) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let items = pts.iter().map(|p| format!("{p:?}")).collect();
-    values.insert("points".into(), PanelValue::Selection(items));
-    values
+fn hydrate_angle_axis(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::AtAngleAboutAxis(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let deg = d.angle.resolve(params).unwrap_or(0.0).to_degrees();
+    panel_map([
+        ("axis", sel_val(vec![format!("{:?}", d.line)])),
+        ("base_plane", sel_val(vec![format!("{:?}", d.base)])),
+        ("angle", expr_val(deg, "deg")),
+    ])
 }
 
-pub(crate) fn hydrate_line_point(def: &WorkPlaneLinePoint) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    values.insert(
-        "axis".into(),
-        PanelValue::Selection(vec![format!("{:?}", def.line)]),
-    );
-    values.insert(
-        "point".into(),
-        PanelValue::Selection(vec![format!("{:?}", def.point)]),
-    );
-    values
-}
-
-pub(crate) fn hydrate_angle_axis(
-    def: &WorkPlaneLineAngle,
-    params: &ParameterSheet,
-) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let deg = def.angle.resolve(params).unwrap_or(0.0).to_degrees();
-    values.insert(
-        "axis".into(),
-        PanelValue::Selection(vec![format!("{:?}", def.line)]),
-    );
-    values.insert(
-        "base_plane".into(),
-        PanelValue::Selection(vec![format!("{:?}", def.base)]),
-    );
-    values.insert(
-        "angle".into(),
-        PanelValue::Expression(format!("{deg:.4} deg")),
-    );
-    values
-}
-
-pub(crate) fn hydrate_two_axes(axes: &[WorkAxisReference; 2]) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    let items = axes.iter().map(|a| format!("{a:?}")).collect();
-    values.insert("axes".into(), PanelValue::Selection(items));
-    values
+fn hydrate_two_axes(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::ThroughTwoAxes(axes) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([(
+        "axes",
+        sel_val(axes.iter().map(|a| format!("{a:?}")).collect()),
+    )])
 }

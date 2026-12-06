@@ -1,16 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Pattern.Mirror` (alias `"MIR"`).
+//! Vertical `FeatureSlice` for `Pattern.Mirror` (alias `"MIR"`).
 
-use crate::feature::mirror::{MirrorDefinition, MirrorMode, MirrorSolidOperation};
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint, panel_map,
-    sel_val,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        mirror::{MirrorDefinition, MirrorMode, MirrorSolidOperation},
+        part::PartFeatureDefinition,
+    },
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            panel_map, sel_val,
+        },
+        wire_helpers::{first_scalar_f64, json_f64, json_name, resolve_body_key, scalar, wire_err},
+    },
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
-    wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET,
+    },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
+use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Mirror feature"),
@@ -30,7 +46,7 @@ const FIELDS: &[FieldBlueprint] = &[
         id: "mirror_plane",
         label: "Mirror Plane",
         kind: SelectorKind::WorkPlane,
-        min_count: 0,
+        min_count: 1,
         max_count: Some(1),
     },
     FieldBlueprint::Choice {
@@ -70,39 +86,105 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         options: &["Features", "Solid", "NewSolid", "Join"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 2,
         supports_dim_input: false,
         wire_endpoints: WIRE,
     },
     sections: SECTIONS,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`MirrorDefinition`].
-pub(crate) fn hydrate_edit(def: &MirrorDefinition) -> InitialPanelValues {
-    let r = def.recipe();
-    let sources = if r.sources.is_empty() {
-        vec![format!(
-            "body:{}",
-            def.solid_body_source().map_or(0, |id| id.0)
-        )]
-    } else {
-        r.sources
-            .iter()
-            .map(|id| format!("feature:{}", id.0))
-            .collect()
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let body = resolve_body_key(doc, eval, v)?;
+    let offset = json_f64(v, "planeX").unwrap_or(6.0);
+    let def = PartFeatureDefinition::mirror_new_solid(body, [offset, 0.0, 0.0], [1.0, 0.0, 0.0])?;
+    Ok((json_name(v, "Mirror"), def))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::Mirror(d) = def else {
+        return InitialPanelValues::new();
     };
-    let mode = match r.mode {
-        MirrorMode::Features => "Features",
-        MirrorMode::Solid => "Solid",
-    };
-    let op = match r.solid_operation {
-        MirrorSolidOperation::NewSolid => "NewSolid",
-        MirrorSolidOperation::Join => "Join",
-    };
+    let r = d.recipe();
+    let plane = r
+        .plane_ref
+        .as_ref()
+        .map_or_else(|| format!("plane:{:?}", r.origin), |p| format!("{p:?}"));
+    let (mode, op) = mirror_labels(r.mode, r.solid_operation);
     panel_map([
-        ("sources", sel_val(sources)),
+        ("sources", sel_val(mirror_source_tags(d))),
+        ("mirror_plane", sel_val(vec![plane])),
         ("mode", PanelValue::Choice(mode.into())),
         ("operation", PanelValue::Choice(op.into())),
     ])
+}
+
+fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &'static str) {
+    let m = if mode == MirrorMode::Features {
+        "Features"
+    } else {
+        "Solid"
+    };
+    let o = if op == MirrorSolidOperation::Join {
+        "Join"
+    } else {
+        "NewSolid"
+    };
+    (m, o)
+}
+
+fn mirror_source_tags(d: &MirrorDefinition) -> Vec<String> {
+    let r = d.recipe();
+    if r.sources.is_empty() {
+        return vec![format!(
+            "body:{}",
+            d.solid_body_source().map_or(0, |id| id.0)
+        )];
+    }
+    r.sources
+        .iter()
+        .map(|id| format!("feature:{}", id.0))
+        .collect()
+}
+
+fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Mirror(d) = def else {
+        return Vec::new();
+    };
+    let r = d.recipe();
+    let offset = crate::vec3::dot(r.origin, unit_normal(r.normal));
+    vec![scalar(0, "Plane Offset", "cm", offset)]
+}
+
+fn apply_edit(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::Mirror(d) = def else {
+        return Err(wire_err("edit mirror", "Mirror definition"));
+    };
+    let offset = first_scalar_f64(req)?;
+    let mut recipe = d.recipe().clone();
+    let n = unit_normal(recipe.normal);
+    recipe.origin = [n[0] * offset, n[1] * offset, n[2] * offset];
+    let updated = MirrorDefinition::new(recipe).map_err(|e| wire_err("edit mirror", e))?;
+    Ok(PartFeatureDefinition::Mirror(Box::new(updated)))
+}
+
+fn unit_normal(normal: [f64; 3]) -> [f64; 3] {
+    let len = crate::vec3::norm(normal);
+    if len > crate::tolerances::DIRECTION_TOL {
+        return [normal[0] / len, normal[1] / len, normal[2] / len];
+    }
+    [1.0, 0.0, 0.0]
 }

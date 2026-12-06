@@ -24,12 +24,7 @@ impl PartInteractiveTool {
         mode: ToolLaunchMode,
         initial: InitialPanelValues,
     ) -> Self {
-        let mut picks = Vec::new();
-        for val in initial.values() {
-            if let PanelValue::Selection(items) = val {
-                picks.extend(items.iter().cloned());
-            }
-        }
+        let picks = collect_selected_tags(&initial);
         Self {
             spec,
             mode,
@@ -40,29 +35,42 @@ impl PartInteractiveTool {
         }
     }
 
-    fn find_field(&self, field_id: &str) -> Option<FieldBlueprint> {
+    fn all_fields(&self) -> impl Iterator<Item = FieldBlueprint> + '_ {
         self.spec
             .sections
             .iter()
-            .flat_map(|s| s.fields.iter())
-            .copied()
+            .flat_map(|s| s.fields.iter().copied())
+    }
+
+    fn find_field(&self, field_id: &str) -> Option<FieldBlueprint> {
+        self.all_fields()
             .find(|field| field_name(*field) == field_id)
     }
 
-    fn first_selector_id(&self) -> Option<&'static str> {
-        self.spec
-            .sections
-            .iter()
-            .flat_map(|s| s.fields.iter())
-            .find_map(|field| match field {
-                FieldBlueprint::Selector { id, .. } => Some(*id),
-                _ => None,
-            })
+    fn next_selector_id(&self) -> Option<&'static str> {
+        let mut fallback = None;
+        for (id, min, max) in self.all_fields().filter_map(selector_bounds) {
+            let count = self.selection_len(id);
+            if count < min {
+                return Some(id);
+            }
+            if fallback.is_none() && max.is_none_or(|limit| count < limit) {
+                fallback = Some(id);
+            }
+        }
+        fallback
+    }
+
+    fn selection_len(&self, id: &str) -> usize {
+        match self.values.get(id) {
+            Some(PanelValue::Selection(items)) => items.len(),
+            _ => 0,
+        }
     }
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        if let Some(sel_id) = self.first_selector_id() {
+        if let Some(sel_id) = self.next_selector_id() {
             let entry = self
                 .values
                 .entry(sel_id.into())
@@ -77,20 +85,23 @@ impl PartInteractiveTool {
     }
 
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
-        if !value.is_finite() || value <= 0.0 {
-            return ToolStepOutcome::Rejected {
-                reason: "numeric parameter must be finite and positive".into(),
+        if !value.is_finite() || (self.spec.require_positive_primary && value <= 0.0) {
+            let msg = if self.spec.require_positive_primary {
+                "numeric magnitude must be finite and strictly positive"
+            } else {
+                "numeric parameter must be finite"
             };
+            return ToolStepOutcome::Rejected { reason: msg.into() };
         }
-        if let Some(id) = self.spec.primary_quantity_id {
-            let formatted = format!("{value}");
-            self.values
-                .insert(id.into(), PanelValue::Expression(formatted.clone()));
-            self.dim_focused = self.spec.meta.supports_dim_input;
-            self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
-            return self.continue_with(&format!("Updated {id} to {formatted}"));
-        }
-        self.record_pick(format!("value:{value}"))
+        let Some(id) = self.spec.primary_quantity_id else {
+            return self.record_pick(format!("value:{value}"));
+        };
+        let formatted = format!("{value}");
+        self.values
+            .insert(id.into(), PanelValue::Expression(formatted.clone()));
+        self.dim_focused = self.spec.meta.supports_dim_input;
+        self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
+        self.continue_with(&format!("Updated {id} to {formatted}"))
     }
 
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
@@ -115,16 +126,12 @@ impl PartInteractiveTool {
     }
 
     fn apply_option_keyword(&mut self, option: &str) {
-        for section in self.spec.sections {
-            for field in section.fields {
-                if let FieldBlueprint::Choice { id, options, .. } = field
-                    && let Some(choice) = options.iter().find(|o| o.eq_ignore_ascii_case(option))
-                {
-                    self.values
-                        .insert((*id).into(), PanelValue::Choice((*choice).into()));
-                    return;
-                }
-            }
+        let hit = self
+            .all_fields()
+            .find_map(|field| match_choice_option(field, option));
+        if let Some((id, choice)) = hit {
+            self.values
+                .insert(id.into(), PanelValue::Choice(choice.into()));
         }
     }
 
@@ -188,10 +195,8 @@ impl InteractiveTool for PartInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
-        if let PanelValue::Selection(items) = &value {
-            self.picks = items.clone();
-        }
         self.values.insert(field_id.into(), value);
+        self.picks = collect_selected_tags(&self.values);
         self.continue_with(&format!("Updated {field_id}"))
     }
 
@@ -223,6 +228,43 @@ impl InteractiveTool for PartInteractiveTool {
             message: format!("Cancelled {}", self.spec.meta.label),
         }
     }
+}
+
+fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option<usize>)> {
+    match field {
+        FieldBlueprint::Selector {
+            id,
+            min_count,
+            max_count,
+            ..
+        } => Some((id, min_count, max_count)),
+        _ => None,
+    }
+}
+
+fn collect_selected_tags(values: &BTreeMap<String, PanelValue>) -> Vec<String> {
+    values
+        .values()
+        .filter_map(|v| match v {
+            PanelValue::Selection(items) => Some(items.iter().cloned()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+fn match_choice_option(
+    field: FieldBlueprint,
+    option: &str,
+) -> Option<(&'static str, &'static str)> {
+    let FieldBlueprint::Choice { id, options, .. } = field else {
+        return None;
+    };
+    options
+        .iter()
+        .copied()
+        .find(|o| o.eq_ignore_ascii_case(option))
+        .map(|choice| (id, choice))
 }
 
 fn field_name(field: FieldBlueprint) -> &'static str {

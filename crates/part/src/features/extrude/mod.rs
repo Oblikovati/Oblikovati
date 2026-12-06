@@ -1,18 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Create.Extrude` (alias `"E"`, shortcut `"Shift+E"`).
+//! Vertical `FeatureSlice` for `Create.Extrude` (alias `"E"`, shortcut `"Shift+E"`).
 
-use crate::feature::sketch_prism::SketchPrismDefinition;
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint, expr_val,
-    panel_map, sel_val,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        part::PartFeatureDefinition,
+        sketch_prism::SketchPrismDefinition,
+        work_geometry::{DatumAngle, DatumLength},
+    },
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::{
+            first_scalar_f64, json_f64, json_name, resolve_profile, scalar, scalar_f64_at, wire_err,
+        },
+    },
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
-    wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET,
+    },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add an Extrude feature"),
@@ -104,29 +121,100 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: Some("distance"),
+    require_positive_primary: true,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`SketchPrismDefinition`].
-pub(crate) fn hydrate_edit(
-    def: &SketchPrismDefinition,
-    params: &ParameterSheet,
-) -> InitialPanelValues {
-    let depth = def.displacement()[2].resolve(params).unwrap_or(1.0);
-    let taper = def
-        .taper()
-        .and_then(|a| a.resolve(params).ok())
-        .unwrap_or(0.0)
-        .to_degrees();
+pub(crate) fn wire_add(
+    doc: &PartDocument,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let (sk, sel) = resolve_profile(doc, v)?;
+    let dist = json_f64(v, "distance").unwrap_or(1.0);
+    let taper = json_f64(v, "taperDeg").unwrap_or(0.0).to_radians();
+    let def = PartFeatureDefinition::extrude_new_body(sk, sel, dist, taper)?;
+    Ok((json_name(v, "Extrusion"), def))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::SketchPrism(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let depth = resolved_depth(d, params);
+    let taper = resolved_taper_deg(d, params);
+    let profile = format!("sketch:{}", d.sketch().0);
     panel_map([
-        (
-            "profiles",
-            sel_val(vec![format!("sketch:{}", def.sketch().0)]),
-        ),
+        ("profiles", sel_val(vec![profile])),
         (
             "multi_profile",
-            PanelValue::Toggle(!def.additional_outputs().is_empty()),
+            PanelValue::Toggle(!d.additional_outputs().is_empty()),
         ),
         ("distance", expr_val(depth, "cm")),
         ("taper", expr_val(taper, "deg")),
     ])
+}
+
+fn resolved_taper_deg(d: &SketchPrismDefinition, params: &ParameterSheet) -> f64 {
+    d.taper()
+        .and_then(|a| a.resolve(params).ok())
+        .unwrap_or(0.0)
+        .to_degrees()
+}
+
+fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::SketchPrism(d) = def else {
+        return Vec::new();
+    };
+    let mut out = vec![scalar(0, "Distance", "cm", resolved_depth(d, params))];
+    if let Some(taper) = d.taper().and_then(|a| a.resolve(params).ok()) {
+        out.push(scalar(1, "Taper", "deg", taper.to_degrees()));
+    }
+    out
+}
+
+fn apply_edit(
+    doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::SketchPrism(d) = def else {
+        return Err(wire_err("edit extrude", "SketchPrism definition"));
+    };
+    let mut recipe = d.recipe();
+    let val = first_scalar_f64(req)?;
+    let unit = unit_displacement(d, doc.parameters());
+    recipe.displacement = unit.map(|c| DatumLength::Constant(c * val));
+    let base =
+        SketchPrismDefinition::from_recipe(&recipe).map_err(|e| wire_err("edit extrude", e))?;
+    let updated = apply_optional_taper(base, scalar_f64_at(req, 1))?;
+    Ok(PartFeatureDefinition::SketchPrism(Box::new(updated)))
+}
+
+fn apply_optional_taper(
+    base: SketchPrismDefinition,
+    taper_deg: Option<f64>,
+) -> Result<SketchPrismDefinition, DomainError> {
+    let Some(deg) = taper_deg else {
+        return Ok(base);
+    };
+    let angle = DatumAngle::constant(deg.to_radians()).map_err(|e| wire_err("edit taper", e))?;
+    base.with_taper(Some(angle))
+        .map_err(|e| wire_err("edit taper", e))
+}
+
+fn resolved_depth(d: &SketchPrismDefinition, params: &ParameterSheet) -> f64 {
+    let vec = d.displacement().map(|l| l.resolve(params).unwrap_or(0.0));
+    crate::vec3::norm(vec)
+}
+
+fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64; 3] {
+    let vec = d.displacement().map(|l| l.resolve(params).unwrap_or(0.0));
+    let len = crate::vec3::norm(vec);
+    if len > crate::tolerances::DIRECTION_TOL {
+        return [vec[0] / len, vec[1] / len, vec[2] / len];
+    }
+    [0.0, 0.0, 1.0]
 }

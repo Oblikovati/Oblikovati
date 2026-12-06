@@ -1,23 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Canonical wire dispatcher for the Part Bounded Context serving `METHOD_FEATURES_*`,
-//! `METHOD_WORK_PLANES_*`, `METHOD_WORK_AXES_*`, `METHOD_WORK_POINTS_*`, and `METHOD_BODY_DELETE`.
+//! Thin canonical wire router for the Part Bounded Context delegating all feature and datum
+//! logic to the owning vertical `crates/part/src/features/<name>/` slices.
 
 use crate::{
     document::PartDocument,
-    eval::PartEvaluationService,
-    feature::FeatureId,
-    features::{wire_add, wire_datums, wire_edit},
+    eval::{EvaluatedPart, PartEvaluationService},
+    feature::{FeatureId, part::PartFeatureDefinition},
+    features::{
+        PartFeatureKind, chamfer, circular_pattern, delete_body, extrude, fillet, hole, loft,
+        mirror, move_body, rectangular_pattern, revolve, shell, spec_for, sweep,
+        wire_helpers::{require_non_empty_edit, wire_err},
+        work_axis, work_plane, work_point,
+    },
 };
 use oblikovati_api::wire::{
-    AddFeatureArgs, BodyIndexArgs, CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs,
-    EditFeatureArgs, FeatureDetail, FeatureDetailResult, FeatureInfo, FeatureRefArgs,
-    METHOD_BODY_DELETE, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
-    METHOD_WORK_AXES_CREATE, METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE,
-    METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE,
-    METHOD_WORK_POINTS_LIST, RedefineWorkPlaneArgs,
+    AddFeatureArgs, BodyIndexArgs, CreateWorkAxisArgs, CreateWorkPointArgs, EditFeatureArgs,
+    FeatureDetail, FeatureDetailResult, FeatureInfo, FeatureRefArgs, METHOD_BODY_DELETE,
+    METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_WORK_AXES_CREATE,
+    METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_LIST,
+    METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE, METHOD_WORK_POINTS_LIST, featureargs,
 };
 use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
 
 /// Dispatch one canonical Part wire method against a live [`PartDocument`] and [`PartEvaluationService`].
 pub(crate) fn dispatch_wire(
@@ -31,18 +36,74 @@ pub(crate) fn dispatch_wire(
         METHOD_FEATURES_GET => handle_get(doc, eval, request_json),
         METHOD_FEATURES_EDIT => handle_edit(doc, eval, request_json),
         METHOD_BODY_DELETE => handle_body_delete(doc, eval, request_json),
-        METHOD_WORK_PLANES_CREATE => handle_create_plane(doc, eval, request_json),
-        METHOD_WORK_PLANES_REDEFINE => handle_redefine_plane(doc, eval, request_json),
-        METHOD_WORK_PLANES_LIST => handle_list_planes(doc, eval),
-        METHOD_WORK_AXES_CREATE => handle_create_axis(doc, eval, request_json),
-        METHOD_WORK_AXES_LIST => encode_json(&wire_datums::list_work_axes(doc)),
-        METHOD_WORK_POINTS_CREATE => handle_create_point(doc, eval, request_json),
-        METHOD_WORK_POINTS_LIST => encode_json(&wire_datums::list_work_points(doc)),
-        other => Err(wire_add::wire_err(
-            "part wire method",
-            format!("supported canonical Part wire method, got {other:?}"),
-        )),
+        _ => dispatch_datum_wire(doc, eval, method, request_json),
     }
+}
+
+fn dispatch_datum_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    match method {
+        METHOD_WORK_PLANES_CREATE | METHOD_WORK_PLANES_REDEFINE | METHOD_WORK_PLANES_LIST => {
+            dispatch_plane_wire(doc, eval, method, json)
+        }
+        METHOD_WORK_AXES_CREATE | METHOD_WORK_AXES_LIST => {
+            dispatch_axis_wire(doc, eval, method, json)
+        }
+        METHOD_WORK_POINTS_CREATE | METHOD_WORK_POINTS_LIST => {
+            dispatch_point_wire(doc, eval, method, json)
+        }
+        other => Err(wire_err("part wire method", format!("unknown {other:?}"))),
+    }
+}
+
+fn dispatch_plane_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    if method == METHOD_WORK_PLANES_CREATE {
+        let req = decode_json(method, json)?;
+        return encode_json(&work_plane::wire::create(doc, eval, &req)?);
+    }
+    if method == METHOD_WORK_PLANES_REDEFINE {
+        let req = decode_json(method, json)?;
+        return encode_json(&work_plane::wire::redefine(doc, eval, &req)?);
+    }
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&work_plane::wire::list(doc, &evaluated)?)
+}
+
+fn dispatch_axis_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    if method == METHOD_WORK_AXES_CREATE {
+        let req: CreateWorkAxisArgs = decode_json(method, json)?;
+        return encode_json(&work_axis::wire::create(doc, eval, &req)?);
+    }
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&work_axis::wire::list(doc, &evaluated))
+}
+
+fn dispatch_point_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    if method == METHOD_WORK_POINTS_CREATE {
+        let req: CreateWorkPointArgs = decode_json(method, json)?;
+        return encode_json(&work_point::wire::create(doc, eval, &req)?);
+    }
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&work_point::wire::list(doc, &evaluated))
 }
 
 fn handle_add(
@@ -51,17 +112,54 @@ fn handle_add(
     request_json: &str,
 ) -> Result<String, DomainError> {
     let args: AddFeatureArgs = decode_json(METHOD_FEATURES_ADD, request_json)?;
-    let (name, def) = wire_add::build_add_definition(doc, eval, &args)?;
+    let (name, def) = route_add_kind(doc, eval, &args)?;
     let kind = def.kind().to_owned();
     let id = doc.append_feature(&name, def)?;
-    let _ = eval.evaluate(doc)?;
+    let evaluated = eval.evaluate(doc)?;
     encode_json(&FeatureInfo {
         id: id.0,
         name,
         kind,
         suppressed: false,
-        health: String::new(),
+        health: evaluated.feature_health_summary(id),
     })
+}
+
+fn route_add_kind(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &AddFeatureArgs,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let p = args.args.0.as_ref().unwrap_or(&Value::Null);
+    match args.kind.as_str() {
+        featureargs::KIND_EXTRUDE => extrude::wire_add(doc, p),
+        featureargs::KIND_REVOLVE => revolve::wire_add(doc, p),
+        featureargs::KIND_SWEEP => sweep::wire_add(doc, p),
+        featureargs::KIND_LOFT => loft::wire_add(p),
+        featureargs::KIND_PATTERN_RECTANGULAR => rectangular_pattern::wire_add(doc, p),
+        featureargs::KIND_PATTERN_CIRCULAR => circular_pattern::wire_add(doc, p),
+        _ => route_add_modify_kind(doc, eval, &args.kind, p),
+    }
+}
+
+fn route_add_modify_kind(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    kind: &str,
+    p: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    match kind {
+        featureargs::KIND_FILLET => fillet::wire_add(doc, eval, p),
+        featureargs::KIND_CHAMFER => chamfer::wire_add(doc, eval, p),
+        featureargs::KIND_HOLE => hole::wire_add(doc, eval, p),
+        featureargs::KIND_SHELL => shell::wire_add(doc, eval, p),
+        featureargs::KIND_MOVE_BODY => move_body::wire_add(doc, eval, p),
+        featureargs::KIND_MIRROR => mirror::wire_add(doc, eval, p),
+        other => Err(wire_err(
+            "add feature kind",
+            format!("supported kind, got {other:?}"),
+        )),
+    }
 }
 
 fn handle_body_delete(
@@ -70,17 +168,17 @@ fn handle_body_delete(
     request_json: &str,
 ) -> Result<String, DomainError> {
     let args: BodyIndexArgs = decode_json(METHOD_BODY_DELETE, request_json)?;
-    let def = wire_add::build_delete_body(doc, eval, args.body_index)?;
+    let def = delete_body::wire_delete(doc, eval, args.body_index)?;
     let name = format!("DeleteBody{}", doc.features().features().len() + 1);
     let kind = def.kind().to_owned();
     let id = doc.append_feature(&name, def)?;
-    let _ = eval.evaluate(doc)?;
+    let evaluated = eval.evaluate(doc)?;
     encode_json(&FeatureInfo {
         id: id.0,
         name,
         kind,
         suppressed: false,
-        health: String::new(),
+        health: evaluated.feature_health_summary(id),
     })
 }
 
@@ -90,8 +188,8 @@ fn handle_get(
     request_json: &str,
 ) -> Result<String, DomainError> {
     let args: FeatureRefArgs = decode_json(METHOD_FEATURES_GET, request_json)?;
-    let _ = eval.evaluate(doc)?;
-    encode_json(&feature_detail_result(doc, FeatureId(args.id))?)
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&feature_detail_result(doc, &evaluated, FeatureId(args.id))?)
 }
 
 fn handle_edit(
@@ -100,90 +198,39 @@ fn handle_edit(
     request_json: &str,
 ) -> Result<String, DomainError> {
     let req: EditFeatureArgs = decode_json(METHOD_FEATURES_EDIT, request_json)?;
+    require_non_empty_edit(&req)?;
     let id = FeatureId(req.id);
-    let current = doc
-        .features()
-        .get(id)
-        .map_err(|e| wire_add::wire_err(METHOD_FEATURES_EDIT, e))?
-        .definition()
-        .clone();
-    let updated = apply_edit_definition(&current, &req)?;
+    let current = feature_def_clone(doc, id)?;
+    let kind = PartFeatureKind::from_definition(&current)
+        .ok_or_else(|| wire_err(METHOD_FEATURES_EDIT, "supported PartFeatureKind"))?;
+    let updated = (spec_for(kind).apply_edit)(doc, eval, &current, &req)?;
     doc.replace_feature(id, updated)?;
-    let _ = eval.evaluate(doc)?;
-    encode_json(&feature_detail_result(doc, id)?)
-}
-
-fn apply_edit_definition(
-    current: &crate::feature::part::PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<crate::feature::part::PartFeatureDefinition, DomainError> {
-    if wire_datums::is_datum(current) {
-        return wire_datums::edit_datum(current, req);
-    }
-    wire_edit::apply_feature_edit(current, req)
-}
-
-fn handle_create_plane(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    request_json: &str,
-) -> Result<String, DomainError> {
-    let req: CreateWorkPlaneArgs = decode_json(METHOD_WORK_PLANES_CREATE, request_json)?;
-    encode_json(&wire_datums::create_work_plane(doc, eval, &req)?)
-}
-
-fn handle_redefine_plane(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    request_json: &str,
-) -> Result<String, DomainError> {
-    let req: RedefineWorkPlaneArgs = decode_json(METHOD_WORK_PLANES_REDEFINE, request_json)?;
-    encode_json(&wire_datums::redefine_work_plane(doc, eval, &req)?)
-}
-
-fn handle_list_planes(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Result<String, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    encode_json(&wire_datums::list_work_planes(doc, &evaluated)?)
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
-fn handle_create_axis(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    request_json: &str,
-) -> Result<String, DomainError> {
-    let req: CreateWorkAxisArgs = decode_json(METHOD_WORK_AXES_CREATE, request_json)?;
-    encode_json(&wire_datums::create_work_axis(doc, eval, &req)?)
-}
-
-fn handle_create_point(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    request_json: &str,
-) -> Result<String, DomainError> {
-    let req: CreateWorkPointArgs = decode_json(METHOD_WORK_POINTS_CREATE, request_json)?;
-    encode_json(&wire_datums::create_work_point(doc, eval, &req)?)
+fn feature_def_clone(
+    doc: &PartDocument,
+    id: FeatureId,
+) -> Result<PartFeatureDefinition, DomainError> {
+    doc.features()
+        .get(id)
+        .map(|f| f.definition().clone())
+        .map_err(|e| wire_err(METHOD_FEATURES_EDIT, e))
 }
 
 fn feature_detail_result(
     doc: &PartDocument,
+    evaluated: &EvaluatedPart,
     id: FeatureId,
 ) -> Result<FeatureDetailResult, DomainError> {
     let pos = feature_index(doc, id)?;
     let feat = doc
         .features()
         .get(id)
-        .map_err(|e| wire_add::wire_err(METHOD_FEATURES_GET, e))?;
-    let scalars = collect_scalars(doc, feat.definition());
-    let feature_info = FeatureInfo {
-        id: feat.id().0,
-        name: feat.name().into(),
-        kind: feat.definition().kind().into(),
-        suppressed: doc.feature_suppressed(id)?,
-        health: String::new(),
-    };
+        .map_err(|e| wire_err(METHOD_FEATURES_GET, e))?;
+    let scalars = feature_scalars(doc, feat.definition());
+    let feature_info = build_feature_info(doc, evaluated, id, feat.name(), feat.definition())?;
     let feature = FeatureDetail {
         feature_info,
         index: pos as i64,
@@ -193,29 +240,43 @@ fn feature_detail_result(
     Ok(FeatureDetailResult { feature })
 }
 
+fn feature_scalars(
+    doc: &PartDocument,
+    def: &PartFeatureDefinition,
+) -> Vec<oblikovati_api::wire::FeatureScalar> {
+    PartFeatureKind::from_definition(def)
+        .map(|k| (spec_for(k).scalars)(def, doc.parameters()))
+        .unwrap_or_default()
+}
+
+fn build_feature_info(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+    name: &str,
+    def: &PartFeatureDefinition,
+) -> Result<FeatureInfo, DomainError> {
+    Ok(FeatureInfo {
+        id: id.0,
+        name: name.into(),
+        kind: def.kind().into(),
+        suppressed: doc.feature_suppressed(id)?,
+        health: evaluated.feature_health_summary(id),
+    })
+}
+
 fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError> {
     doc.features()
         .features()
         .iter()
         .position(|f| f.id() == id)
-        .ok_or_else(|| wire_add::wire_err(METHOD_FEATURES_GET, "existing feature id"))
-}
-
-fn collect_scalars(
-    doc: &PartDocument,
-    def: &crate::feature::part::PartFeatureDefinition,
-) -> Vec<oblikovati_api::wire::FeatureScalar> {
-    let scalars = wire_edit::feature_scalars(doc, def);
-    if scalars.is_empty() {
-        return wire_datums::datum_scalars(doc, def);
-    }
-    scalars
+        .ok_or_else(|| wire_err(METHOD_FEATURES_GET, "existing feature id"))
 }
 
 fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
-    serde_json::from_str(raw).map_err(|e| wire_add::wire_err(subject, e))
+    serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
 }
 
 fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
-    serde_json::to_string(value).map_err(|e| wire_add::wire_err("wire encode", e))
+    serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
 }

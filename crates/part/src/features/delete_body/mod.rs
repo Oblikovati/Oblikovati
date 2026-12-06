@@ -1,15 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Vertical `FeatureSlice` specification for `Modify.DeleteBody` (alias `"DB"`).
+//! Vertical `FeatureSlice` for `Modify.DeleteBody` (alias `"DB"`).
 
-use crate::feature::part::DeleteBodyDefinition;
-use crate::features::spec::{
-    FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::part::{DeleteBodyDefinition, PartFeatureDefinition},
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            panel_map, sel_val,
+        },
+        wire_helpers::{json_u64, resolve_body_key, scalar_int, wire_err},
+    },
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
-    wire::{METHOD_BODY_DELETE, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_BODY_DELETE, METHOD_FEATURES_ADD,
+        METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
+    },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_BODY_DELETE, "Delete a solid body"),
@@ -62,14 +75,59 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit,
+    scalars,
+    apply_edit,
 };
 
-/// Hydrate initial Browser Edit panel values from an authored [`DeleteBodyDefinition`].
-pub(crate) fn hydrate_edit(def: &DeleteBodyDefinition) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
-    values.insert(
-        "bodies".into(),
-        PanelValue::Selection(vec![format!("body:{}", def.source().0)]),
-    );
-    values
+pub(crate) fn wire_delete(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    body_index: i64,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let slots = evaluated.live_body_slots();
+    let idx = usize::try_from(body_index)
+        .map_err(|_| wire_err("delete body index", "non-negative body index"))?;
+    let slot = slots
+        .get(idx)
+        .ok_or_else(|| wire_err("delete body index", "live body index"))?;
+    let key = evaluated.body_reference_key(slot.0)?;
+    let def = DeleteBodyDefinition::new(key).map_err(|e| wire_err("delete body", e))?;
+    Ok(PartFeatureDefinition::DeleteBody(def))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::DeleteBody(d) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([("bodies", sel_val(vec![format!("body:{}", d.source().0)]))])
+}
+
+fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::DeleteBody(d) = def else {
+        return Vec::new();
+    };
+    vec![scalar_int(0, "Target Feature", d.source().0 as f64)]
+}
+
+fn apply_edit(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let args = req
+        .args
+        .0
+        .as_ref()
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex or bodyKey"))?;
+    if let Some(idx) = json_u64(args, "bodyIndex") {
+        return wire_delete(doc, eval, idx as i64);
+    }
+    let key = resolve_body_key(doc, eval, args)?;
+    let updated = DeleteBodyDefinition::new(key).map_err(|e| wire_err("edit deleteBody", e))?;
+    Ok(PartFeatureDefinition::DeleteBody(updated))
 }

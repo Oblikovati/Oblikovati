@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Shared declarative specification, panel builder, and real `RecipeCodec`
+//! Shared declarative specification, slice callbacks, panel builder, and real `RecipeCodec`
 //! used by all vertical Part `FeatureSlice` modules.
 
-use crate::feature::part::PartFeatureDefinition;
-use crate::feature::work_plane::WorkPlaneRecipe;
-use oblikovati_api::types::{BASE_ENVIRONMENT, ButtonStyle, PART_RIBBON};
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{part::PartFeatureDefinition, work_plane::WorkPlaneRecipe},
+};
+use oblikovati_api::{
+    types::{BASE_ENVIRONMENT, ButtonStyle, PART_RIBBON},
+    wire::{EditFeatureArgs, FeatureScalar},
+};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
     PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, RecipeCodec, SelectorKind,
     ShortcutChord, ToolLaunchMode, TriggerMode, WireEndpoint,
 };
 use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
 /// Static metadata owned by one vertical Part feature slice.
@@ -72,12 +79,31 @@ pub(crate) struct SectionBlueprint {
     pub(crate) fields: &'static [FieldBlueprint],
 }
 
-/// Complete declarative contract for one `PartFeatureKind` vertical slice.
-#[derive(Clone, Copy, Debug)]
+/// Slice-owned Browser Edit hydration callback.
+pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &ParameterSheet) -> InitialPanelValues;
+
+/// Slice-owned `METHOD_FEATURES_GET` scalar extraction callback.
+pub(crate) type FeatureScalarsFn =
+    fn(&PartFeatureDefinition, &ParameterSheet) -> Vec<FeatureScalar>;
+
+/// Slice-owned `METHOD_FEATURES_EDIT` non-destructive mutation callback.
+pub(crate) type ApplyEditFn = fn(
+    &mut PartDocument,
+    &mut PartEvaluationService,
+    &PartFeatureDefinition,
+    &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError>;
+
+/// Complete declarative contract and vertical callbacks for one `PartFeatureKind` slice.
+#[derive(Clone, Copy)]
 pub(crate) struct PartSliceSpec {
     pub(crate) meta: PartSliceMeta,
     pub(crate) sections: &'static [SectionBlueprint],
     pub(crate) primary_quantity_id: Option<&'static str>,
+    pub(crate) require_positive_primary: bool,
+    pub(crate) hydrate_edit: HydrateEditFn,
+    pub(crate) scalars: FeatureScalarsFn,
+    pub(crate) apply_edit: ApplyEditFn,
 }
 
 /// Hydrated panel values used when opening a slice in `ToolLaunchMode::Edit`.
@@ -122,9 +148,7 @@ fn build_keywords(m: &PartSliceMeta) -> Vec<String> {
         m.primary_word.to_ascii_lowercase(),
         m.alias.to_ascii_lowercase(),
     ];
-    for alias in m.aliases {
-        words.push(alias.to_ascii_lowercase());
-    }
+    words.extend(m.aliases.iter().map(|a| a.to_ascii_lowercase()));
     words
 }
 
@@ -189,54 +213,98 @@ pub(crate) fn build_panel(
 }
 
 fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelSection {
+    let controls = sec
+        .fields
+        .iter()
+        .map(|field| build_control(*field, values))
+        .collect();
     PanelSection {
         id: sec.id.into(),
         title: sec.title.into(),
         collapsed: sec.collapsed,
-        controls: sec
-            .fields
-            .iter()
-            .map(|field| build_control(*field, values))
-            .collect(),
+        controls,
     }
 }
 
 fn build_control(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
     match field {
-        FieldBlueprint::Selector {
-            id,
-            label,
-            kind,
-            min_count,
-            max_count,
-        } => selector_control(id, label, kind, min_count, max_count, values),
-        FieldBlueprint::Quantity {
-            id,
-            label,
-            dimension,
-            default_expr,
-        } => quantity_control(id, label, dimension, default_expr, values),
-        FieldBlueprint::Choice {
-            id,
-            label,
-            options,
-            default_selected,
-            radio,
-        } => choice_control(id, label, options, default_selected, radio, values),
-        FieldBlueprint::Toggle {
-            id,
-            label,
-            default_checked,
-        } => toggle_control(id, label, default_checked, values),
+        FieldBlueprint::Selector { .. } => build_selector_field(field, values),
+        FieldBlueprint::Quantity { .. } => build_quantity_field(field, values),
+        FieldBlueprint::Choice { .. } => build_choice_field(field, values),
+        FieldBlueprint::Toggle { .. } => build_toggle_field(field, values),
     }
+}
+
+fn build_selector_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Selector {
+        id,
+        label,
+        kind,
+        min_count,
+        max_count,
+    } = field
+    else {
+        unreachable!()
+    };
+    selector_control(id, label, kind, (min_count, max_count), values)
+}
+
+fn build_quantity_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Quantity {
+        id,
+        label,
+        dimension,
+        default_expr,
+    } = field
+    else {
+        unreachable!()
+    };
+    quantity_control(id, label, dimension, default_expr, values)
+}
+
+fn build_choice_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Choice {
+        id,
+        label,
+        options,
+        default_selected,
+        radio,
+    } = field
+    else {
+        unreachable!()
+    };
+    choice_control(id, label, options, default_selected, radio, values)
+}
+
+fn build_toggle_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Toggle {
+        id,
+        label,
+        default_checked,
+    } = field
+    else {
+        unreachable!()
+    };
+    toggle_control(id, label, default_checked, values)
 }
 
 fn selector_control(
     id: &str,
     label: &str,
     kind: SelectorKind,
-    min_count: usize,
-    max_count: Option<usize>,
+    bounds: (usize, Option<usize>),
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
     let selected_count = match values.get(id) {
@@ -247,8 +315,8 @@ fn selector_control(
         id: id.into(),
         label: label.into(),
         kind,
-        min_count,
-        max_count,
+        min_count: bounds.0,
+        max_count: bounds.1,
         selected_count,
     }
 }
