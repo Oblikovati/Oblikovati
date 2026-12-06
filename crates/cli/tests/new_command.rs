@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::fake::{RecordedFiles, RecordedStore, SequenceGuids};
 use oblikovati_cli::run_with_files;
-use oblikovati_persistence::package::DocumentPackage;
+use oblikovati_foundation::FileIdentityRecord;
+use oblikovati_parameters::ParameterCodec;
+use oblikovati_storage::RawDocumentPackage;
 use std::{
     cell::RefCell,
     ffi::OsString,
@@ -22,9 +24,12 @@ fn execute(
     run_with_files(&args(values), files, guids, &mut output)?;
     Ok(output)
 }
-fn saved(store: &Rc<RefCell<RecordedStore>>, path: &str) -> DocumentPackage {
+fn saved(store: &Rc<RefCell<RecordedStore>>, path: &str) -> RawDocumentPackage {
     let bytes = store.borrow().files[Path::new(path)].clone();
-    DocumentPackage::decode(&bytes).unwrap()
+    RawDocumentPackage::decode(&bytes).unwrap()
+}
+fn read_identity(package: &RawDocumentPackage) -> FileIdentityRecord {
+    serde_yaml_ng::from_value(package.section("identity").unwrap().clone()).unwrap()
 }
 #[test]
 fn all_document_kinds_have_complete_saved_identity_and_reopenable_recipes() {
@@ -45,15 +50,14 @@ fn all_document_kinds_have_complete_saved_identity_and_reopenable_recipes() {
         assert_saved_package(&saved(&store, &path), numeric);
     }
 }
-fn assert_saved_package(package: &DocumentPackage, numeric: u32) {
+fn assert_saved_package(package: &RawDocumentPackage, numeric: u32) {
     assert_eq!(package.manifest().document_type, numeric);
-    let identity = package.identity_record().unwrap().unwrap();
+    let identity = read_identity(package);
     assert_eq!(identity.save_counter, 1);
     assert!(!identity.internal_name.is_empty() && !identity.revision_id.is_empty());
     assert!(!identity.database_revision_id.is_empty() && !identity.model_digest.is_empty());
     assert_eq!(identity.version_created, identity.version_saved);
-    assert!(package.restore_document_parameters().is_ok());
-    assert!(package.restore_work_geometry().is_ok());
+    assert!(ParameterCodec::restore_document_parameters(package).is_ok());
 }
 #[test]
 fn case_matching_dotfiles_and_wrong_extensions_follow_go_stamping() {

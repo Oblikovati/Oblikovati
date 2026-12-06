@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use oblikovati_cli::{BUILD_MANIFEST, BuildIdentity, run};
-use oblikovati_persistence::load::PackageFileReader;
+use oblikovati_storage::PackageFileReader;
 use std::{
     ffi::OsString,
     io::{self, Write},

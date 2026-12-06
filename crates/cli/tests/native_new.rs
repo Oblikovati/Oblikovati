@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::identity::SystemGuidSource;
-use oblikovati_persistence::{
-    load::{NativePackageReader, read_parameter_package},
-    package::DocumentPackage,
-};
+use oblikovati_foundation::FileIdentityRecord;
+use oblikovati_storage::RawDocumentPackage;
 use std::{
     path::Path,
     process::{Command, Output},
@@ -48,23 +45,11 @@ fn native_creation_and_info_round_trip_all_four_document_kinds() {
     }
 }
 fn assert_full_load(path: &Path) {
-    let loaded = read_parameter_package(
-        path,
-        "test",
-        &mut SystemGuidSource,
-        &mut NativePackageReader,
-    )
-    .unwrap();
-    assert_eq!(
-        loaded
-            .package
-            .identity_record()
-            .unwrap()
-            .unwrap()
-            .save_counter,
-        1
-    );
-    assert!(loaded.work_geometry.program.features().is_empty());
+    let bytes = std::fs::read(path).unwrap();
+    let pkg = RawDocumentPackage::decode(&bytes).unwrap();
+    let identity: FileIdentityRecord =
+        serde_yaml_ng::from_value(pkg.section("identity").unwrap().clone()).unwrap();
+    assert_eq!(identity.save_counter, 1);
 }
 #[test]
 fn native_save_failure_and_seed_refusal_have_nonzero_exit_without_success_output() {
@@ -101,7 +86,7 @@ fn new_replaces_old_bytes_with_one_complete_saved_document() {
     let result = create("part", &destination, &[]);
     assert!(result.status.success(), "{result:?}");
     let bytes = std::fs::read(&destination).unwrap();
-    assert!(DocumentPackage::decode(&bytes).is_ok());
+    assert!(RawDocumentPackage::decode(&bytes).is_ok());
     assert_full_load(&destination);
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
 }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::fake::{RecordedFiles, RecordedStore, SequenceGuids};
 use oblikovati_cli::run_with_files;
-use oblikovati_persistence::package::DocumentPackage;
+use oblikovati_foundation::FileIdentityRecord;
+use oblikovati_parameters::ParameterCodec;
+use oblikovati_storage::RawDocumentPackage;
 use std::{
     cell::RefCell,
     ffi::OsString,
@@ -30,8 +32,11 @@ fn put_source(files: &RecordedFiles, kind: &str, name: &str, model: &str) {
         .files
         .insert("/source.opd".into(), encoded.into_bytes());
 }
-fn saved(store: &Rc<RefCell<RecordedStore>>, path: &str) -> DocumentPackage {
-    DocumentPackage::decode(&store.borrow().files[Path::new(path)]).unwrap()
+fn saved(store: &Rc<RefCell<RecordedStore>>, path: &str) -> RawDocumentPackage {
+    RawDocumentPackage::decode(&store.borrow().files[Path::new(path)]).unwrap()
+}
+fn read_identity(package: &RawDocumentPackage) -> FileIdentityRecord {
+    serde_yaml_ng::from_value(package.section("identity").unwrap().clone()).unwrap()
 }
 #[test]
 fn open_reports_each_reconstructed_kind_without_writing_source() {
@@ -81,12 +86,7 @@ fn assert_save_as_kind(numeric: &str, extension: &str) {
     .unwrap();
     let destination = format!("/renamed{extension}");
     let output = String::from_utf8(output).unwrap();
-    if numeric == "2" {
-        assert!(output.contains("Save warning: Express assembly cache unavailable:"));
-        assert!(output.contains("expected a presentation service"));
-    } else {
-        assert!(!output.contains("Save warning:"));
-    }
+    assert!(!output.contains("Save warning:"));
     assert!(output.ends_with(&format!("saved \"renamed\" as {destination}\n")));
     let package = saved(&store, &destination);
     assert_eq!(package.manifest().display_name, "renamed");
@@ -113,7 +113,7 @@ fn save_as_keeps_authored_names_and_current_recipe_sections() {
     assert_retained_sections(&copied, &original);
     assert_parameter_recipe(&copied);
 }
-fn assert_retained_sections(copied: &DocumentPackage, original: &DocumentPackage) {
+fn assert_retained_sections(copied: &RawDocumentPackage, original: &RawDocumentPackage) {
     assert_eq!(copied.manifest().display_name, "Authored Ω");
     assert_eq!(copied.streams(), original.streams());
     assert_eq!(
@@ -126,8 +126,8 @@ fn assert_retained_sections(copied: &DocumentPackage, original: &DocumentPackage
             .contains("vendorState: retained")
     );
 }
-fn assert_parameter_recipe(copied: &DocumentPackage) {
-    let restored = copied.restore_document_parameters().unwrap();
+fn assert_parameter_recipe(copied: &RawDocumentPackage) {
+    let restored = ParameterCodec::restore_document_parameters(copied).unwrap();
     assert_eq!(
         restored
             .parameters
@@ -244,10 +244,7 @@ fn reporting_failure_keeps_successfully_committed_save_as() {
     )
     .unwrap_err();
     assert!(error.contains("document output closed"));
-    let identity = saved(&store, "/copy.opd")
-        .identity_record()
-        .unwrap()
-        .unwrap();
+    let identity = read_identity(&saved(&store, "/copy.opd"));
     assert_eq!(identity.save_counter, 1);
 }
 #[test]
