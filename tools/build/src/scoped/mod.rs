@@ -2,6 +2,8 @@
 //! Crate-scoped and `--affected` inner-loop developer commands (`check|build|test|lint|cov|dup|verify`).
 
 mod args;
+#[cfg(test)]
+mod args_tests;
 mod commands;
 #[cfg(test)]
 mod tests;
