@@ -15,8 +15,8 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_f64, json_name, resolve_body_and_face, scalar, scalar_f64_at,
-            wire_err,
+            first_scalar_f64, json_datum_length, json_name, json_opt_length_cm,
+            resolve_body_and_face, scalar, scalar_f64_at, wire_err,
         },
     },
 };
@@ -113,7 +113,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (body, face) = resolve_body_and_face(doc, eval, v)?;
-    let recipe = hole_recipe(body, face, v);
+    let recipe = hole_recipe(doc, body, face, v)?;
     let def = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("hole", e))?;
     Ok((
         json_name(v, "Hole"),
@@ -121,13 +121,18 @@ pub(crate) fn wire_add(
     ))
 }
 
-fn hole_recipe(body: Vec<u8>, face: Vec<u8>, v: &Value) -> HoleRecipe {
-    let diameter = DatumLength::Constant(json_f64(v, "diameter").unwrap_or(0.6));
-    let extent = match json_f64(v, "depth") {
+fn hole_recipe(
+    doc: &PartDocument,
+    body: Vec<u8>,
+    face: Vec<u8>,
+    v: &Value,
+) -> Result<HoleRecipe, DomainError> {
+    let diameter = json_datum_length(doc, v, "diameter", 0.6)?;
+    let extent = match json_opt_length_cm(doc, v, "depth")? {
         Some(d) => HoleExtent::Distance(DatumLength::Constant(d)),
         None => HoleExtent::ThroughAll,
     };
-    HoleRecipe {
+    Ok(HoleRecipe {
         version: 1,
         body,
         face,
@@ -135,7 +140,7 @@ fn hole_recipe(body: Vec<u8>, face: Vec<u8>, v: &Value) -> HoleRecipe {
         diameter,
         extent,
         options: HoleOptions::default(),
-    }
+    })
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {

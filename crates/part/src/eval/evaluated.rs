@@ -195,6 +195,29 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("physical_properties", e))
     }
 
+    /// Compute real OCCT analytic physical properties for solid body `index` (excluding surface bodies).
+    pub fn solid_body_properties(
+        &self,
+        index: usize,
+    ) -> Result<AnalyticBodyProperties, DomainError> {
+        let solids: Vec<_> = self
+            .evaluation
+            .ordered_bodies()
+            .filter(|body| !body.is_surface())
+            .collect();
+        let body = solids.get(index).copied().ok_or_else(|| {
+            eval_err(
+                format!("body index {index}"),
+                format!("0 <= index < {}", solids.len()),
+            )
+        })?;
+        let key = body
+            .body_reference_key(&self.scope, self.document)
+            .map_err(|e| eval_err("body_reference_key", e))?;
+        body.physical_properties(&self.scope, self.document, key)
+            .map_err(|e| eval_err("physical_properties", e))
+    }
+
     /// Compute real OCCT analytic volumes for every live body (including multi-body outputs).
     pub fn all_body_volumes(&self) -> Result<Vec<(FeatureId, u32, f64)>, DomainError> {
         self.evaluation

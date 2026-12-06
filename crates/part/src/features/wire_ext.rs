@@ -15,7 +15,7 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BodyInfo, BodyTopology, BrepHandleArgs, BrepListResult, CreatePrimitiveArgs,
+    BodyInfo, BodyListResult, BodyTopology, BrepHandleArgs, BrepListResult, CreatePrimitiveArgs,
     ListWorkSurfacesResult, METHOD_BODY_LIST, METHOD_BREP_CREATE_FROM_DEFINITION,
     METHOD_BREP_CREATE_PRIMITIVE, METHOD_BREP_DELETE, METHOD_BREP_DESCRIBE, METHOD_BREP_LIST,
     METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
@@ -167,7 +167,9 @@ fn handle_body_list(
         .enumerate()
         .map(|(index, ((fid, _), solid))| build_body_info(index, fid, solid, &evaluated))
         .collect();
-    encode_json(&serde_json::json!({ "bodies": bodies? }))
+    encode_json(&BodyListResult {
+        bodies: Some(bodies?),
+    })
 }
 
 fn body_key_and_topo<'a>(

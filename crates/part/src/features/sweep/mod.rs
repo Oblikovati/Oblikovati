@@ -16,8 +16,8 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_bool, json_f64, json_name, json_u64, resolve_profile, scalar,
-            scalar_f64_at, wire_err,
+            first_scalar_f64, json_bool, json_name, json_opt_angle_rad, json_u64, resolve_profile,
+            scalar, scalar_f64_at, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -137,7 +137,7 @@ pub(crate) fn wire_add(
         DocumentSketchId(req_u64(v, "pathSketch")?),
         SketchEntityId(req_u64(v, "pathEntity")?),
     );
-    let twist = opt_angle(json_f64(v, "twistDeg"), "sweep twist")?;
+    let twist = opt_angle_rad(json_opt_angle_rad(doc, v, "twistDeg")?, "sweep twist")?;
     let surface = json_bool(v, "surface").unwrap_or(false);
     let recipe = sweep_recipe(profile, path, twist, surface);
     let def = SketchSweepDefinition::from_recipe(recipe).map_err(|e| wire_err("sweep", e))?;
@@ -195,7 +195,11 @@ fn sweep_version(surface: bool, has_twist: bool) -> u32 {
 }
 
 fn opt_angle(deg: Option<f64>, label: &str) -> Result<Option<DatumAngle>, DomainError> {
-    deg.map(|d| DatumAngle::constant(d.to_radians()))
+    opt_angle_rad(deg.map(f64::to_radians), label)
+}
+
+fn opt_angle_rad(rad: Option<f64>, label: &str) -> Result<Option<DatumAngle>, DomainError> {
+    rad.map(DatumAngle::constant)
         .transpose()
         .map_err(|e| wire_err(label, e))
 }

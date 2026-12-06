@@ -13,7 +13,7 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_f64, json_name, resolve_body_and_edges, scalar, wire_err,
+            first_scalar_f64, json_length_cm, json_name, resolve_body_and_edges, scalar, wire_err,
         },
     },
 };
@@ -97,7 +97,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (body, edges) = resolve_body_and_edges(doc, eval, v)?;
-    let distance = json_f64(v, "distance").unwrap_or(0.2);
+    let distance = json_length_cm(doc, v, "distance", 0.2)?;
     let def = PartFeatureDefinition::chamfer_constant(body, edges, distance)?;
     Ok((json_name(v, "Chamfer"), def))
 }

@@ -245,6 +245,14 @@ impl PartFeatureSlice {
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, eval, method, request_json)
     }
+
+    /// Synchronize associative `CutEdge` sketch projections in place without disturbing authored geometry.
+    pub fn sync_cut_edge_projections(
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+    ) -> Result<bool, DomainError> {
+        wire_cut_edges::sync_cut_edge_projections(doc, eval)
+    }
 }
 
 impl CommandSlice for PartFeatureSlice {

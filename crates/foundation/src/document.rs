@@ -216,6 +216,23 @@ impl<D: Document> EditHistory<D> {
         Ok(&mut self.current)
     }
 
+    /// Borrow the staged document inside an already-open transaction.
+    pub fn active_transaction_mut(&mut self) -> Result<&mut D, DomainError> {
+        if self.pending_before.is_none() {
+            return Err(DomainError::History {
+                operation: "active_transaction_mut",
+                detail: "no open transaction".into(),
+            });
+        }
+        Ok(&mut self.current)
+    }
+
+    /// Apply an evaluation-derived synchronization in place without pushing an undo record,
+    /// clearing redo history, or advancing the authored generation.
+    pub fn sync_derived_in_place(&mut self, f: impl FnOnce(&mut D)) {
+        f(&mut self.current);
+    }
+
     /// Commit the open transaction as one undo record and advance evaluation generation.
     pub fn commit(&mut self) -> Result<u64, DomainError> {
         let Some(before) = self.pending_before.take() else {

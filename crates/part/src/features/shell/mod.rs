@@ -15,7 +15,7 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_f64, json_name, resolve_body_and_face, scalar, wire_err,
+            first_scalar_f64, json_length_cm, json_name, resolve_body_and_face, scalar, wire_err,
         },
     },
 };
@@ -99,7 +99,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (body, face) = resolve_body_and_face(doc, eval, v)?;
-    let thickness = json_f64(v, "thickness").unwrap_or(0.2);
+    let thickness = json_length_cm(doc, v, "thickness", 0.2)?;
     let def = PartFeatureDefinition::shell_open_faces(body, vec![face], thickness)?;
     Ok((json_name(v, "Shell"), def))
 }

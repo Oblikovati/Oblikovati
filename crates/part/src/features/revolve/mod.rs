@@ -14,8 +14,8 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_bool, json_f64, json_name, json_u64, resolve_profile, scalar,
-            wire_err,
+            first_scalar_f64, json_angle_rad, json_bool, json_name, json_u64, resolve_profile,
+            scalar, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -122,8 +122,8 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (sk, sel) = resolve_profile(doc, v)?;
-    let deg = json_f64(v, "angleDeg").unwrap_or(360.0);
-    let angle = DatumAngle::constant(deg.to_radians()).map_err(|e| wire_err("revolve angle", e))?;
+    let rad = json_angle_rad(doc, v, "angleDeg", 360.0)?;
+    let angle = DatumAngle::constant(rad).map_err(|e| wire_err("revolve angle", e))?;
     let def = build_revolve_def(sk, sel, angle, v)?;
     Ok((
         json_name(v, "Revolution"),

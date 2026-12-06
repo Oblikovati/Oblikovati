@@ -156,6 +156,49 @@ impl PartDocument {
         Ok(())
     }
 
+    /// Append associative `CutEdge` projection records for one sketch.
+    pub(crate) fn append_sketch_cut_edge_projections(
+        &mut self,
+        sketch_id: DocumentSketchId,
+        added: Vec<(
+            FeatureId,
+            u32,
+            oblikovati_sketch::SketchEntityId,
+            Vec<oblikovati_sketch::SketchEntityId>,
+        )>,
+    ) -> Result<(), DomainError> {
+        self.sketches
+            .append_cut_edge_projections(sketch_id, added)
+            .map_err(|e| validation_err("append sketch cut edges", e))?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Synchronize derived associative cut-edge entities in place during evaluation
+    /// without marking the document dirty.
+    pub(crate) fn sync_sketch_cut_edges_in_place(
+        &mut self,
+        sketch_id: DocumentSketchId,
+        geometry: Sketch2D,
+        cut_edges: Vec<(
+            FeatureId,
+            u32,
+            oblikovati_sketch::SketchEntityId,
+            Vec<oblikovati_sketch::SketchEntityId>,
+        )>,
+    ) -> Result<(), DomainError> {
+        self.sketches
+            .replace_geometry(sketch_id, geometry)
+            .map_err(|e| validation_err("sync cut-edge geometry", e))?;
+        self.sketches
+            .replace_cut_edge_projections(sketch_id, cut_edges)
+            .map_err(|e| validation_err("sync cut-edge projections", e))?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation_derived();
+        Ok(())
+    }
+
     /// Delete a sketch only when no feature references it.
     pub fn delete_sketch(&mut self, sketch_id: DocumentSketchId) -> Result<(), DomainError> {
         invariants::require_sketch_unreferenced(sketch_id.0, &self.features)?;

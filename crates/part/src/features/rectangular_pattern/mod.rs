@@ -15,7 +15,7 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            json_f64, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
+            json_length_cm, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
             scalar_int, wire_err,
         },
     },
@@ -118,7 +118,7 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let source = FeatureId(resolve_source_feature_id(doc, v)?);
     let count = json_u64(v, "count").unwrap_or(2) as u32;
-    let step = json_f64(v, "spacing").unwrap_or(1.5);
+    let step = json_length_cm(doc, v, "spacing", 1.5)?;
     let def = PartFeatureDefinition::rectangular_pattern_solid(source, count, [step, 0.0, 0.0])?;
     Ok((json_name(v, "RectangularPattern"), def))
 }
