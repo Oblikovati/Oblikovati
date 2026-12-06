@@ -196,35 +196,30 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             true,
             true,
-            40,
-        ),
+            30,
+        )
+        .with_legacy_bridge(),
     ),
-    // CAD Bounded Context with explicit transitional strangler flag retired in T07 (#4270).
+    // Strict Drawing CAD Bounded Context (retired transitional strangler in T08 / #4271).
     (
         "oblikovati-drawing",
-        CrateRule {
-            transitional_strangler: true,
-            ..bc_rule(
-                &[
-                    "oblikovati-api",
-                    "oblikovati-foundation",
-                    "oblikovati-storage",
-                    "oblikovati-assets",
-                    "oblikovati-parameters",
-                    "oblikovati-command-core",
-                    "oblikovati-sketch",
-                    "oblikovati-part",
-                    "oblikovati-assembly",
-                    "oblikovati-automation",
-                    "oblikovati-martensite",
-                    "oblikovati-model",
-                    "oblikovati-persistence",
-                ],
-                true,
-                true,
-                40,
-            )
-        },
+        bc_rule(
+            &[
+                "oblikovati-api",
+                "oblikovati-foundation",
+                "oblikovati-storage",
+                "oblikovati-assets",
+                "oblikovati-parameters",
+                "oblikovati-command-core",
+                "oblikovati-sketch",
+                "oblikovati-part",
+                "oblikovati-assembly",
+            ],
+            true,
+            true,
+            30,
+        )
+        .with_legacy_bridge(),
     ),
     (
         "oblikovati-workspace",
@@ -403,6 +398,8 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-parameters",
                 "oblikovati-sketch",
                 "oblikovati-part",
+                "oblikovati-assembly",
+                "oblikovati-drawing",
                 "oblikovati-command-core",
             ],
             &[],
@@ -423,6 +420,8 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-assets",
                 "oblikovati-sketch",
                 "oblikovati-part",
+                "oblikovati-assembly",
+                "oblikovati-drawing",
             ],
             &[],
             false,
@@ -479,6 +478,8 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-command-core",
                 "oblikovati-parameters",
                 "oblikovati-assets",
+                "oblikovati-assembly",
+                "oblikovati-drawing",
             ],
             &[],
             false,
