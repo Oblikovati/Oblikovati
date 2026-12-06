@@ -27,6 +27,7 @@ mod native_validation;
 mod nextest;
 mod packaging;
 mod platform;
+mod pr_ready;
 mod process;
 mod quality;
 mod release_config;
@@ -73,6 +74,8 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["gui"] => quality::gui(root, runner),
         ["matrix"] => print_matrix(),
         ["ci-matrix"] => print_ci_matrix(),
+        ["gate", rest @ ..] => gate_stages::run(root, runner, rest),
+        ["pr-ready", rest @ ..] => pr_ready::run(root, runner, rest),
         ["version", channel] => print_version(root, runner, channel),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => dev_and_gate_task(arguments, root, runner),
@@ -86,7 +89,6 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
         ["affected", rest @ ..] => impact::run(root, runner, rest),
         ["git-check", rest @ ..] => git_check::run(root, runner, rest),
         ["docs", rest @ ..] => docs::run(root, runner, rest),
-        ["gate", rest @ ..] => gate_stages::run(root, runner, rest),
         ["gate-shard", out] => gate_shards::gate_shard(root, runner, Path::new(out)),
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
@@ -162,7 +164,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }
