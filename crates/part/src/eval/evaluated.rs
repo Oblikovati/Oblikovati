@@ -296,6 +296,29 @@ impl EvaluatedPart {
         Ok([vis, hid])
     }
 
+    /// Compute exact 3D bounding-box center across all transformed part instances via `BRepBndLib`.
+    pub fn transformed_bounds_center(
+        instances: &[(&Self, [f64; 16])],
+    ) -> Result<[f64; 3], DomainError> {
+        let shapes = collect_transformed_shapes(instances)?;
+        let refs: Vec<_> = shapes.iter().collect();
+        crate::kernel::prism::named::base_view::body_bounds_center(&refs)
+            .map_err(|e| eval_err("transformed_bounds_center", e))
+    }
+
+    /// Project all transformed part instances through one shared OCCT HLR engine with occlusion.
+    pub fn sample_transformed_hlr_polylines(
+        instances: &[(&Self, [f64; 16])],
+        frame: DrawingProjectionFrame,
+        deflection: f64,
+    ) -> Result<[Vec<Vec<[f64; 2]>>; 2], DomainError> {
+        let shapes = collect_transformed_shapes(instances)?;
+        crate::kernel::prism::named::assembly_projection::sample_hlr_shapes(
+            &shapes, frame, deflection,
+        )
+        .map_err(|e| eval_err("sample_transformed_hlr", e))
+    }
+
     fn sample_curve_list(
         &self,
         curves: &[crate::kernel::DrawingProjectedCurve],
@@ -341,6 +364,26 @@ impl EvaluatedPart {
             .or_else(|| self.evaluation.body_from_source(feature).ok())
             .ok_or_else(|| eval_err(format!("body {feature:?}"), "an active evaluated body"))
     }
+}
+
+fn collect_transformed_shapes(
+    instances: &[(&EvaluatedPart, [f64; 16])],
+) -> Result<Vec<martensite_tkbrep::topods::Shape>, DomainError> {
+    let mut shapes = Vec::new();
+    for (part, world_transform) in instances {
+        for body in part.evaluation.ordered_bodies() {
+            let native = body
+                .native_shape(&part.scope, part.document)
+                .map_err(|e| eval_err("native_shape", e))?;
+            let moved = crate::kernel::prism::named::assembly_projection::transform_shape_mat4(
+                native,
+                world_transform,
+            )
+            .map_err(|e| eval_err("transform_shape", e))?;
+            shapes.push(moved);
+        }
+    }
+    Ok(shapes)
 }
 
 fn eval_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {

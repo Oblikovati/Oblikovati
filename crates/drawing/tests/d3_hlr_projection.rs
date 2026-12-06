@@ -313,3 +313,116 @@ fn assembly_to_drawing_projects_multi_occurrence_evaluated_assembly() {
     let shaded = DrawingProjectionService::sample_shaded_assembly(&view, &evaluated_asm).unwrap();
     assert!(!shaded.is_empty());
 }
+
+fn build_box_part(doc_id: u64, w: f64, d: f64, h: f64) -> EvaluatedPart {
+    let mut part = PartDocument::new(DocumentId::new(doc_id).unwrap(), "Box");
+    let mut eval = PartEvaluationService::new();
+    let sk = part
+        .add_sketch("Rect", xy_plane(0.0), rect_sketch(0.0, 0.0, w, d))
+        .unwrap();
+    let _ = add_part_feature(
+        &mut part,
+        &mut eval,
+        featureargs::KIND_EXTRUDE,
+        json!({ "sketch": sk.0, "distance": h }),
+    );
+    eval.evaluate(&mut part).unwrap()
+}
+
+#[test]
+#[allow(clippy::arc_with_non_send_sync)]
+fn assembly_hlr_occludes_small_block_behind_larger_plate_and_supports_mirrored_transforms() {
+    // Large front plate: X=[0..10], Y=[0..1], Z=[0..10].
+    let plate = Arc::new(build_box_part(720, 10.0, 1.0, 10.0));
+    // Small rear block: X=[0..2], Y=[0..2], Z=[0..2], translated to X=[4..6], Y=[5..7], Z=[4..6].
+    let block = Arc::new(build_box_part(721, 2.0, 2.0, 2.0));
+
+    let mut asm = AssemblyDocument::new(DocumentId::new(722).unwrap(), "OccludeAsm");
+    let _ = asm
+        .place_occurrence("Plate:1", "plate.opd", identity_transform())
+        .unwrap();
+    let _ = asm
+        .place_occurrence(
+            "Block:1",
+            "block.opd",
+            vec![
+                1.0, 0.0, 0.0, 4.0, 0.0, 1.0, 0.0, 5.0, 0.0, 0.0, 1.0, 4.0, 0.0, 0.0, 0.0, 1.0,
+            ],
+        )
+        .unwrap();
+
+    let mut reg = ComponentSnapshotRegistry::new();
+    reg.insert_part("plate.opd", Arc::clone(&plate));
+    reg.insert_part("block.opd", Arc::clone(&block));
+    let mut eval = AssemblyEvaluationService::new();
+    let evaluated_asm = eval.evaluate_full(&asm, &reg).unwrap();
+
+    // BASE_VIEW_FRONT views from -Y toward +Y; the plate at Y=[0..1] fully occludes the block at Y=[5..7].
+    let view_hl = make_view(
+        "FrontHL",
+        BASE_VIEW_FRONT,
+        1.0,
+        HIDDEN_LINE_VIEW_STYLE,
+        [100.0, 100.0],
+    );
+    let hl = DrawingProjectionService::project_assembly(&view_hl, &evaluated_asm).unwrap();
+    assert!(
+        hl.hidden_count > 0,
+        "rear block edges must appear as hidden"
+    );
+    // Hidden lines must exist strictly inside the plate interior [80..120, 80..120] around center (100, 100).
+    let has_interior_hidden = hl.lines.iter().filter(|l| l.hidden).any(|l| {
+        l.points
+            .iter()
+            .any(|p| (p[0] - 100.0).abs() < 25.0 && (p[1] - 100.0).abs() < 25.0)
+    });
+    assert!(
+        has_interior_hidden,
+        "occluded rear block edges must project inside the plate interior as hidden"
+    );
+    // Zero visible lines may lie strictly inside the front plate's unobstructed interior core.
+    let has_interior_visible = hl.lines.iter().filter(|l| !l.hidden).any(|l| {
+        l.points
+            .iter()
+            .all(|p| (p[0] - 100.0).abs() < 25.0 && (p[1] - 100.0).abs() < 25.0)
+    });
+    assert!(
+        !has_interior_visible,
+        "rear block behind larger front plate must not emit visible edges inside the plate"
+    );
+
+    // HIDDEN_LINE_REMOVED removes all hidden edges, leaving only the front plate silhouette.
+    let view_hlr = make_view(
+        "FrontHLR",
+        BASE_VIEW_FRONT,
+        1.0,
+        HIDDEN_LINE_REMOVED_VIEW_STYLE,
+        [100.0, 100.0],
+    );
+    let hlr = DrawingProjectionService::project_assembly(&view_hlr, &evaluated_asm).unwrap();
+    assert!(hlr.lines.iter().all(|l| !l.hidden));
+    let hlr_interior = hlr.lines.iter().any(|l| {
+        l.points
+            .iter()
+            .all(|p| (p[0] - 100.0).abs() < 25.0 && (p[1] - 100.0).abs() < 25.0)
+    });
+    assert!(
+        !hlr_interior,
+        "occluded block must disappear completely in HIDDEN_LINE_REMOVED_VIEW_STYLE"
+    );
+
+    // Mirrored (det < 0) + scaled occurrence transform must project cleanly without failure.
+    let mut mirror_asm = AssemblyDocument::new(DocumentId::new(723).unwrap(), "MirrorAsm");
+    let _ = mirror_asm
+        .place_occurrence(
+            "Mirrored:1",
+            "block.opd",
+            vec![
+                -2.0, 0.0, 0.0, 10.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+            ],
+        )
+        .unwrap();
+    let eval_mirror = eval.evaluate_full(&mirror_asm, &reg).unwrap();
+    let mirror_proj = DrawingProjectionService::project_assembly(&view_hl, &eval_mirror).unwrap();
+    assert!(mirror_proj.visible_count > 0);
+}

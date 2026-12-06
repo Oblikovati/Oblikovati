@@ -198,7 +198,7 @@ fn drawing_projection_shapes(
     let hidden = classified_curves(&output, &projector, false, history, document)?;
     Ok(DrawingProjection { visible, hidden })
 }
-fn projection_axis(frame: DrawingProjectionFrame) -> Result<Axis2, String> {
+pub(super) fn projection_axis(frame: DrawingProjectionFrame) -> Result<Axis2, String> {
     if frame
         .origin
         .iter()

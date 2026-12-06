@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact HLR drawing view projection over immutable `EvaluatedPart` and `EvaluatedAssembly` snapshots.
 
-use crate::{codec::SavedDrawingLine, model::DrawingBaseViewDefinition, tolerances::NORM_EPS};
+use crate::{codec::SavedDrawingLine, model::DrawingBaseViewDefinition};
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DrawingViewStyle, FROM_BASE_VIEW_STYLE,
     HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE,
     SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
 };
-use oblikovati_assembly::{EvaluatedAssembly, EvaluatedOccurrence};
+use oblikovati_assembly::EvaluatedAssembly;
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart, FeatureEvaluationStatus};
 
@@ -39,21 +39,19 @@ impl DrawingProjectionService {
         build_projected_view(view, &vis, &hid)
     }
 
-    /// Project every visible occurrence of an [`EvaluatedAssembly`] in world coordinates.
+    /// Project every visible occurrence of an [`EvaluatedAssembly`] through one shared HLR engine.
     pub fn project_assembly(
         view: &DrawingBaseViewDefinition,
         assembly: &EvaluatedAssembly,
     ) -> Result<ProjectedDrawingView, DomainError> {
         validate_view_placement(view)?;
-        let origin = assembly_bounds_center(assembly)?;
+        let instances = collect_assembly_instances(assembly)?;
+        let origin = EvaluatedPart::transformed_bounds_center(&instances)?;
         let world_frame = view_frame(view, origin)?;
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
-        let mut all_vis = Vec::new();
-        let mut all_hid = Vec::new();
-        for occ in assembly.occurrences() {
-            append_occurrence_hlr(occ, world_frame, deflection, &mut all_vis, &mut all_hid)?;
-        }
-        build_projected_view(view, &all_vis, &all_hid)
+        let [vis, hid] =
+            EvaluatedPart::sample_transformed_hlr_polylines(&instances, world_frame, deflection)?;
+        build_projected_view(view, &vis, &hid)
     }
 
     /// Slice and project an immutable [`EvaluatedPart`] for a drawing section view.
@@ -114,19 +112,21 @@ impl DrawingProjectionService {
     }
 }
 
-fn append_occurrence_hlr(
-    occ: &EvaluatedOccurrence,
-    world_frame: DrawingProjectionFrame,
-    deflection: f64,
-    out_vis: &mut Vec<Vec<[f64; 2]>>,
-    out_hid: &mut Vec<Vec<[f64; 2]>>,
-) -> Result<(), DomainError> {
-    require_part_healthy(&occ.part)?;
-    let local_frame = world_to_local_frame(world_frame, &occ.world_transform);
-    let [vis, hid] = occ.part.sample_hlr_polylines(local_frame, deflection)?;
-    out_vis.extend(vis);
-    out_hid.extend(hid);
-    Ok(())
+fn collect_assembly_instances(
+    assembly: &EvaluatedAssembly,
+) -> Result<Vec<(&EvaluatedPart, [f64; 16])>, DomainError> {
+    if assembly.occurrences().is_empty() {
+        return Err(proj_err(
+            "assembly",
+            "at least one visible evaluated occurrence",
+        ));
+    }
+    let mut instances = Vec::with_capacity(assembly.occurrences().len());
+    for occ in assembly.occurrences() {
+        require_part_healthy(&occ.part)?;
+        instances.push((occ.part.as_ref(), occ.world_transform));
+    }
+    Ok(instances)
 }
 
 fn require_part_healthy(part: &EvaluatedPart) -> Result<(), DomainError> {
@@ -275,64 +275,6 @@ fn sheet_rotation(deg: f64) -> (f64, f64) {
         180.0 => (0.0, -1.0),
         270.0 => (-1.0, 0.0),
         other => other.to_radians().sin_cos(),
-    }
-}
-
-fn assembly_bounds_center(assembly: &EvaluatedAssembly) -> Result<[f64; 3], DomainError> {
-    if assembly.occurrences().is_empty() {
-        return Err(proj_err(
-            "assembly",
-            "at least one visible evaluated occurrence",
-        ));
-    }
-    let mut sum = [0.0; 3];
-    for occ in assembly.occurrences() {
-        let local = occ.part.bounds_center()?;
-        let world = apply_mat4(&occ.world_transform, local);
-        for axis in 0..3 {
-            sum[axis] += world[axis];
-        }
-    }
-    let n = assembly.occurrences().len() as f64;
-    Ok([sum[0] / n, sum[1] / n, sum[2] / n])
-}
-
-fn world_to_local_frame(frame: DrawingProjectionFrame, m: &[f64; 16]) -> DrawingProjectionFrame {
-    let t = [m[3], m[7], m[11]];
-    let rel = [
-        frame.origin[0] - t[0],
-        frame.origin[1] - t[1],
-        frame.origin[2] - t[2],
-    ];
-    DrawingProjectionFrame {
-        origin: mul_rot_transpose(m, rel),
-        normal: normalize3(mul_rot_transpose(m, frame.normal)),
-        x_direction: normalize3(mul_rot_transpose(m, frame.x_direction)),
-    }
-}
-
-fn apply_mat4(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
-    [
-        m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
-        m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
-        m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
-    ]
-}
-
-fn mul_rot_transpose(m: &[f64; 16], v: [f64; 3]) -> [f64; 3] {
-    [
-        m[0] * v[0] + m[4] * v[1] + m[8] * v[2],
-        m[1] * v[0] + m[5] * v[1] + m[9] * v[2],
-        m[2] * v[0] + m[6] * v[1] + m[10] * v[2],
-    ]
-}
-
-fn normalize3(v: [f64; 3]) -> [f64; 3] {
-    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if len <= NORM_EPS {
-        [0.0, 0.0, 1.0]
-    } else {
-        [v[0] / len, v[1] / len, v[2] / len]
     }
 }
 

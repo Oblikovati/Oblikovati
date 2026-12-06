@@ -141,6 +141,35 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
     assert!(eval.datum_point(missing).is_err());
     assert!(eval.physical_properties(missing).is_err());
     assert!(eval.tessellate_body(missing, mesh).is_err());
+
+    // Multi-instance transformed bounds center & shared-HLR projection (rigid + non-uniform/mirrored).
+    let id_m = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ];
+    let mirrored_scaled = [
+        -2.0, 0.0, 0.0, 10.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ];
+    let multi_center =
+        crate::EvaluatedPart::transformed_bounds_center(&[(&eval, id_m), (&eval, mirrored_scaled)])
+            .unwrap();
+    // Union X spans [0, 10] -> center X = 5.0.
+    assert!((multi_center[0] - 5.0).abs() < 1.0e-3);
+    let multi_frame = DrawingProjectionFrame {
+        origin: multi_center,
+        normal: [0.0, 0.0, 1.0],
+        x_direction: [1.0, 0.0, 0.0],
+    };
+    let [mvis, _mhid] = crate::EvaluatedPart::sample_transformed_hlr_polylines(
+        &[(&eval, id_m), (&eval, mirrored_scaled)],
+        multi_frame,
+        0.05,
+    )
+    .unwrap();
+    assert!(!mvis.is_empty());
+    assert!(crate::EvaluatedPart::transformed_bounds_center(&[]).is_err());
+    let mut bad_m = id_m;
+    bad_m[3] = f64::NAN;
+    assert!(crate::EvaluatedPart::transformed_bounds_center(&[(&eval, bad_m)]).is_err());
 }
 
 #[test]
