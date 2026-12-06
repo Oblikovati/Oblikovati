@@ -81,7 +81,7 @@ pub(crate) fn analyze(
 /// Example: `let report = oblikovati_build::impact::classify(&graph, "origin/rust-work", &files);`.
 pub fn classify(graph: &WorkspaceGraph, base_ref: &str, changed_files: &[String]) -> ImpactReport {
     let changed_files = normalize_paths(changed_files);
-    let escalation_reasons = find_escalations(&changed_files);
+    let escalation_reasons = find_escalations(graph, &changed_files);
     let full_workspace = !escalation_reasons.is_empty();
     let direct = find_direct_crates(graph, &changed_files);
     let affected = resolve_affected_set(graph, &direct, full_workspace);
@@ -230,24 +230,44 @@ fn normalize_paths(files: &[String]) -> Vec<String> {
     set.into_iter().collect()
 }
 
-fn find_escalations(files: &[String]) -> Vec<String> {
+fn find_escalations(graph: &WorkspaceGraph, files: &[String]) -> Vec<String> {
     let mut reasons = Vec::new();
     for file in files {
-        if ESCALATION_FILES.contains(&file.as_str()) || file.starts_with("tools/build/") {
-            reasons.push(format!("workspace/toolchain edit: {file}"));
+        if let Some(reason) = escalation_reason(graph, file) {
+            reasons.push(reason);
         }
     }
     reasons
 }
 
+fn escalation_reason(graph: &WorkspaceGraph, file: &str) -> Option<String> {
+    if ESCALATION_FILES.contains(&file) || file.starts_with("tools/build/") {
+        return Some(format!("workspace/toolchain edit: {file}"));
+    }
+    if graph.owner_of(file).is_none() && !is_doc_path(file) && !file.starts_with("web/") {
+        return Some(format!("unclassified non-crate edit: {file}"));
+    }
+    None
+}
+
 fn find_direct_crates(graph: &WorkspaceGraph, files: &[String]) -> BTreeSet<String> {
     let mut direct = BTreeSet::new();
     for file in files {
-        if let Some(owner) = graph.owner_of(file) {
+        if let Some(owner) = direct_crate_owner(graph, file) {
             direct.insert(owner.to_owned());
         }
     }
     direct
+}
+
+fn direct_crate_owner<'a>(graph: &'a WorkspaceGraph, file: &str) -> Option<&'a str> {
+    if let Some(owner) = graph.owner_of(file) {
+        return Some(owner);
+    }
+    if file.starts_with("web/") && graph.nodes.contains_key("oblikovati-web") {
+        return Some("oblikovati-web");
+    }
+    None
 }
 
 fn partition_crates(

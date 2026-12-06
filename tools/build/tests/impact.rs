@@ -129,6 +129,52 @@ fn lockfile_workspace_and_build_tool_edits_escalate_to_full_workspace() {
 }
 
 #[test]
+fn unclassified_non_doc_non_crate_files_fail_closed_to_full_workspace() {
+    let graph = sample_workspace_graph();
+    for trigger in [
+        ".github/workflows/ci.yml",
+        ".github/actions/setup/action.yml",
+        ".jscpd.json",
+        ".markdownlint-cli2.jsonc",
+        "package.json",
+        "package-lock.json",
+        ".githooks/pre-commit",
+        "tools/with-xvfb.sh",
+        "tools/git/commit_message.py",
+        "tools/bdd/runner.rs",
+        "architecture/rust-port/behavior-parity.json",
+    ] {
+        let report = classify(&graph, "origin/rust-work", &[trigger.into()]);
+        assert!(
+            report.full_workspace,
+            "expected fail-closed escalation for {trigger}"
+        );
+        assert!(!report.docs_only);
+        assert!(report.wasm_impacted);
+        assert_eq!(report.all_crates().len(), graph.nodes.len());
+        assert!(
+            report
+                .escalation_reasons
+                .iter()
+                .any(|reason| reason.contains(trigger)),
+            "expected escalation reason citing {trigger}, got {:?}",
+            report.escalation_reasons
+        );
+    }
+}
+
+#[test]
+fn web_asset_edits_select_oblikovati_web_and_flag_wasm_without_full_escalation() {
+    let graph = sample_workspace_graph();
+    let report = classify(&graph, "origin/rust-work", &["web/index.html".into()]);
+    assert!(!report.docs_only);
+    assert!(!report.full_workspace);
+    assert!(report.wasm_impacted);
+    assert_eq!(report.directly_changed_crates, ["oblikovati-web"]);
+    assert_eq!(report.all_crates(), ["oblikovati-web"]);
+}
+
+#[test]
 fn live_workspace_metadata_classifies_foundation_docs_and_cli_json() {
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")

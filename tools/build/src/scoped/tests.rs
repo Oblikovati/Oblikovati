@@ -65,7 +65,7 @@ fn write_cov_report(root: &Path, arguments: &[&str]) -> BuildResult<String> {
 fn fixture_metadata(root: &Path) -> String {
     serde_json::json!({
         "workspace_root": root,
-        "workspace_members": ["sketch", "head"],
+        "workspace_members": ["sketch", "head", "bdd"],
         "packages": [
             {
                 "id": "sketch",
@@ -79,6 +79,14 @@ fn fixture_metadata(root: &Path) -> String {
                 "id": "head",
                 "name": "oblikovati-head",
                 "manifest_path": root.join("crates/head/Cargo.toml"),
+                "license": "GPL-2.0-only",
+                "targets": [],
+                "dependencies": []
+            },
+            {
+                "id": "bdd",
+                "name": "oblikovati-bdd",
+                "manifest_path": root.join("crates/bdd/Cargo.toml"),
                 "license": "GPL-2.0-only",
                 "targets": [],
                 "dependencies": []
@@ -112,6 +120,14 @@ fn make_fixture(nextest: bool, changed: &[&str]) -> ScopedRunner {
     );
     tree.put(
         "crates/head/src/lib.rs",
+        "// SPDX-License-Identifier: GPL-2.0-only\n",
+    );
+    tree.put(
+        "crates/bdd/Cargo.toml",
+        "[package]\nname = \"oblikovati-bdd\"\n",
+    );
+    tree.put(
+        "crates/bdd/src/lib.rs",
         "// SPDX-License-Identifier: GPL-2.0-only\n",
     );
     ScopedRunner {
@@ -228,6 +244,46 @@ fn affected_docs_only_skips_cargo_and_runs_docs_checks() {
 
     let empty = make_fixture(false, &[]);
     run(empty.tree.root(), &empty, "verify", &["--affected"]).unwrap();
+}
+
+#[test]
+fn mixed_crate_and_markdown_edits_run_changed_docs_and_skip_bdd() {
+    let mixed = make_fixture(false, &["crates/sketch/src/lib.rs", "README.md"]);
+    run(mixed.tree.root(), &mixed, "lint", &["--affected"]).unwrap();
+    run(mixed.tree.root(), &mixed, "verify", &["--affected"]).unwrap();
+    let calls = mixed.calls.borrow();
+    assert!(calls.iter().any(|c| c.contains(&"clippy".into())));
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.contains(&"markdownlint-cli2".into()) && c.contains(&"README.md".into()))
+    );
+    drop(calls);
+
+    let bdd_only = make_fixture(false, &["crates/bdd/src/lib.rs"]);
+    run(bdd_only.tree.root(), &bdd_only, "check", &["--affected"]).unwrap();
+    let bdd_calls = bdd_only.calls.borrow();
+    assert!(
+        !bdd_calls
+            .iter()
+            .any(|c| c.contains(&"oblikovati-bdd".into()))
+    );
+    drop(bdd_calls);
+
+    run(
+        bdd_only.tree.root(),
+        &bdd_only,
+        "check",
+        &["-p", "oblikovati-bdd"],
+    )
+    .unwrap();
+    assert!(
+        bdd_only
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c.contains(&"oblikovati-bdd".into()))
+    );
 }
 
 #[test]

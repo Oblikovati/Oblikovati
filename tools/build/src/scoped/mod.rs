@@ -49,13 +49,7 @@ fn resolve_selection(
     target: &ScopeTarget,
 ) -> BuildResult<TargetSelection> {
     match target {
-        ScopeTarget::Packages(names) => {
-            let mut resolved = Vec::with_capacity(names.len());
-            for name in names {
-                resolved.push(resolve_one_crate(graph, name)?);
-            }
-            Ok(TargetSelection::Crates(resolved))
-        }
+        ScopeTarget::Packages(names) => resolve_crate_list(graph, names),
         ScopeTarget::Affected { base } => resolve_affected(root, runner, graph, base.as_deref()),
     }
 }
@@ -71,12 +65,20 @@ fn resolve_affected(
     if report.docs_only {
         return Ok(TargetSelection::DocsOnly);
     }
-    let names = report.all_crates();
+    let names: Vec<String> = report
+        .all_crates()
+        .into_iter()
+        .filter(|name| name != "oblikovati-bdd")
+        .collect();
+    resolve_crate_list(graph, &names)
+}
+
+fn resolve_crate_list(graph: &WorkspaceGraph, names: &[String]) -> BuildResult<TargetSelection> {
     if names.is_empty() {
         return Ok(TargetSelection::Empty);
     }
     let mut resolved = Vec::with_capacity(names.len());
-    for name in &names {
+    for name in names {
         resolved.push(resolve_one_crate(graph, name)?);
     }
     Ok(TargetSelection::Crates(resolved))
@@ -102,7 +104,7 @@ fn dispatch_selection(
     selection: TargetSelection,
 ) -> BuildResult<()> {
     match selection {
-        TargetSelection::DocsOnly => run_docs_only(root, runner, command),
+        TargetSelection::DocsOnly => run_docs_only(root, runner, command, affected_base(options)),
         TargetSelection::Empty => {
             println!("No affected crates for {command}.");
             Ok(())
@@ -113,12 +115,24 @@ fn dispatch_selection(
     }
 }
 
-fn run_docs_only(root: &Path, runner: &dyn Runner, command: &str) -> BuildResult<()> {
+fn affected_base(options: &ScopedOptions) -> Option<&str> {
+    match &options.target {
+        ScopeTarget::Affected { base } => base.as_deref(),
+        ScopeTarget::Packages(_) => None,
+    }
+}
+
+fn run_docs_only(
+    root: &Path,
+    runner: &dyn Runner,
+    command: &str,
+    base: Option<&str>,
+) -> BuildResult<()> {
     if matches!(command, "lint" | "verify") {
         println!(
             "Affected files are docs-only; skipping Cargo compilation and running docs checks."
         );
-        return docs::check_changed(root, runner, None);
+        return docs::check_changed(root, runner, base);
     }
     println!("Affected files are docs-only; skipping Cargo {command}.");
     Ok(())

@@ -3,7 +3,7 @@
 
 use super::{
     ResolvedCrate,
-    args::{ScopedOptions, TestMode},
+    args::{ScopeTarget, ScopedOptions, TestMode},
 };
 use crate::{
     cargo_tree::Metadata,
@@ -28,10 +28,10 @@ pub(super) fn run_for_crates(
         "check" => run_cargo_op(root, runner, "check", crates),
         "build" => run_cargo_op(root, runner, "build", crates),
         "test" => run_tests(root, runner, crates, options),
-        "lint" => run_lint(root, runner, crates, options.fix),
+        "lint" => run_lint(root, runner, crates, options),
         "cov" => run_cov(root, runner, metadata, crates),
         "dup" => run_dup(root, runner, crates),
-        "verify" => run_verify(root, runner, metadata, crates),
+        "verify" => run_verify(root, runner, metadata, crates, options),
         other => Err(format!("scoped command {other:?}: unsupported command")),
     }
 }
@@ -156,11 +156,14 @@ fn run_lint(
     root: &Path,
     runner: &dyn Runner,
     crates: &[ResolvedCrate],
-    fix: bool,
+    options: &ScopedOptions,
 ) -> BuildResult<()> {
     for pkg in crates {
-        run_fmt_and_clippy(root, runner, &pkg.name, fix)?;
+        run_fmt_and_clippy(root, runner, &pkg.name, options.fix)?;
         docs::check_dir(root, &root.join(&pkg.rel_dir))?;
+    }
+    if let ScopeTarget::Affected { base } = &options.target {
+        docs::check_changed(root, runner, base.as_deref())?;
     }
     quality::gate_archguard(root, runner)
 }
@@ -261,8 +264,9 @@ fn run_verify(
     runner: &dyn Runner,
     metadata: &Metadata,
     crates: &[ResolvedCrate],
+    options: &ScopedOptions,
 ) -> BuildResult<()> {
-    run_lint(root, runner, crates, false)?;
+    run_lint(root, runner, crates, options)?;
     run_cov(root, runner, metadata, crates)?;
     run_dup(root, runner, crates)?;
     for pkg in crates {
