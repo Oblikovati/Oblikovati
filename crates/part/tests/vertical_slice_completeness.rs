@@ -2,7 +2,8 @@
 //! Contract integration test verifying vertical-slice completeness across all 24 `PartFeatureKind`
 //! variants: `ui.search`, `commands.execute`, `commandLine.submit`, typed wire round-trip
 //! (`features.add`/`workPlanes.create`/`workAxes.create`/`workPoints.create`/`body.delete`,
-//! `features.get`, `features.edit`), Browser Edit (`edit_tool`), and ADR-0048 alias/chord rules.
+//! `features.get`, `features.edit` with measurable mutation), Browser Edit (`edit_tool`),
+//! and ADR-0048 alias/chord rules.
 #![allow(unused_crate_dependencies)]
 
 mod slice_fixture;
@@ -11,8 +12,8 @@ mod slice_sketches;
 use oblikovati_api::{
     types::BASE_ENVIRONMENT,
     wire::{
-        EditFeatureArgs, ExecuteCommandArgs, FeatureDetailResult, FeatureRefArgs,
-        METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, SearchCommandsArgs, SubmitCommandLineArgs,
+        ExecuteCommandArgs, FeatureDetailResult, FeatureRefArgs, METHOD_FEATURES_EDIT,
+        METHOD_FEATURES_GET, SearchCommandsArgs, SubmitCommandLineArgs,
     },
 };
 use oblikovati_command_core::{
@@ -21,7 +22,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::FeatureId;
 use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
-use slice_fixture::{PartFixture, edit_scalars_for};
+use slice_fixture::PartFixture;
 
 fn part_catalog_state() -> CatalogState {
     CatalogState {
@@ -57,11 +58,8 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
         let desc = slice
             .command_descriptor()
             .into_option()
-            .expect("provided descriptor");
-        let grammar = slice
-            .command_bar_grammar()
-            .into_option()
-            .expect("provided grammar");
+            .expect("descriptor");
+        let grammar = slice.command_bar_grammar().into_option().expect("grammar");
 
         // 1. `ui.search` finds it by display name AND by alias.
         for query in [desc.display_name.as_str(), desc.alias.as_str()] {
@@ -74,7 +72,7 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
                     .as_deref()
                     .unwrap_or_default()
                     .iter()
-                    .any(|item| item.id == desc.id),
+                    .any(|i| i.id == desc.id),
                 "ui.search({query:?}) must find {}",
                 desc.id
             );
@@ -95,89 +93,103 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
             });
             assert!(
                 started.error.is_empty(),
-                "commandLine.submit({trigger:?}) failed for {}: {started:?}",
-                desc.id
+                "submit({trigger:?}) failed: {started:?}"
             );
-            assert!(
-                started.awaiting && repl.active_tool().is_some(),
-                "commandLine.submit({trigger:?}) must activate tool for {}",
-                desc.id
-            );
+            assert!(started.awaiting && repl.active_tool().is_some());
             let initial_prompt = started.prompt.clone();
-            let first_opt = grammar
-                .prompt_options
-                .first()
-                .expect("slice declares at least one prompt option");
+            let first_opt = grammar.prompt_options.first().expect("prompt option");
             let advanced = repl.submit(&SubmitCommandLineArgs {
                 line: first_opt.clone(),
             });
             assert!(
                 advanced.error.is_empty(),
-                "advancing prompt with {first_opt:?} failed for {}: {advanced:?}",
-                desc.id
+                "option {first_opt:?} failed: {advanced:?}"
             );
-            assert_ne!(
-                advanced.prompt, initial_prompt,
-                "prompt must advance for {}",
-                desc.id
-            );
+            assert_ne!(advanced.prompt, initial_prompt);
             let _ = repl.escape();
         }
     }
 }
 
 #[test]
-fn every_part_feature_kind_roundtrips_wire_add_get_edit_and_browser_edit() {
+fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edit() {
     for &kind in PartFeatureKind::ALL {
         let mut fixture = PartFixture::new(kind);
         let feature_id = fixture.wire_create(kind);
-
-        // `features.get` round-trip.
-        let get_req = serde_json::to_string(&FeatureRefArgs { id: feature_id }).unwrap();
-        let got_json = PartFeatureSlice::dispatch_wire(
-            &mut fixture.doc,
-            &mut fixture.eval,
-            METHOD_FEATURES_GET,
-            &get_req,
-        )
-        .unwrap_or_else(|e| panic!("features.get failed for {kind:?}: {e}"));
-        let got: FeatureDetailResult = serde_json::from_str(&got_json).unwrap();
-        assert_eq!(got.feature.feature_info.id, feature_id);
-
-        // `features.edit` round-trip.
-        let edit_req = serde_json::to_string(&EditFeatureArgs {
-            id: feature_id,
-            scalars: edit_scalars_for(kind),
-            ..EditFeatureArgs::default()
-        })
-        .unwrap();
-        let edited_json = PartFeatureSlice::dispatch_wire(
-            &mut fixture.doc,
-            &mut fixture.eval,
-            METHOD_FEATURES_EDIT,
-            &edit_req,
-        )
-        .unwrap_or_else(|e| panic!("features.edit failed for {kind:?}: {e}"));
-        let edited: FeatureDetailResult = serde_json::from_str(&edited_json).unwrap();
-        assert_eq!(edited.feature.feature_info.id, feature_id);
-
-        // Browser Edit (`edit_tool(feature_id)`) opens pre-populated PropertyPanelSpec
-        // identically for both right-click Edit and double-click Edit.
         let fid = FeatureId::new(feature_id).unwrap();
+
+        // Capture authored definition and `features.get` BEFORE edit.
+        let before_def = fixture
+            .doc
+            .features()
+            .features()
+            .iter()
+            .find(|f| f.id().0 == feature_id)
+            .expect("created feature")
+            .definition()
+            .clone();
+        let get_req = serde_json::to_string(&FeatureRefArgs { id: feature_id }).unwrap();
+        let got: FeatureDetailResult = serde_json::from_str(
+            &PartFeatureSlice::dispatch_wire(
+                &mut fixture.doc,
+                &mut fixture.eval,
+                METHOD_FEATURES_GET,
+                &get_req,
+            )
+            .unwrap_or_else(|e| panic!("features.get failed for {kind:?}: {e}")),
+        )
+        .unwrap();
+        assert_eq!(got.feature.feature_info.id, feature_id);
+        assert!(got.feature.feature_info.health.is_empty());
+
+        // `features.edit` MUST measurably mutate every PartFeatureKind.
+        let edit_req = serde_json::to_string(&fixture.edit_args_for(kind, feature_id)).unwrap();
+        let edited: FeatureDetailResult = serde_json::from_str(
+            &PartFeatureSlice::dispatch_wire(
+                &mut fixture.doc,
+                &mut fixture.eval,
+                METHOD_FEATURES_EDIT,
+                &edit_req,
+            )
+            .unwrap_or_else(|e| panic!("features.edit failed for {kind:?}: {e}")),
+        )
+        .unwrap();
+        assert_eq!(edited.feature.feature_info.id, feature_id);
+        assert!(
+            edited.feature.feature_info.health.is_empty(),
+            "edited {kind:?} must remain healthy: {}",
+            edited.feature.feature_info.health
+        );
+        let after_def = fixture
+            .doc
+            .features()
+            .features()
+            .iter()
+            .find(|f| f.id().0 == feature_id)
+            .expect("edited feature")
+            .definition();
+        assert_ne!(
+            after_def, &before_def,
+            "features.edit must measurably mutate {kind:?} (zero silent no-ops)"
+        );
+        if let (Some(before_s), Some(after_s)) = (&got.feature.scalars, &edited.feature.scalars) {
+            assert_ne!(
+                before_s, after_s,
+                "features.edit must update reported scalars for {kind:?}"
+            );
+        }
+
+        // Browser Edit (`edit_tool(feature_id)`) opens identical pre-populated PropertyPanelSpec
+        // for both right-click Edit and double-click Edit.
         let mut right_click_tool = PartFeatureSlice::edit_tool(&fixture.doc, fid)
             .unwrap_or_else(|e| panic!("right-click edit_tool failed for {kind:?}: {e}"));
         let double_click_tool = PartFeatureSlice::edit_tool(&fixture.doc, fid)
             .unwrap_or_else(|e| panic!("double-click edit_tool failed for {kind:?}: {e}"));
 
         let panel_rc = right_click_tool.panel_spec();
-        let panel_dc = double_click_tool.panel_spec();
-        assert_eq!(panel_rc, panel_dc);
+        assert_eq!(panel_rc, double_click_tool.panel_spec());
         assert_eq!(panel_rc.command_id, kind.command_id());
-        assert!(
-            panel_rc.title.starts_with("Edit "),
-            "Browser Edit panel title must reflect Edit mode for {kind:?}, got {:?}",
-            panel_rc.title
-        );
+        assert!(panel_rc.title.starts_with("Edit "));
         assert!(
             panel_rc.is_valid(),
             "hydrated Browser Edit panel for {kind:?} must be valid: {:?}",
@@ -199,7 +211,6 @@ fn bare_e_and_r_are_command_bar_aliases_not_unmodified_shortcuts() {
     assert!(ShortcutChord::parse("E").is_err());
     assert!(ShortcutChord::parse("R").is_err());
 
-    // Command Bar Aliases "E" and "R" activate Extrude and Revolve.
     for (alias, expected_id) in [("E", "Create.Extrude"), ("R", "Create.Revolve")] {
         let res = repl.submit(&SubmitCommandLineArgs { line: alias.into() });
         assert!(res.error.is_empty(), "alias {alias} failed: {res:?}");
@@ -207,7 +218,6 @@ fn bare_e_and_r_are_command_bar_aliases_not_unmodified_shortcuts() {
         let _ = repl.escape();
     }
 
-    // Bare keys 'e' and 'r' route to Command Bar typing; Shift+E and Shift+R invoke commands.
     let ctx = RouterContext {
         active_environment: BASE_ENVIRONMENT,
         ..Default::default()

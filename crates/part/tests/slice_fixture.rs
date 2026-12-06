@@ -13,11 +13,11 @@ use oblikovati_api::{
         WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_NORMAL_TO_CURVE, WORK_PLANE_OFFSET,
         WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_THREE_POINTS, WORK_PLANE_TWO_LINES,
         WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_REF_CENTER, WORK_REF_X_AXIS,
-        WORK_REF_XY_PLANE, WORK_REF_Y_AXIS, WORK_REF_Z_AXIS,
+        WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS, WORK_REF_Z_AXIS,
     },
     wire::{
         AddFeatureArgs, BodyIndexArgs, CreateWorkAxisArgs, CreateWorkPlaneArgs,
-        CreateWorkPointArgs, FeatureInfo, METHOD_BODY_DELETE, METHOD_FEATURES_ADD,
+        CreateWorkPointArgs, EditFeatureArgs, FeatureInfo, METHOD_BODY_DELETE, METHOD_FEATURES_ADD,
         METHOD_WORK_AXES_CREATE, METHOD_WORK_PLANES_CREATE, METHOD_WORK_POINTS_CREATE, ScalarEdit,
         featureargs,
     },
@@ -29,48 +29,16 @@ use oblikovati_part::{
 use oblikovati_sketch::DocumentSketchId;
 use serde_json::{Value, json};
 
-pub(crate) fn edit_scalars_for(kind: PartFeatureKind) -> Option<Vec<ScalarEdit>> {
-    let val = match kind {
-        PartFeatureKind::Extrude => "3.0",
-        PartFeatureKind::Revolve => "180.0",
-        PartFeatureKind::Sweep => "15.0",
-        PartFeatureKind::Loft => "1.5",
-        PartFeatureKind::Fillet => "0.35",
-        PartFeatureKind::Chamfer => "0.35",
-        PartFeatureKind::Hole => "0.8",
-        PartFeatureKind::Shell => "0.3",
-        PartFeatureKind::MoveBody => "2.5",
-        PartFeatureKind::RectangularPattern => "2.0",
-        PartFeatureKind::CircularPattern => "270.0",
-        PartFeatureKind::Mirror => "8.0",
-        PartFeatureKind::WorkPlaneOffset => "3.5",
-        PartFeatureKind::WorkPlaneAtAngleAboutAxis => "60.0",
-        PartFeatureKind::WorkAxisLine => "1.5",
-        PartFeatureKind::WorkPointCoordinates => "4.0",
-        PartFeatureKind::DeleteBody
-        | PartFeatureKind::WorkPlaneParallelThroughPoint
-        | PartFeatureKind::WorkPlaneThroughThreePoints
-        | PartFeatureKind::WorkPlaneLineThroughPoint
-        | PartFeatureKind::WorkPlaneNormalToAxis
-        | PartFeatureKind::WorkPlaneThroughTwoAxes
-        | PartFeatureKind::WorkAxisThroughPoints
-        | PartFeatureKind::WorkPointAtReference => return None,
-    };
-    Some(vec![ScalarEdit {
-        index: 0,
-        value: val.into(),
-    }])
-}
-
 pub(crate) struct PartFixture {
     pub(crate) doc: PartDocument,
     pub(crate) eval: PartEvaluationService,
     rect_sketch: DocumentSketchId,
     base_feature: u64,
+    second_body_key_b64: String,
     body_key_b64: String,
     face_key_b64: String,
     edge_key_b64: String,
-    pt_refs: [String; 3],
+    pt_refs: [String; 4],
 }
 
 impl PartFixture {
@@ -95,8 +63,22 @@ impl PartFixture {
                 .unwrap(),
             )
             .unwrap();
+        let rect2 = doc
+            .add_sketch("Rect2", xy_plane(0.0), rect_sketch_2d(10.0, 0.0, 2.0, 2.0))
+            .unwrap();
+        let reg2 = doc
+            .discover_sketch_profiles(rect2, default_policy())
+            .unwrap();
+        let second_fid = doc
+            .append_feature(
+                "SecondBox",
+                PartFeatureDefinition::extrude_new_body(rect2, reg2[0].selection(), 2.0, 0.0)
+                    .unwrap(),
+            )
+            .unwrap();
         let evaluated = eval.evaluate(&mut doc).unwrap();
         let body_key = evaluated.body_reference_key(base_fid).unwrap();
+        let second_body_key = evaluated.body_reference_key(second_fid).unwrap();
         let top_face = evaluated
             .pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
             .unwrap()
@@ -109,16 +91,72 @@ impl PartFixture {
         let p1 = add_point(&mut doc, &mut eval, [2.0, 0.0, 0.0]);
         let p2 = add_point(&mut doc, &mut eval, [0.0, 2.0, 0.0]);
         let p3 = add_point(&mut doc, &mut eval, [0.0, 0.0, 2.0]);
+        let p4 = add_point(&mut doc, &mut eval, [0.0, 0.0, 5.0]);
         Self {
             doc,
             eval,
             rect_sketch,
             base_feature: base_fid.0,
+            second_body_key_b64: STANDARD.encode(&second_body_key),
             body_key_b64: STANDARD.encode(&body_key),
             face_key_b64: STANDARD.encode(&top_face.face_key),
             edge_key_b64: STANDARD.encode(&edge_hit.key),
-            pt_refs: [p1, p2, p3],
+            pt_refs: [p1, p2, p3, p4],
         }
+    }
+
+    pub(crate) fn edit_args_for(&self, kind: PartFeatureKind, id: u64) -> EditFeatureArgs {
+        let mut req = EditFeatureArgs {
+            id,
+            ..EditFeatureArgs::default()
+        };
+        match kind {
+            PartFeatureKind::Extrude => req.scalars = one_scalar("3.0"),
+            PartFeatureKind::Revolve => req.scalars = one_scalar("180.0"),
+            PartFeatureKind::Sweep => req.scalars = one_scalar("15.0"),
+            PartFeatureKind::Loft => req.args = JsonValue(Some(json!({ "swapSections": true }))),
+            PartFeatureKind::Fillet => req.scalars = one_scalar("0.35"),
+            PartFeatureKind::Chamfer => req.scalars = one_scalar("0.35"),
+            PartFeatureKind::Hole => req.scalars = one_scalar("0.8"),
+            PartFeatureKind::Shell => req.scalars = one_scalar("0.3"),
+            PartFeatureKind::MoveBody => req.scalars = one_scalar("2.5"),
+            PartFeatureKind::DeleteBody => {
+                req.args = JsonValue(Some(json!({ "bodyKey": self.second_body_key_b64 })));
+            }
+            PartFeatureKind::RectangularPattern => req.scalars = one_scalar("2.0"),
+            PartFeatureKind::CircularPattern => req.scalars = one_scalar("270.0"),
+            PartFeatureKind::Mirror => req.scalars = one_scalar("8.0"),
+            PartFeatureKind::WorkPlaneOffset => req.scalars = one_scalar("3.5"),
+            PartFeatureKind::WorkPlaneAtAngleAboutAxis => req.scalars = one_scalar("60.0"),
+            PartFeatureKind::WorkAxisLine => req.scalars = one_scalar("1.5"),
+            PartFeatureKind::WorkPointCoordinates => req.scalars = one_scalar("4.0"),
+            PartFeatureKind::WorkPlaneParallelThroughPoint => {
+                req.args = JsonValue(Some(
+                    json!({ "refs": [WORK_REF_XY_PLANE, self.pt_refs[3]] }),
+                ));
+            }
+            PartFeatureKind::WorkPlaneThroughThreePoints => {
+                req.args = JsonValue(Some(
+                    json!({ "refs": [self.pt_refs[0], self.pt_refs[1], self.pt_refs[3]] }),
+                ));
+            }
+            PartFeatureKind::WorkPlaneLineThroughPoint => {
+                req.args = JsonValue(Some(json!({ "refs": [WORK_REF_Y_AXIS, self.pt_refs[3]] })));
+            }
+            PartFeatureKind::WorkPlaneNormalToAxis => {
+                req.args = JsonValue(Some(json!({ "refs": [WORK_REF_Z_AXIS, self.pt_refs[3]] })));
+            }
+            PartFeatureKind::WorkPlaneThroughTwoAxes => {
+                req.args = JsonValue(Some(json!({ "refs": [WORK_REF_X_AXIS, WORK_REF_Z_AXIS] })));
+            }
+            PartFeatureKind::WorkAxisThroughPoints => {
+                req.args = JsonValue(Some(json!({ "refs": [WORK_REF_CENTER, self.pt_refs[1]] })));
+            }
+            PartFeatureKind::WorkPointAtReference => {
+                req.args = JsonValue(Some(json!({ "refs": [self.pt_refs[1]] })));
+            }
+        }
+        req
     }
 
     pub(crate) fn wire_create(&mut self, kind: PartFeatureKind) -> u64 {
@@ -153,12 +191,9 @@ impl PartFixture {
             PartFeatureKind::DeleteBody => self.delete_body(),
             PartFeatureKind::RectangularPattern => self.add_feature(
                 featureargs::KIND_PATTERN_RECTANGULAR,
-                json!({ "sourceFeature": self.base_feature, "count": 2, "spacing": 5.0 }),
+                json!({ "sourceFeature": self.base_feature, "count": 2, "spacing": 1.5 }),
             ),
-            PartFeatureKind::CircularPattern => self.add_feature(
-                featureargs::KIND_PATTERN_CIRCULAR,
-                json!({ "sourceFeature": self.base_feature, "count": 3, "angleDeg": 360.0 }),
-            ),
+            PartFeatureKind::CircularPattern => self.create_circular_pattern(),
             PartFeatureKind::Mirror => self.add_feature(
                 featureargs::KIND_MIRROR,
                 json!({ "bodyKey": self.body_key_b64, "planeX": 6.0 }),
@@ -177,7 +212,7 @@ impl PartFixture {
             ),
             PartFeatureKind::WorkPlaneThroughThreePoints => self.create_plane(
                 WORK_PLANE_THREE_POINTS.0.as_ref(),
-                self.pt_refs.to_vec(),
+                self.pt_refs[..3].to_vec(),
                 "",
                 "",
             ),
@@ -195,7 +230,7 @@ impl PartFixture {
             ),
             PartFeatureKind::WorkPlaneAtAngleAboutAxis => self.create_plane(
                 WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref(),
-                vec![WORK_REF_X_AXIS.into(), WORK_REF_XY_PLANE.into()],
+                vec![WORK_REF_X_AXIS.into(), WORK_REF_XZ_PLANE.into()],
                 "",
                 "45.0",
             ),
@@ -244,6 +279,11 @@ impl PartFixture {
         )
         .unwrap_or_else(|e| panic!("features.add({kind}) failed: {e}"));
         let info: FeatureInfo = serde_json::from_str(&resp).unwrap();
+        assert!(
+            info.health.is_empty(),
+            "created {kind} must be healthy: {}",
+            info.health
+        );
         info.id
     }
 
@@ -257,7 +297,57 @@ impl PartFixture {
         )
         .expect("body.delete failed");
         let info: FeatureInfo = serde_json::from_str(&resp).unwrap();
+        assert!(
+            info.health.is_empty(),
+            "delete body must be healthy: {}",
+            info.health
+        );
         info.id
+    }
+
+    fn create_circular_pattern(&mut self) -> u64 {
+        let plate_sk = self
+            .doc
+            .add_sketch("Plate", xy_plane(0.0), rect_sketch_2d(-3.0, -3.0, 6.0, 6.0))
+            .unwrap();
+        let plate_sel = self
+            .doc
+            .discover_sketch_profiles(plate_sk, default_policy())
+            .unwrap()[0]
+            .selection();
+        let plate_id = self
+            .doc
+            .append_feature(
+                "Plate",
+                PartFeatureDefinition::extrude_new_body(plate_sk, plate_sel, 2.0, 0.0).unwrap(),
+            )
+            .unwrap();
+        let plate_key = self
+            .eval
+            .evaluate(&mut self.doc)
+            .unwrap()
+            .body_reference_key(plate_id)
+            .unwrap();
+        let boss_sk = self
+            .doc
+            .add_sketch("Pocket", xy_plane(0.0), rect_sketch_2d(1.2, -0.4, 0.8, 0.8))
+            .unwrap();
+        let boss_sel = self
+            .doc
+            .discover_sketch_profiles(boss_sk, default_policy())
+            .unwrap()[0]
+            .selection();
+        let boss_id = self
+            .doc
+            .append_feature(
+                "Pocket",
+                PartFeatureDefinition::extrude_cut(boss_sk, boss_sel, 2.0, plate_key).unwrap(),
+            )
+            .unwrap();
+        self.add_feature(
+            featureargs::KIND_PATTERN_CIRCULAR,
+            json!({ "sourceFeature": boss_id.0, "count": 3, "angleDeg": 360.0 }),
+        )
     }
 
     fn create_revolve(&mut self) -> u64 {
@@ -270,13 +360,10 @@ impl PartFixture {
     }
 
     fn create_sweep(&mut self) -> u64 {
+        let (prof_2d, _) = circle_sketch_2d(0.5);
         let prof_sk = self
             .doc
-            .add_sketch(
-                "SweepProf",
-                xy_plane(0.0),
-                rect_sketch_2d(-0.5, -0.5, 1.0, 1.0),
-            )
+            .add_sketch("SweepProf", xy_plane(0.0), prof_2d)
             .unwrap();
         let (path_2d, line_id) = sweep_path_sketch_2d();
         let path_sk = self
@@ -317,6 +404,7 @@ impl PartFixture {
         )
         .unwrap_or_else(|e| panic!("workPlanes.create({kind}) failed: {e}"));
         let val: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(val["healthy"].as_bool(), Some(true));
         val["index"].as_u64().unwrap()
     }
 
@@ -343,6 +431,7 @@ impl PartFixture {
         )
         .unwrap_or_else(|e| panic!("workAxes.create({kind}) failed: {e}"));
         let val: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(val["healthy"].as_bool(), Some(true));
         val["index"].as_u64().unwrap()
     }
 
@@ -362,8 +451,16 @@ impl PartFixture {
         )
         .unwrap_or_else(|e| panic!("workPoints.create({kind}) failed: {e}"));
         let val: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(val["healthy"].as_bool(), Some(true));
         val["index"].as_u64().unwrap()
     }
+}
+
+fn one_scalar(val: &str) -> Option<Vec<ScalarEdit>> {
+    Some(vec![ScalarEdit {
+        index: 0,
+        value: val.into(),
+    }])
 }
 
 fn add_point(doc: &mut PartDocument, eval: &mut PartEvaluationService, at: [f64; 3]) -> String {

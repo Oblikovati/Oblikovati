@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for exhaustive `PartFeatureKind` / `PartFeatureSlice`, `PartInteractiveTool`,
-//! recipe codec, keyboard routing modifier rules, and wire error handling.
+//! Unit tests for exhaustive `PartFeatureKind` / `PartFeatureSlice`, multi-selector
+//! `PartInteractiveTool`, signed vs positive values, recipe codec, keyboard routing,
+//! and real evaluated datum geometry & health responses.
 
 use super::{PartFeatureKind, PartFeatureSlice};
 use crate::{
@@ -14,16 +15,20 @@ use crate::{
     },
 };
 use oblikovati_api::{
-    types::{BASE_ENVIRONMENT, WORK_PLANE_OFFSET, WORK_REF_XY_PLANE},
+    types::{
+        BASE_ENVIRONMENT, WORK_AXIS_LINE, WORK_AXIS_TWO_POINTS, WORK_PLANE_OFFSET,
+        WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_REF_CENTER, WORK_REF_XY_PLANE,
+    },
     wire::{
-        CreateWorkPlaneArgs, METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE,
-        METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_LIST,
-        RedefineWorkPlaneArgs, ScalarEdit,
+        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ListWorkAxesResult,
+        ListWorkPlanesResult, ListWorkPointsResult, METHOD_WORK_AXES_CREATE, METHOD_WORK_AXES_LIST,
+        METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE,
+        METHOD_WORK_POINTS_CREATE, METHOD_WORK_POINTS_LIST, RedefineWorkPlaneArgs, ScalarEdit,
     },
 };
 use oblikovati_command_core::{
     CommandSlice, CommandToken, FeatureSlice, KeyInputEvent, KeyModifiers, KeyboardRouter,
-    PanelValue, PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
+    PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
     ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, FeatureId};
@@ -58,16 +63,8 @@ fn all_24_kinds_have_unique_ids_aliases_and_zero_not_applicable_surfaces() {
         let _codec = slice.codec().into_option().expect("codec");
 
         assert!(ids.insert(desc.id.clone()), "duplicate id {}", desc.id);
-        assert!(
-            aliases.insert(desc.alias.to_ascii_uppercase()),
-            "duplicate alias {}",
-            desc.alias
-        );
-        assert!(
-            words.insert(grammar.primary_word.to_ascii_uppercase()),
-            "duplicate primary word {}",
-            grammar.primary_word
-        );
+        assert!(aliases.insert(desc.alias.to_ascii_uppercase()));
+        assert!(words.insert(grammar.primary_word.to_ascii_uppercase()));
         assert!(!ops.is_empty());
         assert!(!panel.sections.is_empty());
         assert_eq!(tool.command_id(), desc.id);
@@ -106,96 +103,93 @@ fn bare_e_and_r_shortcuts_are_rejected_while_aliases_and_modified_chords_route()
         RouteDecision::BeginCommandTyping { .. }
     ));
 
-    let shift_e = KeyInputEvent {
-        key: PhysicalKey::E,
-        modifiers: KeyModifiers {
-            shift: true,
-            ..Default::default()
-        },
-        text: None,
-        pressed: true,
-        repeat: false,
-    };
-    assert!(matches!(
-        router.route(&shift_e, &ctx),
-        RouteDecision::InvokeOperation { ref operation_id, .. }
-            if operation_id == "Create.Extrude"
-    ));
-
-    let shift_r = KeyInputEvent {
-        key: PhysicalKey::R,
-        modifiers: KeyModifiers {
-            shift: true,
-            ..Default::default()
-        },
-        text: None,
-        pressed: true,
-        repeat: false,
-    };
-    assert!(matches!(
-        router.route(&shift_r, &ctx),
-        RouteDecision::InvokeOperation { ref operation_id, .. }
-            if operation_id == "Create.Revolve"
-    ));
+    for (key, expected) in [
+        (PhysicalKey::E, "Create.Extrude"),
+        (PhysicalKey::R, "Create.Revolve"),
+    ] {
+        let shifted = KeyInputEvent {
+            key,
+            modifiers: KeyModifiers {
+                shift: true,
+                ..Default::default()
+            },
+            text: None,
+            pressed: true,
+            repeat: false,
+        };
+        assert!(matches!(
+            router.route(&shifted, &ctx),
+            RouteDecision::InvokeOperation { ref operation_id, .. } if operation_id == expected
+        ));
+    }
 }
 
 #[test]
-fn interactive_tool_validates_picks_panel_edits_tokens_enter_and_escape() {
-    let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
-    let mut tool = slice
-        .start_tool(ToolLaunchMode::Create)
-        .into_option()
-        .unwrap();
-    assert!(!tool.dimension_input_focused());
-    assert!(matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }));
-    assert!(matches!(
-        tool.on_panel_edit("unknown_field", PanelValue::Toggle(true)),
-        ToolStepOutcome::Rejected { .. }
-    ));
-    assert!(matches!(
-        tool.on_panel_edit("distance", PanelValue::Toggle(true)),
-        ToolStepOutcome::Rejected { .. }
-    ));
-    assert!(matches!(
-        tool.on_command_token(&CommandToken::Value(-5.0)),
-        ToolStepOutcome::Rejected { .. }
-    ));
-    assert!(matches!(
-        tool.on_command_token(&CommandToken::Keyword("BOGUS".into())),
-        ToolStepOutcome::Rejected { .. }
-    ));
-
-    assert!(matches!(
-        tool.on_viewport_pick(ToolPick::Entity {
-            id: "profile:1".into(),
-            role: "profile".into(),
-        }),
-        ToolStepOutcome::Continue { .. }
-    ));
-    assert!(tool.dimension_input_focused());
-    assert!(matches!(
-        tool.on_command_token(&CommandToken::Value(25.0)),
-        ToolStepOutcome::Continue { .. }
-    ));
-    assert!(matches!(
-        tool.on_command_token(&CommandToken::Keyword("Cut".into())),
-        ToolStepOutcome::Continue { .. }
-    ));
-    assert!(matches!(
-        tool.on_panel_edit("taper", PanelValue::Expression("5 deg".into())),
-        ToolStepOutcome::Continue { .. }
-    ));
-    assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
-    assert!(!tool.dimension_input_focused());
-
-    let mut cancel_tool = slice
+fn multi_selector_tool_advances_selectors_and_respects_signed_vs_positive_values() {
+    // Strictly positive magnitude rejects <= 0.0 on Extrude.
+    let mut ext = PartFeatureSlice::new(PartFeatureKind::Extrude)
         .start_tool(ToolLaunchMode::Create)
         .into_option()
         .unwrap();
     assert!(matches!(
-        cancel_tool.on_escape(),
-        ToolStepOutcome::Cancelled { .. }
+        ext.on_command_token(&CommandToken::Value(-5.0)),
+        ToolStepOutcome::Rejected { .. }
     ));
+    assert!(matches!(
+        ext.on_command_token(&CommandToken::Value(0.0)),
+        ToolStepOutcome::Rejected { .. }
+    ));
+
+    // Signed/zero values succeed on WorkPlane.Offset, WorkPoint.Coordinates, MoveBody.
+    for kind in [
+        PartFeatureKind::WorkPlaneOffset,
+        PartFeatureKind::WorkPointCoordinates,
+        PartFeatureKind::MoveBody,
+    ] {
+        let mut tool = PartFeatureSlice::new(kind)
+            .start_tool(ToolLaunchMode::Create)
+            .into_option()
+            .unwrap();
+        assert!(matches!(
+            tool.on_command_token(&CommandToken::Value(-3.5)),
+            ToolStepOutcome::Continue { .. }
+        ));
+        assert!(matches!(
+            tool.on_command_token(&CommandToken::Value(0.0)),
+            ToolStepOutcome::Continue { .. }
+        ));
+    }
+
+    // Multi-selector advancement: Revolve requires profile (1) + axis (1) = 2 picks.
+    let mut rev = PartFeatureSlice::new(PartFeatureKind::Revolve)
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    assert!(matches!(rev.on_enter(), ToolStepOutcome::Rejected { .. }));
+    let _ = rev.on_viewport_pick(ToolPick::Entity {
+        id: "p1".into(),
+        role: "profile".into(),
+    });
+    assert!(matches!(rev.on_enter(), ToolStepOutcome::Rejected { .. }));
+    let _ = rev.on_viewport_pick(ToolPick::Entity {
+        id: "a1".into(),
+        role: "axis".into(),
+    });
+    assert!(rev.panel_spec().is_valid());
+    assert!(matches!(rev.on_enter(), ToolStepOutcome::Committed { .. }));
+
+    // Three-point WorkPlane requires exactly 3 picks.
+    let mut wp3 = PartFeatureSlice::new(PartFeatureKind::WorkPlaneThroughThreePoints)
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    for i in 0..2 {
+        let _ = wp3.on_viewport_pick(ToolPick::Point3D([i as f64, 0.0, 0.0]));
+        assert!(matches!(wp3.on_enter(), ToolStepOutcome::Rejected { .. }));
+    }
+    let _ = wp3.on_viewport_pick(ToolPick::Point3D([0.0, 1.0, 0.0]));
+    assert!(wp3.panel_spec().is_valid());
+    assert!(matches!(wp3.on_enter(), ToolStepOutcome::Committed { .. }));
 }
 
 #[test]
@@ -207,8 +201,7 @@ fn feature_slice_codec_and_evaluate_enforce_kind_and_roundtrip() {
         distance: WorkPlaneDistance::Constant(2.5),
     };
     let bytes = codec.encode_recipe(&def).expect("encode offset plane");
-    let decoded = codec.decode_recipe(&bytes).expect("decode offset plane");
-    assert_eq!(decoded, def);
+    assert_eq!(codec.decode_recipe(&bytes).expect("decode"), def);
 
     let mut doc = test_doc();
     let mut eval = PartEvaluationService::new();
@@ -229,17 +222,17 @@ fn feature_slice_codec_and_evaluate_enforce_kind_and_roundtrip() {
         .evaluate(fid, &def, &mut (&mut doc, &mut eval))
         .into_option()
         .unwrap()
-        .expect("evaluate offset plane");
+        .unwrap();
     assert_eq!(out.health().len(), 1);
 }
 
 #[test]
-fn wire_redefine_and_list_datums_and_reject_unknown_method() {
+fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds() {
     let mut doc = test_doc();
     let mut eval = PartEvaluationService::new();
     assert!(PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, "unknown.method", "{}").is_err());
 
-    let req = serde_json::to_string(&CreateWorkPlaneArgs {
+    let plane_req = serde_json::to_string(&CreateWorkPlaneArgs {
         kind: WORK_PLANE_OFFSET.0.into_owned(),
         refs: Some(vec![WORK_REF_XY_PLANE.into()]),
         offset: "2.0".into(),
@@ -247,10 +240,11 @@ fn wire_redefine_and_list_datums_and_reject_unknown_method() {
     })
     .unwrap();
     let created =
-        PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_PLANES_CREATE, &req)
-            .expect("create offset plane");
-    let created_val: serde_json::Value = serde_json::from_str(&created).unwrap();
-    let idx = created_val["index"].as_i64().unwrap();
+        PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_PLANES_CREATE, &plane_req)
+            .unwrap();
+    let idx = serde_json::from_str::<serde_json::Value>(&created).unwrap()["index"]
+        .as_i64()
+        .unwrap();
 
     let redef = serde_json::to_string(&RedefineWorkPlaneArgs {
         index: idx,
@@ -261,36 +255,76 @@ fn wire_redefine_and_list_datums_and_reject_unknown_method() {
         ..RedefineWorkPlaneArgs::default()
     })
     .unwrap();
-    let redefined =
+    let _ =
         PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_PLANES_REDEFINE, &redef)
-            .expect("redefine offset plane");
-    assert!(redefined.contains("4.5"));
+            .unwrap();
+    let planes: ListWorkPlanesResult = serde_json::from_str(
+        &PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_PLANES_LIST, "{}")
+            .unwrap(),
+    )
+    .unwrap();
+    let p_info = &planes.planes.unwrap()[0];
+    assert_eq!(p_info.kind, WORK_PLANE_OFFSET.0);
+    assert_eq!(p_info.origin.as_deref(), Some(&[0.0, 0.0, 4.5][..]));
+    assert!(p_info.healthy);
 
-    let _ = doc
-        .append_feature(
-            "Axis1",
-            PartFeatureDefinition::Axis(
-                WorkAxisLine::new([0.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap(),
-            ),
-        )
+    // Create two points ([1, 2, 3] and onPoint) and verify real coordinates + kinds.
+    let pt1_req = serde_json::to_string(&CreateWorkPointArgs {
+        kind: WORK_POINT_POSITION.0.into_owned(),
+        at: Some(vec![1.0, 2.0, 3.0]),
+        ..CreateWorkPointArgs::default()
+    })
+    .unwrap();
+    let pt1_resp: serde_json::Value = serde_json::from_str(
+        &PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_POINTS_CREATE, &pt1_req)
+            .unwrap(),
+    )
+    .unwrap();
+    let pt1_ref = pt1_resp["ref"].as_str().unwrap().to_owned();
+    let pt2_req = serde_json::to_string(&CreateWorkPointArgs {
+        kind: WORK_POINT_ON_POINT.0.into_owned(),
+        refs: Some(vec![pt1_ref.clone()]),
+        ..CreateWorkPointArgs::default()
+    })
+    .unwrap();
+    let _ =
+        PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_POINTS_CREATE, &pt2_req)
+            .unwrap();
+
+    let pts: ListWorkPointsResult = serde_json::from_str(
+        &PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_POINTS_LIST, "{}")
+            .unwrap(),
+    )
+    .unwrap();
+    let pts = pts.points.unwrap();
+    assert_eq!(pts[0].kind, WORK_POINT_POSITION.0);
+    assert_eq!(pts[0].position.as_deref(), Some(&[1.0, 2.0, 3.0][..]));
+    assert_eq!(pts[1].kind, WORK_POINT_ON_POINT.0);
+    assert_eq!(pts[1].position.as_deref(), Some(&[1.0, 2.0, 3.0][..]));
+
+    // Create Line axis + TwoPoints axis and verify real origins, directions, and kinds.
+    let _ = doc.append_feature(
+        "AxisLine",
+        PartFeatureDefinition::Axis(WorkAxisLine::new([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).unwrap()),
+    );
+    let ax2_req = serde_json::to_string(&CreateWorkAxisArgs {
+        kind: WORK_AXIS_TWO_POINTS.0.into_owned(),
+        refs: Some(vec![WORK_REF_CENTER.into(), pt1_ref]),
+        ..CreateWorkAxisArgs::default()
+    })
+    .unwrap();
+    let _ = PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_AXES_CREATE, &ax2_req)
         .unwrap();
-    let _ = doc
-        .append_feature(
-            "Pt1",
-            PartFeatureDefinition::Point([
-                DatumLength::Constant(1.0),
-                DatumLength::Constant(0.0),
-                DatumLength::Constant(0.0),
-            ]),
-        )
-        .unwrap();
-    assert!(
-        PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_PLANES_LIST, "{}").is_ok()
-    );
-    assert!(
-        PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_AXES_LIST, "{}").is_ok()
-    );
-    assert!(
-        PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_POINTS_LIST, "{}").is_ok()
-    );
+    let axes: ListWorkAxesResult = serde_json::from_str(
+        &PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_AXES_LIST, "{}").unwrap(),
+    )
+    .unwrap();
+    let axes = axes.axes.unwrap();
+    assert_eq!(axes[0].kind, WORK_AXIS_LINE.0);
+    assert_eq!(axes[0].origin.as_deref(), Some(&[1.0, 0.0, 0.0][..]));
+    assert_eq!(axes[0].direction.as_deref(), Some(&[0.0, 1.0, 0.0][..]));
+    assert_eq!(axes[1].kind, WORK_AXIS_TWO_POINTS.0);
+    assert_eq!(axes[1].origin.as_deref(), Some(&[0.0, 0.0, 0.0][..]));
+    let dir = axes[1].direction.as_deref().unwrap();
+    assert!(dir[0] > 0.2 && dir[1] > 0.5 && dir[2] > 0.7);
 }
