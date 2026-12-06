@@ -4,6 +4,7 @@
 mod constraint_meta;
 mod constraint_slice;
 mod tool_eval;
+mod tool_eval_ops;
 mod tool_meta;
 mod tool_meta_ext;
 mod tool_panel;
