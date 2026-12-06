@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Foreground and headless-display desktop application launcher (`cargo xtask app`).
 
+mod addins;
+
 use crate::{
     display_broker::{self, BrokerPlan, DisplayCommand},
     env::{git_common_dir, resolve_env},
@@ -39,12 +41,12 @@ pub(crate) fn launch_with_plan(
     opts: &AppOptions,
     broker: &BrokerPlan,
 ) -> BuildResult<()> {
+    let paths = resolve_desktop_paths(root)?;
+    let extra_owned = build_mcp_env(opts, &paths, &|k| std::env::var(k).ok())?;
     quality::gui(root, runner)?;
-    let binary = resolve_desktop_binary(root)?;
     let app_args = build_binary_args(opts);
-    let extra_owned = build_mcp_env(opts)?;
-    print_launch_banner(&binary, broker, &extra_owned);
-    stream_binary(root, runner, broker, &binary, &app_args, &extra_owned)
+    print_launch_banner(&paths.binary, broker, &extra_owned);
+    stream_binary(root, runner, broker, &paths.binary, &app_args, &extra_owned)
 }
 
 fn stream_binary(
@@ -140,25 +142,56 @@ pub(crate) fn build_binary_args(opts: &AppOptions) -> Vec<String> {
     args
 }
 
-fn build_mcp_env(opts: &AppOptions) -> BuildResult<Vec<(String, String)>> {
-    let mut env = Vec::new();
-    if opts.mcp_bridge {
-        let addr = resolve_mcp_addr(opts.mcp_addr.as_deref())?;
-        env.push(("OBK_MCP_ADDR".into(), addr));
-    }
-    if let Some(dir) = &opts.addins_dir {
-        env.push(("OBK_ADDINS_DIR".into(), dir.clone()));
-    }
-    Ok(env)
+struct DesktopPaths {
+    binary: PathBuf,
+    target_dir: PathBuf,
+    main_repo_root: PathBuf,
 }
 
-fn resolve_mcp_addr(explicit: Option<&str>) -> BuildResult<String> {
+fn build_mcp_env(
+    opts: &AppOptions,
+    paths: &DesktopPaths,
+    env_get: &dyn Fn(&str) -> Option<String>,
+) -> BuildResult<Vec<(String, String)>> {
+    if opts.mcp_bridge {
+        return mcp_bridge_env(opts, paths, env_get);
+    }
+    Ok(opts
+        .addins_dir
+        .as_ref()
+        .map(|dir| vec![("OBK_ADDINS_DIR".into(), dir.clone())])
+        .unwrap_or_default())
+}
+
+fn mcp_bridge_env(
+    opts: &AppOptions,
+    paths: &DesktopPaths,
+    env_get: &dyn Fn(&str) -> Option<String>,
+) -> BuildResult<Vec<(String, String)>> {
+    let addins_dir = addins::resolve_mcp_addins_dir(
+        &paths.target_dir,
+        &paths.main_repo_root,
+        opts.addins_dir.as_deref(),
+        env_get,
+    )?;
+    let addr = resolve_mcp_addr(opts.mcp_addr.as_deref(), env_get)?;
+    Ok(vec![
+        ("OBK_MCP_ADDR".into(), addr),
+        (
+            "OBK_ADDINS_DIR".into(),
+            addins_dir.to_string_lossy().into_owned(),
+        ),
+    ])
+}
+
+fn resolve_mcp_addr(
+    explicit: Option<&str>,
+    env_get: &dyn Fn(&str) -> Option<String>,
+) -> BuildResult<String> {
     if let Some(addr) = explicit {
         return Ok(addr.to_owned());
     }
-    if let Ok(existing) = std::env::var("OBK_MCP_ADDR")
-        && !existing.is_empty()
-    {
+    if let Some(existing) = env_get("OBK_MCP_ADDR").filter(|v| !v.is_empty()) {
         return Ok(existing);
     }
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -170,21 +203,34 @@ fn resolve_mcp_addr(explicit: Option<&str>) -> BuildResult<String> {
     Ok(format!("127.0.0.1:{port}"))
 }
 
-pub(crate) fn resolve_desktop_binary(root: &Path) -> BuildResult<PathBuf> {
+fn resolve_desktop_paths(root: &Path) -> BuildResult<DesktopPaths> {
     let common = git_common_dir(root);
-    let resolved = resolve_env(root, common.as_deref(), &|k| std::env::var(k).ok(), &[])?;
-    let target_dir = resolved
-        .into_iter()
-        .find(|(k, _)| k == "CARGO_TARGET_DIR")
-        .map(|(_, v)| PathBuf::from(v))
-        .or_else(|| std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from))
-        .unwrap_or_else(|| root.join("target"));
+    let main_repo_root = common
+        .as_deref()
+        .and_then(Path::parent)
+        .unwrap_or(root)
+        .to_path_buf();
+    let target_dir = resolve_target_dir(root, common.as_deref())?;
     let name = if cfg!(windows) {
         "oblikovati.exe"
     } else {
         "oblikovati"
     };
-    Ok(target_dir.join("debug").join(name))
+    Ok(DesktopPaths {
+        binary: target_dir.join("debug").join(name),
+        target_dir,
+        main_repo_root,
+    })
+}
+
+fn resolve_target_dir(root: &Path, common: Option<&Path>) -> BuildResult<PathBuf> {
+    let resolved = resolve_env(root, common, &|k| std::env::var(k).ok(), &[])?;
+    Ok(resolved
+        .into_iter()
+        .find(|(k, _)| k == "CARGO_TARGET_DIR")
+        .map(|(_, v)| PathBuf::from(v))
+        .or_else(|| std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from))
+        .unwrap_or_else(|| root.join("target")))
 }
 
 fn print_launch_banner(binary: &Path, broker: &BrokerPlan, extra_env: &[(String, String)]) {
@@ -196,6 +242,9 @@ fn print_launch_banner(binary: &Path, broker: &BrokerPlan, extra_env: &[(String,
     );
     if let Some((_, addr)) = extra_env.iter().find(|(k, _)| k == "OBK_MCP_ADDR") {
         println!("MCPBridge endpoint: OBK_MCP_ADDR={addr}");
+    }
+    if let Some((_, dir)) = extra_env.iter().find(|(k, _)| k == "OBK_ADDINS_DIR") {
+        println!("Add-ins directory: OBK_ADDINS_DIR={dir}");
     }
 }
 
