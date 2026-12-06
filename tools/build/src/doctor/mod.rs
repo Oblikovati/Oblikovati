@@ -128,15 +128,10 @@ fn inspect_vulkan(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> VulkanStatus {
 }
 
 fn collect_icd_paths(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> Vec<PathBuf> {
-    let mut found = Vec::new();
     if let Some(raw) = vk_env.filter(|value| !value.is_empty()) {
-        for entry in std::env::split_paths(raw) {
-            if entry.is_file() {
-                found.push(entry);
-            }
-        }
-        return found;
+        return std::env::split_paths(raw).filter(|p| p.is_file()).collect();
     }
+    let mut found = Vec::new();
     for dir in icd_dirs {
         collect_json_files(dir, &mut found);
     }

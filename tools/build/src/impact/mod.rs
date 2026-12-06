@@ -82,41 +82,20 @@ pub(crate) fn analyze(
 pub fn classify(graph: &WorkspaceGraph, base_ref: &str, changed_files: &[String]) -> ImpactReport {
     let changed_files = normalize_paths(changed_files);
     let escalation_reasons = find_escalations(graph, &changed_files);
-    let full_workspace = !escalation_reasons.is_empty();
+    let full = !escalation_reasons.is_empty();
     let direct = find_direct_crates(graph, &changed_files);
-    let affected = resolve_affected_set(graph, &direct, full_workspace);
-    build_report(
-        graph,
-        base_ref,
-        changed_files,
-        escalation_reasons,
-        direct,
-        affected,
-    )
-}
-
-fn build_report(
-    graph: &WorkspaceGraph,
-    base_ref: &str,
-    changed_files: Vec<String>,
-    escalation_reasons: Vec<String>,
-    direct: BTreeSet<String>,
-    affected: BTreeSet<String>,
-) -> ImpactReport {
-    let full_workspace = !escalation_reasons.is_empty();
+    let affected = resolve_affected_set(graph, &direct, full);
     let (headless_crates, display_crates) = partition_crates(graph, &affected);
-    let wasm_impacted = is_wasm_impacted(graph, &affected, &changed_files, full_workspace);
-    let docs_only = is_docs_only(&changed_files, full_workspace, &affected);
     ImpactReport {
         base_ref: base_ref.to_owned(),
+        docs_only: is_docs_only(&changed_files, full, &affected),
+        wasm_impacted: is_wasm_impacted(graph, &affected, &changed_files, full),
         changed_files,
-        docs_only,
-        full_workspace,
+        full_workspace: full,
         escalation_reasons,
         directly_changed_crates: direct.into_iter().collect(),
         headless_crates,
         display_crates,
-        wasm_impacted,
     }
 }
 
@@ -200,22 +179,35 @@ fn collect_git_lines(
 fn parse_affected_args(args: &[&str]) -> BuildResult<(Option<String>, bool)> {
     let (mut base, mut json, mut idx) = (None, false, 0);
     while idx < args.len() {
-        match args[idx] {
-            "--json" => json = true,
-            "--base" => {
-                idx += 1;
-                let value = args.get(idx).ok_or("affected --base: expected a git ref")?;
-                base = Some((*value).to_owned());
-            }
-            other => {
-                return Err(format!(
-                    "affected {other:?}: expected [--base <ref>] [--json]"
-                ));
-            }
-        }
-        idx += 1;
+        idx = consume_affected_arg(args, idx, &mut base, &mut json)?;
     }
     Ok((base, json))
+}
+
+fn consume_affected_arg(
+    args: &[&str],
+    idx: usize,
+    base: &mut Option<String>,
+    json: &mut bool,
+) -> BuildResult<usize> {
+    match args[idx] {
+        "--json" => {
+            *json = true;
+            Ok(idx + 1)
+        }
+        "--base" => parse_base_flag(args, idx, base),
+        other => Err(format!(
+            "affected {other:?}: expected [--base <ref>] [--json]"
+        )),
+    }
+}
+
+fn parse_base_flag(args: &[&str], idx: usize, base: &mut Option<String>) -> BuildResult<usize> {
+    let value = args
+        .get(idx + 1)
+        .ok_or("affected --base: expected a git ref")?;
+    *base = Some((*value).to_owned());
+    Ok(idx + 2)
 }
 
 fn normalize_paths(files: &[String]) -> Vec<String> {

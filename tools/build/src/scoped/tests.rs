@@ -3,10 +3,13 @@
 
 use super::{ResolvedCrate, commands::decide_xvfb, run};
 use crate::{
-    process::{BuildResult, Runner},
+    process::{BuildResult, Runner, SystemRunner},
     tree::{tests::FixtureTree, write_text},
 };
-use std::{cell::RefCell, path::Path};
+use std::{
+    cell::RefCell,
+    path::{Path, PathBuf},
+};
 
 struct ScopedRunner {
     tree: FixtureTree,
@@ -45,7 +48,59 @@ impl Runner for ScopedRunner {
     }
 }
 
-fn write_cov_report(root: &Path, arguments: &[&str]) -> BuildResult<String> {
+struct LiveScopedRunner {
+    repo_root: PathBuf,
+    changed: Vec<String>,
+    cov_rel_file: String,
+    calls: RefCell<Vec<Vec<String>>>,
+}
+
+impl Runner for LiveScopedRunner {
+    fn output(&self, root: &Path, program: &str, arguments: &[&str]) -> BuildResult<String> {
+        let mut call = vec![program.to_owned()];
+        call.extend(arguments.iter().map(|s| (*s).to_owned()));
+        self.calls.borrow_mut().push(call);
+        match (program, arguments) {
+            ("cargo", ["metadata", ..]) => SystemRunner.output(root, program, arguments),
+            ("cargo", ["nextest", "--version"]) => Err("missing".into()),
+            ("cargo", ["llvm-cov", ..]) => {
+                write_cov_for_file(&self.repo_root, &self.cov_rel_file, arguments)
+            }
+            ("git", ["rev-parse", "--verify", "--quiet", _]) => Ok("origin/rust-work\n".into()),
+            ("git", ["merge-base", ..]) => Ok("deadbeef\n".into()),
+            ("git", ["diff", "--name-only", "deadbeef"]) => Ok(self.changed.join("\n")),
+            _ => Ok(String::new()),
+        }
+    }
+
+    fn output_env(
+        &self,
+        root: &Path,
+        program: &str,
+        arguments: &[&str],
+        _environment: &[(&str, &str)],
+    ) -> BuildResult<String> {
+        self.output(root, program, arguments)
+    }
+}
+
+fn live_repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
+}
+
+fn make_live_runner(changed: &[&str], cov_rel_file: &str) -> LiveScopedRunner {
+    LiveScopedRunner {
+        repo_root: live_repo_root(),
+        changed: changed.iter().map(|s| (*s).to_owned()).collect(),
+        cov_rel_file: cov_rel_file.to_owned(),
+        calls: RefCell::new(Vec::new()),
+    }
+}
+
+fn write_cov_for_file(root: &Path, rel_file: &str, arguments: &[&str]) -> BuildResult<String> {
     let idx = arguments
         .iter()
         .position(|a| *a == "--output-path")
@@ -53,13 +108,17 @@ fn write_cov_report(root: &Path, arguments: &[&str]) -> BuildResult<String> {
     let json = serde_json::json!({
         "data": [{
             "files": [{
-                "filename": root.join("crates/sketch/src/lib.rs"),
+                "filename": root.join(rel_file),
                 "summary": {"lines": {"count": 100, "covered": 90}}
             }]
         }]
     });
     write_text(Path::new(arguments[idx + 1]), &json.to_string())?;
     Ok(String::new())
+}
+
+fn write_cov_report(root: &Path, arguments: &[&str]) -> BuildResult<String> {
+    write_cov_for_file(root, "crates/sketch/src/lib.rs", arguments)
 }
 
 fn fixture_metadata(root: &Path) -> String {
@@ -209,21 +268,26 @@ fn headless_commands_run_parallel_and_scoped_without_display() {
         )
         .is_err()
     );
+    let live = make_live_runner(&[], "crates/foundation/src/lib.rs");
     run(
-        runner.tree.root(),
-        &runner,
+        &live.repo_root,
+        &live,
         "lint",
-        &["-p", "oblikovati-sketch", "--fix"],
+        &["-p", "oblikovati-foundation", "--fix"],
     )
     .unwrap();
     run(
-        runner.tree.root(),
-        &runner,
+        &live.repo_root,
+        &live,
         "verify",
-        &["-p", "oblikovati-sketch"],
+        &["-p", "oblikovati-foundation"],
     )
     .unwrap();
-    let all_calls = runner.calls.borrow();
+    let _ = std::fs::remove_file(
+        live.repo_root
+            .join("target/quality/coverage-oblikovati-foundation.json"),
+    );
+    let all_calls = live.calls.borrow();
     assert!(all_calls.iter().any(|c| c.contains(&"--fix".into())));
     assert!(all_calls.iter().any(|c| c.contains(&"--doc".into())));
 }
@@ -248,9 +312,17 @@ fn affected_docs_only_skips_cargo_and_runs_docs_checks() {
 
 #[test]
 fn mixed_crate_and_markdown_edits_run_changed_docs_and_skip_bdd() {
-    let mixed = make_fixture(false, &["crates/sketch/src/lib.rs", "README.md"]);
-    run(mixed.tree.root(), &mixed, "lint", &["--affected"]).unwrap();
-    run(mixed.tree.root(), &mixed, "verify", &["--affected"]).unwrap();
+    let mixed = make_live_runner(
+        &["crates/web/src/lib.rs", "README.md"],
+        "crates/web/src/lib.rs",
+    );
+    run(&mixed.repo_root, &mixed, "lint", &["--affected"]).unwrap();
+    run(&mixed.repo_root, &mixed, "verify", &["--affected"]).unwrap();
+    let _ = std::fs::remove_file(
+        mixed
+            .repo_root
+            .join("target/quality/coverage-oblikovati-web.json"),
+    );
     let calls = mixed.calls.borrow();
     assert!(calls.iter().any(|c| c.contains(&"clippy".into())));
     assert!(

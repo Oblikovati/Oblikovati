@@ -15,6 +15,41 @@ fn detects_bare_printable_shortcuts_and_accepts_modified_or_function_keys() {
     assert!(!is_bare_printable_chord("Ctrl+Shift+P"));
     assert!(!is_bare_printable_chord("F2"));
     assert!(!is_bare_printable_chord("Escape"));
+
+    for key in [
+        "A",
+        "Z",
+        "Alpha0",
+        "Alpha9",
+        "Space",
+        "LeftBracket",
+        "Backslash",
+        "RightBracket",
+        "GraveAccent",
+        "Keypad0",
+        "Keypad9",
+        "KeypadDecimal",
+        "KeypadDivide",
+        "KeypadMultiply",
+        "KeypadSubtract",
+        "KeypadAdd",
+        "KeypadEqual",
+    ] {
+        assert!(is_printable_physical_key(key), "expected printable: {key}");
+    }
+    for key in [
+        "KeypadEnter",
+        "Enter",
+        "Escape",
+        "F1",
+        "LeftCtrl",
+        "Alpha10",
+    ] {
+        assert!(
+            !is_printable_physical_key(key),
+            "expected non-printable: {key}"
+        );
+    }
 }
 
 #[test]

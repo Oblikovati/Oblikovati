@@ -71,29 +71,46 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["gui"] => quality::gui(root, runner),
         ["matrix"] => print_matrix(),
         ["ci-matrix"] => print_ci_matrix(),
-        ["gate-shard", output] => gate_shards::gate_shard(root, runner, Path::new(output)),
-        ["gate-merge", shards_dir] => gate_shards::gate_merge(root, runner, Path::new(shards_dir)),
-        ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
-        ["scenario-ledger", path, revision] => {
-            scenarios::print_ledger(Path::new(path), revision, runner)
-        }
-        ["scenario-local-ledger", path] => scenarios::print_local_ledger(Path::new(path)),
-        ["native-validation", directory, environment] => {
-            native_validation::prepare(root, runner, Path::new(directory), Path::new(environment))
-        }
         ["version", channel] => print_version(root, runner, channel),
+        ["wasm-package", version] => wasm::package(root, runner, version),
+        _ => dev_and_gate_task(arguments, root, runner),
+    }
+}
+
+fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    match arguments {
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
         ["git-check", rest @ ..] => git_check::run(root, runner, rest),
         ["docs", rest @ ..] => docs::run(root, runner, rest),
-        [
-            task @ ("archguard" | "native" | "gate" | "tools" | "cache-tools" | "script-docs"
-            | "script-docs-check" | "slice-audit" | "wasm-check" | "wasm-build"),
-        ] => local_task(task, root, runner),
-        ["wasm-package", version] => wasm::package(root, runner, version),
+        ["gate-shard", out] => gate_shards::gate_shard(root, runner, Path::new(out)),
+        ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
+        ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
+        ["scenario-ledger", p, r] => scenarios::print_ledger(Path::new(p), r, runner),
+        ["scenario-local-ledger", path] => scenarios::print_local_ledger(Path::new(path)),
+        ["native-validation", d, e] => {
+            native_validation::prepare(root, runner, Path::new(d), Path::new(e))
+        }
+        [task] if is_local_task(task) => local_task(task, root, runner),
         _ => release_task(arguments, root, runner),
     }
+}
+
+fn is_local_task(task: &str) -> bool {
+    matches!(
+        task,
+        "archguard"
+            | "native"
+            | "gate"
+            | "tools"
+            | "cache-tools"
+            | "script-docs"
+            | "script-docs-check"
+            | "slice-audit"
+            | "wasm-check"
+            | "wasm-build"
+    )
 }
 fn print_matrix() -> BuildResult<()> {
     println!("{}", serde_json::json!({"include": platform::PLATFORMS}));
@@ -144,7 +161,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected archguard|build|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }

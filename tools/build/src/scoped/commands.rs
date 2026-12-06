@@ -6,12 +6,12 @@ use super::{
     args::{ScopeTarget, ScopedOptions, TestMode},
 };
 use crate::{
+    archguard,
     cargo_tree::Metadata,
     coverage, docs,
     env::find_on_path,
     nextest,
     process::{BuildResult, Runner, execute},
-    quality,
     tree::{read_text, write_text},
 };
 use std::path::Path;
@@ -165,7 +165,7 @@ fn run_lint(
     if let ScopeTarget::Affected { base } = &options.target {
         docs::check_changed(root, runner, base.as_deref())?;
     }
-    quality::gate_archguard(root, runner)
+    archguard::check(root, runner)
 }
 
 const CLIPPY_TAIL: &[&str] = &["--all-targets", "--all-features", "--", "-D", "warnings"];
@@ -277,12 +277,15 @@ fn run_verify(
 }
 
 fn need_xvfb_wrapper(root: &Path, pkg: &ResolvedCrate) -> BuildResult<bool> {
-    let has_display =
-        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let has_display = non_empty_env("DISPLAY") || non_empty_env("WAYLAND_DISPLAY");
     let path_env = std::env::var("PATH").unwrap_or_default();
     let has_xvfb =
         root.join("tools/with-xvfb.sh").is_file() && find_on_path("xvfb-run", &path_env).is_some();
     decide_xvfb(pkg, cfg!(target_os = "linux"), has_display, has_xvfb)
+}
+
+fn non_empty_env(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
 }
 
 pub(super) fn decide_xvfb(

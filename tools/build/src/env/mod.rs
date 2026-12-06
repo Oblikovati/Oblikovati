@@ -143,11 +143,12 @@ fn prepended_path(
 }
 
 fn append_existing_paths(entries: &mut Vec<PathBuf>, current: Option<&str>) {
-    if let Some(existing_path) = current {
-        for segment in std::env::split_paths(existing_path) {
-            if !entries.contains(&segment) {
-                entries.push(segment);
-            }
+    let Some(existing_path) = current else {
+        return;
+    };
+    for segment in std::env::split_paths(existing_path) {
+        if !entries.contains(&segment) {
+            entries.push(segment);
         }
     }
 }

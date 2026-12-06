@@ -42,13 +42,17 @@ fn create_worktree(
     let wt_path = repo_root.join(".slim/worktrees").join(&slug);
     add_git_worktree(root, runner, branch, base, &wt_path.to_string_lossy())?;
     let kache_dir = shared_kache_dir(repo_root, Some(&common_dir));
+    print_worktree_ready(&wt_path, &kache_dir);
+    Ok(())
+}
+
+fn print_worktree_ready(wt_path: &Path, kache_dir: &Path) {
     println!(
         "Worktree ready:\n  path: {}\n  CARGO_TARGET_DIR={}\n  KACHE_CACHE_DIR={}",
         wt_path.display(),
         wt_path.join("target").display(),
         kache_dir.display()
     );
-    Ok(())
 }
 
 fn add_git_worktree(
@@ -199,18 +203,22 @@ pub(crate) fn parse_porcelain(raw: &str) -> Vec<WorktreeEntry> {
     let mut entries = Vec::new();
     let mut current: Option<WorktreeEntry> = None;
     for line in raw.lines() {
-        if line.trim().is_empty() {
-            if let Some(done) = current.take() {
-                entries.push(done);
-            }
-            continue;
-        }
-        apply_porcelain_line(line, &mut current);
+        step_porcelain_line(line, &mut current, &mut entries);
     }
-    if let Some(done) = current {
-        entries.push(done);
-    }
+    entries.extend(current);
     entries
+}
+
+fn step_porcelain_line(
+    line: &str,
+    current: &mut Option<WorktreeEntry>,
+    entries: &mut Vec<WorktreeEntry>,
+) {
+    if line.trim().is_empty() {
+        entries.extend(current.take());
+        return;
+    }
+    apply_porcelain_line(line, current);
 }
 
 fn apply_porcelain_line(line: &str, current: &mut Option<WorktreeEntry>) {

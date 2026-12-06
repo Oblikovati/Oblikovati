@@ -303,14 +303,42 @@ fn extract_key_ident(expr: &Expr) -> Option<String> {
     path.path.segments.last().map(|s| s.ident.to_string())
 }
 
+const PRINTABLE_SYMBOL_KEYS: &[&str] = &[
+    "Space",
+    "Apostrophe",
+    "Comma",
+    "Minus",
+    "Period",
+    "Slash",
+    "Semicolon",
+    "Equal",
+    "LeftBracket",
+    "Backslash",
+    "RightBracket",
+    "GraveAccent",
+    "KeypadDecimal",
+    "KeypadDivide",
+    "KeypadMultiply",
+    "KeypadSubtract",
+    "KeypadAdd",
+    "KeypadEqual",
+];
+
 fn is_printable_physical_key(ident: &str) -> bool {
-    (ident.len() == 1 && ident.chars().all(|c| c.is_ascii_uppercase()))
-        || ident.starts_with("Alpha")
-        || ident == "Space"
-        || matches!(
-            ident,
-            "Minus" | "Equal" | "Slash" | "Comma" | "Period" | "Semicolon" | "Apostrophe"
-        )
+    is_ascii_upper_key(ident)
+        || is_numbered_key(ident, "Alpha")
+        || is_numbered_key(ident, "Keypad")
+        || PRINTABLE_SYMBOL_KEYS.contains(&ident)
+}
+
+fn is_ascii_upper_key(ident: &str) -> bool {
+    ident.len() == 1 && ident.bytes().all(|b| b.is_ascii_uppercase())
+}
+
+fn is_numbered_key(ident: &str, prefix: &str) -> bool {
+    ident
+        .strip_prefix(prefix)
+        .is_some_and(|rest| rest.len() == 1 && rest.bytes().all(|b| b.is_ascii_digit()))
 }
 
 #[cfg(test)]

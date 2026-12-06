@@ -139,13 +139,21 @@ fn bfs_closure<'a>(
         .cloned()
         .collect();
     while let Some(current) = queue.pop_front() {
-        for next in neighbors(&current).into_iter().flatten() {
-            if visited.insert(next.clone()) {
-                queue.push_back(next.clone());
-            }
-        }
+        enqueue_unvisited(neighbors(&current), &mut visited, &mut queue);
     }
     visited
+}
+
+fn enqueue_unvisited(
+    next_nodes: Option<&BTreeSet<String>>,
+    visited: &mut BTreeSet<String>,
+    queue: &mut VecDeque<String>,
+) {
+    for next in next_nodes.into_iter().flatten() {
+        if visited.insert(next.clone()) {
+            queue.push_back(next.clone());
+        }
+    }
 }
 
 fn build_crate_node(
