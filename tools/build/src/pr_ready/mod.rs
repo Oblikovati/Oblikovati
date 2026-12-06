@@ -3,7 +3,6 @@
 
 use crate::{
     gate_stages::{self, GateOptions, GateOutcome},
-    git_check,
     process::{BuildResult, Runner, execute},
     tree::write_text,
 };
@@ -57,7 +56,6 @@ pub(crate) fn run_with_options(
     opts: &PrReadyOptions,
 ) -> BuildResult<GateReceipt> {
     let binding = preflight_git(root, runner, &opts.base_ref)?;
-    git_check::run(root, runner, &["--base", &opts.base_ref])?;
     let gate_opts = GateOptions {
         software_vulkan: opts.software_vulkan,
         git_base: Some(opts.base_ref.clone()),

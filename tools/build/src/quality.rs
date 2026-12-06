@@ -231,11 +231,12 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<(
 }
 
 pub(crate) fn check_display_env(workspaces: &[Metadata]) -> BuildResult<()> {
-    check_display(
-        workspaces,
-        cfg!(target_os = "linux"),
-        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
-    )
+    let present = non_empty_env("DISPLAY") || non_empty_env("WAYLAND_DISPLAY");
+    check_display(workspaces, cfg!(target_os = "linux"), present)
+}
+
+fn non_empty_env(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
 }
 
 fn check_display(workspaces: &[Metadata], linux: bool, present: bool) -> BuildResult<()> {

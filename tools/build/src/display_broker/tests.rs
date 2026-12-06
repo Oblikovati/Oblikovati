@@ -52,13 +52,29 @@ fn prefers_hardware_gpu_locally_and_pins_lavapipe_in_ci_or_software_mode() {
             .contains(&("XMODIFIERS".into(), "@im=none".into()))
     );
 
-    let sw_plan = plan_for_host(&local, true).unwrap();
+    let mut with_explicit = local.clone();
+    with_explicit.explicit_vk_icd = Some("/usr/share/vulkan/icd.d/nvidia_icd.json".into());
+    let sw_plan = plan_for_host(&with_explicit, true).unwrap();
     assert_eq!(sw_plan.renderer_mode, "lavapipe");
     assert!(
         sw_plan
             .env
             .iter()
-            .any(|(k, v)| { k == "VK_ICD_FILENAMES" && v.contains("lvp_icd.json") })
+            .any(|(k, v)| k == "VK_DRIVER_FILES" && v.contains("lvp_icd.json"))
+    );
+    assert!(
+        sw_plan
+            .env
+            .iter()
+            .any(|(k, v)| k == "VK_ICD_FILENAMES" && v.contains("lvp_icd.json"))
+    );
+
+    let mut no_lavapipe = local.clone();
+    no_lavapipe.lavapipe_icds.clear();
+    let sw_err = plan_for_host(&no_lavapipe, true).unwrap_err();
+    assert!(
+        sw_err.contains("--software-vulkan") && sw_err.contains("Lavapipe"),
+        "{sw_err}"
     );
 
     let ci_plan = plan_for_host(&linux_caps(true, 4, 16_384), false).unwrap();

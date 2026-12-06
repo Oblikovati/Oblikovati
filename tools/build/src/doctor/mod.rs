@@ -90,15 +90,27 @@ pub(crate) fn collect(
     let cpu_cores = std::thread::available_parallelism()
         .map(usize::from)
         .unwrap_or(1);
+    let vk_env = vulkan_icd_env();
     DoctorReport {
         cpu_cores,
-        vulkan: inspect_vulkan(icd_dirs, std::env::var("VK_ICD_FILENAMES").ok().as_deref()),
+        vulkan: inspect_vulkan(icd_dirs, vk_env.as_deref()),
         display: inspect_display(path_env),
         kache: inspect_kache(root, runner),
         disk: inspect_disk(root, runner),
         hooks_path: probe_hooks_path(root, runner),
         tools: inspect_tools(root, runner),
     }
+}
+
+fn vulkan_icd_env() -> Option<String> {
+    std::env::var("VK_DRIVER_FILES")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| {
+            std::env::var("VK_ICD_FILENAMES")
+                .ok()
+                .filter(|v| !v.is_empty())
+        })
 }
 
 pub(crate) fn default_icd_dirs() -> Vec<PathBuf> {

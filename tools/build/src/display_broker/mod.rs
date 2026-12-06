@@ -48,7 +48,7 @@ pub(crate) fn plan_for_host(
     caps: &HostCapabilities,
     software_vulkan: bool,
 ) -> BuildResult<BrokerPlan> {
-    let (renderer_mode, vk_icd_override) = resolve_renderer(caps, software_vulkan);
+    let (renderer_mode, vk_icd_override) = resolve_renderer(caps, software_vulkan)?;
     let (display_mode, slots, use_xvfb_wrapper) = resolve_display(caps)?;
     let nextest_profile = select_nextest_profile(caps.is_linux, display_mode, slots);
     let env = build_broker_env(vk_icd_override, nextest_profile.as_deref());
@@ -120,7 +120,8 @@ fn stream_wrapped_xvfb(
 }
 
 fn detect_host(root: &Path) -> HostCapabilities {
-    let explicit_vk = non_empty_env("VK_ICD_FILENAMES");
+    let explicit_vk =
+        non_empty_env("VK_DRIVER_FILES").or_else(|| non_empty_env("VK_ICD_FILENAMES"));
     let (hardware_icds, lavapipe_icds) = split_icds(&default_icd_dirs(), explicit_vk.as_deref());
     let path_env = std::env::var("PATH").unwrap_or_default();
     let is_linux = cfg!(target_os = "linux");
@@ -183,22 +184,25 @@ pub(crate) fn has_dri_render_node(dri_dir: &Path) -> bool {
 fn resolve_renderer(
     caps: &HostCapabilities,
     software_vulkan: bool,
-) -> (&'static str, Option<String>) {
-    let want_software =
+) -> BuildResult<(&'static str, Option<String>)> {
+    if software_vulkan && caps.lavapipe_icds.is_empty() {
+        return Err("--software-vulkan requested, but no Lavapipe Vulkan ICD was found".into());
+    }
+    let want_sw =
         software_vulkan || (caps.is_ci && caps.explicit_vk_icd.is_none()) || !caps.has_hardware_gpu;
-    if want_software && !caps.lavapipe_icds.is_empty() {
-        let joined = join_icd_paths(&caps.lavapipe_icds);
-        let override_env = if software_vulkan || caps.explicit_vk_icd.is_none() {
-            Some(joined)
+    if want_sw && !caps.lavapipe_icds.is_empty() {
+        let icd = (software_vulkan || caps.explicit_vk_icd.is_none())
+            .then(|| join_icd_paths(&caps.lavapipe_icds));
+        return Ok(("lavapipe", icd));
+    }
+    Ok((
+        if caps.has_hardware_gpu {
+            "hardware"
         } else {
-            None
-        };
-        return ("lavapipe", override_env);
-    }
-    if caps.has_hardware_gpu {
-        return ("hardware", None);
-    }
-    ("default", None)
+            "default"
+        },
+        None,
+    ))
 }
 
 fn resolve_display(caps: &HostCapabilities) -> BuildResult<(&'static str, usize, bool)> {
@@ -237,6 +241,7 @@ fn build_broker_env(
 ) -> Vec<(String, String)> {
     let mut env = vec![("XMODIFIERS".into(), "@im=none".into())];
     if let Some(icd) = vk_icd_override {
+        env.push(("VK_DRIVER_FILES".into(), icd.clone()));
         env.push(("VK_ICD_FILENAMES".into(), icd));
     }
     if let Some(profile) = nextest_profile {
