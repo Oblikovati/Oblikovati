@@ -185,12 +185,12 @@ fn promote_sketch_revolve_face(
     let a1 = to_3d(resolved.axis[1]);
     let axis_dir = vec3::normalize(vec3::sub(a1, a0), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| format!("revolve {name:?}: degenerate axis"))?;
-    let angle = if resolved.full {
-        TAU
+    let (axis_dir, angle) = if resolved.full {
+        (axis_dir, TAU)
     } else if resolved.direction == SketchRevolveDirection::Negative {
-        -resolved.angle
+        (vec3::scale(axis_dir, -1.0), resolved.angle)
     } else {
-        resolved.angle
+        (axis_dir, resolved.angle)
     };
     let outer = &resolved.selection.outer;
     let dc = outer.get(face_index).ok_or_else(|| {

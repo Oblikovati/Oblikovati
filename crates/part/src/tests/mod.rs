@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Migrated Part bounded-context unit and B-Rep kernel test suites (`#4269`).
 
+mod body_queries_coverage;
 pub(crate) mod codec_ops;
 mod codec_part;
 pub(crate) mod harness;
 mod model_part;
+mod repair_and_loft_coverage;
 mod sketch_prism;
 pub(crate) mod snapshot_ops;
 pub(crate) mod snapshot_ops_ext;
+mod studio_coverage_a;
+mod studio_coverage_b;
+mod surfacing_geom_coverage;
+mod surfacing_promote_coverage;
+mod transient_brep_coverage;
 
 mod circular_pattern_replay;
 mod coil;
