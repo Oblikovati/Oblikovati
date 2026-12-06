@@ -72,4 +72,69 @@ impl SketchKernelService {
     ) -> Result<Option<SolvedSketchProfile>, SketchRegionFailure> {
         sketch_region::sketch_region_pick_near_excluding(sketch, point, tolerance, &[])
     }
+
+    /// Resolve a spline entity into its analytic [`PlanarSplineDefinition`] if it is a spline.
+    pub fn resolve_spline_definition(
+        sketch: &Sketch2D,
+        entity: SketchEntityId,
+    ) -> Result<Option<PlanarSplineDefinition>, String> {
+        let resolved = planar_curve::sketch::resolve_sketch_curve(sketch, entity)
+            .map_err(|cause| cause.to_string())?;
+        Ok(match resolved.geometry {
+            planar_curve::PlanarGeometry::Spline(def) => Some(def),
+            _ => None,
+        })
+    }
+
+    /// Compute the exact analytic 2D bounding box `(min, max)` for one sketch curve entity.
+    pub fn curve_bounds_2d(
+        sketch: &Sketch2D,
+        entity: SketchEntityId,
+    ) -> Result<([f64; 2], [f64; 2]), String> {
+        let index = sketch.read_index();
+        let resolved = planar_curve::sketch::shape::resolve(
+            &index,
+            entity,
+            planar_curve::sketch::SketchLineDomain::Segment,
+            f64::MAX,
+        )
+        .map_err(|cause| cause.to_string())?;
+        let curve = planar_curve::construct::build_curve(&resolved.definition)
+            .map_err(|c| c.to_string())?;
+        let carrier = curve
+            .get()
+            .ok_or_else(|| "curve bounds: expected a native analytic curve".to_string())?;
+        let mut bounds = martensite_tkmath::bnd::BoundingBox2::default();
+        martensite_tkgeombase::bnd_lib::Add2dCurve::add_optimal(
+            &curve,
+            carrier.first_parameter(),
+            carrier.last_parameter(),
+            0.0,
+            &mut bounds,
+        )
+        .map_err(|cause| cause.to_string())?;
+        let [x_min, y_min, x_max, y_max] = bounds.get().map_err(|cause| cause.to_string())?;
+        Ok(([x_min, y_min], [x_max, y_max]))
+    }
+
+    /// Verify circular or elliptical curve sampling fits within `max_points`.
+    pub fn require_round_sampling_capacity(
+        radius: f64,
+        deflection: f64,
+        max_points: u32,
+    ) -> Result<(), String> {
+        planar_curve::sketch::sampling::require_round_sampling_capacity(
+            radius, deflection, max_points,
+        )
+    }
+
+    /// Measure the closest distance from `query` to one authored 2D sketch curve entity.
+    pub fn pick_entity_distance(
+        sketch: &Sketch2D,
+        entity: SketchEntityId,
+        query: [f64; 2],
+    ) -> Result<f64, String> {
+        let witness = Self::pick_entity(sketch, entity, query).map_err(|c| c.to_string())?;
+        Ok(witness.distance)
+    }
 }

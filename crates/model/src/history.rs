@@ -13,9 +13,7 @@ mod emboss_create;
 mod evaluation;
 mod import_create;
 mod rib_create;
-pub use evaluation::{
-    EvaluationScope, EvaluationTransition, HistoryEvaluationSnapshot, PartCandidateGuard,
-};
+pub use evaluation::{EvaluationScope, EvaluationTransition, HasEvaluationScope, HistoryEvaluationSnapshot, PartCandidateGuard, transition_matches_part_candidate};
 mod datum_delete;
 mod datum_metadata;
 mod derived_ids;
@@ -96,6 +94,8 @@ mod error;
 mod navigation;
 mod navigation_capture;
 mod part_design_view_ids;
+mod part_eval_bridge;
+pub use part_eval_bridge::{PartEvalSnapshot, SketchSolveLimits};
 mod part_view_display;
 pub use part_view_display::{PartViewDisplayState, PartViewDisplayTransition};
 mod sketch_edit_history;

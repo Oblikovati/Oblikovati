@@ -223,7 +223,7 @@ pub fn prepare_revolve_definition(
             .map_err(api_error)?;
     }
     definition
-        .resolve_with_datums(snapshot, datums)
+        .resolve_with_datums(&snapshot.part_eval_snapshot(), datums)
         .map_err(api_error)?;
     let prefix = if inputs.surface {
         "RevolutionSrf"

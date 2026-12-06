@@ -15,7 +15,7 @@ impl DocumentSnapshot {
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
         let id = ids.allocate_feature().map_err(HistoryError::Identity)?;
-        let reads = definition.reads(self).map_err(|cause| {
+        let reads = definition.reads(&self.part_eval_snapshot()).map_err(|cause| {
             HistoryError::PartProgram(PartFeatureProgramError::Loft { feature: id, cause })
         })?;
         let sources: Vec<_> = definition.source_sketches().collect();

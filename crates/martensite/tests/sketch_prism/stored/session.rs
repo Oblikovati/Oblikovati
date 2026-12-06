@@ -183,7 +183,6 @@ fn candidate_certification_rolls_back_a_refused_extrusion_before_commit() {
             .unwrap(),
         24.,
     );
-    use oblikovati_model::feature::part::PartFeatureEvaluator;
     assert!(evaluator.verify_body_reference(body, b"unscoped").is_err());
     owner.undo().unwrap();
     assert_eq!(owner.snapshot().work_geometry.features().len(), before);

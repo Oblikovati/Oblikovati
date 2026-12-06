@@ -66,7 +66,7 @@ pub fn build_decal_definition(
     })
     .map_err(Error)?;
     definition
-        .resolve_for_replay(snapshot, datums)
+        .resolve_for_replay(&snapshot.part_eval_snapshot(), datums)
         .map_err(Error)?;
     Ok(definition)
 }

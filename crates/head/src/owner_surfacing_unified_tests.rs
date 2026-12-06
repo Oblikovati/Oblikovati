@@ -334,7 +334,10 @@ fn edit_cvs_commits_non_destructive_cv_sculpt_superseding_target_and_surviving_s
         .unwrap();
 
     let snap = owner.files.workspace().session(doc).unwrap().snapshot();
-    let resolved = sculpt_def.resolve_with_snapshot(snap, Some(sculpt_id)).unwrap();
+    let part_snap = snap.part_eval_snapshot();
+    let resolved = sculpt_def
+        .resolve_with_snapshot(&part_snap, Some(sculpt_id))
+        .unwrap();
     let patch = resolved.build_patch().unwrap();
     assert!(patch.eval(0.0, 0.0)[1] > 1.5);
 }

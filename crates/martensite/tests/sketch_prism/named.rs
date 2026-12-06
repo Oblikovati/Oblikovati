@@ -1,32 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-#[path = "named/hole_placement.rs"]
-mod hole_placement;
-use oblikovati_martensite::{NamedPrismSnapshot, retain_named_sketch_prism};
+use oblikovati_martensite::NamedPrismSnapshot;
 use oblikovati_model::{
-    feature::FeatureId,
+    feature::{
+        FeatureId, part::PartFeatureDefinition, sketch_prism::SketchPrismDefinition,
+        work_geometry::DatumLength,
+    },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator, SemanticReferenceName},
+    sketch::{PlanarConstraint, Sketch2D},
 };
+
 fn document() -> DocumentGuid {
     "11111111-2222-3333-4444-555555555555".parse().unwrap()
 }
+
 fn owner(snapshot: DocumentSnapshot) -> DocumentEditHistory {
     let ids = RecipeIdAllocator::restore(None, snapshot.parameters.ids()).unwrap();
     DocumentEditHistory::new(snapshot, ids).unwrap()
 }
+
 fn named(history: &DocumentEditHistory) -> NamedPrismSnapshot {
-    retain_named_sketch_prism(history, document(), FeatureId(1)).unwrap()
+    oblikovati_martensite::retain_named_sketch_prism(history, document(), FeatureId(1)).unwrap()
 }
-fn key(role: &str, sources: &[u64]) -> Vec<u8> {
-    let kind = if role == "body" { 4 } else { 1 };
-    SemanticReferenceName::new(document(), 1, kind, "sketch-prism", role, sources)
-        .unwrap()
-        .encode()
-        .unwrap()
-}
+
 fn assert_centroid(actual: [f64; 3], expected: [f64; 3]) {
-    // Analytic integration can round differently across platforms at these centimetre scales.
     for (actual, expected) in actual.into_iter().zip(expected) {
         assert!(
             (actual - expected).abs() <= expected.abs().max(1.) * 1e-11,
@@ -34,6 +32,7 @@ fn assert_centroid(actual: [f64; 3], expected: [f64; 3]) {
         );
     }
 }
+
 fn assert_faces(body: &NamedPrismSnapshot, history: &DocumentEditHistory, depth: f64) {
     for role in ["start", "end"] {
         let face = body
@@ -51,228 +50,150 @@ fn assert_faces(body: &NamedPrismSnapshot, history: &DocumentEditHistory, depth:
             .face_report(history, document(), &key("side", &[1, edge]))
             .unwrap();
         assert_analytic_scalar(face.area, length * depth);
-        assert_eq!(face.role, PrismFaceRole::ProfileEdge(edge));
+        assert_eq!(face.role, oblikovati_martensite::PrismFaceRole::ProfileEdge(edge));
         assert_eq!(face.loops, 1);
     }
 }
-#[test]
-fn named_faces_follow_depth_edits_and_undo_without_reusing_old_handles() {
-    let mut history = owner(selected_prism_document());
-    let first = named(&history);
-    let keys = first.reference_keys(&history, document()).unwrap();
-    assert_eq!(keys.len(), 7);
-    assert_eq!(
-        first
-            .face_key_for_role(&history, document(), PrismFaceRole::End)
-            .unwrap(),
-        key("end", &[1])
-    );
-    assert_eq!(
-        first
-            .face_key_for_role(&history, document(), PrismFaceRole::ProfileEdge(101))
-            .unwrap(),
-        key("side", &[1, 101])
-    );
-    assert!(
-        first
-            .face_key_for_role(&history, document(), PrismFaceRole::ProfileEdge(999))
-            .is_err()
-    );
-    assert_eq!(
-        first.body_reference_key(&history, document()).unwrap(),
-        key("body", &[1])
-    );
-    assert_faces(&first, &history, 2.);
-    let token = history.begin("Depth").unwrap();
-    history
-        .edit(&token, |snapshot, _| {
-            snapshot.parameters.set_expression(3, "3 cm")
-        })
+
+fn holed_document(rotation: usize) -> DocumentSnapshot {
+    let mut snapshot = selected_prism_document();
+    add_fixed_sketch_hole(&mut snapshot);
+    let mut selection = selected_sketch_boundary();
+    selection.outer.rotate_left(rotation);
+    selection.holes.push(selected_sketch_line_ring(111));
+    let definition =
+        SketchPrismDefinition::new(SKETCH, selection, [1., 2., -3.].map(DatumLength::Constant))
+            .unwrap();
+    let reads = definition.reads(&snapshot).unwrap();
+    snapshot
+        .work_geometry
+        .replace(
+            FeatureId(1),
+            PartFeatureDefinition::SketchPrism(Box::new(definition)),
+            reads,
+        )
         .unwrap();
-    history.commit(&token, false).unwrap();
-    assert!(first.reference_keys(&history, document()).is_err());
-    assert!(
-        first
-            .face_key_for_role(&history, document(), PrismFaceRole::End)
-            .is_err()
-    );
-    assert!(first.body_reference_key(&history, document()).is_err());
-    assert!(
-        first
-            .physical_properties(&history, document(), &key("body", &[1]))
-            .is_err()
-    );
-    let changed = named(&history);
-    assert_eq!(changed.reference_keys(&history, document()).unwrap(), keys);
-    assert_faces(&changed, &history, 3.);
-    history.undo().unwrap();
-    assert!(
-        changed
-            .face_report(&history, document(), &key("start", &[1]))
-            .is_err()
-    );
-    assert_faces(&named(&history), &history, 2.);
-}
-#[test]
-fn exact_names_reject_wrong_kind_source_feature_document_and_history() {
-    let history = owner(selected_prism_document());
-    let body = named(&history);
-    let body_key = key("body", &[1]);
-    assert_analytic_scalar(
-        body.body_report(&history, document(), &body_key)
-            .unwrap()
-            .properties
-            .volume,
-        24.,
-    );
-    assert!(body.face_report(&history, document(), &body_key).is_err());
-    assert!(
-        body.body_report(&history, document(), &key("start", &[1]))
-            .is_err()
-    );
-    assert!(
-        body.face_report(&history, document(), &key("side", &[1, 999]))
-            .is_err()
-    );
-    let other_doc = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".parse().unwrap();
-    assert!(body.body_report(&history, other_doc, &body_key).is_err());
-    assert!(
-        body.body_report(&owner(selected_prism_document()), document(), &body_key)
-            .is_err()
-    );
-    assert!(retain_named_sketch_prism(&history, document(), FeatureId(99)).is_err());
-}
-#[test]
-fn profile_parameter_changes_preserve_source_names_and_change_exact_face_area() {
-    let mut history = owner(selected_prism_document());
-    let before = named(&history)
-        .reference_keys(&history, document())
-        .unwrap();
-    history
-        .refresh(|snapshot| {
-            snapshot
-                .parameters
-                .set_expression(1, "6 cm")
-                .map_err(|error| error.to_string())?;
-            solve_selected_sketches(snapshot);
-            Ok::<(), String>(())
-        })
-        .unwrap();
-    let body = named(&history);
-    assert_eq!(body.reference_keys(&history, document()).unwrap(), before);
-    assert_analytic_scalar(
-        body.face_report(&history, document(), &key("start", &[1]))
-            .unwrap()
-            .area,
-        18.,
-    );
-    assert_analytic_scalar(
-        body.face_report(&history, document(), &key("side", &[1, 101]))
-            .unwrap()
-            .area,
-        12.,
-    );
+    solve_selected_sketches(&mut snapshot);
+    snapshot
 }
 
-#[path = "named/rebuild.rs"]
-mod rebuild;
-#[test]
-fn part_properties_require_every_body_to_belong_to_the_current_history() {
-    let mut history = owner(selected_prism_document());
-    let first = named(&history);
-    let other_history = owner(selected_prism_document());
-    let foreign = named(&other_history);
-    assert!(
-        oblikovati_martensite::named_part_properties(&history, document(), [&first, &foreign])
-            .is_err()
-    );
-    let key = first.body_reference_key(&history, document()).unwrap();
-    assert_eq!(
-        oblikovati_martensite::named_part_properties(&history, document(), [&first])
-            .unwrap()
-            .unwrap(),
-        first
-            .physical_properties(&history, document(), key)
-            .unwrap()
-    );
-    let token = history.begin("Depth").unwrap();
-    history
-        .edit(&token, |snapshot, _| {
-            snapshot.parameters.set_expression(3, "3 cm")
-        })
+fn restored_owner(snapshot: &DocumentSnapshot) -> DocumentEditHistory {
+    use oblikovati_persistence::package::DocumentPackage;
+    let high_water = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .map(|feature| feature.id().0)
+        .max()
+        .unwrap_or(0);
+    let sketch_high_water = snapshot
+        .sketches
+        .sketches()
+        .iter()
+        .map(|sketch| sketch.id().0)
+        .max()
+        .unwrap_or(0);
+    let bytes = DocumentPackage::decode(b"schemaVersion: 3\ndocumentType: 1\n")
+        .unwrap()
+        .with_parameters(&snapshot.parameters, snapshot.parameters.units().clone())
+        .unwrap()
+        .with_sketches(&snapshot.sketches, sketch_high_water, 104)
+        .unwrap()
+        .with_work_geometry(&snapshot.work_geometry, high_water)
+        .unwrap()
+        .encode()
         .unwrap();
-    history.commit(&token, false).unwrap();
-    assert!(oblikovati_martensite::named_part_properties(&history, document(), [&first]).is_err());
+    let reopened = DocumentPackage::decode(&bytes).unwrap();
+    let mut restored = DocumentSnapshot {
+        parameters: reopened.restore_document_parameters().unwrap().parameters,
+        sketches: reopened.restore_sketches().unwrap().sketches,
+        work_geometry: reopened.restore_work_geometry().unwrap().program,
+        assets: Default::default(),
+        model_states: None,
+        ipart_factory: None,
+        assembly: None,
+        drawing: None,
+        body_names: Default::default(),
+        origin_visibility: Default::default(),
+        export_objects: Default::default(),
+        design_views: Default::default(),
+        part_design_views: None,
+        sketch_settings: None,
+        properties: Default::default(),
+        attributes: Default::default(),
+        attachments: Default::default(),
+        interests: Default::default(),
+        resources: Default::default(),
+    };
+    solve_selected_sketches(&mut restored);
+    owner(restored)
 }
 
-#[test]
-fn selection_centers_use_exact_named_body_and_face_bounds() {
-    let history = owner(selected_prism_document());
-    let body = named(&history);
-    assert_centroid(
-        body.body_bounds_center(&history, document(), &key("body", &[1]))
-            .unwrap(),
-        [2., 1.5, 1.],
-    );
-    assert_centroid(
-        body.face_bounds_center(&history, document(), &key("start", &[1]))
-            .unwrap(),
-        [2., 1.5, 0.],
-    );
-    assert_centroid(
-        body.face_bounds_center(&history, document(), &key("end", &[1]))
-            .unwrap(),
-        [2., 1.5, 2.],
-    );
-    assert!(
-        body.face_bounds_center(&history, document(), &key("body", &[1]))
-            .is_err()
-    );
+fn key(role: &str, sources: &[u64]) -> Vec<u8> {
+    let kind = if role == "body" { 4 } else { 1 };
+    SemanticReferenceName::new(document(), 1, kind, "sketch-prism", role, sources)
+        .unwrap()
+        .encode()
+        .unwrap()
 }
 
-#[test]
-fn selection_center_rebinds_after_edit_undo_and_redo() {
-    let mut history = owner(selected_prism_document());
-    let end = key("end", &[1]);
-    let initial = named(&history);
-    assert_centroid(
-        initial
-            .face_bounds_center(&history, document(), &end)
-            .unwrap(),
-        [2., 1.5, 2.],
-    );
-    let transaction = history.begin("Depth").unwrap();
-    history
-        .edit(&transaction, |snapshot, _| {
-            snapshot.parameters.set_expression(3, "3 cm")
-        })
+fn certified_resolution() -> oblikovati_martensite::PrismResolution {
+    oblikovati_martensite::PrismResolution {
+        version: 1,
+        weld: 1e-6,
+        sew: 1e-7,
+        angular: 1e-9,
+        display_chordal: 1e-3,
+        display_angular: 0.1,
+        maximum_tolerance: 1e-5,
+    }
+}
+
+fn certified(history: &DocumentEditHistory) -> NamedPrismSnapshot {
+    oblikovati_martensite::retain_certified_named_sketch_prism(
+        history,
+        document(),
+        FeatureId(1),
+        certified_resolution(),
+    )
+    .unwrap()
+}
+
+fn cube_document() -> DocumentSnapshot {
+    let mut snapshot = selected_prism_document();
+    let mut recipe = snapshot.sketches.get(SKETCH).unwrap().geometry().recipe();
+    for constraint in &mut recipe.constraints {
+        if let PlanarConstraint::Distance { parameter, .. } = &mut constraint.relation {
+            *parameter = 1;
+        }
+    }
+    let geometry = Sketch2D::from_recipe(&recipe).unwrap();
+    snapshot
+        .sketches
+        .replace_geometry(SKETCH, geometry)
         .unwrap();
-    history.commit(&transaction, false).unwrap();
-    assert!(
-        initial
-            .face_bounds_center(&history, document(), &end)
-            .is_err()
-    );
-    assert_centroid(
-        named(&history)
-            .face_bounds_center(&history, document(), &end)
-            .unwrap(),
-        [2., 1.5, 3.],
-    );
-    history.undo().unwrap();
-    assert_centroid(
-        named(&history)
-            .face_bounds_center(&history, document(), &end)
-            .unwrap(),
-        [2., 1.5, 2.],
-    );
-    history.redo().unwrap();
-    assert_centroid(
-        named(&history)
-            .face_bounds_center(&history, document(), &end)
-            .unwrap(),
-        [2., 1.5, 3.],
-    );
+    snapshot.parameters.set_expression(1, "10 mm").unwrap();
+    solve_selected_sketches(&mut snapshot);
+    let definition = SketchPrismDefinition::new(
+        SKETCH,
+        selected_sketch_boundary(),
+        [
+            DatumLength::Constant(0.),
+            DatumLength::Constant(0.),
+            DatumLength::Parameter(1),
+        ],
+    )
+    .unwrap();
+    let reads = definition.reads(&snapshot).unwrap();
+    snapshot
+        .work_geometry
+        .replace(
+            FeatureId(1),
+            PartFeatureDefinition::SketchPrism(Box::new(definition)),
+            reads,
+        )
+        .unwrap();
+    snapshot
 }
 
 fn complete_named_candidate<O: oblikovati_session::TransactionObserver, F>(
@@ -299,6 +220,7 @@ fn complete_named_candidate<O: oblikovati_session::TransactionObserver, F>(
     )?;
     session.complete_part_transfer(completed)
 }
+
 fn complete_named_checkpoints<O: oblikovati_session::TransactionObserver, F>(
     candidate: oblikovati_session::part_evaluation::CapturedPartCheckpointCandidate<
         oblikovati_martensite::CapturedNamedSolid,
@@ -324,5 +246,11 @@ fn complete_named_checkpoints<O: oblikovati_session::TransactionObserver, F>(
     session.complete_checkpoint_transfer(completed)
 }
 
+#[path = "named/named_checkpoint.rs"]
+mod named_checkpoint;
+#[path = "named/fillet_prefix_replay.rs"]
+mod prefix_replay;
+#[path = "named/rebuild_projection.rs"]
+mod projection;
 #[path = "named/private_full_replay.rs"]
 mod private_full_replay;

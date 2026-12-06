@@ -46,6 +46,7 @@ impl DocumentPackage {
     }
 }
 
+#[allow(dead_code)]
 pub(super) fn require_monotonic_mark(
     kind: &str,
     supplied: u64,

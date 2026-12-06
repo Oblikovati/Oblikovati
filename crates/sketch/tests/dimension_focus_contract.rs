@@ -9,7 +9,6 @@ use oblikovati_command_core::{
 };
 use oblikovati_sketch::{
     SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
-    register_sketch_bindings,
 };
 
 fn key_event(key: PhysicalKey, text: Option<char>) -> KeyInputEvent {
@@ -47,7 +46,7 @@ fn assert_routes_dimension_keys(router: &KeyboardRouter, tool: &dyn InteractiveT
 #[test]
 fn placement_tools_enforce_min_picks_and_focus_dimension_input() {
     let mut router = KeyboardRouter::new();
-    register_sketch_bindings(&mut router).expect("register bindings");
+    SketchToolSlice::register_bindings(&mut router).expect("register bindings");
     for (kind, required_picks) in [
         (SketchToolKind::Line, 2usize),
         (SketchToolKind::MidpointLine, 2),
@@ -86,7 +85,7 @@ fn placement_tools_enforce_min_picks_and_focus_dimension_input() {
 #[test]
 fn general_dimension_tool_focuses_dimension_input_after_two_picks() {
     let mut router = KeyboardRouter::new();
-    register_sketch_bindings(&mut router).expect("register bindings");
+    SketchToolSlice::register_bindings(&mut router).expect("register bindings");
     let mut tool = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension)
         .start_tool(ToolLaunchMode::Create)
         .into_option()

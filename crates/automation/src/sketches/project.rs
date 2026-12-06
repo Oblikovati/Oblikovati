@@ -258,7 +258,7 @@ pub(crate) fn sync_document_cut_edges<
                     .section_curves_on_plane(session.history(), guid, plane)
                     .map_err(Error)?
                 {
-                    out.push((feature, curve));
+                    out.push((feature, to_model_cut_edge(curve)));
                 }
             }
             by_sketch.insert(sk.id().0, out);
@@ -323,10 +323,34 @@ fn collect_cut_edges_for_sketch<O: TransactionObserver, W: WorkspaceObserver, F:
             .section_curves_on_plane(session.history(), guid, plane)
             .map_err(Error)?
         {
-            curves.push((feature, curve));
+            curves.push((feature, to_model_cut_edge(curve)));
         }
     }
     Ok(curves)
+}
+
+fn to_model_cut_edge(
+    curve: oblikovati_martensite::CutEdgeCurve2D,
+) -> oblikovati_model::document_sketch::CutEdgeCurve2D {
+    match curve {
+        oblikovati_martensite::CutEdgeCurve2D::Line { start, end } => {
+            oblikovati_model::document_sketch::CutEdgeCurve2D::Line { start, end }
+        }
+        oblikovati_martensite::CutEdgeCurve2D::Circle { center, radius } => {
+            oblikovati_model::document_sketch::CutEdgeCurve2D::Circle { center, radius }
+        }
+        oblikovati_martensite::CutEdgeCurve2D::Arc {
+            center,
+            start,
+            end,
+            counter_clockwise,
+        } => oblikovati_model::document_sketch::CutEdgeCurve2D::Arc {
+            center,
+            start,
+            end,
+            counter_clockwise,
+        },
+    }
 }
 
 pub(super) fn encode_hex(bytes: &[u8]) -> String {

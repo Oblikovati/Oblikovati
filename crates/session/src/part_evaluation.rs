@@ -15,11 +15,9 @@ pub use checkpoints::{
     PartCheckpointCandidate, PartCheckpointPrefix, PartCheckpointSlot,
 };
 pub use error::{PartEvaluationError, PartSketchAdoptionError};
+use oblikovati_martensite::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use oblikovati_model::feature::part::PartFeatureEvaluation;
-use oblikovati_model::{
-    feature::{part::PartFeatureEvaluator, work_plane::WorkPlaneFaceReference},
-    sketch::SketchPlane,
-};
+use oblikovati_model::{feature::work_plane::WorkPlaneFaceReference, sketch::SketchPlane};
 pub use request::{CompletedPartEvaluation, CompletedPartSketchRecompute, PartEvaluationRequest};
 /// One derived result store, injected into the document owner. No graph or model mutation lives here.
 pub struct PartEvaluationSlot<Body, Failure> {
@@ -130,7 +128,9 @@ fn candidate_matches_transition(
     transition: &oblikovati_model::history::EvaluationTransition,
     history: &oblikovati_model::history::DocumentEditHistory,
 ) -> bool {
-    transition.matches_part_candidate(source, candidate, history)
+    oblikovati_model::history::transition_matches_part_candidate(
+        transition, source, candidate, history,
+    )
 }
 impl<Body, Failure: Clone> PartCandidateResult<'_, Body, Failure> {
     /// Capture all candidate bodies while their source generation remains current.
@@ -151,22 +151,22 @@ impl<Body, Failure: Clone> PartCandidateResult<'_, Body, Failure> {
             transfer: oblikovati_model::feature::part::CapturedPartTransfer::capture_result(
                 self.document,
                 &self.source,
-                &self.candidate,
+                &self.candidate.part_eval_snapshot(),
                 evaluation,
                 history,
             )?,
         })
     }
 }
-impl<Body, Failure: Clone + std::fmt::Debug> PartCandidatePrefix<Body, Failure> {
+impl PartCandidatePrefix<NamedSolid, EvaluationFailure> {
     /// Validate an appended candidate, or return none when the prefix is ineligible.
     /// Example: `prefix.validate_tail(history, candidate, feature, &mut backend)?`.
-    pub fn validate_tail<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn validate_tail(
         &self,
         history: &oblikovati_model::history::DocumentEditHistory,
         candidate: &oblikovati_model::history::DocumentSnapshot,
         feature: oblikovati_model::feature::FeatureId,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
     ) -> Result<Option<usize>, String> {
         Ok(self
             .prepare_tail(history, candidate, feature, backend)?
@@ -174,24 +174,25 @@ impl<Body, Failure: Clone + std::fmt::Debug> PartCandidatePrefix<Body, Failure> 
     }
     /// Prepare an isolated candidate result for a later accepted transaction.
     /// Example: `prefix.prepare_tail(history, candidate, feature, &mut backend)?`.
-    pub fn prepare_tail<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn prepare_tail<'a>(
         &'a self,
         history: &oblikovati_model::history::DocumentEditHistory,
         candidate: &oblikovati_model::history::DocumentSnapshot,
         feature: oblikovati_model::feature::FeatureId,
-        backend: &mut B,
-    ) -> Result<Option<PartCandidateResult<'a, Body, Failure>>, String> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<Option<PartCandidateResult<'a, NamedSolid, EvaluationFailure>>, String> {
         if !self.published.is_active() || !self.published.scope().is_current(history) {
             return Err("part candidate prefix: expected its current owning history".into());
         }
         let evaluation = &self.published.evaluation;
-        let Some(change) = evaluation.replay_change(candidate) else {
+        let part_candidate = candidate.part_eval_snapshot();
+        let Some(change) = evaluation.replay_change(&part_candidate) else {
             return Ok(None);
         };
         if change.start != evaluation.health().len() {
             return Ok(None);
         }
-        let result = evaluation.replay_candidate_tail(candidate, backend)?;
+        let result = evaluation.replay_candidate_tail(&part_candidate, backend)?;
         if !result.has_body(feature) {
             return Err(format!(
                 "feature {feature:?}, health {:?}: expected a valid candidate body",
@@ -285,28 +286,6 @@ impl<Body, Failure> PartEvaluationSlot<Body, Failure> {
             published: std::sync::Arc::clone(published),
         })
     }
-    /// Seal current datums including one prospective face support.
-    /// Example: `slot.current_datums_for_face(&session, &backend, &face)?`.
-    pub fn current_datums_for_face<O, B>(
-        &self,
-        session: &DocumentSession<O>,
-        backend: &B,
-        reference: &WorkPlaneFaceReference,
-    ) -> Result<CurrentPartDatums, String>
-    where
-        O: TransactionObserver,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    {
-        let part = self.current(session).map_err(|error| error.to_string())?;
-        let datums = part
-            .datum_evaluation_for_face(backend, reference)
-            .map_err(|error| error.to_string())?;
-        Ok(CurrentPartDatums {
-            document: session.document,
-            scope: session.history.evaluation_scope(),
-            datums,
-        })
-    }
     /// Seal the current part datums for a later session command.
     /// Example: `let datums = slot.current_datums(&session)?`.
     pub fn current_datums<O: TransactionObserver>(
@@ -318,22 +297,6 @@ impl<Body, Failure> PartEvaluationSlot<Body, Failure> {
             document: session.document,
             scope: session.history.evaluation_scope(),
             datums,
-        })
-    }
-    /// Resolve a face in the current body set; example: `slot.resolve_planar_face(session, backend, reference)?`.
-    pub fn resolve_planar_face<O, B>(
-        &self,
-        session: &DocumentSession<O>,
-        backend: &B,
-        reference: &WorkPlaneFaceReference,
-    ) -> Result<SketchPlane, String>
-    where
-        O: TransactionObserver,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-    {
-        let current = self.current(session).map_err(|error| error.to_string())?;
-        current.inspect_body_reference(reference.source(), reference.key(), |body| {
-            backend.resolve_planar_face(body, reference.key())
         })
     }
     /// Require a current result for this exact session; example: `slot.current(&session)?.body(feature_id)`.
@@ -380,24 +343,56 @@ impl<Body, Failure> PartEvaluationSlot<Body, Failure> {
                 document: session.document,
             })?;
         published.validate_owner(session)?;
-        Ok(published.evaluation.replay_change(session.snapshot()))
+        Ok(published
+            .evaluation
+            .replay_change(&session.snapshot().part_eval_snapshot()))
+    }
+}
+impl PartEvaluationSlot<NamedSolid, EvaluationFailure> {
+    /// Seal current datums including one prospective face support.
+    /// Example: `slot.current_datums_for_face(&session, &backend, &face)?`.
+    pub fn current_datums_for_face<O: TransactionObserver>(
+        &self,
+        session: &DocumentSession<O>,
+        backend: &PartKernelEvaluator<'_>,
+        reference: &WorkPlaneFaceReference,
+    ) -> Result<CurrentPartDatums, String> {
+        let part = self.current(session).map_err(|error| error.to_string())?;
+        let datums = part
+            .datum_evaluation_for_face(backend, reference)
+            .map_err(|error| error.to_string())?;
+        Ok(CurrentPartDatums {
+            document: session.document,
+            scope: session.history.evaluation_scope(),
+            datums,
+        })
+    }
+    /// Resolve a face in the current body set; example: `slot.resolve_planar_face(session, backend, reference)?`.
+    pub fn resolve_planar_face<O: TransactionObserver>(
+        &self,
+        session: &DocumentSession<O>,
+        backend: &PartKernelEvaluator<'_>,
+        reference: &WorkPlaneFaceReference,
+    ) -> Result<SketchPlane, String> {
+        let current = self.current(session).map_err(|error| error.to_string())?;
+        current.inspect_body_reference(reference.source(), reference.key(), |body| {
+            backend.resolve_planar_face(body, reference.key())
+        })
     }
     /// Validate a candidate tail using only a current retained prefix.
     /// Example: `slot.preview_candidate_tail(&session, &candidate, &mut backend)?`.
-    pub fn preview_candidate_tail<'a, O, B>(
+    pub fn preview_candidate_tail<'a, O: TransactionObserver>(
         &'a self,
         session: &'a DocumentSession<O>,
         candidate: &oblikovati_model::history::DocumentSnapshot,
-        backend: &mut B,
-    ) -> Result<oblikovati_model::feature::part::BorrowedPartReplay<'a, Body, Failure>, String>
-    where
-        O: TransactionObserver,
-        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
-        Failure: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<
+        oblikovati_model::feature::part::BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>,
+        String,
+    > {
         self.current(session)
             .map_err(|error| error.to_string())?
-            .replay_candidate_tail(candidate, backend)
+            .replay_candidate_tail(&candidate.part_eval_snapshot(), backend)
     }
 }
 impl<O: TransactionObserver> DocumentSession<O> {

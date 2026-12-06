@@ -42,6 +42,36 @@ impl PlacedSketch {
             .find(|binding| binding.reference == reference)
             .map(|binding| binding.anchor)
     }
+    /// Resolve point projections using a closure over `(reference, anchor)` pairs.
+    pub fn resolve_point_projections_with(
+        &self,
+        resolve: impl Fn(WorkPointReference, SketchEntityId) -> Result<SketchPoint2D, SketchError>,
+    ) -> Result<Vec<SketchPoint2D>, SketchError> {
+        if self.point_projections.is_empty() {
+            return Ok(Vec::new());
+        }
+        let points: Vec<SketchPoint2D> = self
+            .point_projections
+            .iter()
+            .map(|binding| resolve(binding.reference, binding.anchor))
+            .collect::<Result<_, _>>()?;
+        self.validate_projection_coordinates(&points)?;
+        Ok(points)
+    }
+
+    /// Resolve only point projections whose anchors appear in `anchors`.
+    pub fn resolve_selected_projections_with(
+        &self,
+        anchors: &[SketchEntityId],
+        resolve: impl Fn(WorkPointReference, SketchEntityId) -> Result<SketchPoint2D, SketchError>,
+    ) -> Result<Vec<SketchPoint2D>, SketchError> {
+        self.point_projections
+            .iter()
+            .filter(|binding| anchors.contains(&binding.anchor))
+            .map(|binding| resolve(binding.reference, binding.anchor))
+            .collect()
+    }
+
     pub fn projection_inputs(
         &self,
         inputs: &dyn SketchProjectionInputs,

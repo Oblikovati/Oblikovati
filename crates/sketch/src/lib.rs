@@ -83,26 +83,21 @@ mod feature {
     }
 }
 
-// --- Clean Bounded-Context Public Facade (33 items <= 35 ceiling) ---
+// --- Clean Bounded-Context Public Facade (35 items <= 35 ceiling) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
-    DocumentSketches, SketchPlaneLookupError, SketchPlaneResolver, WorkPlaneOrigin,
+    DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
+    SketchFrameTopologyOrigin, SketchImage, SketchPlacement, SketchPlaneLookupError,
+    SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
+    WrappedCylinderPlacement,
 };
-pub use kernel::{
-    PlanarSplineDefinition, PlanarSplineSample, SketchKernelService, SketchPickWitness,
-    SolvedSketchCurve, SolvedSketchProfile,
-};
-pub use oblikovati_foundation::SketchId;
+pub use kernel::{PlanarSplineDefinition, PlanarSplineSample, SketchKernelService};
 pub use settings::{SketchInferenceError, SketchSettingsService};
 pub use sketch::{
-    Sketch2D, SketchError, SketchFrameAlignment, SketchFrameAxis, SketchPlane, SketchPlaneOptions,
-    SketchPlaneRecipe,
+    OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
+    SketchPlaneRecipe, SketchPoint2D,
 };
-pub use slices::{
-    SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice, SketchEvalContext,
-    SketchEvalOutput, SketchToolKind, SketchToolRecipe, SketchToolSlice, register_sketch_bindings,
-    register_sketch_slices, register_sketch_tool_factories,
-};
+pub use slices::{SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice};
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 
 /// Transitional Strangler-Fig bridge for staying legacy crates (`model`, `persistence`,
@@ -132,5 +127,8 @@ pub mod legacy {
     }
     pub mod sketch_region {
         pub use crate::kernel::sketch_region::*;
+    }
+    pub mod slices {
+        pub use crate::slices::*;
     }
 }

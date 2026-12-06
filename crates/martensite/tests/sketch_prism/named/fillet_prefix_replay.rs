@@ -240,7 +240,7 @@ fn retained_cube_prefix_builds_the_same_named_fillet_as_full_replay() {
         ))
         .unwrap();
     let tail = retained
-        .replay_candidate_tail(&candidate, &mut backend)
+        .replay_candidate_tail(&candidate.part_eval_snapshot(), &mut backend)
         .unwrap();
     let full = candidate.evaluate_part_features(&mut backend).unwrap();
     assert_eq!(tail.health(), full.health());

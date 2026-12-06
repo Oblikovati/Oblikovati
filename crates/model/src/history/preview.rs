@@ -45,7 +45,7 @@ pub struct PreparedPrivateEdit<'a> {
     generation: u64,
     source: super::EvaluationScope,
     action: PreparedAction,
-    seal: std::sync::Arc<()>,
+    seal: oblikovati_foundation::PreparedCandidateSeal,
 }
 
 enum PreparedAction {
@@ -62,22 +62,22 @@ pub enum PreparedNavigation {
     Redo,
 }
 
-/// Identifies one private candidate, including one later abandoned (#4122).
-/// Example: `let seal = prepared.seal();` before preparing dependent results.
-#[derive(Clone)]
-pub struct PreparedCandidateSeal(std::sync::Arc<()>);
+pub use oblikovati_foundation::PreparedCandidateSeal;
 
-impl PreparedCandidateSeal {
-    /// Check the exact private candidate; example: `seal.matches(&prepared)`.
-    pub fn matches(&self, prepared: &PreparedPrivateEdit<'_>) -> bool {
-        std::sync::Arc::ptr_eq(&self.0, &prepared.seal)
+impl oblikovati_foundation::SealedCandidate for PreparedPrivateEdit<'_> {
+    fn candidate_seal(&self) -> PreparedCandidateSeal {
+        self.seal.clone()
+    }
+
+    fn candidate_source_scope(&self) -> super::EvaluationScope {
+        self.owner.evaluation_scope()
     }
 }
 
 impl PreparedPrivateEdit<'_> {
     /// Issue an identity for this exact candidate; example: `let seal = prepared.seal();`.
     pub fn seal(&self) -> PreparedCandidateSeal {
-        PreparedCandidateSeal(self.seal.clone())
+        self.seal.clone()
     }
 
     /// Read the validated candidate; example: `prepared.snapshot()`.
@@ -163,7 +163,7 @@ impl DocumentEditHistory {
                 generation,
                 source,
                 action: PreparedAction::Edit(label.into(), super::HistoryTransitionKind::Ordinary),
-                seal: std::sync::Arc::new(()),
+                seal: PreparedCandidateSeal::new(),
             },
             result,
         ))
@@ -199,7 +199,7 @@ impl DocumentEditHistory {
             generation,
             source,
             action,
-            seal: std::sync::Arc::new(()),
+            seal: PreparedCandidateSeal::new(),
         })
     }
 

@@ -1,0 +1,486 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Assign names from exact history and named incident entities (#4045).
+use super::*;
+use crate::identity::{DerivedReferenceName, ExactReferenceBindings};
+use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
+use martensite_tkg3d::top_abs::ShapeEnum;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Immutable shared payload of a validated blend/derived body (#4260).
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct BlendNamedData {
+    pub(super) resolution: Option<PrismResolution>,
+    pub(super) achieved_tolerance: Option<PrismAchievedTolerance>,
+    pub(super) live: Vec<Vec<u8>>,
+    pub(super) deleted: Vec<Vec<u8>>,
+    pub(super) splits: SplitTopologyNames,
+    pub(super) active_body: Vec<u8>,
+    pub(super) primary_body: Vec<u8>,
+    pub(super) shape: Shape,
+    pub(super) thread_overlays: Vec<crate::kernel::DisplayTriangle>,
+    pub(super) mark_overlays: Vec<crate::kernel::DisplayTriangle>,
+    pub(super) finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
+    pub(super) cached_properties: Option<crate::kernel::ReleaseProbeProperties>,
+    pub(super) cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
+    pub(super) cached_body_properties:
+        std::sync::Arc<std::sync::OnceLock<crate::kernel::AnalyticBodyProperties>>,
+    pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
+}
+
+/// Exact live, split and deleted names for a validated candidate result.
+#[derive(Clone)]
+pub struct BlendNamedTopology {
+    data: std::sync::Arc<BlendNamedData>,
+    pub(in crate::kernel::prism::named) bindings: ExactReferenceBindings<Shape>,
+}
+
+impl std::ops::Deref for BlendNamedTopology {
+    type Target = BlendNamedData;
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+mod capture;
+mod coil;
+mod derived;
+mod direct_edit;
+mod extrusion_boolean;
+mod history_index;
+mod hole;
+mod loft;
+mod result_names;
+mod revolve;
+mod rigid_motion;
+mod section_body;
+mod shell;
+mod source;
+mod sweep;
+pub(in crate::kernel::prism::named) use capture::CapturedBlendTopology;
+
+impl BlendNamedTopology {
+    pub(super) fn from_derived_bindings(
+        resolution: Option<PrismResolution>,
+        live: Vec<Vec<u8>>,
+        deleted: Vec<Vec<u8>>,
+        bindings: ExactReferenceBindings<Shape>,
+        active_body: Vec<u8>,
+        primary_body: Vec<u8>,
+        shape: Shape,
+    ) -> Self {
+        Self {
+            data: std::sync::Arc::new(BlendNamedData {
+                resolution,
+                achieved_tolerance: None,
+                live,
+                deleted,
+                splits: BTreeMap::new(),
+                active_body,
+                primary_body,
+                shape,
+                thread_overlays: Vec::new(),
+                mark_overlays: Vec::new(),
+                finish_face_colors: BTreeMap::new(),
+                cached_properties: None,
+                cached_face_volumes: None,
+                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
+            }),
+            bindings,
+        }
+    }
+    pub(in crate::kernel::prism::named) fn is_surface(&self) -> bool {
+        match self.shape.shape_type() {
+            Ok(ShapeEnum::Shell | ShapeEnum::Face) => true,
+            Ok(ShapeEnum::Compound) => {
+                let mut solids = IndexedMapOfShape::default();
+                let mut faces = IndexedMapOfShape::default();
+                topexp::map_shapes_of_type(&self.shape, ShapeEnum::Solid, &mut solids).is_ok()
+                    && topexp::map_shapes_of_type(&self.shape, ShapeEnum::Face, &mut faces).is_ok()
+                    && solids.extent() == 0
+                    && faces.extent() > 0
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn resolution(&self) -> Option<PrismResolution> {
+        self.resolution
+    }
+    pub(in crate::kernel::prism::named) fn capture_current(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            data: std::sync::Arc::clone(&self.data),
+            bindings: self.bindings.clone_current(history, document)?,
+        })
+    }
+    pub(in crate::kernel::prism::named) fn native_edge<'a>(
+        &'a self,
+        history: &'a DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<&'a Shape, String> {
+        self.bindings.bind(history, document, key, 2)
+    }
+    pub(in crate::kernel::prism::named) fn native_face<'a>(
+        &'a self,
+        history: &'a DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<&'a Shape, String> {
+        self.bindings.bind(history, document, key, 1)
+    }
+    pub(in crate::kernel::prism::named) fn native_shape<'a>(
+        &'a self,
+        history: &'a DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<&'a Shape, String> {
+        self.bindings.bind(history, document, &self.active_body, 4)
+    }
+    /// Resolve the current body's primary key; example: `named.body_reference_key(&history, document)?`.
+    pub fn body_reference_key<'a>(
+        &'a self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<&'a [u8], String> {
+        self.bindings
+            .bind(history, document, &self.primary_body, 4)?;
+        Ok(&self.primary_body)
+    }
+
+    /// Resolve the active feature-produced body key; example: `named.active_body_reference_key(&history, document)?`.
+    pub fn active_body_reference_key<'a>(
+        &'a self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<&'a [u8], String> {
+        self.bindings
+            .bind(history, document, &self.active_body, 4)?;
+        Ok(&self.active_body)
+    }
+
+    /// Integrate analytic properties of a named body; example: `named.physical_properties(&history, document, &body_key)?`.
+    pub fn physical_properties(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<crate::kernel::AnalyticBodyProperties, String> {
+        let body = self.bindings.bind(history, document, key, 4)?;
+        if let Some(cached) = self.cached_body_properties.get() {
+            return Ok(cached.clone());
+        }
+        let properties = crate::kernel::analytic_body::integrate_body(body)?;
+        let _ = self.cached_body_properties.set(properties.clone());
+        Ok(properties)
+    }
+    /// Tessellate a detached copy for display; example: `named.display_triangles(options)?`.
+    pub fn display_triangles(
+        &self,
+        options: PrismMeshOptions,
+    ) -> Result<Vec<[[f64; 3]; 3]>, String> {
+        Ok(self
+            .display_face_triangles(options)?
+            .into_iter()
+            .flatten()
+            .collect())
+    }
+
+    pub(crate) fn display_face_triangles(
+        &self,
+        options: PrismMeshOptions,
+    ) -> Result<Vec<Vec<[[f64; 3]; 3]>>, String> {
+        super::super::super::mesh::body_face_triangles(&self.shape, options)
+    }
+
+    pub(crate) fn display_face_shaded(
+        &self,
+        options: PrismMeshOptions,
+    ) -> Result<Vec<Vec<crate::kernel::DisplayTriangle>>, String> {
+        super::super::super::mesh::body_face_display_triangles(&self.shape, options)
+    }
+    /// Integrate the current result; example: `named.volume(&history, document)?`.
+    pub fn volume(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<f64, String> {
+        let body = self
+            .bindings
+            .bind(history, document, &self.active_body, 4)?;
+        if let Some(properties) = &self.cached_properties {
+            return Ok(properties.volume);
+        }
+        crate::kernel::checked_shape::analytic_properties(body, "named blend result")
+            .map(|properties| properties.volume)
+            .map_err(|cause| cause.to_string())
+    }
+    /// Read canonical live names; example: `named.live_keys()`.
+    pub fn live_keys(&self) -> &[Vec<u8>] {
+        &self.live
+    }
+    /// Read names of deleted inputs; example: `named.deleted_keys()`.
+    pub fn deleted_keys(&self) -> &[Vec<u8>] {
+        &self.deleted
+    }
+    /// Read split input names and their immediate descendants.
+    /// Example: `named.split_keys().get(&old_key)` after an overlapping Join.
+    pub fn split_keys(&self) -> &BTreeMap<Vec<u8>, Vec<Vec<u8>>> {
+        &self.splits
+    }
+    /// Check an exact live name in the owning evaluation; example: `named.contains(&history, doc, &key, 1)?`.
+    pub fn contains(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+        kind: u32,
+    ) -> Result<bool, String> {
+        self.bindings
+            .bind(history, document, key, kind)
+            .map(|_| true)
+    }
+
+    pub(in crate::kernel::prism::named) fn named_face_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<Shape, String> {
+        self.bindings.bind(history, document, key, 1).cloned()
+    }
+
+    /// Resolve a current planar face for a later feature; example: `named.face_plane(&history, doc, &key)?`.
+    pub fn face_plane(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<crate::sketch::SketchPlane, String> {
+        let body = self
+            .bindings
+            .bind(history, document, &self.active_body, 4)?;
+        let face = self.bindings.bind(history, document, key, 1)?;
+        super::super::face_topology::planar_shape_frame(body, face)
+    }
+
+    /// Construct another detached fillet from this current named result.
+    /// Example: `named.fillet_candidate(&history, document, &[edge], 0.1)?`.
+    pub fn fillet_candidate(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: &[Vec<u8>],
+        radius: f64,
+    ) -> Result<BlendCandidate, String> {
+        self.blend_candidate(
+            history,
+            document,
+            edges,
+            super::BlendOperation::Fillet(radius),
+        )
+    }
+
+    /// Construct a detached chamfer from this current named result.
+    /// Example: `named.chamfer_candidate(&history, document, &[edge], 0.1)?`.
+    pub fn chamfer_candidate(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: &[Vec<u8>],
+        distance: f64,
+    ) -> Result<BlendCandidate, String> {
+        self.blend_candidate(
+            history,
+            document,
+            edges,
+            super::BlendOperation::Chamfer(distance),
+        )
+    }
+
+    fn blend_candidate(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: &[Vec<u8>],
+        operation: super::BlendOperation,
+    ) -> Result<BlendCandidate, String> {
+        self.with_blend_input(history, document, |input| {
+            super::build_candidate(input, history, document, edges, operation)
+        })
+    }
+}
+
+impl BlendCandidate {
+    /// Name result topology from kernel history and exact incidence.
+    /// Example: `candidate.name_topology(&history, document, feature)?`.
+    pub fn name_topology(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+    ) -> Result<BlendNamedTopology, String> {
+        if document != self.document || !self.scope.is_current(history) {
+            return Err(format!(
+                "blend document {document}, feature {feature:?}: expected the current source evaluation in {}",
+                self.document
+            ));
+        }
+        let names = self.result_names(document, feature)?;
+        self.bind_topology(history, document, feature, names, None)
+    }
+
+    /// Name one output solid of a multi-body Split with a distinct primary body key (#3918).
+    pub(in crate::kernel::prism::named) fn name_split_body_topology(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        tag: &str,
+    ) -> Result<BlendNamedTopology, String> {
+        if document != self.document || !self.scope.is_current(history) {
+            return Err(format!(
+                "split document {document}, feature {feature:?}: expected the current source evaluation in {}",
+                self.document
+            ));
+        }
+        let names = self.result_names(document, feature)?;
+        self.bind_topology(history, document, feature, names, Some(tag))
+    }
+
+    fn bind_topology(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        names: result_names::ResultNames,
+        split_body_tag: Option<&str>,
+    ) -> Result<BlendNamedTopology, String> {
+        let body = DerivedReferenceName::new(
+            document,
+            feature.0,
+            4,
+            split_body_tag.unwrap_or("body"),
+            std::slice::from_ref(&self.body_parent),
+        )?
+        .encode()?;
+        let mut entries: Vec<_> = if split_body_tag.is_some() {
+            Vec::new()
+        } else {
+            self.source_bodies
+                .iter()
+                .filter(|key| *key != &body)
+                .map(|key| (key.clone(), self.shape.clone()))
+                .collect()
+        };
+        entries.push((body.clone(), self.shape.clone()));
+        entries.extend(names.entries);
+        let live: Vec<_> = entries.iter().map(|(key, _)| key.clone()).collect();
+        let deleted = self.deleted_inputs(&live, &names.splits)?;
+        let mut splits = self.inherited_splits.clone();
+        splits.extend(names.splits);
+        let expected = entries.clone();
+        let bindings = ExactReferenceBindings::from_entries(document, self.scope.clone(), entries)?;
+        verify_round_trip(&bindings, history, document, &expected)?;
+        let live = bindings
+            .encoded_keys(history, document)?
+            .map(<[u8]>::to_vec)
+            .collect();
+        let primary_body = if split_body_tag.is_some() {
+            body.clone()
+        } else {
+            self.primary_body.clone()
+        };
+        Ok(BlendNamedTopology {
+            data: std::sync::Arc::new(BlendNamedData {
+                resolution: self.resolution,
+                achieved_tolerance: self.achieved_tolerance,
+                live,
+                deleted,
+                splits,
+                active_body: body,
+                primary_body,
+                shape: self.shape.clone(),
+                thread_overlays: Vec::new(),
+                mark_overlays: Vec::new(),
+                finish_face_colors: BTreeMap::new(),
+                cached_properties: self
+                    .cached_properties
+                    .as_ref()
+                    .map(|cached| cached.properties.clone()),
+                cached_face_volumes: self
+                    .cached_properties
+                    .as_ref()
+                    .and_then(|cached| cached.face_volumes.clone()),
+                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
+            }),
+            bindings,
+        })
+    }
+
+    fn deleted_inputs(
+        &self,
+        live: &[Vec<u8>],
+        splits: &SplitTopologyNames,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        history_index::deleted_inputs_for(
+            &self.shape,
+            &self.history,
+            &self.inherited_deleted,
+            live,
+            splits,
+        )
+    }
+}
+
+fn shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {
+    let mut indexed = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(shape, kind, &mut indexed).map_err(|cause| cause.to_string())?;
+    (1..=indexed.extent())
+        .map(|index| {
+            indexed
+                .find_key(index)
+                .cloned()
+                .map_err(|cause| cause.to_string())
+        })
+        .collect()
+}
+
+#[cfg(test)]
+fn direct_name(
+    history: &[BlendHistoryRecord],
+    output: &Shape,
+    kind: u32,
+    document: DocumentGuid,
+    feature: FeatureId,
+) -> Result<Option<Vec<u8>>, String> {
+    history_index::HistoryIndex::build(history)?.direct_name(output, kind, document, feature)
+}
+
+fn verify_round_trip(
+    bindings: &ExactReferenceBindings<Shape>,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    expected: &[(Vec<u8>, Shape)],
+) -> Result<(), String> {
+    for (key, shape) in expected {
+        let kind = ReferenceEnvelope::decode(key)
+            .map_err(|cause| cause.to_string())?
+            .kind;
+        if !bindings.bind(history, document, key, kind)?.is_same(shape) {
+            return Err(format!(
+                "blend name {}: expected exact entity round trip",
+                super::diagnostics::format_shape_label(None, key, shape)
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

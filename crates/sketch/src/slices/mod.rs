@@ -159,6 +159,23 @@ impl SketchConstraintKind {
     ];
 }
 
+impl SketchToolSlice {
+    /// Register all 45 sketch tool slices and 13 constraint slices into a single [`CommandCatalog`].
+    pub fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
+        register_sketch_slices(catalog)
+    }
+
+    /// Register interactive tool factories for all 45 sketch tools and 13 constraints on [`CommandRepl`].
+    pub fn register_tool_factories(repl: &mut CommandRepl) {
+        register_sketch_tool_factories(repl);
+    }
+
+    /// Register all sketch tool and constraint bindable keyboard operations into [`KeyboardRouter`].
+    pub fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
+        register_sketch_bindings(router)
+    }
+}
+
 /// Register all 45 sketch tool slices and 13 constraint slices into a single [`CommandCatalog`].
 pub fn register_sketch_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
     for &kind in SketchToolKind::ALL {

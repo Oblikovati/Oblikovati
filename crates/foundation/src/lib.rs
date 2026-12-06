@@ -10,11 +10,14 @@ mod dependency;
 mod diagnostics;
 mod document;
 mod enclosure;
+mod evaluation;
+mod exact_bindings;
 mod guid;
 mod identity;
 mod ids;
 mod interest;
 mod metadata_value;
+mod named_view;
 mod property;
 mod quantity;
 mod resource;
@@ -46,6 +49,12 @@ pub use document::{
     CheckpointId, Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory,
 };
 pub use enclosure::Enclosure;
+pub use evaluation::{
+    EvaluationScope, EvaluationTransition, HasEvaluationScope, PreparedCandidateSeal,
+    PreparedChoice, PreparedMapped, PreparedPublication, PreparedValue, PublicationToken,
+    SealedCandidate,
+};
+pub use exact_bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
 pub use guid::{DocumentGuid, DocumentGuidError, SketchReferenceUuid};
 pub use identity::{
     DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,
@@ -63,6 +72,7 @@ pub use metadata_value::{
     normalize as normalize_metadata_value, same as same_metadata_value,
     validate as validate_metadata_value,
 };
+pub use named_view::{NamedViewCamera, NamedViews};
 pub use property::{
     DESIGN_TRACKING, DOCUMENT_SUMMARY, DocumentProperties, DocumentProperty, DocumentPropertySet,
     PropertyError, SUMMARY_INFORMATION, USER_DEFINED,

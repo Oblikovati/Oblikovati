@@ -10,10 +10,11 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::legacy::slices::{
+    SketchConstraintRecipe, SketchEvalContext, SketchToolRecipe,
+};
 use oblikovati_sketch::{
-    Sketch2D, SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice,
-    SketchEvalContext, SketchToolKind, SketchToolRecipe, SketchToolSlice, register_sketch_bindings,
-    register_sketch_slices, register_sketch_tool_factories,
+    Sketch2D, SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
 };
 
 fn sketch_state() -> CatalogState {
@@ -27,16 +28,17 @@ fn sketch_state() -> CatalogState {
 fn setup_registry() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
     let mut catalog = CommandCatalog::new();
     catalog.set_catalog_state(sketch_state());
-    register_sketch_slices(&mut catalog).expect("register sketch slices into catalog");
+    SketchToolSlice::register_slices(&mut catalog).expect("register sketch slices into catalog");
 
     let mut repl_catalog = CommandCatalog::new();
     repl_catalog.set_catalog_state(sketch_state());
-    register_sketch_slices(&mut repl_catalog).expect("register sketch slices into repl catalog");
+    SketchToolSlice::register_slices(&mut repl_catalog)
+        .expect("register sketch slices into repl catalog");
     let mut repl = CommandRepl::new(repl_catalog);
-    register_sketch_tool_factories(&mut repl);
+    SketchToolSlice::register_tool_factories(&mut repl);
 
     let mut router = KeyboardRouter::new();
-    register_sketch_bindings(&mut router).expect("register sketch bindings");
+    SketchToolSlice::register_bindings(&mut router).expect("register sketch bindings");
     (catalog, repl, router)
 }
 

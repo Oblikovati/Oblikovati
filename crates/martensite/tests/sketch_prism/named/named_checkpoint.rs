@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact named bodies survive a clean checkpoint within one history generation.
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, EvaluationFailure, NamedSolid};
-use oblikovati_model::feature::{
-    fillet::FilletDefinition,
-    part::{PartBlendKind, PartFeatureEvaluator, PartFeatureFailure},
-    sketch_prism::ResolvedSketchPrism,
-};
+use oblikovati_martensite::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
+use oblikovati_model::feature::fillet::FilletDefinition;
 use oblikovati_session::{
     DocumentSession, TransactionObserver,
     part_evaluation::{PartCheckpointSlot, PartEvaluationSlot},
@@ -25,49 +21,8 @@ impl TransactionObserver for CheckpointObserver {
     fn changed(&mut self, _: u64, _: u64) {}
 }
 
-struct CountingEvaluator<'a> {
-    kernel: CertifiedNamedSolidEvaluator<'a>,
-    prisms: usize,
-    blends: usize,
-}
-impl<'a> CountingEvaluator<'a> {
-    fn new(history: &'a DocumentEditHistory) -> Self {
-        Self {
-            kernel: CertifiedNamedSolidEvaluator::new(history, document(), certified_resolution()),
-            prisms: 0,
-            blends: 0,
-        }
-    }
-}
-impl PartFeatureEvaluator for CountingEvaluator<'_> {
-    type Body = NamedSolid;
-    type Failure = EvaluationFailure;
-    fn verify_body_reference(&self, body: &NamedSolid, key: &[u8]) -> Result<(), String> {
-        self.kernel.verify_body_reference(body, key)
-    }
-    fn resolve_planar_face(&self, body: &NamedSolid, key: &[u8]) -> Result<SketchPlane, String> {
-        self.kernel.resolve_planar_face(body, key)
-    }
-    fn evaluate_prism(
-        &mut self,
-        feature: FeatureId,
-        input: ResolvedSketchPrism<'_>,
-    ) -> Result<NamedSolid, EvaluationFailure> {
-        self.prisms += 1;
-        self.kernel.evaluate_prism(feature, input)
-    }
-    fn evaluate_blend(
-        &mut self,
-        kind: PartBlendKind,
-        feature: FeatureId,
-        body: &NamedSolid,
-        edges: &[Vec<u8>],
-        distance: f64,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.blends += 1;
-        self.kernel
-            .evaluate_blend(kind, feature, body, edges, distance)
-    }
+fn counting(history: &DocumentEditHistory) -> PartKernelEvaluator<'_> {
+    PartKernelEvaluator::new(history, document(), certified_resolution())
 }
 fn definition(edge: Vec<u8>, radius: f64) -> FilletDefinition {
     FilletDefinition::new(key("body", &[1]), vec![edge], DatumLength::Constant(radius)).unwrap()
@@ -109,22 +64,37 @@ fn changed_named_fillet_replays_from_the_prism_checkpoint() {
         FeatureId(2)
     );
     history.commit(&token, false).unwrap();
-    let mut original = CountingEvaluator::new(&history);
+    let mut original = counting(&history);
     let checkpoints = history
         .snapshot()
         .evaluate_part_with_checkpoints(&mut original)
         .unwrap();
-    assert_eq!((original.prisms, original.blends), (1, 1));
+    assert_eq!(
+        (original.eval_counts().prisms, original.eval_counts().blends),
+        (1, 1)
+    );
     let mut candidate = history.snapshot().clone();
     replace_fillet(&mut candidate, definition(edge.clone(), 0.15)).unwrap();
-    let mut resumed_backend = CountingEvaluator::new(&history);
+    let mut resumed_backend = counting(&history);
     let replay = checkpoints
-        .replay_candidate_tail(&candidate, &mut resumed_backend)
+        .replay_candidate_tail(&candidate.part_eval_snapshot(), &mut resumed_backend)
         .unwrap();
-    let mut full_backend = CountingEvaluator::new(&history);
+    let mut full_backend = counting(&history);
     let full = candidate.evaluate_part_features(&mut full_backend).unwrap();
-    assert_eq!((resumed_backend.prisms, resumed_backend.blends), (0, 1));
-    assert_eq!((full_backend.prisms, full_backend.blends), (1, 1));
+    assert_eq!(
+        (
+            resumed_backend.eval_counts().prisms,
+            resumed_backend.eval_counts().blends
+        ),
+        (0, 1)
+    );
+    assert_eq!(
+        (
+            full_backend.eval_counts().prisms,
+            full_backend.eval_counts().blends
+        ),
+        (1, 1)
+    );
     assert_eq!(replay.health(), full.health());
     let actual = replay.body(FeatureId(2)).unwrap();
     let expected = full.body(FeatureId(2)).unwrap();
@@ -141,19 +111,37 @@ fn changed_named_fillet_replays_from_the_prism_checkpoint() {
         );
     }
     drop(replay);
-    let mut first_backend = CountingEvaluator::new(&history);
+    let mut first_backend = counting(&history);
     let first = checkpoints
-        .replay_with_checkpoints(&candidate, &mut first_backend, || false)
+        .replay_with_checkpoints(&candidate.part_eval_snapshot(), &mut first_backend, || {
+            false
+        })
         .unwrap();
-    assert_eq!((first_backend.prisms, first_backend.blends), (0, 1));
+    assert_eq!(
+        (
+            first_backend.eval_counts().prisms,
+            first_backend.eval_counts().blends
+        ),
+        (0, 1)
+    );
     let mut second_candidate = candidate.clone();
     replace_fillet(&mut second_candidate, definition(edge, 0.2)).unwrap();
-    let mut second_backend = CountingEvaluator::new(&history);
+    let mut second_backend = counting(&history);
     let second = first
-        .replay_with_checkpoints(&second_candidate, &mut second_backend, || false)
+        .replay_with_checkpoints(
+            &second_candidate.part_eval_snapshot(),
+            &mut second_backend,
+            || false,
+        )
         .unwrap();
-    assert_eq!((second_backend.prisms, second_backend.blends), (0, 1));
-    let mut baseline = CountingEvaluator::new(&history);
+    assert_eq!(
+        (
+            second_backend.eval_counts().prisms,
+            second_backend.eval_counts().blends
+        ),
+        (0, 1)
+    );
+    let mut baseline = counting(&history);
     let expected = second_candidate
         .evaluate_part_features(&mut baseline)
         .unwrap();
@@ -208,7 +196,7 @@ fn session_accepts_checkpointed_named_fillet_and_invalidates_it_on_undo() {
         .create_fillet("Fillet", definition(edge.clone(), 0.1))
         .unwrap();
     let mut checkpoints = PartCheckpointSlot::default();
-    let mut evaluator = CountingEvaluator::new(session.history());
+    let mut evaluator = counting(session.history());
     let completed = session
         .prepare_part_evaluation()
         .evaluate_checkpoints(&mut evaluator)
@@ -222,11 +210,14 @@ fn session_accepts_checkpointed_named_fillet_and_invalidates_it_on_undo() {
                 "Edit fillet",
                 |snapshot, _| replace_fillet(snapshot, definition(edge, 0.15)),
                 |snapshot, _, history| {
-                    let mut backend = CountingEvaluator::new(history);
+                    let mut backend = counting(history);
                     let candidate = prefix
                         .prepare_candidate(history, snapshot, &mut backend)?
                         .ok_or("expected changed fillet")?;
-                    assert_eq!((backend.prisms, backend.blends), (0, 1));
+                    assert_eq!(
+                        (backend.eval_counts().prisms, backend.eval_counts().blends),
+                        (0, 1)
+                    );
                     candidate.capture(history, |_, body| {
                         body.capture_detached(history, document())
                     })
@@ -238,7 +229,7 @@ fn session_accepts_checkpointed_named_fillet_and_invalidates_it_on_undo() {
     let mut slot = PartEvaluationSlot::default();
     session.adopt_part_evaluation(completed, &mut slot).unwrap();
     let actual = slot.current(&session).unwrap().body(FeatureId(2)).unwrap();
-    let mut backend = CountingEvaluator::new(session.history());
+    let mut backend = counting(session.history());
     let full = session
         .snapshot()
         .evaluate_part_features(&mut backend)
@@ -281,7 +272,7 @@ fn commit_checkpointed_fillet(
     radius: f64,
 ) -> (usize, usize) {
     let foreign_history = owner(cube_document());
-    let mut foreign_backend = CountingEvaluator::new(&foreign_history);
+    let mut foreign_backend = counting(&foreign_history);
     let foreign_result = foreign_history
         .snapshot()
         .evaluate_part_features(&mut foreign_backend)
@@ -294,7 +285,7 @@ fn commit_checkpointed_fillet(
                 "Edit fillet",
                 |snapshot, _| replace_fillet(snapshot, definition(edge.to_vec(), radius)),
                 |snapshot, _, history| {
-                    let mut backend = CountingEvaluator::new(history);
+                    let mut backend = counting(history);
                     let candidate = prefix
                         .prepare_checkpoints(history, snapshot, &mut backend)?
                         .ok_or("expected changed checkpoints")?;
@@ -307,7 +298,11 @@ fn commit_checkpointed_fillet(
                     let foreign_capture = candidate.capture(history, |_, _| {
                         foreign_body.capture_detached(&foreign_history, document())
                     })?;
-                    Ok((captured, foreign_capture, (backend.prisms, backend.blends)))
+                    Ok((
+                        captured,
+                        foreign_capture,
+                        (backend.eval_counts().prisms, backend.eval_counts().blends),
+                    ))
                 },
             )
             .unwrap()
@@ -340,7 +335,7 @@ fn accepted_named_checkpoints_survive_successive_fillet_edits() {
         .create_fillet("Fillet", definition(edge.clone(), 0.1))
         .unwrap();
     let mut checkpoints = PartCheckpointSlot::default();
-    let mut backend = CountingEvaluator::new(session.history());
+    let mut backend = counting(session.history());
     let completed = session
         .prepare_part_evaluation()
         .evaluate_checkpoints(&mut backend)
@@ -357,7 +352,7 @@ fn accepted_named_checkpoints_survive_successive_fillet_edits() {
         (0, 1)
     );
     let actual = part.current(&session).unwrap().body(FeatureId(2)).unwrap();
-    let mut backend = CountingEvaluator::new(session.history());
+    let mut backend = counting(session.history());
     let full = session
         .snapshot()
         .evaluate_part_features(&mut backend)
@@ -418,18 +413,27 @@ fn parameter_driven_fillet_reuses_named_prism_checkpoint() {
     history.commit(&token, false).unwrap();
     let checkpoints = history
         .snapshot()
-        .evaluate_part_with_checkpoints(&mut CountingEvaluator::new(&history))
+        .evaluate_part_with_checkpoints(&mut counting(&history))
         .unwrap();
     let mut candidate = history.snapshot().clone();
     candidate.parameters.set_expression(4, "1.5 mm").unwrap();
-    let mut incremental = CountingEvaluator::new(&history);
+    let mut incremental = counting(&history);
     let replay = checkpoints
-        .replay_with_checkpoints(&candidate, &mut incremental, || false)
+        .replay_with_checkpoints(&candidate.part_eval_snapshot(), &mut incremental, || false)
         .unwrap();
-    let mut baseline = CountingEvaluator::new(&history);
+    let mut baseline = counting(&history);
     let full = candidate.evaluate_part_features(&mut baseline).unwrap();
-    assert_eq!((incremental.prisms, incremental.blends), (0, 1));
-    assert_eq!((baseline.prisms, baseline.blends), (1, 1));
+    assert_eq!(
+        (
+            incremental.eval_counts().prisms,
+            incremental.eval_counts().blends
+        ),
+        (0, 1)
+    );
+    assert_eq!(
+        (baseline.eval_counts().prisms, baseline.eval_counts().blends),
+        (1, 1)
+    );
     assert_eq!(replay.result().health(), full.health());
     let actual = replay.result().body(FeatureId(2)).unwrap();
     let expected = full.body(FeatureId(2)).unwrap();

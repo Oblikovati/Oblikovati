@@ -54,7 +54,11 @@ impl<Body, Failure> super::PartEvaluationSlot<Body, Failure> {
                 document: session.document,
             })?;
         published.validate_owner(session)?;
-        Ok(published.evaluation.replay_snapshot().cloned())
+        Ok(published.evaluation.replay_snapshot().map(|snap| {
+            std::sync::Arc::new(
+                oblikovati_model::history::DocumentSnapshot::from_part_eval_snapshot(snap),
+            )
+        }))
     }
     /// Retire the retained output; example: `slot.clear()` before closing its owner.
     pub fn clear(&mut self) {

@@ -69,9 +69,12 @@ impl<O: TransactionObserver> DocumentSession<O> {
             CertifiedNamedSolidEvaluator::with_optional_policy(self.history(), document, policy)
                 .with_derived_sources(&self.derived_sources);
         let replayed = previous
-            .replay_incremental(self.snapshot(), &mut evaluator, options, || {
-                scope.is_superseded()
-            })
+            .replay_incremental(
+                &self.snapshot().part_eval_snapshot(),
+                &mut evaluator,
+                options.map(oblikovati_model::history::DocumentSnapshot::part_solve_limits),
+                || scope.is_superseded(),
+            )
             .map_err(|error| error.to_string())?;
         if replayed.evaluated_features > 0 {
             *attempts = attempts.saturating_add(1);

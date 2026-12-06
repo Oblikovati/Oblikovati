@@ -238,6 +238,28 @@ pub struct SpatialSketchRecipe {
 }
 
 impl SpatialSketch {
+    /// Construct a validated spatial sketch from raw point `(id, xyz)` and line `(id, [p0, p1])` tuples.
+    pub fn from_point_line_coords(
+        id: DocumentSketchId,
+        name: Option<String>,
+        points: impl IntoIterator<Item = (SketchEntityId, [f64; 3])>,
+        lines: impl IntoIterator<Item = (SketchEntityId, [SketchEntityId; 2])>,
+    ) -> Result<Self, String> {
+        let pts = points
+            .into_iter()
+            .map(|(id, position)| SpatialSketchPoint { id, position })
+            .collect();
+        let lns = lines
+            .into_iter()
+            .map(|(id, endpoints)| SpatialSketchLine {
+                id,
+                endpoints,
+                construction: false,
+            })
+            .collect();
+        Self::new(id, name, pts, lns)
+    }
+
     /// Validate a sketch's identity, coordinates, and references.
     /// Example: `SpatialSketch::new(id, Some("Sketch1".into()), points, lines)?`.
     pub fn new(

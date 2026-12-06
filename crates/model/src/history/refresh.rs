@@ -54,9 +54,6 @@ impl<'a> PreparedDependentRefresh<'a> {
     pub fn source(&self) -> &DocumentEditHistory {
         self.refresh.source()
     }
-    pub(crate) fn seal(&self) -> super::PreparedCandidateSeal {
-        self.seal.clone()
-    }
     /// Associate an already validated refresh with its exact source candidate.
     /// Example: `PreparedDependentRefresh::new(&edit, dependent)`.
     pub fn new(edit: &super::PreparedPrivateEdit<'_>, refresh: PreparedRefresh<'a>) -> Self {
@@ -66,10 +63,18 @@ impl<'a> PreparedDependentRefresh<'a> {
         }
     }
 }
-impl super::publication::private::Sealed for PreparedDependentRefresh<'_> {}
+impl oblikovati_foundation::SealedCandidate for PreparedDependentRefresh<'_> {
+    fn candidate_seal(&self) -> super::PreparedCandidateSeal {
+        self.seal.clone()
+    }
+
+    fn candidate_source_scope(&self) -> super::EvaluationScope {
+        self.refresh.source().evaluation_scope()
+    }
+}
 impl super::PreparedPublication for PreparedDependentRefresh<'_> {
     type Output = bool;
-    fn validate(&self, edit: &super::PreparedPrivateEdit<'_>) -> Result<(), String> {
+    fn validate(&self, edit: &dyn oblikovati_foundation::SealedCandidate) -> Result<(), String> {
         if !self.seal.matches(edit) {
             return Err("prepared dependent refresh: expected its exact source candidate".into());
         }
@@ -95,15 +100,11 @@ impl<'a, P> PreparedDependentPublication<'a, P> {
         }
     }
 }
-impl<P: super::PreparedPublication> super::publication::private::Sealed
-    for PreparedDependentPublication<'_, P>
-{
-}
 impl<P: super::PreparedPublication> super::PreparedPublication
     for PreparedDependentPublication<'_, P>
 {
     type Output = (bool, super::EvaluationScope, P::Output);
-    fn validate(&self, edit: &super::PreparedPrivateEdit<'_>) -> Result<(), String> {
+    fn validate(&self, edit: &dyn oblikovati_foundation::SealedCandidate) -> Result<(), String> {
         self.refresh.validate(edit)?;
         self.publication.validate(edit)?;
         self.publication

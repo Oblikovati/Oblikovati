@@ -75,6 +75,66 @@ impl DocumentSketches {
             &UnavailableProjectionInputs,
         )
     }
+    /// Solve one sketch with explicit scalar limits and a projection closure, returning updated sketches and cancellation flag.
+    #[allow(clippy::too_many_arguments)]
+    pub fn solve_one_with_limits(
+        &self,
+        id: DocumentSketchId,
+        parameters: &ParameterCollection<u64>,
+        max_iterations: usize,
+        max_trial_steps: usize,
+        relative_tolerance: f64,
+        rank_tolerance: f64,
+        cancelled: impl FnMut() -> bool,
+        projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
+    ) -> Result<(DocumentSketches, bool), SketchError> {
+        self.get(id)?;
+        let options = SolveOptions {
+            max_iterations,
+            max_trial_steps,
+            relative_tolerance,
+            rank_tolerance,
+        };
+        let inputs = ClosureProjectionInputs(projections);
+        let outcome = self.solve_scope(
+            parameters,
+            options,
+            cancelled,
+            SketchSolveScope::One(id),
+            &inputs,
+        );
+        Ok((outcome.candidate, outcome.report.cancelled))
+    }
+
+    /// Solve pending sketches with explicit scalar limits and a projection closure.
+    #[allow(clippy::too_many_arguments)]
+    pub fn solve_pending_with_limits(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        max_iterations: usize,
+        max_trial_steps: usize,
+        relative_tolerance: f64,
+        rank_tolerance: f64,
+        cancelled: impl FnMut() -> bool,
+        projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
+    ) -> (DocumentSketches, bool) {
+        let options = SolveOptions {
+            max_iterations,
+            max_trial_steps,
+            relative_tolerance,
+            rank_tolerance,
+        };
+        let inputs = ClosureProjectionInputs(projections);
+        let outcome = self.solve_scope(
+            parameters,
+            options,
+            cancelled,
+            SketchSolveScope::Pending,
+            &inputs,
+        );
+        (outcome.candidate, outcome.report.cancelled)
+    }
+
     pub fn solve_scope(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -101,6 +161,17 @@ impl DocumentSketches {
         finish_batch(self, candidate, reports, cancelled)
     }
 }
+struct ClosureProjectionInputs<F>(F);
+
+impl<F> SketchProjectionInputs for ClosureProjectionInputs<F>
+where
+    F: Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
+{
+    fn points(&self, placed: &PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError> {
+        (self.0)(placed)
+    }
+}
+
 fn adopt_converged(placed: &mut PlacedSketch, result: &Result<SketchSolveOutcome, SketchError>) {
     if let Ok(outcome) = result
         && outcome.numerical().termination == SolveTermination::Converged

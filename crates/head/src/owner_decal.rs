@@ -13,7 +13,7 @@ use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         FeatureId,
-        part::{PartFeatureDefinition, PartFeatureEvaluator},
+        part::PartFeatureDefinition,
         sketch_decal::SketchDecalDefinition,
         work_geometry::WorkGeometryEvaluation,
     },
