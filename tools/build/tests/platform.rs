@@ -56,7 +56,7 @@ fn rust_ci_runs_for_the_working_branch() {
     let workflow = include_str!("../../../.github/workflows/ci.yml");
     assert!(workflow.contains("branches: [rust, rust-work]"));
     assert!(workflow.contains("cargo xtask ci-native"));
-    assert!(workflow.contains("cargo xtask wasm-tools"));
+    assert!(workflow.contains("cargo xtask wasm-tools --check-only"));
     assert!(workflow.contains("cargo xtask wasm-check"));
     assert!(workflow.contains("cargo xtask gate-shard"));
     assert!(workflow.contains("cargo xtask gate-merge"));

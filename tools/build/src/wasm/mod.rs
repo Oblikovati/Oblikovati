@@ -42,9 +42,18 @@ const WEB_ASSETS: &[&str] = &[
     "wasm_exec.js",
 ];
 
-/// Install/verify all pinned WebAssembly build tools (`cargo xtask wasm-tools`).
-pub(crate) fn install_tools(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    tools::install_all(root, runner)
+/// Install/verify pinned WebAssembly build tools (`cargo xtask wasm-tools [--check-only]`).
+pub(crate) fn install_tools(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResult<()> {
+    let check_only = match args {
+        [] => false,
+        ["--check-only"] => true,
+        _ => {
+            return Err(format!(
+                "wasm-tools {args:?}: expected optional --check-only"
+            ));
+        }
+    };
+    tools::install_all(root, runner, check_only)
 }
 
 /// Read the pinned nightly toolchain channel from `tools/build/wasm-toolchain.toml`.

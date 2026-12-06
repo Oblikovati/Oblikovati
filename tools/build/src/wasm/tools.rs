@@ -67,18 +67,25 @@ pub(crate) fn wasi_sdk_asset(os: &str, arch: &str) -> BuildResult<(String, Strin
     Ok((dir, archive, *digest))
 }
 
-/// Idempotently install pinned nightly `wasm32`, SHA-256-verified WASI SDK, and `wasm-bindgen-cli`.
-pub(crate) fn install_all(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+/// Idempotently install pinned nightly `wasm32`, SHA-256-verified WASI SDK, and optionally `wasm-bindgen-cli`.
+pub(crate) fn install_all(root: &Path, runner: &dyn Runner, check_only: bool) -> BuildResult<()> {
+    let cache_root = default_cache_root(&|k| std::env::var(k).ok())?;
+    install_all_with_cache(root, runner, &cache_root, check_only)
+}
+
+pub(crate) fn install_all_with_cache(
+    root: &Path,
+    runner: &dyn Runner,
+    cache_root: &Path,
+    check_only: bool,
+) -> BuildResult<()> {
     let channel = pinned_channel(root)?;
     ensure_nightly_toolchain(root, runner, &channel)?;
-    let cache_root = default_cache_root(&|k| std::env::var(k).ok())?;
-    ensure_wasi_sdk(
-        root,
-        runner,
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-        &cache_root,
-    )?;
+    let (os, arch) = (std::env::consts::OS, std::env::consts::ARCH);
+    ensure_wasi_sdk(root, runner, os, arch, cache_root)?;
+    if check_only {
+        return Ok(());
+    }
     ensure_wasm_bindgen(root, runner)
 }
 

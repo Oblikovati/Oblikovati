@@ -125,4 +125,28 @@ fn wasm_tools_resolves_all_platforms_skips_installed_and_installs_missing() {
             .iter()
             .any(|c| c.contains(&"wasm-bindgen-cli".into()) && c.contains(&"0.2.130".into()))
     );
+    assert!(install_tools(tree.root(), &FakeRunner::default(), &["--bad"]).is_err());
+
+    tree.put(
+        WASM_TOOLCHAIN_PATH,
+        "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+    );
+    let (host_dir, _, _) =
+        tools::wasi_sdk_asset(std::env::consts::OS, std::env::consts::ARCH).unwrap();
+    let host_sdk = cache.join(host_dir);
+    std::fs::create_dir_all(host_sdk.join("bin")).unwrap();
+    std::fs::write(host_sdk.join("bin/clang++"), b"").unwrap();
+    let r_check = FakeRunner::default();
+    r_check.replies.borrow_mut().extend([
+        Ok("wasm32-unknown-unknown\n".into()),
+        Ok("rust-src\n".into()),
+    ]);
+    tools::install_all_with_cache(tree.root(), &r_check, &cache, true).unwrap();
+    assert!(
+        !r_check
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c.iter().any(|a| a.contains("wasm-bindgen")))
+    );
 }

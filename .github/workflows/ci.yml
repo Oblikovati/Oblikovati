@@ -181,6 +181,6 @@ jobs:
         with:
           toolchain: 1.99.0
       - name: Install pinned wasm32 toolchain and WASI SDK
-        run: cargo xtask wasm-tools
+        run: cargo xtask wasm-tools --check-only
       - name: Check wasm32 +atomics workspace crates
         run: cargo xtask wasm-check

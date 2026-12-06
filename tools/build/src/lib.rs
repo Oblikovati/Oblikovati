@@ -92,6 +92,7 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
         ["bdd", rest @ ..] => bdd::run(root, runner, rest),
         ["deps", rest @ ..] => deps::run(root, runner, rest),
         ["release", rest @ ..] => release::run(root, runner, rest),
+        ["wasm-tools", rest @ ..] => wasm::install_tools(root, runner, rest),
         ["ci-native", target] => ci_native(root, runner, target),
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
@@ -131,7 +132,6 @@ fn is_local_task(task: &str) -> bool {
             | "script-docs"
             | "script-docs-check"
             | "slice-audit"
-            | "wasm-tools"
             | "wasm-check"
             | "wasm-build"
     )
@@ -153,7 +153,6 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
         "script-docs" => script_docs::write(root, runner),
         "script-docs-check" => script_docs::check(root, runner),
         "slice-audit" => slice_audit::run(root, runner),
-        "wasm-tools" => wasm::install_tools(root, runner),
         "wasm-check" => wasm::check(root, runner),
         "wasm-build" => wasm::build(root, runner),
         _ => Err(format!(
