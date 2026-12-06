@@ -29,7 +29,8 @@ pub fn retain_certified_sketch_prism(
     definition: &SketchPrismDefinition,
     resolution: Resolution,
 ) -> Result<crate::CertifiedPrismSnapshot, EvaluationFailure> {
-    let resolved = definition.resolve(document).map_err(|cause| {
+    let part_snap = document.part_eval_snapshot();
+    let resolved = definition.resolve(&part_snap).map_err(|cause| {
         Phase::Input
             .refused(Kind::InvalidInput, Entity::Body, cause.to_string())
             .with_sketch_identity(definition.sketch())

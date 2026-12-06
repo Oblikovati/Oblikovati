@@ -2790,6 +2790,7 @@ dependencies = [
 name = "oblikovati-part"
 version = "0.1.0"
 dependencies = [
+ "corliss",
  "martensite-tkbo",
  "martensite-tkbrep",
  "martensite-tkernel",
@@ -2819,11 +2820,11 @@ name = "oblikovati-persistence"
 version = "0.1.0"
 dependencies = [
  "base64",
- "corliss",
  "oblikovati-api",
  "oblikovati-assets",
  "oblikovati-model",
  "oblikovati-parameters",
+ "oblikovati-part",
  "oblikovati-sketch",
  "oblikovati-storage",
  "serde",

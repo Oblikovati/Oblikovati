@@ -246,6 +246,33 @@ impl PlacedSketch {
     ) -> Result<SketchPlane, SketchPlaneLookupError> {
         self.plane_with_axes(planes, &super::orientation::UnavailableSketchAxes)
     }
+    /// Resolve using optional plane and axis resolvers without exposing internal axis fallbacks.
+    pub fn plane_with_optional_axes(
+        &self,
+        planes: Option<&dyn SketchPlaneResolver>,
+        axes: Option<&dyn super::SketchAxisResolver>,
+    ) -> Result<SketchPlane, SketchPlaneLookupError> {
+        let fallback = super::orientation::UnavailableSketchAxes;
+        self.plane_with_axes(planes, axes.unwrap_or(&fallback))
+    }
+
+    /// Check whether this sketch's placement or orientation requires evaluated part datums.
+    pub fn needs_datum_placement(&self, owned_axes: bool) -> bool {
+        let needs_axis = owned_axes
+            && self.orientation().is_some_and(|definition| {
+                matches!(
+                    definition.reference,
+                    super::SketchAxisReference::Feature(_)
+                )
+            });
+        needs_axis
+            || (owned_axes && self.frame_edit().is_some_and(|edit| edit.requires_datums()))
+            || !matches!(
+                self.placement(),
+                SketchPlacement::Fixed(_) | SketchPlacement::OriginPlane(_)
+            )
+    }
+
     /// Resolve using caller-supplied current resolvers; callers must ensure their data is fresh for this sketch.
     /// Example: `placed.plane_with_axes(Some(&planes), &axes)?`.
     pub fn plane_with_axes(

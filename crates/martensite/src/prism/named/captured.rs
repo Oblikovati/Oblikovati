@@ -228,7 +228,7 @@ pub fn capture_full_named_candidate(
         CapturedPartTransfer::capture_checkpoints(
             document_id,
             &source,
-            candidate,
+            &candidate.part_eval_snapshot(),
             captured,
             history,
         )

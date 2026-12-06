@@ -10,9 +10,11 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::legacy::slices::{
+    SketchConstraintRecipe, SketchEvalContext, SketchToolRecipe,
+};
 use oblikovati_sketch::{
-    Sketch2D, SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice,
-    SketchEvalContext, SketchToolKind, SketchToolRecipe, SketchToolSlice,
+    Sketch2D, SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
 };
 
 fn sketch_state() -> CatalogState {

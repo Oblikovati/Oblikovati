@@ -153,7 +153,7 @@ impl<Body, Failure: Clone> PartCandidateResult<'_, Body, Failure> {
             transfer: oblikovati_model::feature::part::CapturedPartTransfer::capture_result(
                 self.document,
                 &self.source,
-                &self.candidate,
+                &self.candidate.part_eval_snapshot(),
                 evaluation,
                 history,
             )?,
@@ -187,13 +187,14 @@ impl<Body, Failure: Clone + std::fmt::Debug> PartCandidatePrefix<Body, Failure> 
             return Err("part candidate prefix: expected its current owning history".into());
         }
         let evaluation = &self.published.evaluation;
-        let Some(change) = evaluation.replay_change(candidate) else {
+        let part_candidate = candidate.part_eval_snapshot();
+        let Some(change) = evaluation.replay_change(&part_candidate) else {
             return Ok(None);
         };
         if change.start != evaluation.health().len() {
             return Ok(None);
         }
-        let result = evaluation.replay_candidate_tail(candidate, backend)?;
+        let result = evaluation.replay_candidate_tail(&part_candidate, backend)?;
         if !result.has_body(feature) {
             return Err(format!(
                 "feature {feature:?}, health {:?}: expected a valid candidate body",
@@ -382,7 +383,9 @@ impl<Body, Failure> PartEvaluationSlot<Body, Failure> {
                 document: session.document,
             })?;
         published.validate_owner(session)?;
-        Ok(published.evaluation.replay_change(session.snapshot()))
+        Ok(published
+            .evaluation
+            .replay_change(&session.snapshot().part_eval_snapshot()))
     }
     /// Validate a candidate tail using only a current retained prefix.
     /// Example: `slot.preview_candidate_tail(&session, &candidate, &mut backend)?`.
@@ -399,7 +402,7 @@ impl<Body, Failure> PartEvaluationSlot<Body, Failure> {
     {
         self.current(session)
             .map_err(|error| error.to_string())?
-            .replay_candidate_tail(candidate, backend)
+            .replay_candidate_tail(&candidate.part_eval_snapshot(), backend)
     }
 }
 impl<O: TransactionObserver> DocumentSession<O> {

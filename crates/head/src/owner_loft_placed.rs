@@ -243,7 +243,7 @@ impl_desktop_owner! {
             .map_err(|cause| cause.to_string())?
             .clone()
             .with_placed_section(section)?
-            .resolve(snapshot, &datums)
+            .resolve(&snapshot.part_eval_snapshot(), &datums)
     }
 
     pub(super) fn preview_placed(

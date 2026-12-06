@@ -59,8 +59,9 @@ pub fn retain_sketch_prism_definition(
     snapshot: &DocumentSnapshot,
     definition: &SketchPrismDefinition,
 ) -> Result<PrismProbeSnapshot, String> {
+    let part_snap = snapshot.part_eval_snapshot();
     let resolved = definition
-        .resolve(snapshot)
+        .resolve(&part_snap)
         .map_err(|error| error.to_string())?;
     retain_resolved_sketch_prism(resolved)
 }

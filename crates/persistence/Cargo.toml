@@ -20,6 +20,7 @@ workspace = true
 oblikovati-assets = { path = "../assets" }
 oblikovati-model = { path = "../model" }
 oblikovati-parameters = { path = "../parameters" }
+oblikovati-part = { path = "../part" }
 oblikovati-sketch = { path = "../sketch" }
 oblikovati-storage = { path = "../storage" }
 oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
@@ -28,6 +29,3 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_yaml_ng = "=0.10.0"
 tempfile = "=3.27.0"
 time = { version = "=0.3.55", default-features = false, features = ["std", "parsing", "formatting"] }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-corliss = { git = "https://github.com/Oblikovati/Corliss", rev = "872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb", version = "=0.1.0" }

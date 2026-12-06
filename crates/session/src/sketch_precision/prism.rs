@@ -41,9 +41,10 @@ impl<O: TransactionObserver> SessionConditionalSketch<'_, O> {
         root: &ConditionalProjectedSketchRoot<'_, '_>,
     ) -> Result<Vec<PrismPrecisionObligation>, String> {
         self.require_root(root)?;
+        let part_snap = self.session.snapshot().part_eval_snapshot();
         let input = self
             .prism_definition(feature)?
-            .resolve(self.session.snapshot())
+            .resolve(&part_snap)
             .map_err(|e| e.to_string())?;
         let segments = root.canonical_segment_errors()?;
         for edge in std::iter::once(&input.selection.outer)

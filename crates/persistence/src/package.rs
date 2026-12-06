@@ -168,6 +168,20 @@ impl DocumentPackage {
         self.raw.section_yaml(name)
     }
 
+    pub(crate) fn to_part_package(&self) -> oblikovati_part::legacy::codec::PartPackage {
+        oblikovati_part::legacy::codec::PartPackage::from_raw_with_resources(
+            self.raw.clone(),
+            self.resources.clone(),
+        )
+    }
+
+    pub(crate) fn from_part_package(pkg: oblikovati_part::legacy::codec::PartPackage) -> Self {
+        Self {
+            raw: pkg.raw,
+            resources: pkg.resources,
+        }
+    }
+
     pub(super) fn root(&self) -> &Mapping {
         self.raw.root()
     }

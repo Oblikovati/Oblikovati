@@ -21,7 +21,7 @@ impl<Body, Failure: Clone> PartCandidatePrefix<Body, Failure> {
             transfer: oblikovati_model::feature::part::CapturedPartTransfer::capture_result(
                 self.published.document,
                 self.published.scope(),
-                candidate,
+                &candidate.part_eval_snapshot(),
                 evaluation,
                 history,
             )?,

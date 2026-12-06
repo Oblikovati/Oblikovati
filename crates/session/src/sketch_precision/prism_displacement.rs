@@ -99,8 +99,9 @@ impl<'e, 's, O: TransactionObserver> ConditionalPrismDisplacement<'e, 's, O> {
     ) -> Result<ConditionalPrismSweptPoints<'b, 'e, 's, O>, String> {
         self._evidence.require_root(root)?;
         let definition = self._evidence.prism_definition(self.feature)?;
+        let part_snap = self._evidence.session.snapshot().part_eval_snapshot();
         let center = definition
-            .resolve(self._evidence.session.snapshot())
+            .resolve(&part_snap)
             .map_err(|e| e.to_string())?
             .displacement;
         let bounds = std::array::from_fn(|axis| self.axes[axis].bounds());
@@ -173,8 +174,9 @@ impl<'s, O: TransactionObserver> SessionConditionalSketch<'s, O> {
         constants: [Option<[f64; 2]>; 3],
     ) -> Result<[ConditionalPrismAxis; 3], String> {
         let snapshot = self.session.snapshot();
+        let part_snap = snapshot.part_eval_snapshot();
         let resolved = definition
-            .resolve(snapshot)
+            .resolve(&part_snap)
             .map_err(|error| error.to_string())?;
         let mut axes = Vec::with_capacity(3);
         for (index, source) in definition.displacement().into_iter().enumerate() {

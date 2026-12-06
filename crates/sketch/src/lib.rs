@@ -87,18 +87,18 @@ mod feature {
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
-    SketchFrameTopologyOrigin, SketchPlacement, SketchPlaneLookupError, SketchPlaneResolver,
-    SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
+    SketchFrameTopologyOrigin, SketchImage, SketchPlacement, SketchPlaneLookupError,
+    SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
+    WrappedCylinderPlacement,
 };
 pub use kernel::{PlanarSplineDefinition, PlanarSplineSample, SketchKernelService};
 pub use settings::{SketchInferenceError, SketchSettingsService};
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
-    SketchPoint2D,
+    SketchPlaneRecipe, SketchPoint2D,
 };
 pub use slices::{
-    SketchConstraintKind, SketchConstraintRecipe, SketchConstraintSlice, SketchEvalContext,
-    SketchToolKind, SketchToolRecipe, SketchToolSlice,
+    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
 };
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 
@@ -129,5 +129,8 @@ pub mod legacy {
     }
     pub mod sketch_region {
         pub use crate::kernel::sketch_region::*;
+    }
+    pub mod slices {
+        pub use crate::slices::*;
     }
 }

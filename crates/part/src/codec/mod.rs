@@ -5,6 +5,7 @@
 //! fixtures while storing canonical `PartFeatureProgramRecipe` sections.
 
 mod legacy_features;
+pub(crate) mod sections;
 
 use crate::{
     design_view::PartDesignViews,

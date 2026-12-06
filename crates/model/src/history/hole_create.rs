@@ -323,7 +323,7 @@ impl DocumentSnapshot {
         definition: crate::feature::mark::MarkDefinition,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
-        let reads = definition.reads(self).map_err(|cause| {
+        let reads = definition.reads(&self.part_eval_snapshot()).map_err(|cause| {
             HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Mark {
                 feature: FeatureId(0),
                 cause,
@@ -343,7 +343,7 @@ impl DocumentSnapshot {
         feature: FeatureId,
         definition: crate::feature::mark::MarkDefinition,
     ) -> Result<(), HistoryError> {
-        let reads = definition.reads(self).map_err(|cause| {
+        let reads = definition.reads(&self.part_eval_snapshot()).map_err(|cause| {
             HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Mark {
                 feature,
                 cause,

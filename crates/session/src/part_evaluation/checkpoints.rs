@@ -247,11 +247,12 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         Body: Clone,
     {
         self.validate_history(history)?;
+        let part_candidate = candidate.part_eval_snapshot();
         if self
             .published
             .checkpoints
             .result()
-            .replay_change(candidate)
+            .replay_change(&part_candidate)
             .is_none()
         {
             return Ok(None);
@@ -259,7 +260,7 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         let checkpoints =
             self.published
                 .checkpoints
-                .replay_with_checkpoints(candidate, backend, || {
+                .replay_with_checkpoints(&part_candidate, backend, || {
                     !self.published.is_active() || self.published.scope.is_superseded()
                 })?;
         if !self.published.is_active() || !self.published.scope.is_current(history) {
@@ -284,11 +285,12 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected the current owning history".into());
         }
+        let part_candidate = candidate.part_eval_snapshot();
         if self
             .published
             .checkpoints
             .result()
-            .replay_change(candidate)
+            .replay_change(&part_candidate)
             .is_none()
         {
             return Ok(None);
@@ -296,7 +298,7 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         let replay = self
             .published
             .checkpoints
-            .replay_candidate_tail(candidate, backend)?;
+            .replay_candidate_tail(&part_candidate, backend)?;
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected an unchanged owner after replay".into());
         }
@@ -348,7 +350,7 @@ impl<Body, Failure: Clone> PartCheckpointCandidate<Body, Failure> {
             transfer: oblikovati_model::feature::part::CapturedPartTransfer::capture_checkpoints(
                 self.document,
                 &self.source,
-                &self.candidate,
+                &self.candidate.part_eval_snapshot(),
                 checkpoints,
                 history,
             )?,

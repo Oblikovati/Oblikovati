@@ -3,15 +3,83 @@
 //! backward-compatible `.opd` codec, and single checkpointed Martensite `PartEvaluationService`.
 
 mod codec;
+mod compat_math;
 mod design_view;
 mod document;
 mod eval;
+mod eval_source;
+mod feature;
 mod graph;
 mod ipart_factory;
 mod kernel;
 mod model_state;
 mod origin_visibility;
+mod prism_name;
+mod shape_generator;
+mod sketch_placement;
+mod sketch_projection;
+mod surfacing;
 mod tolerances;
+
+// Internal private module aliases preserving moved `crate::*` paths without importing `oblikovati_sketch::legacy`.
+mod vec3 {
+    pub(crate) use crate::compat_math::{
+        add, cross, dist, dist_sq, dot, lerp, norm, norm_sq, normalize, scale, sub,
+    };
+}
+mod dependency {
+    pub(crate) use oblikovati_foundation::{DependencyError, DependencyGraph};
+}
+mod named_view {
+    pub(crate) use oblikovati_foundation::{NamedViewCamera, NamedViews};
+}
+mod quantity {
+    pub(crate) use oblikovati_foundation::{Dimension, Quantity};
+}
+mod units {
+    pub(crate) use oblikovati_foundation::{UnitsOfMeasure, category_name, parse_category};
+}
+mod parameter {
+    pub(crate) use oblikovati_parameters::{ParameterCollection, ParameterError};
+}
+mod expression {
+    pub(crate) use oblikovati_parameters::Expression;
+}
+mod identity {
+    pub(crate) use crate::prism_name::{SketchPrismReferenceRole, sketch_prism_reference_name};
+    pub(crate) use oblikovati_foundation::{
+        DocumentGuid, RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName,
+        topology_reference_document,
+    };
+}
+mod sketch {
+    pub(crate) use crate::compat_math::{
+        normalize_direction, point_difference, require_unit, same_components,
+    };
+    pub(crate) use oblikovati_sketch::{
+        OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane,
+        SketchPlaneOptions, SketchPlaneRecipe,
+    };
+}
+mod document_sketch {
+    pub(crate) use oblikovati_sketch::{
+        DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
+        SketchFrameTopologyOrigin, SketchImage, SketchPlacement, SketchPlaneLookupError,
+        SketchPlaneResolver, SketchSolveDiagnostics, WrappedCylinderPlacement,
+    };
+}
+mod spatial_sketch {
+    pub(crate) use oblikovati_sketch::Sketch3D as SpatialSketch;
+}
+mod history {
+    pub(crate) use crate::eval_source::PartEvalSnapshot as DocumentSnapshot;
+    pub(crate) use crate::sketch_placement::{
+        DocumentSketchPlacementError, ResolvedDocumentSketch,
+    };
+    pub(crate) use oblikovati_foundation::{
+        EvaluationScope, PreparedPublication, PublicationToken,
+    };
+}
 
 // --- Clean Bounded-Context Public Facade (37 items <= 40 ceiling, zero leaked Martensite handles) ---
 pub use codec::PartCodec;
@@ -40,8 +108,17 @@ pub use origin_visibility::{OriginItem, OriginVisibility};
 /// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.
 #[doc(hidden)]
 pub mod legacy {
+    pub mod codec {
+        pub use crate::codec::sections::*;
+    }
     pub mod design_view {
         pub use crate::design_view::*;
+    }
+    pub mod eval_source {
+        pub use crate::eval_source::*;
+    }
+    pub mod feature {
+        pub use crate::feature::*;
     }
     pub mod ipart_factory {
         pub use crate::ipart_factory::*;
@@ -54,5 +131,20 @@ pub mod legacy {
     }
     pub mod origin_visibility {
         pub use crate::origin_visibility::*;
+    }
+    pub mod prism_name {
+        pub use crate::prism_name::*;
+    }
+    pub mod shape_generator {
+        pub use crate::shape_generator::*;
+    }
+    pub mod sketch_placement {
+        pub use crate::sketch_placement::*;
+    }
+    pub mod sketch_projection {
+        pub use crate::sketch_projection::*;
+    }
+    pub mod surfacing {
+        pub use crate::surfacing::*;
     }
 }

@@ -19,17 +19,18 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         Body: Clone,
     {
         self.validate_history(history)?;
+        let part_candidate = candidate.part_eval_snapshot();
         if self
             .published
             .checkpoints
             .result()
-            .replay_change(candidate)
+            .replay_change(&part_candidate)
             .is_none()
         {
             return Ok(None);
         }
         let checkpoints = self.published.checkpoints.replay_with_checkpoints_rebound(
-            candidate,
+            &part_candidate,
             backend,
             rebind,
             || !self.published.is_active() || self.published.scope.is_superseded(),
@@ -60,11 +61,12 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected the current owning history".into());
         }
+        let part_candidate = candidate.part_eval_snapshot();
         if self
             .published
             .checkpoints
             .result()
-            .replay_change(candidate)
+            .replay_change(&part_candidate)
             .is_none()
         {
             return Ok(None);
@@ -72,7 +74,7 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         let replay = self
             .published
             .checkpoints
-            .replay_candidate_tail_rebound(candidate, backend, rebind)?;
+            .replay_candidate_tail_rebound(&part_candidate, backend, rebind)?;
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected an unchanged owner after replay".into());
         }
