@@ -49,7 +49,14 @@ pub(crate) fn inspect_crate_sources(
     }
     check_bc_facade(crate_name, src_dir, rule, &mut summary)?;
     for file_path in collect_rust_files(src_dir)? {
-        inspect_file(crate_name, &file_path, rule, allowlist, &mut summary)?;
+        inspect_file(
+            crate_name,
+            src_dir,
+            &file_path,
+            rule,
+            allowlist,
+            &mut summary,
+        )?;
     }
     Ok(summary)
 }
@@ -89,6 +96,7 @@ fn collect_rust_files(dir: &Path) -> BuildResult<Vec<PathBuf>> {
 
 fn inspect_file(
     crate_name: &str,
+    src_dir: &Path,
     file_path: &Path,
     rule: &CrateRule,
     allowlist: &BTreeSet<NotApplicableEntry>,
@@ -96,7 +104,9 @@ fn inspect_file(
 ) -> BuildResult<()> {
     let parsed = syn::parse_file(&read_text(file_path)?)
         .map_err(|error| format!("{}: syn parse failed: {error}", file_path.display()))?;
-    let mut visitor = SourceVisitor::new(crate_name, file_path, rule, allowlist, &parsed, summary);
+    let mut visitor = SourceVisitor::new(
+        crate_name, src_dir, file_path, rule, allowlist, &parsed, summary,
+    );
     visitor.visit_file(&parsed);
     Ok(())
 }
@@ -129,13 +139,13 @@ pub(super) struct SourceVisitor<'a> {
 impl<'a> SourceVisitor<'a> {
     fn new(
         crate_name: &'a str,
+        src_dir: &'a Path,
         file_path: &'a Path,
         rule: &'a CrateRule,
         allowlist: &'a BTreeSet<NotApplicableEntry>,
         parsed: &syn::File,
         summary: &'a mut CrateAstSummary,
     ) -> Self {
-        let dir = file_path.parent().unwrap_or(file_path);
         Self {
             crate_name,
             file_path,
@@ -143,7 +153,7 @@ impl<'a> SourceVisitor<'a> {
             allowlist,
             local_mods: collect_local_mods(parsed),
             summary,
-            in_cfg_test: crate::coverage::is_test_source(dir, file_path),
+            in_cfg_test: crate::coverage::is_test_source(src_dir, file_path),
             in_const_item: false,
             in_pat: false,
             slice_ctx: None,

@@ -209,6 +209,44 @@ impl SpatialSketch {
         self.helices = helices;
         self.rebuild_validated()
     }
+
+    /// Populate this 3D sketch with a single helical curve without exposing `SpatialSketchHelix`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_single_helix(
+        self,
+        id: SketchEntityId,
+        axis_start: [f64; 3],
+        axis_end: [f64; 3],
+        start_point: [f64; 3],
+        diameter: f64,
+        pitch: f64,
+        revolutions: f64,
+    ) -> Result<Self, String> {
+        let helix = super::SpatialSketchHelix {
+            id,
+            axis_start,
+            axis_end,
+            start_point,
+            diameter,
+            pitch,
+            revolutions,
+            taper_radians: 0.0,
+            construction: false,
+            endpoints: None,
+        };
+        self.with_helices_and_points(Vec::new(), vec![helix])
+    }
+
+    /// Return `(origin, tangent)` at the start or end of helix `id`.
+    pub fn helix_endpoint(
+        &self,
+        id: SketchEntityId,
+        at_end: bool,
+    ) -> Result<([f64; 3], [f64; 3]), String> {
+        self.helix(id)
+            .ok_or_else(|| format!("missing helix {id:?}"))?
+            .endpoint(at_end)
+    }
     pub fn visible(&self) -> bool {
         self.visible
     }
