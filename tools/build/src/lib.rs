@@ -15,6 +15,7 @@ mod env;
 mod executable_names;
 mod fetched_source;
 mod gate_shards;
+pub mod impact;
 mod kache;
 mod linux;
 mod macos;
@@ -74,6 +75,7 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["version", channel] => print_version(root, runner, channel),
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
+        ["affected", rest @ ..] => impact::run(root, runner, rest),
         ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
         [
             task @ ("archguard" | "native" | "gate" | "docs" | "tools" | "cache-tools"

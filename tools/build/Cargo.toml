@@ -41,3 +41,7 @@ path = "tests/cli_contract.rs"
 [[test]]
 name = "archguard"
 path = "tests/archguard.rs"
+
+[[test]]
+name = "impact"
+path = "tests/impact.rs"
