@@ -18,6 +18,7 @@ workspace = true
 
 [dependencies]
 oblikovati-assets = { path = "../assets" }
+oblikovati-drawing = { path = "../drawing" }
 oblikovati-model = { path = "../model" }
 oblikovati-parameters = { path = "../parameters" }
 oblikovati-part = { path = "../part" }

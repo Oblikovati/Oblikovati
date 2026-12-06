@@ -21,11 +21,11 @@ impl DrawingViewProjectionAccess for CurrentOnlyProjection {
         view: &DrawingBaseViewDefinition,
         part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     ) -> Result<Vec<SavedDrawingLine>, String> {
-        oblikovati_drawing::DrawingProjectionService
+        oblikovati_automation::drawing_projection::DrawingProjectionService
             .saved_lines_current(history, document, view, part)
     }
     fn accepts_policy(&self, policy: Option<oblikovati_martensite::PrismResolutionPolicy>) -> bool {
-        oblikovati_drawing::DrawingProjectionService.accepts_policy(policy)
+        oblikovati_automation::drawing_projection::DrawingProjectionService.accepts_policy(policy)
     }
     fn counts_current(
         &self,
@@ -34,7 +34,8 @@ impl DrawingViewProjectionAccess for CurrentOnlyProjection {
         view: &DrawingBaseViewDefinition,
         part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     ) -> Result<[usize; 2], String> {
-        oblikovati_drawing::DrawingProjectionService.counts_current(history, document, view, part)
+        oblikovati_automation::drawing_projection::DrawingProjectionService
+            .counts_current(history, document, view, part)
     }
 }
 

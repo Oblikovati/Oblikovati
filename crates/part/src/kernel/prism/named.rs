@@ -345,6 +345,8 @@ pub fn named_part_properties<'a>(
     crate::kernel::analytic_body::integrate_system(shapes)
 }
 
+#[path = "named/assembly_projection.rs"]
+pub(crate) mod assembly_projection;
 #[path = "named/base_view.rs"]
 pub mod base_view;
 #[path = "named/cut_edges.rs"]

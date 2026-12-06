@@ -37,7 +37,7 @@ fn write_drawing(path: &Path, source: &Path) {
     let history = oblikovati_model::history::DocumentEditHistory::new(snapshot, ids).unwrap();
     let guid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
     let part = crate::drawing_fixture_replay::evaluate(&history, guid).unwrap();
-    let lines = oblikovati_drawing::DrawingProjectionService
+    let lines = oblikovati_automation::drawing_projection::DrawingProjectionService
         .saved_lines_current(&history, guid, &view, &part)
         .unwrap();
     let views = oblikovati_persistence::package::SavedDrawingViews {

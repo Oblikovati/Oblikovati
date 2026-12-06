@@ -4,7 +4,7 @@ use super::parse_view_style;
 use oblikovati_api::types::{
     FROM_BASE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
 };
-use oblikovati_drawing::{project_evaluated_part, sample_shaded_triangles};
+use oblikovati_automation::drawing_projection::{project_evaluated_part, sample_shaded_triangles};
 use oblikovati_gui::{
     GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiDrawingLine, GuiDrawingProjection,
     GuiDrawingShadedTriangle,
@@ -60,7 +60,7 @@ impl_desktop_owner! {
         let mut projection = self.with_drawing_part(source, |part, history, document| {
             let mut output = GuiDrawingProjection::default();
             let projected = project_evaluated_part(history, document, &view, part)?;
-            let lines = oblikovati_drawing::sample_projection(
+            let lines = oblikovati_automation::drawing_projection::sample_projection(
                 &projected,
                 effective_style,
                 history,

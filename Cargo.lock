@@ -2557,6 +2557,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-assembly"
+version = "0.1.0"
+dependencies = [
+ "martensite-tkmath",
+ "oblikovati-api",
+ "oblikovati-assets",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-assets"
 version = "0.1.0"
 dependencies = [
@@ -2575,6 +2593,7 @@ version = "0.1.0"
 dependencies = [
  "oblikovati-api",
  "oblikovati-assets",
+ "oblikovati-drawing",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-parameters",
@@ -2638,11 +2657,17 @@ dependencies = [
 name = "oblikovati-drawing"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "oblikovati-api",
- "oblikovati-automation",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
+ "oblikovati-assembly",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]
@@ -2758,8 +2783,10 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "oblikovati-api",
+ "oblikovati-assembly",
  "oblikovati-assets",
  "oblikovati-command-core",
+ "oblikovati-drawing",
  "oblikovati-foundation",
  "oblikovati-parameters",
  "oblikovati-part",
@@ -2829,6 +2856,7 @@ dependencies = [
  "base64",
  "oblikovati-api",
  "oblikovati-assets",
+ "oblikovati-drawing",
  "oblikovati-model",
  "oblikovati-parameters",
  "oblikovati-part",

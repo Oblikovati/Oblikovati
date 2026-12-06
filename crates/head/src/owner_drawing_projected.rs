@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for projected drawing view previews, batch creation, and alignment.
-use oblikovati_drawing::project_evaluated_part;
+use oblikovati_automation::drawing_projection::project_evaluated_part;
 use oblikovati_gui::{
     GuiDrawingProjection, GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest,
     GuiProjectedViewsCreateRequest,
@@ -39,7 +39,7 @@ impl_desktop_owner! {
             let mut output = GuiDrawingProjection::default();
             for (index, view) in views.iter().enumerate() {
                 let projected = project_evaluated_part(history, document, view, part)?;
-                let lines = oblikovati_drawing::sample_projection(
+                let lines = oblikovati_automation::drawing_projection::sample_projection(
                     &projected,
                     effective_style,
                     history,

@@ -73,7 +73,7 @@ impl<'a, F: DocumentFiles> ScriptSession<'a, F> {
             return Ok(());
         };
         let mut factory = observations::CliObservationFactory;
-        let projection = oblikovati_drawing::DrawingProjectionService;
+        let projection = oblikovati_automation::drawing_projection::DrawingProjectionService;
         owned_host::host(
             &mut self.documents,
             self.guids,
@@ -101,7 +101,7 @@ impl<'a, F: DocumentFiles> ScriptSession<'a, F> {
         let mut execution = engine.start(program)?;
         let mut factory = observations::CliObservationFactory;
         let construction = oblikovati_martensite::planar_curve::MartensiteSketchConstruction;
-        let projection = oblikovati_drawing::DrawingProjectionService;
+        let projection = oblikovati_automation::drawing_projection::DrawingProjectionService;
         let host = owned_host::host(
             &mut self.documents,
             self.guids,
@@ -128,7 +128,7 @@ impl<'a, F: DocumentFiles> ScriptSession<'a, F> {
             .active_document()
             .ok_or("script run: save requested with no active document")?;
         let mut factory = observations::CliObservationFactory;
-        let projection = oblikovati_drawing::DrawingProjectionService;
+        let projection = oblikovati_automation::drawing_projection::DrawingProjectionService;
         let warnings = owned_host::host(
             &mut self.documents,
             self.guids,

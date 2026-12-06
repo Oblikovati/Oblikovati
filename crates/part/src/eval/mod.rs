@@ -3,6 +3,8 @@
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
 mod evaluated;
+#[cfg(test)]
+mod evaluated_tests;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
 

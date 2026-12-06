@@ -2,7 +2,7 @@
 //! Compose the same file and drawing services for headless commands and scripts.
 use super::observations::{CliObservationFactory, CliObservations};
 use oblikovati_automation::FileHost;
-use oblikovati_drawing::DrawingProjectionService;
+use oblikovati_automation::drawing_projection::DrawingProjectionService;
 use oblikovati_model::identity::GuidSource;
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::files::FileWorkspace;

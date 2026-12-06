@@ -1,122 +1,286 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Projection over the current analytic part, with samples used only for presentation.
-use oblikovati_api::types::{
-    DrawingViewStyle, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
-    SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
-};
-use oblikovati_automation::DrawingViewProjectionAccess;
-use oblikovati_martensite::{DrawingBaseProjection, EvaluationFailure, NamedSolid};
-use oblikovati_model::{
-    drawing::DrawingBaseViewDefinition,
-    feature::{FeatureEvaluationStatus, part::PartFeatureEvaluation},
-    history::DocumentEditHistory,
-    identity::DocumentGuid,
-};
-use oblikovati_persistence::package::SavedDrawingLine;
+//! Exact HLR drawing view projection over immutable `EvaluatedPart` and `EvaluatedAssembly` snapshots.
 
-/// The shared Martensite projection backend; example: `let backend = DrawingProjectionService`.
+use crate::{codec::SavedDrawingLine, model::DrawingBaseViewDefinition};
+use oblikovati_api::types::{
+    BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
+    BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DrawingViewStyle, FROM_BASE_VIEW_STYLE,
+    HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE,
+    SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
+};
+use oblikovati_assembly::EvaluatedAssembly;
+use oblikovati_foundation::DomainError;
+use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart, FeatureEvaluationStatus};
+
+/// Output of projecting an [`EvaluatedPart`] or [`EvaluatedAssembly`] into sheet millimetres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProjectedDrawingView {
+    pub visible_count: usize,
+    pub hidden_count: usize,
+    pub lines: Vec<SavedDrawingLine>,
+}
+
+/// Shared Bounded-Context Drawing HLR projection service over immutable evaluated snapshots.
+#[derive(Clone, Copy, Debug, Default)]
 pub struct DrawingProjectionService;
-impl DrawingViewProjectionAccess for DrawingProjectionService {
-    fn resolution_policy(&self) -> oblikovati_martensite::PrismResolutionPolicy {
-        crate::modelling_policy()
-    }
-    fn accepts_policy(&self, policy: Option<oblikovati_martensite::PrismResolutionPolicy>) -> bool {
-        policy == Some(crate::modelling_policy())
-    }
-    fn counts_current(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
+
+impl DrawingProjectionService {
+    /// Project an immutable [`EvaluatedPart`] snapshot into exact visible/hidden sheet polylines.
+    pub fn project_part(
         view: &DrawingBaseViewDefinition,
-        part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-    ) -> Result<[usize; 2], String> {
-        let projection = project_evaluated_part(history, document, view, part)?;
-        Ok([
-            projection.curves.visible.len(),
-            projection.curves.hidden.len(),
-        ])
+        part: &EvaluatedPart,
+    ) -> Result<ProjectedDrawingView, DomainError> {
+        require_part_healthy(part)?;
+        validate_view_placement(view)?;
+        let origin = part.bounds_center()?;
+        let frame = view_frame(view, origin)?;
+        let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
+        let [vis, hid] = part.sample_hlr_polylines(frame, deflection)?;
+        build_projected_view(view, &vis, &hid)
     }
-    fn saved_lines_current(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
+
+    /// Project every visible occurrence of an [`EvaluatedAssembly`] through one shared HLR engine.
+    pub fn project_assembly(
         view: &DrawingBaseViewDefinition,
-        part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-    ) -> Result<Vec<SavedDrawingLine>, String> {
-        let projection = project_evaluated_part(history, document, view, part)?;
-        sample_projection(&projection, view.style, history, document)
+        assembly: &EvaluatedAssembly,
+    ) -> Result<ProjectedDrawingView, DomainError> {
+        validate_view_placement(view)?;
+        let instances = collect_assembly_instances(assembly)?;
+        let origin = EvaluatedPart::transformed_bounds_center(&instances)?;
+        let world_frame = view_frame(view, origin)?;
+        let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
+        let [vis, hid] =
+            EvaluatedPart::sample_transformed_hlr_polylines(&instances, world_frame, deflection)?;
+        build_projected_view(view, &vis, &hid)
+    }
+
+    /// Slice and project an immutable [`EvaluatedPart`] for a drawing section view.
+    pub fn project_section_part(
+        view: &DrawingBaseViewDefinition,
+        parent_scale: f64,
+        spec: &crate::model::DrawingSectionSpec,
+        style: DrawingViewStyle,
+        part: &EvaluatedPart,
+    ) -> Result<crate::SectionProjectionOutput, DomainError> {
+        crate::section::project_section_view(view, parent_scale, spec, style, part)
+    }
+
+    /// Slice and project an immutable [`EvaluatedAssembly`] for a drawing section view.
+    pub fn project_section_assembly(
+        view: &DrawingBaseViewDefinition,
+        parent_scale: f64,
+        spec: &crate::model::DrawingSectionSpec,
+        style: DrawingViewStyle,
+        assembly: &EvaluatedAssembly,
+    ) -> Result<crate::SectionProjectionOutput, DomainError> {
+        crate::section::project_section_assembly(view, parent_scale, spec, style, assembly)
+    }
+
+    /// Slice and project pre-tessellated triangles for a drawing section view.
+    pub fn project_section_from_meshes(
+        view: &DrawingBaseViewDefinition,
+        parent_scale: f64,
+        spec: &crate::model::DrawingSectionSpec,
+        style: DrawingViewStyle,
+        raw_triangles: &[[[f64; 3]; 3]],
+    ) -> Result<crate::SectionProjectionOutput, String> {
+        crate::section::project_section_from_meshes(view, parent_scale, spec, style, raw_triangles)
+    }
+
+    /// Sample shaded drawing triangles for an immutable [`EvaluatedPart`].
+    pub fn sample_shaded_part(
+        view: &DrawingBaseViewDefinition,
+        part: &EvaluatedPart,
+    ) -> Result<Vec<crate::ShadedDrawingTriangle>, DomainError> {
+        crate::shaded::sample_shaded_triangles(view, part)
+    }
+
+    /// Sample shaded drawing triangles for an immutable [`EvaluatedAssembly`].
+    pub fn sample_shaded_assembly(
+        view: &DrawingBaseViewDefinition,
+        assembly: &EvaluatedAssembly,
+    ) -> Result<Vec<crate::ShadedDrawingTriangle>, DomainError> {
+        crate::shaded::sample_shaded_triangles_assembly(view, assembly)
+    }
+
+    /// Sample shaded drawing triangles from pre-tessellated triangles.
+    pub fn sample_shaded_from_meshes(
+        view: &DrawingBaseViewDefinition,
+        raw_triangles: &[[[f64; 3]; 3]],
+    ) -> Result<Vec<crate::ShadedDrawingTriangle>, String> {
+        crate::shaded::sample_shaded_triangles_from_meshes(view, raw_triangles)
     }
 }
-/// Project one current, healthy part; example: `project_evaluated_part(history, guid, view, part)?`.
-pub fn project_evaluated_part(
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    view: &DrawingBaseViewDefinition,
-    part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-) -> Result<DrawingBaseProjection, String> {
-    require_healthy(part)?;
-    let bodies: Vec<_> = part.ordered_bodies().collect();
-    oblikovati_martensite::drawing_base_view_solids(history, document, &bodies, view)
+
+fn collect_assembly_instances(
+    assembly: &EvaluatedAssembly,
+) -> Result<Vec<(&EvaluatedPart, [f64; 16])>, DomainError> {
+    if assembly.occurrences().is_empty() {
+        return Err(proj_err(
+            "assembly",
+            "at least one visible evaluated occurrence",
+        ));
+    }
+    let mut instances = Vec::with_capacity(assembly.occurrences().len());
+    for occ in assembly.occurrences() {
+        require_part_healthy(&occ.part)?;
+        instances.push((occ.part.as_ref(), occ.world_transform));
+    }
+    Ok(instances)
 }
-fn require_healthy(
-    result: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-) -> Result<(), String> {
-    for health in result.health() {
-        if matches!(
-            health.status,
+
+fn require_part_healthy(part: &EvaluatedPart) -> Result<(), DomainError> {
+    for rec in part.health() {
+        let unhealthy = matches!(
+            rec.status,
             FeatureEvaluationStatus::Failed(_)
                 | FeatureEvaluationStatus::Blocked { .. }
                 | FeatureEvaluationStatus::ConditionFailed(_)
-        ) {
-            return Err(format!(
-                "drawing source feature {:?}: {:?}",
-                health.feature, health.status
+        );
+        if unhealthy {
+            return Err(proj_err(
+                "sourcePart",
+                format!("healthy feature {:?}, got {:?}", rec.feature, rec.status),
             ));
         }
     }
     Ok(())
 }
-/// Sample one projected view for display; example: `sample_projection(&view, style, history, guid)?`.
-pub fn sample_projection(
-    view: &DrawingBaseProjection,
-    style: DrawingViewStyle,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-) -> Result<Vec<SavedDrawingLine>, String> {
-    let include_hidden = match style {
-        HIDDEN_LINE_REMOVED_VIEW_STYLE | SHADED_VIEW_STYLE => false,
+
+fn validate_view_placement(view: &DrawingBaseViewDefinition) -> Result<(), DomainError> {
+    let ok = view.scale.is_finite()
+        && view.scale > 0.0
+        && view.center_x_mm.is_finite()
+        && view.center_y_mm.is_finite()
+        && view.rotation_deg.is_finite();
+    ok.then_some(()).ok_or_else(|| {
+        proj_err(
+            "view",
+            "positive finite scale, finite center, and finite rotation",
+        )
+    })
+}
+
+fn build_projected_view(
+    view: &DrawingBaseViewDefinition,
+    vis: &[Vec<[f64; 2]>],
+    hid: &[Vec<[f64; 2]>],
+) -> Result<ProjectedDrawingView, DomainError> {
+    let include_hidden = style_includes_hidden(view.style)?;
+    let (sin, cos) = sheet_rotation(view.rotation_deg);
+    let mut lines = Vec::with_capacity(vis.len() + usize::from(include_hidden) * hid.len());
+    push_mapped_lines(vis, false, view, (sin, cos), &mut lines)?;
+    if include_hidden {
+        let hidden_flag = view.style != WIREFRAME_VIEW_STYLE;
+        push_mapped_lines(hid, hidden_flag, view, (sin, cos), &mut lines)?;
+    }
+    Ok(ProjectedDrawingView {
+        visible_count: vis.len(),
+        hidden_count: hid.len(),
+        lines,
+    })
+}
+
+fn push_mapped_lines(
+    raw: &[Vec<[f64; 2]>],
+    hidden: bool,
+    view: &DrawingBaseViewDefinition,
+    rot: (f64, f64),
+    out: &mut Vec<SavedDrawingLine>,
+) -> Result<(), DomainError> {
+    for poly in raw {
+        if poly.len() < 2 {
+            continue;
+        }
+        let points = poly
+            .iter()
+            .map(|p| map_sheet_point(*p, view, rot))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.push(SavedDrawingLine { points, hidden });
+    }
+    Ok(())
+}
+
+fn map_sheet_point(
+    pt: [f64; 2],
+    view: &DrawingBaseViewDefinition,
+    (sin, cos): (f64, f64),
+) -> Result<[f64; 2], DomainError> {
+    let x = pt[0] * view.scale * 10.0;
+    let y = -pt[1] * view.scale * 10.0;
+    let mapped = [
+        view.center_x_mm + (x * cos - y * sin),
+        view.center_y_mm + (x * sin + y * cos),
+    ];
+    mapped
+        .iter()
+        .all(|v| v.is_finite())
+        .then_some(mapped)
+        .ok_or_else(|| proj_err("sheetPoint", "finite sheet millimetre coordinates"))
+}
+
+fn style_includes_hidden(style: DrawingViewStyle) -> Result<bool, DomainError> {
+    match style {
+        HIDDEN_LINE_REMOVED_VIEW_STYLE | SHADED_VIEW_STYLE => Ok(false),
         HIDDEN_LINE_VIEW_STYLE
         | WIREFRAME_VIEW_STYLE
         | SHADED_HIDDEN_LINE_VIEW_STYLE
-        | FROM_BASE_VIEW_STYLE => true,
-        _ => {
-            return Err(format!(
-                "drawing view style {style:?}: expected a canonical drawing view style"
-            ));
-        }
-    };
-    let mut lines = Vec::new();
-    for visible in [true, false] {
-        if !visible && !include_hidden {
-            continue;
-        }
-        let curves = if visible {
-            &view.curves.visible
-        } else {
-            &view.curves.hidden
-        };
-        for index in 0..curves.len() {
-            lines.push(SavedDrawingLine {
-                points: view.sheet_polyline(
-                    visible,
-                    index,
-                    history,
-                    document,
-                    crate::DISPLAY_MESH.chord_error,
-                )?,
-                hidden: !visible && style != WIREFRAME_VIEW_STYLE,
-            });
-        }
+        | FROM_BASE_VIEW_STYLE => Ok(true),
+        _ => Err(proj_err(
+            "style",
+            format!("canonical drawing view style, got {style:?}"),
+        )),
     }
-    Ok(lines)
+}
+
+fn view_frame(
+    view: &DrawingBaseViewDefinition,
+    origin: [f64; 3],
+) -> Result<DrawingProjectionFrame, DomainError> {
+    if let Some(aux) = view.auxiliary_frame {
+        return Ok(DrawingProjectionFrame {
+            origin,
+            normal: aux.normal,
+            x_direction: aux.x_direction,
+        });
+    }
+    let (normal, x_direction) = standard_axes(view.orientation)?;
+    Ok(DrawingProjectionFrame {
+        origin,
+        normal,
+        x_direction,
+    })
+}
+
+fn standard_axes(orientation: BaseViewOrientation) -> Result<([f64; 3], [f64; 3]), DomainError> {
+    match orientation {
+        BASE_VIEW_FRONT => Ok(([0.0, -1.0, 0.0], [-1.0, 0.0, 0.0])),
+        BASE_VIEW_BACK => Ok(([0.0, 1.0, 0.0], [1.0, 0.0, 0.0])),
+        BASE_VIEW_TOP => Ok(([0.0, 0.0, 1.0], [-1.0, 0.0, 0.0])),
+        BASE_VIEW_BOTTOM => Ok(([0.0, 0.0, -1.0], [-1.0, 0.0, 0.0])),
+        BASE_VIEW_RIGHT => Ok(([1.0, 0.0, 0.0], [0.0, -1.0, 0.0])),
+        BASE_VIEW_LEFT => Ok(([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
+        BASE_VIEW_ISO => Ok(([1.0, -1.0, 1.0], [-1.0, -1.0, 0.0])),
+        _ => Err(proj_err(
+            "orientation",
+            format!("standard orientation, got {orientation:?}"),
+        )),
+    }
+}
+
+fn sheet_rotation(deg: f64) -> (f64, f64) {
+    match deg.rem_euclid(360.0) {
+        0.0 => (0.0, 1.0),
+        90.0 => (1.0, 0.0),
+        180.0 => (0.0, -1.0),
+        270.0 => (-1.0, 0.0),
+        other => other.to_radians().sin_cos(),
+    }
+}
+
+fn proj_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
+    DomainError::Validation {
+        subject: format!("drawing.projection.{subject}"),
+        expected: detail.to_string(),
+    }
 }

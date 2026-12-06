@@ -186,7 +186,7 @@ fn sheet_rotation(angle: f64) -> Result<[f64; 2], String> {
         }
     })
 }
-fn body_bounds_center(shapes: &[&super::Shape]) -> Result<[f64; 3], String> {
+pub(crate) fn body_bounds_center(shapes: &[&super::Shape]) -> Result<[f64; 3], String> {
     let mut bounds = BoundingBox3::default();
     for shape in shapes {
         BRepBndLib::add_optimal(shape, &mut bounds, false, false)

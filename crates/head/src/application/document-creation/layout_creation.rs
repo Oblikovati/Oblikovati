@@ -317,7 +317,7 @@ fn sample_layout(
     let mut views = Vec::new();
     for sheet in drawing.sheets() {
         for view in &sheet.views {
-            let lines = oblikovati_drawing::DrawingProjectionService
+            let lines = oblikovati_automation::drawing_projection::DrawingProjectionService
                 .saved_lines_current(history, guid, view, part)?;
             views.push(SavedDrawingView {
                 sheet: sheet.name.clone(),

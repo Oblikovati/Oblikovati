@@ -28,7 +28,7 @@ use oblikovati_api::types::{
     DrawingViewStyle, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
     SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
 };
-use oblikovati_drawing::project_evaluated_part;
+use oblikovati_automation::drawing_projection::project_evaluated_part;
 use oblikovati_model::drawing::{
     DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingDocument, DrawingViewLabelEdit,
     ProjectedDirection, projected_orientation,

@@ -3,7 +3,7 @@
 use oblikovati_api::types::{
     DRAWING_VIEW_DETAIL, DRAWING_VIEW_SECTION, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
 };
-use oblikovati_drawing::project_evaluated_part;
+use oblikovati_automation::drawing_projection::project_evaluated_part;
 use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection};
 use oblikovati_model::drawing::{
     DrawingAnnotationDefinition, DrawingDocument, drawing_view_bounds,

@@ -202,7 +202,9 @@ pub(in crate::owner) fn append_curves(
     document: oblikovati_model::identity::DocumentGuid,
     view_name: Option<&str>,
 ) -> Result<(), String> {
-    let lines = oblikovati_drawing::sample_projection(view, style, history, document)?;
+    let lines = oblikovati_automation::drawing_projection::sample_projection(
+        view, style, history, document,
+    )?;
     let name = view_name.map(str::to_owned);
     output
         .lines
