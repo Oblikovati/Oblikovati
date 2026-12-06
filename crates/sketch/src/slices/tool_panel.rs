@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Live headless `PropertyPanelSpec` builders for every `SketchToolKind`,
+//! Live headless `PropertyPanelSpec` builders for all 45 2D sketch tools,
 //! including `CustomViewId("SketchRichText")` for `Sketch.Text`.
 
 use super::{SketchToolKind, tool_meta::meta_for};
@@ -48,15 +48,57 @@ pub(crate) fn build_tool_panel(kind: SketchToolKind, state: &ToolPanelState) -> 
     spec
 }
 
+pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> bool {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .any(|c| control_id(c) == field_id)
+}
+
+fn control_id(ctrl: &PanelControlSpec) -> &str {
+    match ctrl {
+        PanelControlSpec::Selector { id, .. }
+        | PanelControlSpec::QuantityInput { id, .. }
+        | PanelControlSpec::EnumChoice { id, .. }
+        | PanelControlSpec::Toggle { id, .. }
+        | PanelControlSpec::TextInput { id, .. }
+        | PanelControlSpec::CustomView { id, .. } => id,
+    }
+}
+
 fn controls_for(kind: SketchToolKind, state: &ToolPanelState) -> Vec<PanelControlSpec> {
     match kind {
         SketchToolKind::Text => text_controls(state),
         SketchToolKind::Polygon => polygon_controls(state),
         SketchToolKind::CreateBlock | SketchToolKind::PlaceBlock => block_controls(state),
-        SketchToolKind::Split | SketchToolKind::ProjectGeometry | SketchToolKind::ExplodeBlock => {
-            selector_controls(state, 1)
-        }
+        k if is_selector_only(k) => selector_controls(state, selector_min(k)),
         _ => numeric_controls(kind, state),
+    }
+}
+
+fn is_selector_only(kind: SketchToolKind) -> bool {
+    matches!(
+        kind,
+        SketchToolKind::TangentCircle
+            | SketchToolKind::Trim
+            | SketchToolKind::Extend
+            | SketchToolKind::Split
+            | SketchToolKind::Mirror
+            | SketchToolKind::BridgeCurve
+            | SketchToolKind::ProjectGeometry
+            | SketchToolKind::AutoDimension
+            | SketchToolKind::Centerline
+            | SketchToolKind::Construction
+            | SketchToolKind::ExplodeBlock
+    )
+}
+
+fn selector_min(kind: SketchToolKind) -> usize {
+    match kind {
+        SketchToolKind::AutoDimension => 0,
+        SketchToolKind::BridgeCurve | SketchToolKind::Mirror => 2,
+        SketchToolKind::TangentCircle => 3,
+        _ => 1,
     }
 }
 
@@ -160,9 +202,12 @@ fn primary_label(kind: SketchToolKind) -> &'static str {
         SketchToolKind::Circle | SketchToolKind::ThreePointCircle | SketchToolKind::Fillet => {
             "Radius"
         }
-        SketchToolKind::Offset | SketchToolKind::Chamfer | SketchToolKind::RectangularPattern => {
-            "Distance"
-        }
+        SketchToolKind::Offset
+        | SketchToolKind::Chamfer
+        | SketchToolKind::RectangularPattern
+        | SketchToolKind::CircularPattern => "Distance",
+        SketchToolKind::Rotate => "Angle",
+        SketchToolKind::Scale => "Factor",
         _ => "Length",
     }
 }
@@ -176,7 +221,10 @@ fn needs_secondary(kind: SketchToolKind) -> bool {
             | SketchToolKind::ThreePointCenterRectangle
             | SketchToolKind::Ellipse
             | SketchToolKind::StraightSlot
+            | SketchToolKind::SlotOverall
+            | SketchToolKind::SlotCenterPoint
             | SketchToolKind::ArcSlot
+            | SketchToolKind::SlotCenterPointArc
             | SketchToolKind::RectangularPattern
     )
 }

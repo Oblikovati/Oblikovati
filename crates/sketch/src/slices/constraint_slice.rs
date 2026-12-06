@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exhaustive `CommandSlice` + `FeatureSlice` implementation for all 11 sketch constraints
-//! and `GeneralDimension` (`Sketch.Dimension`, alias `DIM`).
+//! Exhaustive `CommandSlice` + `FeatureSlice` implementation for all 13 sketch constraints
+//! and `GeneralDimension` (`Sketch.Dimension`, alias `DIM`), backed by real `PlanarConstraint`.
 
 use super::{
     SketchConstraintKind, SketchEvalContext, SketchEvalOutput, constraint_meta::constraint_meta,
+    tool_eval::solve_sketch_output,
 };
-use crate::{error::SketchError, sketch2d::SketchConstraint};
+use crate::sketch::{
+    DistanceMeasure, LineContactSide, LineRelation, PlanarConstraint, SketchConstraintId,
+    SketchEntityId, SketchError,
+};
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH_ENVIRONMENT};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
@@ -16,16 +20,15 @@ use oblikovati_command_core::{
 use oblikovati_foundation::{Dimension, DomainError, FeatureId};
 use serde::{Deserialize, Serialize};
 
-/// Typed recipe for applying one [`SketchConstraintKind`] vertical slice.
+/// Typed recipe for applying one [`SketchConstraintKind`] vertical slice to [`crate::Sketch2D`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchConstraintRecipe {
     pub kind: SketchConstraintKind,
     pub first_id: u64,
     pub second_id: u64,
+    pub third_id: Option<u64>,
     pub fix_position: Option<[f64; 2]>,
-    pub value: f64,
     pub parameter_id: Option<u64>,
-    pub driven: bool,
 }
 
 /// Exhaustive vertical feature slice for one [`SketchConstraintKind`].
@@ -141,114 +144,117 @@ fn constraint_keywords(label: &str, word: &str) -> Vec<String> {
     ]
 }
 
+fn next_constraint_id(sketch: &crate::sketch::Sketch2D) -> SketchConstraintId {
+    let max_id = sketch
+        .constraints()
+        .iter()
+        .map(|c| c.id.0)
+        .max()
+        .unwrap_or(0);
+    SketchConstraintId(max_id + 1)
+}
+
 fn evaluate_constraint(
     feature_id: FeatureId,
     recipe: &SketchConstraintRecipe,
     ctx: &mut SketchEvalContext<'_>,
 ) -> Result<SketchEvalOutput, DomainError> {
-    let cid = ctx.sketch.allocate_id();
-    ctx.sketch.add_constraint(build_constraint(cid, recipe));
-    let solve_report = ctx
-        .sketch
-        .solve(ctx.parameters)
+    let cid = next_constraint_id(ctx.sketch);
+    let relation = build_planar_constraint(recipe).map_err(SketchError::into_domain_error)?;
+    ctx.sketch
+        .add_constraint(cid, relation)
         .map_err(SketchError::into_domain_error)?;
-    Ok(SketchEvalOutput {
-        feature_id,
-        created_entity_ids: Vec::new(),
-        created_constraint_ids: vec![cid],
-        solve_report,
+    solve_sketch_output(feature_id, ctx, (Vec::new(), vec![cid.0]))
+}
+
+fn line_rel(a: SketchEntityId, b: SketchEntityId, relation: LineRelation) -> PlanarConstraint {
+    PlanarConstraint::Lines {
+        lines: [a, b],
+        relation,
+    }
+}
+
+fn build_planar_constraint(r: &SketchConstraintRecipe) -> Result<PlanarConstraint, SketchError> {
+    use SketchConstraintKind as K;
+    let (a, b) = (SketchEntityId(r.first_id), SketchEntityId(r.second_id));
+    match r.kind {
+        K::Coincident => Ok(PlanarConstraint::Coincident { points: [a, b] }),
+        K::Collinear => Ok(line_rel(a, b, LineRelation::Collinear)),
+        K::Concentric => Ok(PlanarConstraint::Concentric { curves: [a, b] }),
+        K::Equal => Ok(line_rel(a, b, LineRelation::EqualLength)),
+        K::Fix => Ok(PlanarConstraint::Fix {
+            point: a,
+            position: r.fix_position.unwrap_or([0.0; 2]),
+        }),
+        _ => build_orientation_or_dim(r, a, b),
+    }
+}
+
+fn build_orientation_or_dim(
+    r: &SketchConstraintRecipe,
+    a: SketchEntityId,
+    b: SketchEntityId,
+) -> Result<PlanarConstraint, SketchError> {
+    use SketchConstraintKind as K;
+    match r.kind {
+        K::Horizontal if a == b => Ok(PlanarConstraint::LineHorizontal { line: a }),
+        K::Horizontal => Ok(PlanarConstraint::Horizontal { points: [a, b] }),
+        K::Vertical if a == b => Ok(PlanarConstraint::LineVertical { line: a }),
+        K::Vertical => Ok(PlanarConstraint::Vertical { points: [a, b] }),
+        K::Parallel => Ok(line_rel(a, b, LineRelation::Parallel)),
+        K::Perpendicular => Ok(line_rel(a, b, LineRelation::Perpendicular)),
+        _ => build_advanced_constraint(r, a, b),
+    }
+}
+
+fn build_advanced_constraint(
+    r: &SketchConstraintRecipe,
+    a: SketchEntityId,
+    b: SketchEntityId,
+) -> Result<PlanarConstraint, SketchError> {
+    use SketchConstraintKind as K;
+    match r.kind {
+        K::Tangent => Ok(PlanarConstraint::LineTangent {
+            line: a,
+            curve: b,
+            side: LineContactSide::Left,
+        }),
+        K::Symmetric => build_symmetric(a, b, r.third_id),
+        K::Smooth => Ok(PlanarConstraint::Smooth { curves: [a, b] }),
+        K::GeneralDimension => build_distance(a, b, r.parameter_id),
+        _ => Err(SketchError::Definition(
+            "unreachable constraint kind".into(),
+        )),
+    }
+}
+
+fn build_symmetric(
+    a: SketchEntityId,
+    b: SketchEntityId,
+    axis: Option<u64>,
+) -> Result<PlanarConstraint, SketchError> {
+    let axis = axis.ok_or_else(|| {
+        SketchError::Definition("Symmetric constraint requires third_id symmetry axis".into())
+    })?;
+    Ok(PlanarConstraint::Symmetric {
+        elements: [a, b],
+        axis: SketchEntityId(axis),
     })
 }
 
-fn build_constraint(id: u64, r: &SketchConstraintRecipe) -> SketchConstraint {
-    use SketchConstraintKind as K;
-    let (a, b) = (r.first_id, r.second_id);
-    match r.kind {
-        K::Coincident => SketchConstraint::Coincident {
-            id,
-            first_point: a,
-            second_point: b,
-        },
-        K::Collinear => SketchConstraint::Collinear {
-            id,
-            first_line: a,
-            second_line: b,
-        },
-        K::Concentric | K::Equal | K::Fix => build_concentric_equal_fix(id, r),
-        _ => build_orientation_or_dim(id, r),
-    }
-}
-
-fn build_concentric_equal_fix(id: u64, r: &SketchConstraintRecipe) -> SketchConstraint {
-    let (a, b) = (r.first_id, r.second_id);
-    match r.kind {
-        SketchConstraintKind::Concentric => SketchConstraint::Concentric {
-            id,
-            first_curve: a,
-            second_curve: b,
-        },
-        SketchConstraintKind::Equal => SketchConstraint::Equal {
-            id,
-            first_entity: a,
-            second_entity: b,
-        },
-        _ => SketchConstraint::Fix {
-            id,
-            point: a,
-            position: r.fix_position.unwrap_or([0.0; 2]),
-        },
-    }
-}
-
-fn build_orientation_or_dim(id: u64, r: &SketchConstraintRecipe) -> SketchConstraint {
-    use SketchConstraintKind as K;
-    let (a, b) = (r.first_id, r.second_id);
-    match r.kind {
-        K::Horizontal => SketchConstraint::Horizontal {
-            id,
-            first_point: a,
-            second_point: b,
-        },
-        K::Vertical => SketchConstraint::Vertical {
-            id,
-            first_point: a,
-            second_point: b,
-        },
-        K::Parallel | K::Perpendicular | K::Tangent => build_line_constraint(id, r),
-        _ => build_distance_constraint(id, r),
-    }
-}
-
-fn build_line_constraint(id: u64, r: &SketchConstraintRecipe) -> SketchConstraint {
-    let (a, b) = (r.first_id, r.second_id);
-    match r.kind {
-        SketchConstraintKind::Parallel => SketchConstraint::Parallel {
-            id,
-            first_line: a,
-            second_line: b,
-        },
-        SketchConstraintKind::Perpendicular => SketchConstraint::Perpendicular {
-            id,
-            first_line: a,
-            second_line: b,
-        },
-        _ => SketchConstraint::Tangent {
-            id,
-            line: a,
-            circle: b,
-        },
-    }
-}
-
-fn build_distance_constraint(id: u64, r: &SketchConstraintRecipe) -> SketchConstraint {
-    SketchConstraint::DistanceDimension {
-        id,
-        first_point: r.first_id,
-        second_point: r.second_id,
-        value: r.value,
-        parameter_id: r.parameter_id,
-        driven: r.driven,
-    }
+fn build_distance(
+    a: SketchEntityId,
+    b: SketchEntityId,
+    parameter: Option<u64>,
+) -> Result<PlanarConstraint, SketchError> {
+    let parameter = parameter.ok_or_else(|| {
+        SketchError::Definition("GeneralDimension requires a bound parameter_id".into())
+    })?;
+    Ok(PlanarConstraint::Distance {
+        points: [a, b],
+        measure: DistanceMeasure::Aligned,
+        parameter,
+    })
 }
 
 fn constraint_panel(
@@ -262,7 +268,7 @@ fn constraint_panel(
         id: "constraint_inputs".into(),
         title: meta.label.into(),
         collapsed: false,
-        controls: constraint_controls(kind, selected_count, expr),
+        controls: constraint_controls(kind, meta.min_entities, selected_count, expr),
     });
     spec.validate();
     spec
@@ -270,14 +276,10 @@ fn constraint_panel(
 
 fn constraint_controls(
     kind: SketchConstraintKind,
+    min_count: usize,
     selected_count: usize,
     expr: &str,
 ) -> Vec<PanelControlSpec> {
-    let min_count = if kind == SketchConstraintKind::Fix {
-        1
-    } else {
-        2
-    };
     let mut controls = vec![entity_selector(min_count, selected_count)];
     if kind == SketchConstraintKind::GeneralDimension {
         controls.push(dimension_input(expr));
@@ -291,7 +293,7 @@ fn entity_selector(min_count: usize, selected_count: usize) -> PanelControlSpec 
         label: "Entities".into(),
         kind: SelectorKind::SketchEntity,
         min_count,
-        max_count: Some(2),
+        max_count: Some(min_count.max(2)),
         selected_count,
     }
 }
@@ -370,9 +372,11 @@ impl InteractiveTool for SketchConstraintTool {
                     self.kind == SketchConstraintKind::GeneralDimension && self.selected_count >= 2;
                 self.continue_step("Updated constraint selection")
             }
-            ("value", PanelValue::Expression(expr)) => {
+            ("value", PanelValue::Expression(expr))
+                if self.kind == SketchConstraintKind::GeneralDimension =>
+            {
                 self.value_expr = expr;
-                self.dim_focused = self.kind == SketchConstraintKind::GeneralDimension;
+                self.dim_focused = true;
                 self.continue_step("Updated dimension value")
             }
             _ => ToolStepOutcome::Rejected {
@@ -383,9 +387,13 @@ impl InteractiveTool for SketchConstraintTool {
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
         match token {
-            CommandToken::Value(v) if *v > 0.0 && v.is_finite() => {
+            CommandToken::Value(v)
+                if *v > 0.0
+                    && v.is_finite()
+                    && self.kind == SketchConstraintKind::GeneralDimension =>
+            {
                 self.value_expr = format!("{v} mm");
-                self.dim_focused = self.kind == SketchConstraintKind::GeneralDimension;
+                self.dim_focused = true;
                 self.continue_step("Updated dimension expression")
             }
             CommandToken::Keyword(w) if w.eq_ignore_ascii_case("DONE") => self.on_enter(),

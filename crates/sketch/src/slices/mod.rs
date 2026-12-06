@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exhaustive registration and enums for all 27 2D sketch tools and 11 sketch constraints.
+//! Exhaustive registration and enums for all 45 2D sketch tools and 13 sketch constraints.
 
 mod constraint_meta;
 mod constraint_slice;
 mod tool_eval;
 mod tool_meta;
+mod tool_meta_ext;
 mod tool_panel;
 mod tool_session;
 mod tool_slice;
@@ -19,7 +20,7 @@ use oblikovati_command_core::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Every user-facing 2D sketch geometry, modify, block, pattern, and project tool.
+/// Every user-facing 2D sketch geometry, modify, format, block, pattern, and project tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SketchToolKind {
     Line,
@@ -30,29 +31,47 @@ pub enum SketchToolKind {
     ThreePointCenterRectangle,
     Circle,
     ThreePointCircle,
+    TangentCircle,
     ThreePointArc,
     CenterPointArc,
+    TangentArc,
     Point,
     Ellipse,
     Fillet,
     Chamfer,
+    Trim,
+    Extend,
     Split,
     Offset,
+    Mirror,
+    Move,
+    Copy,
+    Rotate,
+    Scale,
+    Stretch,
     Polygon,
     StraightSlot,
+    SlotOverall,
+    SlotCenterPoint,
     ArcSlot,
+    SlotCenterPointArc,
     Spline,
+    SplineControlVertex,
+    BridgeCurve,
     Text,
     ProjectGeometry,
+    AutoDimension,
+    Centerline,
+    Construction,
     CreateBlock,
     PlaceBlock,
     ExplodeBlock,
     RectangularPattern,
-    Move,
+    CircularPattern,
 }
 
 impl SketchToolKind {
-    /// Complete ordered catalog of all 27 sketch tools.
+    /// Complete ordered catalog of all 45 2D sketch tools.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::MidpointLine,
@@ -62,25 +81,43 @@ impl SketchToolKind {
         Self::ThreePointCenterRectangle,
         Self::Circle,
         Self::ThreePointCircle,
+        Self::TangentCircle,
         Self::ThreePointArc,
         Self::CenterPointArc,
+        Self::TangentArc,
         Self::Point,
         Self::Ellipse,
         Self::Fillet,
         Self::Chamfer,
+        Self::Trim,
+        Self::Extend,
         Self::Split,
         Self::Offset,
+        Self::Mirror,
+        Self::Move,
+        Self::Copy,
+        Self::Rotate,
+        Self::Scale,
+        Self::Stretch,
         Self::Polygon,
         Self::StraightSlot,
+        Self::SlotOverall,
+        Self::SlotCenterPoint,
         Self::ArcSlot,
+        Self::SlotCenterPointArc,
         Self::Spline,
+        Self::SplineControlVertex,
+        Self::BridgeCurve,
         Self::Text,
         Self::ProjectGeometry,
+        Self::AutoDimension,
+        Self::Centerline,
+        Self::Construction,
         Self::CreateBlock,
         Self::PlaceBlock,
         Self::ExplodeBlock,
         Self::RectangularPattern,
-        Self::Move,
+        Self::CircularPattern,
     ];
 }
 
@@ -97,11 +134,13 @@ pub enum SketchConstraintKind {
     Parallel,
     Perpendicular,
     Tangent,
+    Symmetric,
+    Smooth,
     GeneralDimension,
 }
 
 impl SketchConstraintKind {
-    /// Complete ordered catalog of all 11 sketch constraints and `GeneralDimension`.
+    /// Complete ordered catalog of all 13 sketch constraints and `GeneralDimension`.
     pub const ALL: &'static [Self] = &[
         Self::Coincident,
         Self::Collinear,
@@ -113,27 +152,34 @@ impl SketchConstraintKind {
         Self::Parallel,
         Self::Perpendicular,
         Self::Tangent,
+        Self::Symmetric,
+        Self::Smooth,
         Self::GeneralDimension,
     ];
 }
 
-/// Register all 27 sketch tool slices and 11 constraint slices into `catalog` and `repl`.
-pub fn register_sketch_slices(
-    catalog: &mut CommandCatalog,
-    repl: &mut CommandRepl,
-) -> Result<(), CommandError> {
+/// Register all 45 sketch tool slices and 13 constraint slices into a single [`CommandCatalog`].
+pub fn register_sketch_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
     for &kind in SketchToolKind::ALL {
-        let slice = SketchToolSlice::new(kind);
-        register_one_slice(&slice, catalog, repl)?;
+        catalog.register_slice(&SketchToolSlice::new(kind))?;
     }
     for &kind in SketchConstraintKind::ALL {
-        let slice = SketchConstraintSlice::new(kind);
-        register_one_slice(&slice, catalog, repl)?;
+        catalog.register_slice(&SketchConstraintSlice::new(kind))?;
     }
     Ok(())
 }
 
-/// Register all sketch tool and constraint bindable keyboard operations into `router`.
+/// Register interactive tool factories for all 45 sketch tools and 13 constraints on [`CommandRepl`].
+pub fn register_sketch_tool_factories(repl: &mut CommandRepl) {
+    for &kind in SketchToolKind::ALL {
+        register_factory(SketchToolSlice::new(kind), repl);
+    }
+    for &kind in SketchConstraintKind::ALL {
+        register_factory(SketchConstraintSlice::new(kind), repl);
+    }
+}
+
+/// Register all sketch tool and constraint bindable keyboard operations into [`KeyboardRouter`].
 pub fn register_sketch_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
     for &kind in SketchToolKind::ALL {
         router.register_slice(&SketchToolSlice::new(kind))?;
@@ -144,21 +190,13 @@ pub fn register_sketch_bindings(router: &mut KeyboardRouter) -> Result<(), Bindi
     Ok(())
 }
 
-fn register_one_slice<S: CommandSlice + Copy + 'static>(
-    slice: &S,
-    catalog: &mut CommandCatalog,
-    repl: &mut CommandRepl,
-) -> Result<(), CommandError> {
-    catalog.register_slice(slice)?;
-    repl.catalog_mut().register_slice(slice)?;
+fn register_factory<S: CommandSlice + Copy + 'static>(slice: S, repl: &mut CommandRepl) {
     if let Some(desc) = slice.command_descriptor().into_option() {
-        let owned = *slice;
         repl.register_tool_factory(desc.id, move || {
-            owned
+            slice
                 .start_tool(ToolLaunchMode::Create)
                 .into_option()
                 .expect("sketch slice provides an InteractiveTool")
         });
     }
-    Ok(())
 }

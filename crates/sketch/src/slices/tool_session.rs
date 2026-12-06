@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Stateful headless `InteractiveTool` for all 27 2D sketch tools, including live
-//! `dimension_input_focused()` signaling for `KeyboardRouter` precedence.
+//! Stateful headless `InteractiveTool` for all 45 2D sketch tools with strict control validation,
+//! minimum pick enforcement, keyword validation, and live `dimension_input_focused()` signaling.
 
 use super::{
     SketchToolKind,
     tool_meta::meta_for,
-    tool_panel::{ToolPanelState, build_tool_panel},
+    tool_panel::{ToolPanelState, build_tool_panel, panel_has_control},
 };
 use oblikovati_command_core::{
-    CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
-    ToolStepOutcome,
+    CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+    ToolPick, ToolStepOutcome,
 };
 
 /// Active headless tool session for one [`SketchToolKind`].
@@ -34,12 +34,25 @@ impl SketchInteractiveTool {
         }
     }
 
+    fn total_picks(&self) -> usize {
+        self.picks.len() + self.panel.selected_count
+    }
+
     fn update_dim_focus(&mut self) {
         let supports = meta_for(self.kind).supports_dim_input;
-        self.dim_focused = supports && !self.picks.is_empty();
+        self.dim_focused = supports && self.total_picks() > 0;
     }
 
     fn apply_panel_value(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
+        if !panel_has_control(&self.panel_spec(), field_id) {
+            return ToolStepOutcome::Rejected {
+                reason: format!("field {field_id} is not declared on {}", self.command_id()),
+            };
+        }
+        self.apply_declared_field(field_id, value)
+    }
+
+    fn apply_declared_field(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
         match (field_id, value) {
             ("primary", PanelValue::Expression(e)) => self.set_primary_expr(e),
             ("secondary", PanelValue::Expression(e)) => self.set_secondary(e),
@@ -48,9 +61,15 @@ impl SketchInteractiveTool {
             ("construction", PanelValue::Toggle(flag)) => self.set_construction(flag),
             ("entities", PanelValue::Selection(ids)) => self.set_selection(ids.len()),
             _ => ToolStepOutcome::Rejected {
-                reason: format!("unsupported field {field_id}"),
+                reason: format!("invalid value type for panel field {field_id}"),
             },
         }
+    }
+
+    fn set_primary_expr(&mut self, expr: String) -> ToolStepOutcome {
+        self.panel.primary_expr = expr;
+        self.dim_focused = meta_for(self.kind).supports_dim_input;
+        self.continue_msg("Updated primary dimension")
     }
 
     fn set_secondary(&mut self, expr: String) -> ToolStepOutcome {
@@ -73,12 +92,6 @@ impl SketchInteractiveTool {
         self.continue_msg("Updated sketch entity selection")
     }
 
-    fn set_primary_expr(&mut self, expr: String) -> ToolStepOutcome {
-        self.panel.primary_expr = expr;
-        self.dim_focused = meta_for(self.kind).supports_dim_input;
-        self.continue_msg("Updated primary dimension")
-    }
-
     fn set_sides(&mut self, raw: &str) -> ToolStepOutcome {
         match raw.trim().parse::<u32>() {
             Ok(n) if (3..=120).contains(&n) => {
@@ -96,6 +109,35 @@ impl SketchInteractiveTool {
             prompt: meta_for(self.kind).prompt.into(),
             message: Some(msg.into()),
         }
+    }
+
+    fn resolve_coord(&self, coord: &CommandCoord) -> [f64; 2] {
+        if coord.relative {
+            let base = self.picks.last().copied().unwrap_or([0.0, 0.0]);
+            [base[0] + coord.x, base[1] + coord.y]
+        } else {
+            [coord.x, coord.y]
+        }
+    }
+
+    fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
+        if word.eq_ignore_ascii_case("ARC") && self.kind == SketchToolKind::Line {
+            self.tangent_arc_mode = !self.tangent_arc_mode;
+            return self.continue_msg("Toggled tangent-arc sub-mode");
+        }
+        if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("CLOSE") {
+            return self.on_enter();
+        }
+        let allowed = meta_for(self.kind)
+            .options
+            .iter()
+            .any(|opt| opt.eq_ignore_ascii_case(word));
+        if !allowed {
+            return ToolStepOutcome::Rejected {
+                reason: format!("unknown option {word:?} for {}", self.command_id()),
+            };
+        }
+        self.continue_msg(&format!("Selected option {word}"))
     }
 }
 
@@ -134,6 +176,7 @@ impl InteractiveTool for SketchInteractiveTool {
             }
             ToolPick::Entity { .. } => {
                 self.panel.selected_count += 1;
+                self.update_dim_focus();
                 self.continue_msg("Selected sketch entity")
             }
         }
@@ -159,11 +202,9 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        let spec = self.panel_spec();
-        if !spec.is_valid() {
-            return ToolStepOutcome::Rejected {
-                reason: "complete required sketch inputs before committing".into(),
-            };
+        let meta = meta_for(self.kind);
+        if let Some(reason) = self.enter_rejection(meta.command_id, meta.min_picks) {
+            return ToolStepOutcome::Rejected { reason };
         }
         self.dim_focused = false;
         let verb = match self.mode {
@@ -171,7 +212,7 @@ impl InteractiveTool for SketchInteractiveTool {
             ToolLaunchMode::Edit { .. } => "Updated",
         };
         ToolStepOutcome::Committed {
-            message: format!("{verb} {}", meta_for(self.kind).label),
+            message: format!("{verb} {}", meta.label),
         }
     }
 
@@ -184,25 +225,13 @@ impl InteractiveTool for SketchInteractiveTool {
 }
 
 impl SketchInteractiveTool {
-    fn resolve_coord(&self, coord: &oblikovati_command_core::CommandCoord) -> [f64; 2] {
-        if coord.relative {
-            let base = self.picks.last().copied().unwrap_or([0.0, 0.0]);
-            [base[0] + coord.x, base[1] + coord.y]
-        } else {
-            [coord.x, coord.y]
+    fn enter_rejection(&self, command_id: &str, min_picks: usize) -> Option<String> {
+        if self.total_picks() < min_picks {
+            return Some(format!(
+                "{command_id} requires at least {min_picks} pick(s)"
+            ));
         }
-    }
-
-    fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
-        let upper = word.to_ascii_uppercase();
-        if upper == "ARC" && self.kind == SketchToolKind::Line {
-            self.tangent_arc_mode = !self.tangent_arc_mode;
-            return self.continue_msg("Toggled tangent-arc sub-mode");
-        }
-        if upper == "DONE" || upper == "CLOSE" {
-            return self.on_enter();
-        }
-        self.panel.text_value = word.to_owned();
-        self.continue_msg(&format!("Accepted option {word}"))
+        (!self.panel_spec().is_valid())
+            .then(|| "complete required sketch inputs before committing".into())
     }
 }
