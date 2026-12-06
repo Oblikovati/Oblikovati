@@ -11,7 +11,11 @@ if [[ "${1-}" != --private-session ]]; then
     if [[ "${OBK_BDD_LABWC_TASKBAR:-0}" == 1 ]]; then
         bus_options+=(--config-file="$fixtures/waybar-session.conf")
     fi
-    exec tools/with-xvfb.sh dbus-run-session "${bus_options[@]}" -- bash "$script" --private-session
+    exec tools/with-xvfb.sh dbus-run-session "${bus_options[@]}" -- bash "$script" --private-session "$@"
+fi
+shift
+if [[ "${1-}" == -- ]]; then
+    shift
 fi
 
 session=$(mktemp -d)
@@ -51,7 +55,7 @@ cleanup() {
     wait "$compositor" 2>/dev/null || true
     rm -rf -- "$session"
 }
-trap cleanup EXIT
+trap cleanup EXIT INT TERM
 
 export WAYLAND_DISPLAY=wayland-0 OBK_BDD_LABWC_NESTED_X11=1
 for ((attempt=0; attempt<60; attempt++)); do
@@ -69,8 +73,12 @@ if [[ "${OBK_BDD_LABWC_TASKBAR:-0}" == 1 ]]; then
     panel=$!
 fi
 
-export OBK_BDD_AREA=application
-export OBK_BDD_FEATURE="${OBK_BDD_FEATURE:-main-window-frame}"
-export OBK_BDD_SCENARIO="${OBK_BDD_SCENARIO:-Keep the window Close action available to the desktop}"
-cargo test --locked --offline -p oblikovati-head --lib application_scenarios_use_the_native_window -- \
-    --nocapture --test-threads=1
+if [[ "$#" -gt 0 ]]; then
+    "$@"
+else
+    export OBK_BDD_AREA=application
+    export OBK_BDD_FEATURE="${OBK_BDD_FEATURE:-main-window-frame}"
+    export OBK_BDD_SCENARIO="${OBK_BDD_SCENARIO:-Keep the window Close action available to the desktop}"
+    cargo test --locked --offline -p oblikovati-head --lib application_scenarios_use_the_native_window -- \
+        --nocapture --test-threads=1
+fi

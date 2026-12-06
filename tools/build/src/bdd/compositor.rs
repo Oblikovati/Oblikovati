@@ -113,18 +113,34 @@ fn stream_script(
     rel_script: &str,
     extra_env: &[(&str, &str)],
 ) -> BuildResult<()> {
-    let script = ctx.root.join(rel_script);
-    if !script.is_file() {
-        return Err(format!(
-            "compositor harness {}: script is missing",
-            script.display()
-        ));
-    }
+    let script = require_script(ctx.root, rel_script)?;
     let merged = merge_broker_and_extra(&ctx.broker.env, extra_env);
     let refs = as_env_refs(&merged);
-    let script_str = script.to_string_lossy().into_owned();
-    println!("+ bash {script_str}");
-    runner.stream_env(ctx.root, "bash", &[&script_str], &refs)
+    let args = script_args(&script, ctx.cargo_args);
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    println!("+ bash {}", arg_refs.join(" "));
+    runner.stream_env(ctx.root, "bash", &arg_refs, &refs)
+}
+
+fn require_script(root: &Path, rel_script: &str) -> BuildResult<std::path::PathBuf> {
+    let script = root.join(rel_script);
+    if script.is_file() {
+        return Ok(script);
+    }
+    Err(format!(
+        "compositor harness {}: script is missing",
+        script.display()
+    ))
+}
+
+fn script_args(script: &Path, cargo_args: &[String]) -> Vec<String> {
+    let mut args = vec![
+        script.to_string_lossy().into_owned(),
+        "--".into(),
+        "cargo".into(),
+    ];
+    args.extend(cargo_args.iter().cloned());
+    args
 }
 
 fn as_env_refs(pairs: &[(String, String)]) -> Vec<(&str, &str)> {

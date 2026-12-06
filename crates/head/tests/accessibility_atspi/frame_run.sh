@@ -12,14 +12,21 @@ if [[ "${1-}" != --private-session ]]; then
     export GSETTINGS_BACKEND=memory
     case "${1-}" in
         --wayland)
+            shift
+            if [[ "${1-}" == -- ]]; then shift; fi
             : "${WAYLAND_DISPLAY:?expected a Wayland compositor socket}"
-            exec env -u DISPLAY dbus-run-session -- "$script" --private-session wayland
+            exec env -u DISPLAY dbus-run-session -- "$script" --private-session wayland "$@"
+            ;;
+        --)
+            shift
+            exec tools/with-xvfb.sh dbus-run-session -- "$script" --private-session x11 "$@"
             ;;
         "") exec tools/with-xvfb.sh dbus-run-session -- "$script" --private-session x11 ;;
-        *) printf 'Usage: %s [--wayland]\n' "$0" >&2; exit 2 ;;
+        *) printf 'Usage: %s [--wayland] [-- command...]\n' "$0" >&2; exit 2 ;;
     esac
 fi
 backend=$2
+shift 2
 
 find_registry() {
     local registry
@@ -60,16 +67,20 @@ accessibility_bus --method org.freedesktop.DBus.Properties.Get org.a11y.Status I
 
 "$registry" --use-gnome-session &
 children=("$!")
-trap 'kill "${children[@]}" 2>/dev/null || true; wait "${children[@]}" 2>/dev/null || true' EXIT
+trap 'kill "${children[@]}" 2>/dev/null || true; wait "${children[@]}" 2>/dev/null || true' EXIT INT TERM
 if [[ "$backend" == x11 ]]; then
     openbox &
     children+=("$!")
     tint2 -c "$script_dir/frame_tint2rc" &
     children+=("$!")
     wait_for_desktop
-else
+elif [[ "$#" -eq 0 ]]; then
     export OBK_BDD_SCENARIO="${OBK_BDD_SCENARIO:-Display the application bar as the top of the main window}"
 fi
 
-export OBK_BDD_FEATURE=main-window-frame
-cargo test --locked --offline -p oblikovati-head --lib application_scenarios_use_the_native_window -- --nocapture --test-threads=1
+if [[ "$#" -gt 0 ]]; then
+    "$@"
+else
+    export OBK_BDD_FEATURE=main-window-frame
+    cargo test --locked --offline -p oblikovati-head --lib application_scenarios_use_the_native_window -- --nocapture --test-threads=1
+fi
