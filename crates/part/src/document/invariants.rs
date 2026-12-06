@@ -87,3 +87,70 @@ pub(super) fn require_parameter_unreferenced(
     }
     Ok(())
 }
+
+pub(super) fn require_feature_unreferenced_by_sketches(
+    feature_id: oblikovati_foundation::DatumFeatureId,
+    sketches: &DocumentSketches,
+) -> Result<(), DomainError> {
+    let key = FeatureReadKey::Feature(feature_id);
+    for sketch in sketches.sketches() {
+        if sketch.read_footprint().keys().contains(&key) {
+            return Err(DomainError::Validation {
+                subject: format!("delete feature {feature_id:?}"),
+                expected: format!("unreferenced by sketch {:?}", sketch.id()),
+            });
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn require_owned_scalars_unreferenced(
+    feature_id: oblikovati_foundation::DatumFeatureId,
+    scalars: &[u64],
+    features: &FeatureSequence<PartFeatureDefinition>,
+    sketches: &DocumentSketches,
+) -> Result<(), DomainError> {
+    for &param_id in scalars {
+        let key = FeatureReadKey::Parameter(param_id);
+        require_scalar_unused_by_features(feature_id, param_id, key, features)?;
+        require_scalar_unused_by_sketches(param_id, key, sketches)?;
+    }
+    Ok(())
+}
+
+fn require_scalar_unused_by_features(
+    owner: oblikovati_foundation::DatumFeatureId,
+    param_id: u64,
+    key: FeatureReadKey,
+    features: &FeatureSequence<PartFeatureDefinition>,
+) -> Result<(), DomainError> {
+    if let Some(other) = features
+        .features()
+        .iter()
+        .find(|f| f.id() != owner && f.reads().keys().contains(&key))
+    {
+        return Err(DomainError::Validation {
+            subject: format!("delete owned scalar {param_id}"),
+            expected: format!("unreferenced by feature {:?}", other.id()),
+        });
+    }
+    Ok(())
+}
+
+fn require_scalar_unused_by_sketches(
+    param_id: u64,
+    key: FeatureReadKey,
+    sketches: &DocumentSketches,
+) -> Result<(), DomainError> {
+    if let Some(sk) = sketches
+        .sketches()
+        .iter()
+        .find(|s| s.read_footprint().keys().contains(&key))
+    {
+        return Err(DomainError::Validation {
+            subject: format!("delete owned scalar {param_id}"),
+            expected: format!("unreferenced by sketch {:?}", sk.id()),
+        });
+    }
+    Ok(())
+}

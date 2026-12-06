@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Validated parameter, sketch, feature-graph, and metadata mutations on `PartDocument`.
+//! Validated parameter, sketch, feature-graph, model-state, and metadata mutations on `PartDocument`.
 
-use super::{PartDocument, invariants, validation_err};
+use super::{PartDocument, invariants, model_states, validation_err};
 use crate::{
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
@@ -33,22 +33,31 @@ impl PartDocument {
         Ok(pid)
     }
 
-    /// Update a parameter expression by name and transitively re-solve dependent sketches.
+    /// Update a parameter expression by name, syncing the active model state and sketches.
     pub fn set_parameter_expression(
         &mut self,
         name: &str,
         expression: &str,
     ) -> Result<ParameterId, DomainError> {
-        let id = self
+        let id = self.find_parameter_id(name)?;
+        let prev = self
             .parameters
-            .find(name)
-            .ok_or_else(|| validation_err(format!("parameter {name:?}"), "existing parameter"))?;
+            .get(id)
+            .map(|p| p.source.clone())
+            .unwrap_or_default();
         self.parameters
             .set_expression(id, expression)
             .map_err(|e| validation_err("parameter expression", e))?;
+        model_states::record_parameter_edit(&mut self.extras.model_states, id, &prev, expression)?;
         let pid = ParameterId::new(id)?;
         self.on_parameters_changed(&[pid])?;
         Ok(pid)
+    }
+
+    fn find_parameter_id(&self, name: &str) -> Result<u64, DomainError> {
+        self.parameters
+            .find(name)
+            .ok_or_else(|| validation_err(format!("parameter {name:?}"), "existing parameter"))
     }
 
     /// Remove a user parameter if no feature references it.
@@ -61,6 +70,11 @@ impl PartDocument {
         self.parameters
             .remove(id)
             .map_err(|e| validation_err("remove parameter", e))?;
+        model_states::sync_changed_parameters(
+            &mut self.extras.model_states,
+            &self.parameters,
+            &[],
+        )?;
         self.bump_generation();
         Ok(())
     }
@@ -72,8 +86,7 @@ impl PartDocument {
         plane: SketchPlane,
         geometry: Sketch2D,
     ) -> Result<DocumentSketchId, DomainError> {
-        let raw_id = self.allocate_id()?;
-        let sketch_id = DocumentSketchId(raw_id);
+        let sketch_id = DocumentSketchId(self.allocate_id()?);
         self.sketches
             .add(sketch_id, name, plane, geometry)
             .map_err(|e| validation_err("add sketch", e))?;
@@ -89,8 +102,7 @@ impl PartDocument {
         face: oblikovati_foundation::WorkPlaneFaceReference,
         geometry: Sketch2D,
     ) -> Result<DocumentSketchId, DomainError> {
-        let raw_id = self.allocate_id()?;
-        let sketch_id = DocumentSketchId(raw_id);
+        let sketch_id = DocumentSketchId(self.allocate_id()?);
         self.sketches
             .add_on_face(sketch_id, name, face, geometry)
             .map_err(|e| validation_err("add sketch on face", e))?;
@@ -108,11 +120,12 @@ impl PartDocument {
         self.sketches
             .attach_work_plane(sketch_id, work_plane)
             .map_err(|e| validation_err("attach sketch to work plane", e))?;
+        self.solve_dirty_sketches()?;
         self.bump_generation();
         Ok(())
     }
 
-    /// Replace a sketch's 2D geometry and solve it against current parameters.
+    /// Replace a sketch's 2D geometry and solve it against current parameters and datums.
     pub fn replace_sketch_geometry(
         &mut self,
         sketch_id: DocumentSketchId,
@@ -137,7 +150,7 @@ impl PartDocument {
         Ok(())
     }
 
-    /// Append a validated feature to the real `PartFeatureGraph`.
+    /// Append a validated feature to the real `PartFeatureGraph` and register with model states.
     pub fn append_feature(
         &mut self,
         name: &str,
@@ -149,13 +162,10 @@ impl PartDocument {
         self.features
             .append(AuthoredFeature::new(id, name, def, reads))
             .map_err(|e| validation_err("append feature", e))?;
+        self.extras.model_states.register_feature(id.0);
         self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(id)
-    }
-
-    fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
-        invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
     }
 
     /// Replace an existing feature's definition after validating its read dependencies.
@@ -164,12 +174,7 @@ impl PartDocument {
         id: FeatureId,
         definition: PartFeatureDefinition,
     ) -> Result<(), DomainError> {
-        invariants::validate_feature_reads(
-            &definition,
-            &self.features,
-            &self.sketches,
-            &self.parameters,
-        )?;
+        self.validate_reads(&definition)?;
         let reads = definition.reads();
         self.features
             .replace(id, definition, reads)
@@ -179,20 +184,62 @@ impl PartDocument {
         Ok(())
     }
 
-    /// Delete a feature if no downstream feature reads it (ubiquitous Part API).
+    /// Delete a feature if unreferenced by downstream features or sketches, cleaning owned scalars.
     pub fn delete_feature(&mut self, id: FeatureId) -> Result<(), DomainError> {
+        invariants::require_feature_unreferenced_by_sketches(id, &self.sketches)?;
+        let scalars = self.feature_owned_scalar_ids(id)?;
+        invariants::require_owned_scalars_unreferenced(
+            id,
+            &scalars,
+            &self.features,
+            &self.sketches,
+        )?;
         self.features
             .remove(id)
             .map_err(|e| validation_err("delete feature", e))?;
+        self.extras.model_states.forget_feature(id.0);
+        self.remove_owned_scalars(&scalars)?;
         self.bump_generation();
         Ok(())
     }
 
-    /// Suppress or unsuppress an existing feature.
+    fn feature_owned_scalar_ids(&self, id: FeatureId) -> Result<Vec<u64>, DomainError> {
+        let feature = self
+            .features
+            .get(id)
+            .map_err(|e| validation_err("delete feature", e))?;
+        Ok(feature
+            .owned_scalars()
+            .iter()
+            .map(|b| b.parameter)
+            .collect())
+    }
+
+    /// Query effective suppression of `id` in the active model-state and iPart member.
+    pub fn feature_suppressed(&self, id: FeatureId) -> Result<bool, DomainError> {
+        let authored = self
+            .features
+            .get(id)
+            .map_err(|e| validation_err("feature suppressed", e))?
+            .suppressed();
+        let state = self.extras.model_states.suppressed(id.0, authored);
+        Ok(self
+            .extras
+            .ipart_factory
+            .as_ref()
+            .map_or(state, |f| f.suppressed(id.0, state)))
+    }
+
+    /// Suppress or unsuppress an existing feature in the active model-state scope.
     pub fn set_suppressed(&mut self, id: FeatureId, suppressed: bool) -> Result<(), DomainError> {
-        self.features
-            .set_suppressed(id, suppressed)
-            .map_err(|e| validation_err("set suppressed", e))?;
+        let authored = self
+            .features
+            .get(id)
+            .map_err(|e| validation_err("set suppressed", e))?
+            .suppressed();
+        self.extras
+            .model_states
+            .set_suppressed(id.0, authored, suppressed);
         self.bump_generation();
         Ok(())
     }
@@ -215,15 +262,38 @@ impl PartDocument {
         Ok(())
     }
 
+    /// Add a new model-state member inheriting active overrides and return its stable ID.
+    pub fn add_model_state(&mut self, name: &str) -> Result<u64, DomainError> {
+        let id = self.allocate_id()?;
+        self.extras
+            .model_states
+            .insert(id, name)
+            .map_err(|e| validation_err("add model state", e))?;
+        self.bump_generation();
+        Ok(id)
+    }
+
+    /// Switch the active model-state member, projecting its parameter expressions and re-solving.
+    pub fn set_active_model_state(&mut self, member_id: u64) -> Result<(), DomainError> {
+        self.extras
+            .model_states
+            .activate(member_id)
+            .map_err(|e| validation_err("activate model state", e))?;
+        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
     /// Toggle visibility of an Origin plane, axis, or center point.
     pub fn set_origin_visible(&mut self, item: OriginItem, visible: bool) {
-        self.origin_visibility.set(item, visible);
+        self.extras.origin_visibility.set(item, visible);
         self.bump_generation();
     }
 
     /// Assign or update a display name for a body reference key.
     pub fn set_body_name(&mut self, key: impl Into<String>, name: impl Into<String>) {
-        self.body_names.insert(key.into(), name.into());
+        self.extras.body_names.insert(key.into(), name.into());
         self.bump_generation();
     }
 
@@ -233,7 +303,8 @@ impl PartDocument {
         name: &str,
         camera: NamedViewCamera,
     ) -> Result<(), DomainError> {
-        self.named_views
+        self.extras
+            .named_views
             .capture(name, camera)
             .map_err(|e| validation_err("named view", e))?;
         self.bump_generation();
@@ -242,24 +313,15 @@ impl PartDocument {
 
     /// Set or replace the document preview picture bytes.
     pub fn set_preview_picture(&mut self, bytes: Option<Vec<u8>>) {
-        self.preview_picture = bytes;
-        self.preview_picture_raw = None;
+        self.extras.preview_picture = bytes;
+        self.extras.preview_picture_raw = None;
         self.bump_generation();
     }
 
     /// Attach or replace the iPart factory definition.
     pub fn set_ipart_factory(&mut self, factory: Option<IpartFactory>) {
-        self.ipart_factory = factory;
+        self.extras.ipart_factory = factory;
         self.bump_generation();
-    }
-
-    /// Switch the active model state member.
-    pub fn set_active_model_state(&mut self, member_id: u64) -> Result<(), DomainError> {
-        self.model_states
-            .activate(member_id)
-            .map_err(|e| validation_err("activate model state", e))?;
-        self.bump_generation();
-        Ok(())
     }
 
     /// Discover all bounded planar regions in `sketch_id` using real ADR-0041 Martensite extraction.
@@ -269,19 +331,31 @@ impl PartDocument {
         policy: crate::kernel::PrismResolutionPolicy,
     ) -> Result<Vec<crate::kernel::SketchRegionBoundary>, DomainError> {
         let mut snapshot = self.to_eval_snapshot();
-        let limits = crate::eval_source::SketchSolveLimits::default();
-        let (solved, _) = snapshot.sketches.solve_pending_with_limits(
-            &snapshot.parameters,
-            limits.max_iterations,
-            limits.max_trial_steps,
-            limits.relative_tolerance,
-            limits.rank_tolerance,
+        let datums = snapshot
+            .effective_work_geometry()
+            .evaluate_work_geometry(&snapshot.parameters)
+            .map_err(|e| validation_err("evaluate datums", e))?;
+        let outcome = snapshot.solve_pending_document_sketches_with_datums(
+            crate::eval_source::SketchSolveLimits::default(),
             || false,
-            |_| Ok(Vec::new()),
+            &datums,
         );
-        snapshot.sketches = solved;
+        snapshot.sketches = outcome.candidate;
         crate::kernel::certified_sketch_regions_with_policy(&snapshot, sketch_id, policy)
             .map_err(|e| validation_err("discover_sketch_profiles", e))
+    }
+
+    fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
+        invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
+    }
+
+    fn remove_owned_scalars(&mut self, scalars: &[u64]) -> Result<(), DomainError> {
+        for &param_id in scalars {
+            self.parameters
+                .remove_for_owner(param_id)
+                .map_err(|e| validation_err("remove owned scalar", e))?;
+        }
+        Ok(())
     }
 
     fn refresh_feature_reads(&mut self) -> Result<(), DomainError> {

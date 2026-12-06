@@ -237,22 +237,16 @@ impl PartEvalSnapshot {
     pub fn solve_one_document_sketch_with_datums(
         &self,
         id: DocumentSketchId,
-        options: SketchSolveLimits,
+        opt: SketchSolveLimits,
         cancelled: impl FnMut() -> bool,
         datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
     ) -> Result<PartSketchSolveOutcome, SketchError> {
-        let (sketches, cancelled) = self.sketches.solve_one_with_limits(
-            id,
-            &self.parameters,
-            options.max_iterations,
-            options.max_trial_steps,
-            options.relative_tolerance,
-            options.rank_tolerance,
-            cancelled,
-            |placed| crate::sketch_projection::project_placed_points_with_datums(placed, datums),
-        )?;
+        let (candidate, cancelled) =
+            solve_one_with_project(&self.sketches, &self.parameters, id, opt, cancelled, |p| {
+                crate::sketch_projection::project_placed_points_with_datums(p, datums)
+            })?;
         Ok(PartSketchSolveOutcome {
-            candidate: sketches,
+            candidate,
             report: PartSketchSolveReport { cancelled },
         })
     }
@@ -278,4 +272,26 @@ impl PartEvalSnapshot {
             report: PartSketchSolveReport { cancelled },
         }
     }
+}
+
+fn solve_one_with_project(
+    sketches: &DocumentSketches,
+    params: &oblikovati_parameters::ParameterSheet,
+    id: DocumentSketchId,
+    o: SketchSolveLimits,
+    cancelled: impl FnMut() -> bool,
+    project: impl Fn(
+        &oblikovati_sketch::PlacedSketch,
+    ) -> Result<Vec<oblikovati_sketch::SketchPoint2D>, SketchError>,
+) -> Result<(DocumentSketches, bool), SketchError> {
+    sketches.solve_one_with_limits(
+        id,
+        params,
+        o.max_iterations,
+        o.max_trial_steps,
+        o.relative_tolerance,
+        o.rank_tolerance,
+        cancelled,
+        project,
+    )
 }

@@ -5,7 +5,7 @@ mod metadata;
 pub(crate) mod sections;
 
 use crate::{
-    document::{PartDocument, RestoredPartFields},
+    document::{PartDocument, PartExtras, RestoredPartFields},
     feature::{FeatureSequence, part::PartFeatureDefinition},
 };
 use oblikovati_assets::AssetCodec;
@@ -160,24 +160,53 @@ fn build_restored_fields(
     meta: metadata::RestoredBaseMetadata,
     preserved_package: RawDocumentPackage,
 ) -> Result<RestoredPartFields, PackageCodecError> {
+    let extras =
+        build_restored_extras(part_pkg, core.assets, design_views, meta, preserved_package)?;
     Ok(RestoredPartFields {
         base: core.base,
         parameters: core.parameters,
         sketches: core.sketches,
         features: core.features,
-        assets: core.assets,
-        model_states: part_pkg.restore_model_states()?.unwrap_or_default(),
-        design_views,
-        origin_visibility: part_pkg.restore_origin_visibility()?,
-        ipart_factory: part_pkg.restore_ipart_factory()?,
-        shape_generator: part_pkg.restore_shape_generator()?,
-        named_views: meta.named_views,
-        body_names: part_pkg.restore_body_names()?,
-        preview_picture: meta.preview_picture,
-        preview_picture_raw: meta.preview_picture_raw,
-        attributes_raw: meta.attributes_raw,
-        preserved_package: Some(preserved_package),
+        extras,
     })
+}
+
+fn build_restored_extras(
+    pkg: &PartPackage,
+    assets: oblikovati_assets::DocumentAssets,
+    design_views: crate::design_view::PartDesignViews,
+    meta: metadata::RestoredBaseMetadata,
+    preserved: RawDocumentPackage,
+) -> Result<PartExtras, PackageCodecError> {
+    let mut extras = PartExtras {
+        assets,
+        design_views,
+        ..Default::default()
+    };
+    apply_pkg_sections(pkg, &mut extras)?;
+    apply_meta_sections(meta, preserved, &mut extras);
+    Ok(extras)
+}
+
+fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), PackageCodecError> {
+    extras.model_states = pkg.restore_model_states()?.unwrap_or_default();
+    extras.origin_visibility = pkg.restore_origin_visibility()?;
+    extras.ipart_factory = pkg.restore_ipart_factory()?;
+    extras.shape_generator = pkg.restore_shape_generator()?;
+    extras.body_names = pkg.restore_body_names()?;
+    Ok(())
+}
+
+fn apply_meta_sections(
+    meta: metadata::RestoredBaseMetadata,
+    preserved: RawDocumentPackage,
+    extras: &mut PartExtras,
+) {
+    extras.named_views = meta.named_views;
+    extras.preview_picture = meta.preview_picture;
+    extras.preview_picture_raw = meta.preview_picture_raw;
+    extras.attributes_raw = meta.attributes_raw;
+    extras.preserved_package = Some(preserved);
 }
 
 fn decode_sketches_compat(
