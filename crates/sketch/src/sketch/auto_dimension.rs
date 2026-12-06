@@ -114,10 +114,10 @@ fn collect_geometric_constraints(
         let dx = (b[0] - a[0]).abs();
         let dy = (b[1] - a[1]).abs();
         let length = dx.hypot(dy);
-        if length <= 1e-9 {
+        if length <= crate::tolerances::DIRECTION_TOL {
             continue;
         }
-        let tol = 1e-6 * length.max(1.0);
+        let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL * length.max(1.0);
         if dy <= tol {
             out.push(SketchGeometricConstraintCreation::Relation(
                 PlanarConstraint::LineHorizontal { line: line.id },
@@ -160,7 +160,7 @@ fn collect_dimensions(
                 let dx = b[0] - a[0];
                 let dy = b[1] - a[1];
                 let length = dx.hypot(dy);
-                if length > 1e-9 {
+                if length > crate::tolerances::DIRECTION_TOL {
                     let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
                     let nx = -dy / length;
                     let ny = dx / length;
@@ -185,7 +185,7 @@ fn collect_dimensions(
             let center = geometry.point(arc.center)?.position;
             let start = geometry.point(arc.start)?.position;
             let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
-            if radius > 1e-9 {
+            if radius > crate::tolerances::DIRECTION_TOL {
                 let offset = (radius * 1.35).max(0.05);
                 out.push(AutoDimensionEntry {
                     operands: SketchDimensionalConstraintCreation::Measured(
@@ -277,97 +277,5 @@ fn constraint_touches_curves(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn single_circle_sketch(radius_working: f64) -> (Sketch2D, SketchEntityId) {
-        let mut sketch = Sketch2D::default();
-        let center = SketchEntityId(1);
-        let circle = SketchEntityId(2);
-        sketch.add_point(center, [0.0, 0.0]).unwrap();
-        sketch.add_circle(circle, center, radius_working).unwrap();
-        (sketch, circle)
-    }
-
-    fn free_horizontal_line_sketch() -> (Sketch2D, SketchEntityId) {
-        let mut sketch = Sketch2D::default();
-        let a = SketchEntityId(1);
-        let b = SketchEntityId(2);
-        let line = SketchEntityId(3);
-        sketch.add_point(a, [-10.3257, 0.0]).unwrap();
-        sketch.add_point(b, [10.3257, 0.0]).unwrap();
-        sketch.add_line(line, [a, b]).unwrap();
-        (sketch, line)
-    }
-
-    #[test]
-    fn single_circle_plans_diameter_and_no_constraints() {
-        let (sketch, _circle) = single_circle_sketch(0.09045);
-        let units = UnitsOfMeasure::default();
-        let plan = plan_auto_dimension(
-            &sketch,
-            &AutoDimensionOptions {
-                curves: Vec::new(),
-                dimensions: true,
-                constraints: true,
-            },
-            &units,
-        )
-        .unwrap();
-        assert!(plan.constraints.is_empty());
-        assert_eq!(plan.dimensions.len(), 1);
-        assert_eq!(plan.dimensions[0].expression, "1.809 mm");
-    }
-
-    #[test]
-    fn free_horizontal_line_plans_horizontal_and_length_dimension() {
-        let (sketch, line) = free_horizontal_line_sketch();
-        let units = UnitsOfMeasure::default();
-        let plan = plan_auto_dimension(
-            &sketch,
-            &AutoDimensionOptions {
-                curves: Vec::new(),
-                dimensions: true,
-                constraints: true,
-            },
-            &units,
-        )
-        .unwrap();
-        assert_eq!(
-            plan.constraints,
-            vec![SketchGeometricConstraintCreation::Relation(
-                PlanarConstraint::LineHorizontal { line }
-            )]
-        );
-        assert_eq!(plan.dimensions.len(), 1);
-        assert_eq!(plan.dimensions[0].expression, "206.514 mm");
-    }
-
-    #[test]
-    fn options_filter_dimensions_and_constraints_independently() {
-        let (sketch, _circle) = single_circle_sketch(0.09045);
-        let units = UnitsOfMeasure::default();
-        let constraints_only = plan_auto_dimension(
-            &sketch,
-            &AutoDimensionOptions {
-                curves: Vec::new(),
-                dimensions: false,
-                constraints: true,
-            },
-            &units,
-        )
-        .unwrap();
-        assert!(constraints_only.is_empty());
-        let neither = plan_auto_dimension(
-            &sketch,
-            &AutoDimensionOptions {
-                curves: Vec::new(),
-                dimensions: false,
-                constraints: false,
-            },
-            &units,
-        )
-        .unwrap();
-        assert!(neither.is_empty());
-    }
-}
+#[path = "auto_dimension_tests.rs"]
+mod tests;

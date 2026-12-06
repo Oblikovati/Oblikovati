@@ -102,7 +102,7 @@ impl SketchRectangularPatternDefinition {
         }
         for direction in self.directions {
             let length = direction[0].hypot(direction[1]);
-            if !length.is_finite() || (length - 1.0).abs() > 1e-12 {
+            if !length.is_finite() || (length - 1.0).abs() > crate::tolerances::PARAMETRIC_TOL {
                 return Err(SketchError::Definition(format!(
                     "pattern direction {direction:?}: expected a finite unit vector"
                 )));

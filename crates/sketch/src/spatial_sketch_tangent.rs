@@ -60,7 +60,7 @@ use crate::vec3::norm as norm3;
 
 fn normalize3(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     let len = norm3(v);
-    if !len.is_finite() || len < 1e-9 {
+    if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
         return Err(format!("3D tangent: {label} has degenerate length"));
     }
     Ok([v[0] / len, v[1] / len, v[2] / len])
@@ -102,7 +102,7 @@ pub fn align_line_tangent_to_spline_endpoint(
         free_end[2] - shared[2],
     ];
     let seg_len = norm3(seg_dir);
-    if !seg_len.is_finite() || seg_len < 1e-9 {
+    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
         return Err("3D tangent: connected line has degenerate length".into());
     }
     let unit_t = normalize3(tangent_dir, "tangent direction")?;

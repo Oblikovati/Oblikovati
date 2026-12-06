@@ -81,7 +81,7 @@ impl SpatialSketchHelix {
         }
         let end_radius =
             self.diameter * 0.5 + self.pitch * self.revolutions * self.taper_radians.tan();
-        if !end_radius.is_finite() || end_radius <= 1e-7 {
+        if !end_radius.is_finite() || end_radius <= crate::tolerances::CONFUSION_TOL {
             return Err(format!(
                 "spatial helix {:?}: taper collapses end radius to {end_radius}",
                 self.id
@@ -112,7 +112,11 @@ impl SpatialSketchHelix {
     ) -> Option<[f64; 3]> {
         let axis_vec = sub3(axis_end, axis_start);
         let axis_len = norm3(axis_vec);
-        if !axis_len.is_finite() || axis_len <= 1e-9 || !diameter.is_finite() || diameter <= 0.0 {
+        if !axis_len.is_finite()
+            || axis_len <= crate::tolerances::DIRECTION_TOL
+            || !diameter.is_finite()
+            || diameter <= 0.0
+        {
             return None;
         }
         let axis = scale3(axis_vec, 1.0 / axis_len);
@@ -123,7 +127,7 @@ impl SpatialSketchHelix {
         };
         let radial = cross3(axis, ref_vec);
         let r_len = norm3(radial);
-        if !r_len.is_finite() || r_len <= 1e-9 {
+        if !r_len.is_finite() || r_len <= crate::tolerances::DIRECTION_TOL {
             return None;
         }
         Some(add3(axis_start, scale3(radial, (diameter * 0.5) / r_len)))
@@ -144,7 +148,7 @@ impl SpatialSketchHelix {
     pub fn diameter_display_label(&self) -> String {
         let mm = self.diameter * 10.0;
         let rounded = (mm * 1000.0).round() / 1000.0;
-        if (rounded - rounded.round()).abs() < 1e-6 {
+        if (rounded - rounded.round()).abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             format!("Ø{} mm", rounded.round() as i64)
         } else {
             format!("Ø{rounded:.3} mm")
@@ -156,7 +160,7 @@ impl SpatialSketchHelix {
     pub fn frame(&self) -> Result<HelixFrame, String> {
         let axis_vec = sub3(self.axis_end, self.axis_start);
         let axis_len = norm3(axis_vec);
-        if !axis_len.is_finite() || axis_len <= 1e-9 {
+        if !axis_len.is_finite() || axis_len <= crate::tolerances::DIRECTION_TOL {
             return Err(format!(
                 "spatial helix {:?}: expected distinct axis start and end points",
                 self.id
@@ -168,7 +172,7 @@ impl SpatialSketchHelix {
         let foot = add3(self.axis_start, scale3(axis, along));
         let radial = sub3(self.start_point, foot);
         let r_len = norm3(radial);
-        if !r_len.is_finite() || r_len <= 1e-9 {
+        if !r_len.is_finite() || r_len <= crate::tolerances::DIRECTION_TOL {
             return Err(format!(
                 "spatial helix {:?}: helix start point must not lie on the axis",
                 self.id
@@ -203,7 +207,7 @@ impl SpatialSketchHelix {
             cu * f.u[2] + cv * f.v[2] + self.pitch * f.axis[2],
         ];
         let len = norm3(raw);
-        if !len.is_finite() || len <= 1e-12 {
+        if !len.is_finite() || len <= crate::tolerances::PARAMETRIC_TOL {
             return Err(format!(
                 "spatial helix {:?}: degenerate tangent at turn {turn}",
                 self.id
@@ -263,55 +267,5 @@ use crate::vec3::norm as norm3;
 use crate::vec3::cross as cross3;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sample_helix() -> SpatialSketchHelix {
-        SpatialSketchHelix {
-            id: SketchEntityId(10),
-            axis_start: [0.0, 0.0, 0.0],
-            axis_end: [0.0, 0.0, 3.0],
-            start_point: [1.0, 0.0, 0.0],
-            diameter: 2.0,
-            pitch: 0.6,
-            revolutions: 5.0,
-            taper_radians: 0.0,
-            construction: false,
-            endpoints: None,
-        }
-    }
-
-    #[test]
-    fn evaluates_endpoints_and_unit_tangent_for_five_turn_helix() {
-        let helix = sample_helix();
-        helix.validate().unwrap();
-        let (p0, t0) = helix.endpoint(false).unwrap();
-        assert!((p0[0] - 1.0).abs() < 1e-12);
-        assert!(p0[1].abs() < 1e-12 && p0[2].abs() < 1e-12);
-        let expected_len = (TAU * 1.0_f64).hypot(0.6);
-        assert!(t0[0].abs() < 1e-12);
-        assert!((t0[1] - TAU / expected_len).abs() < 1e-12);
-        assert!((t0[2] - 0.6 / expected_len).abs() < 1e-12);
-
-        let (p1, _) = helix.endpoint(true).unwrap();
-        assert!((p1[0] - 1.0).abs() < 1e-9);
-        assert!(p1[1].abs() < 1e-9);
-        assert!((p1[2] - 3.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn rejects_invalid_axis_radius_or_taper() {
-        let mut bad = sample_helix();
-        bad.axis_end = bad.axis_start;
-        assert!(bad.validate().is_err());
-        let mut bad = sample_helix();
-        bad.start_point = [0.0, 0.0, 1.0];
-        assert!(bad.validate().is_err());
-        let mut bad = sample_helix();
-        bad.diameter = 0.0;
-        assert!(bad.validate().is_err());
-        let mut bad = sample_helix();
-        bad.taper_radians = FRAC_PI_2;
-        assert!(bad.validate().is_err());
-    }
-}
+#[path = "spatial_sketch_helix_tests.rs"]
+mod tests;

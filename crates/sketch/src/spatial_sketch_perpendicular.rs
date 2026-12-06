@@ -59,7 +59,7 @@ fn unit_perpendicular_direction(seg_dir: [f64; 3], ref_unit: [f64; 3]) -> Result
         seg_dir[2] - proj * ref_unit[2],
     ];
     let perp_len = norm3(perp);
-    if perp_len.is_finite() && perp_len >= 1e-9 {
+    if perp_len.is_finite() && perp_len >= crate::tolerances::DIRECTION_TOL {
         return Ok([perp[0] / perp_len, perp[1] / perp_len, perp[2] / perp_len]);
     }
     let fallback_axis = if ref_unit[0].abs() < 0.9 {
@@ -69,7 +69,7 @@ fn unit_perpendicular_direction(seg_dir: [f64; 3], ref_unit: [f64; 3]) -> Result
     };
     let ortho = cross3(ref_unit, fallback_axis);
     let ortho_len = norm3(ortho);
-    if !ortho_len.is_finite() || ortho_len < 1e-9 {
+    if !ortho_len.is_finite() || ortho_len < crate::tolerances::DIRECTION_TOL {
         return Err("3D perpendicular: failed to compute orthogonal direction".into());
     }
     Ok([
@@ -94,7 +94,7 @@ pub fn align_segment_perpendicular_to_line(
         ref_b[2] - ref_a[2],
     ];
     let ref_len = norm3(ref_dir);
-    if !ref_len.is_finite() || ref_len < 1e-9 {
+    if !ref_len.is_finite() || ref_len < crate::tolerances::DIRECTION_TOL {
         return Err("3D perpendicular: reference line has degenerate length".into());
     }
     let ref_unit = [
@@ -108,7 +108,7 @@ pub fn align_segment_perpendicular_to_line(
         seg_b[2] - seg_a[2],
     ];
     let seg_len = norm3(seg_dir);
-    if !seg_len.is_finite() || seg_len < 1e-9 {
+    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
         return Err("3D perpendicular: moved line has degenerate length".into());
     }
     let mid = [

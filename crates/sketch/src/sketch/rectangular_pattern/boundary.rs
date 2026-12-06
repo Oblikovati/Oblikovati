@@ -210,7 +210,7 @@ fn point_to_segment_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
     let len_sq = dx * dx + dy * dy;
-    if len_sq <= 1e-18 {
+    if len_sq <= crate::tolerances::SQUARED_LENGTH_TOL {
         return (p[0] - a[0]).hypot(p[1] - a[1]);
     }
     let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len_sq).clamp(0.0, 1.0);

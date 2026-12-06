@@ -21,14 +21,16 @@ pub fn compute_corner_bend(
     other_b: [f64; 3],
     radius: f64,
 ) -> Result<ComputedBend, String> {
-    if !radius.is_finite() || radius <= 1e-6 {
+    if !radius.is_finite() || radius <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!("bend radius {radius}: expected finite positive"));
     }
     let va = sub(other_a, corner);
     let vb = sub(other_b, corner);
     let la = norm(va);
     let lb = norm(vb);
-    if la <= 1e-6 || lb <= 1e-6 {
+    if la <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        || lb <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Err("bend corner: adjoining segment is degenerate".into());
     }
     let ua = scale(va, 1.0 / la);
@@ -40,17 +42,19 @@ pub fn compute_corner_bend(
     }
     let half = theta * 0.5;
     let setback = radius / half.tan();
-    if !setback.is_finite() || setback <= 1e-6 {
+    if !setback.is_finite() || setback <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("bend corner: invalid setback distance".into());
     }
-    if setback >= la - 1e-6 || setback >= lb - 1e-6 {
+    if setback >= la - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        || setback >= lb - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    {
         return Err("bend radius exceeds adjoining segment length".into());
     }
     let tangent_a = add(corner, scale(ua, setback));
     let tangent_b = add(corner, scale(ub, setback));
     let bisector_raw = add(ua, ub);
     let bisector_len = norm(bisector_raw);
-    if bisector_len <= 1e-9 {
+    if bisector_len <= crate::tolerances::DIRECTION_TOL {
         return Err("bend corner: degenerate bisector".into());
     }
     let bisector = scale(bisector_raw, 1.0 / bisector_len);
@@ -60,7 +64,7 @@ pub fn compute_corner_bend(
     let rb = sub(tangent_b, center);
     let normal_raw = cross(ra, rb);
     let normal_len = norm(normal_raw);
-    if normal_len <= 1e-9 {
+    if normal_len <= crate::tolerances::DIRECTION_TOL {
         return Err("bend corner: degenerate arc plane".into());
     }
     let normal = scale(normal_raw, 1.0 / normal_len);

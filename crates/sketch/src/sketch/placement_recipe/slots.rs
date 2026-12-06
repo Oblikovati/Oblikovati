@@ -196,7 +196,7 @@ impl SketchPlacementRecipe {
         ];
         let half = width / 2.0;
         let inner = radius - half;
-        if inner < -1e-9 {
+        if inner < -crate::tolerances::DIRECTION_TOL {
             return Err(SketchError::Definition(format!(
                 "arc slot radius {radius}, width {width}: width exceeds twice the center arc radius"
             )));
@@ -209,7 +209,7 @@ impl SketchPlacementRecipe {
             start_angle - end_angle
         })
         .rem_euclid(std::f64::consts::TAU);
-        if inner <= 1e-9 {
+        if inner <= crate::tolerances::DIRECTION_TOL {
             let outer = radius + half;
             let outer_start = [
                 center[0] + from_dir[0] * outer,
@@ -320,7 +320,7 @@ impl SketchPlacementRecipe {
             center[1] + (raw_end[1] - center[1]) / end_dist * radius,
         ];
         let p_dist = distance([center, point]);
-        let nearest_dist = if p_dist <= 1e-12 {
+        let nearest_dist = if p_dist <= crate::tolerances::PARAMETRIC_TOL {
             radius
         } else {
             let from = (start[1] - center[1]).atan2(start[0] - center[0]);

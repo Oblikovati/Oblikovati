@@ -142,7 +142,7 @@ pub fn evaluate_sketch_equation_curve(
     let max_val = eval_bound_expr(&input.max_expr, bound_unit, parameters);
     let (mut min_error, mut max_error) = (min_val.is_err(), max_val.is_err());
     if let (Ok(lo), Ok(hi)) = (&min_val, &max_val) {
-        if (hi - lo).abs() <= 1.0e-12 {
+        if (hi - lo).abs() <= crate::tolerances::PARAMETRIC_TOL {
             min_error = true;
         } else if *lo > *hi {
             max_error = true;

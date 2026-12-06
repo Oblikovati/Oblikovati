@@ -63,7 +63,7 @@ pub fn resize_segment_to_length(
     target_len: f64,
     anchor_end: bool,
 ) -> Result<([f64; 3], [f64; 3]), String> {
-    if !target_len.is_finite() || target_len < 1e-9 {
+    if !target_len.is_finite() || target_len < crate::tolerances::DIRECTION_TOL {
         return Err(format!(
             "3D equal: target length {target_len:?} must be finite and positive"
         ));
@@ -74,7 +74,7 @@ pub fn resize_segment_to_length(
         seg_b[2] - seg_a[2],
     ];
     let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-    if !len.is_finite() || len < 1e-9 {
+    if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
         return Err("3D equal: moved line has degenerate length".into());
     }
     let u = [dir[0] / len, dir[1] / len, dir[2] / len];
@@ -104,7 +104,7 @@ pub fn resize_arc_to_radius(
     start: [f64; 3],
     target_radius: f64,
 ) -> Result<(SpatialSketchArc, [f64; 3], [f64; 3]), String> {
-    if !target_radius.is_finite() || target_radius < 1e-6 {
+    if !target_radius.is_finite() || target_radius < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "3D equal: target radius {target_radius:?} must be finite and positive"
         ));
@@ -117,7 +117,7 @@ pub fn resize_arc_to_radius(
     let old_r =
         (start_vec[0] * start_vec[0] + start_vec[1] * start_vec[1] + start_vec[2] * start_vec[2])
             .sqrt();
-    if !old_r.is_finite() || old_r < 1e-9 {
+    if !old_r.is_finite() || old_r < crate::tolerances::DIRECTION_TOL {
         return Err("3D equal: arc start point coincides with center".into());
     }
     let u = [

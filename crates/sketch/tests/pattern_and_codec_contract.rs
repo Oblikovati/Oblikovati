@@ -7,13 +7,21 @@ use crate::martensite_compat::{
     sketch_region::sketch_region_pick_near_excluding,
 };
 use oblikovati_api::types::SPLINE_FIT_SMOOTH;
+use oblikovati_foundation::UnitsOfMeasure;
+use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::legacy::document_sketch::DocumentSketchId;
 use oblikovati_sketch::legacy::sketch::{
-    SketchCircularPatternDefinition, SketchEntityId, SketchPatternBoundary,
-    SketchPatternBoundaryInclusion, SketchPatternBoundaryMode, SketchPatternBoundaryRegion,
-    SketchPlacementRecipe, SketchRectangularPatternBoundary, SketchSpline2D, SketchSplineKind,
-    compute_boundary_excluded, detect_boundary_region,
+    DistanceMeasure, LineContactSide, PlanarConstraint, SketchCircularPatternDefinition,
+    SketchConstraintId, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryInclusion,
+    SketchPatternBoundaryMode, SketchPatternBoundaryRegion, SketchPlacementRecipe,
+    SketchRectangularPatternBoundary, SketchSpline2D, SketchSplineKind, compute_boundary_excluded,
+    detect_boundary_region,
 };
-use oblikovati_sketch::{Sketch2D, SketchCodec};
+use oblikovati_sketch::legacy::spatial_sketch::{
+    SpatialSketchControlVertexSpline, SpatialSketchPoint, SpatialSplineKind,
+};
+use oblikovati_sketch::{Sketch2D, Sketch3D, SketchCodec};
+use oblikovati_solve::nonlinear::SolveOptions;
 use oblikovati_storage::RawDocumentPackage;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
@@ -233,4 +241,155 @@ fn closed_spline_region_and_legacy_go_obk_codec_import() {
             cand.sketches.sketches().len()
         );
     }
+}
+
+#[test]
+fn owned_relations_corner_component_and_spatial_splines() {
+    let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());
+    sheet.insert_auto_model(1, "100 mm").unwrap();
+
+    let mut sk = Sketch2D::default();
+    let (p0, p1, p2, p3, c) = (
+        SketchEntityId(1),
+        SketchEntityId(2),
+        SketchEntityId(3),
+        SketchEntityId(4),
+        SketchEntityId(5),
+    );
+    sk.add_point(p0, [0.0, 0.0]).unwrap();
+    sk.add_point(p1, [8.0, 0.0]).unwrap();
+    sk.add_point(p2, [10.0, 2.0]).unwrap();
+    sk.add_point(p3, [10.0, 10.0]).unwrap();
+    sk.add_point(c, [8.0, 2.0]).unwrap();
+    let (l1, l2, arc) = (SketchEntityId(10), SketchEntityId(11), SketchEntityId(12));
+    sk.add_line(l1, [p0, p1]).unwrap();
+    sk.add_line(l2, [p2, p3]).unwrap();
+    sk.add_arc(arc, c, [p1, p2], true).unwrap();
+
+    // Unrelated point retained across corner component solve.
+    let free = SketchEntityId(20);
+    sk.add_point(free, [50.0, 50.0]).unwrap();
+
+    sk.add_constraint(
+        SketchConstraintId(1),
+        PlanarConstraint::Fix {
+            point: p0,
+            position: [0.0, 0.0],
+        },
+    )
+    .unwrap();
+    sk.add_constraint(
+        SketchConstraintId(2),
+        PlanarConstraint::Horizontal { points: [p0, p1] },
+    )
+    .unwrap();
+    sk.add_constraint(
+        SketchConstraintId(3),
+        PlanarConstraint::Distance {
+            points: [p0, p1],
+            measure: DistanceMeasure::Aligned,
+            parameter: 1,
+        },
+    )
+    .unwrap();
+    sk.own_relation(arc, SketchConstraintId(3)).unwrap();
+
+    assert!(sk.has_owned_relations());
+    assert_eq!(sk.corner_owners(), vec![arc]);
+    assert_eq!(sk.corner_related_parameters(arc).unwrap(), vec![1]);
+    assert!(sk.corner_related_points(arc).unwrap().contains(&p1));
+    assert!(!sk.coincidence_path(p0, free, &BTreeSet::new()));
+
+    let solved = sk
+        .solve_corner_component(arc, &sheet, &[], SolveOptions::default())
+        .unwrap();
+    assert_eq!(solved.point(free).unwrap().position, [50.0, 50.0]);
+    assert!((solved.point(p1).unwrap().position[0] - 10.0).abs() < 1e-4);
+    let restored = Sketch2D::from_recipe(&sk.recipe()).unwrap();
+    assert!(restored.has_owned_relations());
+
+    let mut tangent_only = sk.clone();
+    tangent_only
+        .add_constraint(
+            SketchConstraintId(4),
+            PlanarConstraint::LineTangent {
+                line: l1,
+                curve: arc,
+                side: LineContactSide::Left,
+            },
+        )
+        .unwrap();
+    tangent_only
+        .own_relation(arc, SketchConstraintId(4))
+        .unwrap();
+    assert!(
+        tangent_only
+            .solve_corner_component(arc, &sheet, &[], SolveOptions::default())
+            .is_err()
+    );
+
+    // 3D spatial splines: both ControlVertex (B-spline) and Interpolation (Catmull-Rom).
+    let pts = vec![
+        SpatialSketchPoint {
+            id: SketchEntityId(1),
+            position: [0.0, 0.0, 0.0],
+        },
+        SpatialSketchPoint {
+            id: SketchEntityId(2),
+            position: [3.0, 4.0, 1.0],
+        },
+        SpatialSketchPoint {
+            id: SketchEntityId(3),
+            position: [7.0, 2.0, 3.0],
+        },
+        SpatialSketchPoint {
+            id: SketchEntityId(4),
+            position: [10.0, 0.0, 5.0],
+        },
+    ];
+    let pt_set: BTreeSet<SketchEntityId> = pts.iter().map(|p| p.id).collect();
+    let positions: Vec<[f64; 3]> = pts.iter().map(|p| p.position).collect();
+    for kind in [
+        SpatialSplineKind::ControlVertex,
+        SpatialSplineKind::Interpolation,
+    ] {
+        let sp = SpatialSketchControlVertexSpline {
+            id: SketchEntityId(50),
+            control_vertices: vec![
+                SketchEntityId(1),
+                SketchEntityId(2),
+                SketchEntityId(3),
+                SketchEntityId(4),
+            ],
+            construction: false,
+            polygon_visible: true,
+            kind,
+        };
+        sp.validate(&pt_set).unwrap();
+        assert_eq!(
+            sp.is_interpolation(),
+            kind == SpatialSplineKind::Interpolation
+        );
+        assert_eq!(sp.interior_control_vertices().len(), 2);
+        let samples = sp.sample_points(&positions, 16);
+        assert!(samples.len() >= 16);
+        assert!(sp.same_recipe(&sp));
+
+        let s3d = Sketch3D::new(DocumentSketchId(7), Some("S3D".into()), pts.clone(), vec![])
+            .unwrap()
+            .with_splines_and_points(pts.clone(), vec![sp.clone()])
+            .unwrap();
+        assert_eq!(s3d.splines().len(), 1);
+        assert!(s3d.spline(sp.id).is_some());
+        assert_eq!(s3d.spline_control_positions(&sp).unwrap().len(), 4);
+        let _ = s3d.is_hidden_spline_interior_vertex(SketchEntityId(2));
+    }
+    let too_short = SpatialSketchControlVertexSpline {
+        id: SketchEntityId(51),
+        control_vertices: vec![SketchEntityId(1), SketchEntityId(2)],
+        construction: false,
+        polygon_visible: true,
+        kind: SpatialSplineKind::ControlVertex,
+    };
+    assert!(too_short.validate(&pt_set).is_err());
 }

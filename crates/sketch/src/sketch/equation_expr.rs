@@ -408,7 +408,7 @@ fn eval_node(
                 '-' => Ok(l - r),
                 '*' => Ok(l * r),
                 '/' => {
-                    if r.abs() < 1e-15 {
+                    if r.abs() < crate::tolerances::SINGULARITY_TOL {
                         Err("division by zero".to_owned())
                     } else {
                         Ok(l / r)

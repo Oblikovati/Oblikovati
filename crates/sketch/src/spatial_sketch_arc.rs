@@ -42,7 +42,7 @@ impl SpatialSketchArc {
         let ac = sub(end_pos, start_pos);
         let cross_ab_ac = cross(ab, ac);
         let denom = 2.0 * dot(cross_ab_ac, cross_ab_ac);
-        if !denom.is_finite() || denom < 1e-12 {
+        if !denom.is_finite() || denom < crate::tolerances::PARAMETRIC_TOL {
             return Err("3D three-point arc: points must not be collinear or coincident".into());
         }
         let ab_len_sq = dot(ab, ab);
@@ -52,7 +52,7 @@ impl SpatialSketchArc {
         let offset = scale(add(term1, term2), 1.0 / denom);
         let center_pos = add(start_pos, offset);
         let radius = norm(sub(start_pos, center_pos));
-        if !radius.is_finite() || radius < 1e-6 {
+        if !radius.is_finite() || radius < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             return Err("3D three-point arc: computed radius is too small".into());
         }
         let mut normal = normalize(cross_ab_ac)
@@ -69,7 +69,9 @@ impl SpatialSketchArc {
             ang_through = positive_angle(sub(through_pos, center_pos), u, v);
             ang_end = positive_angle(sub(end_pos, center_pos), u, v);
         }
-        if !(ang_through > 1e-6 && ang_end > ang_through && ang_end < std::f64::consts::TAU - 1e-6)
+        if !(ang_through > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+            && ang_end > ang_through
+            && ang_end < std::f64::consts::TAU - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
         {
             return Err("3D three-point arc: sweep angle is degenerate".into());
         }
@@ -101,12 +103,12 @@ impl SpatialSketchArc {
     ) -> Result<(Self, [f64; 3]), String> {
         let start_vec = sub(start_pos, center_pos);
         let radius = norm(start_vec);
-        if !radius.is_finite() || radius < 1e-6 {
+        if !radius.is_finite() || radius < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             return Err("3D center-point arc: start point must be distinct from center".into());
         }
         let u = scale(start_vec, 1.0 / radius);
         let end_vec = sub(end_hint, center_pos);
-        if norm(end_vec) < 1e-6 {
+        if norm(end_vec) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             return Err("3D center-point arc: end point must be distinct from center".into());
         }
         let fallback_normal = normalize(plane_normal_hint).unwrap_or([0.0, 0.0, 1.0]);
@@ -254,7 +256,7 @@ use crate::vec3::norm;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = norm(v);
-    (len.is_finite() && len > 1e-12).then(|| scale(v, 1.0 / len))
+    (len.is_finite() && len > crate::tolerances::PARAMETRIC_TOL).then(|| scale(v, 1.0 / len))
 }
 
 impl super::SpatialSketch {

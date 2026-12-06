@@ -61,7 +61,11 @@ pub fn align_segment_parallel_to_line(
         return Err("3D parallel: non-finite segment midpoint".into());
     }
     let dot = seg_dir[0] * u[0] + seg_dir[1] * u[1] + seg_dir[2] * u[2];
-    let sign = if dot < -1e-9 { -1.0 } else { 1.0 };
+    let sign = if dot < -crate::tolerances::DIRECTION_TOL {
+        -1.0
+    } else {
+        1.0
+    };
     let half = 0.5 * sign * seg_len;
     let new_a = [
         mid[0] - u[0] * half,
@@ -97,7 +101,7 @@ pub fn align_segment_parallel_to_axis(
             let seg_len =
                 (seg_dir[0] * seg_dir[0] + seg_dir[1] * seg_dir[1] + seg_dir[2] * seg_dir[2])
                     .sqrt();
-            if !seg_len.is_finite() || seg_len < 1e-9 {
+            if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
                 return Err("3D parallel axis: moved line has degenerate length".into());
             }
             let (proj, fallback) = match axis {
@@ -107,7 +111,7 @@ pub fn align_segment_parallel_to_axis(
                 _ => ([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
             };
             let proj_len = (proj[0] * proj[0] + proj[1] * proj[1] + proj[2] * proj[2]).sqrt();
-            let dir = if proj_len.is_finite() && proj_len >= 1e-9 {
+            let dir = if proj_len.is_finite() && proj_len >= crate::tolerances::DIRECTION_TOL {
                 proj
             } else {
                 fallback

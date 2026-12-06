@@ -79,7 +79,9 @@ impl SpatialSketchDimension {
                 format!("{} mm", format_rounded_mm(self.value))
             }
             SpatialSketchDimensionKind::Angle { .. } => {
-                if (self.value - self.value.round()).abs() < 1e-6 {
+                if (self.value - self.value.round()).abs()
+                    < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+                {
                     format!("{} deg", self.value.round() as i64)
                 } else {
                     format!("{:.2} deg", self.value)
@@ -101,7 +103,7 @@ impl SpatialSketchDimension {
 /// Format a millimeter value rounded to 3 decimal places without trailing zeros.
 pub fn format_rounded_mm(value_mm: f64) -> String {
     let rounded = (value_mm * 1_000.0).round() / 1_000.0;
-    if (rounded - rounded.round()).abs() < 1e-9 {
+    if (rounded - rounded.round()).abs() < crate::tolerances::DIRECTION_TOL {
         format!("{}", rounded.round() as i64)
     } else {
         let s = format!("{rounded:.3}");
@@ -131,7 +133,7 @@ pub fn parse_spatial_dimension_length_mm(raw: &str) -> Result<f64, String> {
         .parse()
         .map_err(|_| format!("3D dimension: invalid length expression {raw:?}"))?;
     let mm = parsed * factor;
-    if !mm.is_finite() || mm <= 1e-6 {
+    if !mm.is_finite() || mm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "3D dimension: length {raw:?} must be finite and positive"
         ));
@@ -194,7 +196,11 @@ pub fn included_angle_deg(vertex: [f64; 3], p1: [f64; 3], p2: [f64; 3]) -> Resul
     let v2 = [p2[0] - vertex[0], p2[1] - vertex[1], p2[2] - vertex[2]];
     let l1 = (v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]).sqrt();
     let l2 = (v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]).sqrt();
-    if !l1.is_finite() || !l2.is_finite() || l1 < 1e-9 || l2 < 1e-9 {
+    if !l1.is_finite()
+        || !l2.is_finite()
+        || l1 < crate::tolerances::DIRECTION_TOL
+        || l2 < crate::tolerances::DIRECTION_TOL
+    {
         return Err("3D angle dimension: degenerate segment length".into());
     }
     let dot = (v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (l1 * l2);
@@ -219,7 +225,11 @@ pub fn rotate_connected_endpoint_to_angle(
     let v2 = [p2[0] - vertex[0], p2[1] - vertex[1], p2[2] - vertex[2]];
     let l1 = (v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]).sqrt();
     let l2 = (v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]).sqrt();
-    if !l1.is_finite() || !l2.is_finite() || l1 < 1e-9 || l2 < 1e-9 {
+    if !l1.is_finite()
+        || !l2.is_finite()
+        || l1 < crate::tolerances::DIRECTION_TOL
+        || l2 < crate::tolerances::DIRECTION_TOL
+    {
         return Err("3D angle dimension: degenerate segment length".into());
     }
     let u1 = [v1[0] / l1, v1[1] / l1, v1[2] / l1];
@@ -231,7 +241,7 @@ pub fn rotate_connected_endpoint_to_angle(
         u2[2] - u1[2] * dot,
     ];
     let perp_len = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-    let w = if perp_len > 1e-9 {
+    let w = if perp_len > crate::tolerances::DIRECTION_TOL {
         [perp[0] / perp_len, perp[1] / perp_len, perp[2] / perp_len]
     } else {
         let fallback = if u1[2].abs() < 0.9 {

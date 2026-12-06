@@ -65,7 +65,7 @@ pub fn intersect_planar_face_with_plane(
     let Some(dir) = normalize3(cross3(fn_unit, pn_unit)) else {
         return Vec::new();
     };
-    let plane_tol = 1e-6;
+    let plane_tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     let mut hits: Vec<(f64, [f64; 3])> = Vec::new();
     for &[a, b] in face_boundary_segments {
         let da = dot3(sub3(a, plane_origin), pn_unit);
@@ -77,7 +77,7 @@ pub fn intersect_planar_face_with_plane(
             continue;
         }
         let denom = da - db;
-        if denom.abs() <= 1e-12 {
+        if denom.abs() <= crate::tolerances::PARAMETRIC_TOL {
             continue;
         }
         let t = (da / denom).clamp(0.0, 1.0);
@@ -160,7 +160,7 @@ use crate::vec3::cross as cross3;
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = dot3(v, v).sqrt();
-    if len <= 1e-9 {
+    if len <= crate::tolerances::DIRECTION_TOL {
         return None;
     }
     Some([v[0] / len, v[1] / len, v[2] / len])
@@ -172,88 +172,5 @@ fn distance3(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::document_sketch::DocumentSketchId;
-
-    fn front_face_boundary() -> Vec<[[f64; 3]; 2]> {
-        let c0 = [-2.0, -1.25, 2.0];
-        let c1 = [2.0, -1.25, 2.0];
-        let c2 = [2.0, 1.25, 2.0];
-        let c3 = [-2.0, 1.25, 2.0];
-        vec![[c0, c1], [c1, c2], [c2, c3], [c3, c0]]
-    }
-
-    #[test]
-    fn parallel_separated_face_and_xy_plane_produce_no_intersection() {
-        let segs = intersect_planar_face_with_plane(
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 1.0],
-            &front_face_boundary(),
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0],
-        );
-        assert!(segs.is_empty());
-    }
-
-    #[test]
-    fn centered_front_face_and_yz_plane_produce_vertical_segment() {
-        let segs = intersect_planar_face_with_plane(
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 1.0],
-            &front_face_boundary(),
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-        );
-        assert_eq!(segs.len(), 1);
-        let [a, b] = segs[0];
-        assert!(a[0].abs() < 1e-6 && b[0].abs() < 1e-6);
-        assert!((a[2] - 2.0).abs() < 1e-6 && (b[2] - 2.0).abs() < 1e-6);
-        assert!((a[1] - (-1.25)).abs() < 1e-6);
-        assert!((b[1] - 1.25).abs() < 1e-6);
-    }
-
-    #[test]
-    fn plane_outside_face_bounds_produces_no_intersection() {
-        let segs = intersect_planar_face_with_plane(
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 1.0],
-            &front_face_boundary(),
-            [5.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-        );
-        assert!(segs.is_empty());
-    }
-
-    #[test]
-    fn persists_intersection_curve_in_recipe_round_trip() {
-        let sketch = SpatialSketch::new(
-            DocumentSketchId(1),
-            Some("3D Sketch3".into()),
-            vec![
-                SpatialSketchPoint {
-                    id: SketchEntityId(1),
-                    position: [0.0, -1.25, 2.0],
-                },
-                SpatialSketchPoint {
-                    id: SketchEntityId(2),
-                    position: [0.0, 1.25, 2.0],
-                },
-            ],
-            Vec::new(),
-        )
-        .expect("valid sketch");
-        let curve = SpatialSketchIntersectionCurve {
-            id: SketchEntityId(3),
-            endpoints: [SketchEntityId(1), SketchEntityId(2)],
-            construction: false,
-        };
-        let pts = sketch.points().to_vec();
-        let updated = sketch
-            .with_points_and_intersection_curves(pts, vec![curve])
-            .expect("updated");
-        assert_eq!(updated.intersection_curves(), &[curve]);
-        let restored = SpatialSketch::from_recipe(&updated.recipe()).expect("restored");
-        assert_eq!(restored.intersection_curves(), &[curve]);
-    }
-}
+#[path = "spatial_sketch_intersection_tests.rs"]
+mod tests;

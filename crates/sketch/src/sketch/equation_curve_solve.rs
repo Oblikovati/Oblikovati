@@ -30,7 +30,7 @@ pub(super) fn append_equation_curve_sources(
         prepared
             .origins
             .push(SketchRelationId::EquationCurve(curve.id));
-        if p0[0].hypot(p0[1]) <= 1.0e-6 {
+        if p0[0].hypot(p0[1]) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             let start_vars = sketch
                 .point_variables(&[start])
                 .into_iter()

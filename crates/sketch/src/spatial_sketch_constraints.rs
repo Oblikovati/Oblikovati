@@ -88,13 +88,13 @@ pub(super) fn segment_reference_frame(
 ) -> Result<SegmentReferenceFrame, String> {
     let ref_dir = crate::vec3::sub(ref_b, ref_a);
     let ref_len = crate::vec3::norm(ref_dir);
-    if !ref_len.is_finite() || ref_len < 1e-9 {
+    if !ref_len.is_finite() || ref_len < crate::tolerances::DIRECTION_TOL {
         return Err(format!("{label}: reference line has degenerate length"));
     }
     let u = crate::vec3::scale(ref_dir, 1.0 / ref_len);
     let seg_dir = crate::vec3::sub(seg_b, seg_a);
     let seg_len = crate::vec3::norm(seg_dir);
-    if !seg_len.is_finite() || seg_len < 1e-9 {
+    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
         return Err(format!("{label}: moved line has degenerate length"));
     }
     let mid = [
@@ -122,7 +122,11 @@ pub fn align_segment_colinear_to_line(
         return Err("3D colinear: non-finite midpoint projection".into());
     }
     let dot = seg_dir[0] * u[0] + seg_dir[1] * u[1] + seg_dir[2] * u[2];
-    let sign = if dot < -1e-9 { -1.0 } else { 1.0 };
+    let sign = if dot < -crate::tolerances::DIRECTION_TOL {
+        -1.0
+    } else {
+        1.0
+    };
     let half = 0.5 * sign * seg_len;
     let new_a = [
         ref_a[0] + u[0] * (t_mid - half),
@@ -150,7 +154,7 @@ pub fn project_point_onto_supporting_line(
         line_b[2] - line_a[2],
     ];
     let len_sq = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
-    if !len_sq.is_finite() || len_sq < 1e-18 {
+    if !len_sq.is_finite() || len_sq < crate::tolerances::SQUARED_LENGTH_TOL {
         return Err("3D coincident: supporting line has degenerate length".into());
     }
     let rel = [
@@ -228,7 +232,7 @@ impl SpatialSketchRadiusAnnotation {
     /// Formatted callout text (`"5"` or `"fx:5"`).
     pub fn display_label(&self) -> String {
         let rounded = (self.radius_mm * 1_000_000.0).round() / 1_000_000.0;
-        let num = if (rounded - rounded.round()).abs() < 1e-9 {
+        let num = if (rounded - rounded.round()).abs() < crate::tolerances::DIRECTION_TOL {
             format!("{}", rounded.round() as i64)
         } else {
             format!("{rounded}")

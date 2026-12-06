@@ -125,17 +125,25 @@ fn resolve_path(
             let start = index.point(arc.start).map_err(|e| e.to_string())?.position;
             let end = index.point(arc.end).map_err(|e| e.to_string())?.position;
             let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
-            if !radius.is_finite() || radius <= 1e-9 {
+            if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
                 return Err("geometry text arc path has degenerate radius".into());
             }
             let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
             let end_angle = (end[1] - center[1]).atan2(end[0] - center[0]);
             let sweep = if arc.counter_clockwise {
                 let delta = (end_angle - start_angle).rem_euclid(TAU);
-                if delta <= 1e-9 { TAU } else { delta }
+                if delta <= crate::tolerances::DIRECTION_TOL {
+                    TAU
+                } else {
+                    delta
+                }
             } else {
                 let delta = (start_angle - end_angle).rem_euclid(TAU);
-                if delta <= 1e-9 { -TAU } else { -delta }
+                if delta <= crate::tolerances::DIRECTION_TOL {
+                    -TAU
+                } else {
+                    -delta
+                }
             };
             Ok(ResolvedPath::Arc {
                 center,
@@ -270,7 +278,7 @@ fn place_on_line(
     let dx = p1[0] - p0[0];
     let dy = p1[1] - p0[1];
     let len = dx.hypot(dy);
-    if !len.is_finite() || len <= 1e-9 {
+    if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
         return Err("geometry text line path has zero length".into());
     }
     let t = [dx / len, dy / len];
@@ -482,7 +490,7 @@ fn nearest_polyline_point(paths: &[Vec<[f64; 2]>], cursor: [f64; 2]) -> Option<[
 fn closest_on_segment(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> [f64; 2] {
     let ab = [b[0] - a[0], b[1] - a[1]];
     let len_sq = ab[0] * ab[0] + ab[1] * ab[1];
-    if len_sq <= 1e-18 {
+    if len_sq <= crate::tolerances::SQUARED_LENGTH_TOL {
         return a;
     }
     let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len_sq).clamp(0.0, 1.0);

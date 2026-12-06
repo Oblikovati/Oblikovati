@@ -39,7 +39,7 @@ fn eval_node(node: &ExprNode, t: f64) -> Result<f64, String> {
                 '-' => Ok(l - r),
                 '*' => Ok(l * r),
                 '/' => {
-                    if r.abs() < 1e-15 {
+                    if r.abs() < crate::tolerances::SINGULARITY_TOL {
                         return Err("division by zero".to_owned());
                     }
                     Ok(l / r)

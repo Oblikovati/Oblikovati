@@ -18,8 +18,8 @@ fn check_derivatives(values: &[f64], layouts: [AxisLayout; 2]) {
         for column in 0..values.len() {
             let mut forward = values.to_vec();
             let mut backward = values.to_vec();
-            forward[column] += 1e-5;
-            backward[column] -= 1e-5;
+            forward[column] += crate::tolerances::COARSE_SOLVER_TOL;
+            backward[column] -= crate::tolerances::COARSE_SOLVER_TOL;
             let difference = (scalar(&forward, layouts, perpendicular)
                 - scalar(&backward, layouts, perpendicular))
                 / 2e-5;

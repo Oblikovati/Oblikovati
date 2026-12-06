@@ -65,7 +65,8 @@ impl SketchCircularPatternDefinition {
             1.0
         };
         let sweep = self.sweep_radians.abs();
-        let full_circle = (sweep - std::f64::consts::TAU).abs() < 1e-6;
+        let full_circle =
+            (sweep - std::f64::consts::TAU).abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
         let step = if self.fitted {
             if full_circle && !self.symmetric {
                 sweep / f64::from(n)

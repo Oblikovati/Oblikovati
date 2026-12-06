@@ -52,7 +52,7 @@ impl Default for SketchConstructionPolicy {
         // tol:metric — Go math.DefaultTolerance in database centimetres (aa8297d1, #3563).
         Self {
             version: 1,
-            maximum_point_residual_cm: 1e-9,
+            maximum_point_residual_cm: crate::tolerances::DIRECTION_TOL,
         }
     }
 }

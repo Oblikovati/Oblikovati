@@ -86,7 +86,7 @@ fn effective_points(spline: &SketchSpline2D, points: &[Point2]) -> Vec<Point2> {
     if spline.closed() && points.len() >= 3 {
         let first = points[0];
         let last = points[points.len() - 1];
-        if (first.x() - last.x()).hypot(first.y() - last.y()) <= 1e-9 {
+        if (first.x() - last.x()).hypot(first.y() - last.y()) <= crate::tolerances::DIRECTION_TOL {
             return points[..points.len() - 1].to_vec();
         }
     }
@@ -295,17 +295,17 @@ pub(super) fn resolve_equation_curve(
     let mut pts: Vec<Point2> = Vec::with_capacity(curve.samples.len());
     for &[x, y] in &curve.samples {
         let p = Point2::new(x, y);
-        if pts
-            .last()
-            .is_none_or(|prev| (prev.x() - x).hypot(prev.y() - y) > 1.0e-7)
-        {
+        if pts.last().is_none_or(|prev| {
+            (prev.x() - x).hypot(prev.y() - y) > crate::tolerances::CONFUSION_TOL
+        }) {
             pts.push(p);
         }
     }
     let closed = curve.is_closed() && pts.len() >= 4;
     if closed
         && let (Some(first), Some(last)) = (pts.first(), pts.last())
-        && (first.x() - last.x()).hypot(first.y() - last.y()) <= 1.0e-5
+        && (first.x() - last.x()).hypot(first.y() - last.y())
+            <= crate::tolerances::COARSE_SOLVER_TOL
     {
         pts.pop();
     }

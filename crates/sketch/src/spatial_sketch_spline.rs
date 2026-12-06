@@ -264,7 +264,7 @@ fn evaluate_bspline(positions: &[[f64; 3]], degree: usize, knots: &[f64], t: f64
             let left = knots[j + span - degree];
             let right = knots[j + 1 + span - r];
             let denom = right - left;
-            let alpha = if denom.abs() > 1e-12 {
+            let alpha = if denom.abs() > crate::tolerances::PARAMETRIC_TOL {
                 (t - left) / denom
             } else {
                 0.0

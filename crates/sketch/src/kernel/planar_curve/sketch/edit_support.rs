@@ -18,8 +18,8 @@ pub(super) const ANGLE_TOLERANCE: f64 = 1e-6;
 pub(super) fn default_edit_options() -> SketchIntersectionOptionsV1 {
     SketchIntersectionOptionsV1 {
         intersection: PlanarIntersectionOptions {
-            confusion_tolerance: 1e-6,
-            intersection_tolerance: 1e-6,
+            confusion_tolerance: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+            intersection_tolerance: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
             maximum_point_residual: 1e-4,
         },
         maximum_endpoint_residual: 1e-4,

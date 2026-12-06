@@ -44,7 +44,7 @@ impl Default for SketchMovementOptions {
         Self {
             rank_tolerance: SolveOptions::default().rank_tolerance,
             // Go #1417 retains this squared projection policy after analytic derivatives replaced differences.
-            squared_freedom_tolerance: 1e-6,
+            squared_freedom_tolerance: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
         }
     }
 }

@@ -145,7 +145,7 @@ fn distance_to_ring(point: [f64; 2], ring: &[[f64; 2]]) -> f64 {
 fn point_segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let len_sq = dx * dx + dy * dy;
-    if len_sq <= 1e-18 {
+    if len_sq <= crate::tolerances::SQUARED_LENGTH_TOL {
         return (p[0] - a[0]).hypot(p[1] - a[1]);
     }
     let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len_sq).clamp(0.0, 1.0);
@@ -174,7 +174,7 @@ fn measure_ring_pick(ring: &[[f64; 2]]) -> Option<SketchRegionPick> {
         perimeter += (x1 - x0).hypot(y1 - y0);
     }
     let area = 0.5 * twice_area.abs();
-    if area <= 1e-15 {
+    if area <= crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     let sign = if twice_area >= 0.0 { 1.0 } else { -1.0 };
