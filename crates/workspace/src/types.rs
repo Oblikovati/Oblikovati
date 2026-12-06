@@ -5,7 +5,8 @@ use oblikovati_foundation::DomainError;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// Headless camera state owned by [`crate::Workspace`] so `camera.*` wire methods work without a viewport.
+/// Headless camera state owned by [`crate::Workspace`] so canonical `view.*` wire methods work
+/// without a viewport.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CameraState {
@@ -21,9 +22,9 @@ impl Default for CameraState {
         Self {
             eye: [10.0, 10.0, 10.0],
             target: [0.0, 0.0, 0.0],
-            up: [0.0, 0.0, 1.0],
+            up: [0.0, 1.0, 0.0],
             fov_degrees: 45.0,
-            orthographic: false,
+            orthographic: true,
         }
     }
 }

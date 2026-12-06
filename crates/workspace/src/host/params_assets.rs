@@ -2,12 +2,11 @@
 //! Parameter, unit, material, appearance, and color-scheme wire routing for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::{session::OpenDocument, workspace::Workspace};
+use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::ASSET_PROJECT, wire::*};
 use oblikovati_assets::{AssetChange, AssetWireService, DocumentAssets};
 use oblikovati_foundation::{Document, DocumentId, DocumentKind, UnitsOfMeasure};
 use oblikovati_parameters::{ParameterSheet, ParameterWireService};
-use oblikovati_storage::DocumentFiles;
 
 pub(super) const MUTATION_METHODS: &[&str] = &[
     METHOD_PARAMETERS_ADD,
@@ -28,8 +27,8 @@ pub(super) const MUTATION_METHODS: &[&str] = &[
     METHOD_PARAMETERS_GROUPS_REMOVE_MEMBER,
 ];
 
-pub(super) fn try_dispatch<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+pub(super) fn try_dispatch(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
@@ -49,8 +48,8 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     try_parameter_or_unit(ws, method, request)
 }
 
-fn try_parameter_or_unit<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn try_parameter_or_unit(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
@@ -63,8 +62,8 @@ fn try_parameter_or_unit<F: DocumentFiles>(
     None
 }
 
-fn dispatch_param_query<F: DocumentFiles>(
-    ws: &Workspace<F>,
+fn dispatch_param_query(
+    ws: &WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -76,8 +75,8 @@ fn dispatch_param_query<F: DocumentFiles>(
     ParameterWireService::dispatch_query(sheet, method, request)
 }
 
-fn dispatch_param_mutation<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn dispatch_param_mutation(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -90,8 +89,8 @@ fn dispatch_param_mutation<F: DocumentFiles>(
     Ok(reply)
 }
 
-fn mutate_document_params<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn mutate_document_params(
+    ws: &mut WorkspaceState,
     id: DocumentId,
     method: &str,
     request: &[u8],
@@ -296,8 +295,8 @@ fn apply_group_member(
     encode_wire_reply(&ParameterWireService::group_membership(sheet, args, add)?)
 }
 
-fn dispatch_asset_query<F: DocumentFiles>(
-    ws: &Workspace<F>,
+fn dispatch_asset_query(
+    ws: &WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -316,8 +315,8 @@ fn dispatch_asset_query<F: DocumentFiles>(
     )
 }
 
-fn dispatch_asset_command<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn dispatch_asset_command(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -339,8 +338,8 @@ fn dispatch_asset_command<F: DocumentFiles>(
     Ok(reply)
 }
 
-fn commit_asset_change<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn commit_asset_change(
+    ws: &mut WorkspaceState,
     change: AssetChange,
     method: &str,
 ) -> Result<(), Error> {
@@ -354,8 +353,8 @@ fn commit_asset_change<F: DocumentFiles>(
     commit_document_assets(ws, id, updated, method)
 }
 
-fn active_doc_assets<F: DocumentFiles>(
-    ws: &Workspace<F>,
+fn active_doc_assets(
+    ws: &WorkspaceState,
     method: &str,
 ) -> Result<(DocumentId, DocumentAssets), Error> {
     let id = ws
@@ -386,8 +385,8 @@ fn apply_document_asset(assets: &mut DocumentAssets, change: AssetChange) -> Res
     }
 }
 
-fn dispatch_asset_assignment<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn dispatch_asset_assignment(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -405,8 +404,8 @@ fn dispatch_asset_assignment<F: DocumentFiles>(
     ok_reply()
 }
 
-fn commit_document_assets<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn commit_document_assets(
+    ws: &mut WorkspaceState,
     id: DocumentId,
     assets: DocumentAssets,
     label: &str,

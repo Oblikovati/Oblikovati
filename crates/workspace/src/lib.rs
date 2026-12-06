@@ -17,6 +17,7 @@ mod workspace;
 mod workspace_catalog;
 mod workspace_edits;
 mod workspace_io;
+mod workspace_state;
 
 #[cfg(test)]
 mod coverage_unit_tests;

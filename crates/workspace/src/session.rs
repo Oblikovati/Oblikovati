@@ -253,17 +253,18 @@ impl<D: Document> DocumentSession<D> {
         Ok(())
     }
 
-    /// Run an atomic closure inside an implicit transaction (refuses nesting).
+    /// Run an atomic closure inside an implicit transaction, or stage into the active open
+    /// transaction when one is already open (`transaction.begin` .. `transaction.end` / `abort`).
     pub fn edit_atomic<R>(
         &mut self,
         name: impl Into<String>,
         f: impl FnOnce(&mut D) -> Result<R, DomainError>,
     ) -> Result<(R, Option<u64>), DomainError> {
         if self.in_transaction() {
-            return Err(DomainError::History {
-                operation: "edit_atomic",
-                detail: "cannot nest atomic edit inside an open transaction".into(),
-            });
+            let mut staged = self.history.current().clone();
+            let result = f(&mut staged)?;
+            *self.history.active_transaction_mut()? = staged;
+            return Ok((result, None));
         }
         let doc = self.begin_transaction(name)?;
         match f(doc) {
@@ -273,6 +274,12 @@ impl<D: Document> DocumentSession<D> {
                 Err(err)
             }
         }
+    }
+
+    /// Apply an evaluation-derived update in place without pushing an undo record,
+    /// clearing redo history, or marking a clean document dirty.
+    pub(crate) fn sync_derived_in_place(&mut self, f: impl FnOnce(&mut D)) {
+        self.history.sync_derived_in_place(f);
     }
 
     /// Undo the latest committed transaction and return the updated generation.

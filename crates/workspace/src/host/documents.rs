@@ -2,14 +2,12 @@
 //! Document lifecycle, update/rebuild, and transaction wire handlers for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::{session::OpenDocument, workspace::Workspace};
+use crate::{session::OpenDocument, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
-use oblikovati_part::{FeatureEvaluationStatus, PartFeatureSlice};
+use oblikovati_part::FeatureEvaluationStatus;
 use oblikovati_storage::DocumentFiles;
 use std::path::Path;
-
-const METHOD_DOCUMENTS_ACTIVE: &str = "documents.active";
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_APPLICATION_API_VERSION,
@@ -19,7 +17,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENTS_SAVE_AS,
     METHOD_DOCUMENTS_CLOSE,
     METHOD_DOCUMENTS_LIST,
-    METHOD_DOCUMENTS_ACTIVE,
     METHOD_DOCUMENTS_ACTIVATE,
     METHOD_DOCUMENTS_UPDATE,
     METHOD_DOCUMENTS_REBUILD,
@@ -47,7 +44,7 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
         return try_document(ws, guids, version, method, request);
     }
     if method.starts_with("transaction.") {
-        return super::transactions::try_transaction(ws, method, request);
+        return super::transactions::try_transaction(&mut ws.state, method, request);
     }
     None
 }
@@ -68,24 +65,25 @@ fn try_document<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
-        METHOD_DOCUMENTS_CREATE => doc_create(ws, guids, version, request),
         METHOD_DOCUMENTS_OPEN => doc_open(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE => doc_save(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE_AS => doc_save_as(ws, guids, version, request),
-        METHOD_DOCUMENTS_CLOSE => doc_close(ws, request),
-        METHOD_DOCUMENTS_LIST => doc_list(ws),
-        METHOD_DOCUMENTS_ACTIVE => doc_active(ws),
-        METHOD_DOCUMENTS_ACTIVATE => doc_activate(ws, request),
-        _ => return try_document_eval(ws, method, request),
+        _ => return try_document_state(&mut ws.state, guids, version, method, request),
     })
 }
 
-fn try_document_eval<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn try_document_state(
+    ws: &mut WorkspaceState,
+    guids: &mut dyn GuidSource,
+    version: &str,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
+        METHOD_DOCUMENTS_CREATE => doc_create(ws, guids, version, request),
+        METHOD_DOCUMENTS_CLOSE => doc_close(ws, request),
+        METHOD_DOCUMENTS_LIST => doc_list(ws),
+        METHOD_DOCUMENTS_ACTIVATE => doc_activate(ws, request),
         METHOD_DOCUMENTS_UPDATE => doc_update(ws, request, false),
         METHOD_DOCUMENTS_REBUILD => doc_update(ws, request, true),
         METHOD_DOCUMENTS_REQUIRES_UPDATE => doc_requires_update(ws),
@@ -93,8 +91,8 @@ fn try_document_eval<F: DocumentFiles>(
     })
 }
 
-fn doc_create<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn doc_create(
+    ws: &mut WorkspaceState,
     guids: &mut dyn GuidSource,
     version: &str,
     request: &[u8],
@@ -122,7 +120,7 @@ fn doc_open<F: DocumentFiles>(
     let id = ws
         .open_document(Path::new(&args.full_document_name), version, guids)
         .map_err(|e| Error(e.to_string()))?;
-    encode_wire_reply(&document_info(ws, id)?)
+    encode_wire_reply(&document_info(&ws.state, id)?)
 }
 
 fn doc_save<F: DocumentFiles>(
@@ -132,7 +130,7 @@ fn doc_save<F: DocumentFiles>(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: SaveDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE, request)?;
-    let id = resolve_doc_id(ws, args.document)?;
+    let id = resolve_doc_id(&ws.state, args.document)?;
     ws.save_document(id, version, guids)
         .map_err(|e| Error(e.to_string()))?;
     ok_reply()
@@ -145,13 +143,13 @@ fn doc_save_as<F: DocumentFiles>(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: SaveDocumentAsArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE_AS, request)?;
-    let id = resolve_doc_id(ws, args.document)?;
+    let id = resolve_doc_id(&ws.state, args.document)?;
     ws.save_document_as(id, Path::new(&args.new_full_document_name), version, guids)
         .map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
-fn doc_close<F: DocumentFiles>(ws: &mut Workspace<F>, request: &[u8]) -> Result<Vec<u8>, Error> {
+fn doc_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CloseDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_CLOSE, request)?;
     let id = resolve_doc_id(ws, args.id)?;
     ws.close_document(id, args.force)
@@ -159,7 +157,7 @@ fn doc_close<F: DocumentFiles>(ws: &mut Workspace<F>, request: &[u8]) -> Result<
     ok_reply()
 }
 
-fn doc_list<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, Error> {
+fn doc_list(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let docs: Vec<DocumentInfo> = ws
         .documents()
         .keys()
@@ -170,14 +168,7 @@ fn doc_list<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, Error> {
     })
 }
 
-fn doc_active<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, Error> {
-    let id = ws
-        .active_document_id()
-        .ok_or_else(|| Error("documents.active: no active document".into()))?;
-    encode_wire_reply(&document_info(ws, id)?)
-}
-
-fn doc_activate<F: DocumentFiles>(ws: &mut Workspace<F>, request: &[u8]) -> Result<Vec<u8>, Error> {
+fn doc_activate(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ActivateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_ACTIVATE, request)?;
     let id = DocumentId::new(args.id).map_err(|e| Error(e.to_string()))?;
     ws.set_active_document(id)
@@ -185,7 +176,7 @@ fn doc_activate<F: DocumentFiles>(ws: &mut Workspace<F>, request: &[u8]) -> Resu
     encode_wire_reply(&document_info(ws, id)?)
 }
 
-fn doc_requires_update<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, Error> {
+fn doc_requires_update(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let doc = ws
         .active_document()
         .ok_or_else(|| Error("documents.requiresUpdate: no active document".into()))?;
@@ -194,11 +185,7 @@ fn doc_requires_update<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, E
     })
 }
 
-fn doc_update<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    request: &[u8],
-    rebuild: bool,
-) -> Result<Vec<u8>, Error> {
+fn doc_update(ws: &mut WorkspaceState, request: &[u8], rebuild: bool) -> Result<Vec<u8>, Error> {
     let args: UpdateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_UPDATE, request)?;
     let id = active_id(ws)?;
     if rebuild {
@@ -219,8 +206,8 @@ fn doc_update<F: DocumentFiles>(
     })
 }
 
-fn evaluate_active_document<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn evaluate_active_document(
+    ws: &mut WorkspaceState,
     id: DocumentId,
 ) -> Result<Vec<FeatureError>, Error> {
     let kind = ws
@@ -239,64 +226,16 @@ fn ws_err(e: impl std::fmt::Display) -> Error {
     Error(e.to_string())
 }
 
-fn evaluate_part_update<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn evaluate_part_update(
+    ws: &mut WorkspaceState,
     id: DocumentId,
 ) -> Result<Vec<FeatureError>, Error> {
-    refresh_part_cut_edges(ws, id);
+    let _ = ws.sync_part_cut_edges(id);
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
     let Some(part) = ws.document(id).and_then(OpenDocument::as_part) else {
         return Ok(Vec::new());
     };
     Ok(collect_feature_errors(part.document(), &evaluated))
-}
-
-fn refresh_part_cut_edges<F: DocumentFiles>(ws: &mut Workspace<F>, id: DocumentId) {
-    let Some(part) = ws.document(id).and_then(OpenDocument::as_part) else {
-        return;
-    };
-    for sid in work_plane_sketch_ids(part.document()) {
-        refresh_single_cut_edge_sketch(ws, id, sid);
-    }
-}
-
-fn work_plane_sketch_ids(doc: &oblikovati_part::PartDocument) -> Vec<u64> {
-    doc.sketches()
-        .sketches()
-        .iter()
-        .filter(|s| {
-            matches!(
-                s.placement(),
-                oblikovati_sketch::SketchPlacement::WorkPlane(_)
-            )
-        })
-        .filter(|s| !s.geometry().lines().is_empty())
-        .map(|s| s.id().0)
-        .collect()
-}
-
-fn refresh_single_cut_edge_sketch<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    id: DocumentId,
-    sid: u64,
-) {
-    let Some(mut copy) = ws
-        .document(id)
-        .and_then(OpenDocument::as_part)
-        .map(|s| s.document().clone())
-    else {
-        return;
-    };
-    let req = format!(r#"{{"sketchIndex":{sid}}}"#);
-    let svc = ws.part_service_mut(id);
-    if PartFeatureSlice::dispatch_wire(&mut copy, svc, METHOD_SKETCH_PROJECT_CUT_EDGES, &req)
-        .is_ok()
-    {
-        let _ = ws.edit_part(id, "Refresh Cut Edges", |doc| {
-            *doc = copy;
-            Ok(())
-        });
-    }
 }
 
 fn collect_feature_errors(
@@ -346,25 +285,19 @@ fn feature_meta(
         .unwrap_or_else(|| (format!("Feature{}", id.0), "feature".into()))
 }
 
-pub(super) fn active_id<F: DocumentFiles>(ws: &Workspace<F>) -> Result<DocumentId, Error> {
+pub(super) fn active_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     ws.active_document_id()
         .ok_or_else(|| Error("no active document".into()))
 }
 
-pub(super) fn resolve_doc_id<F: DocumentFiles>(
-    ws: &Workspace<F>,
-    raw: u64,
-) -> Result<DocumentId, Error> {
+pub(super) fn resolve_doc_id(ws: &WorkspaceState, raw: u64) -> Result<DocumentId, Error> {
     if raw == 0 {
         return active_id(ws);
     }
     DocumentId::new(raw).map_err(|e| Error(e.to_string()))
 }
 
-fn document_info<F: DocumentFiles>(
-    ws: &Workspace<F>,
-    id: DocumentId,
-) -> Result<DocumentInfo, Error> {
+fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Error> {
     let doc = ws
         .document(id)
         .ok_or_else(|| Error(format!("document {}: not found", id.raw())))?;

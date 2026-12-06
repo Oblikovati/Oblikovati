@@ -5,12 +5,18 @@ use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
-use crate::{session::OpenDocument, workspace::Workspace};
+use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_foundation::{DatumFeatureId, Document, DocumentId, DomainError};
+use oblikovati_foundation::{DatumFeatureId, Dimension, Document, DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId, SketchPlane};
-use oblikovati_storage::DocumentFiles;
+
+// tol:geometric — 2D sketch endpoint snap window (cm) when reusing an existing sketch point.
+const SKETCH_POINT_SNAP_TOL_CM: f64 = 1.0e-6;
+// tol:numerical — determinant threshold for detecting collinear 3-point circle/arc inputs.
+const CIRCUMCIRCLE_COLLINEAR_TOL: f64 = 1.0e-12;
+// tol:geometric — minimum positive circumcircle radius floor (cm).
+const MIN_CIRCLE_RADIUS_CM: f64 = 1.0e-9;
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_CREATE,
@@ -21,8 +27,8 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_ADD_CONSTRAINT,
 ];
 
-pub(super) fn try_dispatch<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+pub(super) fn try_dispatch(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
@@ -37,10 +43,7 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     })
 }
 
-fn sketch_create<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
+fn sketch_create(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CreateSketchArgs = decode_wire_arguments(METHOD_SKETCH_CREATE, request)?;
     let id = active_part_id(ws)?;
     let (sketch_id, _) = ws
@@ -84,10 +87,7 @@ fn origin_plane(name: &str) -> SketchPlane {
     }
 }
 
-fn sketch_add_entity<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
+fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddSketchEntityArgs = decode_wire_arguments(METHOD_SKETCH_ADD_ENTITY, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws
@@ -135,7 +135,7 @@ fn add_point_entity(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
-    let pts = extract_points(args);
+    let pts = extract_points(doc, args)?;
     let pos = *pts
         .first()
         .ok_or_else(|| sketch_err("point requires 1 point"))?;
@@ -149,7 +149,7 @@ fn add_line_entity(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
-    let pts = extract_points(args);
+    let pts = extract_points(doc, args)?;
     if pts.len() < 2 {
         return Err(sketch_err("line requires 2 points"));
     }
@@ -168,7 +168,7 @@ fn find_or_add_point(
     if let Some(existing) = geom
         .points()
         .iter()
-        .find(|p| (p.position[0] - pos[0]).hypot(p.position[1] - pos[1]) < 1e-6)
+        .find(|p| (p.position[0] - pos[0]).hypot(p.position[1] - pos[1]) < SKETCH_POINT_SNAP_TOL_CM)
     {
         return Ok(existing.id);
     }
@@ -182,7 +182,7 @@ fn add_circle_entity(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
-    let pts = extract_points(args);
+    let pts = extract_points(doc, args)?;
     if args.variant == "threePoint" {
         return add_three_point_circle(doc, geom, &pts);
     }
@@ -229,14 +229,13 @@ fn add_arc_entity(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
-    let pts = extract_points(args);
+    let pts = extract_points(doc, args)?;
     if pts.len() < 3 {
         return Err(sketch_err("arc requires 3 points"));
     }
     let (center_pt, start_pt, end_pt, ccw) = if args.variant == "threePoint" {
         let (c, _) = circumcircle_cm(pts[0], pts[1], pts[2])?;
-        let (s, m, e) = (mm_to_cm(pts[0]), mm_to_cm(pts[1]), mm_to_cm(pts[2]));
-        (c, s, e, arc_is_ccw(c, s, m, e))
+        (c, pts[0], pts[2], arc_is_ccw(c, pts[0], pts[1], pts[2]))
     } else {
         (pts[0], pts[1], pts[2], true)
     };
@@ -282,33 +281,26 @@ fn resolve_radius(doc: &PartDocument, raw: &str) -> Result<(f64, Option<u64>), D
             .ok_or_else(|| sketch_err(format!("parameter {trimmed:?} has no numeric value")))?;
         return Ok((val, Some(pid)));
     }
-    let val = parse_length_cm(trimmed).ok_or_else(|| sketch_err("valid circle radius"))?;
+    let qty = doc
+        .parameters()
+        .evaluate_expression(trimmed)
+        .map_err(|_| sketch_err("valid circle radius"))?;
+    let val = match qty.dimension {
+        Dimension::Length => qty.value,
+        Dimension::Unitless => {
+            doc.parameters()
+                .units()
+                .from_preferred(qty.value, Dimension::Length)
+                .value
+        }
+        _ => return Err(sketch_err("valid circle radius length")),
+    };
     Ok((val, None))
 }
 
-fn parse_length_cm(raw: &str) -> Option<f64> {
-    let mut parts = raw.split_whitespace();
-    let num = parts
-        .next()?
-        .parse::<f64>()
-        .ok()
-        .filter(|v| v.is_finite())?;
-    match parts.next().unwrap_or("cm").to_ascii_lowercase().as_str() {
-        "mm" => Some(num * 0.1),
-        "m" => Some(num * 100.0),
-        "in" => Some(num * 2.54),
-        _ => Some(num),
-    }
-}
-
-fn mm_to_cm(pt: [f64; 2]) -> [f64; 2] {
-    [pt[0] * 0.1, pt[1] * 0.1]
-}
-
 fn circumcircle_cm(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<([f64; 2], f64), DomainError> {
-    let (a, b, c) = (mm_to_cm(a), mm_to_cm(b), mm_to_cm(c));
     let d = 2.0 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
-    if d.abs() < 1e-12 {
+    if d.abs() < CIRCUMCIRCLE_COLLINEAR_TOL {
         return Err(sketch_err("three points must not be collinear"));
     }
     let (a2, b2, c2) = (
@@ -318,7 +310,7 @@ fn circumcircle_cm(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<([f64; 2], f
     );
     let ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
     let uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
-    let r = (ux - a[0]).hypot(uy - a[1]).max(1e-9);
+    let r = (ux - a[0]).hypot(uy - a[1]).max(MIN_CIRCLE_RADIUS_CM);
     Ok(([ux, uy], r))
 }
 
@@ -329,15 +321,25 @@ fn arc_is_ccw(c: [f64; 2], s: [f64; 2], m: [f64; 2], e: [f64; 2]) -> bool {
     norm(ang(m) - ang(s)) < norm(ang(e) - ang(s))
 }
 
-fn extract_points(args: &AddSketchEntityArgs) -> Vec<[f64; 2]> {
+fn extract_points(
+    doc: &PartDocument,
+    args: &AddSketchEntityArgs,
+) -> Result<Vec<[f64; 2]>, DomainError> {
+    let units = doc.parameters().units();
     let mut out = Vec::new();
     for entry in args.points.as_deref().unwrap_or_default() {
         let Some(coords) = entry else { continue };
-        if coords.len() >= 2 {
-            out.push([coords[0], coords[1]]);
+        if coords.len() < 2 {
+            continue;
         }
+        let x = units.from_preferred(coords[0], Dimension::Length).value;
+        let y = units.from_preferred(coords[1], Dimension::Length).value;
+        if !coords[0].is_finite() || !coords[1].is_finite() || !x.is_finite() || !y.is_finite() {
+            return Err(sketch_err("finite sketch point coordinates"));
+        }
+        out.push([x, y]);
     }
-    out
+    Ok(out)
 }
 
 pub(super) fn resolve_sketch_id(
@@ -362,7 +364,7 @@ fn alloc_entity(doc: &mut PartDocument) -> Result<SketchEntityId, DomainError> {
     ))
 }
 
-pub(super) fn active_part_id<F: DocumentFiles>(ws: &Workspace<F>) -> Result<DocumentId, Error> {
+pub(super) fn active_part_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("sketch: no active document".into()))?;
@@ -372,7 +374,7 @@ pub(super) fn active_part_id<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Docu
     Ok(id)
 }
 
-pub(super) fn active_part<F: DocumentFiles>(ws: &Workspace<F>) -> Result<&PartDocument, Error> {
+pub(super) fn active_part(ws: &WorkspaceState) -> Result<&PartDocument, Error> {
     ws.active_document()
         .and_then(OpenDocument::as_part)
         .map(|s| s.document())

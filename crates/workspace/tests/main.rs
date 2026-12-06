@@ -6,4 +6,6 @@ use serde as _;
 use serde_yaml_ng as _;
 
 mod cross_document_propagation;
+mod review_b1_b2;
+mod review_b3_b5;
 mod unified_inventory;

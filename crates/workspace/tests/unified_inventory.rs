@@ -60,10 +60,10 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
         .as_i64()
         .unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [4.0, 0.0]],
-        [[4.0, 0.0], [4.0, 3.0]],
-        [[4.0, 3.0], [0.0, 3.0]],
-        [[0.0, 3.0], [0.0, 0.0]],
+        [[0.0, 0.0], [40.0, 0.0]],
+        [[40.0, 0.0], [40.0, 30.0]],
+        [[40.0, 30.0], [0.0, 30.0]],
+        [[0.0, 30.0], [0.0, 0.0]],
     ] {
         call_ok(
             caller,
@@ -96,7 +96,7 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let fillet = call_ok(
         caller,
         "features.add",
-        json!({"kind": "fillet", "args": {"name": "Fillet1", "radius": 0.2, "edgeRefs": [edge_key]}}),
+        json!({"kind": "fillet", "args": {"name": "Fillet1", "radius": "2 mm", "edgeRefs": [edge_key]}}),
     );
     assert!(fillet["id"].as_u64().unwrap() > 0);
 
@@ -105,10 +105,10 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
         .as_i64()
         .unwrap();
     for [a, b] in [
-        [[8.0, 0.0], [10.0, 0.0]],
-        [[10.0, 0.0], [10.0, 2.0]],
-        [[10.0, 2.0], [8.0, 2.0]],
-        [[8.0, 2.0], [8.0, 0.0]],
+        [[80.0, 0.0], [100.0, 0.0]],
+        [[100.0, 0.0], [100.0, 20.0]],
+        [[100.0, 20.0], [80.0, 20.0]],
+        [[80.0, 20.0], [80.0, 0.0]],
     ] {
         call_ok(
             caller,
@@ -130,7 +130,7 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let c1 = call_ok(
         caller,
         "sketch.addEntity",
-        json!({"sketchIndex": sk_loft_a, "kind": "circle", "points": [[18.0, 0.0]], "radius": "1.5"}),
+        json!({"sketchIndex": sk_loft_a, "kind": "circle", "points": [[180.0, 0.0]], "radius": "15 mm"}),
     )["entityId"]
         .as_u64()
         .unwrap();
@@ -147,7 +147,7 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let c2 = call_ok(
         caller,
         "sketch.addEntity",
-        json!({"sketchIndex": sk_loft_b, "kind": "circle", "points": [[18.0, 0.0]], "radius": "0.9"}),
+        json!({"sketchIndex": sk_loft_b, "kind": "circle", "points": [[180.0, 0.0]], "radius": "9 mm"}),
     )["entityId"]
         .as_u64()
         .unwrap();
@@ -173,10 +173,10 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
             >= 2
     );
     assert!(
-        call_ok(caller, "body.physicalProperties", json!({}))["volume"]
+        call_ok(caller, "body.physicalProperties", json!({}))["volumeMm3"]
             .as_f64()
             .unwrap()
-            > 36.0
+            > 30_000.0
     );
     assert_eq!(
         call_ok(caller, "commands.execute", json!({"id": "Modify.Fillet"}))["ok"],

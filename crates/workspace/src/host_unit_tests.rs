@@ -58,14 +58,13 @@ fn workspace_host_handles_documents_transactions_parameters_assets_and_camera() 
         json!({"type": "part", "name": "Block"}),
     );
     let pid = p["id"].as_u64().unwrap();
-    assert_eq!(call_json(&host, "documents.active", json!({}))["id"], pid);
-    assert_eq!(
-        call_json(&host, "documents.list", json!({}))["documents"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    let docs = call_json(&host, "documents.list", json!({}))["documents"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(docs.len(), 1);
+    assert_eq!(docs[0]["id"], pid);
+    assert_eq!(docs[0]["active"], true);
 
     call_json(
         &host,
@@ -137,17 +136,45 @@ fn workspace_host_handles_documents_transactions_parameters_assets_and_camera() 
 
     let cam = call_json(
         &host,
-        "camera.set",
-        json!({"eye": [5.0, 5.0, 5.0], "target": [0.0, 0.0, 0.0], "fovDegrees": 50.0}),
+        "view.setCamera",
+        json!({
+            "eye": [5.0, 5.0, 5.0],
+            "target": [0.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "fov": 0.8
+        }),
     );
-    assert_eq!(cam["fovDegrees"], 50.0);
-    assert_eq!(call_json(&host, "camera.get", json!({}))["eye"][0], 5.0);
-    call_json(&host, "camera.view", json!({"view": "front"}));
-    call_json(&host, "camera.view", json!({"view": "top"}));
-    call_json(&host, "camera.view", json!({"view": "right"}));
-    call_json(&host, "camera.orbit", json!({"yawRadians": 0.5}));
-    call_json(&host, "camera.zoom", json!({"factor": 2.0}));
-    call_json(&host, "camera.fit", json!({}));
+    assert!((cam["fov"].as_f64().unwrap() - 0.8).abs() < 1e-6);
+    assert_eq!(call_json(&host, "view.getCamera", json!({}))["eye"][0], 5.0);
+    call_json(
+        &host,
+        "view.setOrientation",
+        json!({"orientation": oblikovati_api::types::FRONT_VIEW_ORIENTATION.0}),
+    );
+    call_json(
+        &host,
+        "view.setOrientation",
+        json!({"orientation": oblikovati_api::types::TOP_VIEW_ORIENTATION.0}),
+    );
+    call_json(
+        &host,
+        "view.setOrientation",
+        json!({"orientation": oblikovati_api::types::ISO_TOP_RIGHT_VIEW_ORIENTATION.0}),
+    );
+    assert!(call_json(&host, "view.getDisplayMode", json!({}))["name"].is_string());
+    let dm = call_json(
+        &host,
+        "view.setDisplayMode",
+        json!({"mode": oblikovati_api::types::WIREFRAME_RENDERING.0}),
+    );
+    assert_eq!(dm["name"], "Wireframe");
+    assert!(
+        call_json(&host, "view.listDisplayModes", json!({}))["modes"]
+            .as_array()
+            .unwrap()
+            .len()
+            >= 11
+    );
 
     assert!(
         call_json(&host, "commands.list", json!({}))["commands"]
@@ -209,27 +236,27 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "point", "points": [[1.0, 1.0]]}),
+        json!({"sketchIndex": sid, "kind": "point", "points": [[10.0, 10.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 0.0], [4.0, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 0.0], [40.0, 0.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[4.0, 0.0], [4.0, 3.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[40.0, 0.0], [40.0, 30.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[4.0, 3.0], [0.0, 3.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[40.0, 30.0], [0.0, 30.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 3.0], [0.0, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 30.0], [0.0, 0.0]]}),
     );
     assert!(
         !call_json(&host, "sketch.entities", json!({"sketchIndex": sid}))["entities"]
@@ -254,7 +281,8 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
         json!({"id": fid, "scalars": [{"index": 0, "value": "5"}]}),
     );
     let props = call_json(&host, "body.physicalProperties", json!({}));
-    assert!((props["volume"].as_f64().unwrap() - 60.0).abs() < 1e-2);
+    assert!((props["volumeMm3"].as_f64().unwrap() - 60_000.0).abs() < 10.0);
+    assert!((props["densityGCm3"].as_f64().unwrap() - 1.0).abs() < 1e-6);
     assert_eq!(
         call_json(&host, "body.list", json!({}))["bodies"]
             .as_array()

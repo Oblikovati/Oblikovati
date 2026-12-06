@@ -94,6 +94,11 @@ impl WorkspaceDependencies {
         self.drawing_source_generations.remove(&id);
     }
 
+    /// Remove all outgoing consumer dependency edges for `consumer` prior to live re-linking.
+    pub fn clear_consumer_edges(&mut self, consumer: DocumentId) {
+        self.edges.retain(|e| e.consumer != consumer);
+    }
+
     /// List all registered cross-document dependency edges.
     pub fn edges(&self) -> Vec<DependencyEdge> {
         self.edges.iter().cloned().collect()
@@ -105,12 +110,7 @@ impl WorkspaceDependencies {
         let mut queue = VecDeque::from([source]);
         let mut ordered = Vec::new();
         while let Some(current) = queue.pop_front() {
-            for edge in self.edges.iter().filter(|e| e.source == current) {
-                if visited.insert(edge.consumer) {
-                    ordered.push(edge.consumer);
-                    queue.push_back(edge.consumer);
-                }
-            }
+            enqueue_direct_consumers(&self.edges, current, &mut visited, &mut ordered, &mut queue);
         }
         ordered
     }
@@ -225,6 +225,22 @@ impl WorkspaceDependencies {
         } else if let Some(asm) = self.assembly_snapshots.get(&edge.source) {
             registry.insert_assembly(&edge.reference, Arc::clone(asm));
         }
+    }
+}
+
+fn enqueue_direct_consumers(
+    edges: &BTreeSet<DependencyEdge>,
+    current: DocumentId,
+    visited: &mut BTreeSet<DocumentId>,
+    ordered: &mut Vec<DocumentId>,
+    queue: &mut VecDeque<DocumentId>,
+) {
+    for edge in edges.iter().filter(|e| e.source == current) {
+        if !visited.insert(edge.consumer) {
+            continue;
+        }
+        ordered.push(edge.consumer);
+        queue.push_back(edge.consumer);
     }
 }
 

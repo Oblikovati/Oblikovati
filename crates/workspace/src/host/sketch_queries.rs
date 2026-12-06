@@ -5,18 +5,14 @@ use super::{
     decode_wire_arguments, encode_wire_reply, ok_reply,
     sketch::{active_part, active_part_id, resolve_sketch_id, sketch_err},
 };
-use crate::workspace::Workspace;
+use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{Document, DocumentGuid, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId};
-use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeSet;
 
-pub(super) fn constrain_add<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
+pub(super) fn constrain_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddConstraintArgs = decode_wire_arguments(METHOD_SKETCH_ADD_CONSTRAINT, request)?;
     let id = active_part_id(ws)?;
     ws.edit_part(id, "Add Constraint", |doc| apply_constraint(doc, &args))
@@ -93,10 +89,7 @@ fn center_or_point(geom: &Sketch2D, id: SketchEntityId) -> SketchEntityId {
         .map_or(id, |c| c.center)
 }
 
-pub(super) fn sketch_entities<F: DocumentFiles>(
-    ws: &Workspace<F>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
+pub(super) fn sketch_entities(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_ENTITIES, request)?;
     let doc = active_part(ws)?;
     let sketch_id = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
@@ -230,10 +223,7 @@ fn arc_radius(geom: &Sketch2D, center: SketchEntityId, start: SketchEntityId) ->
     (s.position[0] - c.position[0]).hypot(s.position[1] - c.position[1])
 }
 
-pub(super) fn sketch_dimensions<F: DocumentFiles>(
-    ws: &Workspace<F>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
+pub(super) fn sketch_dimensions(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_DIMENSIONS, request)?;
     let doc = active_part(ws)?;
     let sketch_id = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
@@ -272,8 +262,8 @@ fn build_radius_dim(doc: &PartDocument, index: i64, pid: u64) -> DimensionInfo {
     }
 }
 
-pub(super) fn sketch_constraint_status<F: DocumentFiles>(
-    ws: &Workspace<F>,
+pub(super) fn sketch_constraint_status(
+    ws: &WorkspaceState,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_CONSTRAINT_STATUS, request)?;

@@ -8,13 +8,12 @@ use super::{
 };
 use crate::{
     session::{HistoryLabel, OpenDocument},
-    workspace::Workspace,
+    workspace_state::WorkspaceState,
 };
 use oblikovati_api::{Error, wire::*};
-use oblikovati_storage::DocumentFiles;
 
-pub(super) fn try_transaction<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+pub(super) fn try_transaction(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
@@ -30,7 +29,7 @@ pub(super) fn try_transaction<F: DocumentFiles>(
     })
 }
 
-fn tx_begin<F: DocumentFiles>(ws: &mut Workspace<F>, request: &[u8]) -> Result<Vec<u8>, Error> {
+fn tx_begin(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransactionBeginArgs = decode_wire_arguments(METHOD_TRANSACTION_BEGIN, request)?;
     let id = active_id(ws)?;
     let name = if args.label.is_empty() {
@@ -52,40 +51,42 @@ fn begin_open_tx(doc: &mut OpenDocument, name: String) -> Result<(), Error> {
     .map_err(|e| Error(e.to_string()))
 }
 
-fn tx_end<F: DocumentFiles>(ws: &mut Workspace<F>) -> Result<Vec<u8>, Error> {
+fn tx_end(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     let id = active_id(ws)?;
     let (kind, generation) = {
         let doc = ws.document_mut(id).expect("active");
         let generation = doc.commit().map_err(|e| Error(e.to_string()))?;
         (doc.kind(), generation)
     };
+    ws.relink_document_references(id);
     ws.after_document_mutated(id, kind, Some(generation))
         .map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
-fn tx_abort<F: DocumentFiles>(ws: &mut Workspace<F>) -> Result<Vec<u8>, Error> {
+fn tx_abort(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     let id = active_id(ws)?;
     ws.document_mut(id)
         .expect("active")
         .rollback()
         .map_err(|e| Error(e.to_string()))?;
+    ws.relink_document_references(id);
     ok_reply()
 }
 
-fn tx_undo<F: DocumentFiles>(ws: &mut Workspace<F>) -> Result<Vec<u8>, Error> {
+fn tx_undo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     let id = active_id(ws)?;
     ws.undo(id).map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
-fn tx_redo<F: DocumentFiles>(ws: &mut Workspace<F>) -> Result<Vec<u8>, Error> {
+fn tx_redo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     let id = active_id(ws)?;
     ws.redo(id).map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
-fn tx_state<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, Error> {
+fn tx_state(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let doc = ws
         .active_document()
         .ok_or_else(|| Error("transaction.state: no active document".into()))?;
@@ -105,7 +106,7 @@ fn tx_state<F: DocumentFiles>(ws: &Workspace<F>) -> Result<Vec<u8>, Error> {
     })
 }
 
-fn tx_history<F: DocumentFiles>(ws: &Workspace<F>, request: &[u8]) -> Result<Vec<u8>, Error> {
+fn tx_history(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransactionHistoryArgs = decode_wire_arguments(METHOD_TRANSACTION_HISTORY, request)?;
     let id = resolve_doc_id(ws, args.document)?;
     let doc = ws

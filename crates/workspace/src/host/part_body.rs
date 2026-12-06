@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Part feature, datum, B-Rep, work-surface, and body wire routing for [`crate::WorkspaceHost`].
 
-use super::encode_wire_reply;
-use crate::{session::OpenDocument, workspace::Workspace};
-use oblikovati_api::{Error, wire::*};
+use super::{decode_wire_arguments, encode_wire_reply};
+use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use oblikovati_api::{Error, contract::Material, wire::*};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
-use oblikovati_storage::DocumentFiles;
+use oblikovati_part::{AnalyticBodyProperties, PartFeatureKind, PartFeatureSlice};
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_FEATURES_LIST,
@@ -33,8 +32,8 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_PROJECT_CUT_EDGES,
 ];
 
-pub(super) fn try_dispatch<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+pub(super) fn try_dispatch(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
@@ -42,7 +41,7 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
         return Some(features_list());
     }
     if method == METHOD_BODY_PHYSICAL_PROPS {
-        return Some(body_properties(ws));
+        return Some(body_properties(ws, request));
     }
     if METHODS.contains(&method) {
         return Some(dispatch_part_slice(ws, method, request));
@@ -62,26 +61,120 @@ fn features_list() -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ListFeatureKindsResult { kinds: Some(kinds) })
 }
 
-fn body_properties<F: DocumentFiles>(ws: &mut Workspace<F>) -> Result<Vec<u8>, Error> {
+fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: BodyPhysicalPropertiesArgs =
+        decode_wire_arguments(METHOD_BODY_PHYSICAL_PROPS, request)?;
     let id = active_part_id(ws)?;
+    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
+    let index = usize::try_from(args.body_index).map_err(|_| {
+        Error(format!(
+            "body index {}: expected non-negative solid body index",
+            args.body_index
+        ))
+    })?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
-    let volumes = evaluated
-        .all_body_volumes()
+    let props = evaluated
+        .solid_body_properties(index)
         .map_err(|e| Error(e.to_string()))?;
-    let total_volume: f64 = volumes.iter().map(|(_, _, v)| *v).sum();
-    let area: f64 = evaluated
-        .assembly_body_summaries()
-        .map(|rows| rows.iter().map(|r| r.properties.area).sum())
-        .unwrap_or(0.0);
-    encode_wire_reply(&serde_json::json!({
-        "bodyCount": volumes.len(),
-        "volume": total_volume,
-        "surfaceArea": area,
-    }))
+    let result = convert_mass_properties(&props, density)?;
+    encode_wire_reply(&result)
 }
 
-fn dispatch_part_slice<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn resolve_density(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    mut density: f64,
+    accuracy: &str,
+) -> Result<f64, Error> {
+    if !["", "low", "medium", "high"].contains(&accuracy) {
+        return Err(Error(format!(
+            "property accuracy {accuracy:?}: expected low, medium, high, or empty"
+        )));
+    }
+    if !density.is_finite() {
+        return Err(Error(format!("density {density}: expected finite g/cm³")));
+    }
+    if density == 0.0 {
+        density = active_part_material_density(ws, id)?;
+    }
+    Ok(if density <= 0.0 { 1.0 } else { density })
+}
+
+fn active_part_material_density(ws: &WorkspaceState, id: DocumentId) -> Result<f64, Error> {
+    let assets = ws
+        .document(id)
+        .and_then(OpenDocument::as_part)
+        .ok_or_else(|| Error("part: active document must be a Part".into()))?
+        .document()
+        .assets();
+    let Some(mat_id) = assets.assignments.part_material_id() else {
+        return Ok(1.0);
+    };
+    let prefs = ws.preferences();
+    let mat = assets
+        .resolve_material(&prefs.project_assets, &prefs.builtin_assets, mat_id)
+        .map_err(Error)?;
+    Ok(mat.density())
+}
+
+fn convert_mass_properties(
+    props: &AnalyticBodyProperties,
+    density: f64,
+) -> Result<MassPropertiesResult, Error> {
+    // Working lengths are cm; the canonical wire contract reports mm, grams, and g·mm².
+    let [cx, cy, cz] = props.geometry.centroid.map(|c| c * 10.0);
+    let tensor = props.inertia.map(|row| row.map(|v| v * density * 100.0));
+    let result = MassPropertiesResult {
+        volume_mm3: props.geometry.volume * 1000.0,
+        surface_area_mm2: props.area * 100.0,
+        mass_g: props.geometry.volume * density,
+        density_g_cm3: density,
+        centroid_x_mm: cx,
+        centroid_y_mm: cy,
+        centroid_z_mm: cz,
+        inertia_xx_gmm2: tensor[0][0],
+        inertia_yy_gmm2: tensor[1][1],
+        inertia_zz_gmm2: tensor[2][2],
+        inertia_xy_gmm2: tensor[0][1],
+        inertia_yz_gmm2: tensor[1][2],
+        inertia_zx_gmm2: tensor[2][0],
+        principal_moments_gmm2: props.principal_moments.map(|v| v * density * 100.0),
+        principal_axes: props.principal_axes,
+    };
+    verify_finite_mass_properties(&result)?;
+    Ok(result)
+}
+
+fn verify_finite_mass_properties(result: &MassPropertiesResult) -> Result<(), Error> {
+    let scalars = [
+        result.volume_mm3,
+        result.surface_area_mm2,
+        result.mass_g,
+        result.density_g_cm3,
+        result.centroid_x_mm,
+        result.centroid_y_mm,
+        result.centroid_z_mm,
+        result.inertia_xx_gmm2,
+        result.inertia_yy_gmm2,
+        result.inertia_zz_gmm2,
+        result.inertia_xy_gmm2,
+        result.inertia_yz_gmm2,
+        result.inertia_zx_gmm2,
+    ];
+    if scalars
+        .into_iter()
+        .chain(result.principal_moments_gmm2)
+        .any(|v| !v.is_finite())
+    {
+        return Err(Error(format!(
+            "converted body properties {result:?}: expected finite API units"
+        )));
+    }
+    Ok(())
+}
+
+fn dispatch_part_slice(
+    ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -97,8 +190,8 @@ fn dispatch_part_slice<F: DocumentFiles>(
     Ok(reply.into_bytes())
 }
 
-fn clone_active_part<F: DocumentFiles>(
-    ws: &Workspace<F>,
+fn clone_active_part(
+    ws: &WorkspaceState,
     id: DocumentId,
 ) -> Result<oblikovati_part::PartDocument, Error> {
     ws.document(id)
@@ -107,8 +200,8 @@ fn clone_active_part<F: DocumentFiles>(
         .ok_or_else(|| Error("part: active document must be a Part".into()))
 }
 
-fn commit_part_candidate<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
+fn commit_part_candidate(
+    ws: &mut WorkspaceState,
     id: DocumentId,
     method: &str,
     candidate: oblikovati_part::PartDocument,
@@ -135,7 +228,7 @@ fn is_mutating_part_method(method: &str) -> bool {
     )
 }
 
-fn active_part_id<F: DocumentFiles>(ws: &Workspace<F>) -> Result<DocumentId, Error> {
+fn active_part_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("part: no active document".into()))?;

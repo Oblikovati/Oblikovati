@@ -91,7 +91,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
         insert_all(&mut methods, &DRAWING_COMMAND_METHODS);
-        insert_all(&mut methods, assembly_drawing::QUERY_METHODS);
+        insert_all(&mut methods, assembly_drawing::EXTRA_METHODS);
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
         methods.insert(REPL_WIRE_METHOD.into());
         insert_all(&mut methods, commands_camera::METHODS);
@@ -104,34 +104,33 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
             return res;
         }
-        if let Some(res) = params_assets::try_dispatch(&mut ws, method, request) {
-            return res;
-        }
-        if let Some(res) = sketch::try_dispatch(&mut ws, method, request) {
-            return res;
-        }
-        self.dispatch_modeling(&mut ws, method, request)
+        dispatch_state(&mut ws.state, method, request)
     }
+}
 
-    fn dispatch_modeling(
-        &self,
-        ws: &mut Workspace<F>,
-        method: &str,
-        request: &[u8],
-    ) -> Result<Vec<u8>, Error> {
-        if let Some(res) = part_body::try_dispatch(ws, method, request) {
-            return res;
-        }
-        if let Some(res) = assembly_drawing::try_dispatch(ws, method, request) {
-            return res;
-        }
-        if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
-            return res;
-        }
-        Err(Error(format!(
-            "unsupported workspace wire method {method:?}"
-        )))
+fn dispatch_state(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    if let Some(res) = params_assets::try_dispatch(ws, method, request) {
+        return res;
     }
+    if let Some(res) = sketch::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = part_body::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = assembly_drawing::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
+        return res;
+    }
+    Err(Error(format!(
+        "unsupported workspace wire method {method:?}"
+    )))
 }
 
 impl<F: DocumentFiles> Caller for WorkspaceHost<'_, F> {
