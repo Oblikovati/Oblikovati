@@ -134,7 +134,7 @@ fn build_single_edge(e: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String
             let circ = Circle3::new(frame, e.curve.radius).map_err(|cause| cause.to_string())?;
             let a0 = e.curve.start_angle;
             let a1 = a0 + e.curve.sweep_angle;
-            if e.curve.sweep_angle.abs() >= 2.0 * std::f64::consts::PI - 1e-6 {
+            if e.curve.sweep_angle.abs() >= 2.0 * std::f64::consts::PI - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                 BRepBuilderAPIMakeEdge::from_circ(circ)
                     .map_err(|cause| format!("definition circle edge: {cause}"))?
                     .edge()
@@ -437,7 +437,7 @@ fn sew_faces(faces: &[Face]) -> Result<Shape, String> {
             .map_err(|cause| cause.to_string())?;
         return Ok(Shape::from(shell));
     }
-    let mut sewing = BRepBuilderAPISewing::new(1e-5, true, true, true, false);
+    let mut sewing = BRepBuilderAPISewing::new(crate::tolerances::COARSE_SOLVER_TOL, true, true, true, false);
     for f in faces {
         sewing
             .add(&Shape::from(f.clone()))

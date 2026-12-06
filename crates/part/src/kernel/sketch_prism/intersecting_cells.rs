@@ -73,7 +73,7 @@ struct CellProfileBuilder {
 impl CellProfileBuilder {
     fn new(weld: f64) -> Self {
         Self {
-            weld: weld.max(1e-6),
+            weld: weld.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL),
             next_vertex: 1,
             next_curve: 1,
             vertices: Vec::new(),
@@ -156,7 +156,7 @@ impl CellProfileBuilder {
                         Phase::Profile.native(Entity::Body, "edge circle".into(), cause)
                     })?;
                     let center = [circle.location().x(), circle.location().y()];
-                    if (last - first - std::f64::consts::TAU).abs() <= 1e-5 {
+                    if (last - first - std::f64::consts::TAU).abs() <= crate::tolerances::COARSE_SOLVER_TOL {
                         self.curves.push(ProfileCurve::Circle {
                             id: curve_id,
                             center,
@@ -242,7 +242,7 @@ fn point_to_segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
     let len_sq = dx * dx + dy * dy;
-    if len_sq <= 1e-24 {
+    if len_sq <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
         return (p[0] - a[0]).hypot(p[1] - a[1]);
     }
     let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len_sq).clamp(0., 1.);

@@ -165,7 +165,7 @@ pub(super) fn analyze_face(
         }
     };
     let delta_out = -h_far * (tan_draft - tan_orig);
-    if delta_out.abs() <= 1e-5 {
+    if delta_out.abs() <= crate::tolerances::COARSE_SOLVER_TOL {
         return None;
     }
     Some(AnalyzedFace {
@@ -212,7 +212,7 @@ pub(super) fn classify_lateral_surface(
             s_min = s_min.min(s_val);
             s_max = s_max.max(s_val);
         }
-        if s_max - s_min < 1e-5 {
+        if s_max - s_min < crate::tolerances::COARSE_SOLVER_TOL {
             return None;
         }
         return Some(LateralGeom::Plane {
@@ -456,7 +456,7 @@ fn unwrap_angular_span(verts: &[[f64; 3]], center: [f64; 2]) -> Option<(f64, f64
     }
     let min = angles.iter().copied().fold(f64::INFINITY, f64::min);
     let max = angles.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    if max - min < 1e-5 {
+    if max - min < crate::tolerances::COARSE_SOLVER_TOL {
         return None;
     }
     Some((min, max))
@@ -488,7 +488,7 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = dot3(v, v).sqrt();
-    if len < 1e-12 {
+    if len < crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     Some([v[0] / len, v[1] / len, v[2] / len])

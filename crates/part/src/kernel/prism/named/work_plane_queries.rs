@@ -197,7 +197,7 @@ impl NamedSolid {
             SurfaceType::Cylinder => {
                 let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
                 let axis_dir = *cyl.position().direction().coordinates();
-                if dot3(axis_dir, line.direction()).abs() < 1.0 - 1e-6 {
+                if dot3(axis_dir, line.direction()).abs() < 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                     return Err(
                         "tangent through edge: expected edge parallel to cylinder axis".into(),
                     );
@@ -240,7 +240,7 @@ impl NamedSolid {
             SurfaceType::Cylinder => {
                 let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
                 let axis = *cyl.position().direction().coordinates();
-                if dot3(normal, axis).abs() > 1e-6 {
+                if dot3(normal, axis).abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                     return Err(
                         "tangent parallel plane: expected reference plane parallel to cylinder axis"
                             .into(),
@@ -263,7 +263,7 @@ impl NamedSolid {
                 let center = *torus.position().location().coordinates();
                 let axis = *torus.position().direction().coordinates();
                 let axial = dot3(normal, axis).abs();
-                if axial >= 1.0 - 1e-6 {
+                if axial >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                     add3(center, scale3(normal, torus.minor_radius()))
                 } else {
                     let radial = normalize3(sub3(normal, scale3(axis, dot3(normal, axis))))
@@ -296,11 +296,11 @@ fn tangent_cylinder_point(
     let along = dot3(rel, axis_dir);
     let radial = sub3(rel, scale3(axis_dir, along));
     let dist = len3(radial);
-    if dist < radius - 1e-6 {
+    if dist < radius - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("tangent through point: point lies inside cylinder".into());
     }
     let u_r = normalize3(radial).ok_or("tangent through point: point lies on cylinder axis")?;
-    let normal = if (dist - radius).abs() <= 1e-5 {
+    let normal = if (dist - radius).abs() <= crate::tolerances::COARSE_SOLVER_TOL {
         u_r
     } else {
         let cos_t = (radius / dist).clamp(-1.0, 1.0);
@@ -320,7 +320,7 @@ fn tangent_sphere_point(
 ) -> Result<SketchPlane, String> {
     let radial = sub3(point, center);
     let dist = len3(radial);
-    if dist < radius - 1e-6 {
+    if dist < radius - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("tangent through point: point lies inside sphere".into());
     }
     let normal = normalize3(radial).ok_or("tangent through point: point is at sphere center")?;
@@ -357,5 +357,5 @@ use crate::vec3::norm as len3;
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let length = len3(v);
-    (length.is_finite() && length > 1e-12).then(|| scale3(v, 1.0 / length))
+    (length.is_finite() && length > crate::tolerances::SINGULARITY_TOL).then(|| scale3(v, 1.0 / length))
 }

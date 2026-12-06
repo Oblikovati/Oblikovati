@@ -154,7 +154,7 @@ fn validate_curve(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitio
                 || !c.radius.is_finite()
                 || c.radius <= 0.0
                 || !c.sweep_angle.is_finite()
-                || c.sweep_angle.abs() <= 1e-12
+                || c.sweep_angle.abs() <= crate::tolerances::SINGULARITY_TOL
             {
                 issues.push(issue(
                     format!("edges[{idx}].curve"),

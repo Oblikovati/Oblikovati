@@ -408,7 +408,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            21,
+            3,
         ),
     ),
     (
@@ -444,7 +444,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-persistence", "oblikovati-session"],
             true,
             true,
-            24,
+            3,
         ),
     ),
     (

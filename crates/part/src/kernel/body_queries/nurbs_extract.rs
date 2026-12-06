@@ -165,8 +165,8 @@ pub(crate) fn edge_to_bspline_model(
         return Err("edge has no 3D curve representation".into());
     };
     if let Some(bs) = geom_curve.cast::<GeomBSplineCurve>().get()
-        && (f - bs.first_parameter()).abs() <= 1e-7
-        && (l - bs.last_parameter()).abs() <= 1e-7
+        && (f - bs.first_parameter()).abs() <= crate::tolerances::CONFUSION_TOL
+        && (l - bs.last_parameter()).abs() <= crate::tolerances::CONFUSION_TOL
     {
         return bspline_curve_to_model(bs);
     }
@@ -231,12 +231,12 @@ pub(crate) fn extract_edge_pcurve(edge: &Edge, face: &Face) -> Option<BsplineCur
         return None;
     }
     let (f, l) = (pcurve.first, pcurve.last);
-    if !f.is_finite() || !l.is_finite() || (l - f).abs() <= 1e-12 {
+    if !f.is_finite() || !l.is_finite() || (l - f).abs() <= crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     if let Some(bs) = pcurve.pcurve.cast::<Geom2dBSplineCurve>().get()
-        && (f - bs.first_parameter()).abs() <= 1e-7
-        && (l - bs.last_parameter()).abs() <= 1e-7
+        && (f - bs.first_parameter()).abs() <= crate::tolerances::CONFUSION_TOL
+        && (l - bs.last_parameter()).abs() <= crate::tolerances::CONFUSION_TOL
     {
         return bspline_curve2d_to_model(bs).ok();
     }

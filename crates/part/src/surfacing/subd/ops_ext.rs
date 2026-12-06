@@ -36,7 +36,7 @@ pub fn subd_bevel_edge(
     width: f64,
 ) -> Result<SubdCage, SubdError> {
     cage.validate()?;
-    if !width.is_finite() || width <= 1e-9 {
+    if !width.is_finite() || width <= crate::tolerances::DIRECTION_TOL {
         return Err(SubdError::InvalidCage(format!(
             "bevel width must be finite and positive, got {width}"
         )));
@@ -189,7 +189,7 @@ pub fn subd_extract_faces(cage: &SubdCage, face_indices: &[usize]) -> Result<Sub
 /// Example: `let solid_cage = subd_thicken(&plane_grid, 0.5)?;`
 pub fn subd_thicken(cage: &SubdCage, thickness: f64) -> Result<SubdCage, SubdError> {
     cage.validate()?;
-    if !thickness.is_finite() || thickness.abs() <= 1e-9 {
+    if !thickness.is_finite() || thickness.abs() <= crate::tolerances::DIRECTION_TOL {
         return Err(SubdError::InvalidCage(format!(
             "thicken thickness must be finite and non-zero, got {thickness}"
         )));
@@ -248,7 +248,7 @@ pub fn subd_check_model(cage: &SubdCage) -> SubdModelCheckReport {
         let mut unique = BTreeSet::new();
         let valid_indices =
             face.len() >= 3 && face.iter().all(|&vi| vi < v_count && unique.insert(vi));
-        if !valid_indices || face_area_norm(face, &cage.vertices) < 1e-12 {
+        if !valid_indices || face_area_norm(face, &cage.vertices) < crate::tolerances::SINGULARITY_TOL {
             degenerate_faces.push(fi);
         }
         if face.len() >= 2 {

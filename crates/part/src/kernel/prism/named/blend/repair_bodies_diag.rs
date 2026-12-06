@@ -131,7 +131,7 @@ fn sample_edge_points(edge_shape: &Shape) -> Result<Option<[[f64; 3]; 3]>, Strin
     };
     let first = curve.first_parameter().map_err(|cause| cause.to_string())?;
     let last = curve.last_parameter().map_err(|cause| cause.to_string())?;
-    if !first.is_finite() || !last.is_finite() || (last - first).abs() <= 1.0e-12 {
+    if !first.is_finite() || !last.is_finite() || (last - first).abs() <= crate::tolerances::SINGULARITY_TOL {
         return Ok(None);
     }
     let p0 = point_coords(curve.value(first).map_err(|cause| cause.to_string())?);
@@ -141,7 +141,7 @@ fn sample_edge_points(edge_shape: &Shape) -> Result<Option<[[f64; 3]; 3]>, Strin
             .value(0.5 * (first + last))
             .map_err(|cause| cause.to_string())?,
     );
-    if dist3(p0, p1) <= 1.0e-9 && dist3(p0, mid) <= 1.0e-9 {
+    if dist3(p0, p1) <= crate::tolerances::DIRECTION_TOL && dist3(p0, mid) <= crate::tolerances::DIRECTION_TOL {
         return Ok(None);
     }
     Ok(Some([p0, p1, mid]))
@@ -365,5 +365,5 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (len.is_finite() && len > 1.0e-12).then(|| [v[0] / len, v[1] / len, v[2] / len])
+    (len.is_finite() && len > crate::tolerances::SINGULARITY_TOL).then(|| [v[0] / len, v[1] / len, v[2] / len])
 }

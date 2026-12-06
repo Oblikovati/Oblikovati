@@ -23,7 +23,7 @@ pub(crate) fn build_thread_overlay_triangles(
     }
     let full = info.full_depth_cm;
     let start_cm = input.offset_cm;
-    if start_cm >= full - 1e-6 {
+    if start_cm >= full - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Ok(Vec::new());
     }
     let requested_depth = if input.full_depth {
@@ -32,7 +32,7 @@ pub(crate) fn build_thread_overlay_triangles(
         input.depth_cm.unwrap_or(full)
     };
     let end_cm = (start_cm + requested_depth).min(full);
-    if end_cm <= start_cm + 1e-6 {
+    if end_cm <= start_cm + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Ok(Vec::new());
     }
     let native = topods::face(face).map_err(|cause| cause.to_string())?;
@@ -67,7 +67,7 @@ pub(crate) fn build_thread_overlay_triangles(
     let mut triangles = Vec::with_capacity(band_count * segments * 2);
     for band_idx in 0..band_count {
         let base_s = start_cm + (band_idx as f64 + 0.5) * effective_pitch;
-        if base_s >= end_cm - 1e-6 {
+        if base_s >= end_cm - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             break;
         }
         for seg in 0..segments {

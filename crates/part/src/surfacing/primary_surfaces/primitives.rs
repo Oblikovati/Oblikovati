@@ -43,7 +43,7 @@ pub fn primitive_plane(
         .ok_or_else(|| PrimarySurfaceError::InvalidInput("plane u_vec must be non-zero".into()))?;
     let v_hat = vec_normalize(v_vec)
         .ok_or_else(|| PrimarySurfaceError::InvalidInput("plane v_vec must be non-zero".into()))?;
-    if vec_norm(vec_cross(u_hat, v_hat)) < 1e-9 {
+    if vec_norm(vec_cross(u_hat, v_hat)) < crate::tolerances::DIRECTION_TOL {
         return Err(PrimarySurfaceError::DegenerateGeometry(
             "plane u_vec and v_vec must not be collinear".into(),
         ));

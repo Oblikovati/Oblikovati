@@ -315,9 +315,9 @@ fn extract_open_polyline(
     let mut chain = vec![segments[0].0, segments[0].1];
     for (a, b) in segments.into_iter().skip(1) {
         let tail = *chain.last().ok_or("empty chain")?;
-        if dist2(tail, a) <= 1e-6 {
+        if dist2(tail, a) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             chain.push(b);
-        } else if dist2(tail, b) <= 1e-6 {
+        } else if dist2(tail, b) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             chain.push(a);
         } else {
             return Err("rib profile curves must form a single connected open chain".into());

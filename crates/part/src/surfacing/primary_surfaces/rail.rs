@@ -206,14 +206,14 @@ fn merge_param_grids(stations: &[f64], gen_v: &[f64]) -> (Vec<f64>, Vec<usize>, 
     merged.sort_by(|a, b| a.total_cmp(b));
     let mut unique: Vec<f64> = Vec::with_capacity(merged.len());
     for v in merged {
-        if unique.last().is_none_or(|&prev| (v - prev).abs() > 1e-9) {
+        if unique.last().is_none_or(|&prev| (v - prev).abs() > crate::tolerances::DIRECTION_TOL) {
             unique.push(v);
         }
     }
     let find_idx = |target: f64| -> usize {
         unique
             .iter()
-            .position(|&x| (x - target).abs() <= 1e-9)
+            .position(|&x| (x - target).abs() <= crate::tolerances::DIRECTION_TOL)
             .unwrap_or(0)
     };
     let s_idx = stations.iter().map(|&v| find_idx(v)).collect();
@@ -331,7 +331,7 @@ fn birail_frames(
     let p2_0 = rail2.eval(params[0]);
     let chord0 = vec_sub(p2_0, p1_0);
     let len0 = vec_norm(chord0);
-    if len0 < 1e-9 {
+    if len0 < crate::tolerances::DIRECTION_TOL {
         return Err(PrimarySurfaceError::DegenerateGeometry(
             "birail start points on rail1 and rail2 coincide".into(),
         ));
@@ -349,7 +349,7 @@ fn birail_frames(
         let p2 = rail2.eval(v);
         let chord = vec_sub(p2, p1);
         let len = vec_norm(chord);
-        if len < 1e-9 {
+        if len < crate::tolerances::DIRECTION_TOL {
             return Err(PrimarySurfaceError::DegenerateGeometry(format!(
                 "birail rails coincide at v={v:.4}"
             )));
@@ -452,7 +452,7 @@ fn parallel_transport_frames(
         let tk = vec_normalize(rail.d1(v)).unwrap_or(t_prev);
         let rot_axis = vec_cross(t_prev, tk);
         let sin_a = vec_norm(rot_axis);
-        if sin_a > 1e-10 {
+        if sin_a > crate::tolerances::SOLVER_RELATIVE_TOL {
             let axis = vec_scale(rot_axis, 1.0 / sin_a);
             let cos_a = vec_dot(t_prev, tk).clamp(-1.0, 1.0);
             let angle = sin_a.atan2(cos_a);

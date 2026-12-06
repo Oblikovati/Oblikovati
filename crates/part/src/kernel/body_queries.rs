@@ -107,7 +107,7 @@ impl NamedSolid {
         let tol = if on_tolerance > 0.0 && on_tolerance.is_finite() {
             on_tolerance
         } else {
-            1e-6
+            crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
         };
         let shape = self.native_shape(history, document)?;
         let target = match shell_index {
@@ -437,7 +437,7 @@ fn wire_is_planar(wire: &Shape) -> Result<bool, String> {
             let b = sub3(pj, p0);
             let n = cross3(a, b);
             let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if len > 1e-9 {
+            if len > crate::tolerances::DIRECTION_TOL {
                 normal = Some([n[0] / len, n[1] / len, n[2] / len]);
                 break;
             }
@@ -449,7 +449,7 @@ fn wire_is_planar(wire: &Shape) -> Result<bool, String> {
     let Some(n) = normal else {
         return Ok(true);
     };
-    Ok(pts.iter().all(|&p| dot3(sub3(p, p0), n).abs() <= 1e-6))
+    Ok(pts.iter().all(|&p| dot3(sub3(p, p0), n).abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL))
 }
 
 pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), String> {

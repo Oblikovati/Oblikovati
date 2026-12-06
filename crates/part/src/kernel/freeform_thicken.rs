@@ -26,7 +26,7 @@ pub(super) fn plane_thicken_vector(
         ],
         Some(raw) => {
             let len = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2]).sqrt();
-            let dir = if len > 1.0e-9 {
+            let dir = if len > crate::tolerances::DIRECTION_TOL {
                 [raw[0] / len, raw[1] / len, raw[2] / len]
             } else {
                 normal

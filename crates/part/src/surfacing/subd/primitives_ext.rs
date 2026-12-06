@@ -47,7 +47,7 @@ pub fn subd_revolve(
         let rel = vec_sub(pt, axis_origin);
         let along = vec_scale(axis, vec_dot(rel, axis));
         let radial = vec_sub(rel, along);
-        if vec_norm(radial) < 1e-9 {
+        if vec_norm(radial) < crate::tolerances::DIRECTION_TOL {
             let idx = vertices.len();
             vertices.push(pt);
             rings.push(vec![idx; radial_segs]);
@@ -91,7 +91,7 @@ pub fn subd_revolve(
 ///
 /// Example: `let sphere = subd_sphere_cage(2.0, 4)?;`
 pub fn subd_sphere_cage(radius: f64, segs: usize) -> Result<SubdCage, SubdError> {
-    if !radius.is_finite() || radius <= 1e-9 {
+    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
         return Err(SubdError::InvalidCage(format!(
             "sphere radius must be finite and positive, got {radius}"
         )));
@@ -163,7 +163,7 @@ pub fn subd_torus_cage(
     major_segs: usize,
     minor_segs: usize,
 ) -> Result<SubdCage, SubdError> {
-    if !major_r.is_finite() || !minor_r.is_finite() || minor_r <= 1e-9 || major_r <= minor_r + 1e-9
+    if !major_r.is_finite() || !minor_r.is_finite() || minor_r <= crate::tolerances::DIRECTION_TOL || major_r <= minor_r + crate::tolerances::DIRECTION_TOL
     {
         return Err(SubdError::InvalidCage(format!(
             "torus requires finite major_r > minor_r > 0, got major_r={major_r}, minor_r={minor_r}"

@@ -204,7 +204,7 @@ fn build_spine_wire(
     for (index, pt) in points.into_iter().enumerate() {
         arr[(index + 1) as i32] = pt;
     }
-    let mut interp = Interpolate::new(&Handle::new(HArray1::from_owned(arr)), false, 1e-7)
+    let mut interp = Interpolate::new(&Handle::new(HArray1::from_owned(arr)), false, crate::tolerances::CONFUSION_TOL)
         .map_err(|cause| coil_failure("expected spine spline interpolator", cause))?;
     interp
         .perform()

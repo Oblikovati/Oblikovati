@@ -20,13 +20,13 @@ pub(crate) fn decimate_mesh_spatial_clustering(
         return mesh.clone();
     };
     let area = mesh.surface_area();
-    if area <= 1e-18 {
+    if area <= crate::tolerances::SQUARED_LENGTH_TOL {
         return mesh.clone();
     }
 
     // For a triangulated 2D manifold in 3D, each occupied grid cell of edge h covers ~h^2 area
     // and yields ~2 triangles, so h ≈ sqrt(2 * area / target_triangles).
-    let mut cell = (2.0 * area / (target_triangles as f64)).sqrt().max(1e-9);
+    let mut cell = (2.0 * area / (target_triangles as f64)).sqrt().max(crate::tolerances::DIRECTION_TOL);
     let mut best = cluster_pass(mesh, lo, hi, cell);
 
     // One quick refinement pass if the triangle count deviated by more than 12% from target.

@@ -26,6 +26,7 @@ pub struct IncrementalPartReplay<Body, Failure> {
 impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Incrementally replay `candidate` reusing unchanged prefix checkpoints and independent features.
     /// Example: `previous.replay_incremental(&snapshot, &mut backend, options, || cancelled)?`.
+    #[allow(clippy::arc_with_non_send_sync)]
     pub fn replay_incremental(
         &self,
         candidate: &DocumentSnapshot,

@@ -343,7 +343,7 @@ fn build_bounded_faces(split: &IndexedMapOfShape) -> Result<Vec<Face>, Evaluatio
             .map_err(|cause| Phase::Profile.native(Entity::Body, "face props".into(), cause))?;
         let center = props.centre_of_mass();
         let area = props.mass();
-        if area <= 1e-12 {
+        if area <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         bounded.push(([center.x(), center.y(), area], candidate));

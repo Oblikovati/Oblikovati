@@ -384,11 +384,11 @@ fn analytic_interior_point(
             continue;
         };
         let span = last - first;
-        if !span.is_finite() || span.abs() <= 1e-12 {
+        if !span.is_finite() || span.abs() <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         let mid_u = 0.5 * (first + last);
-        let du = (span * 1e-4).clamp(1e-7, 1e-2);
+        let du = (span * 1e-4).clamp(crate::tolerances::CONFUSION_TOL, 1e-2);
         let (Ok(mid), Ok(a), Ok(b)) = (
             curve.value(mid_u),
             curve.value((mid_u - du).max(first)),
@@ -403,11 +403,11 @@ fn analytic_interior_point(
             normal[0] * tan[1] - normal[1] * tan[0],
         ];
         let len = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-        if !len.is_finite() || len <= 1e-12 {
+        if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         let unit = [perp[0] / len, perp[1] / len, perp[2] / len];
-        for step in [1e-2, 1e-3, 1e-4, 1e-5, 1e-6] {
+        for step in [1e-2, 1e-3, 1e-4, crate::tolerances::COARSE_SOLVER_TOL, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL] {
             for sign in [1., -1.] {
                 let candidate = Point3::new(
                     mid.x() + sign * step * unit[0],

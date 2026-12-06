@@ -282,7 +282,7 @@ fn sample_edge_polyline(shape: &Shape, segments: usize) -> Option<Vec<[f64; 3]>>
     let adaptor = BRepAdaptorCurve::with_edge(&e).ok()?;
     let first = adaptor.first_parameter().ok()?;
     let last = adaptor.last_parameter().ok()?;
-    if !(first.is_finite() && last.is_finite() && (last - first).abs() > 1.0e-9) {
+    if !(first.is_finite() && last.is_finite() && (last - first).abs() > crate::tolerances::DIRECTION_TOL) {
         return None;
     }
     let steps = segments.max(2);

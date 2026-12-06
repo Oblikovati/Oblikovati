@@ -204,7 +204,7 @@ fn accumulate_precise_edges(shape: &Shape, acc: &mut AabbAcc) -> Result<(), Stri
         let (Ok(t0), Ok(t1)) = (curve.first_parameter(), curve.last_parameter()) else {
             continue;
         };
-        if !t0.is_finite() || !t1.is_finite() || (t1 - t0).abs() <= 1e-12 {
+        if !t0.is_finite() || !t1.is_finite() || (t1 - t0).abs() <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         sample_curve_tight(&curve, t0, t1, acc);
@@ -264,7 +264,7 @@ fn refine_curve_extremum(
     maximize: bool,
     acc: &mut AabbAcc,
 ) {
-    if (hi - lo).abs() <= 1e-14 {
+    if (hi - lo).abs() <= crate::tolerances::ULTRA_FINE_TOL {
         return;
     }
     let phi = 0.5 * (5.0_f64.sqrt() - 1.0);

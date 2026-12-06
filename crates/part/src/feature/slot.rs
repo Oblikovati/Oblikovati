@@ -253,7 +253,7 @@ impl SlotDefinition {
     pub fn resolve(&self, parameters: &ParameterCollection<u64>) -> Result<ResolvedSlot, String> {
         let length = positive(self.recipe.length, parameters, "length")?;
         let width = positive(self.recipe.width, parameters, "width")?;
-        if length + 1e-9 < width {
+        if length + crate::tolerances::DIRECTION_TOL < width {
             return Err(format!(
                 "slot length {length} must be greater than or equal to width {width}"
             ));

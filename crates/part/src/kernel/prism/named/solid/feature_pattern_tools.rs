@@ -71,7 +71,7 @@ fn wedge_from_chamfer_face(
     }
     let u_span = u_max - u_min;
     let v_span = v_max - v_min;
-    if u_span <= 1.0e-7 || v_span <= 1.0e-7 {
+    if u_span <= crate::tolerances::CONFUSION_TOL || v_span <= crate::tolerances::CONFUSION_TOL {
         return Err("chamfer pattern: degenerate chamfer face bounds".into());
     }
     let center = add3(
@@ -87,7 +87,7 @@ fn wedge_from_chamfer_face(
         (y_axis, v_span, x_axis, u_span)
     };
     let half_w = 0.5 * short_span;
-    let eps = 1.0e-3_f64.min(distance * 0.1).max(1.0e-5);
+    let eps = 1.0e-3_f64.min(distance * 0.1).max(crate::tolerances::COARSE_SOLVER_TOL);
     let start_center = add3(center, scale3(long_axis, -(0.5 * long_span + eps)));
     let q0 = add3(start_center, scale3(short_axis, -(half_w + eps)));
     let q1 = add3(start_center, scale3(short_axis, half_w + eps));

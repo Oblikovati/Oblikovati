@@ -40,7 +40,7 @@ pub fn weld_duplicate_vertices(
             "weld tolerance must be finite and >= 0, got {tolerance}"
         )));
     }
-    let cell = tolerance.max(1e-12);
+    let cell = tolerance.max(crate::tolerances::SINGULARITY_TOL);
     let mut grid: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
     let mut new_verts: Vec<[f64; 3]> = Vec::new();
     let mut remap = vec![0usize; mesh.vertices.len()];
@@ -294,7 +294,7 @@ pub fn slice_mesh_with_plane(
             segments.push(seg);
         }
     }
-    Ok(chain_segments_into_polylines(&segments, 1e-6))
+    Ok(chain_segments_into_polylines(&segments, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL))
 }
 
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {

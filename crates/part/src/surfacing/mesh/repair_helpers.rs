@@ -108,7 +108,7 @@ pub(crate) fn triangulate_boundary_loop(
         for i in 0..m {
             let (ia, ib, ic) = (rem[(i + m - 1) % m], rem[i], rem[(i + 1) % m]);
             let (pa, pb, pc) = (proj[ia], proj[ib], proj[ic]);
-            if cross2(pa, pb, pc) * sign <= 1e-12 {
+            if cross2(pa, pb, pc) * sign <= crate::tolerances::SINGULARITY_TOL {
                 continue;
             }
             let any_inside = rem.iter().copied().any(|k| {
@@ -157,9 +157,9 @@ fn cross2(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
 }
 
 fn point_in_tri_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2], sign: f64) -> bool {
-    cross2(a, b, p) * sign >= -1e-12
-        && cross2(b, c, p) * sign >= -1e-12
-        && cross2(c, a, p) * sign >= -1e-12
+    cross2(a, b, p) * sign >= -crate::tolerances::SINGULARITY_TOL
+        && cross2(b, c, p) * sign >= -crate::tolerances::SINGULARITY_TOL
+        && cross2(c, a, p) * sign >= -crate::tolerances::SINGULARITY_TOL
 }
 
 pub(crate) fn find_best_collapsible_edge(
@@ -294,7 +294,7 @@ pub(crate) fn intersect_triangle_plane(
     origin: [f64; 3],
     normal: [f64; 3],
 ) -> Option<([f64; 3], [f64; 3])> {
-    let eps = 1e-12;
+    let eps = crate::tolerances::SINGULARITY_TOL;
     let d = [
         vec_dot(vec_sub(pts[0], origin), normal),
         vec_dot(vec_sub(pts[1], origin), normal),
@@ -303,14 +303,14 @@ pub(crate) fn intersect_triangle_plane(
     let mut hits: Vec<[f64; 3]> = Vec::new();
     for (i, j) in [(0, 1), (1, 2), (2, 0)] {
         if d[i].abs() <= eps {
-            push_unique_point(&mut hits, pts[i], 1e-9);
+            push_unique_point(&mut hits, pts[i], crate::tolerances::DIRECTION_TOL);
         } else if (d[i] > 0.0 && d[j] < 0.0) || (d[i] < 0.0 && d[j] > 0.0) {
             let t = d[i] / (d[i] - d[j]);
             let p = vec_add(pts[i], vec_scale(vec_sub(pts[j], pts[i]), t));
-            push_unique_point(&mut hits, p, 1e-9);
+            push_unique_point(&mut hits, p, crate::tolerances::DIRECTION_TOL);
         }
     }
-    if hits.len() >= 2 && vec_dist(hits[0], hits[1]) > 1e-12 {
+    if hits.len() >= 2 && vec_dist(hits[0], hits[1]) > crate::tolerances::SINGULARITY_TOL {
         Some((hits[0], hits[1]))
     } else {
         None

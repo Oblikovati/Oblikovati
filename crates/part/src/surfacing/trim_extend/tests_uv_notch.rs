@@ -26,7 +26,7 @@ fn gap16_overshoot_uv_loop_clips_cleanly_to_unit_square() {
     );
     let area = signed_area_2d(&clipped).abs();
     assert!(
-        (area - 0.25).abs() < 1e-9,
+        (area - 0.25).abs() < crate::tolerances::DIRECTION_TOL,
         "clipped [0, 0.5] x [0.25, 0.75] must have UV area 0.25, got {area}"
     );
 

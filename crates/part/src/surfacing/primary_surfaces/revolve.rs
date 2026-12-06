@@ -24,7 +24,7 @@ pub fn revolve_nurbs_surface(
     axis_dir: [f64; 3],
     angle_rad: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if !angle_rad.is_finite() || angle_rad <= 1e-9 || angle_rad > TAU + 1e-6 {
+    if !angle_rad.is_finite() || angle_rad <= crate::tolerances::DIRECTION_TOL || angle_rad > TAU + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(PrimarySurfaceError::InvalidInput(format!(
             "revolve angle {angle_rad} must be in (0, 2*pi]"
         )));
@@ -42,11 +42,11 @@ pub fn revolve_nurbs_surface(
     validate_profile_does_not_cross_axis(&prof, axis_origin, axis)?;
     let nv = prof.control_points.len();
 
-    let narcs: usize = if angle <= FRAC_PI_2 + 1e-9 {
+    let narcs: usize = if angle <= FRAC_PI_2 + crate::tolerances::DIRECTION_TOL {
         1
-    } else if angle <= PI + 1e-9 {
+    } else if angle <= PI + crate::tolerances::DIRECTION_TOL {
         2
-    } else if angle <= 3.0 * FRAC_PI_2 + 1e-9 {
+    } else if angle <= 3.0 * FRAC_PI_2 + crate::tolerances::DIRECTION_TOL {
         3
     } else {
         4
@@ -76,7 +76,7 @@ pub fn revolve_nurbs_surface(
         let radial = vec_sub(pj, center);
         let radius = vec_norm(radial);
 
-        if radius < 1e-12 {
+        if radius < crate::tolerances::SINGULARITY_TOL {
             // Pole lies on the revolution axis (e.g., sphere poles).
             for m in 0..=narcs {
                 cv_grid[2 * m][j] = center;
@@ -131,7 +131,7 @@ fn validate_profile_does_not_cross_axis(
         let rel = vec_sub(p, axis_origin);
         let radial = vec_sub(rel, vec_scale(axis, vec_dot(rel, axis)));
         let r = vec_norm(radial);
-        if r < 1e-9 {
+        if r < crate::tolerances::DIRECTION_TOL {
             continue;
         }
         let r_hat = vec_scale(radial, 1.0 / r);

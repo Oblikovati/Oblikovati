@@ -118,7 +118,7 @@ fn compute_displacement(
     unsupported: &mut Vec<String>,
 ) -> Option<[DatumLength; 3]> {
     let distance = ext.distance.as_ref().and_then(|param| param.value)?;
-    if !distance.is_finite() || distance.abs() <= 1e-12 {
+    if !distance.is_finite() || distance.abs() <= crate::tolerances::SINGULARITY_TOL {
         unsupported.push(format!(
             "extrusion {name:?}: non-positive distance {distance}"
         ));
@@ -130,7 +130,7 @@ fn compute_displacement(
         .and_then(|v| <[f64; 3]>::try_from(v).ok())
         .unwrap_or(fallback_normal);
     let len = (raw_dir[0] * raw_dir[0] + raw_dir[1] * raw_dir[1] + raw_dir[2] * raw_dir[2]).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         unsupported.push(format!(
             "extrusion {name:?}: degenerate direction {raw_dir:?}"
         ));
@@ -163,7 +163,7 @@ fn record_unsupported_extrusion_options(
         .taper
         .as_ref()
         .and_then(|p| p.value)
-        .is_some_and(|v| v.abs() > 1e-9)
+        .is_some_and(|v| v.abs() > crate::tolerances::DIRECTION_TOL)
     {
         unsupported.push(format!("extrusion {name:?}: non-zero taper"));
     }

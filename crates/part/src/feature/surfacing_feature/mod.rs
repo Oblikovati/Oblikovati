@@ -69,11 +69,11 @@ fn is_true(v: &bool) -> bool {
 }
 
 fn is_default_edge_influence(v: &f64) -> bool {
-    (*v - 1.0).abs() <= 1e-12
+    (*v - 1.0).abs() <= crate::tolerances::SINGULARITY_TOL
 }
 
 fn is_zero_f64(v: &f64) -> bool {
-    v.abs() <= 1e-12
+    v.abs() <= crate::tolerances::SINGULARITY_TOL
 }
 
 fn is_zero_u8(v: &u8) -> bool {

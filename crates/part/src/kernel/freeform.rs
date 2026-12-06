@@ -236,7 +236,7 @@ pub(super) fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), 
     }
     let props = crate::kernel::analytic_body::volume_integrals(shape, label)?;
     let summary = crate::kernel::analytic_body::geometry_integrals(&props, label)?;
-    if !summary.volume.is_finite() || summary.volume <= 1.0e-6 {
+    if !summary.volume.is_finite() || summary.volume <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "{label} volume {}: expected positive finite solid volume",
             summary.volume

@@ -324,7 +324,7 @@ impl NurbsCurve3D {
         let (t0, t1) = self.domain();
         let p0 = self.eval(t0);
         let p1 = self.eval(t1);
-        let closed = vec3::dist(p0, p1) <= 1e-9;
+        let closed = vec3::dist(p0, p1) <= crate::tolerances::DIRECTION_TOL;
         let vertices = if closed {
             vec![BrepVertexModel {
                 position: p0.to_vec(),

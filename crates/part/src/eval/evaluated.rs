@@ -154,14 +154,14 @@ impl EvaluatedPart {
     }
 
     /// Compute real OCCT analytic volumes for every live body (including multi-body outputs).
-    pub fn all_body_volumes(&self) -> Result<Vec<((FeatureId, u32), f64)>, DomainError> {
+    pub fn all_body_volumes(&self) -> Result<Vec<(FeatureId, u32, f64)>, DomainError> {
         self.evaluation
             .ordered_body_slots()
-            .map(|(slot, body)| {
+            .map(|((feature_id, slot), body)| {
                 let vol = body
                     .volume(&self.scope, self.document)
                     .map_err(|e| eval_err("body_volume", e))?;
-                Ok((slot, vol))
+                Ok((feature_id, slot, vol))
             })
             .collect()
     }

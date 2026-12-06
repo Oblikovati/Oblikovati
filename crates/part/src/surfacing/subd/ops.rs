@@ -16,7 +16,7 @@ pub fn subd_extrude_face(
     offset: [f64; 3],
 ) -> Result<SubdCage, SubdError> {
     cage.validate()?;
-    if offset.iter().any(|c| !c.is_finite()) || vec_norm(offset) < 1e-12 {
+    if offset.iter().any(|c| !c.is_finite()) || vec_norm(offset) < crate::tolerances::SINGULARITY_TOL {
         return Err(SubdError::InvalidCage(format!(
             "extrude offset must be finite and non-zero, got {offset:?}"
         )));

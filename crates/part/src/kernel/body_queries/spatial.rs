@@ -256,7 +256,7 @@ impl NamedSolid {
         if !self.is_surface() {
             for &pt in points {
                 let p = Point3::new(pt[0], pt[1], pt[2]);
-                if let Ok(cls) = BRepClass3dSolidClassifier::with_point(shape, &p, 1e-6)
+                if let Ok(cls) = BRepClass3dSolidClassifier::with_point(shape, &p, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
                     && matches!(cls.state(), State::In | State::On)
                 {
                     return Ok(MinimumDistanceResult { distance: 0.0 });
@@ -345,7 +345,7 @@ fn make_probe_shape(points: &[[f64; 3]]) -> Result<Shape, String> {
     builder.make_compound(&mut compound);
     let mut added = 0_usize;
     for pair in points.windows(2) {
-        if dist3(pair[0], pair[1]) <= 1e-12 {
+        if dist3(pair[0], pair[1]) <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         let p1 = Point3::new(pair[0][0], pair[0][1], pair[0][2]);
@@ -390,7 +390,7 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     Some([v[0] / len, v[1] / len, v[2] / len])

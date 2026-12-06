@@ -235,7 +235,7 @@ fn facet_normal(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> [f64; 3] {
         ab[0] * ac[1] - ab[1] * ac[0],
     ];
     let len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
-    if len > 1e-12 {
+    if len > crate::tolerances::SINGULARITY_TOL {
         [cross[0] / len, cross[1] / len, cross[2] / len]
     } else {
         [0.0, 0.0, 1.0]

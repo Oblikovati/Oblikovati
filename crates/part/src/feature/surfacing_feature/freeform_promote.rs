@@ -231,13 +231,13 @@ fn slice_to_pt3(s: Option<&[f64]>, default: [f64; 3]) -> [f64; 3] {
 }
 
 fn orthonormal_basis(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let n = vec3::normalize(normal, 1e-12).unwrap_or([0.0, 0.0, 1.0]);
+    let n = vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, 0.0, 1.0]);
     let hint = if n[2].abs() < 0.9 {
         [0.0, 0.0, 1.0]
     } else {
         [1.0, 0.0, 0.0]
     };
-    let u = vec3::normalize(vec3::cross(hint, n), 1e-12).unwrap_or([1.0, 0.0, 0.0]);
+    let u = vec3::normalize(vec3::cross(hint, n), crate::tolerances::SINGULARITY_TOL).unwrap_or([1.0, 0.0, 0.0]);
     let v = vec3::cross(n, u);
     (u, v)
 }

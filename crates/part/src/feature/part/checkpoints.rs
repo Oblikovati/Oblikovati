@@ -217,6 +217,7 @@ impl DocumentSnapshot {
     ) -> Result<CheckpointedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
         self.checkpoints_with_options(backend, Some(options), cancelled)
     }
+    #[allow(clippy::arc_with_non_send_sync)]
     fn checkpoints_with_options(
         &self,
         backend: &mut PartKernelEvaluator<'_>,

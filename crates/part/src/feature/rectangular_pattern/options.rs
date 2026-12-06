@@ -232,7 +232,7 @@ impl RectangularPatternOptions {
 
 pub(super) fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if !len.is_finite() || len <= 1.0e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     Some([v[0] / len, v[1] / len, v[2] / len])

@@ -21,6 +21,7 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         self.replay_with_checkpoints_rebound(candidate, backend, |body| Ok(body.clone()), cancelled)
     }
     /// Replay a changed tail after rebinding only the starting boundary's bodies.
+    #[allow(clippy::arc_with_non_send_sync)]
     pub fn replay_with_checkpoints_rebound(
         &self,
         candidate: &DocumentSnapshot,

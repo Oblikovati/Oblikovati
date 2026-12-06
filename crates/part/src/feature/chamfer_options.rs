@@ -107,7 +107,7 @@ impl ChamferOptions {
     pub fn is_default(&self) -> bool {
         self.mode == ChamferMode::EqualDistance
             && self.distance2.is_none()
-            && (self.angle_deg - default_angle_deg()).abs() <= 1e-9
+            && (self.angle_deg - default_angle_deg()).abs() <= crate::tolerances::DIRECTION_TOL
             && self.reference_face.is_none()
             && !self.reversed
             && !self.edge_chain_second

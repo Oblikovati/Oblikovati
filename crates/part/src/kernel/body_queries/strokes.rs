@@ -128,7 +128,7 @@ pub(crate) fn sample_edge_polyline(
     let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
     let t0 = curve.first_parameter().map_err(|cause| cause.to_string())?;
     let t1 = curve.last_parameter().map_err(|cause| cause.to_string())?;
-    if !t0.is_finite() || !t1.is_finite() || (t1 - t0).abs() <= 1e-12 {
+    if !t0.is_finite() || !t1.is_finite() || (t1 - t0).abs() <= crate::tolerances::SINGULARITY_TOL {
         return Ok(Vec::new());
     }
     let is_line = matches!(curve.get_type(), Ok(geom_abs::CurveType::Line));
@@ -241,7 +241,7 @@ fn point_to_segment_dist_sq(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
     let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
     let ab_len_sq = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
-    let t = if ab_len_sq <= 1e-24 {
+    let t = if ab_len_sq <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
         0.0
     } else {
         ((ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / ab_len_sq).clamp(0.0, 1.0)

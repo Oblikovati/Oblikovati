@@ -87,7 +87,7 @@ pub(crate) fn build_slot_tools(
         || length <= 0.0
         || width <= 0.0
         || depth <= 0.0
-        || length + 1e-9 < width
+        || length + crate::tolerances::DIRECTION_TOL < width
     {
         return Err(format!(
             "slot length {length}, width {width}, depth {depth}: expected positive dimensions with length >= width"
@@ -160,7 +160,7 @@ pub(crate) fn build_slot_tools(
             let top_l = length + (top_w - width);
             let top_wire = build_slot_wire(&frame, shape, top_l, top_w, -extra)?;
             let bot_wire = build_slot_wire(&frame, shape, length, width, cone_h)?;
-            let tol = resolution.map_or(1e-5, |r| r.maximum_tolerance);
+            let tol = resolution.map_or(crate::tolerances::COARSE_SOLVER_TOL, |r| r.maximum_tolerance);
             let mut loft = BRepOffsetAPIThruSections::new(true, true, tol);
             loft.add_wire(&top_wire);
             loft.add_wire(&bot_wire);
@@ -285,7 +285,7 @@ fn build_slot_wire(
             let half_straight = (hl - hw).max(0.0);
             let z_dir =
                 Direction3::new(frame.z[0], frame.z[1], frame.z[2]).map_err(|e| e.to_string())?;
-            if half_straight <= 1e-6 {
+            if half_straight <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                 let ax = Axis2::new(frame.pt(0.0, 0.0, z), z_dir).map_err(|e| e.to_string())?;
                 let circ = Circle3::new(ax, hw).map_err(|e| e.to_string())?;
                 let edge = BRepBuilderAPIMakeEdge::from_circ(circ)

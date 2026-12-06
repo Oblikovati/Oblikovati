@@ -141,7 +141,7 @@ pub fn skin_surface_with_options(
             SkinCrownMode::Off => {
                 build_ruled_two_section(&compat, u_degree, u_knots, v_knots, any_rational)
             }
-            SkinCrownMode::Proportional(v) | SkinCrownMode::Absolute(v) if v.abs() <= 1e-12 => {
+            SkinCrownMode::Proportional(v) | SkinCrownMode::Absolute(v) if v.abs() <= crate::tolerances::SINGULARITY_TOL => {
                 build_ruled_two_section(&compat, u_degree, u_knots, v_knots, any_rational)
             }
             crown => build_crowned_two_section(&compat, u_degree, u_knots, any_rational, crown, options),
@@ -168,7 +168,7 @@ pub fn skin_surface_with_options(
                 .collect();
             let solved = solve_linear_system(mat.clone(), rhs)?;
             for (iv, h) in solved.iter().enumerate() {
-                if h[3] <= 1e-12 {
+                if h[3] <= crate::tolerances::SINGULARITY_TOL {
                     return Err(PrimarySurfaceError::DegenerateGeometry(
                         "rational skinning produced non-positive weight".into(),
                     ));
@@ -286,7 +286,7 @@ fn prepare_sections(
             );
             let direct = vec_dist(p0_a, p0_b) + vec_dist(p1_a, p1_b);
             let flipped = vec_dist(p0_a, p1_b) + vec_dist(p1_a, p0_b);
-            if flipped + 1e-9 < direct {
+            if flipped + crate::tolerances::DIRECTION_TOL < direct {
                 out[i] = reverse_curve(&out[i]);
             }
         }
@@ -329,9 +329,9 @@ fn sections_match_endpoints(sections: &[NurbsCurve3D]) -> bool {
     };
     let (f0, f1) = first.domain();
     let (l0, l1) = last.domain();
-    vec_dist(first.eval(f0), last.eval(l0)) < 1e-6
-        && vec_dist(first.eval(f1), last.eval(l1)) < 1e-6
-        && vec_dist(first.eval(0.5 * (f0 + f1)), last.eval(0.5 * (l0 + l1))) < 1e-6
+    vec_dist(first.eval(f0), last.eval(l0)) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        && vec_dist(first.eval(f1), last.eval(l1)) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+        && vec_dist(first.eval(0.5 * (f0 + f1)), last.eval(0.5 * (l0 + l1))) < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
 }
 
 fn reverse_curve(curve: &NurbsCurve3D) -> NurbsCurve3D {
@@ -379,7 +379,7 @@ fn build_crowned_two_section(
     let flip_sign = if options.crown_flip { -1.0 } else { 1.0 };
     let pos = options.crown_position.clamp(0.05, 0.95);
     let shape = options.crown_shape.clamp(-1.0, 1.0);
-    let use_shape_weight = shape.abs() > 1e-12;
+    let use_shape_weight = shape.abs() > crate::tolerances::SINGULARITY_TOL;
     let w_mid_factor = (1.0 + 0.75 * shape).clamp(0.2, 3.0);
     let b0 = (1.0 - pos) * (1.0 - pos);
     let b1 = 2.0 * pos * (1.0 - pos) * w_mid_factor;
@@ -464,7 +464,7 @@ fn average_chord_v_params(compat: &[NurbsCurve3D]) -> Vec<f64> {
         total += avg_d;
     }
     let mut params = vec![0.0; k];
-    if total <= 1e-12 {
+    if total <= crate::tolerances::SINGULARITY_TOL {
         for (idx, p) in params.iter_mut().enumerate() {
             *p = (idx as f64) / ((k - 1) as f64);
         }

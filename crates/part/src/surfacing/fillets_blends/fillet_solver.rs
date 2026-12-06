@@ -250,7 +250,7 @@ fn solve_station_for_mode(
         )?;
         x = nx;
         let chord = vec3::dist(st.pa, st.pb);
-        if (chord - target).abs() < 1e-8 {
+        if (chord - target).abs() < crate::tolerances::FINE_NUMERIC_TOL {
             return Ok((x, st));
         }
         if chord > GEOM_EPS {
@@ -291,7 +291,7 @@ fn solve_ball_station(
         Some(vec3::sub(eval_oa(v[0])?, eval_ob(v[1], v[2])?))
     };
 
-    let h = 1e-6;
+    let h = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     for _ in 0..24 {
         let oa0 = eval_oa(x[0])
             .ok_or_else(|| "degenerate surface normal in fillet solver".to_string())?;
@@ -299,7 +299,7 @@ fn solve_ball_station(
             .ok_or_else(|| "degenerate surface normal in fillet solver".to_string())?;
         let f0 = vec3::sub(oa0, ob0);
         let norm0 = vec3::norm(f0);
-        if norm0 < 1e-10 {
+        if norm0 < crate::tolerances::SOLVER_RELATIVE_TOL {
             break;
         }
         let mut jac = [[0.0; 3]; 3];
@@ -307,7 +307,7 @@ fn solve_ball_station(
             let p_hi = (x[col] + h).clamp(0.0, 1.0);
             let p_lo = (x[col] - h).clamp(0.0, 1.0);
             let step = p_hi - p_lo;
-            if step.abs() < 1e-12 {
+            if step.abs() < crate::tolerances::SINGULARITY_TOL {
                 return Err("fillet contact hit parameter boundary".into());
             }
             let diff = match col {
@@ -355,7 +355,7 @@ fn solve_ball_station(
     }
 
     let f_final = eval_f(x).ok_or_else(|| "degenerate normal at fillet contact".to_string())?;
-    if vec3::norm(f_final) > 1e-5 {
+    if vec3::norm(f_final) > crate::tolerances::COARSE_SOLVER_TOL {
         return Err(format!(
             "rolling-ball fillet did not converge at t={t:.3} (residual {:.3e})",
             vec3::norm(f_final)
@@ -403,7 +403,7 @@ pub(crate) fn surface_normal_curvature(
     let g12 = vec3::dot(su, sv);
     let g22 = vec3::dot(sv, sv);
     let det = g11 * g22 - g12 * g12;
-    if det.abs() < 1e-14 {
+    if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
         return [0.0; 3];
     }
     let rhs1 = vec3::dot(unit_tan, su);
@@ -411,7 +411,7 @@ pub(crate) fn surface_normal_curvature(
     let du_ds = (g22 * rhs1 - g12 * rhs2) / det;
     let dv_ds = (g11 * rhs2 - g12 * rhs1) / det;
 
-    let h = 1e-5;
+    let h = crate::tolerances::COARSE_SOLVER_TOL;
     let (u_min, u_max) = surf.u_domain();
     let (v_min, v_max) = surf.v_domain();
     let u_p = (u + h * du_ds).clamp(u_min, u_max);
@@ -419,7 +419,7 @@ pub(crate) fn surface_normal_curvature(
     let u_m = (u - h * du_ds).clamp(u_min, u_max);
     let v_m = (v - h * dv_ds).clamp(v_min, v_max);
     let ds = vec3::dist(surf.eval(u_p, v_p), surf.eval(u_m, v_m));
-    if ds < 1e-12 {
+    if ds < crate::tolerances::SINGULARITY_TOL {
         return [0.0; 3];
     }
     let (Some(n0), Some(np), Some(nm)) = (
@@ -459,7 +459,7 @@ pub(crate) fn closest_surface_uv(surf: &NurbsSurfacePatch, target: [f64; 3]) -> 
         let g12 = vec3::dot(su, sv);
         let g22 = vec3::dot(sv, sv);
         let det = g11 * g22 - g12 * g12;
-        if det.abs() < 1e-14 {
+        if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
             break;
         }
         let r1 = -vec3::dot(diff, su);
@@ -468,7 +468,7 @@ pub(crate) fn closest_surface_uv(surf: &NurbsSurfacePatch, target: [f64; 3]) -> 
         let dv = (g11 * r2 - g12 * r1) / det;
         u = (u + du).clamp(u0, u1);
         v = (v + dv).clamp(v0, v1);
-        if du * du + dv * dv < 1e-22 {
+        if du * du + dv * dv < crate::tolerances::SQUARED_STRICT_TOL {
             break;
         }
     }
@@ -479,7 +479,7 @@ fn solve_3x3(m: [[f64; 3]; 3], b: [f64; 3]) -> Option<[f64; 3]> {
     let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
         - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-    if det.abs() < 1e-14 {
+    if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
         return None;
     }
     let inv = 1.0 / det;

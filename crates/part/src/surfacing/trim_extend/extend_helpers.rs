@@ -92,7 +92,7 @@ pub(crate) fn extend_u_max_circular(
         })?;
         let d2_perp = vec3::sub(d2, vec3::scale(t_hat, vec3::dot(d2, t_hat)));
         let kappa = vec3::norm(d2_perp) / (speed * speed);
-        let (radius, n_hat) = if kappa > 1e-6 {
+        let (radius, n_hat) = if kappa > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             let n = vec3::normalize(d2_perp, TANGENT_EPS).unwrap_or([0.0, 0.0, 1.0]);
             (1.0 / kappa, n)
         } else {

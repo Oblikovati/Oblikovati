@@ -125,7 +125,7 @@ fn pca_uv_parameterization(points: &[[f64; 3]]) -> Result<Vec<[f64; 2]>, MeshErr
     }
     let s_span = s_max - s_min;
     let t_span = t_max - t_min;
-    if s_span <= 1e-12 || t_span <= 1e-12 {
+    if s_span <= crate::tolerances::SINGULARITY_TOL || t_span <= crate::tolerances::SINGULARITY_TOL {
         return Err(MeshError::SingularFit(format!(
             "degenerate point cloud UV span ({s_span:.3e}, {t_span:.3e})"
         )));
@@ -147,7 +147,7 @@ fn principal_plane_axes(mut a: [[f64; 3]; 3]) -> ([f64; 3], [f64; 3]) {
     let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     for _ in 0..32 {
         let (p, q) = max_off_diagonal(&a);
-        if a[p][q].abs() <= 1e-15 {
+        if a[p][q].abs() <= crate::tolerances::MACHINE_GUARD_TOL {
             break;
         }
         let tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
@@ -237,7 +237,7 @@ fn assemble_normal_equations(
             for (b, &mb) in bv.iter().enumerate() {
                 let iv = vspan - v_deg + b;
                 let w = na * mb;
-                if w.abs() > 1e-16 {
+                if w.abs() > crate::tolerances::SUB_MACHINE_TOL {
                     active.push((iu * v_ctrl + iv, w));
                 }
             }
@@ -265,7 +265,7 @@ fn solve_normal_equations(
     }
     // Fallback for clouds with empty UV corners (e.g. circular domes): add small
     // second-difference smoothness regularization on the control net.
-    let reg = 1e-6;
+    let reg = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     let mut reg_ata = ata.to_vec();
     add_grid_smoothness_regularization(&mut reg_ata, u_ctrl, v_ctrl, reg);
     solve_linear_system(reg_ata, atp.to_vec()).map_err(|_| {
@@ -330,11 +330,11 @@ fn closest_distance_from_seed(
         let r = vec_sub(s, target);
         let du = patch.du(u, v);
         let dv = patch.dv(u, v);
-        let j11 = vec_dot(du, du) + 1e-12;
+        let j11 = vec_dot(du, du) + crate::tolerances::SINGULARITY_TOL;
         let j12 = vec_dot(du, dv);
-        let j22 = vec_dot(dv, dv) + 1e-12;
+        let j22 = vec_dot(dv, dv) + crate::tolerances::SINGULARITY_TOL;
         let det = j11 * j22 - j12 * j12;
-        if det.abs() <= 1e-18 {
+        if det.abs() <= crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
         let g1 = vec_dot(du, r);
@@ -344,14 +344,14 @@ fn closest_distance_from_seed(
         let nu = (u + step_u).clamp(0.0, 1.0);
         let nv = (v + step_v).clamp(0.0, 1.0);
         let nd = vec_dist(patch.eval(nu, nv), target);
-        if nd + 1e-14 < best_dist {
+        if nd + crate::tolerances::ULTRA_FINE_TOL < best_dist {
             u = nu;
             v = nv;
             best_dist = nd;
         } else {
             break;
         }
-        if step_u.abs() < 1e-9 && step_v.abs() < 1e-9 {
+        if step_u.abs() < crate::tolerances::DIRECTION_TOL && step_v.abs() < crate::tolerances::DIRECTION_TOL {
             break;
         }
     }

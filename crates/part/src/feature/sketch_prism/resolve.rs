@@ -208,7 +208,7 @@ impl SketchPrismDefinition {
             None => 0.0,
         };
         if second.is_none() && self.taper.is_some() {
-            if !z1.is_finite() || z1.abs() < 1e-12 {
+            if !z1.is_finite() || z1.abs() < crate::tolerances::SINGULARITY_TOL {
                 return Err(self.decline(SketchPrismCause::Definition(format!(
                     "directional extent offset {z1:?}: expected nonzero finite bound"
                 ))));
@@ -218,7 +218,7 @@ impl SketchPrismDefinition {
         let lo = z1.min(z2);
         let hi = z1.max(z2);
         let span = hi - lo;
-        if !span.is_finite() || span <= 1e-12 {
+        if !span.is_finite() || span <= crate::tolerances::SINGULARITY_TOL {
             return Err(self.decline(SketchPrismCause::Definition(format!(
                 "directional extent offsets {z1:?} and {z2:?}: expected distinct finite bounds"
             ))));
@@ -265,7 +265,7 @@ impl SketchPrismDefinition {
         let normal = plane.normal();
         start.origin = std::array::from_fn(|axis| normal[axis].mul_add(offset, start.origin[axis]));
         SketchPlane::from_recipe(start, plane.options())
-            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause.into())))
+            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause)))
     }
     pub(super) fn resolve_displacement(
         &self,
@@ -291,7 +291,7 @@ impl SketchPrismDefinition {
         let sketch = snapshot
             .sketches
             .get(self.sketch)
-            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause.into())))?;
+            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause)))?;
         let reads = sketch.read_footprint();
         let mut keys = reads.keys().clone();
         keys.extend(self.source_reads().keys());

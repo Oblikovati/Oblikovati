@@ -30,7 +30,7 @@ pub(super) fn build_flip_side_cut_shape(
     z_hi: f64,
     profile_shapes: &[Shape],
 ) -> Result<Shape, String> {
-    if !z_lo.is_finite() || !z_hi.is_finite() || z_hi - z_lo <= 1e-9 {
+    if !z_lo.is_finite() || !z_hi.is_finite() || z_hi - z_lo <= crate::tolerances::DIRECTION_TOL {
         return Err(format!(
             "flip side to cut: expected finite nonzero span [{z_lo}, {z_hi}]"
         ));

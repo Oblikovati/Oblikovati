@@ -233,7 +233,7 @@ fn append_ribbon_triangles(samples: &[([f64; 3], [f64; 3])], out: &mut Vec<Displ
         let (p0, n0) = pair[0];
         let (p1, n1) = pair[1];
         let seg = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
-        if dot3(seg, seg) <= 1e-12 {
+        if dot3(seg, seg) <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         let n = normalize3([n0[0] + n1[0], n0[1] + n1[1], n0[2] + n1[2]]);
@@ -271,7 +271,7 @@ use crate::vec3::cross as cross3;
 
 fn normalize3(v: [f64; 3]) -> [f64; 3] {
     let len = dot3(v, v).sqrt();
-    if len <= 1e-12 {
+    if len <= crate::tolerances::SINGULARITY_TOL {
         [0.0, 0.0, 1.0]
     } else {
         [v[0] / len, v[1] / len, v[2] / len]
@@ -279,23 +279,5 @@ fn normalize3(v: [f64; 3]) -> [f64; 3] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
-    use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-
-    #[test]
-    fn box_connected_face_chain_reaches_all_six_faces() {
-        let mut maker = BRepPrimAPIMakeBox::from_sizes(2.0, 2.0, 2.0).unwrap();
-        let shape = maker.shape().unwrap().clone();
-        let mut map = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(&shape, ShapeEnum::Face, &mut map).unwrap();
-        let all_faces: Vec<(Vec<u8>, Shape)> = (1..=map.extent())
-            .map(|i| (vec![i as u8], map.find_key(i).unwrap().clone()))
-            .collect();
-        assert_eq!(all_faces.len(), 6);
-        let chain = connected_face_chain_shapes(&all_faces, &all_faces[0].0).unwrap();
-        assert_eq!(chain.len(), 6);
-        assert_eq!(chain[0], all_faces[0].0);
-    }
-}
+#[path = "mark_tests.rs"]
+mod tests;

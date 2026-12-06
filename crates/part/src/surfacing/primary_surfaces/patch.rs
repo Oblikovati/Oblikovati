@@ -88,7 +88,7 @@ impl NurbsSurfacePatch {
                         w_row.len()
                     )));
                 }
-                if w_row.iter().any(|&w| !w.is_finite() || w <= 1e-12) {
+                if w_row.iter().any(|&w| !w.is_finite() || w <= crate::tolerances::SINGULARITY_TOL) {
                     return Err(PrimarySurfaceError::InvalidInput(format!(
                         "weights row {iu} contains non-positive or non-finite weight"
                     )));
@@ -209,7 +209,7 @@ impl NurbsSurfacePatch {
         let (pt, du, dv) = self.eval_with_partials(u, v);
         let cross = vec_cross(du, dv);
         let len = vec_norm(cross);
-        if len < 1e-12 {
+        if len < crate::tolerances::SINGULARITY_TOL {
             return None;
         }
         Some((pt, [cross[0] / len, cross[1] / len, cross[2] / len]))
@@ -409,7 +409,7 @@ impl NurbsSurfacePatch {
                 den += coeff;
             }
         }
-        if den.abs() > 1e-15 {
+        if den.abs() > crate::tolerances::MACHINE_GUARD_TOL {
             [num[0] / den, num[1] / den, num[2] / den]
         } else {
             num
@@ -455,7 +455,7 @@ impl NurbsSurfacePatch {
                 wv_sum += cv;
             }
         }
-        if w_sum.abs() <= 1e-15 {
+        if w_sum.abs() <= crate::tolerances::MACHINE_GUARD_TOL {
             return (a_sum, au_sum, av_sum);
         }
         let inv_w = 1.0 / w_sum;

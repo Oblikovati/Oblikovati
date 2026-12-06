@@ -100,7 +100,7 @@ impl FreeformBoxSpec {
             ("width", self.width_cm),
             ("height", self.height_cm),
         ] {
-            if !value.is_finite() || value <= 1.0e-5 {
+            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
                 return Err(format!(
                     "freeform box {name} {value}: expected finite positive cm > 1e-5"
                 ));

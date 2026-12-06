@@ -44,7 +44,7 @@ impl SurfacingOperation {
                 ..
             } => {
                 let mut patch = rail_surface(profile, rail_1, rail_2.as_ref())?;
-                if crown.abs() > 1e-9 || *parallel {
+                if crown.abs() > crate::tolerances::DIRECTION_TOL || *parallel {
                     apply_crown_and_mode(&mut patch, *crown, *parallel);
                 }
                 Ok(patch)
@@ -58,7 +58,7 @@ impl SurfacingOperation {
                 ..
             } => {
                 let mut patch = square_coons_patch(c0, c1, d0, d1)?;
-                if crown.abs() > 1e-9 {
+                if crown.abs() > crate::tolerances::DIRECTION_TOL {
                     apply_crown_and_mode(&mut patch, *crown, false);
                 }
                 Ok(patch)

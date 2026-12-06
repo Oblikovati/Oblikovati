@@ -29,7 +29,7 @@ impl FacetGeometry {
             cross_sum[2] += c[2];
         }
         let mag = len3(cross_sum);
-        if mag <= 1.0e-12 {
+        if mag <= crate::tolerances::SINGULARITY_TOL {
             return Err("fit mesh face: degenerate zero-area mesh facet".into());
         }
         let normal = [cross_sum[0] / mag, cross_sum[1] / mag, cross_sum[2] / mag];
@@ -82,7 +82,7 @@ impl LocalFrame {
                 n_sum[axis] += sign * facet.normal[axis] * facet.area;
             }
         }
-        if area_sum <= 1.0e-12 {
+        if area_sum <= crate::tolerances::SINGULARITY_TOL {
             return Err("fit mesh face: zero total area across selected facets".into());
         }
         origin = [
@@ -313,7 +313,7 @@ fn primary_tangent(verts: &[[f64; 3]], normal: [f64; 3]) -> Result<[f64; 3], Str
         let edge = sub3(verts[(i + 1) % verts.len()], verts[i]);
         let proj = sub3(edge, scale3(normal, dot3(edge, normal)));
         let l = len3(proj);
-        if l > 1.0e-9 && best.is_none_or(|(_, bl)| l > bl) {
+        if l > crate::tolerances::DIRECTION_TOL && best.is_none_or(|(_, bl)| l > bl) {
             best = Some(([proj[0] / l, proj[1] / l, proj[2] / l], l));
         }
     }
@@ -340,5 +340,5 @@ use crate::vec3::norm as len3;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let l = len3(v);
-    (l > 1.0e-12).then_some([v[0] / l, v[1] / l, v[2] / l])
+    (l > crate::tolerances::SINGULARITY_TOL).then_some([v[0] / l, v[1] / l, v[2] / l])
 }

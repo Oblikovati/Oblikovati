@@ -348,7 +348,7 @@ fn station_corner_apex(st: &FilletStation) -> Result<[f64; 3], String> {
         vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
     let half_phi = 0.5 * vec3::dot(ra_hat, rb_hat).clamp(-1.0, 1.0).acos();
     let cos_half = half_phi.cos();
-    if cos_half.abs() < 1e-6 {
+    if cos_half.abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("fillet corner apex is degenerate near 180 degrees".into());
     }
     let bisector =
@@ -374,7 +374,7 @@ fn trim_support_surface(
     let g12 = vec3::dot(su, sv);
     let g22 = vec3::dot(sv, sv);
     let det = g11 * g22 - g12 * g12;
-    if det.abs() < 1e-14 {
+    if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
         return Err("degenerate surface metric while computing fillet trim loop".into());
     }
     let r1 = vec3::dot(d_corner, su);

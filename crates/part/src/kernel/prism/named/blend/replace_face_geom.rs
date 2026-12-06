@@ -169,7 +169,7 @@ use crate::vec3::cross;
 
 fn normalize(v: [f64; 3]) -> [f64; 3] {
     let len = dot(v, v).sqrt();
-    if len > 1.0e-12 {
+    if len > crate::tolerances::SINGULARITY_TOL {
         scale(v, 1.0 / len)
     } else {
         [1.0, 0.0, 0.0]

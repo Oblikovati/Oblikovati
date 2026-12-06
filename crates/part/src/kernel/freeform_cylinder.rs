@@ -158,7 +158,7 @@ fn validate_freeform_surface(shape: &Shape) -> Result<(), String> {
     BRepGProp::surface_properties(shape, &mut props, false, false)
         .map_err(|cause| format!("freeform cylinder surface area: {cause}"))?;
     let area = props.mass();
-    if !area.is_finite() || area <= 1.0e-6 {
+    if !area.is_finite() || area <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "freeform cylinder surface area {area}: expected positive finite area"
         ));

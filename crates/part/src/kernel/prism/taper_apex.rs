@@ -191,7 +191,7 @@ fn try_build_pyramid_apex(
     }
     let min_d = distances.iter().copied().fold(f64::INFINITY, f64::min);
     let max_d = distances.iter().copied().fold(0.0_f64, f64::max);
-    if (max_d - min_d) > 1e-3 * max_d.max(1e-6) {
+    if (max_d - min_d) > 1e-3 * max_d.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL) {
         return Ok(None);
     }
     let r_in = 0.5 * (min_d + max_d);
@@ -213,7 +213,7 @@ fn try_build_pyramid_apex(
     let apex_vertex = vtx_maker
         .vertex()
         .map_err(|cause| native_err("pyramid taper apex vertex read", cause))?;
-    let mut loft = BRepOffsetAPIThruSections::new(true, true, 1e-6);
+    let mut loft = BRepOffsetAPIThruSections::new(true, true, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     loft.add_wire(&start_wire);
     loft.add_vertex(&apex_vertex)
         .map_err(|cause| native_err("pyramid taper add apex", cause))?;
@@ -417,7 +417,7 @@ fn vertex_point(shape: &Shape) -> Result<[f64; 3], EvaluationFailure> {
 fn orthogonal_x(x_axis: [f64; 3], dir: [f64; 3]) -> [f64; 3] {
     let proj = sub(x_axis, scale(dir, dot(x_axis, dir)));
     let len = dot(proj, proj).sqrt();
-    if len > 1e-6 {
+    if len > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return [proj[0] / len, proj[1] / len, proj[2] / len];
     }
     let fallback = if dir[0].abs() < 0.9 {

@@ -28,7 +28,7 @@ pub fn surface_plane_intersection_cos(
             "plane origin and normal must have finite coordinates".into(),
         ));
     }
-    let n_unit = vec3::normalize(plane_normal, 1e-12).ok_or_else(|| {
+    let n_unit = vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
         TrimExtendError::InvalidInput(format!("plane normal {plane_normal:?}: must be non-zero"))
     })?;
 
@@ -44,7 +44,7 @@ pub fn surface_plane_intersection_cos(
         let r = refine_plane_uv(patch, plane_origin, n_unit, uv);
         if refined
             .last()
-            .is_none_or(|prev: &[f64; 2]| hypot2(r, *prev) > 1e-8)
+            .is_none_or(|prev: &[f64; 2]| hypot2(r, *prev) > crate::tolerances::FINE_NUMERIC_TOL)
         {
             refined.push(r);
         }
@@ -93,7 +93,7 @@ pub fn surface_plane_section_curve(
         let p = patch.eval(u, v);
         if pts
             .last()
-            .is_none_or(|prev| vec3::dist(p, *prev) > 1e-8)
+            .is_none_or(|prev| vec3::dist(p, *prev) > crate::tolerances::FINE_NUMERIC_TOL)
         {
             pts.push(p);
         }
@@ -145,7 +145,7 @@ fn marching_squares_segments(
                 let (p1, f1) = corners[(e + 1) % 4];
                 if (f0 <= 0.0) != (f1 <= 0.0) {
                     let denom = f1 - f0;
-                    let t = if denom.abs() > 1e-15 {
+                    let t = if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                         -f0 / denom
                     } else {
                         0.5
@@ -153,7 +153,7 @@ fn marching_squares_segments(
                     hits.push([p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])]);
                 }
             }
-            if hits.len() == 2 && hypot2(hits[0], hits[1]) > 1e-12 {
+            if hits.len() == 2 && hypot2(hits[0], hits[1]) > crate::tolerances::SINGULARITY_TOL {
                 segs.push((hits[0], hits[1]));
             } else if hits.len() == 4 {
                 segs.push((hits[0], hits[1]));
@@ -167,7 +167,7 @@ fn marching_squares_segments(
 fn stitch_longest_chain(segs: &[([f64; 2], [f64; 2])]) -> Vec<[f64; 2]> {
     let mut used = vec![false; segs.len()];
     let mut best: Vec<[f64; 2]> = Vec::new();
-    let tol = 1e-5;
+    let tol = crate::tolerances::COARSE_SOLVER_TOL;
     for start in 0..segs.len() {
         if used[start] {
             continue;
@@ -218,8 +218,8 @@ fn refine_plane_uv(
 ) -> [f64; 2] {
     let (u_min, u_max) = patch.u_domain();
     let (v_min, v_max) = patch.v_domain();
-    let pin_u = (uv[0] - u_min).abs() < 1e-9 || (uv[0] - u_max).abs() < 1e-9;
-    let pin_v = (uv[1] - v_min).abs() < 1e-9 || (uv[1] - v_max).abs() < 1e-9;
+    let pin_u = (uv[0] - u_min).abs() < crate::tolerances::DIRECTION_TOL || (uv[0] - u_max).abs() < crate::tolerances::DIRECTION_TOL;
+    let pin_v = (uv[1] - v_min).abs() < crate::tolerances::DIRECTION_TOL || (uv[1] - v_max).abs() < crate::tolerances::DIRECTION_TOL;
     for _ in 0..20 {
         let f = signed_plane_dist(patch.eval(uv[0], uv[1]), origin, normal_unit);
         if f.abs() < NEWTON_TOL {
@@ -236,7 +236,7 @@ fn refine_plane_uv(
             vec3::dot(patch.dv(uv[0], uv[1]), normal_unit)
         };
         let g2 = fu * fu + fv * fv;
-        if g2 < 1e-18 {
+        if g2 < crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
         uv[0] = (uv[0] - f * fu / g2).clamp(u_min, u_max);
@@ -257,7 +257,7 @@ fn resample_and_refine_plane_uv(
         cum[i] = cum[i - 1] + hypot2(pts[i], pts[i - 1]);
     }
     let total = *cum.last().unwrap_or(&0.0);
-    if total <= 1e-12 || target_count < 2 {
+    if total <= crate::tolerances::SINGULARITY_TOL || target_count < 2 {
         return pts.to_vec();
     }
     let mut out = Vec::with_capacity(target_count);
@@ -267,7 +267,7 @@ fn resample_and_refine_plane_uv(
         while seg + 1 < pts.len() - 1 && cum[seg + 1] < s {
             seg += 1;
         }
-        let seg_len = (cum[seg + 1] - cum[seg]).max(1e-15);
+        let seg_len = (cum[seg + 1] - cum[seg]).max(crate::tolerances::MACHINE_GUARD_TOL);
         let alpha = ((s - cum[seg]) / seg_len).clamp(0.0, 1.0);
         let interp = [
             pts[seg][0] + alpha * (pts[seg + 1][0] - pts[seg][0]),

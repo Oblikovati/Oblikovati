@@ -94,18 +94,18 @@ pub(crate) fn closest_point_on_curve_with_table(
             break;
         }
         let h_full = c1_sq + vec3::dot(r, c2);
-        let denom = if h_full > 1e-14 { h_full } else { c1_sq };
-        if denom <= 1e-16 {
+        let denom = if h_full > crate::tolerances::ULTRA_FINE_TOL { h_full } else { c1_sq };
+        if denom <= crate::tolerances::SUB_MACHINE_TOL {
             break;
         }
         let dt = -g / denom;
         let mut alpha = 1.0;
         let mut accepted = false;
-        while alpha >= 1e-5 {
+        while alpha >= crate::tolerances::COARSE_SOLVER_TOL {
             let tn = (t + alpha * dt).clamp(t_min, t_max);
             let pn = curve.eval(tn);
             let d2 = vec3::norm_sq(vec3::sub(pn, query));
-            if d2 <= best_sq + 1e-15 {
+            if d2 <= best_sq + crate::tolerances::MACHINE_GUARD_TOL {
                 let moved = (tn - t).abs();
                 t = tn;
                 best_sq = d2;
@@ -168,8 +168,8 @@ pub(crate) fn closest_point_on_surface_with_table(
         }
     }
 
-    let eps_u = ((u_max - u_min) * 1e-6).max(1e-9);
-    let eps_v = ((v_max - v_min) * 1e-6).max(1e-9);
+    let eps_u = ((u_max - u_min) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL).max(crate::tolerances::DIRECTION_TOL);
+    let eps_v = ((v_max - v_min) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL).max(crate::tolerances::DIRECTION_TOL);
 
     for _ in 0..MAX_NEWTON_ITERS {
         let p = patch.eval(uv[0], uv[1]);
@@ -183,9 +183,9 @@ pub(crate) fn closest_point_on_surface_with_table(
         let scale_u = vec3::norm(su) * r_norm + 1.0;
         let scale_v = vec3::norm(sv) * r_norm + 1.0;
         let u_blocked =
-            (uv[0] <= u_min + 1e-13 && gu >= 0.0) || (uv[0] >= u_max - 1e-13 && gu <= 0.0);
+            (uv[0] <= u_min + crate::tolerances::SUB_PARAMETRIC_TOL && gu >= 0.0) || (uv[0] >= u_max - crate::tolerances::SUB_PARAMETRIC_TOL && gu <= 0.0);
         let v_blocked =
-            (uv[1] <= v_min + 1e-13 && gv >= 0.0) || (uv[1] >= v_max - 1e-13 && gv <= 0.0);
+            (uv[1] <= v_min + crate::tolerances::SUB_PARAMETRIC_TOL && gv >= 0.0) || (uv[1] >= v_max - crate::tolerances::SUB_PARAMETRIC_TOL && gv <= 0.0);
         if (u_blocked || gu.abs() <= NEWTON_TOL * scale_u)
             && (v_blocked || gv.abs() <= NEWTON_TOL * scale_v)
         {
@@ -195,18 +195,18 @@ pub(crate) fn closest_point_on_surface_with_table(
         let (du, dv) = surface_newton_step(
             patch, uv, r, su, sv, gu, gv, u_blocked, v_blocked, eps_u, eps_v,
         );
-        if du.hypot(dv) < 1e-15 {
+        if du.hypot(dv) < crate::tolerances::MACHINE_GUARD_TOL {
             break;
         }
 
         let mut alpha = 1.0;
         let mut accepted = false;
-        while alpha >= 1e-5 {
+        while alpha >= crate::tolerances::COARSE_SOLVER_TOL {
             let nu = (uv[0] + alpha * du).clamp(u_min, u_max);
             let nv = (uv[1] + alpha * dv).clamp(v_min, v_max);
             let pn = patch.eval(nu, nv);
             let d2 = vec3::norm_sq(vec3::sub(pn, query));
-            if d2 <= best_sq + 1e-15 {
+            if d2 <= best_sq + crate::tolerances::MACHINE_GUARD_TOL {
                 let moved = (nu - uv[0]).hypot(nv - uv[1]);
                 uv = [nu, nv];
                 best_sq = d2;
@@ -256,16 +256,16 @@ fn surface_newton_step(
     let h_vv = g_vv + vec3::dot(r, svv);
 
     if u_blocked {
-        let denom = if h_vv > 1e-14 { h_vv } else { g_vv };
-        return if denom > 1e-16 {
+        let denom = if h_vv > crate::tolerances::ULTRA_FINE_TOL { h_vv } else { g_vv };
+        return if denom > crate::tolerances::SUB_MACHINE_TOL {
             (0.0, -gv / denom)
         } else {
             (0.0, 0.0)
         };
     }
     if v_blocked {
-        let denom = if h_uu > 1e-14 { h_uu } else { g_uu };
-        return if denom > 1e-16 {
+        let denom = if h_uu > crate::tolerances::ULTRA_FINE_TOL { h_uu } else { g_uu };
+        return if denom > crate::tolerances::SUB_MACHINE_TOL {
             (-gu / denom, 0.0)
         } else {
             (0.0, 0.0)
@@ -273,7 +273,7 @@ fn surface_newton_step(
     }
 
     let det_h = h_uu * h_vv - h_uv * h_uv;
-    if h_uu > 1e-14 && det_h > 1e-18 {
+    if h_uu > crate::tolerances::ULTRA_FINE_TOL && det_h > crate::tolerances::SQUARED_LENGTH_TOL {
         let du = (-gu * h_vv + gv * h_uv) / det_h;
         let dv = (-gv * h_uu + gu * h_uv) / det_h;
         if gu * du + gv * dv < 0.0 {
@@ -282,13 +282,13 @@ fn surface_newton_step(
     }
 
     let det_g = g_uu * g_vv - g_uv * g_uv;
-    if det_g > 1e-18 {
+    if det_g > crate::tolerances::SQUARED_LENGTH_TOL {
         (
             (-gu * g_vv + gv * g_uv) / det_g,
             (-gv * g_uu + gu * g_uv) / det_g,
         )
     } else {
-        let d = g_uu + g_vv + 1e-12;
+        let d = g_uu + g_vv + crate::tolerances::SINGULARITY_TOL;
         (-gu / d, -gv / d)
     }
 }
@@ -304,7 +304,7 @@ fn finite_diff_du(
     let u_lo = (u - eps).max(u_min);
     let u_hi = (u + eps).min(u_max);
     let span = u_hi - u_lo;
-    if span <= 1e-15 {
+    if span <= crate::tolerances::MACHINE_GUARD_TOL {
         return [0.0; 3];
     }
     vec3::scale(vec3::sub(patch.du(u_hi, v), patch.du(u_lo, v)), 1.0 / span)
@@ -321,7 +321,7 @@ fn finite_diff_dv(
     let v_lo = (v - eps).max(v_min);
     let v_hi = (v + eps).min(v_max);
     let span = v_hi - v_lo;
-    if span <= 1e-15 {
+    if span <= crate::tolerances::MACHINE_GUARD_TOL {
         return [0.0; 3];
     }
     vec3::scale(vec3::sub(patch.dv(u, v_hi), patch.dv(u, v_lo)), 1.0 / span)
@@ -338,7 +338,7 @@ fn finite_diff_duv(
     let v_lo = (v - eps).max(v_min);
     let v_hi = (v + eps).min(v_max);
     let span = v_hi - v_lo;
-    if span <= 1e-15 {
+    if span <= crate::tolerances::MACHINE_GUARD_TOL {
         return [0.0; 3];
     }
     vec3::scale(vec3::sub(patch.du(u, v_hi), patch.du(u, v_lo)), 1.0 / span)

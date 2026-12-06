@@ -40,7 +40,7 @@ impl NurbsCurve3D {
     pub fn normalized_domain(&self) -> Self {
         let (t0, t1) = self.domain();
         let span = t1 - t0;
-        let knots = if span.abs() > 1e-15 {
+        let knots = if span.abs() > crate::tolerances::MACHINE_GUARD_TOL {
             self.knots.iter().map(|&k| (k - t0) / span).collect()
         } else {
             self.knots.clone()
@@ -125,7 +125,7 @@ pub(crate) fn make_curves_compatible(
     for (ek, _) in &elevated {
         let (uk, um) = compress_knots(ek);
         for (&k, &m) in uk.iter().zip(&um) {
-            if let Some(entry) = merged.iter_mut().find(|(mk, _)| (*mk - k).abs() <= 1e-9) {
+            if let Some(entry) = merged.iter_mut().find(|(mk, _)| (*mk - k).abs() <= crate::tolerances::DIRECTION_TOL) {
                 entry.1 = entry.1.max(m);
             } else {
                 merged.push((k, m));
@@ -142,7 +142,7 @@ pub(crate) fn make_curves_compatible(
             let cur_m = uk
                 .iter()
                 .zip(&um)
-                .find(|&(&k, _)| (k - target_k).abs() <= 1e-9)
+                .find(|&(&k, _)| (k - target_k).abs() <= crate::tolerances::DIRECTION_TOL)
                 .map_or(0, |(_, &m)| m);
             for _ in cur_m..target_m {
                 let (nk, npw) = insert_knot_4d(max_deg, &ek, &epw, target_k);

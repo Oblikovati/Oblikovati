@@ -66,7 +66,7 @@ fn basis_functions_core(
         let mut saved = 0.0;
         for r in 0..j {
             let denom = right[r + 1] + left[j - r];
-            let temp = if denom.abs() > 1e-15 {
+            let temp = if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                 n[r] / denom
             } else {
                 0.0
@@ -108,7 +108,7 @@ pub(crate) fn basis_functions_and_deriv_into(
             let mut saved = 0.0;
             for r in 0..j {
                 ndu[j][r] = right[r + 1] + left[j - r];
-                let temp = if ndu[j][r].abs() > 1e-15 {
+                let temp = if ndu[j][r].abs() > crate::tolerances::MACHINE_GUARD_TOL {
                     ndu[r][j - 1] / ndu[j][r]
                 } else {
                     0.0
@@ -129,13 +129,13 @@ pub(crate) fn basis_functions_and_deriv_into(
             let mut d = 0.0;
             if r >= 1 {
                 let denom = ndu[p][r - 1];
-                if denom.abs() > 1e-15 {
+                if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                     d += ndu[r - 1][p - 1] / denom;
                 }
             }
             if r < p {
                 let denom = ndu[p][r];
-                if denom.abs() > 1e-15 {
+                if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                     d -= ndu[r][p - 1] / denom;
                 }
             }
@@ -178,7 +178,7 @@ fn basis_functions_and_deriv_heap(
         let mut saved = 0.0;
         for r in 0..j {
             ndu[j][r] = right[r + 1] + left[j - r];
-            let temp = if ndu[j][r].abs() > 1e-15 {
+            let temp = if ndu[j][r].abs() > crate::tolerances::MACHINE_GUARD_TOL {
                 ndu[r][j - 1] / ndu[j][r]
             } else {
                 0.0
@@ -197,13 +197,13 @@ fn basis_functions_and_deriv_heap(
         let mut d = 0.0;
         if r >= 1 {
             let denom = ndu[p][r - 1];
-            if denom.abs() > 1e-15 {
+            if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                 d += ndu[r - 1][p - 1] / denom;
             }
         }
         if r < p {
             let denom = ndu[p][r];
-            if denom.abs() > 1e-15 {
+            if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                 d -= ndu[r][p - 1] / denom;
             }
         }
@@ -303,7 +303,7 @@ pub(crate) fn insert_knot_4d(
             new_pw.push(pw[i - 1]);
         } else {
             let denom = knots[i + degree] - knots[i];
-            let alpha = if denom.abs() > 1e-15 {
+            let alpha = if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                 (u - knots[i]) / denom
             } else {
                 0.0
@@ -420,7 +420,7 @@ pub(crate) fn solve_linear_system<const D: usize>(
                 pivot_row = r;
             }
         }
-        if max_val < 1e-14 {
+        if max_val < crate::tolerances::ULTRA_FINE_TOL {
             return Err(PrimarySurfaceError::DegenerateGeometry(
                 "singular B-spline interpolation matrix".into(),
             ));
@@ -434,7 +434,7 @@ pub(crate) fn solve_linear_system<const D: usize>(
         let pivot_rhs = rhs[col];
         for r in (col + 1)..n {
             let factor = a[r][col] / pivot;
-            if factor.abs() < 1e-18 {
+            if factor.abs() < crate::tolerances::SQUARED_LENGTH_TOL {
                 continue;
             }
             for (dst, &src) in a[r][col..n].iter_mut().zip(&pivot_row_vals[col..n]) {

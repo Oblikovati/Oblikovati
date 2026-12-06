@@ -50,7 +50,7 @@ pub(super) fn extend_analytic_bound_face(shape: &Shape, half_size: f64) -> Shape
         }),
         SurfaceType::Cone => adaptor.cone().ok().and_then(|cone| {
             let sin_a = cone.semi_angle().sin();
-            if sin_a.abs() < 1e-12 {
+            if sin_a.abs() < crate::tolerances::SINGULARITY_TOL {
                 return None;
             }
             let v_apex = -cone.ref_radius() / sin_a;
@@ -114,7 +114,7 @@ pub(super) fn effective_offset_translation(
         du[0] * dv[1] - du[1] * dv[0],
     ];
     let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
-    if len <= 1e-12 {
+    if len <= crate::tolerances::SINGULARITY_TOL {
         return fallback;
     }
     for c in &mut normal {
@@ -132,7 +132,7 @@ pub(super) fn effective_offset_translation(
     };
     let axis = *cone.axis().direction().coordinates();
     let axial_dot = n_offset[0] * axis[0] + n_offset[1] * axis[1] + n_offset[2] * axis[2];
-    if axial_dot.abs() <= 1e-9 {
+    if axial_dot.abs() <= crate::tolerances::DIRECTION_TOL {
         return fallback;
     }
     let shift = offset / axial_dot;

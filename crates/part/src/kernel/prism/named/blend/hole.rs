@@ -255,7 +255,7 @@ fn hole_meridian_segments(
             }
             let rs = ds * 0.5;
             push((rs, z0), Some("hole-seat-start"));
-            if hs + 1e-7 < depth {
+            if hs + crate::tolerances::CONFUSION_TOL < depth {
                 push((rs, hs), Some("hole-seat-wall"));
                 push((rb, hs), Some("hole-seat-step"));
                 push((rb, depth), Some("hole-wall"));
@@ -278,7 +278,7 @@ fn hole_meridian_segments(
             let cone_h = (ds * 0.5 - rb) / half_tan;
             let r_top = ds * 0.5 + start_ext * half_tan;
             push((r_top, z0), Some("hole-seat-start"));
-            if cone_h + 1e-7 < depth {
+            if cone_h + crate::tolerances::CONFUSION_TOL < depth {
                 push((rb, cone_h), Some("hole-seat-cone"));
                 push((rb, depth), Some("hole-wall"));
                 rb

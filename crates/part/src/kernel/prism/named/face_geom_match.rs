@@ -172,7 +172,7 @@ fn surface_outward_normal(
             d1.point.y() - on_face[1],
             d1.point.z() - on_face[2],
         ];
-        if dot3(r, r) < 1e-18 {
+        if dot3(r, r) < crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
         let du = [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()];
@@ -181,7 +181,7 @@ fn surface_outward_normal(
         let a12 = dot3(du, dv);
         let a22 = dot3(dv, dv);
         let det = a11 * a22 - a12 * a12;
-        if det.abs() < 1e-18 {
+        if det.abs() < crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
         let b1 = -dot3(du, r);
@@ -190,7 +190,7 @@ fn surface_outward_normal(
         let step_v = (a11 * b2 - a12 * b1) / det;
         best_u = (best_u + step_u).clamp(u0, u1);
         best_v = (best_v + step_v).clamp(v0, v1);
-        if step_u * step_u + step_v * step_v < 1e-18 {
+        if step_u * step_u + step_v * step_v < crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
     }
@@ -199,7 +199,7 @@ fn surface_outward_normal(
     let dv = [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()];
     let n = cross3(du, dv);
     let len = dot3(n, n).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return Ok(None);
     }
     let sign = if face_shape.orientation() == Orientation::Reversed {

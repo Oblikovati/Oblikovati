@@ -24,7 +24,7 @@ impl TransientBrepRegistry {
         let tol = if tolerance > 0.0 && tolerance.is_finite() {
             tolerance
         } else {
-            1e-6
+            crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
         };
         let mut signatures = Vec::with_capacity(handles.len());
         for &h in handles {

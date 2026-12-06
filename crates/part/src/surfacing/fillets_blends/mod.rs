@@ -65,13 +65,13 @@ impl SurfaceFilletSpec {
         };
         if let Some(law) = &self.radius_law {
             law.validate()?;
-        } else if !self.radius.is_finite() || self.radius <= 1e-12 {
+        } else if !self.radius.is_finite() || self.radius <= crate::tolerances::SINGULARITY_TOL {
             return Err(format!(
                 "surface fillet radius ({}) must be finite and > 0",
                 self.radius
             ));
         }
-        if !self.form_factor.is_finite() || self.form_factor <= 1e-12 {
+        if !self.form_factor.is_finite() || self.form_factor <= crate::tolerances::SINGULARITY_TOL {
             return Err(format!(
                 "surface fillet form_factor ({}) must be finite and > 0",
                 self.form_factor

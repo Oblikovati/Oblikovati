@@ -66,7 +66,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             for bound in [&from, &to].into_iter().flatten() {
                 if let SurfaceExtrudeBound::Plane(_, pn) = bound {
                     let dot = (sn[0] * pn[0] + sn[1] * pn[1] + sn[2] * pn[2]).abs();
-                    if dot < 1e-6 {
+                    if dot < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                         return Ok(None);
                     }
                 }

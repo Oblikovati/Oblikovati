@@ -164,7 +164,7 @@ impl TransientBrepRegistry {
     ) -> Result<BrepHandleResult, String> {
         let w1 = self.resolve_wire(handle_one, wire_index_one)?;
         let w2 = self.resolve_wire(handle_two, wire_index_two)?;
-        let mut thru = BRepOffsetAPIThruSections::new(false, true, 1e-6);
+        let mut thru = BRepOffsetAPIThruSections::new(false, true, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
         thru.add_wire(&w1);
         thru.add_wire(&w2);
         thru.build(&ProgressRange::default())
@@ -345,7 +345,7 @@ fn assemble_wire_body(shape: &Shape) -> Result<(Shape, Vec<WirePolyline>), Strin
             for p in &pts {
                 flat.extend_from_slice(p);
             }
-            let end_closed = closed || dist3(pts[0], pts[pts.len() - 1]) <= 1e-5;
+            let end_closed = closed || dist3(pts[0], pts[pts.len() - 1]) <= crate::tolerances::COARSE_SOLVER_TOL;
             polylines.push(WirePolyline {
                 points: Some(flat),
                 closed: end_closed,
@@ -407,7 +407,7 @@ fn resolve_face_indices(
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     Some([v[0] / len, v[1] / len, v[2] / len])

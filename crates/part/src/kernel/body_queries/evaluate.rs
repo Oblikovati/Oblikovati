@@ -340,9 +340,9 @@ fn classify_edge_convexity(
     }
     let to_f2 = [c2[0] - mid[0], c2[1] - mid[1], c2[2] - mid[2]];
     let side = to_f2[0] * n1[0] + to_f2[1] * n1[1] + to_f2[2] * n1[2];
-    let kind = if side < -1e-7 {
+    let kind = if side < -crate::tolerances::CONFUSION_TOL {
         EdgeConvexityKind::Convex
-    } else if side > 1e-7 {
+    } else if side > crate::tolerances::CONFUSION_TOL {
         EdgeConvexityKind::Concave
     } else {
         EdgeConvexityKind::Tangent
@@ -393,7 +393,7 @@ fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -> [f64; 3] 
     let ny = du[2] * dv[0] - du[0] * dv[2];
     let nz = du[0] * dv[1] - du[1] * dv[0];
     let len = (nx * nx + ny * ny + nz * nz).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return [0.0, 0.0, if reversed { -1.0 } else { 1.0 }];
     }
     let sign = if reversed { -1.0 } else { 1.0 };
@@ -436,14 +436,14 @@ fn project_point_on_surface(
         let b0 = -dot3(r, du);
         let b1 = -dot3(r, dv);
         let det = a00 * a11 - a01 * a01;
-        if det.abs() <= 1e-20 {
+        if det.abs() <= crate::tolerances::SQUARED_SOLVER_TOL {
             break;
         }
         let step_u = (a11 * b0 - a01 * b1) / det;
         let step_v = (a00 * b1 - a01 * b0) / det;
         let nu = (u + step_u).clamp(u0, u1);
         let nv = (v + step_v).clamp(v0, v1);
-        if (nu - u).abs() + (nv - v).abs() < 1e-11 {
+        if (nu - u).abs() + (nv - v).abs() < crate::tolerances::STRICT_GEOMETRIC_TOL {
             u = nu;
             v = nv;
             break;

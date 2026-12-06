@@ -136,7 +136,7 @@ pub fn patch_unit_normal(patch: &NurbsSurfacePatch, u: f64, v: f64) -> [f64; 3] 
     ];
     let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
         .sqrt()
-        .max(1e-12);
+        .max(crate::tolerances::SINGULARITY_TOL);
     [n[0] / len, n[1] / len, n[2] / len]
 }
 

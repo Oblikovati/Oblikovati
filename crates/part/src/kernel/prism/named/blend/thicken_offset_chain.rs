@@ -216,7 +216,7 @@ fn face_normal_near(face: &Shape, point: Point3) -> Result<Option<[f64; 3]>, Str
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (len > 1.0e-12).then(|| [v[0] / len, v[1] / len, v[2] / len])
+    (len > crate::tolerances::SINGULARITY_TOL).then(|| [v[0] / len, v[1] / len, v[2] / len])
 }
 
 /// Exact analytic offset for a coaxial rounded cylinder (Cylinder + tangent Torus fillet)
@@ -257,7 +257,7 @@ pub(super) fn try_coaxial_rounded_cylinder_blend(
     }
     let new_radius = cyl.radius() + signed_offset;
     let new_fillet = tor.minor_radius() + signed_offset;
-    if new_radius <= 1.0e-5 || new_fillet <= 1.0e-5 || new_fillet >= new_radius - 1.0e-5 {
+    if new_radius <= crate::tolerances::COARSE_SOLVER_TOL || new_fillet <= crate::tolerances::COARSE_SOLVER_TOL || new_fillet >= new_radius - crate::tolerances::COARSE_SOLVER_TOL {
         return Ok(None);
     }
     // Compute axial extent of the source body along `cyl_dir`.
@@ -287,7 +287,7 @@ pub(super) fn try_coaxial_rounded_cylinder_blend(
     } else {
         (t_min - signed_offset, (t_max - t_min) + signed_offset)
     };
-    if height <= new_fillet + 1.0e-5 {
+    if height <= new_fillet + crate::tolerances::COARSE_SOLVER_TOL {
         return Ok(None);
     }
     let origin = Point3::new(

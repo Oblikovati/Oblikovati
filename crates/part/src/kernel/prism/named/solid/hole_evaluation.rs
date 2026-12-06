@@ -225,7 +225,7 @@ pub(super) fn surface_depth(
         .zip(plane_normal)
         .map(|(a, b)| a * b)
         .sum();
-    if denom.abs() <= 1e-9 {
+    if denom.abs() <= crate::tolerances::DIRECTION_TOL {
         return Err("hole terminating surface: expected a plane intersecting the hole axis".into());
     }
     let numer: f64 = plane_origin
@@ -235,7 +235,7 @@ pub(super) fn surface_depth(
         .map(|((p, o), n)| (p - o) * n)
         .sum();
     let depth = numer / denom;
-    if !depth.is_finite() || depth <= 1e-9 {
+    if !depth.is_finite() || depth <= crate::tolerances::DIRECTION_TOL {
         return Err(format!(
             "hole terminating surface depth {depth}: expected a surface ahead of the placement face"
         ));

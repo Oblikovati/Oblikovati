@@ -133,7 +133,7 @@ pub(super) fn eval_deform_surface(
         }
     };
 
-    if r_min <= 1e-6 && r_max >= 1.0 - 1e-6 {
+    if r_min <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL && r_max >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Ok(deformed);
     }
     blend_deform_range(
@@ -156,7 +156,7 @@ fn blend_deform_range(
     r_min: f64,
     r_max: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let span = (hi_a - lo_a).max(1e-9);
+    let span = (hi_a - lo_a).max(crate::tolerances::DIRECTION_TOL);
     let mut cv_grid = base.cv_grid.clone();
     for (iu, row) in cv_grid.iter_mut().enumerate() {
         for (iv, pt) in row.iter_mut().enumerate() {

@@ -28,7 +28,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 let diagonal = backend
                     .body_bounding_diagonal(body)
                     .map_err(PartFeatureFailure::SimplifyInput)?;
-                diagonal <= resolved.max_diagonal_cm + 1e-9
+                diagonal <= resolved.max_diagonal_cm + crate::tolerances::DIRECTION_TOL
             } else {
                 false
             };

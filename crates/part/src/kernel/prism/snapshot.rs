@@ -315,7 +315,7 @@ fn ray_intersects_face_bounds(
     let mut enter = 0.0_f64;
     let mut exit = f64::MAX / 2.0;
     for axis in 0..3 {
-        if d[axis].abs() <= 1e-15 {
+        if d[axis].abs() <= crate::tolerances::MACHINE_GUARD_TOL {
             if origin[axis] < min[axis] || origin[axis] > max[axis] {
                 return Ok(false);
             }

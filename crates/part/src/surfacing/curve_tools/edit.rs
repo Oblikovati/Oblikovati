@@ -78,7 +78,7 @@ pub fn break_curve_at_inflections(
         .iter()
         .map(|&p| vec3::dot(vec3::sub(p, origin), n_hat).abs())
         .fold(0.0_f64, f64::max);
-    let planar = max_oop <= 1e-5;
+    let planar = max_oop <= crate::tolerances::COARSE_SOLVER_TOL;
 
     let indicator = |t: f64| -> f64 {
         let d = curve.derivatives(t, 3);
@@ -91,7 +91,7 @@ pub fn break_curve_at_inflections(
             vec3::dot(cross, n_hat) / (speed * speed * speed)
         } else {
             let cross_sq = vec3::norm_sq(cross);
-            if cross_sq <= 1e-16 {
+            if cross_sq <= crate::tolerances::SUB_MACHINE_TOL {
                 0.0
             } else {
                 vec3::dot(cross, d[3]) / cross_sq
@@ -99,13 +99,13 @@ pub fn break_curve_at_inflections(
         }
     };
 
-    let margin = 1e-6 * span;
+    let margin = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL * span;
     let mut roots: Vec<f64> = Vec::new();
     let mut last_nonzero: Option<(f64, f64)> = None;
     for i in 0..=n {
         let curr_t = t0 + margin + (span - 2.0 * margin) * (i as f64 / n as f64);
         let curr_v = indicator(curr_t);
-        if !curr_v.is_finite() || curr_v.abs() <= 1e-12 {
+        if !curr_v.is_finite() || curr_v.abs() <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         if let Some((prev_t, prev_v)) = last_nonzero
@@ -125,7 +125,7 @@ pub fn break_curve_at_inflections(
                 }
             }
             let root = 0.5 * (lo + hi);
-            if roots.last().is_none_or(|&r| (root - r).abs() > 1e-5 * span) {
+            if roots.last().is_none_or(|&r| (root - r).abs() > crate::tolerances::COARSE_SOLVER_TOL * span) {
                 roots.push(root);
             }
         }
@@ -203,7 +203,7 @@ pub fn combine_curves(
     let a = vec3::normalize(dir_a, GEOM_EPS).ok_or_else(|| "dir_a must be non-zero".to_string())?;
     let b = vec3::normalize(dir_b, GEOM_EPS).ok_or_else(|| "dir_b must be non-zero".to_string())?;
     let c_raw = vec3::cross(a, b);
-    let c_hat = vec3::normalize(c_raw, 1e-6)
+    let c_hat = vec3::normalize(c_raw, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
         .ok_or_else(|| "combine_curves projection directions must not be parallel".to_string())?;
     let ab = vec3::dot(a, b);
     let denom = 1.0 - ab * ab;
@@ -228,7 +228,7 @@ pub fn combine_curves(
     for i in 0..=table_n {
         let u = ua0 + (ua1 - ua0) * (i as f64 / table_n as f64);
         let ca = vec3::dot(curve_xy.eval(u), c_hat);
-        if ca >= b_min - 1e-9 && ca <= b_max + 1e-9 {
+        if ca >= b_min - crate::tolerances::DIRECTION_TOL && ca <= b_max + crate::tolerances::DIRECTION_TOL {
             a_in_range.push(u);
         }
     }
@@ -264,7 +264,7 @@ fn solve_curve_coord(
         let (v1, c1) = pair[1];
         let d0 = c0 - target;
         let d1 = c1 - target;
-        if d0.abs() <= 1e-13 {
+        if d0.abs() <= crate::tolerances::SUB_PARAMETRIC_TOL {
             return Ok(v0);
         }
         if d0 * d1 <= 0.0 {

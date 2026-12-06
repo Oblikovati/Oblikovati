@@ -36,7 +36,7 @@ pub(super) fn try_topology_changing_draft(
 ) -> Option<Result<BlendCandidate, String>> {
     let frame = Frame::from_pull_and_plane(pull_dir, neutral_plane)?;
     let tan_draft = angle_rad.tan();
-    if !tan_draft.is_finite() || tan_draft <= 1e-6 {
+    if !tan_draft.is_finite() || tan_draft <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return None;
     }
 
@@ -270,7 +270,7 @@ fn outward_2d_at(geom: &LateralGeom, pt: [f64; 2]) -> [f64; 2] {
         } => {
             let dx = pt[0] - center[0];
             let dy = pt[1] - center[1];
-            let len = dx.hypot(dy).max(1e-9);
+            let len = dx.hypot(dy).max(crate::tolerances::DIRECTION_TOL);
             let s = if *outward_is_radial_out { 1.0 } else { -1.0 };
             [s * dx / len, s * dy / len]
         }

@@ -57,7 +57,7 @@ impl FreeformQuadballSpec {
                 ));
             }
         }
-        if !self.radius_cm.is_finite() || self.radius_cm <= 1.0e-5 {
+        if !self.radius_cm.is_finite() || self.radius_cm <= crate::tolerances::COARSE_SOLVER_TOL {
             return Err(format!(
                 "freeform quadball radius {}: expected finite positive cm > 1e-5",
                 self.radius_cm

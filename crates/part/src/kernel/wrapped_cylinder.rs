@@ -345,7 +345,7 @@ fn build_wrapped_request(
         selections.push(convert_selection((idx + 2) as u64, &extra.selection));
     }
     let base = policy_reference(policy);
-    let spatial_error = (base.weld * 10.0).clamp(1e-5, 1e-3);
+    let spatial_error = (base.weld * 10.0).clamp(crate::tolerances::COARSE_SOLVER_TOL, 1e-3);
     Ok(WrappedNormalRequest {
         profile,
         selections,

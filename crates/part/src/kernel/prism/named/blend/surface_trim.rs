@@ -66,7 +66,7 @@ impl NamedSolid {
             SurfaceTrimSide::Positive => (halves.negative_shell, halves.negative_area),
             SurfaceTrimSide::Negative => (halves.positive_shell, halves.positive_area),
         };
-        if !(kept_area.is_finite() && kept_area > 0.0 && kept_area < halves.before_area - 1e-6) {
+        if !(kept_area.is_finite() && kept_area > 0.0 && kept_area < halves.before_area - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL) {
             return Err(format!(
                 "surface trim kept area {kept_area} from {}: expected strictly reduced positive area",
                 halves.before_area
@@ -202,7 +202,7 @@ fn split_surface_shell(
     let mut negative_area = 0.0;
     for face in split_faces {
         let (area, com) = face_area_and_center(&face)?;
-        if area <= 1e-12 {
+        if area <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
         let signed = (com[0] - built_tool.plane_origin[0]) * built_tool.plane_normal[0]

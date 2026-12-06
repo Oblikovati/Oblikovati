@@ -101,7 +101,7 @@ impl FreeformCylinderSpec {
             }
         }
         for (name, value) in [("radius", self.radius_cm), ("height", self.height_cm)] {
-            if !value.is_finite() || value <= 1.0e-5 {
+            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
                 return Err(format!(
                     "freeform cylinder {name} {value}: expected finite positive cm > 1e-5"
                 ));

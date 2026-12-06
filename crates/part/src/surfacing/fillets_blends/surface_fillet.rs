@@ -383,7 +383,7 @@ fn build_fillet_section(
         vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
     let half_phi = 0.5 * vec3::dot(ra_hat, rb_hat).clamp(-1.0, 1.0).acos();
     let cos_half = half_phi.cos();
-    if cos_half.abs() < 1e-6 {
+    if cos_half.abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(
             "fillet arc angle approaches 180 degrees; cannot form single quadratic arc".into(),
         );

@@ -251,7 +251,7 @@ fn order_boundary_polygon_points(polylines: &[Vec<[f64; 3]>]) -> Result<Vec<[f64
             "boundary patch: expected at least three non-collinear boundary vertices".into(),
         );
     }
-    if polygon_area_3d(&cleaned) <= 1e-9 {
+    if polygon_area_3d(&cleaned) <= crate::tolerances::DIRECTION_TOL {
         return Err("boundary patch: degenerate zero-area boundary".into());
     }
     Ok(cleaned)

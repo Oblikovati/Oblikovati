@@ -89,7 +89,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let area = result
             .surface_area_mm2(self.history, self.document)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        if !area.is_finite() || area <= 1.0e-6 {
+        if !area.is_finite() || area <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
             return Err(failure(
                 EvaluationFailureKind::InvalidResult,
                 format!("copy object area {area:.6} mm^2: expected a positive-area surface"),

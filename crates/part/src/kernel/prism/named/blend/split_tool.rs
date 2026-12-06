@@ -239,7 +239,7 @@ fn length(a: [f64; 3]) -> f64 {
 }
 fn unit_vector(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     let len = length(v);
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return Err(format!("{label}: expected a nonzero finite vector"));
     }
     Ok([v[0] / len, v[1] / len, v[2] / len])

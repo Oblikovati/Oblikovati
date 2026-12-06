@@ -56,7 +56,7 @@ impl FreeformPlaneSpec {
             }
         }
         for (name, value) in [("length", self.length_cm), ("width", self.width_cm)] {
-            if !value.is_finite() || value <= 1.0e-5 {
+            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
                 return Err(format!(
                     "freeform plane {name} {value}: expected finite positive cm > 1e-5"
                 ));

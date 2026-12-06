@@ -72,12 +72,12 @@ pub(super) fn closest_param_on_curve_norm(curve: &NurbsCurve3D, target: [f64; 3]
         let g = vec3::dot(diff, ders[1]);
         let c1_sq = vec3::dot(ders[1], ders[1]);
         let h = c1_sq + vec3::dot(diff, ders[2]);
-        let denom = if h > 1e-14 { h } else { c1_sq };
-        if denom <= 1e-18 {
+        let denom = if h > crate::tolerances::ULTRA_FINE_TOL { h } else { c1_sq };
+        if denom <= crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
         let step = -g / denom;
-        if step.abs() <= 1e-12 * span {
+        if step.abs() <= crate::tolerances::SINGULARITY_TOL * span {
             break;
         }
         let mut alpha = 1.0;
@@ -117,7 +117,7 @@ pub(super) fn estimate_edge_param_range(
 
     let fwd_cost = vec3::dist(ps0, pm0) + vec3::dist(ps1, pm1);
     let rev_cost = vec3::dist(ps0, pm1) + vec3::dist(ps1, pm0);
-    let (e0, pe0, e1, pe1) = if rev_cost + 1e-9 < fwd_cost {
+    let (e0, pe0, e1, pe1) = if rev_cost + crate::tolerances::DIRECTION_TOL < fwd_cost {
         (1.0, pm1, 0.0, pm0)
     } else {
         (0.0, pm0, 1.0, pm1)
@@ -310,7 +310,7 @@ pub(super) fn refine_slave_to_match_master_edge(
     let m_min = m_along_knots[m_along_deg];
     let m_max = m_along_knots[m_along_poles];
     let m_span = m_max - m_min;
-    if m_span <= DERIV_EPS || (s_m1 - s_m0).abs() <= 1e-6 {
+    if m_span <= DERIV_EPS || (s_m1 - s_m0).abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Ok(work);
     }
 
@@ -318,12 +318,12 @@ pub(super) fn refine_slave_to_match_master_edge(
     for &kv in &m_along_knots[(m_along_deg + 1)..m_along_poles] {
         let norm = (kv - m_min) / m_span;
         let s_s = (norm - s_m0) / (s_m1 - s_m0);
-        if s_s <= 1e-5 || s_s >= 1.0 - 1e-5 {
+        if s_s <= crate::tolerances::COARSE_SOLVER_TOL || s_s >= 1.0 - crate::tolerances::COARSE_SOLVER_TOL {
             continue;
         }
         if let Some(last) = master_interior
             .iter_mut()
-            .find(|(k, _)| (*k - s_s).abs() < 1e-6)
+            .find(|(k, _)| (*k - s_s).abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
         {
             last.1 += 1;
         } else {
@@ -337,7 +337,7 @@ pub(super) fn refine_slave_to_match_master_edge(
         let s_max = cur_knots[cur_poles];
         let s_span = s_max - s_min;
         let u_target = s_min + s_s * s_span;
-        let tol = 1e-5 * s_span;
+        let tol = crate::tolerances::COARSE_SOLVER_TOL * s_span;
         let existing = cur_knots[(cur_deg + 1)..cur_poles]
             .iter()
             .filter(|&&k| (k - u_target).abs() <= tol)

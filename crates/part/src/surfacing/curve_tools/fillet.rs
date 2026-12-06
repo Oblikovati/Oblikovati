@@ -64,8 +64,8 @@ pub fn curve_fillet(
 
     let (ta0, ta1) = curve_a.domain();
     let (tb0, tb1) = curve_b.domain();
-    let keep_left_a = u_int >= 0.5 * (ta0 + ta1) - 1e-9;
-    let keep_left_b = v_int > 0.5 * (tb0 + tb1) + 1e-9;
+    let keep_left_a = u_int >= 0.5 * (ta0 + ta1) - crate::tolerances::DIRECTION_TOL;
+    let keep_left_b = v_int > 0.5 * (tb0 + tb1) + crate::tolerances::DIRECTION_TOL;
     let sign_a = if keep_left_a { -1.0 } else { 1.0 };
     let sign_b = if keep_left_b { -1.0 } else { 1.0 };
 
@@ -79,7 +79,7 @@ pub fn curve_fillet(
     let d_b0 = vec3::scale(tb_int, sign_b);
     let cross_ab = vec3::cross(d_a0, d_b0);
     let sin_theta = vec3::norm(cross_ab);
-    if sin_theta <= 1e-9 {
+    if sin_theta <= crate::tolerances::DIRECTION_TOL {
         return Err("cannot fillet collinear or tangent curves".into());
     }
     let n_wedge = vec3::scale(cross_ab, 1.0 / sin_theta);
@@ -104,15 +104,15 @@ pub fn curve_fillet(
         Some(vec3::add(curve_b.eval(param), vec3::scale(inward, radius)))
     };
 
-    let h_u = (ta1 - ta0) * 1e-6;
-    let h_v = (tb1 - tb0) * 1e-6;
+    let h_u = (ta1 - ta0) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    let h_v = (tb1 - tb0) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     for _ in 0..32 {
         let ca = center_a(u).ok_or_else(|| "degenerate curve_a during fillet solve".to_string())?;
         let cb = center_b(v).ok_or_else(|| "degenerate curve_b during fillet solve".to_string())?;
         let diff = vec3::sub(ca, cb);
         let f0 = vec3::dot(diff, e_u);
         let f1 = vec3::dot(diff, e_v);
-        if f0 * f0 + f1 * f1 <= 1e-24 {
+        if f0 * f0 + f1 * f1 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
             break;
         }
         let u_p = (u + h_u).min(ta1);
@@ -143,7 +143,7 @@ pub fn curve_fillet(
 
     let ca = center_a(u).ok_or_else(|| "fillet solve failed on curve_a".to_string())?;
     let cb = center_b(v).ok_or_else(|| "fillet solve failed on curve_b".to_string())?;
-    if vec3::dist(ca, cb) > 1e-5 {
+    if vec3::dist(ca, cb) > crate::tolerances::COARSE_SOLVER_TOL {
         return Err(format!(
             "fillet radius {radius} does not fit between the two curves (center gap {:.3e})",
             vec3::dist(ca, cb)
@@ -191,7 +191,7 @@ pub fn curve_fillet(
 
 fn trim_at_param(curve: &NurbsCurve3D, u: f64, keep_left: bool) -> Result<NurbsCurve3D, String> {
     let (t0, t1) = curve.domain();
-    let eps = 1e-9 * (t1 - t0).max(1.0);
+    let eps = crate::tolerances::DIRECTION_TOL * (t1 - t0).max(1.0);
     if u <= t0 + eps || u >= t1 - eps {
         return Ok(curve.clone());
     }

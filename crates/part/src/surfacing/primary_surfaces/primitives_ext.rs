@@ -105,7 +105,7 @@ pub fn primitive_sphere_with_options(
     sweep_deg: Option<f64>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let sweep_rad = resolve_sweep_rad(sweep_deg)?;
-    let patch = if (sweep_rad - TAU).abs() < 1e-9 {
+    let patch = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
         primitive_sphere(center, radius)?
     } else {
         if center.iter().any(|c| !c.is_finite()) {
@@ -149,7 +149,7 @@ pub fn primitive_torus_with_options(
     sweep_deg: Option<f64>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let sweep_rad = resolve_sweep_rad(sweep_deg)?;
-    let patch = if (sweep_rad - TAU).abs() < 1e-9 {
+    let patch = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
         primitive_torus(center, axis, major_radius, minor_radius)?
     } else {
         if center.iter().any(|c| !c.is_finite()) {
@@ -256,7 +256,7 @@ pub fn primitive_cylinder_with_options(
 ) -> Result<BrepBodyModel, PrimarySurfaceError> {
     let sweep_rad = resolve_sweep_rad(sweep_deg)?;
     let cap_count = validate_caps(caps)?;
-    let base = if (sweep_rad - TAU).abs() < 1e-9 {
+    let base = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
         primitive_cylinder(origin, axis, radius, height)?
     } else {
         if origin.iter().any(|c| !c.is_finite()) {
@@ -318,7 +318,7 @@ pub fn primitive_cone_with_options(
 ) -> Result<BrepBodyModel, PrimarySurfaceError> {
     let sweep_rad = resolve_sweep_rad(sweep_deg)?;
     let cap_count = validate_caps(caps)?;
-    let base = if (sweep_rad - TAU).abs() < 1e-9 {
+    let base = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
         primitive_cone(origin, axis, bottom_radius, top_radius, height)?
     } else {
         if origin.iter().any(|c| !c.is_finite()) {
@@ -366,7 +366,7 @@ pub fn primitive_cone_with_options(
     let radial_hat = orthogonal_unit(axis_hat);
     let neg_axis = [-axis_hat[0], -axis_hat[1], -axis_hat[2]];
     let mut added = 0u8;
-    if bottom_radius > 1e-9 && added < cap_count {
+    if bottom_radius > crate::tolerances::DIRECTION_TOL && added < cap_count {
         append_planar_cap(
             &mut body,
             origin,
@@ -378,7 +378,7 @@ pub fn primitive_cone_with_options(
         );
         added += 1;
     }
-    if top_radius > 1e-9 && added < cap_count {
+    if top_radius > crate::tolerances::DIRECTION_TOL && added < cap_count {
         let top_center = vec_add(origin, vec_scale(axis_hat, height));
         append_planar_cap(
             &mut body, top_center, axis_hat, axis_hat, radial_hat, top_radius, sweep_rad,

@@ -150,7 +150,7 @@ pub(crate) fn extract_spatial_sketch_curves(
             .ok_or_else(|| format!("3D sketch arc start {:?} missing", arc.start))?
             .position;
         let start_vec = vec3::sub(s, c);
-        if let Some(x_axis) = vec3::normalize(start_vec, 1e-12) {
+        if let Some(x_axis) = vec3::normalize(start_vec, crate::tolerances::SINGULARITY_TOL) {
             out.push(exact_rational_arc_3d(
                 c,
                 arc.normal,
@@ -179,16 +179,16 @@ pub(crate) fn exact_rational_arc_3d(
     radius: f64,
     sweep_rad: f64,
 ) -> Result<NurbsCurve3D, String> {
-    if !radius.is_finite() || radius <= 1e-9 {
+    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("circular arc radius {radius}: expected positive"));
     }
-    if !sweep_rad.is_finite() || sweep_rad.abs() <= 1e-9 {
+    if !sweep_rad.is_finite() || sweep_rad.abs() <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("circular arc sweep {sweep_rad}: expected non-zero"));
     }
-    let n = vec3::normalize(normal, 1e-12).ok_or_else(|| "arc normal is degenerate".to_string())?;
+    let n = vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "arc normal is degenerate".to_string())?;
     let ux =
-        vec3::normalize(x_axis, 1e-12).ok_or_else(|| "arc x_axis is degenerate".to_string())?;
-    let uy = vec3::normalize(vec3::cross(n, ux), 1e-12)
+        vec3::normalize(x_axis, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "arc x_axis is degenerate".to_string())?;
+    let uy = vec3::normalize(vec3::cross(n, ux), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| "arc frame is degenerate".to_string())?;
 
     let segs = ((sweep_rad.abs() / FRAC_PI_2).ceil() as usize).clamp(1, 4);
@@ -243,14 +243,14 @@ pub(crate) fn exact_rational_circle_3d(
     x_axis: [f64; 3],
     radius: f64,
 ) -> Result<NurbsCurve3D, String> {
-    if !radius.is_finite() || radius <= 1e-9 {
+    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("circle radius {radius}: expected positive"));
     }
     let n =
-        vec3::normalize(normal, 1e-12).ok_or_else(|| "circle normal is degenerate".to_string())?;
+        vec3::normalize(normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "circle normal is degenerate".to_string())?;
     let ux =
-        vec3::normalize(x_axis, 1e-12).ok_or_else(|| "circle x_axis is degenerate".to_string())?;
-    let uy = vec3::normalize(vec3::cross(n, ux), 1e-12)
+        vec3::normalize(x_axis, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| "circle x_axis is degenerate".to_string())?;
+    let uy = vec3::normalize(vec3::cross(n, ux), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| "circle frame is degenerate".to_string())?;
     let p = |dx: f64, dy: f64| {
         vec3::add(
@@ -292,7 +292,7 @@ fn arc2d_to_nurbs(
     let s = geom.point(start_id).map_err(|e| e.to_string())?.position;
     let e = geom.point(end_id).map_err(|e| e.to_string())?.position;
     let r = (s[0] - c[0]).hypot(s[1] - c[1]);
-    if r <= 1e-9 {
+    if r <= crate::tolerances::DIRECTION_TOL {
         return Ok(None);
     }
     let a0 = (s[1] - c[1]).atan2(s[0] - c[0]);
@@ -304,7 +304,7 @@ fn arc2d_to_nurbs(
     let signed_sweep = if ccw { sweep } else { -sweep };
     let center_3d = to_3d(plane, c);
     let start_3d = to_3d(plane, s);
-    let x_axis = vec3::normalize(vec3::sub(start_3d, center_3d), 1e-12)
+    let x_axis = vec3::normalize(vec3::sub(start_3d, center_3d), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| "2D arc start coincides with center".to_string())?;
     exact_rational_arc_3d(center_3d, plane.normal(), x_axis, r, signed_sweep).map(Some)
 }

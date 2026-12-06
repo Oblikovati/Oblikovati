@@ -46,7 +46,7 @@ pub fn validate_cos_encloses_region(
 ) -> Result<(), TrimExtendError> {
     let (u_min, u_max) = patch.u_domain();
     let (v_min, v_max) = patch.v_domain();
-    let diag = (u_max - u_min).hypot(v_max - v_min).max(1e-9);
+    let diag = (u_max - u_min).hypot(v_max - v_min).max(crate::tolerances::DIRECTION_TOL);
     let samples = (cos.control_points.len() * 2).clamp(32, 96);
     let uv_pts = sample_cos_uv(cos, patch, samples);
     if uv_pts.len() < 2 {
@@ -107,7 +107,7 @@ pub fn trim_surface_by_plane(
     plane_normal: [f64; 3],
     keep: TrimKeepRegion,
 ) -> Result<BrepBodyModel, TrimExtendError> {
-    let n_unit = vec3::normalize(plane_normal, 1e-12).ok_or_else(|| {
+    let n_unit = vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
         TrimExtendError::InvalidInput(format!("plane normal {plane_normal:?}: must be non-zero"))
     })?;
     let cos = surface_plane_intersection_cos(patch, plane_origin, n_unit)?;
@@ -122,7 +122,7 @@ fn trim_surface_by_cos(
 ) -> Result<BrepBodyModel, TrimExtendError> {
     let (u_min, u_max) = patch.u_domain();
     let (v_min, v_max) = patch.v_domain();
-    let diag = (u_max - u_min).hypot(v_max - v_min).max(1e-9);
+    let diag = (u_max - u_min).hypot(v_max - v_min).max(crate::tolerances::DIRECTION_TOL);
     let samples = (cos.control_points.len() * 2).clamp(32, 96);
     let uv_pts = sample_cos_uv(cos, patch, samples);
     if uv_pts.len() < 2 {
@@ -218,7 +218,7 @@ fn split_uv_domain_with_open_curve(
         v_max,
     );
 
-    if hypot2(start_bnd, end_bnd) <= 1e-6 {
+    if hypot2(start_bnd, end_bnd) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(TrimExtendError::InvalidInput(
             "open trim curve endpoints snap to the same UV boundary point".into(),
         ));
@@ -259,8 +259,8 @@ fn snap_to_uv_boundary(
     v_min: f64,
     v_max: f64,
 ) -> ([f64; 2], f64) {
-    let du = (u_max - u_min).max(1e-12);
-    let dv = (v_max - v_min).max(1e-12);
+    let du = (u_max - u_min).max(crate::tolerances::SINGULARITY_TOL);
+    let dv = (v_max - v_min).max(crate::tolerances::SINGULARITY_TOL);
     let u = pt[0].clamp(u_min, u_max);
     let v = pt[1].clamp(v_min, v_max);
 

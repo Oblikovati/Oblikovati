@@ -259,7 +259,7 @@ fn replace_planar_faces(
         );
     }
     let (t_min, t_max) = signed_plane_distances(existing_box, p_new, n_new, alignment);
-    if t_min.abs() < 1.0e-7 && t_max.abs() < 1.0e-7 {
+    if t_min.abs() < crate::tolerances::CONFUSION_TOL && t_max.abs() < crate::tolerances::CONFUSION_TOL {
         return Err(
             "Create Replace Face feature failed: replacement surface is coplanar with the selected face"
                 .into(),
@@ -267,11 +267,11 @@ fn replace_planar_faces(
     }
     let body_box = shape_bounds(body)?;
     let body_span_n = projected_extent(body_box, n_old);
-    if alignment > 0.9999 && t_min > 1.0e-7 {
+    if alignment > 0.9999 && t_min > crate::tolerances::CONFUSION_TOL {
         let distance = 0.5 * (t_min + t_max);
         return fuse_outward_prisms(body, existing_faces, n_old, distance, body_span_n);
     }
-    let working = if t_max > 1.0e-7 {
+    let working = if t_max > crate::tolerances::CONFUSION_TOL {
         let diag = box_diagonal(body_box);
         let ext = t_max + (diag * 0.25).max(0.25);
         fuse_outward_prisms(body, existing_faces, n_old, ext, body_span_n)?
@@ -363,7 +363,7 @@ fn split_and_keep_interior(
             continue;
         };
         let com = solid_center_of_mass(&candidate)?;
-        if dot(sub(com, p_new), n_new) < -1.0e-7 {
+        if dot(sub(com, p_new), n_new) < -crate::tolerances::CONFUSION_TOL {
             return Ok(candidate);
         }
     }

@@ -9,7 +9,7 @@ pub(super) const DEDUP_TOL: f64 = 1e-7;
 pub(super) fn subdivide_polygon(poly: &[[f64; 2]], patch: &NurbsSurfacePatch) -> Vec<[f64; 2]> {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
-    let max_step = 0.05 * (u1 - u0).hypot(v1 - v0).max(1e-9);
+    let max_step = 0.05 * (u1 - u0).hypot(v1 - v0).max(crate::tolerances::DIRECTION_TOL);
     let mut out = Vec::with_capacity(poly.len() * 2);
     for i in 0..poly.len() {
         let a = poly[i];
@@ -113,7 +113,7 @@ pub(super) fn is_convex_ccw(poly: &[[f64; 2]]) -> bool {
         let a = poly[i];
         let b = poly[(i + 1) % n];
         let c = poly[(i + 2) % n];
-        if cross_2d(a, b, c) < -1e-11 {
+        if cross_2d(a, b, c) < -crate::tolerances::STRICT_GEOMETRIC_TOL {
             return false;
         }
     }
@@ -138,8 +138,8 @@ pub(super) fn clip_polygon_convex_or_bbox(
         for j in 0..k {
             let s = input[j];
             let e = input[(j + 1) % k];
-            let s_in = cross_2d(c1, c2, s) >= -1e-11;
-            let e_in = cross_2d(c1, c2, e) >= -1e-11;
+            let s_in = cross_2d(c1, c2, s) >= -crate::tolerances::STRICT_GEOMETRIC_TOL;
+            let e_in = cross_2d(c1, c2, e) >= -crate::tolerances::STRICT_GEOMETRIC_TOL;
             if e_in {
                 if !s_in
                     && let Some(pt) = intersect_line_seg(s, e, c1, c2)
@@ -173,7 +173,7 @@ fn intersect_line_seg(
     let ds = [e[0] - s[0], e[1] - s[1]];
     let dc = [c2[0] - c1[0], c2[1] - c1[1]];
     let denom = ds[0] * dc[1] - ds[1] * dc[0];
-    if denom.abs() < 1e-14 {
+    if denom.abs() < crate::tolerances::ULTRA_FINE_TOL {
         return None;
     }
     let t = ((c1[0] - s[0]) * dc[1] - (c1[1] - s[1]) * dc[0]) / denom;
@@ -228,7 +228,7 @@ pub(super) fn sample_cos_uv(
 pub(super) fn is_closed_uv_curve(pts: &[[f64; 2]], patch: &NurbsSurfacePatch) -> bool {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
-    let diag = (u1 - u0).hypot(v1 - v0).max(1e-9);
+    let diag = (u1 - u0).hypot(v1 - v0).max(crate::tolerances::DIRECTION_TOL);
     let tol = (1e-3 * diag).max(1e-4);
     pts.len() >= 4 && hypot2(pts[0], *pts.last().expect("non-empty")) <= tol
 }

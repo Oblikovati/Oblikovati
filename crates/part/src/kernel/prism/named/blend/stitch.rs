@@ -127,7 +127,7 @@ fn perform_sewing(
             "stitch tolerance {tolerance_cm}: expected a finite positive tolerance in cm"
         ));
     }
-    let mut sewing = BRepBuilderAPISewing::new(tolerance_cm.max(1.0e-7), true, true, true, false);
+    let mut sewing = BRepBuilderAPISewing::new(tolerance_cm.max(crate::tolerances::CONFUSION_TOL), true, true, true, false);
     for shape in shapes {
         sewing
             .add(shape)
@@ -359,7 +359,7 @@ fn face_mid_normal(edge: &Edge, face: &martensite_tkbrep::topods::Face) -> Optio
         du.x() * dv.y() - du.y() * dv.x(),
     ];
     let mag = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    (mag > 1.0e-12).then_some([n[0] / mag, n[1] / mag, n[2] / mag])
+    (mag > crate::tolerances::SINGULARITY_TOL).then_some([n[0] / mag, n[1] / mag, n[2] / mag])
 }
 
 fn try_make_closed_solid(sewed: &Shape) -> Option<Shape> {

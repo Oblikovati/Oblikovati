@@ -163,7 +163,7 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
             normal,
             crate::sketch::SketchPlaneOptions::default(),
         )
-        .map_err(|cause| WorkGeometryError::Frame(cause.into()))
+        .map_err(WorkGeometryError::Frame)
     }
 }
 

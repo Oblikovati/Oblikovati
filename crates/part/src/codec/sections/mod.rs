@@ -43,12 +43,7 @@ pub(crate) mod sketches {
     }
 }
 
-pub(crate) mod validation {
-    use super::{Mapping, PackageCodecError};
-    pub(crate) fn validate_root(_root: &Mapping) -> Result<(), PackageCodecError> {
-        Ok(())
-    }
-}
+pub(crate) mod validation {}
 
 /// Thin wrapper over `RawDocumentPackage` + resources used by the migrated Part section codecs.
 #[derive(Clone, Debug, PartialEq)]

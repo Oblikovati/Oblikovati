@@ -25,29 +25,26 @@ pub(crate) const STRICT_GEOMETRIC_TOL: f64 = 1.0e-11;
 /// Degenerate length, knot equality, and zero-denominator guard (`// tol:parametric`).
 pub(crate) const SINGULARITY_TOL: f64 = 1.0e-12;
 
+/// Sub-parametric curve/surface knot derivative guard (`// tol:sub-parametric`).
+pub(crate) const SUB_PARAMETRIC_TOL: f64 = 1.0e-13;
+
 /// Ultra-fine floating-point pivot guard (`// tol:ultra-fine`).
 pub(crate) const ULTRA_FINE_TOL: f64 = 1.0e-14;
 
 /// Floating-point machine-near singularity guard (`// tol:machine-guard`).
 pub(crate) const MACHINE_GUARD_TOL: f64 = 1.0e-15;
 
+/// Sub-machine discriminant guard (`// tol:sub-machine`).
+pub(crate) const SUB_MACHINE_TOL: f64 = 1.0e-16;
+
 /// Squared direction length guard corresponding to `DIRECTION_TOL^2` (`// tol:squared-direction`).
 pub(crate) const SQUARED_LENGTH_TOL: f64 = 1.0e-18;
 
+/// Squared solver convergence guard corresponding to `SOLVER_RELATIVE_TOL^2` (`// tol:squared-solver`).
+pub(crate) const SQUARED_SOLVER_TOL: f64 = 1.0e-20;
+
+/// Squared strict geometric guard corresponding to `STRICT_GEOMETRIC_TOL^2` (`// tol:squared-strict`).
+pub(crate) const SQUARED_STRICT_TOL: f64 = 1.0e-22;
+
 /// Squared parametric guard corresponding to `SINGULARITY_TOL^2` (`// tol:squared-parametric`).
 pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = 1.0e-24;
-
-/// Near-zero squared determinant/norm guard (`// tol:squared-machine`).
-pub(crate) const SQUARED_MACHINE_TOL: f64 = 1.0e-30;
-
-/// Default B-Rep shell/thick-solid intersection tolerance (`// tol:kernel-offset`).
-pub(crate) const SHELL_OFFSET_TOL: f64 = 1.0e-4;
-
-/// Default B-Rep display tessellation linear deflection (`// tol:tessellation`).
-pub(crate) const DEFAULT_MESH_DEFLECTION: f64 = 0.02;
-
-/// Default B-Rep display tessellation angular deflection in radians (`// tol:tessellation-angle`).
-pub(crate) const DEFAULT_MESH_ANGULAR_DEFLECTION: f64 = 0.5;
-
-/// Default maximum permitted achieved B-Rep topology tolerance (`// tol:kernel-achieved`).
-pub(crate) const MAX_ACHIEVED_TOLERANCE: f64 = 1.0e-3;

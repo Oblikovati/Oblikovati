@@ -62,7 +62,7 @@ pub(super) fn build_spatial_sweep(
         .map_err(|cause| sweep_failure("expected pipe shell builder for helical path", cause))?;
     pipe.set_mode_frenet(false)
         .map_err(|cause| sweep_failure("expected corrected Frenet trihedron", cause))?;
-    let tol3d = (resolution.maximum_tolerance * 0.1).clamp(1e-7, 1e-4);
+    let tol3d = (resolution.maximum_tolerance * 0.1).clamp(crate::tolerances::CONFUSION_TOL, 1e-4);
     pipe.set_tolerance(tol3d, tol3d, 1e-3);
     pipe.add(profile.wire.as_ref(), false, false)
         .map_err(|cause| sweep_failure("expected profile section on helical path", cause))?;
@@ -118,7 +118,7 @@ fn build_helix_wire(
     for (index, [x, y, z]) in raw.into_iter().enumerate() {
         arr[(index + 1) as i32] = Point3::new(x, y, z);
     }
-    let mut interp = Interpolate::new(&Handle::new(HArray1::from_owned(arr)), false, 1e-7)
+    let mut interp = Interpolate::new(&Handle::new(HArray1::from_owned(arr)), false, crate::tolerances::CONFUSION_TOL)
         .map_err(|cause| sweep_failure("expected helical spine interpolator", cause))?;
     interp
         .perform()

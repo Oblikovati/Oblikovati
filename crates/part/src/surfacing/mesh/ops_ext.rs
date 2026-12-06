@@ -37,7 +37,7 @@ pub fn mesh_cut_with_plane(
     let mut pos_tris: Vec<[usize; 3]> = Vec::new();
     let mut neg_verts: Vec<[f64; 3]> = Vec::new();
     let mut neg_tris: Vec<[usize; 3]> = Vec::new();
-    let eps = 1e-12;
+    let eps = crate::tolerances::SINGULARITY_TOL;
 
     for &[ia, ib, ic] in &mesh.triangles {
         let pts = [mesh.vertices[ia], mesh.vertices[ib], mesh.vertices[ic]];
@@ -109,8 +109,8 @@ pub fn mesh_cut_with_plane(
 
     let pos_raw = TriangleMesh::new(pos_verts, pos_tris)?;
     let neg_raw = TriangleMesh::new(neg_verts, neg_tris)?;
-    let pos = remove_degenerate_triangles(&weld_duplicate_vertices(&pos_raw, 1e-9)?, 1e-14)?;
-    let neg = remove_degenerate_triangles(&weld_duplicate_vertices(&neg_raw, 1e-9)?, 1e-14)?;
+    let pos = remove_degenerate_triangles(&weld_duplicate_vertices(&pos_raw, crate::tolerances::DIRECTION_TOL)?, crate::tolerances::ULTRA_FINE_TOL)?;
+    let neg = remove_degenerate_triangles(&weld_duplicate_vertices(&neg_raw, crate::tolerances::DIRECTION_TOL)?, crate::tolerances::ULTRA_FINE_TOL)?;
     Ok((pos, neg))
 }
 
@@ -229,7 +229,7 @@ pub fn mesh_collar(
             loop_vertices.len()
         )));
     }
-    if !length.is_finite() || length.abs() <= 1e-12 {
+    if !length.is_finite() || length.abs() <= crate::tolerances::SINGULARITY_TOL {
         return Err(MeshError::InvalidParameter(format!(
             "collar length must be finite and non-zero, got {length}"
         )));

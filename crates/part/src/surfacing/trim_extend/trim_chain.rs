@@ -32,7 +32,7 @@ pub fn trim_body_by_plane(
     plane_normal: [f64; 3],
     keep: TrimKeepRegion,
 ) -> Result<BrepBodyModel, TrimExtendError> {
-    let n_unit = vec3::normalize(plane_normal, 1e-12).ok_or_else(|| {
+    let n_unit = vec3::normalize(plane_normal, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
         TrimExtendError::InvalidInput(format!("plane normal {plane_normal:?}: must be non-zero"))
     })?;
     let mut out_faces = Vec::new();

@@ -299,7 +299,7 @@ fn discrete_polyline_curvatures(pts: &[[f64; 3]]) -> Vec<f64> {
         let b = vec3::sub(pts[i + 1], pts[i]);
         let c = vec3::sub(pts[i + 1], pts[i - 1]);
         let denom = vec3::norm(a) * vec3::norm(b) * vec3::norm(c);
-        if denom > 1e-18 {
+        if denom > crate::tolerances::SQUARED_LENGTH_TOL {
             k[i] = 2.0 * vec3::norm(vec3::cross(a, b)) / denom;
         }
     }

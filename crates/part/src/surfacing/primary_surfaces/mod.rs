@@ -115,7 +115,7 @@ pub(crate) fn vec_dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 pub(crate) fn vec_normalize(a: [f64; 3]) -> Option<[f64; 3]> {
     let n = vec_norm(a);
-    if !n.is_finite() || n < 1e-12 {
+    if !n.is_finite() || n < crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     Some([a[0] / n, a[1] / n, a[2] / n])

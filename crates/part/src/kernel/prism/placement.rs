@@ -8,7 +8,7 @@ pub(super) fn model_point(
 ) -> Result<Point3, EvaluationFailure> {
     let [x, y, z] = plane
         .to_model(point)
-        .map_err(|error| Phase::Placement.sketch(Entity::Edge(edge), error.into()))?;
+        .map_err(|error| Phase::Placement.sketch(Entity::Edge(edge), error))?;
     Ok(Point3::new(x, y, z))
 }
 pub(crate) fn model_displacement(

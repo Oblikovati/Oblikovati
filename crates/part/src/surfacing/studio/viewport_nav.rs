@@ -15,7 +15,7 @@ pub const MIN_DOLLY_DISTANCE_MM: f64 = 0.01;
 
 /// Rotate vector `v` around unitized `axis` by `angle_rad` (Rodrigues formula).
 pub fn rotate_around_axis(v: [f64; 3], axis: [f64; 3], angle_rad: f64) -> [f64; 3] {
-    let k = vec3::normalize(axis, 1e-12).unwrap_or([0.0, 0.0, 1.0]);
+    let k = vec3::normalize(axis, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, 0.0, 1.0]);
     let c = angle_rad.cos();
     let s = angle_rad.sin();
     let term1 = vec3::scale(v, c);
@@ -254,9 +254,9 @@ impl StudioCameraController {
     /// Track (pan) horizontally along the camera's right vector by `delta_mm`.
     pub fn track_right(&mut self, delta_mm: f64) {
         self.history.push(self.camera);
-        let forward = vec3::normalize(vec3::sub(self.camera.target, self.camera.eye), 1e-12)
+        let forward = vec3::normalize(vec3::sub(self.camera.target, self.camera.eye), crate::tolerances::SINGULARITY_TOL)
             .unwrap_or([0.0, 1.0, 0.0]);
-        let right = vec3::normalize(vec3::cross(forward, self.camera.up), 1e-12)
+        let right = vec3::normalize(vec3::cross(forward, self.camera.up), crate::tolerances::SINGULARITY_TOL)
             .unwrap_or([1.0, 0.0, 0.0]);
         let shift = vec3::scale(right, delta_mm);
         self.camera.eye = vec3::add(self.camera.eye, shift);
@@ -269,7 +269,7 @@ impl StudioCameraController {
         let rel = vec3::sub(self.camera.eye, self.camera.target);
         let dist = vec3::norm(rel);
         let new_dist = (dist * scale_factor).max(MIN_DOLLY_DISTANCE_MM);
-        let dir = vec3::normalize(rel, 1e-12).unwrap_or([0.0, -1.0, 0.0]);
+        let dir = vec3::normalize(rel, crate::tolerances::SINGULARITY_TOL).unwrap_or([0.0, -1.0, 0.0]);
         self.camera.eye = vec3::add(self.camera.target, vec3::scale(dir, new_dist));
     }
 
@@ -296,7 +296,7 @@ impl StudioCameraController {
     /// Twist (roll) camera up vector about the view direction by `angle_deg`.
     pub fn twist(&mut self, angle_deg: f64) {
         self.history.push(self.camera);
-        let view_dir = vec3::normalize(vec3::sub(self.camera.target, self.camera.eye), 1e-12)
+        let view_dir = vec3::normalize(vec3::sub(self.camera.target, self.camera.eye), crate::tolerances::SINGULARITY_TOL)
             .unwrap_or([0.0, 1.0, 0.0]);
         self.camera.up = rotate_around_axis(self.camera.up, view_dir, angle_deg.to_radians());
     }
@@ -350,7 +350,7 @@ impl StudioCameraController {
             0.5 * (min[1] + max[1]),
             0.5 * (min[2] + max[2]),
         ];
-        let dir = vec3::normalize(vec3::sub(self.camera.eye, self.camera.target), 1e-12)
+        let dir = vec3::normalize(vec3::sub(self.camera.eye, self.camera.target), crate::tolerances::SINGULARITY_TOL)
             .unwrap_or([0.0, -1.0, 0.0]);
         let diag = vec3::dist(min, max).max(10.0);
         self.history.push(self.camera);
@@ -384,42 +384,5 @@ impl StudioCameraController {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn camera_tumble_dolly_and_history_roundtrip() {
-        let mut ctrl = StudioCameraController::default();
-        let orig = ctrl.camera;
-        ctrl.tumble(30.0).expect("tumble perspective");
-        assert!(vec3::dist(ctrl.camera.eye, orig.eye) > 1.0);
-        ctrl.dolly(0.00001);
-        assert!((vec3::dist(ctrl.camera.eye, ctrl.camera.target) - MIN_DOLLY_DISTANCE_MM).abs() < 1e-9);
-        assert!(ctrl.previous_view());
-        assert!(ctrl.previous_view());
-        assert!(vec3::dist(ctrl.camera.eye, orig.eye) < 1e-9);
-    }
-
-    #[test]
-    fn ortho_tumble_rejected_and_clip_clamped() {
-        let mut ctrl = StudioCameraController::default();
-        ctrl.set_top_ortho();
-        assert!(ctrl.tumble(15.0).is_err());
-        ctrl.display.set_near_clip_mm(0.0);
-        assert!((ctrl.display.near_clip_mm - MIN_NEAR_CLIP_MM).abs() < 1e-9);
-    }
-
-    #[test]
-    fn true_scale_and_non_prop_display_settings() {
-        let mut d = ViewportDisplaySettings::default();
-        assert!(d.set_non_proportional_scale(false, 1.0, 5.0).is_err());
-        d.set_non_proportional_scale(true, 1.0, 5.0).unwrap();
-        assert!(!d.toggle_non_proportional().unwrap());
-        d.calibrate_display(4.0);
-        assert!(d.toggle_true_scale(270.0).unwrap());
-        assert!((d.ortho_height_mm - 270.0).abs() < 1e-9);
-        assert!(!d.toggle_true_scale(270.0).unwrap());
-        assert!((d.ortho_height_mm - 500.0).abs() < 1e-9);
-        assert!(d.switch_display("B").is_err());
-    }
-}
+#[path = "viewport_nav_tests.rs"]
+mod tests;

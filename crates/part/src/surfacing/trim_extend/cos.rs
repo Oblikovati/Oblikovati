@@ -113,7 +113,7 @@ pub fn project_curve_onto_surface(
                     "projection direction {d:?}: expected finite coordinates"
                 )));
             }
-            let u = vec3::normalize(d, 1e-12).ok_or_else(|| {
+            let u = vec3::normalize(d, crate::tolerances::SINGULARITY_TOL).ok_or_else(|| {
                 TrimExtendError::InvalidInput(format!(
                     "projection direction {d:?}: must be non-zero"
                 ))
@@ -177,11 +177,11 @@ fn closest_point_on_patch(
         if g0.abs().max(g1.abs()) < NEWTON_TOL {
             break;
         }
-        let a00 = vec3::dot(su, su) + 1e-12;
+        let a00 = vec3::dot(su, su) + crate::tolerances::SINGULARITY_TOL;
         let a01 = vec3::dot(su, sv);
-        let a11 = vec3::dot(sv, sv) + 1e-12;
+        let a11 = vec3::dot(sv, sv) + crate::tolerances::SINGULARITY_TOL;
         let det = a00 * a11 - a01 * a01;
-        if det.abs() < 1e-18 {
+        if det.abs() < crate::tolerances::SQUARED_LENGTH_TOL {
             break;
         }
         let du = -(a11 * g0 - a01 * g1) / det;
@@ -193,7 +193,7 @@ fn closest_point_on_patch(
             let nu = (best[0] + step * du).clamp(u_min, u_max);
             let nv = (best[1] + step * dv).clamp(v_min, v_max);
             let nr = vec3::sub(patch.eval(nu, nv), q);
-            if vec3::norm_sq(nr) <= cur_sq + 1e-15 {
+            if vec3::norm_sq(nr) <= cur_sq + crate::tolerances::MACHINE_GUARD_TOL {
                 let moved = (nu - best[0]).abs().max((nv - best[1]).abs());
                 best = [nu, nv];
                 accepted = true;
@@ -392,11 +392,11 @@ fn centripetal_params_2d(pts: &[[f64; 2]]) -> Vec<f64> {
     let n = pts.len();
     let mut cum = vec![0.0; n];
     for i in 1..n {
-        let d = hypot2(pts[i], pts[i - 1]).max(1e-12);
+        let d = hypot2(pts[i], pts[i - 1]).max(crate::tolerances::SINGULARITY_TOL);
         cum[i] = cum[i - 1] + d.sqrt();
     }
     let total = cum[n - 1];
-    if total <= 1e-14 {
+    if total <= crate::tolerances::ULTRA_FINE_TOL {
         return (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
     }
     cum.into_iter().map(|c| c / total).collect()

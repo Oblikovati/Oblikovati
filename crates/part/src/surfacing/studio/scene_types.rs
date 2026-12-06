@@ -111,7 +111,7 @@ impl StudioAnimChannel {
         let Some((_, first)) = self.keys.first() else {
             return true;
         };
-        self.keys.iter().all(|(_, v)| (*v - *first).abs() < 1e-9)
+        self.keys.iter().all(|(_, v)| (*v - *first).abs() < crate::tolerances::DIRECTION_TOL)
     }
 }
 

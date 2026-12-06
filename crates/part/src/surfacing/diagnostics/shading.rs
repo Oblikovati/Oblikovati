@@ -218,7 +218,7 @@ pub fn eval_zebra_screen_rgba(
     config: &ZebraShaderConfig,
 ) -> Option<[f32; 4]> {
     let s = eval_zebra_screen_coord(normal, view_dir, view_up, config)?;
-    let repeats = config.repeats.max(1e-6);
+    let repeats = config.repeats.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     let phase = (s * ZEBRA_CYCLES_PER_REPEAT * repeats).rem_euclid(1.0);
     let duty = config.thickness.clamp(0.01, 0.99);
     let is_dark = phase < duty;
@@ -249,7 +249,7 @@ pub fn eval_zebra_intensity(
 ) -> Option<f64> {
     let default_up = default_camera_up(view_dir);
     let s = eval_zebra_screen_coord(normal, view_dir, default_up, config)?;
-    let repeats = config.repeats.max(1e-6);
+    let repeats = config.repeats.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     let phase = (s * ZEBRA_CYCLES_PER_REPEAT * repeats).rem_euclid(1.0);
     let duty = config.thickness.clamp(0.01, 0.99);
     Some(if phase < duty { 0.0 } else { 1.0 })

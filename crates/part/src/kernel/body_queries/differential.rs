@@ -260,13 +260,13 @@ impl NamedSolid {
 pub fn curve_curvature_and_normal(d1: [f64; 3], d2: [f64; 3]) -> (f64, [f64; 3]) {
     let speed_sq = dot3(d1, d1);
     let speed = speed_sq.sqrt();
-    if !speed.is_finite() || speed <= 1e-12 {
+    if !speed.is_finite() || speed <= crate::tolerances::SINGULARITY_TOL {
         return (0.0, [0.0, 0.0, 0.0]);
     }
     let c = cross3(d1, d2);
     let c_len = dot3(c, c).sqrt();
     let kappa = c_len / (speed_sq * speed);
-    if !kappa.is_finite() || kappa <= 1e-12 {
+    if !kappa.is_finite() || kappa <= crate::tolerances::SINGULARITY_TOL {
         return (0.0, [0.0, 0.0, 0.0]);
     }
     let t_hat = [d1[0] / speed, d1[1] / speed, d1[2] / speed];
@@ -277,7 +277,7 @@ pub fn curve_curvature_and_normal(d1: [f64; 3], d2: [f64; 3]) -> (f64, [f64; 3])
         d2[2] - proj * t_hat[2],
     ];
     let n_len = dot3(n_raw, n_raw).sqrt();
-    let normal = if n_len > 1e-12 {
+    let normal = if n_len > crate::tolerances::SINGULARITY_TOL {
         [n_raw[0] / n_len, n_raw[1] / n_len, n_raw[2] / n_len]
     } else {
         [0.0, 0.0, 0.0]
@@ -300,7 +300,7 @@ pub fn compute_surface_curvature(
     let det1 = e * g - f * f;
     let fallback_dir1 = normalize_or(du, [1.0, 0.0, 0.0]);
     let fallback_dir2 = normalize_or(cross3(normal, fallback_dir1), [0.0, 1.0, 0.0]);
-    if !det1.is_finite() || det1 <= 1e-20 {
+    if !det1.is_finite() || det1 <= crate::tolerances::SQUARED_SOLVER_TOL {
         return FaceCurvatureSample {
             k1: 0.0,
             k2: 0.0,
@@ -325,7 +325,7 @@ pub fn compute_surface_curvature(
     let k1 = mean + disc;
     let k2 = mean - disc;
 
-    let (dir1, dir2) = if (k1 - k2).abs() <= 1e-10 {
+    let (dir1, dir2) = if (k1 - k2).abs() <= crate::tolerances::SOLVER_RELATIVE_TOL {
         (fallback_dir1, fallback_dir2)
     } else {
         let d1 = principal_direction_3d([[s11, s12], [s21, s22]], k1, du, dv, fallback_dir1);
@@ -389,7 +389,7 @@ fn project_point_on_curve(
     let mut hi = (best_t + step).min(t1);
     let phi = 0.5 * (5.0_f64.sqrt() - 1.0);
     for _ in 0..32 {
-        if (hi - lo).abs() <= 1e-13 {
+        if (hi - lo).abs() <= crate::tolerances::SUB_PARAMETRIC_TOL {
             break;
         }
         let c = hi - phi * (hi - lo);
@@ -416,7 +416,7 @@ fn project_point_on_curve(
 fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -> [f64; 3] {
     let n = cross3(du, dv);
     let len = dot3(n, n).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return [0.0, 0.0, if reversed { -1.0 } else { 1.0 }];
     }
     let sign = if reversed { -1.0 } else { 1.0 };
@@ -425,7 +425,7 @@ fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -> [f64; 3] 
 
 fn normalize_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     let len = dot3(v, v).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         fallback
     } else {
         [v[0] / len, v[1] / len, v[2] / len]

@@ -95,8 +95,8 @@ fn split_polygon_against(subject: &[[f64; 2]], other: &[[f64; 2]]) -> Vec<[f64; 
         let mut ts = vec![0.0_f64];
         for &v in other {
             if let Some(t) = point_on_segment_param(v, a0, a1)
-                && t > 1e-9
-                && t < 1.0 - 1e-9
+                && t > crate::tolerances::DIRECTION_TOL
+                && t < 1.0 - crate::tolerances::DIRECTION_TOL
             {
                 ts.push(t);
             }
@@ -105,8 +105,8 @@ fn split_polygon_against(subject: &[[f64; 2]], other: &[[f64; 2]]) -> Vec<[f64; 
             let b0 = other[j];
             let b1 = other[(j + 1) % no];
             if let Some((t, _u)) = segment_intersection_params(a0, a1, b0, b1)
-                && t > 1e-9
-                && t < 1.0 - 1e-9
+                && t > crate::tolerances::DIRECTION_TOL
+                && t < 1.0 - crate::tolerances::DIRECTION_TOL
             {
                 ts.push(t);
             }
@@ -127,11 +127,11 @@ fn point_on_segment_param(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<f64> 
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
     let len2 = dx * dx + dy * dy;
-    if len2 < 1e-18 {
+    if len2 < crate::tolerances::SQUARED_LENGTH_TOL {
         return None;
     }
     let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2;
-    if !(-1e-7..=1.0 + 1e-7).contains(&t) {
+    if !(-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&t) {
         return None;
     }
     let proj = [a[0] + t * dx, a[1] + t * dy];
@@ -178,13 +178,13 @@ fn segment_intersection_params(
     let da = [a1[0] - a0[0], a1[1] - a0[1]];
     let db = [b1[0] - b0[0], b1[1] - b0[1]];
     let denom = da[0] * db[1] - da[1] * db[0];
-    if denom.abs() < 1e-14 {
+    if denom.abs() < crate::tolerances::ULTRA_FINE_TOL {
         return None;
     }
     let diff = [b0[0] - a0[0], b0[1] - a0[1]];
     let t = (diff[0] * db[1] - diff[1] * db[0]) / denom;
     let u = (diff[0] * da[1] - diff[1] * da[0]) / denom;
-    if (-1e-7..=1.0 + 1e-7).contains(&t) && (-1e-7..=1.0 + 1e-7).contains(&u) {
+    if (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&t) && (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&u) {
         Some((t.clamp(0.0, 1.0), u.clamp(0.0, 1.0)))
     } else {
         None

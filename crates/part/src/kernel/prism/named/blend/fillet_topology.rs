@@ -449,5 +449,5 @@ use crate::vec3::dot as dot3;
 
 fn unit_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (len > 1e-9).then_some([v[0] / len, v[1] / len, v[2] / len])
+    (len > crate::tolerances::DIRECTION_TOL).then_some([v[0] / len, v[1] / len, v[2] / len])
 }

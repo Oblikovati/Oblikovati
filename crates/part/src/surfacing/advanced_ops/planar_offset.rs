@@ -36,7 +36,7 @@ pub fn set_planar(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result<BrepBod
     let p_start = boundary.eval(t0);
     let p_end = boundary.eval(t1);
     let closure_gap = vec3::norm(vec3::sub(p_end, p_start));
-    let closure_tol = planarity_tol.max(1e-6);
+    let closure_tol = planarity_tol.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     if closure_gap > closure_tol {
         return Err(format!(
             "set_planar boundary curve is not closed: endpoint gap {closure_gap:.3e} > {closure_tol:.3e}"
@@ -79,7 +79,7 @@ pub fn set_planar(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result<BrepBod
 
     let span_x = x_max - x_min;
     let span_y = y_max - y_min;
-    if span_x < 1e-9 || span_y < 1e-9 {
+    if span_x < crate::tolerances::DIRECTION_TOL || span_y < crate::tolerances::DIRECTION_TOL {
         return Err("set_planar boundary encloses degenerate zero-area region".into());
     }
 
@@ -249,13 +249,13 @@ fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, Stri
     if boundary.degree == 1 && boundary.weights.is_none() {
         for &p in &boundary.control_points {
             if let Some(&prev) = pts.last()
-                && vec3::norm(vec3::sub(p, prev)) <= 1e-10
+                && vec3::norm(vec3::sub(p, prev)) <= crate::tolerances::SOLVER_RELATIVE_TOL
             {
                 continue;
             }
             pts.push(p);
         }
-        if pts.len() >= 2 && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0])) <= 1e-10 {
+        if pts.len() >= 2 && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0])) <= crate::tolerances::SOLVER_RELATIVE_TOL {
             pts.pop();
         }
     } else {
@@ -264,7 +264,7 @@ fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, Stri
             let t = t0 + (t1 - t0) * (i as f64) / (SMOOTH_BOUNDARY_SAMPLES as f64);
             let p = boundary.eval(t);
             if let Some(&prev) = pts.last()
-                && vec3::norm(vec3::sub(p, prev)) <= 1e-10
+                && vec3::norm(vec3::sub(p, prev)) <= crate::tolerances::SOLVER_RELATIVE_TOL
             {
                 continue;
             }
@@ -338,7 +338,7 @@ pub(super) fn smallest_eigenvector_3x3(mut a: [[f64; 3]; 3]) -> [f64; 3] {
             q = 2;
             max_off = a[1][2].abs();
         }
-        if max_off < 1e-15 {
+        if max_off < crate::tolerances::MACHINE_GUARD_TOL {
             break;
         }
         let app = a[p][p];

@@ -313,7 +313,7 @@ pub(super) fn straight_ends(
         planar
             .plane
             .to_model(point.position)
-            .map_err(|cause| error(cause.into()))
+            .map_err(error)
     };
     let [start, end] = line.endpoints;
     let mut ends = [lift(start)?, lift(end)?];

@@ -67,7 +67,7 @@ pub(super) fn build_freeform_plane_shell(spec: &ResolvedFreeformPlane) -> Result
         return Err("freeform plane surface: BRepCheckAnalyzer reported invalid topology".into());
     }
     let area = crate::kernel::analytic_body::surface_integral(&shape)?;
-    if !area.is_finite() || area <= 1.0e-6 {
+    if !area.is_finite() || area <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "freeform plane area {area}: expected positive finite surface area"
         ));

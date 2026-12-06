@@ -63,7 +63,7 @@ pub(crate) fn boehm_insert_once(
             new_pw.push(pw[i - 1]);
         } else {
             let denom = knots[i + degree] - knots[i];
-            let alpha = if denom.abs() > 1e-15 {
+            let alpha = if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
                 (u - knots[i]) / denom
             } else {
                 0.0

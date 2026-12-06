@@ -49,7 +49,7 @@ impl WrappedCylinderSupportInfo {
     ) -> Option<[f64; 2]> {
         let [ray_origin, ray_dir] = ray;
         let d_len = norm(ray_dir);
-        if !d_len.is_finite() || d_len <= 1e-12 {
+        if !d_len.is_finite() || d_len <= crate::tolerances::SINGULARITY_TOL {
             return None;
         }
         let d = scale(ray_dir, 1.0 / d_len);
@@ -59,7 +59,7 @@ impl WrappedCylinderSupportInfo {
         let d_perp = sub(d, scale(self.axis, d_axis));
         let oc_perp = sub(oc, scale(self.axis, oc_axis));
         let a = dot(d_perp, d_perp);
-        if a <= 1e-12 {
+        if a <= crate::tolerances::SINGULARITY_TOL {
             return None;
         }
         let b = 2.0 * dot(oc_perp, d_perp);

@@ -179,7 +179,7 @@ fn rebuild_surface_once(
                                 0.0
                             };
                             let siv = ((fv * (onv - 1) as f64).round() as usize).min(onv - 1);
-                            orig_w[siu][siv].max(1e-6)
+                            orig_w[siu][siv].max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
                         })
                         .collect()
                 })

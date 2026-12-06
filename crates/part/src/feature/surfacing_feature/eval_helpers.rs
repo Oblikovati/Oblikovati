@@ -26,7 +26,7 @@ pub(super) fn resolve_extend_distance(
                 ));
             }
             let span = average_surface_span_length(base_surface, edge);
-            if !span.is_finite() || span <= 1e-9 {
+            if !span.is_finite() || span <= crate::tolerances::DIRECTION_TOL {
                 return Err(
                     "extendSurface percent: base surface has degenerate span length along extend direction"
                         .into(),
@@ -100,7 +100,7 @@ pub(super) fn apply_crown_and_mode(patch: &mut NurbsSurfacePatch, crown: f64, pa
             } else {
                 1.0
             };
-            if crown.abs() > 1e-9 {
+            if crown.abs() > crate::tolerances::DIRECTION_TOL {
                 let offset = crown * su * sv;
                 patch.cv_grid[iu][iv] =
                     vec3::add(patch.cv_grid[iu][iv], vec3::scale(normal, offset));

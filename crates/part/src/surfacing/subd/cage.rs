@@ -299,7 +299,7 @@ impl SubdCage {
             })?;
         let n = polygon_area_vector(face, &self.vertices);
         let len = vec_norm(n);
-        if len < 1e-12 {
+        if len < crate::tolerances::SINGULARITY_TOL {
             return Err(SubdError::InvalidCage(format!(
                 "face {face_idx} is degenerate (zero area)"
             )));
@@ -309,7 +309,7 @@ impl SubdCage {
 }
 
 fn validate_positive_dim(name: &str, value: f64) -> Result<(), SubdError> {
-    if !value.is_finite() || value <= 1e-9 {
+    if !value.is_finite() || value <= crate::tolerances::DIRECTION_TOL {
         return Err(SubdError::InvalidCage(format!(
             "{name} must be finite and positive, got {value}"
         )));
@@ -339,7 +339,7 @@ fn validate_face(fi: usize, face: &[usize], vertices: &[[f64; 3]]) -> Result<(),
         }
     }
     let area_vec = polygon_area_vector(face, vertices);
-    if vec_norm(area_vec) < 1e-12 {
+    if vec_norm(area_vec) < crate::tolerances::SINGULARITY_TOL {
         return Err(SubdError::InvalidCage(format!(
             "face {fi} is geometrically degenerate (zero area)"
         )));

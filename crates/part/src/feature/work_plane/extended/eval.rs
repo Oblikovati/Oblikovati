@@ -129,13 +129,13 @@ impl WorkPlaneExtendedDefinition {
                 points[2].resolve(resolver)?,
                 SketchPlaneOptions::default(),
             )
-            .map_err(|cause| WorkPlaneError::Frame(cause.into())),
+            .map_err(WorkPlaneError::Frame),
             Self::ParallelThroughPoint { base, point } => {
                 let plane = base.clone().frame(resolver)?;
                 let mut recipe = plane.recipe();
                 recipe.origin = point.resolve(resolver)?;
                 SketchPlane::from_recipe(recipe, plane.options())
-                    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
+                    .map_err(WorkPlaneError::Frame)
             }
             Self::NormalToAxisThroughPoint { axis, point } => {
                 let line = axis.resolve(resolver)?;
@@ -145,7 +145,7 @@ impl WorkPlaneExtendedDefinition {
                     line.direction(),
                     SketchPlaneOptions::default(),
                 )
-                .map_err(|cause| WorkPlaneError::Frame(cause.into()))
+                .map_err(WorkPlaneError::Frame)
             }
             Self::AngleToPlaneAroundEdge { base, edge, angle } => {
                 let plane = base.clone().frame(resolver)?;
@@ -153,7 +153,7 @@ impl WorkPlaneExtendedDefinition {
                 let radians = angle.resolve(parameters)?;
                 plane
                     .at_angle_about_axis(line.origin(), line.direction(), radians)
-                    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
+                    .map_err(WorkPlaneError::Frame)
             }
             Self::TwoCoplanarEdges { first, second } => {
                 two_coplanar_edges(first.resolve(resolver)?, second.resolve(resolver)?)
@@ -189,9 +189,9 @@ fn midplane_between(
     let dot = dot3(n1, n2);
     let o1 = first.recipe().origin;
     let o2 = second.recipe().origin;
-    if dot.abs() >= 1.0 - 1e-7 {
+    if dot.abs() >= 1.0 - crate::tolerances::CONFUSION_TOL {
         let separation = dot3(point_difference(o1, o2), n1);
-        if separation.abs() <= 1e-9 {
+        if separation.abs() <= crate::tolerances::DIRECTION_TOL {
             return Err(WorkPlaneError::Frame(SketchError::Definition(
                 "midplane references: expected two distinct parallel planes".into(),
             )));
@@ -199,7 +199,7 @@ fn midplane_between(
         let mut recipe = first.recipe();
         recipe.origin = std::array::from_fn(|i| 0.5 * (o1[i] + o2[i]));
         return SketchPlane::from_recipe(recipe, first.options())
-            .map_err(|cause| WorkPlaneError::Frame(cause.into()));
+            .map_err(WorkPlaneError::Frame);
     }
     let line_dir = normalize_direction(cross3(n1, n2)).map_err(WorkPlaneError::Frame)?;
     let d1 = dot3(n1, o1);
@@ -218,7 +218,7 @@ fn midplane_between(
     let y_axis =
         normalize_direction(cross3(bisector_normal, line_dir)).map_err(WorkPlaneError::Frame)?;
     SketchPlane::new(origin, line_dir, y_axis, SketchPlaneOptions::default())
-        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
+        .map_err(WorkPlaneError::Frame)
 }
 
 fn two_coplanar_edges(
@@ -232,16 +232,16 @@ fn two_coplanar_edges(
     let cross = cross3(d1, d2);
     let cross_len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
     let delta = point_difference(o1, o2);
-    if cross_len > 1e-7 {
+    if cross_len > crate::tolerances::CONFUSION_TOL {
         let normal = cross.map(|v| v / cross_len);
         let skew = dot3(delta, normal).abs();
-        if skew > 1e-5 {
+        if skew > crate::tolerances::COARSE_SOLVER_TOL {
             return Err(WorkPlaneError::Frame(SketchError::Definition(format!(
                 "two coplanar edges skew distance {skew}: expected coplanar straight edges"
             ))));
         }
         return SketchPlane::from_axis_directions(o1, d1, d2, SketchPlaneOptions::default())
-            .map_err(|cause| WorkPlaneError::Frame(cause.into()));
+            .map_err(WorkPlaneError::Frame);
     }
     let proj = dot3(delta, d1);
     let perp = std::array::from_fn(|i| delta[i] - proj * d1[i]);
@@ -251,7 +251,7 @@ fn two_coplanar_edges(
         ))
     })?;
     SketchPlane::new(o1, d1, perp_dir, SketchPlaneOptions::default())
-        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
+        .map_err(WorkPlaneError::Frame)
 }
 
 use crate::vec3::dot as dot3;

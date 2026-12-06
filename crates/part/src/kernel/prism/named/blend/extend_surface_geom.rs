@@ -38,7 +38,7 @@ impl PlaneBasis {
         }
         let v = cross(normal, u);
         let v_len = length3(v);
-        if v_len <= 1.0e-12 {
+        if v_len <= crate::tolerances::SINGULARITY_TOL {
             return Err("extend surface plane: degenerate face frame".into());
         }
         Ok(Self {
@@ -90,7 +90,7 @@ pub(super) fn extend_planar_face(
         let dx = p1[0] - p0[0];
         let dy = p1[1] - p0[1];
         let len = dx.hypot(dy);
-        if len <= 1.0e-12 {
+        if len <= crate::tolerances::SINGULARITY_TOL {
             return Err("extend surface edge: degenerate zero-length boundary edge".into());
         }
         let n_out = [dy / len, -dx / len];
@@ -159,14 +159,14 @@ fn resolve_edge_distance(
                 n_out_2d[0] * basis.u[2] + n_out_2d[1] * basis.v[2],
             ];
             let denom = dot3(dir_3d, target.normal());
-            if denom.abs() <= 1.0e-6 {
+            if denom.abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                 return Err(
                     "extend surface To target: selected edge is parallel to the termination plane"
                         .into(),
                 );
             }
             let t = dot3(sub3(target.recipe().origin, mid_3d), target.normal()) / denom;
-            if !t.is_finite() || t <= 1.0e-6 {
+            if !t.is_finite() || t <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                 return Err(
                     "extend surface To target: termination plane does not lie ahead of the selected edge"
                         .into(),
@@ -257,7 +257,7 @@ fn intersect_lines_2d(
     fallback: [f64; 2],
 ) -> [f64; 2] {
     let det = n1[0] * n2[1] - n1[1] * n2[0];
-    if det.abs() <= 1.0e-7 {
+    if det.abs() <= crate::tolerances::CONFUSION_TOL {
         let shift = (c1 - (n1[0] * fallback[0] + n1[1] * fallback[1]))
             .max(c2 - (n2[0] * fallback[0] + n2[1] * fallback[1]));
         return [fallback[0] + shift * n2[0], fallback[1] + shift * n2[1]];

@@ -223,7 +223,7 @@ fn build_partial_wedge_solid(
     let p0 = vertex_xyz(&verts[0])?;
     let p1 = vertex_xyz(&verts[verts.len() - 1])?;
     let len = dist3(p0, p1);
-    if len <= 1e-7 {
+    if len <= crate::tolerances::CONFUSION_TOL {
         return Err("chamfer partial: degenerate edge".into());
     }
     let u = [
@@ -244,19 +244,19 @@ fn build_partial_wedge_solid(
     let t2 = inward_face_tangent(&faces[1], mid, u)?;
 
     let eps = 1.0e-3_f64.min(d1 * 0.1).min(d2 * 0.1);
-    let s_start = if partial.to_start_cm <= 1e-6 {
+    let s_start = if partial.to_start_cm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         -eps
     } else {
         partial.to_start_cm
     };
     let s_end_raw = partial.to_start_cm + partial.chamfer_length_cm;
-    let s_end = if s_end_raw >= len - 1e-6 {
+    let s_end = if s_end_raw >= len - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         len + eps
     } else {
         s_end_raw
     };
     let span = s_end - s_start;
-    if span <= 1e-6 {
+    if span <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("chamfer partial: non-positive extrusion span".into());
     }
     let base = add3(p0, scale3(u, s_start));
@@ -359,7 +359,7 @@ fn inward_face_tangent(
     let proj = v[0] * u[0] + v[1] * u[1] + v[2] * u[2];
     let perp = [v[0] - proj * u[0], v[1] - proj * u[1], v[2] - proj * u[2]];
     let plen = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-    if plen <= 1e-9 {
+    if plen <= crate::tolerances::DIRECTION_TOL {
         return Err("chamfer partial: degenerate face tangent".into());
     }
     Ok([perp[0] / plen, perp[1] / plen, perp[2] / plen])

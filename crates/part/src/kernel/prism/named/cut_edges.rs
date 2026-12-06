@@ -74,7 +74,7 @@ fn extract_edge_curves(
     let last = adaptor
         .last_parameter()
         .map_err(|cause| cause.to_string())?;
-    if !first.is_finite() || !last.is_finite() || (last - first).abs() < 1e-9 {
+    if !first.is_finite() || !last.is_finite() || (last - first).abs() < crate::tolerances::DIRECTION_TOL {
         return Ok(());
     }
     match adaptor.get_type().map_err(|cause| cause.to_string())? {

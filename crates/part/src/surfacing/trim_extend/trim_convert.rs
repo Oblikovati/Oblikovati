@@ -103,7 +103,7 @@ pub fn trim_convert_uv_region(
         let mut w_row = Vec::with_capacity(sub_nv);
         for &pw in row {
             let w = pw[3];
-            if w.abs() < 1e-14 {
+            if w.abs() < crate::tolerances::ULTRA_FINE_TOL {
                 return Err(TrimExtendError::GeometryError(
                     "zero homogeneous weight during trim convert".into(),
                 ));
@@ -192,7 +192,7 @@ fn count_knot_multiplicity(knots: &[f64], t: f64) -> usize {
 fn normalize_knots_unit(knots: &[f64]) -> Vec<f64> {
     let t0 = *knots.first().unwrap_or(&0.0);
     let t1 = *knots.last().unwrap_or(&1.0);
-    let span = (t1 - t0).max(1e-15);
+    let span = (t1 - t0).max(crate::tolerances::MACHINE_GUARD_TOL);
     knots
         .iter()
         .map(|&k| ((k - t0) / span).clamp(0.0, 1.0))

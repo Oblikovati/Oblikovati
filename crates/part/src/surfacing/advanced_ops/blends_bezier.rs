@@ -41,7 +41,7 @@ pub fn bridge_fillet(
 
     let direct = vec3::norm(vec3::sub(a0, b0)) + vec3::norm(vec3::sub(a1, b1));
     let flipped = vec3::norm(vec3::sub(a0, b1)) + vec3::norm(vec3::sub(a1, b0));
-    let flip_edge_b = flipped + 1e-9 < direct;
+    let flip_edge_b = flipped + crate::tolerances::DIRECTION_TOL < direct;
 
     let spec = FreeformBlendSpec {
         surface_a: surf_a.clone(),
@@ -77,7 +77,7 @@ pub fn ball_corner(
     if !center.iter().all(|c| c.is_finite()) {
         return Err("ball_corner center must be finite".into());
     }
-    if !radius.is_finite() || radius <= 1e-9 {
+    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
         return Err(format!(
             "ball_corner radius ({radius}) must be finite and > 0"
         ));
@@ -96,7 +96,7 @@ pub fn ball_corner(
     let u2 = unit_from_center(p_ca, center)?;
 
     let det = vec3::dot(vec3::cross(u0, u1), u2);
-    if det.abs() < 1e-6 {
+    if det.abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(
             "ball_corner fillet boundaries do not span a non-degenerate spherical triangle".into(),
         );
@@ -333,7 +333,7 @@ fn closest_sphere_edge_endpoints(
         let dm = vec3::norm(vec3::sub(pm, center));
         let d1 = vec3::norm(vec3::sub(p1, center));
         let radial_err = (d0 - radius).abs() + (dm - radius).abs() + (d1 - radius).abs();
-        let score = radial_err + 1e-6 * (d0 + dm + d1);
+        let score = radial_err + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL * (d0 + dm + d1);
         if score < best_score {
             best_score = score;
             best_ends = (p0, p1);
@@ -398,7 +398,7 @@ fn planarize_cv_chain(pts: &mut [[f64; 3]]) {
             s12 += x * y;
             s22 += y * y;
         }
-        if s11 + s22 <= 1e-24 {
+        if s11 + s22 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
             return;
         }
         // Smallest eigenvector of [[s11, s12], [s12, s22]] is the plane normal orthogonal to `d`.

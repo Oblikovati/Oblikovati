@@ -76,7 +76,7 @@ pub fn compute_trim_report(body: &BrepBodyModel) -> TrimReport {
         }
     }
 
-    let kept_fraction = if untrimmed_area_mm2 > 1e-12 {
+    let kept_fraction = if untrimmed_area_mm2 > crate::tolerances::SINGULARITY_TOL {
         (trimmed_area_mm2 / untrimmed_area_mm2).clamp(0.0, 1.0)
     } else {
         0.0
@@ -101,7 +101,7 @@ fn integrate_face_area(
     let du = (u1 - u0) / QUADRATURE_STEPS as f64;
     let dv = (v1 - v0) / QUADRATURE_STEPS as f64;
     let cell_uv = (du * dv).abs();
-    if cell_uv <= 1e-18 {
+    if cell_uv <= crate::tolerances::SQUARED_LENGTH_TOL {
         return (0.0, 0.0);
     }
 

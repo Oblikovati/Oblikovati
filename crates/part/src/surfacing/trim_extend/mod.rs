@@ -93,7 +93,7 @@ pub(crate) fn solve_dense_system(
                 pivot_row = row;
             }
         }
-        if max_val < 1e-14 {
+        if max_val < crate::tolerances::ULTRA_FINE_TOL {
             return Err(TrimExtendError::SolverDidNotConverge(format!(
                 "singular matrix at column {col} (pivot {max_val:.3e})"
             )));
@@ -109,7 +109,7 @@ pub(crate) fn solve_dense_system(
         let pivot = pivot_a[col];
         for (a_row, b_row) in tail_a.iter_mut().zip(tail_b.iter_mut()) {
             let factor = a_row[col] / pivot;
-            if factor.abs() < 1e-18 {
+            if factor.abs() < crate::tolerances::SQUARED_LENGTH_TOL {
                 continue;
             }
             for (dst, &src) in a_row[col..n].iter_mut().zip(&pivot_a[col..n]) {

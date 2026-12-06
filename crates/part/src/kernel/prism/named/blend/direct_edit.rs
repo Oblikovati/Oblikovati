@@ -118,7 +118,7 @@ fn apply_operation(
             }
             let center = super::bounds::shape_bounds_center(shape)?;
             let bounds = shape_extent(shape)?;
-            let max_dim = bounds.into_iter().fold(0.0_f64, f64::max).max(1e-6);
+            let max_dim = bounds.into_iter().fold(0.0_f64, f64::max).max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
             let factor = ((max_dim + 2.0 * offset) / max_dim).max(0.05);
             let mut trsf = Transform3::default();
             trsf.set_scale(Point3::new(center[0], center[1], center[2]), factor)

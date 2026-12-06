@@ -206,7 +206,7 @@ fn validate_bent_solid(solid: &Shape) -> Result<(), String> {
         .map_err(|cause| cause.to_string())?;
     let props = crate::kernel::checked_shape::analytic_properties(solid, "bend part result")
         .map_err(|cause| cause.to_string())?;
-    if !props.volume.is_finite() || props.volume <= 1.0e-6 {
+    if !props.volume.is_finite() || props.volume <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "bend part volume {}: expected strictly positive solid volume",
             props.volume
@@ -374,7 +374,7 @@ fn cut_height_bounds(faces: &[Shape], frame: &BendFrame) -> Result<(f64, f64), S
             h_max = h_max.max(h);
         }
     }
-    if !h_min.is_finite() || !h_max.is_finite() || h_max <= h_min + 1.0e-6 {
+    if !h_min.is_finite() || !h_max.is_finite() || h_max <= h_min + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("bend part: cross-section has degenerate thickness along sketch normal".into());
     }
     Ok((h_min, h_max))
@@ -410,7 +410,7 @@ use crate::vec3::dot;
 use crate::vec3::scale;
 fn unit(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     let len = dot(v, v).sqrt();
-    if !len.is_finite() || len <= 1.0e-9 {
+    if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("bend part {label}: expected a nonzero vector"));
     }
     Ok([v[0] / len, v[1] / len, v[2] / len])

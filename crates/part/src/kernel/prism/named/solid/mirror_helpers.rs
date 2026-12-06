@@ -41,7 +41,7 @@ pub(super) fn body_resolution(body: &NamedSolid) -> Option<PrismResolution> {
 pub(super) fn mirror_transform(plane: ResolvedMirrorPlane) -> Result<Transform3, String> {
     let [nx, ny, nz] = plane.normal;
     let len = (nx * nx + ny * ny + nz * nz).sqrt();
-    if !len.is_finite() || len <= 1e-12 {
+    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
         return Err(format!(
             "mirror plane normal {:?}: expected nonzero normal",
             plane.normal
@@ -138,7 +138,7 @@ pub(super) fn find_reflected_blend_edges(
     blend_size: f64,
 ) -> Result<Vec<Vec<u8>>, String> {
     let nlen = (plane.normal[0].powi(2) + plane.normal[1].powi(2) + plane.normal[2].powi(2)).sqrt();
-    if nlen <= 1e-12 {
+    if nlen <= crate::tolerances::SINGULARITY_TOL {
         return Ok(Vec::new());
     }
     let normal = plane.normal.map(|c| c / nlen);
@@ -215,7 +215,7 @@ pub(super) fn build_reflected_draft(
     plane: ResolvedMirrorPlane,
 ) -> Result<Option<ResolvedDraft>, String> {
     let nlen = (plane.normal[0].powi(2) + plane.normal[1].powi(2) + plane.normal[2].powi(2)).sqrt();
-    if nlen <= 1e-12 {
+    if nlen <= crate::tolerances::SINGULARITY_TOL {
         return Ok(None);
     }
     let pn = plane.normal.map(|c| c / nlen);

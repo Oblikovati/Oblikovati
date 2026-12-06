@@ -27,7 +27,7 @@ pub(super) fn restore_frame(
 ) -> Result<WorkPlaneDefinition, WorkPlaneError> {
     SketchPlane::from_recipe(frame, options)
         .map(WorkPlaneDefinition::Fixed)
-        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
+        .map_err(WorkPlaneError::Frame)
 }
 
 pub(super) fn restore_line_angle(

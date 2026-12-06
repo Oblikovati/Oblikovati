@@ -130,7 +130,7 @@ fn jacobi_eigen_3x3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
                 max_off = a[i][j].abs();
             }
         }
-        if max_off <= 1e-15 {
+        if max_off <= crate::tolerances::MACHINE_GUARD_TOL {
             break;
         }
         let tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
@@ -169,10 +169,10 @@ fn jacobi_eigen_3x3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
 /// Apply the minimal-angle 3D rotation mapping unit vector `from_dir` to unit vector `to_dir`.
 pub(crate) fn rotate_vector_minimal(v: [f64; 3], from_dir: [f64; 3], to_dir: [f64; 3]) -> [f64; 3] {
     let cos_t = vec3::dot(from_dir, to_dir).clamp(-1.0, 1.0);
-    if cos_t > 1.0 - 1e-13 {
+    if cos_t > 1.0 - crate::tolerances::SUB_PARAMETRIC_TOL {
         return v;
     }
-    if cos_t < -1.0 + 1e-13 {
+    if cos_t < -1.0 + crate::tolerances::SUB_PARAMETRIC_TOL {
         let (axis, _) = orthonormal_basis(from_dir);
         let proj = vec3::scale(axis, 2.0 * vec3::dot(v, axis));
         return vec3::sub(proj, v);
@@ -237,7 +237,7 @@ pub(crate) fn solve_2x2(
     b1: f64,
 ) -> Option<(f64, f64)> {
     let det = a00 * a11 - a01 * a10;
-    if !det.is_finite() || det.abs() <= 1e-18 {
+    if !det.is_finite() || det.abs() <= crate::tolerances::SQUARED_LENGTH_TOL {
         return None;
     }
     Some(((b0 * a11 - b1 * a01) / det, (a00 * b1 - a10 * b0) / det))
@@ -276,7 +276,7 @@ pub(crate) fn find_planar_intersection(
         let diff = vec3::sub(curve_a.eval(u), curve_b.eval(v));
         let f0 = vec3::dot(diff, e_u);
         let f1 = vec3::dot(diff, e_v);
-        if f0 * f0 + f1 * f1 <= 1e-24 {
+        if f0 * f0 + f1 * f1 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
             break;
         }
         let da = curve_a.d1(u);

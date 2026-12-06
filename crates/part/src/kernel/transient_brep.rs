@@ -388,7 +388,7 @@ fn build_cylinder_cone(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
     let dy = top[1] - bottom[1];
     let dz = top[2] - bottom[2];
     let height = (dx * dx + dy * dy + dz * dz).sqrt();
-    if !height.is_finite() || height <= 1e-12 {
+    if !height.is_finite() || height <= crate::tolerances::SINGULARITY_TOL {
         return Err("brep cylinderCone: bottom and top must be distinct points".into());
     }
     let dir =
@@ -402,7 +402,7 @@ fn build_cylinder_cone(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
             "brep cylinderCone radii ({r1}, {r2}): expected non-negative radii with at least one positive"
         ));
     }
-    if (r1 - r2).abs() <= 1e-12 {
+    if (r1 - r2).abs() <= crate::tolerances::SINGULARITY_TOL {
         let mut maker = BRepPrimAPIMakeCylinder::with_axes(axes, r1, height);
         maker
             .solid()

@@ -298,7 +298,7 @@ fn extend_u_max_merge_bezier(
         let col = bezier_blossom_column(patch, iv, s);
         for iu in 0..nu {
             let w = col[iu][3];
-            if w <= 1e-9 {
+            if w <= crate::tolerances::DIRECTION_TOL {
                 return extend_u_max_extrapolate(patch, distance);
             }
             cv_grid[iu][iv] = [col[iu][0] / w, col[iu][1] / w, col[iu][2] / w];
@@ -439,7 +439,7 @@ fn eval_u_column(patch: &NurbsSurfacePatch, iv: usize, u_val: f64) -> [f64; 3] {
         num[2] += c * pt[2];
         den += c;
     }
-    if den.abs() > 1e-15 {
+    if den.abs() > crate::tolerances::MACHINE_GUARD_TOL {
         [num[0] / den, num[1] / den, num[2] / den]
     } else {
         num
@@ -467,7 +467,7 @@ fn append_clamped_span(knots: &[f64], degree: usize, du_ext: f64) -> Vec<f64> {
 
 fn solve_positive_step<F: Fn(f64) -> f64>(guess: f64, target: f64, f: F) -> f64 {
     let mut lo = 0.0;
-    let mut hi = guess.max(1e-6);
+    let mut hi = guess.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     for _ in 0..24 {
         if f(hi) >= target {
             break;
@@ -481,7 +481,7 @@ fn solve_positive_step<F: Fn(f64) -> f64>(guess: f64, target: f64, f: F) -> f64 
         } else {
             hi = mid;
         }
-        if (hi - lo) <= 1e-12 * hi.max(1.0) {
+        if (hi - lo) <= crate::tolerances::SINGULARITY_TOL * hi.max(1.0) {
             break;
         }
     }

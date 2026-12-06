@@ -19,7 +19,7 @@ pub(super) fn append_planar_cap(
 ) {
     let tang_hat = vec_cross(revolve_axis, radial_hat);
     let p_start = vec_add(center, vec_scale(radial_hat, radius));
-    let full_circle = sweep_rad >= TAU - 1e-6;
+    let full_circle = sweep_rad >= TAU - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
 
     let face_idx = body.faces.len() as i32;
     let uses = if full_circle {

@@ -137,7 +137,7 @@ fn promote_sketch_prism_face(
         if dc.reversed {
             c = reverse_curve(&c);
         }
-        if vec3::norm(start_shift) > 1e-12 {
+        if vec3::norm(start_shift) > crate::tolerances::SINGULARITY_TOL {
             c = shift_curve(&c, start_shift);
         }
         side_curves.push(c);
@@ -183,7 +183,7 @@ fn promote_sketch_revolve_face(
     };
     let a0 = to_3d(resolved.axis[0]);
     let a1 = to_3d(resolved.axis[1]);
-    let axis_dir = vec3::normalize(vec3::sub(a1, a0), 1e-12)
+    let axis_dir = vec3::normalize(vec3::sub(a1, a0), crate::tolerances::SINGULARITY_TOL)
         .ok_or_else(|| format!("revolve {name:?}: degenerate axis"))?;
     let angle = if resolved.full {
         TAU
@@ -390,7 +390,7 @@ pub(crate) fn extrude_curve_to_nurbs_patch(
     curve: &NurbsCurve3D,
     disp: [f64; 3],
 ) -> Result<NurbsSurfacePatch, String> {
-    if vec3::norm(disp) <= 1e-12 {
+    if vec3::norm(disp) <= crate::tolerances::SINGULARITY_TOL {
         return Err("extrude promotion: extrusion displacement must be non-zero".into());
     }
     let cv_grid: Vec<Vec<[f64; 3]>> = curve

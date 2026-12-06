@@ -389,10 +389,10 @@ fn filter_occurrences_by_boundary(
         let on_plane =
             boundary.inclusion != PatternBoundaryInclusion::OccurrenceBase || w.abs() <= 1.0e-3;
         if on_plane
-            && u >= u_lo - 1.0e-6
-            && u <= u_hi + 1.0e-6
-            && v >= v_lo - 1.0e-6
-            && v <= v_hi + 1.0e-6
+            && u >= u_lo - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+            && u <= u_hi + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+            && v >= v_lo - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+            && v <= v_hi + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
         {
             kept.push(occurrence);
         }

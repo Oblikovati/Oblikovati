@@ -94,7 +94,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                         rotated[1] - seed_anchor[1],
                         rotated[2] - seed_anchor[2],
                     ];
-                    if (delta[0].powi(2) + delta[1].powi(2) + delta[2].powi(2)).sqrt() < 1e-9 {
+                    if (delta[0].powi(2) + delta[1].powi(2) + delta[2].powi(2)).sqrt() < crate::tolerances::DIRECTION_TOL {
                         crate::kernel::RigidMotion::Rotation {
                             origin: axis.origin,
                             direction: axis.direction,
@@ -124,7 +124,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
 fn rotate_point(point: [f64; 3], origin: [f64; 3], direction: [f64; 3], radians: f64) -> [f64; 3] {
     let len = (direction[0].powi(2) + direction[1].powi(2) + direction[2].powi(2)).sqrt();
-    if len <= 1e-12 {
+    if len <= crate::tolerances::SINGULARITY_TOL {
         return point;
     }
     let k = [direction[0] / len, direction[1] / len, direction[2] / len];

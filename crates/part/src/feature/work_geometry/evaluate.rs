@@ -169,7 +169,7 @@ impl WorkGeometryEvaluation {
                 normal,
                 crate::sketch::SketchPlaneOptions::default(),
             )
-            .map_err(|cause| WorkPlaneError::Frame(cause.into()))?;
+            .map_err(WorkPlaneError::Frame)?;
             return self.insert_evaluated_plane(id, feature, plane);
         }
         self.evaluate_entry(sequence, id, parameters)

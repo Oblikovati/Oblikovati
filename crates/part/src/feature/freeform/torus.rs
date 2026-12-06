@@ -64,13 +64,13 @@ impl FreeformTorusSpec {
             }
         }
         for (name, value) in [("radius", self.radius_cm), ("ring", self.ring_cm)] {
-            if !value.is_finite() || value <= 1.0e-5 {
+            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
                 return Err(format!(
                     "freeform torus {name} {value}: expected finite positive cm > 1e-5"
                 ));
             }
         }
-        if self.radius_cm <= self.ring_cm + 1.0e-5 {
+        if self.radius_cm <= self.ring_cm + crate::tolerances::COARSE_SOLVER_TOL {
             return Err(format!(
                 "freeform torus radius {} <= ring {}: expected major radius strictly greater than ring radius",
                 self.radius_cm, self.ring_cm

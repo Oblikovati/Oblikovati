@@ -304,7 +304,7 @@ fn edge_midpoint_and_tangent(edge: &Shape) -> Result<(Point3, [f64; 3]), String>
     let last = curve.last_parameter().map_err(|cause| cause.to_string())?;
     let mid_param = 0.5 * (first + last);
     let mid = curve.value(mid_param).map_err(|cause| cause.to_string())?;
-    let dt = ((last - first) * 1.0e-4).max(1.0e-7);
+    let dt = ((last - first) * 1.0e-4).max(crate::tolerances::CONFUSION_TOL);
     let p_a = curve
         .value((mid_param - dt).max(first))
         .map_err(|cause| cause.to_string())?;
@@ -379,7 +379,7 @@ fn resolve_ruled_direction(
             };
             let perp = cross(vec, tangent);
             let perp_len = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-            if perp_len <= 1.0e-6 {
+            if perp_len <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
                 return Err(
                     "ruled surface Sweep: vector direction is collinear with the selected edge"
                         .into(),
@@ -393,7 +393,7 @@ fn resolve_ruled_direction(
     } else {
         base
     };
-    let rotated = if angle_deg.abs() > 1.0e-12 {
+    let rotated = if angle_deg.abs() > crate::tolerances::SINGULARITY_TOL {
         rotate_about_axis(oriented, tangent, angle_deg.to_radians())
     } else {
         oriented
@@ -464,5 +464,5 @@ use crate::vec3::cross;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (len.is_finite() && len > 1.0e-12).then(|| [v[0] / len, v[1] / len, v[2] / len])
+    (len.is_finite() && len > crate::tolerances::SINGULARITY_TOL).then(|| [v[0] / len, v[1] / len, v[2] / len])
 }
