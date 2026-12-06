@@ -9,7 +9,9 @@ use oblikovati_gui::{
 };
 use oblikovati_model::{
     feature::{
-        FeatureId, work_axis::WorkAxisReference, work_geometry::WorkPlaneDisplaySettings,
+        FeatureId,
+        work_axis::{WorkAxisReference, WorkAxisReferenceExt},
+        work_geometry::WorkPlaneDisplaySettings,
         work_plane::WorkPlaneOrigin,
     },
     quantity::Dimension,

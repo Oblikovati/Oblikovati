@@ -33,9 +33,27 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
         "Sketch.Line" | "sketch-line" => A::PlaceSketchTool(GuiSketchTool::Line),
+        "Sketch.MidpointLine" | "sketch-midpoint-line" => {
+            A::PlaceSketchTool(GuiSketchTool::MidpointLine)
+        }
         "Sketch.Circle" | "sketch-circle" => A::PlaceSketchTool(GuiSketchTool::Circle),
+        "Sketch.Circle.ThreePoint" | "sketch-three-point-circle" => {
+            A::PlaceSketchTool(GuiSketchTool::ThreePointCircle)
+        }
         "Sketch.Arc" | "sketch-three-point-arc" => A::PlaceSketchTool(GuiSketchTool::ThreePointArc),
+        "Sketch.Arc.CenterPoint" | "sketch-center-arc" => {
+            A::PlaceSketchTool(GuiSketchTool::CenterPointArc)
+        }
         "Sketch.Rectangle" | "sketch-rectangle" => A::PlaceSketchTool(GuiSketchTool::Rectangle),
+        "Sketch.Rectangle.Center" | "sketch-center-rectangle" => {
+            A::PlaceSketchTool(GuiSketchTool::CenterRectangle)
+        }
+        "Sketch.Rectangle.ThreePoint" | "sketch-three-point-rectangle" => {
+            A::PlaceSketchTool(GuiSketchTool::ThreePointRectangle)
+        }
+        "Sketch.Rectangle.ThreePointCenter" | "sketch-three-point-center-rectangle" => {
+            A::PlaceSketchTool(GuiSketchTool::ThreePointCenterRectangle)
+        }
         "Sketch.Point" | "sketch-point" => A::PlaceSketchTool(GuiSketchTool::Point),
         "Sketch.Polygon" | "sketch-polygon" => A::PlaceSketchTool(GuiSketchTool::Polygon),
         "Sketch.Ellipse" | "sketch-ellipse" => A::PlaceSketchTool(GuiSketchTool::Ellipse),
@@ -45,6 +63,7 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Slot" | "sketch-slot-center-to-center" => {
             A::PlaceSketchTool(GuiSketchTool::SlotCenterToCenter)
         }
+        "Sketch.Slot.Arc" | "sketch-slot-arc" => A::PlaceSketchTool(GuiSketchTool::SlotArc),
         "Sketch.Text" | "sketch-text" => A::PlaceSketchTool(GuiSketchTool::Text),
         "Sketch.Dimension" | "dimension" => A::Dimension(GuiDimensionAction::Start),
         "Sketch.AutoDimension" => {
@@ -54,7 +73,9 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         }
         "Sketch.Centerline" => A::ToggleSketchFormat(SketchCurveFormat::Centerline),
         "Sketch.Construction" => A::ToggleSketchFormat(SketchCurveFormat::Construction),
-        "Sketch.Project" => A::SketchProjectGeometry(GuiSketchProjectGeometryAction::Start),
+        "Sketch.Project" | "Sketch.ProjectGeometry" | "sketch-project-geometry" => {
+            A::SketchProjectGeometry(GuiSketchProjectGeometryAction::Start)
+        }
         "Sketch.Create2D" => A::ChooseSketchPlane,
         "Sketch.Create3D" => A::SpatialSketch(GuiSpatialSketchAction::Start),
         "Sketch.Finish" => A::FinishSketch,
@@ -62,14 +83,14 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Chamfer" | "sketch-chamfer" => A::PlaceSketchTool(GuiSketchTool::Chamfer),
         "Sketch.Trim" => A::SketchTrim(GuiSketchTrimAction::Start),
         "Sketch.Extend" => A::SketchExtend(GuiSketchExtendAction::Start),
-        "Sketch.Offset" => A::SketchOffset(GuiSketchOffsetAction::Start),
+        "Sketch.Offset" | "sketch-offset" => A::SketchOffset(GuiSketchOffsetAction::Start),
         "Sketch.Mirror" => A::SketchMirror(GuiSketchMirrorAction::Start),
         "Sketch.Move" => A::SketchMove(GuiSketchMoveAction::Start),
         "Sketch.Copy" => A::SketchCopy(GuiSketchCopyAction::Start),
         "Sketch.Rotate" => A::SketchRotate(GuiSketchRotateAction::Start),
         "Sketch.Scale" => A::SketchScale(GuiSketchScaleAction::Start),
         "Sketch.Stretch" => A::SketchStretch(GuiSketchStretchAction::Start),
-        "Sketch.Split" => A::SketchSplit(GuiSketchSplitAction::Start),
+        "Sketch.Split" | "sketch-split" => A::SketchSplit(GuiSketchSplitAction::Start),
         "Sketch.CircularPattern" => {
             A::SketchCircularPattern(GuiSketchCircularPatternAction::Start)
         }

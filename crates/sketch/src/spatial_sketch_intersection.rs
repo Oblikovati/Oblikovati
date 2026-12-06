@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! 3D Sketch Intersection Curve geometry, planar face-plane intersection math, and validation.
+use std::collections::BTreeSet;
+
+use super::{SpatialSketch, SpatialSketchPoint};
+use crate::sketch::SketchEntityId;
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// A straight 3D intersection curve segment referencing two points in the same spatial sketch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialSketchIntersectionCurve {
+    pub id: SketchEntityId,
+    pub endpoints: [SketchEntityId; 2],
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub construction: bool,
+}
+
+impl SpatialSketchIntersectionCurve {
+    /// Validate nonzero identity and distinct existing endpoints in the same sketch.
+    pub fn validate(&self, points: &BTreeSet<SketchEntityId>) -> Result<(), String> {
+        if self.id.0 == 0 {
+            return Err(format!(
+                "spatial intersection curve {:?}: expected a nonzero identity",
+                self.id
+            ));
+        }
+        let [start, end] = self.endpoints;
+        if start == end {
+            return Err(format!(
+                "spatial intersection curve {:?}: endpoints must be distinct",
+                self.id
+            ));
+        }
+        if !points.contains(&start) || !points.contains(&end) {
+            return Err(format!(
+                "spatial intersection curve {:?}: endpoints must exist in the same sketch",
+                self.id
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Compute straight intersection segments between a bounded planar face and a cutting plane.
+///
+/// Returns an empty vector when the face and cutting plane are parallel, coplanar, or do not
+/// cross the face interior.
+pub fn intersect_planar_face_with_plane(
+    face_origin: [f64; 3],
+    face_normal: [f64; 3],
+    face_boundary_segments: &[[[f64; 3]; 2]],
+    plane_origin: [f64; 3],
+    plane_normal: [f64; 3],
+) -> Vec<[[f64; 3]; 2]> {
+    let Some(fn_unit) = normalize3(face_normal) else {
+        return Vec::new();
+    };
+    let Some(pn_unit) = normalize3(plane_normal) else {
+        return Vec::new();
+    };
+    let Some(dir) = normalize3(cross3(fn_unit, pn_unit)) else {
+        return Vec::new();
+    };
+    let plane_tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    let mut hits: Vec<(f64, [f64; 3])> = Vec::new();
+    for &[a, b] in face_boundary_segments {
+        let da = dot3(sub3(a, plane_origin), pn_unit);
+        let db = dot3(sub3(b, plane_origin), pn_unit);
+        if da.abs() <= plane_tol && db.abs() <= plane_tol {
+            continue;
+        }
+        if (da > plane_tol && db > plane_tol) || (da < -plane_tol && db < -plane_tol) {
+            continue;
+        }
+        let denom = da - db;
+        if denom.abs() <= crate::tolerances::PARAMETRIC_TOL {
+            continue;
+        }
+        let t = (da / denom).clamp(0.0, 1.0);
+        let point = [
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]),
+            a[2] + t * (b[2] - a[2]),
+        ];
+        let s = dot3(sub3(point, face_origin), dir);
+        hits.push((s, point));
+    }
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut unique: Vec<[f64; 3]> = Vec::new();
+    for (_, pt) in hits {
+        if unique.last().is_none_or(|&prev| distance3(prev, pt) > 1e-4) {
+            unique.push(pt);
+        }
+    }
+    let mut segments = Vec::new();
+    for &[a, b] in unique.as_chunks::<2>().0 {
+        if distance3(a, b) > 1e-4 {
+            segments.push([a, b]);
+        }
+    }
+    segments
+}
+
+impl SpatialSketch {
+    /// Return all 3D intersection curves stored in this sketch.
+    pub fn intersection_curves(&self) -> &[SpatialSketchIntersectionCurve] {
+        &self.intersection_curves
+    }
+
+    /// Resolve the two 3D endpoint coordinates of an intersection curve.
+    pub fn intersection_curve_endpoints(
+        &self,
+        curve: &SpatialSketchIntersectionCurve,
+    ) -> Option<([f64; 3], [f64; 3])> {
+        let a = self.point(curve.endpoints[0])?.position;
+        let b = self.point(curve.endpoints[1])?.position;
+        Some((a, b))
+    }
+
+    /// Replace points and intersection curves while preserving all other sketch geometry.
+    pub fn with_points_and_intersection_curves(
+        mut self,
+        points: Vec<SpatialSketchPoint>,
+        intersection_curves: Vec<SpatialSketchIntersectionCurve>,
+    ) -> Result<Self, String> {
+        self.points = points;
+        self.intersection_curves = intersection_curves;
+        self.rebuild_validated()
+    }
+
+    pub(super) fn set_validated_intersection_curves(
+        &mut self,
+        intersection_curves: Vec<SpatialSketchIntersectionCurve>,
+    ) -> Result<(), String> {
+        let point_ids: BTreeSet<SketchEntityId> = self.points.iter().map(|p| p.id).collect();
+        let mut seen = BTreeSet::new();
+        for curve in &intersection_curves {
+            if !seen.insert(curve.id) {
+                return Err(format!(
+                    "spatial intersection curve {:?}: duplicate identity",
+                    curve.id
+                ));
+            }
+            curve.validate(&point_ids)?;
+        }
+        self.intersection_curves = intersection_curves;
+        Ok(())
+    }
+}
+
+use crate::vec3::sub as sub3;
+
+use crate::vec3::dot as dot3;
+
+use crate::vec3::cross as cross3;
+
+fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = dot3(v, v).sqrt();
+    if len <= crate::tolerances::DIRECTION_TOL {
+        return None;
+    }
+    Some([v[0] / len, v[1] / len, v[2] / len])
+}
+
+fn distance3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = sub3(a, b);
+    dot3(d, d).sqrt()
+}
+
+#[cfg(test)]
+#[path = "spatial_sketch_intersection_tests.rs"]
+mod tests;

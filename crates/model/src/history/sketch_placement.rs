@@ -7,7 +7,7 @@ use crate::{
     },
     feature::{
         FeatureReplayError,
-        work_plane::{WorkPlaneError, WorkPlaneEvaluation, WorkPlaneResolver},
+        work_plane::{WorkPlaneError, WorkPlaneEvaluation},
     },
     sketch::{SketchError, SketchPlane},
 };
@@ -96,7 +96,10 @@ impl DocumentSnapshot {
             .map_err(DocumentSketchPlacementError::Sketch)?;
         placed
             .plane_with_axes(Some(datums), datums)
-            .map_err(|cause| DocumentSketchPlacementError::Plane { sketch: id, cause })
+            .map_err(|cause| DocumentSketchPlacementError::Plane {
+                sketch: id,
+                cause: cause.into(),
+            })
     }
     /// Resolve current placement from this immutable owner; example: `snapshot.resolve_sketch_plane(id)?`.
     pub fn resolve_sketch_plane(
@@ -140,7 +143,9 @@ impl DocumentSnapshot {
             .get(id)
             .map_err(DocumentSketchPlacementError::Sketch)?;
         let datums = self.placement_frames(placed, injected.is_none())?;
-        let planes = datums.as_ref().map(|datum| datum as &dyn WorkPlaneResolver);
+        let planes = datums
+            .as_ref()
+            .map(|datum| datum as &dyn crate::document_sketch::SketchPlaneResolver);
         let owned = datums
             .as_ref()
             .map(|datum| datum as &dyn SketchAxisResolver);
@@ -148,7 +153,10 @@ impl DocumentSnapshot {
             .or(owned)
             .unwrap_or(&crate::document_sketch::UnavailableSketchAxes);
         let result = placed.plane_with_axes(planes, axes);
-        result.map_err(|cause| DocumentSketchPlacementError::Plane { sketch: id, cause })
+        result.map_err(|cause| DocumentSketchPlacementError::Plane {
+            sketch: id,
+            cause: cause.into(),
+        })
     }
     fn placement_frames(
         &self,

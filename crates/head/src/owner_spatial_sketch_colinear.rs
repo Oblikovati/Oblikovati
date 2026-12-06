@@ -335,7 +335,7 @@ impl_desktop_owner! {
             let session = self.workspace_session(document)?;
             let eval = self.part_scenes.current(session).ok();
             let planes =
-                eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+                eval.map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
             super::pick::resolve_line_pick(
                 session.snapshot(),
                 planes,

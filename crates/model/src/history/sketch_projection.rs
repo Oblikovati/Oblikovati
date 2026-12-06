@@ -6,7 +6,7 @@ use crate::{
     },
     feature::{
         FeatureReadFootprint, FeatureReadKey, FeatureReplayError,
-        work_geometry::{WorkGeometryEvaluation, WorkPointReference},
+        work_geometry::{WorkGeometryEvaluation, WorkPointReference, WorkPointReferenceExt},
     },
     sketch::{SketchError, SketchPoint2D},
 };
@@ -64,7 +64,9 @@ impl BorrowedSketchProjectionInputs<'_> {
     ) -> Result<SketchPoint2D, SketchError> {
         let datums = self.datums.map_err(|cause| SketchError::ProjectionSource {
             point: binding.anchor,
-            cause: Box::new(DocumentSketchPlacementError::Replay(cause.clone())),
+            cause: oblikovati_foundation::SharedCause::new(DocumentSketchPlacementError::Replay(
+                cause.clone(),
+            )),
         })?;
         projection_anchor(placed, datums, binding)
     }
@@ -114,7 +116,7 @@ impl DocumentSnapshot {
         let placed = self
             .sketches
             .get(sketch)
-            .map_err(DocumentSketchPlacementError::Sketch)?;
+            .map_err(|cause| DocumentSketchPlacementError::Sketch(cause.into()))?;
         project_current_point(placed, datums, reference)
     }
     /// Inspect retained solve evidence against current parameters and projected anchors.
@@ -178,11 +180,14 @@ fn project_current_point(
     let sketch = placed.id();
     let plane = placed
         .plane_with_axes(Some(datums), datums)
-        .map_err(|cause| DocumentSketchPlacementError::Plane { sketch, cause })?;
+        .map_err(|cause| DocumentSketchPlacementError::Plane {
+            sketch,
+            cause: cause.into(),
+        })?;
     let model_position = resolve_projection_source(sketch, reference, datums)?;
     let local_position = plane
         .to_sketch(model_position)
-        .map_err(DocumentSketchPlacementError::Sketch)?;
+        .map_err(|cause| DocumentSketchPlacementError::Sketch(cause.into()))?;
     Ok(ResolvedSketchPointProjection {
         reference,
         model_position,
@@ -226,7 +231,7 @@ fn projection_anchor(
         })
         .map_err(|cause| SketchError::ProjectionSource {
             point: binding.anchor,
-            cause: Box::new(cause),
+            cause: oblikovati_foundation::SharedCause::new(cause),
         })
 }
 impl DocumentSnapshot {

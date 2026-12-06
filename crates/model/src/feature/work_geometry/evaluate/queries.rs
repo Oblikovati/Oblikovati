@@ -30,6 +30,23 @@ impl WorkPlaneResolver for WorkGeometryEvaluation {
         self.sketch_frame_origin(reference)
     }
 }
+
+impl crate::document_sketch::SketchPlaneResolver for WorkGeometryEvaluation {
+    fn resolve_plane(
+        &self,
+        feature: FeatureId,
+    ) -> Result<SketchPlane, crate::document_sketch::SketchPlaneLookupError> {
+        WorkPlaneResolver::plane(self, feature)
+            .map_err(crate::feature::work_plane::to_sketch_plane_lookup_error)
+    }
+    fn resolve_face(
+        &self,
+        reference: &crate::feature::work_plane::WorkPlaneFaceReference,
+    ) -> Result<SketchPlane, crate::document_sketch::SketchPlaneLookupError> {
+        WorkPlaneResolver::face(self, reference)
+            .map_err(crate::feature::work_plane::to_sketch_plane_lookup_error)
+    }
+}
 impl WorkGeometryEvaluation {
     /// Resolve a current exact frame-origin reference; example: `evaluation.sketch_frame_origin(&reference)?`.
     pub fn sketch_frame_origin(

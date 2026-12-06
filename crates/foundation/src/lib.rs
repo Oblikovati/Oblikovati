@@ -5,6 +5,7 @@
 mod allocation;
 mod attachment;
 mod attribute;
+mod datum_refs;
 mod dependency;
 mod diagnostics;
 mod document;
@@ -19,6 +20,7 @@ mod quantity;
 mod resource;
 mod tolerances;
 mod units;
+mod vec3;
 
 #[cfg(test)]
 mod document_tests;
@@ -33,6 +35,10 @@ pub use attachment::{
 pub use attribute::{
     AttributeAnchor, AttributeError, AttributeMatch, AttributeTarget, DocumentAttributes,
     ObjectAttribute, ObjectAttributeSet,
+};
+pub use datum_refs::{
+    DatumFeatureId, FeatureReadFootprint, FeatureReadKey, SharedCause, WorkAxisReference,
+    WorkPlaneFaceReference, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
@@ -69,3 +75,4 @@ pub use units::{
     convert_value, format_fixed_decimal, format_fraction, format_with_unit, numeric_prefix_len,
     parse_category, unit_category,
 };
+pub use vec3::Vec3;

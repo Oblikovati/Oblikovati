@@ -21,6 +21,7 @@ pub(crate) struct CrateRule {
     pub(crate) is_bounded_context: bool,
     pub(crate) is_cad_bounded_context: bool,
     pub(crate) transitional_strangler: bool,
+    pub(crate) allows_legacy_bridge: bool,
     pub(crate) forbids_imgui: bool,
     pub(crate) max_facade_items: usize,
     pub(crate) max_path_escapes: usize,
@@ -34,6 +35,14 @@ impl CrateRule {
     pub(crate) const fn enforces_cad_precision(&self) -> bool {
         self.is_cad_bounded_context && !self.transitional_strangler
     }
+}
+
+/// Only legacy horizontal strangler crates may import `::legacy` from a BC bridge until T10.
+pub(crate) fn allows_consuming_legacy_bridge(crate_name: &str) -> bool {
+    matches!(
+        crate_name,
+        "oblikovati-model" | "oblikovati-martensite" | "oblikovati-persistence"
+    )
 }
 
 const fn bc_rule(
@@ -50,6 +59,7 @@ const fn bc_rule(
         is_bounded_context: true,
         is_cad_bounded_context,
         transitional_strangler: false,
+        allows_legacy_bridge: false,
         forbids_imgui: true,
         max_facade_items,
         max_path_escapes: 0,
@@ -71,6 +81,7 @@ const fn host_rule(
         is_bounded_context: false,
         is_cad_bounded_context: false,
         transitional_strangler: false,
+        allows_legacy_bridge: false,
         forbids_imgui,
         max_facade_items: 0,
         max_path_escapes,
@@ -129,21 +140,25 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             30,
         ),
     ),
+    // Strict CAD Bounded Context with a narrow legacy bridge for model/martensite until T10 (#4273).
     (
         "oblikovati-sketch",
-        bc_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-foundation",
-                "oblikovati-storage",
-                "oblikovati-parameters",
-                "oblikovati-command-core",
-                "oblikovati-solve",
-            ],
-            true,
-            true,
-            40,
-        ),
+        CrateRule {
+            allows_legacy_bridge: true,
+            ..bc_rule(
+                &[
+                    "oblikovati-api",
+                    "oblikovati-foundation",
+                    "oblikovati-storage",
+                    "oblikovati-parameters",
+                    "oblikovati-command-core",
+                    "oblikovati-solve",
+                ],
+                true,
+                true,
+                35,
+            )
+        },
     ),
     (
         "oblikovati-part",
@@ -205,6 +220,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             is_bounded_context: true,
             is_cad_bounded_context: true,
             transitional_strangler: true,
+            allows_legacy_bridge: false,
             forbids_imgui: true,
             max_facade_items: 40,
             max_path_escapes: 0,
@@ -385,6 +401,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-foundation",
                 "oblikovati-assets",
                 "oblikovati-parameters",
+                "oblikovati-sketch",
                 "oblikovati-command-core",
             ],
             &[],
@@ -403,6 +420,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-storage",
                 "oblikovati-parameters",
                 "oblikovati-assets",
+                "oblikovati-sketch",
             ],
             &[],
             false,
@@ -418,6 +436,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-model",
                 "oblikovati-solve",
                 "oblikovati-foundation",
+                "oblikovati-sketch",
             ],
             &["oblikovati-persistence", "oblikovati-session"],
             true,

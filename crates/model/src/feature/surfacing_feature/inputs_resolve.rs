@@ -255,7 +255,10 @@ fn resolve_sketch_curve(
             .evaluate_work_geometry(&snapshot.parameters)
             .ok();
         let plane = placed
-            .plane(eval.as_ref().map(|e| e as &dyn WorkPlaneResolver))
+            .plane(
+                eval.as_ref()
+                    .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
+            )
             .map_err(|e| format!("resolve plane of sketch {:?}: {e}", placed.name()))?;
         let curves = extract_sketch2d_curves(placed.geometry(), plane)?;
         return curves.into_iter().nth(entity_index).ok_or_else(|| {

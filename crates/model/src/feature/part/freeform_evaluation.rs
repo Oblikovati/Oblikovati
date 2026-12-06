@@ -9,6 +9,7 @@ use crate::{
     feature::{
         FeatureId,
         freeform::FreeformDefinition,
+        work_axis::WorkAxisReferenceExt,
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
     },
     sketch::SketchPlane,

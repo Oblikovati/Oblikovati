@@ -233,10 +233,20 @@ impl LegacyPartCandidate {
     }
 }
 
-impl LegacySketchCandidate {
+/// Extension qualifying a [`LegacySketchCandidate`] profile against a [`DocumentSnapshot`].
+pub trait LegacySketchCandidateExt {
     /// Solve and qualify one legacy sketch in an isolated snapshot.
     /// Example: `candidate.prepare_qualified_profile(&base, sketch, verifier)?`.
-    pub fn prepare_qualified_profile(
+    fn prepare_qualified_profile(
+        &self,
+        base: &DocumentSnapshot,
+        sketch: DocumentSketchId,
+        verifier: &dyn LegacyPartStageVerifier,
+    ) -> Result<DocumentSnapshot, PackageCodecError>;
+}
+
+impl LegacySketchCandidateExt for LegacySketchCandidate {
+    fn prepare_qualified_profile(
         &self,
         base: &DocumentSnapshot,
         sketch: DocumentSketchId,

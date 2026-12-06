@@ -181,7 +181,10 @@ pub(super) fn straight_ends(
     let line = path.line(member.curve).map_err(error)?;
     let lift = |id| {
         let point = path.point(id).map_err(error)?;
-        planar.plane.to_model(point.position).map_err(error)
+        planar
+            .plane
+            .to_model(point.position)
+            .map_err(|cause| error(cause.into()))
     };
     let [start, end] = line.endpoints;
     let mut ends = [lift(start)?, lift(end)?];

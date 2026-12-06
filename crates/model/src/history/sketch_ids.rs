@@ -6,15 +6,9 @@ use crate::{
     sketch::SketchEntityId,
 };
 use std::collections::BTreeSet;
-/// Permanent sketch, entity, local constraint and dimension-name marks; never part of an undo snapshot.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SketchReservationMarks {
-    pub sketch: u64,
-    pub entity: u64,
-    pub constraints: std::collections::BTreeMap<u64, u64>,
-    /// Next generated dN ordinal per sketch; unlike IDs, the first ordinal is zero.
-    pub dimension_names: std::collections::BTreeMap<u64, u64>,
-}
+
+pub use oblikovati_sketch::legacy::reservations::SketchReservationMarks;
+
 impl RecipeReservations<'_> {
     /// Reserve a sketch ID even if the edit later fails; example: `let id = ids.allocate_sketch()?;`.
     pub fn allocate_sketch(&mut self) -> Result<DocumentSketchId, RecipeIdError> {
@@ -25,6 +19,7 @@ impl RecipeReservations<'_> {
         self.sketch_entity_ids.allocate().map(SketchEntityId)
     }
 }
+
 impl DocumentEditHistory {
     /// Inspect permanent marks for save/copy; example: `history.sketch_reservations()`.
     pub fn sketch_reservations(&self) -> SketchReservationMarks {
@@ -76,6 +71,7 @@ impl DocumentEditHistory {
         self.validate_sketch_constraint_ids(candidate, &before.constraints)
     }
 }
+
 pub(super) fn restore_mark(
     mark: u64,
     mut live: Vec<u64>,
@@ -86,17 +82,18 @@ pub(super) fn restore_mark(
     }
     RecipeIdAllocator::restore(Some(mark), &live)
 }
+
 pub(super) fn require_reserved(
     candidate: Vec<u64>,
-    current: Vec<u64>,
+    existing: Vec<u64>,
     before: u64,
     after: u64,
-    failure: impl Fn(u64) -> HistoryError,
+    error: impl Fn(u64) -> HistoryError,
 ) -> Result<(), HistoryError> {
-    let current: BTreeSet<u64> = current.into_iter().collect();
+    let known: BTreeSet<u64> = existing.into_iter().collect();
     for id in candidate {
-        if !current.contains(&id) && (id <= before || id > after) {
-            return Err(failure(id));
+        if !known.contains(&id) && (id <= before || id > after) {
+            return Err(error(id));
         }
     }
     Ok(())

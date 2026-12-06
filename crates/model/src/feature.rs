@@ -82,10 +82,7 @@ pub use suppression::{
 };
 
 /// Permanent document-local identity; reservation belongs outside undo snapshots.
-#[derive(
-    Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
-)]
-pub struct FeatureId(pub u64);
+pub use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Owned definition and its authored edit boundaries, without geometry caches.
 #[derive(Clone, Debug, PartialEq)]

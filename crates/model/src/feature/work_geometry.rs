@@ -28,7 +28,9 @@ pub(crate) use evaluate::DatumFaceResolver;
 pub use evaluate::WorkGeometryEvaluation;
 pub use length::{DatumLength, DatumLengthError};
 pub(crate) use point::validate_position;
-pub use point::{WorkAxisPoints, WorkPointCoordinateError, WorkPointReference};
+pub use point::{
+    WorkAxisPoints, WorkPointCoordinateError, WorkPointReference, WorkPointReferenceExt,
+};
 
 /// A plane inherits the current base axes and the current point position.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

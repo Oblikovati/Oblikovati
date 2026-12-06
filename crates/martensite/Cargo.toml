@@ -17,6 +17,7 @@ martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "4
 oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
 oblikovati-solve = { path = "../solve" }
 oblikovati-model = { path = "../model" }
+oblikovati-sketch = { path = "../sketch" }
 martensite-tkhlr = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
 martensite-tkmesh = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }
 martensite-tkg3d = { git = "https://github.com/Oblikovati/Martensite", rev = "41069b3048d21bd7b475658d15d41b259b849725", version = "=0.4.2" }

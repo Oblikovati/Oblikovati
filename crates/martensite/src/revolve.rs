@@ -110,7 +110,7 @@ fn model_axis(plane: SketchPlane, endpoints: [[f64; 2]; 2]) -> Result<Axis1, Eva
 fn model_point(plane: SketchPlane, point: [f64; 2]) -> Result<Point3, EvaluationFailure> {
     let [x, y, z] = plane
         .to_model(point)
-        .map_err(|cause| Phase::Placement.sketch(Entity::Body, cause))?;
+        .map_err(|cause| Phase::Placement.sketch(Entity::Body, cause.into()))?;
     Ok(Point3::new(x, y, z))
 }
 

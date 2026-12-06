@@ -166,7 +166,7 @@ pub(in crate::owner) fn snap_point_to_existing_endpoint(
         .ok();
     let resolver = wg_eval
         .as_ref()
-        .map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        .map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
     for sketch in snapshot.sketches.sketches() {
         let Ok(plane) = sketch.plane(resolver) else {
             continue;

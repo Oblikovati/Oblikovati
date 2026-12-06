@@ -7,7 +7,7 @@ pub use chord::{
     BindingError, ShortcutChord, is_dimension_input_key, is_modifier_key, is_printable_key,
 };
 
-use crate::{keymap::PhysicalKey, slice::CommandSlice};
+use crate::{keymap::PhysicalKey, slice::CommandSlice, tool::InteractiveTool};
 use oblikovati_api::types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT};
 use std::collections::BTreeMap;
 
@@ -84,6 +84,15 @@ impl Default for RouterContext {
             active_tool: None,
             active_environment: BASE_ENVIRONMENT,
         }
+    }
+}
+
+impl RouterContext {
+    /// Populate `active_tool` and `in_canvas_dimension_focus` directly from an active [`InteractiveTool`].
+    pub fn with_active_tool(mut self, tool: &dyn InteractiveTool) -> Self {
+        self.active_tool = Some(tool.command_id().to_owned());
+        self.in_canvas_dimension_focus = tool.dimension_input_focused();
+        self
     }
 }
 

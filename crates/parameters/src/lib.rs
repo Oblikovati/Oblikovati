@@ -14,7 +14,9 @@ mod wire;
 pub type ParameterSheet = parameter::ParameterCollection<u64>;
 
 pub use codec::{ParameterCodec, RestoredParameters};
-pub use expression::{BoundExpression, ConditionalValue, Expression, ExpressionError};
+pub use expression::{
+    BoundExpression, ConditionalValue, Expression, ExpressionError, conditional_expression,
+};
 pub use fits::{FitBand, FitError, fit_band};
 pub use parameter::{
     CollectionSettings, CustomPropertyFormat, DerivedTable, DerivedTableHealth,

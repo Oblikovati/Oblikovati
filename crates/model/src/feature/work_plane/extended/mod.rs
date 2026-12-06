@@ -9,7 +9,7 @@ use super::{WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference};
 use crate::{
     feature::{
         FeatureId, FeatureReadFootprint, FeatureReadKey,
-        work_axis::{WorkAxisLine, WorkAxisReference},
+        work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
         work_geometry::{DatumAngle, plane_key},
     },
     identity::{ReferenceEnvelope, topology_reference_document},

@@ -265,7 +265,7 @@ impl SketchPrismDefinition {
         let normal = plane.normal();
         start.origin = std::array::from_fn(|axis| normal[axis].mul_add(offset, start.origin[axis]));
         SketchPlane::from_recipe(start, plane.options())
-            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause)))
+            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause.into())))
     }
     pub(super) fn resolve_displacement(
         &self,
@@ -292,7 +292,7 @@ impl SketchPrismDefinition {
         let sketch = snapshot
             .sketches
             .get(self.sketch)
-            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause)))?;
+            .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause.into())))?;
         let reads = sketch.read_footprint();
         let mut keys = reads.keys().clone();
         keys.extend(self.source_reads().keys());

@@ -7,11 +7,12 @@ use crate::{
         ast_helpers::{
             WIRE_DISPATCH_FNS, collect_use_leaves, collect_use_roots, extract_slice_id,
             extract_type_ident, has_cfg_test, imports_not_applicable, is_not_applicable_callee,
-            is_raw_wire_method_literal, is_slice_trait,
+            is_raw_wire_method_literal, is_slice_trait, path_legacy_bridge_target,
+            use_legacy_bridge_target,
         },
         dag::NotApplicableEntry,
         facade::check_facade_file,
-        rules::CrateRule,
+        rules::{CrateRule, allows_consuming_legacy_bridge},
     },
     process::BuildResult,
     tree::read_text,
@@ -61,7 +62,12 @@ fn check_bc_facade(
 ) -> BuildResult<()> {
     let lib_rs = src_dir.join("lib.rs");
     if rule.enforces_bc_strict() && lib_rs.is_file() {
-        let issues = check_facade_file(crate_name, &lib_rs, rule.max_facade_items)?;
+        let issues = check_facade_file(
+            crate_name,
+            &lib_rs,
+            rule.max_facade_items,
+            rule.allows_legacy_bridge,
+        )?;
         summary.violations.extend(issues);
     }
     Ok(())
@@ -144,6 +150,17 @@ impl<'a> SourceVisitor<'a> {
             surface_ctx: None,
         }
     }
+    fn check_legacy_bridge(&mut self, target: Option<String>, verb: &str) {
+        if !allows_consuming_legacy_bridge(self.crate_name)
+            && let Some(target) = target
+        {
+            self.summary.violations.push(format!(
+                "LegacyBridge {}: {} must not {verb} `{target}::legacy`",
+                self.file_path.display(),
+                self.crate_name
+            ));
+        }
+    }
 }
 
 impl<'ast> Visit<'ast> for SourceVisitor<'_> {
@@ -178,6 +195,7 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
                 self.file_path.display()
             ));
         }
+        self.check_legacy_bridge(use_legacy_bridge_target(&node.tree), "import");
         let allow_local = node.leading_colon.is_none();
         collect_use_roots(&node.tree, &mut |r| self.record_crate_ident(r, allow_local));
         collect_use_leaves(&node.tree, &mut |leaf| self.record_ident_signals(leaf));
@@ -188,6 +206,7 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         if !self.in_pat {
             self.check_path_not_applicable(path);
         }
+        self.check_legacy_bridge(path_legacy_bridge_target(path), "reference");
         if (path.segments.len() >= 2 || path.leading_colon.is_some())
             && let Some(first) = path.segments.first()
         {

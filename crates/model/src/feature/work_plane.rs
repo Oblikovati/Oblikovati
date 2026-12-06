@@ -15,18 +15,16 @@ pub use face_reference::WorkPlaneFaceReference;
 mod recipe;
 pub use super::work_geometry::WorkGeometryError as WorkPlaneError;
 pub use super::work_geometry::WorkGeometryEvaluation as WorkPlaneEvaluation;
-use super::{AuthoredFeature, FeatureId};
+use super::{
+    AuthoredFeature, FeatureId, work_axis::WorkAxisReferenceExt,
+    work_geometry::WorkPointReferenceExt,
+};
 use crate::{parameter::ParameterCollection, sketch::SketchPlane};
 pub use collection::{WorkPlaneFeatureRecipe, WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
 pub use recipe::{WorkPlaneDefinitionRecipe, WorkPlaneRecipe};
 
 /// Origin construction frames, independent of collection positions or wire strings.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum WorkPlaneOrigin {
-    XY,
-    XZ,
-    YZ,
-}
+pub use crate::document_sketch::WorkPlaneOrigin;
 
 /// References resolve by stable feature identity, never by nearest geometry.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -81,13 +79,34 @@ pub(crate) fn unavailable_face(reference: &WorkPlaneFaceReference) -> WorkPlaneE
     ))
 }
 
-impl WorkPlaneOrigin {
-    /// Use the validated origin frame; example: `WorkPlaneOrigin::XZ.plane()`.
-    pub fn plane(self) -> SketchPlane {
-        match self {
-            Self::XY => SketchPlane::xy(),
-            Self::XZ => SketchPlane::xz(),
-            Self::YZ => SketchPlane::yz(),
+pub(crate) fn to_sketch_plane_lookup_error(
+    error: WorkPlaneError,
+) -> crate::document_sketch::SketchPlaneLookupError {
+    use crate::document_sketch::SketchPlaneLookupError;
+    match error {
+        WorkPlaneError::Frame(cause) => SketchPlaneLookupError::Frame(cause),
+        WorkPlaneError::Unavailable { feature, expected } => {
+            SketchPlaneLookupError::Unavailable { feature, expected }
+        }
+        WorkPlaneError::BodyReference(cause) => SketchPlaneLookupError::BodyReference(cause),
+        other => SketchPlaneLookupError::Other(oblikovati_foundation::SharedCause::new(other)),
+    }
+}
+
+impl From<crate::document_sketch::SketchPlaneLookupError> for WorkPlaneError {
+    fn from(error: crate::document_sketch::SketchPlaneLookupError) -> Self {
+        use crate::document_sketch::SketchPlaneLookupError;
+        match error {
+            SketchPlaneLookupError::Frame(cause) => Self::Frame(cause),
+            SketchPlaneLookupError::Unavailable { feature, expected } => {
+                Self::Unavailable { feature, expected }
+            }
+            SketchPlaneLookupError::BodyReference(cause) => Self::BodyReference(cause),
+            SketchPlaneLookupError::Other(cause) => cause
+                .as_error()
+                .downcast_ref::<WorkPlaneError>()
+                .cloned()
+                .unwrap_or_else(|| Self::BodyReference(cause.to_string())),
         }
     }
 }
@@ -131,7 +150,7 @@ fn shifted_frame(plane: SketchPlane, distance: f64) -> Result<SketchPlane, WorkP
     let mut recipe = plane.recipe();
     let normal = plane.normal();
     recipe.origin = std::array::from_fn(|axis| recipe.origin[axis] + normal[axis] * distance);
-    SketchPlane::from_recipe(recipe, plane.options()).map_err(WorkPlaneError::Frame)
+    SketchPlane::from_recipe(recipe, plane.options()).map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn plane_offset_value(
@@ -174,7 +193,7 @@ fn repositioned_frame(
 ) -> Result<SketchPlane, WorkPlaneError> {
     let mut recipe = plane.recipe();
     recipe.origin = position;
-    SketchPlane::from_recipe(recipe, plane.options()).map_err(WorkPlaneError::Frame)
+    SketchPlane::from_recipe(recipe, plane.options()).map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn three_point_frame(
@@ -187,7 +206,7 @@ fn three_point_frame(
         points[2].position(resolver)?,
         Default::default(),
     )
-    .map_err(WorkPlaneError::Frame)
+    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn line_point_frame(
@@ -201,7 +220,7 @@ fn line_point_frame(
         source.point.position(resolver)?,
         Default::default(),
     )
-    .map_err(WorkPlaneError::Frame)
+    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn normal_axis_frame(
@@ -211,7 +230,7 @@ fn normal_axis_frame(
     let normal = source.line.line(resolver)?.direction();
     let origin = source.point.position(resolver)?;
     SketchPlane::from_origin_normal(origin, normal, Default::default())
-        .map_err(WorkPlaneError::Frame)
+        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn two_axis_frame(
@@ -226,7 +245,7 @@ fn two_axis_frame(
         second.direction(),
         Default::default(),
     )
-    .map_err(WorkPlaneError::Frame)
+    .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }
 
 fn line_angle_frame(
@@ -238,5 +257,5 @@ fn line_angle_frame(
     let base = source.base.frame(resolver)?;
     let radians = source.angle.resolve(parameters)?;
     base.at_angle_about_axis(line.origin(), line.direction(), radians)
-        .map_err(WorkPlaneError::Frame)
+        .map_err(|cause| WorkPlaneError::Frame(cause.into()))
 }

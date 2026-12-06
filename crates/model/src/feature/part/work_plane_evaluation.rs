@@ -164,7 +164,7 @@ impl<B: PartFeatureEvaluator> WorkPlaneExtendedResolver for PartWorkPlaneResolve
             normal,
             crate::sketch::SketchPlaneOptions::default(),
         )
-        .map_err(WorkGeometryError::Frame)
+        .map_err(|cause| WorkGeometryError::Frame(cause.into()))
     }
 }
 

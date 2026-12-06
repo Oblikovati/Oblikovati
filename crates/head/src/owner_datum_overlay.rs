@@ -126,7 +126,7 @@ impl_desktop_owner! {
             .part_scenes
             .current(session)
             .ok()
-            .map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            .map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
         super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
             &mut update.axes,
             &mut update.planes,

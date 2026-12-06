@@ -21,7 +21,6 @@ use crate::feature::{
     sketch_sweep::{ResolvedSweepPath, SketchSweepDefinition},
     stitch::StitchDefinition,
     work_geometry::WorkGeometryDefinition,
-    work_plane::WorkPlaneResolver,
 };
 use crate::history::DocumentSnapshot;
 use crate::sketch::SketchPlane;
@@ -92,7 +91,10 @@ fn promote_sketch_prism_face(
         .get(def.sketch())
         .map_err(|e| format!("prism {name:?} sketch: {e}"))?;
     let plane = placed
-        .plane(eval.as_ref().map(|e| e as &dyn WorkPlaneResolver))
+        .plane(
+            eval.as_ref()
+                .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
+        )
         .map_err(|e| format!("prism {name:?} plane: {e}"))?;
     let (disp_local, symmetric) = match def.resolve(snapshot) {
         Ok(r) => (r.displacement, r.symmetric),
@@ -287,7 +289,10 @@ fn promote_boundary_patch_face(
                 .get(edge.sketch())
                 .map_err(|e| format!("boundaryPatch {name:?}: {e}"))?;
             let plane = placed
-                .plane(eval.as_ref().map(|e| e as &dyn WorkPlaneResolver))
+                .plane(
+                    eval.as_ref()
+                        .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
+                )
                 .map_err(|e| format!("boundaryPatch {name:?}: {e}"))?;
             curves.push(extract_sketch2d_entity_curve(
                 placed.geometry(),

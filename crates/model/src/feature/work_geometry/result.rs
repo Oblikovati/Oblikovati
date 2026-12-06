@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{WorkGeometryDefinition, WorkGeometryError, point::resolve_position};
+use super::{
+    WorkGeometryDefinition, WorkGeometryError,
+    point::{WorkPointReferenceExt, resolve_position},
+};
 use crate::{
     feature::{ucs::ResolvedUcs, work_axis::WorkAxisLine},
     parameter::ParameterCollection,
@@ -24,7 +27,7 @@ impl WorkGeometryResult {
             return plane
                 .flipped_normal()
                 .map(Self::Plane)
-                .map_err(WorkGeometryError::Frame);
+                .map_err(|cause| WorkGeometryError::Frame(cause.into()));
         }
         Ok(self)
     }

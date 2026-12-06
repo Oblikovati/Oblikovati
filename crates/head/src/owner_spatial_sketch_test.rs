@@ -107,7 +107,7 @@ impl_desktop_owner! {
         let session = self.files.workspace().session(document).ok()?;
         let eval = self.part_scenes.current(session).ok();
         let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            eval.map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
         let sketch = session
             .snapshot()
             .sketches
