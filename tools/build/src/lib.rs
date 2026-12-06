@@ -9,7 +9,9 @@ mod coverage;
 mod dependencies;
 mod distribution;
 mod docs;
+mod doctor;
 mod driver;
+mod env;
 mod executable_names;
 mod fetched_source;
 mod gate_shards;
@@ -31,6 +33,7 @@ mod tree;
 mod version;
 mod wasm;
 mod windows;
+mod worktree;
 
 #[cfg(test)]
 #[path = "../tests/release_fixture.rs"]
@@ -69,6 +72,8 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
             native_validation::prepare(root, runner, Path::new(directory), Path::new(environment))
         }
         ["version", channel] => print_version(root, runner, channel),
+        ["doctor", rest @ ..] => doctor::run(root, runner, rest),
+        ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["docs", paths @ ..] if !paths.is_empty() => docs::check_paths(root, paths),
         [
             task @ ("archguard" | "native" | "gate" | "docs" | "tools" | "cache-tools"
@@ -92,10 +97,7 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
         "native" => native(root, runner),
         "gate" => quality::gate(root, runner),
         "docs" => docs::check(root),
-        "tools" => {
-            bootstrap::install(root, runner)?;
-            kache::install(root, runner)
-        }
+        "tools" => bootstrap::install_all(root, runner),
         "cache-tools" => kache::install(root, runner),
         "script-docs" => script_docs::write(root, runner),
         "script-docs-check" => script_docs::check(root, runner),

@@ -79,3 +79,58 @@ fn xtask_output_is_separate_from_the_workspace_it_builds() {
             .any(|pair| pair == ["--package", "oblikovati-build"])
     );
 }
+
+#[test]
+fn install_all_is_idempotent_when_pinned_tools_exist_and_sets_githooks() {
+    let tree = FixtureTree::new();
+    let runner = FakeRunner::default();
+    runner.replies.borrow_mut().extend([
+        Ok("kache 2.0.0\n".into()),
+        Ok("1.7.7\n".into()),
+        Ok("cargo-llvm-cov 0.9.1\n".into()),
+        Ok("cargo-nextest 0.9.148\n".into()),
+        Ok("4.0.5\n".into()),
+        Ok("usage\n".into()),
+        Ok(String::new()),
+    ]);
+    install_all(tree.root(), &runner).unwrap();
+    let calls = runner.calls.borrow();
+    assert!(
+        calls
+            .iter()
+            .any(|c| c == &["git", "config", "core.hooksPath", ".githooks"])
+    );
+    assert!(!calls.iter().any(|c| c[0] == "curl"));
+    assert!(!calls.iter().any(|c| c == &["npm", "ci"]));
+}
+
+#[test]
+fn install_all_installs_missing_cargo_and_npm_tools() {
+    let tree = FixtureTree::new();
+    let runner = FakeRunner::default();
+    runner.replies.borrow_mut().extend([
+        Ok("kache 2.0.0\n".into()),
+        Ok("1.7.7\n".into()),
+        Err("missing llvm-cov".into()),
+        Ok(String::new()),
+        Err("missing nextest".into()),
+        Ok(String::new()),
+        Err("missing jscpd".into()),
+        Err("missing md".into()),
+        Ok(String::new()),
+        Ok(String::new()),
+    ]);
+    install_all(tree.root(), &runner).unwrap();
+    let calls = runner.calls.borrow();
+    assert!(calls.iter().any(|c| c.starts_with(&[
+        "cargo".into(),
+        "install".into(),
+        "cargo-llvm-cov".into()
+    ])));
+    assert!(calls.iter().any(|c| c.starts_with(&[
+        "cargo".into(),
+        "install".into(),
+        "cargo-nextest".into()
+    ])));
+    assert!(calls.iter().any(|c| c == &["npm", "ci"]));
+}

@@ -39,6 +39,116 @@ fn actionlint_asset(os: &str, arch: &str) -> BuildResult<(&'static str, &'static
     }
 }
 
+pub(crate) const ACTIONLINT_VERSION: &str = "1.7.7";
+pub(crate) const LLVM_COV_VERSION: &str = "0.9.1";
+
+/// Idempotently verify/install pinned developer tools and configure `.githooks`.
+pub(crate) fn install_all(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    ensure_kache(root, runner)?;
+    ensure_actionlint(root, runner)?;
+    ensure_llvm_cov(root, runner)?;
+    ensure_nextest(root, runner)?;
+    ensure_npm_tools(root, runner)?;
+    configure_git_hooks(root, runner)
+}
+
+fn ensure_kache(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    if tool_matches(runner, root, "kache", &["--version"], "kache 2.0.0") {
+        return Ok(());
+    }
+    crate::kache::install(root, runner)
+}
+
+fn ensure_actionlint(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    if tool_matches(
+        runner,
+        root,
+        "actionlint",
+        &["-version"],
+        ACTIONLINT_VERSION,
+    ) {
+        return Ok(());
+    }
+    install(root, runner)
+}
+
+fn ensure_llvm_cov(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let expected = format!("cargo-llvm-cov {LLVM_COV_VERSION}");
+    if tool_matches(runner, root, "cargo", &["llvm-cov", "--version"], &expected) {
+        return Ok(());
+    }
+    execute(
+        runner,
+        root,
+        &[
+            "cargo",
+            "install",
+            "cargo-llvm-cov",
+            "--locked",
+            "--version",
+            LLVM_COV_VERSION,
+        ],
+    )
+}
+
+fn ensure_nextest(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    if tool_matches(
+        runner,
+        root,
+        "cargo",
+        &["nextest", "--version"],
+        "cargo-nextest ",
+    ) {
+        return Ok(());
+    }
+    execute(
+        runner,
+        root,
+        &["cargo", "install", "cargo-nextest", "--locked"],
+    )
+}
+
+fn ensure_npm_tools(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let has_jscpd = runner
+        .output(
+            root,
+            "npm",
+            &["exec", "--offline", "--", "jscpd", "--version"],
+        )
+        .is_ok();
+    let has_md = runner
+        .output(
+            root,
+            "npm",
+            &["exec", "--offline", "--", "markdownlint-cli2", "--help"],
+        )
+        .is_ok();
+    if has_jscpd && has_md {
+        return Ok(());
+    }
+    execute(runner, root, &["npm", "ci"])
+}
+
+fn configure_git_hooks(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    execute(
+        runner,
+        root,
+        &["git", "config", "core.hooksPath", ".githooks"],
+    )
+}
+
+fn tool_matches(
+    runner: &dyn Runner,
+    root: &Path,
+    program: &str,
+    args: &[&str],
+    prefix: &str,
+) -> bool {
+    runner
+        .output(root, program, args)
+        .is_ok_and(|out| out.trim_start().starts_with(prefix))
+}
+
 pub(crate) fn install(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     let (suffix, digest) = actionlint_asset(std::env::consts::OS, std::env::consts::ARCH)?;
     let url = format!(
