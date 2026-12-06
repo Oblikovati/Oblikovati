@@ -2,10 +2,8 @@
 
 use crate::{
     cargo_tree::{Metadata, inventory, requires_display},
-    coverage::{self, has_bdd_package},
-    dependencies, docs, nextest,
+    docs, nextest,
     process::{BuildResult, Runner, execute},
-    tree::{read_text, write_text},
 };
 use std::path::Path;
 
@@ -123,7 +121,7 @@ fn stream_tests(
 }
 
 pub(crate) fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
-    execute_tests(
+    stream_command(
         runner,
         workspace,
         &[
@@ -134,6 +132,7 @@ pub(crate) fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()>
             "--all-features",
             "--doc",
         ],
+        &[],
     )
 }
 
@@ -150,7 +149,7 @@ fn stream_command(
 fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
     let mut names = Vec::new();
     for package in &workspace.packages {
-        if requires_display(package)? || package.name == "oblikovati-gui" {
+        if requires_display(package)? {
             names.push(package.name.clone());
         }
     }
@@ -251,62 +250,6 @@ fn check_display(workspaces: &[Metadata], linux: bool, present: bool) -> BuildRe
     Ok(())
 }
 
-pub(crate) fn gate(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    dependencies::check_pins(root)?;
-    let workspaces = inventory(root, runner)?;
-    check_display_env(&workspaces)?;
-    gate_tool_versions(root, runner)?;
-    run_gate_checks(root, runner, &workspaces)?;
-    println!(
-        "Gate passed for {} discovered Cargo workspace(s). Runtime evidence covers only the crates present in this tree.",
-        workspaces.len()
-    );
-    Ok(())
-}
-
-fn run_gate_checks(root: &Path, runner: &dyn Runner, workspaces: &[Metadata]) -> BuildResult<()> {
-    let mut failures = Vec::new();
-    // An incomplete baseline must not hide failures in independent checks (#3860).
-    record_gate_failure(&mut failures, "Archguard", gate_archguard(root, runner));
-    record_gate_failure(
-        &mut failures,
-        "BDD ledger",
-        gate_behavior_ledger(root, runner),
-    );
-    for (index, workspace) in workspaces.iter().enumerate() {
-        run_workspace_checks(root, runner, workspace, index, &mut failures);
-    }
-    record_gate_failure(
-        &mut failures,
-        "Repository checks",
-        gate_repository_checks(root, runner),
-    );
-    if failures.is_empty() {
-        return Ok(());
-    }
-    Err(format!("Gate failed in: {}", failures.join(", ")))
-}
-
-fn run_workspace_checks(
-    root: &Path,
-    runner: &dyn Runner,
-    workspace: &Metadata,
-    index: usize,
-    failures: &mut Vec<String>,
-) {
-    let directory = &workspace.workspace_root;
-    record_gate_failure(
-        failures,
-        &format!("Cargo workspace {}", directory.display()),
-        gate_workspace(root, runner, workspace, index),
-    );
-    record_gate_failure(
-        failures,
-        &format!("Doctests {}", directory.display()),
-        doctests(runner, directory),
-    );
-}
-
 pub(crate) fn record_gate_failure(
     failures: &mut Vec<String>,
     stage: &str,
@@ -393,7 +336,7 @@ pub(crate) fn gate_repository_checks(root: &Path, runner: &dyn Runner) -> BuildR
     Ok(())
 }
 
-fn gate_duplication_check(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+pub(crate) fn gate_duplication_check(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     execute(
         runner,
         root,
@@ -422,21 +365,6 @@ fn require_tool(
         return Err(format!("tool version {actual:?}: expected {version}"));
     }
     Ok(())
-}
-
-fn gate_workspace(
-    root: &Path,
-    runner: &dyn Runner,
-    workspace: &Metadata,
-    index: usize,
-) -> BuildResult<()> {
-    let directory = &workspace.workspace_root;
-    workspace_command(runner, directory, "lint")?;
-    workspace_command(runner, directory, "build")?;
-    let report = root.join(format!("target/quality/coverage-{index}.json"));
-    write_text(&report, "")?;
-    nextest::run_gate_coverage(runner, directory, &report, has_bdd_package(workspace))?;
-    coverage::check_coverage(&read_text(&report)?, workspace)
 }
 
 #[cfg(test)]

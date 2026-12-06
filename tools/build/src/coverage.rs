@@ -76,33 +76,41 @@ pub(crate) fn check_packages_coverage(
     workspace: &Metadata,
     packages: &[String],
 ) -> BuildResult<()> {
+    check_packages_coverage_metrics(json, workspace, packages).map(|_| ())
+}
+
+/// Verify strictly `>80%` production-only line coverage and return rounded per-crate percentages.
+pub(crate) fn check_packages_coverage_metrics(
+    json: &str,
+    workspace: &Metadata,
+    packages: &[String],
+) -> BuildResult<BTreeMap<String, f64>> {
     let report: CoverageReport =
         serde_json::from_str(json).map_err(|error| format!("coverage JSON: {error}"))?;
     let mut totals = BTreeMap::<String, (u64, u64)>::new();
     for file in report.data.iter().flat_map(|unit| &unit.files) {
         add_coverage(file, workspace, &mut totals);
     }
+    let mut metrics = BTreeMap::new();
     for name in packages
         .iter()
         .filter(|name| name.as_str() != "oblikovati-bdd")
     {
-        verify_package_coverage(name, &totals)?;
+        metrics.insert(name.clone(), verify_package_coverage(name, &totals)?);
     }
-    Ok(())
+    Ok(metrics)
 }
 
-fn verify_package_coverage(name: &str, totals: &BTreeMap<String, (u64, u64)>) -> BuildResult<()> {
+fn verify_package_coverage(name: &str, totals: &BTreeMap<String, (u64, u64)>) -> BuildResult<f64> {
     let (covered, count) = totals.get(name).copied().unwrap_or_default();
     if count == 0 || (covered as f64 / count as f64) <= 0.80 {
         return Err(format!(
             "{name} line coverage {covered}/{count}: expected strictly greater than 80%"
         ));
     }
-    println!(
-        "{name} line coverage: {:.2}% ({covered}/{count})",
-        100.0 * covered as f64 / count as f64
-    );
-    Ok(())
+    let pct = 100.0 * covered as f64 / count as f64;
+    println!("{name} line coverage: {pct:.2}% ({covered}/{count})");
+    Ok((pct * 100.0).round() / 100.0)
 }
 
 fn add_coverage(

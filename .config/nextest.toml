@@ -12,6 +12,8 @@ display = { max-threads = 1 }
 # Multi-slot Xvfb on Linux gives each concurrent display test its own isolated Xvfb display.
 # Keep at 2 concurrent Lavapipe+Xvfb slots to stay well within 16 GB CI runner RAM.
 display-parallel = { max-threads = 2 }
+# Local multi-core / hardware-GPU workstations scale dynamically via --test-threads up to 8 slots.
+display-parallel-local = { max-threads = 8 }
 
 [profile.default]
 status-level = "pass"
@@ -50,6 +52,31 @@ filter = "test(/perf|performance|budget/)"
 threads-required = "num-cpus"
 
 [[profile.parallel-display.scripts]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+run-wrapper = "xvfb-slot"
+
+[profile.parallel-display-local]
+status-level = "pass"
+final-status-level = "slow"
+slow-timeout = { period = "60s" }
+fail-fast = false
+
+[[profile.parallel-display-local.overrides]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+test-group = "display-parallel-local"
+
+[[profile.parallel-display-local.overrides]]
+platform = 'cfg(not(target_os = "linux"))'
+filter = "package(oblikovati-viewport) | package(oblikovati-head)"
+test-group = "display"
+
+[[profile.parallel-display-local.overrides]]
+filter = "test(/perf|performance|budget/)"
+threads-required = "num-cpus"
+
+[[profile.parallel-display-local.scripts]]
 platform = 'cfg(target_os = "linux")'
 filter = "package(oblikovati-viewport) | package(oblikovati-head)"
 run-wrapper = "xvfb-slot"

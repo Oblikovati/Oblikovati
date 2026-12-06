@@ -7,6 +7,7 @@ mod bootstrap;
 mod cargo_tree;
 mod coverage;
 mod dependencies;
+mod display_broker;
 mod distribution;
 mod docs;
 mod doctor;
@@ -15,6 +16,7 @@ mod env;
 mod executable_names;
 mod fetched_source;
 mod gate_shards;
+mod gate_stages;
 mod git_check;
 pub mod impact;
 mod kache;
@@ -84,6 +86,7 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
         ["affected", rest @ ..] => impact::run(root, runner, rest),
         ["git-check", rest @ ..] => git_check::run(root, runner, rest),
         ["docs", rest @ ..] => docs::run(root, runner, rest),
+        ["gate", rest @ ..] => gate_stages::run(root, runner, rest),
         ["gate-shard", out] => gate_shards::gate_shard(root, runner, Path::new(out)),
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
@@ -102,7 +105,6 @@ fn is_local_task(task: &str) -> bool {
         task,
         "archguard"
             | "native"
-            | "gate"
             | "tools"
             | "cache-tools"
             | "script-docs"
@@ -124,7 +126,6 @@ fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     match task {
         "archguard" => archguard::check(root, runner),
         "native" => native(root, runner),
-        "gate" => quality::gate(root, runner),
         "tools" => bootstrap::install_all(root, runner),
         "cache-tools" => kache::install(root, runner),
         "script-docs" => script_docs::write(root, runner),

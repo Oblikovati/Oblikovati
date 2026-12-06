@@ -101,7 +101,7 @@ pub(crate) fn collect(
     }
 }
 
-fn default_icd_dirs() -> Vec<PathBuf> {
+pub(crate) fn default_icd_dirs() -> Vec<PathBuf> {
     vec![
         PathBuf::from("/usr/share/vulkan/icd.d"),
         PathBuf::from("/etc/vulkan/icd.d"),
@@ -127,7 +127,7 @@ fn inspect_vulkan(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> VulkanStatus {
     }
 }
 
-fn collect_icd_paths(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> Vec<PathBuf> {
+pub(crate) fn collect_icd_paths(icd_dirs: &[PathBuf], vk_env: Option<&str>) -> Vec<PathBuf> {
     if let Some(raw) = vk_env.filter(|value| !value.is_empty()) {
         return std::env::split_paths(raw).filter(|p| p.is_file()).collect();
     }
@@ -151,7 +151,7 @@ fn collect_json_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn is_lavapipe(label: &str) -> bool {
+pub(crate) fn is_lavapipe(label: &str) -> bool {
     let lower = label.to_ascii_lowercase();
     lower.contains("lvp") || lower.contains("lavapipe")
 }
