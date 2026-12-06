@@ -17,19 +17,21 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResul
         }
         ["--changed"] => check_changed(root, runner, None),
         ["--changed", "--base", base] => check_changed(root, runner, Some(base)),
-        paths => {
-            check_paths(root, paths)?;
-            let md: Vec<&str> = paths
-                .iter()
-                .copied()
-                .filter(|p| p.ends_with(".md") && resolve_path(root, p).is_file())
-                .collect();
-            if md.is_empty() {
-                return Ok(());
-            }
-            run_markdownlint(root, runner, &md)
-        }
+        paths => check_explicit_paths(root, runner, paths),
     }
+}
+
+fn check_explicit_paths(root: &Path, runner: &dyn Runner, paths: &[&str]) -> BuildResult<()> {
+    check_paths(root, paths)?;
+    let md: Vec<&str> = paths
+        .iter()
+        .copied()
+        .filter(|p| p.ends_with(".md") && resolve_path(root, p).is_file())
+        .collect();
+    if md.is_empty() {
+        return Ok(());
+    }
+    run_markdownlint(root, runner, &md)
 }
 
 /// Validate changed Rust and Markdown files plus `markdownlint-cli2` on changed Markdown files.

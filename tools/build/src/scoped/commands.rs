@@ -43,19 +43,16 @@ fn run_cargo_op(
     crates: &[ResolvedCrate],
 ) -> BuildResult<()> {
     for pkg in crates {
-        execute(
-            runner,
-            root,
-            &[
-                "cargo",
-                op,
-                "--locked",
-                "-p",
-                &pkg.name,
-                "--all-targets",
-                "--all-features",
-            ],
-        )?;
+        let cmd = [
+            "cargo",
+            op,
+            "--locked",
+            "-p",
+            &pkg.name,
+            "--all-targets",
+            "--all-features",
+        ];
+        execute(runner, root, &cmd)?;
     }
     Ok(())
 }
@@ -78,23 +75,17 @@ fn run_crate_test(
     root: &Path,
     runner: &dyn Runner,
     pkg: &ResolvedCrate,
-    options: &ScopedOptions,
-    use_nextest: bool,
-    wrap_xvfb: bool,
+    opts: &ScopedOptions,
+    nextest: bool,
+    xvfb: bool,
 ) -> BuildResult<()> {
-    if options.test_mode == TestMode::Doc {
-        return run_doctest(
-            root,
-            runner,
-            &pkg.name,
-            options.filter.as_deref(),
-            wrap_xvfb,
-        );
+    if opts.test_mode == TestMode::Doc {
+        return run_doctest(root, runner, &pkg.name, opts.filter.as_deref(), xvfb);
     }
-    let owned = build_test_args(pkg, options, use_nextest);
-    stream_maybe_xvfb(root, runner, wrap_xvfb, "cargo", &owned)?;
-    if options.test_mode == TestMode::All && options.filter.is_none() {
-        run_doctest(root, runner, &pkg.name, None, wrap_xvfb)?;
+    let args = build_test_args(pkg, opts, nextest);
+    stream_maybe_xvfb(root, runner, xvfb, "cargo", &args)?;
+    if opts.test_mode == TestMode::All && opts.filter.is_none() {
+        run_doctest(root, runner, &pkg.name, None, xvfb)?;
     }
     Ok(())
 }
@@ -123,25 +114,19 @@ fn build_test_args(pkg: &ResolvedCrate, options: &ScopedOptions, use_nextest: bo
 fn append_test_threading_and_filter(
     args: &mut Vec<String>,
     pkg: &ResolvedCrate,
-    options: &ScopedOptions,
-    use_nextest: bool,
+    opts: &ScopedOptions,
+    nextest: bool,
 ) {
-    if use_nextest {
+    if nextest {
         let threads = if pkg.requires_display {
             "1"
         } else {
             "num-cpus"
         };
         args.extend(["--test-threads".into(), threads.into()]);
-        if let Some(pattern) = &options.filter {
-            args.push(pattern.clone());
-        }
-        return;
     }
-    if let Some(pattern) = &options.filter {
-        args.push(pattern.clone());
-    }
-    if pkg.requires_display {
+    args.extend(opts.filter.iter().cloned());
+    if !nextest && pkg.requires_display {
         args.extend(["--".into(), "--test-threads=1".into()]);
     }
 }
@@ -180,46 +165,21 @@ fn run_lint(
     quality::gate_archguard(root, runner)
 }
 
+const CLIPPY_TAIL: &[&str] = &["--all-targets", "--all-features", "--", "-D", "warnings"];
+
 fn run_fmt_and_clippy(root: &Path, runner: &dyn Runner, pkg: &str, fix: bool) -> BuildResult<()> {
-    if fix {
-        execute(runner, root, &["cargo", "fmt", "-p", pkg])?;
-        return execute(
-            runner,
-            root,
-            &[
-                "cargo",
-                "clippy",
-                "--fix",
-                "--allow-dirty",
-                "--allow-staged",
-                "--locked",
-                "-p",
-                pkg,
-                "--all-targets",
-                "--all-features",
-                "--",
-                "-D",
-                "warnings",
-            ],
-        );
+    let mut fmt = vec!["cargo", "fmt", "-p", pkg];
+    if !fix {
+        fmt.extend(["--", "--check"]);
     }
-    execute(runner, root, &["cargo", "fmt", "-p", pkg, "--", "--check"])?;
-    execute(
-        runner,
-        root,
-        &[
-            "cargo",
-            "clippy",
-            "--locked",
-            "-p",
-            pkg,
-            "--all-targets",
-            "--all-features",
-            "--",
-            "-D",
-            "warnings",
-        ],
-    )
+    execute(runner, root, &fmt)?;
+    let mut clippy = vec!["cargo", "clippy"];
+    if fix {
+        clippy.extend(["--fix", "--allow-dirty", "--allow-staged"]);
+    }
+    clippy.extend(["--locked", "-p", pkg]);
+    clippy.extend_from_slice(CLIPPY_TAIL);
+    execute(runner, root, &clippy)
 }
 
 fn run_cov(
@@ -230,36 +190,46 @@ fn run_cov(
 ) -> BuildResult<()> {
     let use_nextest = nextest::available(runner, root);
     for pkg in crates {
-        let wrap_xvfb = need_xvfb_wrapper(root, pkg)?;
-        let report = root.join(format!("target/quality/coverage-{}.json", pkg.name));
-        write_text(&report, "")?;
-        let args = build_cov_args(pkg, &report, use_nextest);
-        stream_maybe_xvfb(root, runner, wrap_xvfb, "cargo", &args)?;
-        coverage::check_packages_coverage(
-            &read_text(&report)?,
-            metadata,
-            std::slice::from_ref(&pkg.name),
-        )?;
+        run_pkg_cov(root, runner, metadata, pkg, use_nextest)?;
     }
     Ok(())
 }
+
+fn run_pkg_cov(
+    root: &Path,
+    runner: &dyn Runner,
+    metadata: &Metadata,
+    pkg: &ResolvedCrate,
+    use_nextest: bool,
+) -> BuildResult<()> {
+    let wrap_xvfb = need_xvfb_wrapper(root, pkg)?;
+    let report = root.join(format!("target/quality/coverage-{}.json", pkg.name));
+    write_text(&report, "")?;
+    let args = build_cov_args(pkg, &report, use_nextest);
+    stream_maybe_xvfb(root, runner, wrap_xvfb, "cargo", &args)?;
+    coverage::check_packages_coverage(
+        &read_text(&report)?,
+        metadata,
+        std::slice::from_ref(&pkg.name),
+    )
+}
+
+const COV_TAIL: &[&str] = &[
+    "--all-targets",
+    "--all-features",
+    "--no-fail-fast",
+    "--json",
+    "--output-path",
+];
 
 fn build_cov_args(pkg: &ResolvedCrate, report: &Path, use_nextest: bool) -> Vec<String> {
     let mut args = vec!["llvm-cov".into()];
     if use_nextest {
         args.push("nextest".into());
     }
-    args.extend([
-        "--locked".into(),
-        "-p".into(),
-        pkg.name.clone(),
-        "--all-targets".into(),
-        "--all-features".into(),
-        "--no-fail-fast".into(),
-        "--json".into(),
-        "--output-path".into(),
-        report.to_string_lossy().into_owned(),
-    ]);
+    args.extend(["--locked".into(), "-p".into(), pkg.name.clone()]);
+    args.extend(COV_TAIL.iter().map(|flag| (*flag).to_owned()));
+    args.push(report.to_string_lossy().into_owned());
     if !use_nextest && pkg.requires_display {
         args.extend(["--".into(), "--test-threads=1".into()]);
     }

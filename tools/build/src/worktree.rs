@@ -38,14 +38,12 @@ fn create_worktree(
     let common_dir = resolve_common_dir(root, runner)?;
     let repo_root = common_dir.parent().unwrap_or(root);
     let wt_path = repo_root.join(".slim/worktrees").join(&slug);
-    let wt_str = wt_path.to_string_lossy();
-    add_git_worktree(root, runner, branch, base, &wt_str)?;
-    let target_dir = wt_path.join("target");
+    add_git_worktree(root, runner, branch, base, &wt_path.to_string_lossy())?;
     let kache_dir = shared_kache_dir(repo_root, Some(&common_dir));
     println!(
         "Worktree ready:\n  path: {}\n  CARGO_TARGET_DIR={}\n  KACHE_CACHE_DIR={}",
         wt_path.display(),
-        target_dir.display(),
+        wt_path.join("target").display(),
         kache_dir.display()
     );
     Ok(())
@@ -56,26 +54,16 @@ fn add_git_worktree(
     runner: &dyn Runner,
     branch: &str,
     base: Option<&str>,
-    wt_str: &str,
+    wt: &str,
 ) -> BuildResult<()> {
     let branch_ref = format!("refs/heads/{branch}");
-    let exists = runner
-        .output(
-            root,
-            "git",
-            &["show-ref", "--verify", "--quiet", &branch_ref],
-        )
-        .is_ok();
-    if exists {
-        runner.output(root, "git", &["worktree", "add", wt_str, branch])?;
+    let check = ["show-ref", "--verify", "--quiet", &branch_ref];
+    if runner.output(root, "git", &check).is_ok() {
+        runner.output(root, "git", &["worktree", "add", wt, branch])?;
         return Ok(());
     }
-    let start_point = base.unwrap_or("HEAD");
-    runner.output(
-        root,
-        "git",
-        &["worktree", "add", "-b", branch, wt_str, start_point],
-    )?;
+    let start = base.unwrap_or("HEAD");
+    runner.output(root, "git", &["worktree", "add", "-b", branch, wt, start])?;
     Ok(())
 }
 
@@ -233,17 +221,22 @@ fn apply_porcelain_line(line: &str, current: &mut Option<WorktreeEntry>) {
         });
         return;
     }
-    let Some(entry) = current.as_mut() else {
-        return;
-    };
+    if let Some(entry) = current.as_mut() {
+        apply_entry_field(line, entry);
+    }
+}
+
+fn apply_entry_field(line: &str, entry: &mut WorktreeEntry) {
     if let Some(head) = line.strip_prefix("HEAD ") {
         entry.head = head.trim().to_owned();
     } else if let Some(branch) = line.strip_prefix("branch ") {
-        let short = branch
-            .trim()
-            .strip_prefix("refs/heads/")
-            .unwrap_or(branch.trim());
-        entry.branch = Some(short.to_owned());
+        let trimmed = branch.trim();
+        entry.branch = Some(
+            trimmed
+                .strip_prefix("refs/heads/")
+                .unwrap_or(trimmed)
+                .to_owned(),
+        );
     } else if line.starts_with("prunable") {
         entry.prunable = true;
     }

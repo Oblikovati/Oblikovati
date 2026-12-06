@@ -92,25 +92,24 @@ impl SliceAuditVisitor {
     }
 
     fn check_slice_impl(&mut self, item: &ItemImpl) -> bool {
-        let Some(name) = item
+        let name = item
             .trait_
             .as_ref()
-            .and_then(|(_, path, _)| path.segments.last())
-            .map(|seg| seg.ident.to_string())
-        else {
-            return false;
-        };
-        if name == "CommandSlice" {
-            self.command_slices += 1;
-            self.verify_methods(item, "CommandSlice", COMMAND_SLICE_METHODS);
-            return true;
+            .and_then(|(_, p, _)| p.segments.last())
+            .map(|s| s.ident.to_string());
+        match name.as_deref() {
+            Some("CommandSlice") => {
+                self.command_slices += 1;
+                self.verify_methods(item, "CommandSlice", COMMAND_SLICE_METHODS);
+                true
+            }
+            Some("FeatureSlice") => {
+                self.feature_slices += 1;
+                self.verify_methods(item, "FeatureSlice", FEATURE_SLICE_METHODS);
+                true
+            }
+            _ => false,
         }
-        if name == "FeatureSlice" {
-            self.feature_slices += 1;
-            self.verify_methods(item, "FeatureSlice", FEATURE_SLICE_METHODS);
-            return true;
-        }
-        false
     }
 
     fn verify_methods(&mut self, item: &ItemImpl, trait_name: &str, required: &[&str]) {

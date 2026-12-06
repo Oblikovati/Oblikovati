@@ -47,6 +47,16 @@ struct ParseState {
 
 impl ParseState {
     fn finish(self, command: &str) -> BuildResult<ScopedOptions> {
+        let target = self.resolve_target(command)?;
+        Ok(ScopedOptions {
+            target,
+            fix: self.fix,
+            test_mode: self.test_mode.unwrap_or(TestMode::All),
+            filter: self.filter,
+        })
+    }
+
+    fn resolve_target(&self, command: &str) -> BuildResult<ScopeTarget> {
         if self.affected && !self.packages.is_empty() {
             return Err(format!(
                 "{command}: cannot combine --affected with -p/--package"
@@ -58,50 +68,51 @@ impl ParseState {
         if !self.affected && self.base.is_some() {
             return Err(format!("{command} --base: requires --affected"));
         }
-        let target = if self.affected {
-            ScopeTarget::Affected { base: self.base }
+        Ok(if self.affected {
+            ScopeTarget::Affected {
+                base: self.base.clone(),
+            }
         } else {
-            ScopeTarget::Packages(self.packages)
-        };
-        Ok(ScopedOptions {
-            target,
-            fix: self.fix,
-            test_mode: self.test_mode.unwrap_or(TestMode::All),
-            filter: self.filter,
+            ScopeTarget::Packages(self.packages.clone())
         })
     }
 }
 
-fn consume_arg(
-    command: &str,
-    args: &[&str],
-    idx: usize,
-    state: &mut ParseState,
-) -> BuildResult<usize> {
+fn consume_arg(cmd: &str, args: &[&str], idx: usize, state: &mut ParseState) -> BuildResult<usize> {
     match args[idx] {
-        "-p" | "--package" => consume_value(args, idx, "-p/--package", |v| {
-            state.packages.push(v.to_owned())
-        }),
+        "-p" | "--package" => {
+            consume_value(args, idx, "-p/--package", |v| state.packages.push(v.into()))
+        }
         "--affected" => {
             state.affected = true;
             Ok(idx + 1)
         }
-        "--base" => consume_value(args, idx, "--base", |v| state.base = Some(v.to_owned())),
-        "--fix" if command == "lint" => {
+        "--base" => consume_value(args, idx, "--base", |v| state.base = Some(v.into())),
+        "--fix" if cmd == "lint" => {
             state.fix = true;
             Ok(idx + 1)
         }
-        flag @ ("--unit" | "--integration" | "--doc") if command == "test" => {
-            set_test_mode(flag, state)?;
-            Ok(idx + 1)
-        }
-        "--filter" if command == "test" => {
-            consume_value(args, idx, "--filter", |v| state.filter = Some(v.to_owned()))
-        }
-        other => Err(format!(
-            "{command} {other:?}: unexpected flag; expected -p <crate> or --affected"
-        )),
+        _ => consume_test_arg(cmd, args, idx, state),
     }
+}
+
+fn consume_test_arg(
+    cmd: &str,
+    args: &[&str],
+    idx: usize,
+    state: &mut ParseState,
+) -> BuildResult<usize> {
+    if cmd == "test" && matches!(args[idx], "--unit" | "--integration" | "--doc") {
+        set_test_mode(args[idx], state)?;
+        return Ok(idx + 1);
+    }
+    if cmd == "test" && args[idx] == "--filter" {
+        return consume_value(args, idx, "--filter", |v| state.filter = Some(v.into()));
+    }
+    Err(format!(
+        "{cmd} {:?}: unexpected flag; expected -p <crate> or --affected",
+        args[idx]
+    ))
 }
 
 fn consume_value(

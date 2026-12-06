@@ -197,18 +197,11 @@ fn detect_at_spi(path_env: &str) -> bool {
 }
 
 fn inspect_kache(root: &Path, runner: &dyn Runner) -> KacheStatus {
-    let common = git_common_dir(root);
-    let cache_dir = shared_kache_dir(root, common.as_deref())
+    let cache_dir = shared_kache_dir(root, git_common_dir(root).as_deref())
         .to_string_lossy()
         .into_owned();
-    let version = runner
-        .output(root, "kache", &["--version"])
-        .ok()
-        .map(|out| out.trim().to_owned());
-    let stats = runner
-        .output(root, "kache", &["stats", "--json"])
-        .ok()
-        .map(|out| out.trim().to_owned());
+    let version = trimmed_output(runner, root, "kache", &["--version"]);
+    let stats = trimmed_output(runner, root, "kache", &["stats", "--json"]);
     let healthy = version
         .as_deref()
         .is_some_and(|v| v.starts_with("kache 2.0.0"))
@@ -219,6 +212,14 @@ fn inspect_kache(root: &Path, runner: &dyn Runner) -> KacheStatus {
         cache_dir,
         stats,
     }
+}
+
+fn trimmed_output(runner: &dyn Runner, root: &Path, bin: &str, args: &[&str]) -> Option<String> {
+    runner
+        .output(root, bin, args)
+        .ok()
+        .map(|out| out.trim().to_owned())
+        .filter(|out| !out.is_empty())
 }
 
 fn inspect_disk(root: &Path, runner: &dyn Runner) -> DiskStatus {
@@ -251,63 +252,71 @@ fn probe_hooks_path(root: &Path, runner: &dyn Runner) -> Option<String> {
         .filter(|out| !out.is_empty())
 }
 
+const TOOL_SPECS: [(&str, &str, &[&str], &str); 5] = [
+    ("rustc", "rustc", &["--version"], "rustc 1.99.0 "),
+    (
+        "cargo-nextest",
+        "cargo",
+        &["nextest", "--version"],
+        "cargo-nextest ",
+    ),
+    ("kache", "kache", &["--version"], "kache 2.0.0"),
+    (
+        "actionlint",
+        "actionlint",
+        &["-version"],
+        ACTIONLINT_VERSION,
+    ),
+    ("npm", "npm", &["--version"], ""),
+];
+
 fn inspect_tools(root: &Path, runner: &dyn Runner) -> Vec<ToolStatus> {
-    let llvm_expected = format!("cargo-llvm-cov {LLVM_COV_VERSION}");
-    let specs: [(&str, &str, &[&str], &str); 6] = [
-        ("rustc", "rustc", &["--version"], "rustc 1.99.0 "),
-        (
-            "cargo-nextest",
-            "cargo",
-            &["nextest", "--version"],
-            "cargo-nextest ",
+    let llvm = format!("cargo-llvm-cov {LLVM_COV_VERSION}");
+    let mut tools: Vec<ToolStatus> = TOOL_SPECS
+        .iter()
+        .map(|&spec| probe_tool(root, runner, spec))
+        .collect();
+    tools.insert(
+        2,
+        probe_tool(
+            root,
+            runner,
+            ("cargo-llvm-cov", "cargo", &["llvm-cov", "--version"], &llvm),
         ),
-        (
-            "cargo-llvm-cov",
-            "cargo",
-            &["llvm-cov", "--version"],
-            &llvm_expected,
-        ),
-        ("kache", "kache", &["--version"], "kache 2.0.0"),
-        (
-            "actionlint",
-            "actionlint",
-            &["-version"],
-            ACTIONLINT_VERSION,
-        ),
-        ("npm", "npm", &["--version"], ""),
-    ];
-    specs
-        .into_iter()
-        .map(|(name, bin, args, prefix)| probe_tool(root, runner, name, bin, args, prefix))
-        .collect()
+    );
+    tools
 }
 
-fn probe_tool(
-    root: &Path,
-    runner: &dyn Runner,
-    name: &str,
-    program: &str,
-    args: &[&str],
-    expected_prefix: &str,
-) -> ToolStatus {
-    let actual = runner
-        .output(root, program, args)
-        .ok()
-        .map(|out| out.lines().next().unwrap_or_default().trim().to_owned())
-        .filter(|out| !out.is_empty());
+fn probe_tool(root: &Path, runner: &dyn Runner, spec: (&str, &str, &[&str], &str)) -> ToolStatus {
+    let (name, program, args, prefix) = spec;
+    let actual = first_line_output(runner, root, program, args);
     let ok = actual
         .as_deref()
-        .is_some_and(|line| line.starts_with(expected_prefix));
+        .is_some_and(|line| line.starts_with(prefix));
+    let expected = if prefix.is_empty() {
+        "installed"
+    } else {
+        prefix.trim()
+    };
     ToolStatus {
         name: name.to_owned(),
-        expected: if expected_prefix.is_empty() {
-            "installed".into()
-        } else {
-            expected_prefix.trim().to_owned()
-        },
+        expected: expected.to_owned(),
         actual,
         ok,
     }
+}
+
+fn first_line_output(
+    runner: &dyn Runner,
+    root: &Path,
+    program: &str,
+    args: &[&str],
+) -> Option<String> {
+    runner
+        .output(root, program, args)
+        .ok()
+        .and_then(|out| out.lines().next().map(|l| l.trim().to_owned()))
+        .filter(|out| !out.is_empty())
 }
 
 fn format_report(report: &DoctorReport) -> String {
@@ -332,22 +341,14 @@ fn format_display_and_cache(report: &DoctorReport) -> String {
     let disk = report
         .disk
         .available_mb
-        .map(|mb| format!("{mb} MiB"))
-        .unwrap_or_else(|| "unknown".into());
+        .map_or_else(|| "unknown".into(), |mb| format!("{mb} MiB"));
+    let line1 = format!(
+        "Display: DISPLAY={:?} WAYLAND_DISPLAY={:?} Xvfb={} Openbox={} Weston={} Labwc={} AT-SPI={}\n",
+        d.display, d.wayland_display, d.xvfb, d.openbox, d.weston, d.labwc, d.at_spi
+    );
     format!(
-        "Display: DISPLAY={:?} WAYLAND_DISPLAY={:?} Xvfb={} Openbox={} Weston={} Labwc={} AT-SPI={}\nKache: healthy={} dir={}\nDisk: {} (sufficient={})\nGit hooksPath: {:?}\n",
-        d.display,
-        d.wayland_display,
-        d.xvfb,
-        d.openbox,
-        d.weston,
-        d.labwc,
-        d.at_spi,
-        report.kache.healthy,
-        report.kache.cache_dir,
-        disk,
-        report.disk.sufficient,
-        report.hooks_path
+        "{line1}Kache: healthy={} dir={}\nDisk: {disk} (sufficient={})\nGit hooksPath: {:?}\n",
+        report.kache.healthy, report.kache.cache_dir, report.disk.sufficient, report.hooks_path
     )
 }
 
@@ -390,10 +391,10 @@ mod tests {
             Ok(".githooks\n".into()),
             Ok("rustc 1.99.0 (hash)\n".into()),
             Ok("cargo-nextest 0.9.100\n".into()),
-            Ok("cargo-llvm-cov 0.9.1\n".into()),
             Ok("kache 2.0.0\n".into()),
             Ok("1.7.7\n".into()),
             Ok("10.9.0\n".into()),
+            Ok("cargo-llvm-cov 0.9.1\n".into()),
         ]);
         let path_str = tree.root().join("bin").to_string_lossy().into_owned();
         let report = collect(tree.root(), &runner, &[], &path_str);

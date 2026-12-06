@@ -34,19 +34,15 @@ impl WorkspaceGraph {
             .iter()
             .map(String::as_str)
             .collect();
-        let member_names: BTreeSet<String> = metadata
+        let members: Vec<&Package> = metadata
             .packages
             .iter()
             .filter(|pkg| member_ids.contains(pkg.id.as_str()))
-            .map(|pkg| pkg.name.clone())
             .collect();
+        let names: BTreeSet<String> = members.iter().map(|pkg| pkg.name.clone()).collect();
         let mut nodes = BTreeMap::new();
-        for pkg in metadata
-            .packages
-            .iter()
-            .filter(|pkg| member_ids.contains(pkg.id.as_str()))
-        {
-            let node = build_crate_node(root, pkg, &member_names)?;
+        for pkg in members {
+            let node = build_crate_node(root, pkg, &names)?;
             nodes.insert(node.name.clone(), node);
         }
         Ok(Self::from_nodes(nodes))
@@ -137,18 +133,15 @@ fn bfs_closure<'a>(
     neighbors: impl Fn(&str) -> Option<&'a BTreeSet<String>>,
 ) -> BTreeSet<String> {
     let mut visited = BTreeSet::new();
-    let mut queue = VecDeque::new();
-    for seed in seeds {
-        if neighbors(seed).is_some() && visited.insert(seed.clone()) {
-            queue.push_back(seed.clone());
-        }
-    }
+    let mut queue: VecDeque<String> = seeds
+        .iter()
+        .filter(|seed| neighbors(seed).is_some() && visited.insert((*seed).clone()))
+        .cloned()
+        .collect();
     while let Some(current) = queue.pop_front() {
-        if let Some(edges) = neighbors(&current) {
-            for next in edges {
-                if visited.insert(next.clone()) {
-                    queue.push_back(next.clone());
-                }
+        for next in neighbors(&current).into_iter().flatten() {
+            if visited.insert(next.clone()) {
+                queue.push_back(next.clone());
             }
         }
     }
@@ -158,26 +151,31 @@ fn bfs_closure<'a>(
 fn build_crate_node(
     root: &Path,
     pkg: &Package,
-    member_names: &BTreeSet<String>,
+    members: &BTreeSet<String>,
 ) -> BuildResult<CrateNode> {
-    let pkg_dir = pkg.manifest_path.parent().unwrap_or(root);
-    let rel = pkg_dir
-        .strip_prefix(root)
-        .unwrap_or(pkg_dir)
-        .to_string_lossy()
-        .replace('\\', "/");
+    let rel_dir = relative_package_dir(root, &pkg.manifest_path);
     let forward_deps = pkg
         .dependencies
         .iter()
-        .filter(|dep| member_names.contains(&dep.name))
+        .filter(|dep| members.contains(&dep.name))
         .map(|dep| dep.name.clone())
         .collect();
     Ok(CrateNode {
         name: pkg.name.clone(),
-        rel_dir: rel.trim_matches('/').to_owned(),
+        rel_dir,
         requires_display: requires_display(pkg)?,
         forward_deps,
     })
+}
+
+fn relative_package_dir(root: &Path, manifest: &Path) -> String {
+    let dir = manifest.parent().unwrap_or(root);
+    dir.strip_prefix(root)
+        .unwrap_or(dir)
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_matches('/')
+        .to_owned()
 }
 
 fn path_within(dir: &str, path: &str) -> bool {

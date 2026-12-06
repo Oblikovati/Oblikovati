@@ -80,24 +80,36 @@ pub(crate) fn analyze(
 /// Pure impact classifier over a workspace graph and repo-relative changed paths.
 /// Example: `let report = oblikovati_build::impact::classify(&graph, "origin/rust-work", &files);`.
 pub fn classify(graph: &WorkspaceGraph, base_ref: &str, changed_files: &[String]) -> ImpactReport {
-    let normalized = normalize_paths(changed_files);
-    let escalation_reasons = find_escalations(&normalized);
+    let changed_files = normalize_paths(changed_files);
+    let escalation_reasons = find_escalations(&changed_files);
     let full_workspace = !escalation_reasons.is_empty();
-    let direct = find_direct_crates(graph, &normalized);
-    let affected = if full_workspace {
-        graph.nodes.keys().cloned().collect()
-    } else {
-        graph.reverse_closure(&direct)
-    };
+    let direct = find_direct_crates(graph, &changed_files);
+    let affected = resolve_affected_set(graph, &direct, full_workspace);
+    build_report(
+        graph,
+        base_ref,
+        changed_files,
+        escalation_reasons,
+        direct,
+        affected,
+    )
+}
+
+fn build_report(
+    graph: &WorkspaceGraph,
+    base_ref: &str,
+    changed_files: Vec<String>,
+    escalation_reasons: Vec<String>,
+    direct: BTreeSet<String>,
+    affected: BTreeSet<String>,
+) -> ImpactReport {
+    let full_workspace = !escalation_reasons.is_empty();
     let (headless_crates, display_crates) = partition_crates(graph, &affected);
-    let wasm_impacted = is_wasm_impacted(graph, &affected, &normalized, full_workspace);
-    let docs_only = !normalized.is_empty()
-        && !full_workspace
-        && affected.is_empty()
-        && normalized.iter().all(|path| is_doc_path(path));
+    let wasm_impacted = is_wasm_impacted(graph, &affected, &changed_files, full_workspace);
+    let docs_only = is_docs_only(&changed_files, full_workspace, &affected);
     ImpactReport {
         base_ref: base_ref.to_owned(),
-        changed_files: normalized,
+        changed_files,
         docs_only,
         full_workspace,
         escalation_reasons,
@@ -108,6 +120,21 @@ pub fn classify(graph: &WorkspaceGraph, base_ref: &str, changed_files: &[String]
     }
 }
 
+fn is_docs_only(files: &[String], full: bool, affected: &BTreeSet<String>) -> bool {
+    !files.is_empty() && !full && affected.is_empty() && files.iter().all(|p| is_doc_path(p))
+}
+
+fn resolve_affected_set(
+    graph: &WorkspaceGraph,
+    direct: &BTreeSet<String>,
+    full_workspace: bool,
+) -> BTreeSet<String> {
+    if full_workspace {
+        return graph.nodes.keys().cloned().collect();
+    }
+    graph.reverse_closure(direct)
+}
+
 /// Collect repo-relative changed files vs `base` merge-base plus staged, unstaged, and untracked.
 pub(crate) fn collect_changed_files(
     root: &Path,
@@ -115,51 +142,39 @@ pub(crate) fn collect_changed_files(
     base: Option<&str>,
 ) -> BuildResult<(String, Vec<String>)> {
     let base_ref = resolve_base_ref(root, runner, base)?;
-    let merge_base = runner
-        .output(root, "git", &["merge-base", "HEAD", &base_ref])
+    let merge_base = compute_merge_base(root, runner, &base_ref);
+    let mut files = BTreeSet::new();
+    let queries: [&[&str]; 3] = [
+        &["diff", "--name-only", &merge_base],
+        &["diff", "--name-only", "--cached"],
+        &["ls-files", "--others", "--exclude-standard"],
+    ];
+    for args in queries {
+        collect_git_lines(root, runner, args, &mut files)?;
+    }
+    Ok((base_ref, files.into_iter().collect()))
+}
+
+fn compute_merge_base(root: &Path, runner: &dyn Runner, base_ref: &str) -> String {
+    runner
+        .output(root, "git", &["merge-base", "HEAD", base_ref])
         .ok()
         .map(|out| out.trim().to_owned())
         .filter(|sha| !sha.is_empty())
-        .unwrap_or_else(|| base_ref.clone());
-    let mut files = BTreeSet::new();
-    collect_git_lines(
-        root,
-        runner,
-        &["diff", "--name-only", &merge_base],
-        &mut files,
-    )?;
-    collect_git_lines(
-        root,
-        runner,
-        &["diff", "--name-only", "--cached"],
-        &mut files,
-    )?;
-    collect_git_lines(
-        root,
-        runner,
-        &["ls-files", "--others", "--exclude-standard"],
-        &mut files,
-    )?;
-    Ok((base_ref, files.into_iter().collect()))
+        .unwrap_or_else(|| base_ref.to_owned())
 }
 
 pub(crate) fn resolve_base_ref(
     root: &Path,
     runner: &dyn Runner,
-    override_base: Option<&str>,
+    explicit: Option<&str>,
 ) -> BuildResult<String> {
-    if let Some(explicit) = override_base {
-        return Ok(explicit.to_owned());
+    if let Some(value) = explicit {
+        return Ok(value.to_owned());
     }
     for candidate in ["origin/rust-work", "origin/rust", "HEAD~1", "HEAD"] {
-        if runner
-            .output(
-                root,
-                "git",
-                &["rev-parse", "--verify", "--quiet", candidate],
-            )
-            .is_ok()
-        {
+        let cmd = ["rev-parse", "--verify", "--quiet", candidate];
+        if runner.output(root, "git", &cmd).is_ok() {
             return Ok(candidate.to_owned());
         }
     }
@@ -183,18 +198,14 @@ fn collect_git_lines(
 }
 
 fn parse_affected_args(args: &[&str]) -> BuildResult<(Option<String>, bool)> {
-    let mut base = None;
-    let mut json = false;
-    let mut idx = 0;
+    let (mut base, mut json, mut idx) = (None, false, 0);
     while idx < args.len() {
         match args[idx] {
             "--json" => json = true,
             "--base" => {
-                let value = args
-                    .get(idx + 1)
-                    .ok_or_else(|| "affected --base: expected a git ref".to_owned())?;
-                base = Some((*value).to_owned());
                 idx += 1;
+                let value = args.get(idx).ok_or("affected --base: expected a git ref")?;
+                base = Some((*value).to_owned());
             }
             other => {
                 return Err(format!(
