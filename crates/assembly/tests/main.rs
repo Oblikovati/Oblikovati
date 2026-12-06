@@ -4,6 +4,8 @@
 //! `.opd` codec round-trip, and `AssemblyCommandSlice` wire/tool contracts.
 #![allow(unused_crate_dependencies)]
 
+mod codec_express_roundtrip;
+
 use oblikovati_api::{
     types::Matrix,
     wire::{

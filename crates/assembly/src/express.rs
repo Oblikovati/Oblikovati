@@ -5,7 +5,7 @@ use crate::assembly::AssemblyOccurrenceRecipe;
 use oblikovati_foundation::{DomainError, RecipeDigest};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     path::{Path, PathBuf},
 };
 
@@ -199,9 +199,45 @@ fn validate_source_states(
             format!("at least {expected_count} source records"),
         ));
     }
-    let mut visited = BTreeSet::from([root_path.to_path_buf()]);
+    let by_path = index_source_records(sources)?;
     for record in sources {
-        check_live_source(record, live, &mut visited)?;
+        check_ancestor_chain(root_path, record, &by_path)?;
+        check_live_source(record, live)?;
+    }
+    Ok(())
+}
+
+fn index_source_records(
+    sources: &[AssemblySourceRecord],
+) -> Result<BTreeMap<&[usize], &AssemblySourceRecord>, DomainError> {
+    let mut by_path = BTreeMap::new();
+    for record in sources {
+        if by_path
+            .insert(record.occurrence_path.as_slice(), record)
+            .is_some()
+        {
+            return Err(express_err("sourcePath", "unique occurrence paths"));
+        }
+    }
+    Ok(by_path)
+}
+
+fn check_ancestor_chain(
+    root_path: &Path,
+    record: &AssemblySourceRecord,
+    by_path: &BTreeMap<&[usize], &AssemblySourceRecord>,
+) -> Result<(), DomainError> {
+    if record.resolved_path == root_path {
+        return Err(express_err("sourceGraph", "acyclic component source graph"));
+    }
+    for prefix_len in 1..record.occurrence_path.len() {
+        let prefix = &record.occurrence_path[..prefix_len];
+        let ancestor = by_path
+            .get(prefix)
+            .ok_or_else(|| express_err("sourceGraph", format!("parent source at {prefix:?}")))?;
+        if ancestor.resolved_path == record.resolved_path {
+            return Err(express_err("sourceGraph", "acyclic component source graph"));
+        }
     }
     Ok(())
 }
@@ -209,11 +245,7 @@ fn validate_source_states(
 fn check_live_source(
     record: &AssemblySourceRecord,
     live: &BTreeMap<PathBuf, ExpressSourceState>,
-    visited: &mut BTreeSet<PathBuf>,
 ) -> Result<(), DomainError> {
-    if !visited.insert(record.resolved_path.clone()) {
-        return Err(express_err("sourceGraph", "acyclic component source graph"));
-    }
     let state = lookup_live_source(live, &record.resolved_path)?;
     let valid = !state.dirty && state.digest == record.digest && state.identity == record.identity;
     valid.then_some(()).ok_or_else(|| {

@@ -286,4 +286,40 @@ fn express_view_validation_and_codec_error_paths() {
     no_ids.root_mut().insert("model".into(), Value::Mapping(nm));
     let restored = AssemblyCodec::decode(DocumentId::new(8).unwrap(), &no_ids).unwrap();
     assert_eq!(restored.occurrences()[0].session_id, 1);
+
+    // Multi-occurrence reuse of the same component path passes Express validation (B3).
+    let mut shared = base_view.clone();
+    shared.occurrences.push(shared.occurrences[0].clone());
+    shared.sources.push(AssemblySourceRecord {
+        occurrence_path: vec![1],
+        reference: "cube.opd".into(),
+        resolved_path: PathBuf::from("/abs/cube.opd"),
+        identity: "guid-cube".into(),
+        digest: sha(b"cube-src"),
+    });
+    shared
+        .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+        .unwrap();
+
+    // Duplicate occurrence_path and true ancestor cycle must both be rejected.
+    let mut dup_path = shared.clone();
+    dup_path.sources[1].occurrence_path = vec![0];
+    assert!(
+        dup_path
+            .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+            .is_err()
+    );
+    let mut ancestor_cycle = base_view.clone();
+    ancestor_cycle.sources.push(AssemblySourceRecord {
+        occurrence_path: vec![0, 0],
+        reference: "cube.opd".into(),
+        resolved_path: PathBuf::from("/abs/cube.opd"),
+        identity: "guid-cube".into(),
+        digest: sha(b"cube-src"),
+    });
+    assert!(
+        ancestor_cycle
+            .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+            .is_err()
+    );
 }

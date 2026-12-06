@@ -7,11 +7,14 @@ use crate::{
     express::{ASSEMBLY_VIEW_SECTION, SavedAssemblyView, require_sha256},
 };
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
+use oblikovati_assets::AssetCodec;
 use oblikovati_foundation::{
     Document, DocumentBase, DocumentId, DocumentKind, DomainError, RecipeDigest,
 };
+use oblikovati_parameters::ParameterCodec;
+use oblikovati_sketch::SketchCodec;
 use oblikovati_storage::RawDocumentPackage;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_yaml_ng::{Mapping as YamlMapping, Value as YamlValue};
 use std::collections::BTreeMap;
 
@@ -28,16 +31,15 @@ pub struct AssemblyCodec;
 impl AssemblyCodec {
     /// Encode an [`AssemblyDocument`] into a Go-compatible [`RawDocumentPackage`].
     pub fn encode(doc: &AssemblyDocument) -> Result<RawDocumentPackage, DomainError> {
-        let mut pkg = doc.preserved_package().cloned().unwrap_or_else(|| {
+        let base = doc.preserved_package().cloned().unwrap_or_else(|| {
             RawDocumentPackage::empty(
                 DocumentKind::Assembly,
                 doc.base().metadata().display_name.clone(),
             )
         });
+        let mut pkg = write_shared_sections(&base, doc)?;
         let mut model = model_mapping(&pkg);
-        write_occurrences(&mut model, doc)?;
-        write_options(&mut model, doc.ground_first_component());
-        write_asset_overrides(&mut model, doc.occurrence_asset_overrides())?;
+        write_model_fields(&mut model, doc)?;
         pkg.root_mut()
             .insert("model".into(), YamlValue::Mapping(model));
         write_express_stream(pkg, doc.express_view())
@@ -53,6 +55,37 @@ impl AssemblyCodec {
     }
 }
 
+fn write_shared_sections(
+    base: &RawDocumentPackage,
+    doc: &AssemblyDocument,
+) -> Result<RawDocumentPackage, DomainError> {
+    let units = doc.parameters().units().clone();
+    let mut pkg = ParameterCodec::with_parameters(base, doc.parameters(), units)
+        .map_err(|e| codec_err("parameters", e))?;
+    let (sk_hw, ent_hw) = sketch_high_waters(doc);
+    if !doc.sketches().sketches().is_empty() || sk_hw > 0 {
+        pkg = SketchCodec::with_sketches(&pkg, doc.sketches(), sk_hw, ent_hw)
+            .map_err(|e| codec_err("sketches", e))?;
+    }
+    AssetCodec::with_assets(&pkg, doc.assets()).map_err(|e| codec_err("assets", e))
+}
+
+fn sketch_high_waters(doc: &AssemblyDocument) -> (u64, u64) {
+    let sk_max = doc.sketches().sketch_ids().into_iter().max().unwrap_or(0);
+    let sk_hw = sk_max.max(doc.next_sketch_id().saturating_sub(1));
+    let ent_hw = doc.sketches().entity_ids().into_iter().max().unwrap_or(0);
+    (sk_hw, ent_hw)
+}
+
+fn write_model_fields(model: &mut YamlMapping, doc: &AssemblyDocument) -> Result<(), DomainError> {
+    write_occurrences(model, doc)?;
+    write_options(model, doc.ground_first_component());
+    write_asset_overrides(model, doc.occurrence_asset_overrides())?;
+    write_optional_vec(model, "patterns", doc.patterns())?;
+    write_optional_vec(model, "relationships", doc.relationships())?;
+    write_optional_vec(model, "joints", doc.joints())
+}
+
 fn require_assembly_type(pkg: &RawDocumentPackage) -> Result<(), DomainError> {
     if pkg.manifest().document_type != DOCUMENT_ASSEMBLY.0 {
         return Err(codec_err(
@@ -63,21 +96,86 @@ fn require_assembly_type(pkg: &RawDocumentPackage) -> Result<(), DomainError> {
     Ok(())
 }
 
+struct DecodedShared {
+    parameters: oblikovati_parameters::ParameterSheet,
+    sketches: oblikovati_sketch::DocumentSketches,
+    next_sketch_id: u64,
+    assets: oblikovati_assets::DocumentAssets,
+}
+
+struct DecodedModel {
+    occurrences: Vec<AssemblyOccurrenceRecipe>,
+    occurrence_high_water: u64,
+    ground_first_component: bool,
+    patterns: Vec<crate::assembly_pattern::AssemblyPatternRecipe>,
+    relationships: Vec<crate::assembly::AssemblyRelationshipRecipe>,
+    joints: Vec<crate::assembly_joint::AssemblyJointRecipe>,
+    occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
+}
+
 fn decode_restored_fields(
     id: DocumentId,
     pkg: &RawDocumentPackage,
 ) -> Result<RestoredAssemblyFields, DomainError> {
-    let model = model_mapping(pkg);
-    let mut occurrences = read_occurrences(&model)?;
-    let occurrence_high_water = apply_saved_ids(&model, &mut occurrences)?;
-    Ok(RestoredAssemblyFields {
-        base: DocumentBase::new(id, pkg.manifest().display_name.clone()),
+    let m = decode_model_sections(&model_mapping(pkg))?;
+    let s = decode_shared_sections(pkg)?;
+    let mut fields = build_restored_fields(
+        DocumentBase::new(id, pkg.manifest().display_name.clone()),
+        m,
+        s,
+    );
+    fields.express_view = read_express_stream(pkg)?;
+    fields.preserved_package = Some(pkg.clone());
+    Ok(fields)
+}
+
+fn decode_model_sections(model: &YamlMapping) -> Result<DecodedModel, DomainError> {
+    let mut occurrences = read_occurrences(model)?;
+    let occurrence_high_water = apply_saved_ids(model, &mut occurrences)?;
+    Ok(DecodedModel {
         occurrences,
         occurrence_high_water,
-        ground_first_component: read_ground_first(&model)?,
-        express_view: read_express_stream(pkg)?,
-        occurrence_assets: read_asset_overrides(&model)?,
-        preserved_package: Some(pkg.clone()),
+        ground_first_component: read_ground_first(model)?,
+        patterns: read_optional_vec(model, "patterns")?,
+        relationships: read_optional_vec(model, "relationships")?,
+        joints: read_optional_vec(model, "joints")?,
+        occurrence_assets: read_asset_overrides(model)?,
+    })
+}
+
+fn build_restored_fields(
+    base: DocumentBase,
+    m: DecodedModel,
+    s: DecodedShared,
+) -> RestoredAssemblyFields {
+    RestoredAssemblyFields {
+        base,
+        occurrences: m.occurrences,
+        occurrence_high_water: m.occurrence_high_water,
+        ground_first_component: m.ground_first_component,
+        patterns: m.patterns,
+        relationships: m.relationships,
+        joints: m.joints,
+        parameters: s.parameters,
+        sketches: s.sketches,
+        next_sketch_id: s.next_sketch_id,
+        assets: s.assets,
+        express_view: None,
+        occurrence_assets: m.occurrence_assets,
+        preserved_package: None,
+    }
+}
+
+fn decode_shared_sections(pkg: &RawDocumentPackage) -> Result<DecodedShared, DomainError> {
+    let params =
+        ParameterCodec::restore_document_parameters(pkg).map_err(|e| codec_err("parameters", e))?;
+    let sk = SketchCodec::restore_sketches(pkg).map_err(|e| codec_err("sketches", e))?;
+    let assets = AssetCodec::restore_assets(pkg).map_err(|e| codec_err("assets", e))?;
+    Ok(DecodedShared {
+        parameters: params.parameters,
+        next_sketch_id: sk.sketch_ids.high_water() + 1,
+        sketches: sk.sketches,
+        assets,
     })
 }
 
@@ -127,6 +225,30 @@ fn write_asset_overrides(
     let val = serde_yaml_ng::to_value(overrides).map_err(|e| codec_err("assetOverrides", e))?;
     model.insert("occurrenceAssetOverrides".into(), val);
     Ok(())
+}
+
+fn write_optional_vec<T: Serialize>(
+    model: &mut YamlMapping,
+    key: &str,
+    items: &[T],
+) -> Result<(), DomainError> {
+    if items.is_empty() {
+        model.remove(key);
+        return Ok(());
+    }
+    let val = serde_yaml_ng::to_value(items).map_err(|e| codec_err(key, e))?;
+    model.insert(key.into(), val);
+    Ok(())
+}
+
+fn read_optional_vec<T: DeserializeOwned>(
+    model: &YamlMapping,
+    key: &str,
+) -> Result<Vec<T>, DomainError> {
+    let Some(val) = model.get(key).filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    serde_yaml_ng::from_value(val.clone()).map_err(|e| codec_err(key, e))
 }
 
 fn write_express_stream(

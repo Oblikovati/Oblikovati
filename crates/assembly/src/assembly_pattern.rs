@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure assembly Component Pattern rules: rectangular/circular transforms, element naming, and recipes.
 use oblikovati_api::types::Matrix;
+use serde::{Deserialize, Serialize};
 
 /// Default rectangular spacing in millimeters.
 pub const DEFAULT_RECTANGULAR_SPACING_MM: f64 = 2.0;
@@ -12,7 +13,7 @@ pub const DEFAULT_CIRCULAR_COUNT: u32 = 4;
 pub const DEFAULT_CIRCULAR_ANGLE_DEG: f64 = 90.0;
 
 /// Origin axis options supported by Assembly Component Pattern.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssemblyPatternAxis {
     X,
     Y,
@@ -52,7 +53,7 @@ impl AssemblyPatternAxis {
 }
 
 /// Pattern-mode tabs in the Pattern Component dialog.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssemblyPatternMode {
     #[default]
     Associative,
@@ -61,7 +62,7 @@ pub enum AssemblyPatternMode {
 }
 
 /// Angular positioning method for circular component patterns.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssemblyCircularPositioning {
     #[default]
     Incremental,
@@ -69,7 +70,7 @@ pub enum AssemblyCircularPositioning {
 }
 
 /// Component orientation mode for circular component patterns.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssemblyCircularOrientation {
     #[default]
     Rotational,
@@ -77,7 +78,7 @@ pub enum AssemblyCircularOrientation {
 }
 
 /// One numbered element beneath an assembly component pattern node.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AssemblyPatternElement {
     /// 1-based element number (`Element:1`, `Element:2`, ...).
     pub index: usize,
@@ -90,7 +91,7 @@ pub struct AssemblyPatternElement {
 }
 
 /// Authored assembly component pattern recipe owned by an assembly session.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AssemblyPatternRecipe {
     pub id: u64,
     pub name: String,

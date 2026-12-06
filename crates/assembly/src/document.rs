@@ -40,6 +40,13 @@ pub(crate) struct RestoredAssemblyFields {
     pub(crate) occurrences: Vec<AssemblyOccurrenceRecipe>,
     pub(crate) occurrence_high_water: u64,
     pub(crate) ground_first_component: bool,
+    pub(crate) patterns: Vec<AssemblyPatternRecipe>,
+    pub(crate) relationships: Vec<AssemblyRelationshipRecipe>,
+    pub(crate) joints: Vec<AssemblyJointRecipe>,
+    pub(crate) parameters: ParameterSheet,
+    pub(crate) sketches: DocumentSketches,
+    pub(crate) next_sketch_id: u64,
+    pub(crate) assets: DocumentAssets,
     pub(crate) express_view: Option<SavedAssemblyView>,
     pub(crate) occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
@@ -96,23 +103,30 @@ impl AssemblyDocument {
     }
 
     pub(crate) fn restore(mut fields: RestoredAssemblyFields) -> Result<Self, DomainError> {
-        if fields.base.guid().is_none() {
-            let id = fields.base.id();
-            fields.base.set_guid(default_guid(id));
-        }
+        ensure_base_guid(&mut fields.base);
         ensure_occurrence_ids(&mut fields.occurrences, &mut fields.occurrence_high_water)?;
-        let mut doc = Self::new(
-            fields.base.id(),
-            fields.base.metadata().display_name.clone(),
-        );
-        doc.base = fields.base;
-        doc.occurrences = fields.occurrences;
-        doc.occurrence_high_water = fields.occurrence_high_water;
-        doc.ground_first_component = fields.ground_first_component;
-        doc.express_view = fields.express_view;
-        doc.occurrence_assets = fields.occurrence_assets;
-        doc.preserved_package = fields.preserved_package;
-        Ok(doc)
+        let next_sk = next_sketch_after(&fields.sketches, fields.next_sketch_id);
+        Ok(Self::from_validated_fields(fields, next_sk))
+    }
+
+    fn from_validated_fields(f: RestoredAssemblyFields, next_sketch_id: u64) -> Self {
+        Self {
+            base: f.base,
+            occurrences: f.occurrences,
+            occurrence_high_water: f.occurrence_high_water,
+            ground_first_component: f.ground_first_component,
+            patterns: f.patterns,
+            relationships: f.relationships,
+            joints: f.joints,
+            parameters: f.parameters,
+            sketches: f.sketches,
+            next_sketch_id,
+            assets: f.assets,
+            occurrence_assets: f.occurrence_assets,
+            express_view: f.express_view,
+            preserved_package: f.preserved_package,
+            generation: 1,
+        }
     }
 
     pub const fn generation(&self) -> u64 {
@@ -158,12 +172,26 @@ impl AssemblyDocument {
         &self.parameters
     }
 
+    pub fn parameters_mut(&mut self) -> &mut ParameterSheet {
+        self.touch();
+        &mut self.parameters
+    }
+
     pub fn sketches(&self) -> &DocumentSketches {
         &self.sketches
     }
 
+    pub(crate) const fn next_sketch_id(&self) -> u64 {
+        self.next_sketch_id
+    }
+
     pub fn assets(&self) -> &DocumentAssets {
         &self.assets
+    }
+
+    pub fn assets_mut(&mut self) -> &mut DocumentAssets {
+        self.touch();
+        &mut self.assets
     }
 
     pub fn express_view(&self) -> Option<&SavedAssemblyView> {
@@ -414,6 +442,18 @@ fn new_occurrence_recipe(
         transform,
         grounded,
         ..AssemblyOccurrenceRecipe::default()
+    }
+}
+
+fn next_sketch_after(sketches: &DocumentSketches, floor: u64) -> u64 {
+    let max_existing = sketches.sketch_ids().into_iter().max().unwrap_or(0);
+    floor.max(max_existing + 1)
+}
+
+fn ensure_base_guid(base: &mut DocumentBase) {
+    if base.guid().is_none() {
+        let id = base.id();
+        base.set_guid(default_guid(id));
     }
 }
 
