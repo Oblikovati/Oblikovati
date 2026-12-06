@@ -202,14 +202,15 @@ fn run_headless_workspace(
     index: usize,
     metrics: &mut BTreeMap<String, f64>,
 ) -> BuildResult<()> {
-    let ws = split.workspace;
-    if !split.headless.is_empty() {
-        let excludes = headless_excludes(ws, &split.display);
-        let report = prepare_cov_report(ctx.root, "headless", index)?;
-        nextest::run_headless_coverage(ctx.runner, &ws.workspace_root, &report, &excludes)?;
-        record_workspace_cov(&report, ws, &split.headless, metrics)?;
+    if split.headless.is_empty() {
+        return Ok(());
     }
-    quality::doctests(ctx.runner, &ws.workspace_root)
+    let ws = split.workspace;
+    let excludes = headless_excludes(ws, &split.display);
+    let report = prepare_cov_report(ctx.root, "headless", index)?;
+    nextest::run_headless_coverage(ctx.runner, &ws.workspace_root, &report, &excludes)?;
+    record_workspace_cov(&report, ws, &split.headless, metrics)?;
+    nextest::run_headless_doctests(ctx.runner, &ws.workspace_root, &excludes)
 }
 
 fn prepare_cov_report(root: &Path, tier: &str, index: usize) -> BuildResult<std::path::PathBuf> {
@@ -259,7 +260,14 @@ fn run_display_workspace(
     let report = prepare_cov_report(ctx.root, "display", index)?;
     let ws = split.workspace;
     run_display_cov(ctx, ws, &report, &split.display, broker)?;
-    record_workspace_cov(&report, ws, &split.display, metrics)
+    record_workspace_cov(&report, ws, &split.display, metrics)?;
+    nextest::run_display_doctests(
+        ctx.root,
+        ctx.runner,
+        &ws.workspace_root,
+        &split.display,
+        broker,
+    )
 }
 
 fn run_display_cov(

@@ -115,6 +115,54 @@ pub(crate) fn run_headless_coverage(
     runner.stream_env(workspace, "cargo", &args, &[])
 }
 
+/// Stage 1: run headless workspace doctests in parallel (excluding display and BDD crates).
+pub(crate) fn run_headless_doctests(
+    runner: &dyn Runner,
+    workspace: &Path,
+    exclude_crates: &[String],
+) -> BuildResult<()> {
+    let mut owned = vec!["test".into(), "--locked".into(), "--workspace".into()];
+    for name in exclude_crates {
+        owned.extend(["--exclude".into(), name.clone()]);
+    }
+    owned.extend(["--all-features".into(), "--doc".into()]);
+    let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+    println!("+ cargo {}", args.join(" "));
+    runner.stream_env(workspace, "cargo", &args, &[])
+}
+
+/// Stage 2: run display-crate doctests serially under the managed display/Vulkan broker.
+pub(crate) fn run_display_doctests(
+    root: &Path,
+    runner: &dyn Runner,
+    workspace: &Path,
+    packages: &[String],
+    broker: &BrokerPlan,
+) -> BuildResult<()> {
+    let owned = build_display_doctest_args(packages);
+    let cmd = DisplayCommand {
+        root,
+        workspace,
+        program: "cargo",
+        args: &owned,
+        extra_env: &[],
+    };
+    display_broker::stream_with_display(runner, broker, &cmd)
+}
+
+fn build_display_doctest_args(packages: &[String]) -> Vec<String> {
+    let mut owned = vec!["test".into(), "--locked".into()];
+    for name in packages {
+        owned.extend(["-p".into(), name.clone()]);
+    }
+    owned.extend(
+        ["--all-features", "--doc", "--", "--test-threads=1"]
+            .into_iter()
+            .map(str::to_owned),
+    );
+    owned
+}
+
 /// Stage 2: run display-dependent crates under the broker's hardware-GPU / managed display plan.
 pub(crate) fn run_display_coverage(
     root: &Path,

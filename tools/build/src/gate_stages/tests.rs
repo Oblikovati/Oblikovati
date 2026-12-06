@@ -272,9 +272,17 @@ fn four_stage_gate_runs_in_order_for_headless_display_and_bdd_crates() {
         .iter()
         .position(|c| c.contains("coverage-headless-0.json"))
         .unwrap();
+    let idx_headless_doc = calls
+        .iter()
+        .position(|c| c.contains("--workspace") && c.contains("--doc"))
+        .unwrap();
     let idx_display = calls
         .iter()
         .position(|c| c.contains("coverage-display-0.json"))
+        .unwrap();
+    let idx_display_doc = calls
+        .iter()
+        .position(|c| c.contains("-p oblikovati-head") && c.contains("--doc"))
         .unwrap();
     let idx_ledger = calls
         .iter()
@@ -285,11 +293,16 @@ fn four_stage_gate_runs_in_order_for_headless_display_and_bdd_crates() {
         .position(|c| c.contains("-p oblikovati-bdd"))
         .unwrap();
     assert!(idx_actionlint < idx_wasm && idx_wasm < idx_headless);
-    assert!(idx_headless < idx_display && idx_display < idx_ledger && idx_ledger < idx_bdd);
+    assert!(idx_headless < idx_headless_doc && idx_headless_doc < idx_display);
+    assert!(idx_display < idx_display_doc && idx_display_doc < idx_ledger && idx_ledger < idx_bdd);
     assert!(calls[idx_headless].contains("--exclude oblikovati-head"));
     assert!(calls[idx_headless].contains("--exclude oblikovati-bdd"));
     assert!(calls[idx_headless].contains("--test-threads num-cpus"));
+    assert!(calls[idx_headless_doc].contains("--exclude oblikovati-head"));
+    assert!(calls[idx_headless_doc].contains("--exclude oblikovati-bdd"));
+    assert!(!calls[idx_headless_doc].contains("--test-threads=1"));
     assert!(calls[idx_display].contains("-p oblikovati-head"));
+    assert!(calls[idx_display_doc].ends_with("-- --test-threads=1"));
 }
 
 #[test]

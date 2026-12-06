@@ -147,6 +147,8 @@ fn dispatches_tier_aware_headless_display_and_bdd_suites() {
     )
     .unwrap();
     run_bdd_suite(Path::new("."), &runner, Path::new("."), &broker).unwrap();
+    run_headless_doctests(&runner, Path::new("."), &excludes).unwrap();
+    run_display_doctests(Path::new("."), &runner, Path::new("."), &excludes, &broker).unwrap();
     let calls = runner.calls.borrow();
     assert!(
         calls[0]
@@ -166,4 +168,19 @@ fn dispatches_tier_aware_headless_display_and_bdd_suites() {
     );
     assert!(calls[1].windows(2).any(|w| w == ["--test-threads", "4"]));
     assert!(calls[2].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
+    assert!(calls[3].contains(&"--doc".into()));
+    assert!(
+        calls[3]
+            .windows(2)
+            .any(|w| w == ["--exclude", "oblikovati-head"])
+    );
+    assert!(!calls[3].contains(&"--test-threads=1".into()));
+    assert!(calls[4][0].ends_with("tools/with-xvfb.sh"));
+    assert!(calls[4].contains(&"--doc".into()));
+    assert!(
+        calls[4]
+            .windows(2)
+            .any(|w| w == ["-p", "oblikovati-viewport"])
+    );
+    assert!(calls[4].ends_with(&["--".into(), "--test-threads=1".into()]));
 }
