@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Hermetic unit tests for the `cargo xtask bdd` command family.
+
+use super::{
+    args::{BddArea, Compositor, parse_capture, parse_run, parse_steps, parse_sync},
+    run,
+    runner::{
+        allocate_fresh_report_dir, resolve_bdd_package, run_capture_with_plan, run_native_with_plan,
+    },
+};
+use crate::{
+    display_broker::BrokerPlan,
+    process::{BuildResult, Runner},
+    tree::tests::FixtureTree,
+};
+use std::{cell::RefCell, path::Path};
+
+struct BddRecorder {
+    calls: RefCell<Vec<Vec<String>>>,
+    envs: RefCell<Vec<Vec<(String, String)>>>,
+}
+
+impl BddRecorder {
+    fn new() -> Self {
+        Self {
+            calls: RefCell::new(Vec::new()),
+            envs: RefCell::new(Vec::new()),
+        }
+    }
+}
+
+impl Runner for BddRecorder {
+    fn output(&self, _root: &Path, program: &str, arguments: &[&str]) -> BuildResult<String> {
+        let mut call = vec![program.to_owned()];
+        call.extend(arguments.iter().map(|s| (*s).to_owned()));
+        self.calls.borrow_mut().push(call);
+        Ok(String::new())
+    }
+
+    fn output_env(
+        &self,
+        root: &Path,
+        program: &str,
+        arguments: &[&str],
+        environment: &[(&str, &str)],
+    ) -> BuildResult<String> {
+        self.envs.borrow_mut().push(
+            environment
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+        );
+        self.output(root, program, arguments)
+    }
+}
+
+fn managed_broker(renderer: &str) -> BrokerPlan {
+    BrokerPlan {
+        renderer_mode: renderer.into(),
+        display_mode: "managed-xvfb".into(),
+        slots: 1,
+        use_xvfb_wrapper: true,
+        nextest_profile: None,
+        env: vec![("XMODIFIERS".into(), "@im=none".into())],
+    }
+}
+
+#[test]
+fn parses_bdd_args_and_rejects_invalid_areas_and_compositors() {
+    for raw in [
+        "application",
+        "assembly",
+        "drawing",
+        "sketch",
+        "sketch3d",
+        "solid-model",
+    ] {
+        assert_eq!(BddArea::parse(raw).unwrap().as_str(), raw);
+    }
+    let steps = parse_steps(&["--area", "sketch", "--feature", "pattern-rectangular"]).unwrap();
+    assert_eq!(steps.area, BddArea::Sketch);
+    assert_eq!(steps.feature.as_deref(), Some("pattern-rectangular"));
+
+    let run_opts = parse_run(&[
+        "--area",
+        "solid-model",
+        "--feature",
+        "extrude",
+        "--scenario",
+        "blind",
+        "--diagnostic",
+        "--compositor",
+        "wayland-weston",
+        "--taskbar",
+        "--software-vulkan",
+    ])
+    .unwrap();
+    assert_eq!(run_opts.area, BddArea::SolidModel);
+    assert_eq!(run_opts.compositor, Compositor::WaylandWeston);
+    assert!(run_opts.diagnostic && run_opts.taskbar && run_opts.software_vulkan);
+
+    let cap = parse_capture(&["--scenario-id", "scenario:abc", "--output", "receipts/r1"]).unwrap();
+    assert_eq!(cap.scenario_id, "scenario:abc");
+    assert_eq!(cap.output, "receipts/r1");
+
+    let sync = parse_sync(&["/mnt/live/MCAD-Scenarios", "--update"]).unwrap();
+    assert_eq!(sync.live_dir, "/mnt/live/MCAD-Scenarios");
+    assert!(sync.update);
+
+    assert!(parse_steps(&["--area", "bogus"]).is_err());
+    assert!(parse_run(&["--area", "application", "--compositor", "bogus"]).is_err());
+    assert!(parse_capture(&["--output", "out"]).is_err());
+    assert!(parse_sync(&[]).is_err());
+}
+
+#[test]
+fn dispatches_ledger_progress_sync_and_step_diagnostic_commands() {
+    let tree = FixtureTree::new();
+    let rec = BddRecorder::new();
+    for action in ["queue", "backlog", "report", "check"] {
+        run(tree.root(), &rec, &[action]).unwrap();
+    }
+    run(tree.root(), &rec, &["progress"]).unwrap();
+    run(tree.root(), &rec, &["progress", "/live/scenarios"]).unwrap();
+    run(tree.root(), &rec, &["sync", "/live/scenarios", "--update"]).unwrap();
+    run(
+        tree.root(),
+        &rec,
+        &[
+            "steps",
+            "--area",
+            "sketch",
+            "--feature",
+            "pattern-rectangular",
+        ],
+    )
+    .unwrap();
+    let calls = rec.calls.borrow();
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.contains(&"tools/bdd/behavior_cli.py".into()) && c.contains(&"queue".into()))
+    );
+    assert!(calls.iter().any(|c| {
+        c.contains(&"tools/bdd/behavior_cli.py".into()) && c.contains(&"backlog".into())
+    }));
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.contains(&"tools/bdd/feature_progress.py".into()))
+    );
+    assert!(calls.iter().any(|c| {
+        c.contains(&"tools/bdd/inventory.py".into()) && c.contains(&"--update".into())
+    }));
+    assert!(calls.iter().any(|c| {
+        c.contains(&"sketch_step_binding_diagnostic".into()) && c.contains(&"--lib".into())
+    }));
+    let envs = rec.envs.borrow();
+    let sketch_env = envs.last().unwrap();
+    assert!(!sketch_env.iter().any(|(k, _)| k == "OBK_BDD_AREA"));
+    assert!(run(tree.root(), &rec, &["unknown"]).is_err());
+}
+
+#[test]
+fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_compositors() {
+    let tree = FixtureTree::new();
+    let d1 = allocate_fresh_report_dir(tree.root(), BddArea::Application, Some("frame")).unwrap();
+    let d2 = allocate_fresh_report_dir(tree.root(), BddArea::Application, Some("frame")).unwrap();
+    assert_ne!(d1, d2);
+    assert!(d1.is_dir() && d2.is_dir());
+
+    assert_eq!(resolve_bdd_package(tree.root()), "oblikovati-head");
+    tree.put(
+        "crates/bdd/Cargo.toml",
+        "[package]\nname = \"oblikovati-bdd\"\n",
+    );
+    assert_eq!(resolve_bdd_package(tree.root()), "oblikovati-bdd");
+
+    tree.put(
+        "crates/head/tests/application/main-window-frame/labwc_run.sh",
+        "#!/bin/sh\n",
+    );
+    tree.put(
+        "crates/head/tests/accessibility_atspi/frame_run.sh",
+        "#!/bin/sh\n",
+    );
+
+    let rec = BddRecorder::new();
+    let broker = managed_broker("hardware");
+    for (comp, area) in [
+        ("x11", "application"),
+        ("wayland-weston", "assembly"),
+        ("wayland-labwc", "sketch"),
+        ("atspi", "sketch3d"),
+    ] {
+        let opts = parse_run(&[
+            "--area",
+            area,
+            "--feature",
+            "main-window-frame",
+            "--scenario",
+            "Close",
+            "--diagnostic",
+            "--compositor",
+            comp,
+        ])
+        .unwrap();
+        run_native_with_plan(tree.root(), &rec, &opts, &broker).unwrap();
+    }
+
+    let cap_opts = parse_capture(&[
+        "--scenario-id",
+        "scenario:123",
+        "--output",
+        "architecture/rust-port/receipts/demo",
+    ])
+    .unwrap();
+    run_capture_with_plan(tree.root(), &rec, &cap_opts, &broker).unwrap();
+
+    let calls = rec.calls.borrow();
+    assert!(calls[0][0].ends_with("tools/with-xvfb.sh"));
+    assert!(calls[1].iter().any(|a| a.contains("weston-debug")));
+    assert!(calls[2].iter().any(|a| a.ends_with("labwc_run.sh")));
+    assert!(calls[3].iter().any(|a| a.ends_with("frame_run.sh")));
+    for (idx, expected_test) in [
+        (0, "application_scenarios_use_the_native_window"),
+        (1, "application_scenarios_use_the_native_window"),
+        (2, "sketch_scenarios_use_the_native_window"),
+        (3, "application_scenarios_use_the_native_window"),
+    ] {
+        assert!(calls[idx].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
+        assert!(calls[idx].contains(&"--tests".into()));
+        assert!(calls[idx].contains(&expected_test.into()));
+        assert!(calls[idx].contains(&"--test-threads=1".into()));
+    }
+    assert!(calls[4].contains(&"tools/bdd/live_capture_check.py".into()));
+    assert!(calls[4].contains(&"Vulkan Hardware GPU under Xvfb".into()));
+
+    let envs = rec.envs.borrow();
+    assert!(
+        envs[0]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_DIAGNOSTIC" && v == "1")
+    );
+    assert!(
+        envs[0]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_AREA" && v == "application")
+    );
+    assert!(
+        envs[1]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_AREA" && v == "assembly")
+    );
+    assert!(!envs[2].iter().any(|(k, _)| k == "OBK_BDD_AREA"));
+    assert!(
+        envs[3]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_AREA" && v == "sketch3d")
+    );
+    assert!(envs[0].iter().any(|(k, _)| k == "OBK_BDD_REPORTS"));
+}
+
+#[test]
+fn write_stdout_to_ignores_broken_pipe_and_reports_other_errors() {
+    struct FailWriter(std::io::ErrorKind);
+    impl std::io::Write for FailWriter {
+        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(self.0, "simulated"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut ok_buf = Vec::new();
+    super::ledger::write_stdout_to(&mut ok_buf, "hello\n").unwrap();
+    assert_eq!(ok_buf, b"hello\n");
+
+    super::ledger::write_stdout_to(&mut FailWriter(std::io::ErrorKind::BrokenPipe), "hello")
+        .unwrap();
+    let err = super::ledger::write_stdout_to(
+        &mut FailWriter(std::io::ErrorKind::PermissionDenied),
+        "hello",
+    )
+    .unwrap_err();
+    assert!(err.contains("stdout write"));
+}

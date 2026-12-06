@@ -109,6 +109,15 @@ fn avoids_double_wrapping_active_xvfb_and_handles_missing_display() {
     let mac_plan = plan_for_host(&mac, false).unwrap();
     assert_eq!(mac_plan.display_mode, "native-desktop");
     assert_eq!(mac_plan.renderer_mode, "hardware");
+
+    let mut linux_desktop = linux_caps(false, 16, 32_768);
+    linux_desktop.has_display = true;
+    let fg = plan_single_for_host(&linux_desktop, false, false).unwrap();
+    assert_eq!(fg.display_mode, "native-desktop");
+    assert!(!fg.use_xvfb_wrapper);
+    let hl = plan_single_for_host(&linux_desktop, true, false).unwrap();
+    assert_eq!(hl.display_mode, "managed-xvfb");
+    assert!(hl.use_xvfb_wrapper && hl.slots == 1);
 }
 
 #[test]

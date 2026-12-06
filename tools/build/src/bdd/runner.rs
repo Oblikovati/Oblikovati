@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Step diagnostics, focused native BDD execution, and sealed receipt capture runners.
+
+use super::{
+    args::{BddArea, CaptureOptions, Compositor, RunOptions, StepsOptions},
+    compositor::{CompositorRun, run_under_compositor},
+    ledger::python_bin,
+};
+use crate::{
+    display_broker::{self, BrokerPlan, DisplayCommand},
+    process::{BuildResult, Runner},
+};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+/// Run fast step-binding diagnostics without opening an OS window, writing `step-bindings.json`.
+pub(crate) fn run_steps(root: &Path, runner: &dyn Runner, opts: &StepsOptions) -> BuildResult<()> {
+    let reports = allocate_fresh_report_dir(root, opts.area, opts.feature.as_deref())?;
+    let pkg = resolve_bdd_package(root);
+    let test_name = diagnostic_test_name(opts.area);
+    let env_owned = build_steps_env(&reports, opts);
+    let env_refs: Vec<(&str, &str)> = env_owned
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let args = cargo_test_args(pkg, test_name);
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    println!(
+        "BDD step diagnostic report: {}",
+        reports.join("step-bindings.json").display()
+    );
+    println!("+ cargo {}", arg_refs.join(" "));
+    runner.stream_env(root, "cargo", &arg_refs, &env_refs)
+}
+
+/// Run focused native UI BDD scenarios under the selected compositor with fresh report allocation.
+pub(crate) fn run_native(root: &Path, runner: &dyn Runner, opts: &RunOptions) -> BuildResult<()> {
+    let force_headless = matches!(opts.compositor, Compositor::X11 | Compositor::WaylandWeston);
+    let broker = display_broker::plan_single_display(root, force_headless, opts.software_vulkan)?;
+    run_native_with_plan(root, runner, opts, &broker)
+}
+
+/// Execute `bdd run` with an explicit broker plan (used by both production and hermetic unit tests).
+pub(crate) fn run_native_with_plan(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &RunOptions,
+    broker: &BrokerPlan,
+) -> BuildResult<()> {
+    let reports = allocate_fresh_report_dir(root, opts.area, opts.feature.as_deref())?;
+    let cargo_args = cargo_test_args(resolve_bdd_package(root), native_test_name(opts.area));
+    let env_owned = build_run_env(&reports, opts);
+    println!("BDD reports directory: {}", reports.display());
+    let ctx = CompositorRun {
+        root,
+        broker,
+        cargo_args: &cargo_args,
+        env_pairs: &env_owned,
+    };
+    run_under_compositor(runner, opts.compositor, &ctx)
+}
+
+/// Run sealed receipt capture + validation (`tools/bdd/live_capture_check.py`) under managed display.
+pub(crate) fn run_capture(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &CaptureOptions,
+) -> BuildResult<()> {
+    let broker = display_broker::plan_single_display(root, true, opts.software_vulkan)?;
+    run_capture_with_plan(root, runner, opts, &broker)
+}
+
+/// Execute `bdd capture` with an explicit broker plan.
+pub(crate) fn run_capture_with_plan(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &CaptureOptions,
+    broker: &BrokerPlan,
+) -> BuildResult<()> {
+    let args = build_capture_args(opts, &broker.renderer_mode);
+    let cmd = DisplayCommand {
+        root,
+        workspace: root,
+        program: python_bin(),
+        args: &args,
+        extra_env: &[],
+    };
+    display_broker::stream_with_display(runner, broker, &cmd)
+}
+
+fn build_capture_args(opts: &CaptureOptions, renderer_mode: &str) -> Vec<String> {
+    let renderer = opts
+        .renderer
+        .clone()
+        .unwrap_or_else(|| default_renderer_label(renderer_mode));
+    vec![
+        "-B".into(),
+        "tools/bdd/live_capture_check.py".into(),
+        "--scenario-id".into(),
+        opts.scenario_id.clone(),
+        "--output".into(),
+        opts.output.clone(),
+        "--renderer".into(),
+        renderer,
+    ]
+}
+
+/// Allocate a guaranteed-fresh, empty report directory under `target/benchmarks/<area>/`.
+pub(crate) fn allocate_fresh_report_dir(
+    root: &Path,
+    area: BddArea,
+    feature: Option<&str>,
+) -> BuildResult<PathBuf> {
+    let parent = root.join("target/benchmarks").join(area.as_str());
+    fs::create_dir_all(&parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
+    let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S");
+    let pid = std::process::id();
+    let tag = feature.map_or_else(|| area.as_str().to_owned(), sanitize_slug);
+    create_unique_dir(&parent, &format!("{tag}-{stamp}-p{pid}"))
+}
+
+fn create_unique_dir(parent: &Path, prefix: &str) -> BuildResult<PathBuf> {
+    for seq in 0u32..1000 {
+        let candidate = parent.join(format!("{prefix}-{seq:03}"));
+        match fs::create_dir(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(format!("create {}: {err}", candidate.display())),
+        }
+    }
+    Err(format!(
+        "allocate report directory in {}: exhausted unique suffixes",
+        parent.display()
+    ))
+}
+
+/// Target `oblikovati-bdd` once #4274 extracts `crates/bdd`, otherwise drive `oblikovati-head`.
+pub(crate) fn resolve_bdd_package(root: &Path) -> &'static str {
+    if root.join("crates/bdd/Cargo.toml").is_file() {
+        "oblikovati-bdd"
+    } else {
+        "oblikovati-head"
+    }
+}
+
+fn diagnostic_test_name(area: BddArea) -> &'static str {
+    match area {
+        BddArea::Sketch => "sketch_step_binding_diagnostic",
+        BddArea::Application
+        | BddArea::Assembly
+        | BddArea::Drawing
+        | BddArea::Sketch3d
+        | BddArea::SolidModel => "application_step_bindings_cover_selected_source",
+    }
+}
+
+fn native_test_name(area: BddArea) -> &'static str {
+    match area {
+        BddArea::Sketch => "sketch_scenarios_use_the_native_window",
+        BddArea::Application
+        | BddArea::Assembly
+        | BddArea::Drawing
+        | BddArea::Sketch3d
+        | BddArea::SolidModel => "application_scenarios_use_the_native_window",
+    }
+}
+
+fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {
+    let target_flag = if pkg == "oblikovati-bdd" {
+        "--tests"
+    } else {
+        "--lib"
+    };
+    vec![
+        "test".into(),
+        "--locked".into(),
+        "-p".into(),
+        pkg.to_owned(),
+        target_flag.into(),
+        test_name.to_owned(),
+        "--".into(),
+        "--nocapture".into(),
+        "--test-threads=1".into(),
+    ]
+}
+
+fn build_steps_env(reports: &Path, opts: &StepsOptions) -> Vec<(String, String)> {
+    let mut env = base_bdd_env(reports, opts.area);
+    push_opt(&mut env, "OBK_BDD_FEATURE", opts.feature.as_deref());
+    push_opt(&mut env, "OBK_BDD_ROOT", opts.root_override.as_deref());
+    env
+}
+
+fn build_run_env(reports: &Path, opts: &RunOptions) -> Vec<(String, String)> {
+    let mut env = base_bdd_env(reports, opts.area);
+    env.push(("XMODIFIERS".into(), "@im=none".into()));
+    push_opt(&mut env, "OBK_BDD_FEATURE", opts.feature.as_deref());
+    push_opt(&mut env, "OBK_BDD_SCENARIO", opts.scenario.as_deref());
+    push_opt(&mut env, "OBK_BDD_ROOT", opts.root_override.as_deref());
+    if opts.diagnostic {
+        env.push(("OBK_BDD_DIAGNOSTIC".into(), "1".into()));
+    }
+    if opts.taskbar {
+        env.push(("OBK_BDD_LABWC_TASKBAR".into(), "1".into()));
+    }
+    env
+}
+
+fn base_bdd_env(reports: &Path, area: BddArea) -> Vec<(String, String)> {
+    let mut env = vec![(
+        "OBK_BDD_REPORTS".into(),
+        reports.to_string_lossy().into_owned(),
+    )];
+    if area != BddArea::Sketch {
+        env.push(("OBK_BDD_AREA".into(), area.as_str().to_owned()));
+    }
+    env
+}
+
+fn push_opt(env: &mut Vec<(String, String)>, key: &str, val: Option<&str>) {
+    if let Some(value) = val {
+        env.push((key.to_owned(), value.to_owned()));
+    }
+}
+
+fn default_renderer_label(mode: &str) -> String {
+    match mode {
+        "hardware" => "Vulkan Hardware GPU under Xvfb".into(),
+        "lavapipe" => "Vulkan Lavapipe under Xvfb".into(),
+        _ => "Vulkan under Xvfb".into(),
+    }
+}
+
+fn sanitize_slug(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('-');
+    if trimmed.is_empty() {
+        "run".into()
+    } else {
+        trimmed.to_owned()
+    }
+}

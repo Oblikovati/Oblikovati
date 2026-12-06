@@ -136,9 +136,11 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `cargo xtask affected [--json]`, `cargo xtask check|build|test|lint|cov|dup|verify`
   with `-p <crate>` or `--affected` (`make verify`), `cargo xtask docs [--changed]`,
   `cargo xtask slice-audit`, `cargo xtask git-check`, 4-stage fail-fast
-  `cargo xtask gate [--software-vulkan]` (`make gate`), and
+  `cargo xtask gate [--software-vulkan]` (`make gate`),
   `cargo xtask pr-ready [--base <ref>]` (`make pr-ready`, emitting
-  `target/quality/gate-receipt.json`).
+  `target/quality/gate-receipt.json`),
+  `cargo xtask app [--headless-display] [--mcp-bridge] [--open <path>]` (`make app`),
+  and `cargo xtask bdd queue|backlog|report|check|progress|sync|steps|run|capture`.
 
 ## Integration workflow
 
