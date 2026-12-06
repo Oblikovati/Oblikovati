@@ -94,3 +94,19 @@ fn shared_browser_preference_step_has_exactly_one_binding() {
         serde_json::to_string(&report).unwrap()
     );
 }
+
+#[test]
+fn resolve_binding_target_honors_area_and_feature_filter() {
+    assert_eq!(resolve_binding_target(None, false).unwrap(), ("application", true));
+    assert_eq!(
+        resolve_binding_target(Some("application"), true).unwrap(),
+        ("application", false)
+    );
+    for area in ["assembly", "solid-model", "drawing", "sketch3d"] {
+        assert_eq!(
+            resolve_binding_target(Some(area), false).unwrap(),
+            (area, false)
+        );
+    }
+    assert!(resolve_binding_target(Some("sketch"), false).is_err());
+}

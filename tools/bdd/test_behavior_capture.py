@@ -132,6 +132,31 @@ class CaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scenario area"):
             native_command("assembly")
 
+    def test_native_command_switches_to_oblikovati_bdd_when_present(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            self.assertEqual(
+                native_command("application", source)[:6],
+                ["cargo", "test", "--locked", "-p", "oblikovati-head", "--lib"],
+            )
+            bdd_manifest = source / "crates/bdd/Cargo.toml"
+            bdd_manifest.parent.mkdir(parents=True)
+            bdd_manifest.write_text('[package]\nname = "oblikovati-bdd"\n', encoding="utf-8")
+            self.assertEqual(
+                native_command("sketch", source),
+                [
+                    "cargo",
+                    "test",
+                    "--locked",
+                    "-p",
+                    "oblikovati-bdd",
+                    "--tests",
+                    "sketch_scenarios_use_the_native_window",
+                    "--",
+                    "--nocapture",
+                ],
+            )
+
     def check_area_filter(self, area: str) -> None:
         """Check that stale BDD settings cannot alter a run; example: self.check_area_filter('sketch')."""
         with tempfile.TemporaryDirectory() as folder:

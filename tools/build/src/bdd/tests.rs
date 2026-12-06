@@ -67,6 +67,16 @@ fn managed_broker(renderer: &str) -> BrokerPlan {
 
 #[test]
 fn parses_bdd_args_and_rejects_invalid_areas_and_compositors() {
+    for raw in [
+        "application",
+        "assembly",
+        "drawing",
+        "sketch",
+        "sketch3d",
+        "solid-model",
+    ] {
+        assert_eq!(BddArea::parse(raw).unwrap().as_str(), raw);
+    }
     let steps = parse_steps(&["--area", "sketch", "--feature", "pattern-rectangular"]).unwrap();
     assert_eq!(steps.area, BddArea::Sketch);
     assert_eq!(steps.feature.as_deref(), Some("pattern-rectangular"));
@@ -142,11 +152,12 @@ fn dispatches_ledger_progress_sync_and_step_diagnostic_commands() {
     assert!(calls.iter().any(|c| {
         c.contains(&"tools/bdd/inventory.py".into()) && c.contains(&"--update".into())
     }));
-    assert!(
-        calls
-            .iter()
-            .any(|c| c.contains(&"sketch_step_binding_diagnostic".into()))
-    );
+    assert!(calls.iter().any(|c| {
+        c.contains(&"sketch_step_binding_diagnostic".into()) && c.contains(&"--lib".into())
+    }));
+    let envs = rec.envs.borrow();
+    let sketch_env = envs.last().unwrap();
+    assert!(!sketch_env.iter().any(|(k, _)| k == "OBK_BDD_AREA"));
     assert!(run(tree.root(), &rec, &["unknown"]).is_err());
 }
 
@@ -176,10 +187,15 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
 
     let rec = BddRecorder::new();
     let broker = managed_broker("hardware");
-    for comp in ["x11", "wayland-weston", "wayland-labwc", "atspi"] {
+    for (comp, area) in [
+        ("x11", "application"),
+        ("wayland-weston", "assembly"),
+        ("wayland-labwc", "sketch"),
+        ("atspi", "sketch3d"),
+    ] {
         let opts = parse_run(&[
             "--area",
-            "application",
+            area,
             "--feature",
             "main-window-frame",
             "--scenario",
@@ -203,11 +219,20 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
 
     let calls = rec.calls.borrow();
     assert!(calls[0][0].ends_with("tools/with-xvfb.sh"));
-    assert!(calls[0].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
-    assert!(calls[0].contains(&"--test-threads=1".into()));
     assert!(calls[1].iter().any(|a| a.contains("weston-debug")));
     assert!(calls[2].iter().any(|a| a.ends_with("labwc_run.sh")));
     assert!(calls[3].iter().any(|a| a.ends_with("frame_run.sh")));
+    for (idx, expected_test) in [
+        (0, "application_scenarios_use_the_native_window"),
+        (1, "application_scenarios_use_the_native_window"),
+        (2, "sketch_scenarios_use_the_native_window"),
+        (3, "application_scenarios_use_the_native_window"),
+    ] {
+        assert!(calls[idx].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
+        assert!(calls[idx].contains(&"--tests".into()));
+        assert!(calls[idx].contains(&expected_test.into()));
+        assert!(calls[idx].contains(&"--test-threads=1".into()));
+    }
     assert!(calls[4].contains(&"tools/bdd/live_capture_check.py".into()));
     assert!(calls[4].contains(&"Vulkan Hardware GPU under Xvfb".into()));
 
@@ -217,6 +242,10 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
             .iter()
             .any(|(k, v)| k == "OBK_BDD_DIAGNOSTIC" && v == "1")
     );
+    assert!(envs[0].iter().any(|(k, v)| k == "OBK_BDD_AREA" && v == "application"));
+    assert!(envs[1].iter().any(|(k, v)| k == "OBK_BDD_AREA" && v == "assembly"));
+    assert!(!envs[2].iter().any(|(k, _)| k == "OBK_BDD_AREA"));
+    assert!(envs[3].iter().any(|(k, v)| k == "OBK_BDD_AREA" && v == "sketch3d"));
     assert!(envs[0].iter().any(|(k, _)| k == "OBK_BDD_REPORTS"));
 }
 

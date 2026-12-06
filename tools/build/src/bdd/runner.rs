@@ -148,26 +148,37 @@ pub(crate) fn resolve_bdd_package(root: &Path) -> &'static str {
 fn diagnostic_test_name(area: BddArea) -> &'static str {
     match area {
         BddArea::Sketch => "sketch_step_binding_diagnostic",
-        BddArea::Application | BddArea::SolidModel => {
-            "application_step_bindings_cover_selected_source"
-        }
+        BddArea::Application
+        | BddArea::Assembly
+        | BddArea::Drawing
+        | BddArea::Sketch3d
+        | BddArea::SolidModel => "application_step_bindings_cover_selected_source",
     }
 }
 
 fn native_test_name(area: BddArea) -> &'static str {
     match area {
         BddArea::Sketch => "sketch_scenarios_use_the_native_window",
-        BddArea::Application | BddArea::SolidModel => "application_scenarios_use_the_native_window",
+        BddArea::Application
+        | BddArea::Assembly
+        | BddArea::Drawing
+        | BddArea::Sketch3d
+        | BddArea::SolidModel => "application_scenarios_use_the_native_window",
     }
 }
 
 fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {
+    let target_flag = if pkg == "oblikovati-bdd" {
+        "--tests"
+    } else {
+        "--lib"
+    };
     vec![
         "test".into(),
         "--locked".into(),
         "-p".into(),
         pkg.to_owned(),
-        "--lib".into(),
+        target_flag.into(),
         test_name.to_owned(),
         "--".into(),
         "--nocapture".into(),
@@ -176,27 +187,15 @@ fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {
 }
 
 fn build_steps_env(reports: &Path, opts: &StepsOptions) -> Vec<(String, String)> {
-    let mut env = vec![
-        (
-            "OBK_BDD_REPORTS".into(),
-            reports.to_string_lossy().into_owned(),
-        ),
-        ("OBK_BDD_AREA".into(), opts.area.as_str().to_owned()),
-    ];
+    let mut env = base_bdd_env(reports, opts.area);
     push_opt(&mut env, "OBK_BDD_FEATURE", opts.feature.as_deref());
     push_opt(&mut env, "OBK_BDD_ROOT", opts.root_override.as_deref());
     env
 }
 
 fn build_run_env(reports: &Path, opts: &RunOptions) -> Vec<(String, String)> {
-    let mut env = vec![
-        (
-            "OBK_BDD_REPORTS".into(),
-            reports.to_string_lossy().into_owned(),
-        ),
-        ("OBK_BDD_AREA".into(), opts.area.as_str().to_owned()),
-        ("XMODIFIERS".into(), "@im=none".into()),
-    ];
+    let mut env = base_bdd_env(reports, opts.area);
+    env.push(("XMODIFIERS".into(), "@im=none".into()));
     push_opt(&mut env, "OBK_BDD_FEATURE", opts.feature.as_deref());
     push_opt(&mut env, "OBK_BDD_SCENARIO", opts.scenario.as_deref());
     push_opt(&mut env, "OBK_BDD_ROOT", opts.root_override.as_deref());
@@ -205,6 +204,17 @@ fn build_run_env(reports: &Path, opts: &RunOptions) -> Vec<(String, String)> {
     }
     if opts.taskbar {
         env.push(("OBK_BDD_LABWC_TASKBAR".into(), "1".into()));
+    }
+    env
+}
+
+fn base_bdd_env(reports: &Path, area: BddArea) -> Vec<(String, String)> {
+    let mut env = vec![(
+        "OBK_BDD_REPORTS".into(),
+        reports.to_string_lossy().into_owned(),
+    )];
+    if area != BddArea::Sketch {
+        env.push(("OBK_BDD_AREA".into(), area.as_str().to_owned()));
     }
     env
 }

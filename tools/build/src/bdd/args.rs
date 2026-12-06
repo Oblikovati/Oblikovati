@@ -7,7 +7,10 @@ use crate::process::BuildResult;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BddArea {
     Application,
+    Assembly,
+    Drawing,
     Sketch,
+    Sketch3d,
     SolidModel,
 }
 
@@ -15,7 +18,10 @@ impl BddArea {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Application => "application",
+            Self::Assembly => "assembly",
+            Self::Drawing => "drawing",
             Self::Sketch => "sketch",
+            Self::Sketch3d => "sketch3d",
             Self::SolidModel => "solid-model",
         }
     }
@@ -23,10 +29,13 @@ impl BddArea {
     pub(crate) fn parse(raw: &str) -> BuildResult<Self> {
         match raw {
             "application" => Ok(Self::Application),
+            "assembly" => Ok(Self::Assembly),
+            "drawing" => Ok(Self::Drawing),
             "sketch" => Ok(Self::Sketch),
+            "sketch3d" => Ok(Self::Sketch3d),
             "solid-model" => Ok(Self::SolidModel),
             other => Err(format!(
-                "bdd --area {other:?}: expected application, sketch, or solid-model"
+                "bdd --area {other:?}: expected application, assembly, drawing, sketch, sketch3d, or solid-model"
             )),
         }
     }
@@ -99,7 +108,9 @@ pub(crate) fn parse_steps(args: &[&str]) -> BuildResult<StepsOptions> {
     while idx < args.len() {
         idx = consume_steps_arg(args, idx, &mut area, &mut feature, &mut root_override)?;
     }
-    let area = area.ok_or("bdd steps: expected --area <application|sketch|solid-model>")?;
+    let area = area.ok_or(
+        "bdd steps: expected --area <application|assembly|drawing|sketch|sketch3d|solid-model>",
+    )?;
     Ok(StepsOptions {
         area,
         feature,
@@ -146,9 +157,9 @@ pub(crate) fn parse_run(args: &[&str]) -> BuildResult<RunOptions> {
     while idx < args.len() {
         idx = consume_run_arg(args, idx, &mut state)?;
     }
-    let area = state
-        .area
-        .ok_or("bdd run: expected --area <application|sketch|solid-model>")?;
+    let area = state.area.ok_or(
+        "bdd run: expected --area <application|assembly|drawing|sketch|sketch3d|solid-model>",
+    )?;
     Ok(RunOptions {
         area,
         feature: state.feature,

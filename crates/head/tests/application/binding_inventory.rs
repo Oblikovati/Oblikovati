@@ -2,7 +2,7 @@
 //! Fast source coverage only. Matching a step does not establish native behavior.
 use super::{
     ApplicationWorld, feature_root, gap_runner, report_destination, scenario_revision,
-    scenario_root, world,
+    scenario_root, scenario_source, world,
 };
 use cucumber::{
     Parser as _, World as _,
@@ -44,12 +44,28 @@ pub(super) fn accepted_application_feature(feature: &Feature) -> bool {
     folder != Some("appearance-editor")
 }
 
+pub(super) fn resolve_binding_target(
+    area_setting: Option<&str>,
+    has_feature_filter: bool,
+) -> Result<(&str, bool), String> {
+    let area = scenario_source::selected_area(area_setting)?;
+    let require_complete = area == "application" && !has_feature_filter;
+    Ok((area, require_complete))
+}
+
 #[test]
 fn application_step_bindings_cover_selected_source() {
+    let area_setting = std::env::var("OBK_BDD_AREA").ok();
+    let has_feature_filter = std::env::var_os("OBK_BDD_FEATURE").is_some();
+    let (area, require_complete) = resolve_binding_target(
+        area_setting.as_deref(),
+        has_feature_filter,
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
     report_step_bindings(
-        &feature_root("application"),
+        &feature_root(area),
         accepted_application_feature,
-        true,
+        require_complete,
     );
 }
 

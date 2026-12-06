@@ -273,9 +273,8 @@ that a fixture is missing; investigate fixture failures before classifying them.
 Diagnostic results are for sizing work. Run `cargo xtask bdd run` without
 `--diagnostic` to collect acceptance evidence.
 
-Use `--area solid-model` with `--feature` to select solid-model features,
-`--area application` for application features, and `--area sketch` for sketch
-features.
+Use `--area <application|assembly|drawing|sketch|sketch3d|solid-model>` with
+optional `--feature` to select the target benchmark area.
 
 ## Inventory scenario declarations
 
