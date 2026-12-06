@@ -3,7 +3,10 @@
 
 use crate::{cargo_tree::Metadata, process::BuildResult};
 use serde::Deserialize;
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 #[derive(Deserialize)]
 struct CoverageReport {
@@ -118,18 +121,25 @@ fn add_coverage(
     workspace: &Metadata,
     totals: &mut BTreeMap<String, (u64, u64)>,
 ) {
-    let path = Path::new(&file.filename);
+    let path = normalize_coverage_path(&file.filename, &workspace.workspace_root);
     for package in workspace
         .packages
         .iter()
         .filter(|pkg| pkg.name != "oblikovati-bdd")
     {
         let directory = package.manifest_path.parent().unwrap_or(Path::new("."));
-        if !path.starts_with(directory) || is_test_source(directory, path) {
+        if !path.starts_with(directory) || is_test_source(directory, &path) {
             continue;
         }
         let total = totals.entry(package.name.clone()).or_default();
         total.0 += file.summary.lines.covered;
         total.1 += file.summary.lines.count;
     }
+}
+
+fn normalize_coverage_path(filename: &str, workspace_root: &Path) -> PathBuf {
+    if let Some(rel) = filename.strip_prefix("/src/") {
+        return workspace_root.join(rel);
+    }
+    PathBuf::from(filename)
 }

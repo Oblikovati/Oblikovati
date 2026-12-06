@@ -97,6 +97,18 @@ fn one_untested_crate_fails_even_when_another_has_full_coverage() {
             .contains("untested")
     );
     assert!(check_coverage("invalid", &workspace).is_err());
+
+    let remapped = serde_json::json!({
+        "data": [{
+            "files": [
+                {"filename": "/src/src/lib.rs", "summary": {"lines": {"count": 100, "covered": 85}}},
+                {"filename": "/src/nested/src/lib.rs", "summary": {"lines": {"count": 100, "covered": 90}}},
+                {"filename": "/src/src/tests.rs", "summary": {"lines": {"count": 100, "covered": 0}}}
+            ]
+        }]
+    })
+    .to_string();
+    assert!(check_coverage(&remapped, &workspace).is_ok());
 }
 
 #[test]
