@@ -4,6 +4,7 @@
 use crate::{
     env::shared_kache_dir,
     process::{BuildResult, Runner},
+    tree::write_text,
 };
 use std::path::{Path, PathBuf};
 
@@ -37,6 +38,7 @@ fn create_worktree(
     let slug = branch_slug(branch)?;
     let common_dir = resolve_common_dir(root, runner)?;
     let repo_root = common_dir.parent().unwrap_or(root);
+    write_text(&repo_root.join(".slim/.gitignore"), "*\n")?;
     let wt_path = repo_root.join(".slim/worktrees").join(&slug);
     add_git_worktree(root, runner, branch, base, &wt_path.to_string_lossy())?;
     let kache_dir = shared_kache_dir(repo_root, Some(&common_dir));
@@ -283,6 +285,10 @@ mod tests {
         .unwrap();
         let calls = runner.calls.borrow();
         assert!(calls[2].contains(&"-b".into()) && calls[2].contains(&"origin/rust-work".into()));
+        assert_eq!(
+            std::fs::read_to_string(tree.root().join(".slim/.gitignore")).unwrap(),
+            "*\n"
+        );
         drop(calls);
 
         let porcelain = format!(

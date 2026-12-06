@@ -41,9 +41,29 @@ pub(crate) fn resolve_env(
         existing("PATH").as_deref(),
     );
     env_vars.push(("PATH".into(), path));
+    apply_worktree_target_dir(root, git_common, &mut env_vars);
     apply_cache_env(root, git_common, existing, &mut env_vars)?;
     merge_overrides(&mut env_vars, overrides);
     Ok(env_vars)
+}
+
+fn linked_main_root<'a>(root: &Path, git_common: Option<&'a Path>) -> Option<&'a Path> {
+    git_common
+        .and_then(Path::parent)
+        .filter(|main| *main != root)
+}
+
+fn apply_worktree_target_dir(
+    root: &Path,
+    git_common: Option<&Path>,
+    out: &mut Vec<(String, String)>,
+) {
+    if linked_main_root(root, git_common).is_some() {
+        out.push((
+            "CARGO_TARGET_DIR".into(),
+            root.join("target").to_string_lossy().into_owned(),
+        ));
+    }
 }
 
 /// Resolve bare executable names against `.tools` first so child `PATH` is always respected.
@@ -159,8 +179,7 @@ fn apply_kache_defaults(
     out: &mut Vec<(String, String)>,
 ) {
     let wrapper = existing("RUSTC_WRAPPER").unwrap_or_else(|| "kache".into());
-    let config = existing("KACHE_CONFIG")
-        .unwrap_or_else(|| root.join(".kache.toml").to_string_lossy().into_owned());
+    let config = existing("KACHE_CONFIG").unwrap_or_else(|| resolve_kache_config(root, git_common));
     let cache_dir = existing("KACHE_CACHE_DIR").unwrap_or_else(|| {
         shared_kache_dir(root, git_common)
             .to_string_lossy()
@@ -169,6 +188,18 @@ fn apply_kache_defaults(
     out.push(("RUSTC_WRAPPER".into(), wrapper));
     out.push(("KACHE_CONFIG".into(), config));
     out.push(("KACHE_CACHE_DIR".into(), cache_dir));
+}
+
+fn resolve_kache_config(root: &Path, git_common: Option<&Path>) -> String {
+    let local = root.join(".kache.toml");
+    if local.is_file() {
+        return local.to_string_lossy().into_owned();
+    }
+    linked_main_root(root, git_common)
+        .map(|main| main.join(".kache.toml"))
+        .unwrap_or(local)
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn merge_overrides(base: &mut Vec<(String, String)>, overrides: &[(&str, &str)]) {
@@ -224,8 +255,51 @@ mod tests {
         assert_eq!(paths[2], PathBuf::from("/home/dev/.cargo/bin"));
         assert_eq!(paths[3], PathBuf::from("/usr/bin"));
         assert_eq!(env["RUSTC_WRAPPER"], "kache");
-        assert_eq!(env["KACHE_CONFIG"], "/repo/wt/.kache.toml");
+        assert_eq!(env["KACHE_CONFIG"], "/repo/.kache.toml");
         assert_eq!(env["KACHE_CACHE_DIR"], "/repo/.git/oblikovati-kache");
+        assert_eq!(env["CARGO_TARGET_DIR"], "/repo/wt/target");
+    }
+
+    #[test]
+    fn isolates_linked_worktree_target_dir_and_falls_back_kache_config() {
+        let tree = FixtureTree::new();
+        tree.put(".kache.toml", "version = 1\n");
+        let wt = tree.root().join(".slim/worktrees/feat");
+        std::fs::create_dir_all(&wt).unwrap();
+        let common = tree.root().join(".git");
+        let outer = BTreeMap::from([("CARGO_TARGET_DIR", "/shared/outer/target")]);
+
+        let linked = as_map(resolve_env(&wt, Some(&common), &lookup(&outer), &[]).unwrap());
+        assert_eq!(
+            linked["CARGO_TARGET_DIR"],
+            wt.join("target").to_string_lossy()
+        );
+        assert_eq!(
+            linked["KACHE_CONFIG"],
+            tree.root().join(".kache.toml").to_string_lossy()
+        );
+
+        let overridden = as_map(
+            resolve_env(
+                &wt,
+                Some(&common),
+                &lookup(&outer),
+                &[("CARGO_TARGET_DIR", "/explicit/target")],
+            )
+            .unwrap(),
+        );
+        assert_eq!(overridden["CARGO_TARGET_DIR"], "/explicit/target");
+
+        tree.put(".slim/worktrees/feat/.kache.toml", "version = 1\n");
+        let with_local = as_map(resolve_env(&wt, Some(&common), &lookup(&outer), &[]).unwrap());
+        assert_eq!(
+            with_local["KACHE_CONFIG"],
+            wt.join(".kache.toml").to_string_lossy()
+        );
+
+        let primary =
+            as_map(resolve_env(tree.root(), Some(&common), &lookup(&outer), &[]).unwrap());
+        assert!(!primary.contains_key("CARGO_TARGET_DIR"));
     }
 
     #[test]
