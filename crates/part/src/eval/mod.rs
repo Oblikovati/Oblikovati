@@ -32,6 +32,7 @@ pub struct PartEvaluationService {
     published_generation: Option<u64>,
     published_result: Option<EvaluatedPart>,
     total_feature_evaluations: u64,
+    transient_brep: crate::kernel::TransientBrepRegistry,
 }
 
 impl Default for PartEvaluationService {
@@ -70,6 +71,7 @@ impl PartEvaluationService {
             published_generation: None,
             published_result: None,
             total_feature_evaluations: 0,
+            transient_brep: crate::kernel::TransientBrepRegistry::new(),
         }
     }
 
@@ -90,6 +92,16 @@ impl PartEvaluationService {
         (self.published_generation == Some(generation))
             .then_some(self.published_result.as_ref())
             .flatten()
+    }
+
+    /// Borrow the session-scoped transient B-Rep handle registry owned by this evaluation service.
+    pub(crate) fn transient_brep(&self) -> &crate::kernel::TransientBrepRegistry {
+        &self.transient_brep
+    }
+
+    /// Mutably borrow the session-scoped transient B-Rep handle registry.
+    pub(crate) fn transient_brep_mut(&mut self) -> &mut crate::kernel::TransientBrepRegistry {
+        &mut self.transient_brep
     }
 
     /// Clear all cached checkpoints and published results.

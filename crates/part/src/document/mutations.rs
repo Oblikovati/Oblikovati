@@ -60,6 +60,22 @@ impl PartDocument {
             .ok_or_else(|| validation_err(format!("parameter {name:?}"), "existing parameter"))
     }
 
+    /// Replace the document's parameter sheet after a validated wire mutation.
+    pub fn replace_parameters(
+        &mut self,
+        sheet: oblikovati_parameters::ParameterSheet,
+    ) -> Result<(), DomainError> {
+        self.parameters = sheet;
+        self.on_parameters_changed(&[])?;
+        Ok(())
+    }
+
+    /// Replace the document's embedded material/appearance assets after a validated wire edit.
+    pub fn replace_assets(&mut self, assets: oblikovati_assets::DocumentAssets) {
+        self.extras.assets = assets;
+        self.bump_generation();
+    }
+
     /// Remove a user parameter if no feature references it.
     pub fn remove_parameter(&mut self, name: &str) -> Result<(), DomainError> {
         let id = self

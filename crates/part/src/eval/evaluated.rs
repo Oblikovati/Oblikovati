@@ -90,6 +90,18 @@ impl EvaluatedPart {
         self.stats
     }
 
+    pub(crate) fn evaluation(&self) -> &PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+        &self.evaluation
+    }
+
+    pub(crate) fn scope(&self) -> &EvaluationScope {
+        &self.scope
+    }
+
+    pub(crate) fn document_guid(&self) -> DocumentGuid {
+        self.document
+    }
+
     /// Inspect ordered feature health records including quarantined failures.
     pub fn health(&self) -> &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>] {
         self.evaluation.health()

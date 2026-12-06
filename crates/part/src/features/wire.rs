@@ -56,7 +56,7 @@ fn dispatch_datum_wire(
         METHOD_WORK_POINTS_CREATE | METHOD_WORK_POINTS_LIST => {
             dispatch_point_wire(doc, eval, method, json)
         }
-        other => Err(wire_err("part wire method", format!("unknown {other:?}"))),
+        _ => crate::features::wire_ext::dispatch_extended(doc, eval, method, json),
     }
 }
 
@@ -155,6 +155,10 @@ fn route_add_modify_kind(
         featureargs::KIND_SHELL => shell::wire_add(doc, eval, p),
         featureargs::KIND_MOVE_BODY => move_body::wire_add(doc, eval, p),
         featureargs::KIND_MIRROR => mirror::wire_add(doc, eval, p),
+        "nonParametricBaseFeature" => {
+            crate::features::wire_ext::wire_add_non_parametric(doc, eval, p)
+        }
+        "stitch" => crate::features::wire_ext::wire_add_stitch(doc, eval, p),
         other => Err(wire_err(
             "add feature kind",
             format!("supported kind, got {other:?}"),

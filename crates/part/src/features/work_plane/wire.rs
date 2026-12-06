@@ -74,7 +74,7 @@ fn first_redefine_scalar(req: &RedefineWorkPlaneArgs) -> Result<f64, DomainError
     req.scalars
         .as_deref()
         .and_then(|s| s.first())
-        .and_then(|s| parse_leading_f64(&s.value))
+        .and_then(|s| parse_length_or_number_cm(&s.value))
         .ok_or_else(|| wire_err("redefine work plane", "numeric scalar"))
 }
 
@@ -207,6 +207,7 @@ fn edit_refs(req: &EditFeatureArgs) -> Result<Vec<String>, DomainError> {
 fn parse_plane_def(req: &CreateWorkPlaneArgs) -> Result<PartFeatureDefinition, DomainError> {
     let refs = req.refs.as_deref().unwrap_or_default();
     match req.kind.as_str() {
+        "fixed-frame" | "fixed" => parse_fixed_frame(req),
         k if k == WORK_PLANE_OFFSET.0 => parse_offset(refs, &req.offset),
         k if k == WORK_PLANE_PLANE_AND_POINT.0 => parse_parallel(refs),
         k if k == WORK_PLANE_THREE_POINTS.0 => parse_three_points(refs),
@@ -221,13 +222,49 @@ fn parse_plane_def(req: &CreateWorkPlaneArgs) -> Result<PartFeatureDefinition, D
     }
 }
 
+fn parse_fixed_frame(req: &CreateWorkPlaneArgs) -> Result<PartFeatureDefinition, DomainError> {
+    let origin = slice_vec3(req.origin.as_deref()).unwrap_or([0.0, 0.0, 0.0]);
+    let x_axis = slice_vec3(req.x_axis.as_deref()).unwrap_or([1.0, 0.0, 0.0]);
+    let y_axis = slice_vec3(req.y_axis.as_deref()).unwrap_or([0.0, 1.0, 0.0]);
+    let plane = oblikovati_sketch::SketchPlane::from_axis_directions(
+        origin,
+        x_axis,
+        y_axis,
+        oblikovati_sketch::SketchPlaneOptions::default(),
+    )
+    .map_err(|e| wire_err("fixed-frame workPlane", e))?;
+    Ok(PartFeatureDefinition::Fixed(plane))
+}
+
+fn slice_vec3(raw: Option<&[f64]>) -> Option<[f64; 3]> {
+    let s = raw?;
+    (s.len() == 3).then(|| [s[0], s[1], s[2]])
+}
+
+fn parse_length_or_number_cm(raw: &str) -> Option<f64> {
+    let mut parts = raw.split_whitespace();
+    let num = parts
+        .next()?
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())?;
+    let unit = parts.next().unwrap_or("cm");
+    match unit.to_ascii_lowercase().as_str() {
+        "mm" => Some(num * 0.1),
+        "m" => Some(num * 100.0),
+        "in" => Some(num * 2.54),
+        "ft" => Some(num * 30.48),
+        _ => Some(num),
+    }
+}
+
 fn parse_offset(refs: &[String], offset: &str) -> Result<PartFeatureDefinition, DomainError> {
     let base = plane_ref(
         refs.first()
             .map(String::as_str)
             .unwrap_or(WORK_REF_XY_PLANE),
     )?;
-    let dist = parse_leading_f64(offset).unwrap_or(1.0);
+    let dist = parse_length_or_number_cm(offset).unwrap_or(1.0);
     Ok(PartFeatureDefinition::Offset {
         base,
         distance: WorkPlaneDistance::Constant(dist),

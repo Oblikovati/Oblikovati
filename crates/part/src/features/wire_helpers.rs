@@ -151,10 +151,39 @@ pub(crate) fn resolve_body_and_edges(
     if !edges.is_empty() {
         return Ok((body, edges));
     }
+    let hex_edges = decode_hex_key_list(v, "edgeRefs")?;
+    if !hex_edges.is_empty() {
+        return Ok((body, hex_edges));
+    }
     Err(wire_err(
         "edgeKeys",
         "at least one base64 edge reference key",
     ))
+}
+
+fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
+    let Some(arr) = v.get(field).and_then(Value::as_array) else {
+        return Ok(Vec::new());
+    };
+    arr.iter()
+        .map(|item| {
+            let s = item
+                .as_str()
+                .ok_or_else(|| wire_err(field, "hex string"))?
+                .trim();
+            decode_hex_bytes(field, s)
+        })
+        .collect()
+}
+
+fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
+    if !s.len().is_multiple_of(2) {
+        return Err(wire_err(field, "even-length hex string"));
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| wire_err(field, e)))
+        .collect()
 }
 
 pub(crate) fn resolve_body_and_face(

@@ -17,6 +17,8 @@ mod spec;
 mod sweep;
 mod tool;
 mod wire;
+mod wire_cut_edges;
+mod wire_ext;
 mod wire_helpers;
 mod work_axis;
 mod work_plane;

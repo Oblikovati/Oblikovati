@@ -132,10 +132,26 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (sk, sel) = resolve_profile(doc, v)?;
-    let dist = json_f64(v, "distance").unwrap_or(1.0);
     let taper = json_f64(v, "taperDeg").unwrap_or(0.0).to_radians();
-    let def = PartFeatureDefinition::extrude_new_body(sk, sel, dist, taper)?;
+    let dist = resolve_extrude_distance(doc, v);
+    let mut def = PartFeatureDefinition::extrude_new_body(sk, sel, 1.0, taper)?;
+    if let PartFeatureDefinition::SketchPrism(prism) = &mut def {
+        let mut recipe = prism.recipe();
+        recipe.displacement[2] = dist;
+        let updated = SketchPrismDefinition::from_recipe(&recipe)
+            .map_err(|e| wire_err("extrude distance", e))?;
+        **prism = updated;
+    }
     Ok((json_name(v, "Extrusion"), def))
+}
+
+fn resolve_extrude_distance(doc: &PartDocument, v: &Value) -> DatumLength {
+    if let Some(name) = v.get("distance").and_then(Value::as_str)
+        && let Some(pid) = doc.parameters().find(name.trim())
+    {
+        return DatumLength::Parameter(pid);
+    }
+    DatumLength::Constant(json_f64(v, "distance").unwrap_or(1.0))
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
