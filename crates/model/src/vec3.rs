@@ -1,67 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pure 3D Euclidean vector helpers shared across model, kernel adapter, and automation crates.
+//! Transitional strangler delegation; canonical 3D vector helpers live in `oblikovati-foundation`.
+use oblikovati_foundation::Vec3;
 
-/// Component-wise vector addition; example: `vec3::add([1.0, 0.0, 0.0], [0.0, 2.0, 0.0])`.
 pub fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+    Vec3::add(a, b)
 }
-
-/// Component-wise vector subtraction; example: `vec3::sub([1.0, 2.0, 3.0], [1.0, 0.0, 0.0])`.
 pub fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    Vec3::sub(a, b)
 }
-
-/// Scalar multiplication; example: `vec3::scale([1.0, 2.0, 3.0], 0.5)`.
 pub fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
+    Vec3::scale(v, s)
 }
-
-/// 3D dot product; example: `vec3::dot([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])`.
 pub fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    Vec3::dot(a, b)
 }
-
-/// 3D cross product; example: `vec3::cross([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])`.
 pub fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
+    Vec3::cross(a, b)
 }
-
-/// Squared Euclidean length; example: `vec3::norm_sq([3.0, 4.0, 0.0])`.
 pub fn norm_sq(v: [f64; 3]) -> f64 {
-    dot(v, v)
+    Vec3::norm_sq(v)
 }
-
-/// Euclidean length; example: `vec3::norm([3.0, 4.0, 0.0])`.
 pub fn norm(v: [f64; 3]) -> f64 {
-    dot(v, v).sqrt()
+    Vec3::norm(v)
 }
-
-/// Normalize a 3D vector, returning `None` when its length is `<= eps`.
-/// Example: `vec3::normalize([3.0, 4.0, 0.0], 1e-12)`.
 pub fn normalize(v: [f64; 3], eps: f64) -> Option<[f64; 3]> {
-    let len = norm(v);
-    (len > eps).then(|| scale(v, 1.0 / len))
+    Vec3::normalize(v, eps)
 }
-
-/// Squared Euclidean distance between two 3D points; example: `vec3::dist_sq([0.0; 3], [1.0, 0.0, 0.0])`.
 pub fn dist_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
-    norm_sq(sub(a, b))
+    Vec3::dist_sq(a, b)
 }
-
-/// Euclidean distance between two 3D points; example: `vec3::dist([0.0; 3], [3.0, 4.0, 0.0])`.
 pub fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
-    norm(sub(a, b))
+    Vec3::dist(a, b)
 }
-
-/// Linear interpolation between two 3D points; example: `vec3::lerp([0.0; 3], [2.0, 0.0, 0.0], 0.5)`.
 pub fn lerp(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
-    [
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-    ]
+    Vec3::lerp(a, b, t)
 }

@@ -272,11 +272,27 @@ fn sketch_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
             oblikovati_gui::GuiDimensionAction::Start,
         ));
     }
+    if id == "sketch-offset" {
+        return Some(oblikovati_gui::GuiShellAction::SketchOffset(
+            oblikovati_gui::GuiSketchOffsetAction::Start,
+        ));
+    }
+    if id == "sketch-split" {
+        return Some(oblikovati_gui::GuiShellAction::SketchSplit(
+            oblikovati_gui::GuiSketchSplitAction::Start,
+        ));
+    }
+    if id == "sketch-project-geometry" {
+        return Some(oblikovati_gui::GuiShellAction::SketchProjectGeometry(
+            oblikovati_gui::GuiSketchProjectGeometryAction::Start,
+        ));
+    }
     if let Some(constraint) = constraint_action(id) {
         return Some(oblikovati_gui::GuiShellAction::ConstrainSketch(constraint));
     }
     let tool = match id {
         "sketch-line" => GuiSketchTool::Line,
+        "sketch-midpoint-line" => GuiSketchTool::MidpointLine,
         "sketch-rectangle" => GuiSketchTool::Rectangle,
         "sketch-circle" => GuiSketchTool::Circle,
         "sketch-point" => GuiSketchTool::Point,

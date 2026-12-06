@@ -19,6 +19,7 @@ mod quantity;
 mod resource;
 mod tolerances;
 mod units;
+mod vec3;
 
 #[cfg(test)]
 mod document_tests;
@@ -69,3 +70,4 @@ pub use units::{
     convert_value, format_fixed_decimal, format_fraction, format_with_unit, numeric_prefix_len,
     parse_category, unit_category,
 };
+pub use vec3::Vec3;

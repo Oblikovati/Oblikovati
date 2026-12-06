@@ -5,6 +5,7 @@ use super::{KeymapAction, KeymapContext};
 pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
     let sketch_commands: &[(&str, &str, &str)] = &[
         ("sketch-line", "Line", "Shift+L"),
+        ("sketch-midpoint-line", "Midpoint Line", ""),
         ("sketch-rectangle", "Rectangle", ""),
         ("sketch-circle", "Circle", "Shift+C"),
         ("sketch-point", "Point", ""),
@@ -19,6 +20,15 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
         ),
         ("sketch-three-point-circle", "Three Point Circle", ""),
         ("sketch-three-point-arc", "Three Point Arc", "Shift+A"),
+        ("sketch-polygon", "Polygon", ""),
+        ("sketch-slot-center-to-center", "Slot", ""),
+        ("sketch-spline-interpolation", "Spline", ""),
+        ("sketch-fillet", "Fillet", ""),
+        ("sketch-chamfer", "Chamfer", ""),
+        ("sketch-text", "Text", ""),
+        ("sketch-offset", "Offset", ""),
+        ("sketch-split", "Split", ""),
+        ("sketch-project-geometry", "Project Geometry", ""),
         ("constraint-horizontal", "Horizontal", "Shift+-"),
         ("constraint-vertical", "Vertical", ""),
         ("constraint-coincident", "Coincident", ""),

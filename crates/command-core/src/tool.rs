@@ -42,4 +42,10 @@ pub trait InteractiveTool {
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome;
     fn on_enter(&mut self) -> ToolStepOutcome;
     fn on_escape(&mut self) -> ToolStepOutcome;
+
+    /// Report whether this tool currently owns a focused in-canvas dimension input box
+    /// so [`crate::KeyboardRouter`] routes typed digits, `Tab`, and `Enter` here before the Command Bar.
+    fn dimension_input_focused(&self) -> bool {
+        false
+    }
 }
