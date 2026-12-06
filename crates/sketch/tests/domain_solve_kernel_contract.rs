@@ -12,8 +12,8 @@ use oblikovati_sketch::legacy::sketch::{
     DistanceMeasure, LineRelation, PlanarConstraint, SketchConstraintId, SketchEntityId,
     SketchFrameAlignment, SketchFrameAxis, SketchSpline2D, SketchSplineKind,
 };
-use oblikovati_sketch::legacy::spatial_sketch::{SpatialSketchLine, SpatialSketchPoint};
 use oblikovati_sketch::legacy::slices::{SketchConstraintRecipe, SketchEvalContext};
+use oblikovati_sketch::legacy::spatial_sketch::{SpatialSketchLine, SpatialSketchPoint};
 use oblikovati_sketch::{
     DocumentSketches, PlanarSplineDefinition, Sketch2D, Sketch3D, SketchCodec,
     SketchConstraintKind, SketchConstraintSlice, SketchKernelService, SketchPlane,

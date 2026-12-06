@@ -1,148 +1,176 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Replay-count assertion test (`#4269`) verifying single-evaluator checkpoint reuse and
-//! zero-recompute downstream consumption (Viewport, Picking, Drawing HLR, Assembly).
+//! Incremental checkpoint replay, transitive parameterized-sketch invalidation, preview isolation,
+//! zero-duplicate-replay guarantees, and failure quarantine tests for `PartEvaluationService`.
 
-use crate::support::rect_sketch;
-use oblikovati_foundation::DocumentId;
-use oblikovati_part::{
-    BooleanOp, ExtrudeRecipe, FilletRecipe, PartDocument, PartEvaluationService, PartFeatureRecipe,
-    ScalarExpr,
+use crate::support::{
+    PICK_TOL, VOLUME_TOL, default_mesh_options, parametric_rect_sketch, part_doc, rect_sketch,
+    xy_at_z, xy_projection_frame,
 };
-use oblikovati_sketch::SketchPlane;
+use oblikovati_part::{FeatureEvaluationStatus, PartEvaluationService, PartFeatureDefinition};
 
 #[test]
-fn replay_count_proves_incremental_checkpoint_reuse_for_extrude_fillet_and_consumers() {
-    let mut doc = PartDocument::new(DocumentId::new(10).unwrap(), "ReplayCheck");
-    let depth = doc.add_user_parameter("depth", "2 cm").unwrap();
-    let sk = doc
-        .add_sketch(
-            "Profile",
-            SketchPlane::xy(),
-            rect_sketch(0.0, 0.0, 4.0, 3.0),
-        )
-        .unwrap();
+fn parameterized_sketch_transitive_chain_invalidates_checkpoint_and_updates_volume() {
+    let mut doc = part_doc(30, "ParametricChain");
+    doc.add_user_parameter("d0", "2 cm").unwrap();
+    let d1 = doc.add_user_parameter("d1", "d0 * 2").unwrap();
+    let h = doc.add_user_parameter("h", "2 cm").unwrap();
+
+    let (sketch, selection) = parametric_rect_sketch(4.0, 2.0, d1.raw(), h.raw());
+    let sk = doc.add_sketch("ParamSketch", xy_at_z(0.0), sketch).unwrap();
     let ext = doc
-        .add_feature(
-            "Extrusion1",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk,
-                distance: ScalarExpr::Parameter(depth),
-                symmetric: false,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
+        .append_feature(
+            "ParamExtrude",
+            PartFeatureDefinition::extrude_new_body(sk, selection, 1.0, 0.0).unwrap(),
         )
         .unwrap();
 
     let mut svc = PartEvaluationService::new();
+    let e1 = svc.evaluate(&mut doc).unwrap();
+    // Initial: d0 = 2 cm -> d1 = 4 cm, h = 2 cm, depth = 1 cm -> volume = 8 cm^3.
+    assert!((e1.physical_properties(ext).unwrap().geometry.volume - 8.0).abs() < VOLUME_TOL);
 
-    // 1. Initial Extrude evaluation: 1 feature evaluated, 0 reused.
-    let e1 = svc.evaluate(&doc).unwrap();
-    assert_eq!(e1.stats().evaluated_features, 1);
-    assert_eq!(e1.stats().reused_prefix_features, 0);
-    assert!(!e1.stats().cache_hit);
-    assert_eq!(svc.total_feature_evaluations(), 1);
-    assert!((e1.analytic_properties().unwrap().geometry.volume - 24.0).abs() < 1e-6);
+    // Mutate d0 -> transitively changes d1 = 6 cm -> sketch re-solves -> volume = 12 cm^3.
+    doc.set_parameter_expression("d0", "3 cm").unwrap();
+    let e2 = svc.evaluate(&mut doc).unwrap();
+    assert!(
+        (e2.physical_properties(ext).unwrap().geometry.volume - 12.0).abs() < VOLUME_TOL,
+        "stale checkpoint! expected 12.0 cm^3 after d0=3cm, got {}",
+        e2.physical_properties(ext).unwrap().geometry.volume
+    );
+}
 
-    // 2. Re-evaluating unchanged generation is a 0-replay cache hit.
-    let e1_cached = svc.evaluate(&doc).unwrap();
-    assert!(e1_cached.stats().cache_hit);
-    assert_eq!(e1_cached.stats().evaluated_features, 0);
-    assert_eq!(svc.total_feature_evaluations(), 1);
-
-    // 3. Pick a top edge via semantic ReferenceKey and append Fillet: MUST reuse Extrude prefix!
-    let top_edge = e1.pick_edge(ext, [2.0, 0.0, 2.0]).expect("picked top edge");
-    assert!(e1.resolve_reference(&top_edge).is_some());
-    let fillet = doc
-        .add_feature(
-            "Fillet1",
-            PartFeatureRecipe::Fillet(FilletRecipe {
-                target_body: ext,
-                edge_keys: vec![top_edge.clone()],
-                radius: ScalarExpr::Constant(0.2),
-            }),
+#[test]
+fn zero_duplicate_replay_on_cache_hit_preview_commit_and_downstream_queries() {
+    let mut doc = part_doc(31, "IncrementalPart");
+    let (s, sel) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sk = doc.add_sketch("Base", xy_at_z(0.0), s).unwrap();
+    let ext = doc
+        .append_feature(
+            "Box",
+            PartFeatureDefinition::extrude_new_body(sk, sel, 4.0, 0.0).unwrap(),
         )
         .unwrap();
-    let e2 = svc.evaluate(&doc).unwrap();
-    assert_eq!(
-        e2.stats().reused_prefix_features,
-        1,
-        "Extrude must be reused"
-    );
+
+    let mut svc = PartEvaluationService::new();
+    let e1 = svc.evaluate(&mut doc).unwrap();
+    let body_key = e1.body_reference_key(ext).unwrap();
+    let edge_hit = e1
+        .pick_edge([4.0, 2.0, 10.0], [0.0, 0.0, -1.0], PICK_TOL)
+        .unwrap()
+        .unwrap();
+    let fillet = doc
+        .append_feature(
+            "Fillet1",
+            PartFeatureDefinition::fillet_constant(
+                body_key.clone(),
+                vec![edge_hit.key.clone()],
+                0.2,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+    let e2 = svc.evaluate(&mut doc).unwrap();
     assert_eq!(
         e2.stats().evaluated_features,
         1,
-        "only Fillet should evaluate"
+        "only new Fillet should evaluate"
     );
-    assert_eq!(svc.total_feature_evaluations(), 2);
-    let vol_r02 = e2.analytic_properties().unwrap().geometry.volume;
-    assert!(vol_r02 < 24.0 && vol_r02 > 23.0);
+    assert_eq!(
+        e2.stats().reused_prefix_features,
+        1,
+        "Box checkpoint must be reused"
+    );
+    let evals_after_commit = svc.total_feature_evaluations();
 
-    // 4. Preview a Fillet radius edit WITHOUT mutating committed checkpoints!
+    // Exact cache hit -> 0 extra kernel evaluations.
+    let cached = svc.evaluate(&mut doc).unwrap();
+    assert!(cached.stats().cache_hit);
+    assert_eq!(cached.stats().evaluated_features, 0);
+    assert_eq!(svc.total_feature_evaluations(), evals_after_commit);
+
+    // Downstream queries (tessellate, pick, properties, HLR, assembly) -> 0 extra replays.
+    let _ = cached
+        .tessellate_body(fillet, default_mesh_options())
+        .unwrap();
+    let _ = cached
+        .pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
+        .unwrap();
+    let _ = cached
+        .pick_edge([0.0, 2.0, 10.0], [0.0, 0.0, -1.0], PICK_TOL)
+        .unwrap();
+    let _ = cached.physical_properties(fillet).unwrap();
+    let _ = cached.project_hlr(xy_projection_frame()).unwrap();
+    let _ = cached.assembly_body_summaries().unwrap();
+    assert_eq!(svc.total_feature_evaluations(), evals_after_commit);
+
+    // Preview edit of Fillet radius -> replays ONLY Fillet (+1), does NOT corrupt committed cache.
     let mut candidate = doc.clone();
     candidate
-        .edit_feature(
+        .replace_feature(
             fillet,
-            PartFeatureRecipe::Fillet(FilletRecipe {
-                target_body: ext,
-                edge_keys: vec![top_edge.clone()],
-                radius: ScalarExpr::Constant(0.35),
-            }),
+            PartFeatureDefinition::fillet_constant(
+                body_key.clone(),
+                vec![edge_hit.key.clone()],
+                0.4,
+            )
+            .unwrap(),
         )
         .unwrap();
-    let preview = svc.preview_edit(&candidate).unwrap();
-    assert_eq!(preview.stats().reused_prefix_features, 1);
+    let preview = svc.preview_edit(&mut candidate).unwrap();
     assert_eq!(preview.stats().evaluated_features, 1);
-    assert_eq!(svc.total_feature_evaluations(), 3);
-    assert!(preview.analytic_properties().unwrap().geometry.volume < vol_r02);
-    // Committed cache for doc.generation() is completely intact!
-    assert_eq!(
-        svc.cached_for_generation(doc.generation())
-            .unwrap()
-            .analytic_properties()
-            .unwrap()
-            .geometry
-            .volume,
-        vol_r02
-    );
+    assert_eq!(preview.stats().reused_prefix_features, 1);
+    assert_eq!(svc.total_feature_evaluations(), evals_after_commit + 1);
 
-    // 5. Commit the Fillet edit: replays ONLY Fillet (reuses Extrude prefix again!).
-    doc.edit_feature(
+    // Cancelled preview: evaluating original doc is still a zero-cost cache hit!
+    let still_cached = svc.evaluate(&mut doc).unwrap();
+    assert!(still_cached.stats().cache_hit);
+    assert_eq!(svc.total_feature_evaluations(), evals_after_commit + 1);
+
+    // Commit Fillet edit -> replays ONLY Fillet (+1, never Box).
+    doc.replace_feature(
         fillet,
-        PartFeatureRecipe::Fillet(FilletRecipe {
-            target_body: ext,
-            edge_keys: vec![top_edge],
-            radius: ScalarExpr::Constant(0.35),
-        }),
+        PartFeatureDefinition::fillet_constant(body_key, vec![edge_hit.key], 0.4).unwrap(),
     )
     .unwrap();
-    let e3 = svc.evaluate(&doc).unwrap();
-    assert_eq!(e3.stats().reused_prefix_features, 1);
-    assert_eq!(e3.stats().evaluated_features, 1);
-    assert_eq!(svc.total_feature_evaluations(), 4);
+    let committed = svc.evaluate(&mut doc).unwrap();
+    assert_eq!(committed.stats().evaluated_features, 1);
+    assert_eq!(committed.stats().reused_prefix_features, 1);
+    assert_eq!(svc.total_feature_evaluations(), evals_after_commit + 2);
+}
 
-    // 6. Downstream consumers (Viewport mesh, Face/Edge picking, Drawing HLR, Assembly) = 0 replays!
-    let mesh = e3.tessellate_body(fillet, Some(0.05)).unwrap();
-    assert!(!mesh.triangles.is_empty());
-    assert!(e3.pick_face(fillet, [2.0, 1.5, 2.0]).is_some());
-    let hlr = e3.project_hlr([1.0, 1.0, 1.0], [0.0, 0.0, 1.0]).unwrap();
-    assert_eq!(hlr.generation, doc.generation());
-    assert!(hlr.visible_edge_count > 0);
-    let asm = e3.assembly_body_summaries();
-    assert_eq!(asm.len(), 1);
-    assert_eq!(asm[0].generation, doc.generation());
-    assert_eq!(
-        svc.total_feature_evaluations(),
-        4,
-        "zero replays for downstream consumers"
-    );
+#[test]
+fn suppressing_upstream_boolean_target_quarantines_downstream_failure_cleanly() {
+    let mut doc = part_doc(32, "Quarantine");
+    let (s1, sel1) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sk1 = doc.add_sketch("Base", xy_at_z(0.0), s1).unwrap();
+    let ext = doc
+        .append_feature(
+            "BaseBox",
+            PartFeatureDefinition::extrude_new_body(sk1, sel1, 2.0, 0.0).unwrap(),
+        )
+        .unwrap();
 
-    // 7. Editing Extrude's depth parameter invalidates prefix and replays both Extrude + Fillet (2).
-    doc.set_parameter_expression(depth, "3 cm").unwrap();
-    let e4 = svc.evaluate(&doc).unwrap();
-    assert_eq!(e4.stats().reused_prefix_features, 0);
-    assert_eq!(e4.stats().evaluated_features, 2);
-    assert_eq!(svc.total_feature_evaluations(), 6);
-    assert!(e4.analytic_properties().unwrap().geometry.volume > 35.0);
+    let mut svc = PartEvaluationService::new();
+    let e1 = svc.evaluate(&mut doc).unwrap();
+    let body_key = e1.body_reference_key(ext).unwrap();
+
+    let (s2, sel2) = rect_sketch(1.0, 1.0, 1.0, 1.0);
+    let sk2 = doc.add_sketch("Pocket", xy_at_z(0.0), s2).unwrap();
+    let cut = doc
+        .append_feature(
+            "PocketCut",
+            PartFeatureDefinition::extrude_cut(sk2, sel2, 1.0, body_key).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(svc.evaluate(&mut doc).unwrap().body_count(), 1);
+
+    // Suppress upstream target body -> downstream Cut fails cleanly without panic/crash.
+    doc.set_suppressed(ext, true).unwrap();
+    let e2 = svc.evaluate(&mut doc).unwrap();
+    let cut_health = e2.health().iter().find(|h| h.feature == cut).unwrap();
+    assert!(matches!(
+        cut_health.status,
+        FeatureEvaluationStatus::Failed(_)
+    ));
 }

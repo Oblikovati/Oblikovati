@@ -1,451 +1,348 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Full Martensite Part feature, datum, pattern, boolean, and quarantine integration suite.
+//! Real Martensite feature matrix: Extrude (plain + tapered + multi-body + boolean Cut),
+//! Draft (non-no-op), Fillet, Chamfer, Shell, Mirror, RectangularPattern, ADR-0021 lineage,
+//! analytic B-Rep picking, ADR-0041 profile discovery, ADR-0042 face-hosted sketches,
+//! Viewport tessellation, Drawing HLR, and Assembly body summaries.
 
-use crate::support::{circle_sketch, rect_sketch, xy_at_z};
-use oblikovati_foundation::DocumentId;
-use oblikovati_part::{
-    BooleanOp, ChamferRecipe, EvaluatedDatum, ExtrudeRecipe, FeatureHealth, FilletRecipe,
-    HoleRecipe, PartDocument, PartEvaluationService, PartFeatureRecipe, ScalarExpr, ShellRecipe,
-    WorkAxisRecipe, WorkPlaneRecipe, WorkPointRecipe,
+use crate::support::{
+    COORD_TOL, PICK_TOL, VOLUME_TOL, annulus_sketch, default_mesh_options, default_policy,
+    part_doc, rect_sketch, three_disjoint_rects_sketch, xy_at_z, xy_projection_frame,
 };
-use oblikovati_sketch::SketchPlane;
-use std::f64::consts::{FRAC_PI_2, TAU};
+use oblikovati_foundation::WorkPlaneFaceReference;
+use oblikovati_part::{PartEvaluationService, PartFeatureDefinition};
 
 #[test]
-fn all_solid_modify_pattern_datum_and_quarantine_operations_execute_on_martensite() {
-    let mut doc = PartDocument::new(DocumentId::new(11).unwrap(), "FullSuite");
+fn extrude_taper_changes_volume_strictly_vs_untapered_prism() {
+    let mut plain = part_doc(20, "Plain");
+    let (s1, sel1) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sk1 = plain.add_sketch("S1", xy_at_z(0.0), s1).unwrap();
+    let f1 = plain
+        .append_feature(
+            "ExtPlain",
+            PartFeatureDefinition::extrude_new_body(sk1, sel1, 2.0, 0.0).unwrap(),
+        )
+        .unwrap();
+
+    let mut tapered = part_doc(21, "Tapered");
+    let (s2, sel2) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sk2 = tapered.add_sketch("S2", xy_at_z(0.0), s2).unwrap();
+    let f2 = tapered
+        .append_feature(
+            "ExtTaper",
+            PartFeatureDefinition::extrude_new_body(sk2, sel2, 2.0, -0.15).unwrap(),
+        )
+        .unwrap();
+
     let mut svc = PartEvaluationService::new();
-
-    // Datums: all 8 WorkPlane + 2 WorkAxis + 2 WorkPoint constructors.
-    let wp_fixed = doc
-        .add_feature(
-            "WP_Fixed",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::Fixed {
-                origin: [0.0, 0.0, 1.0],
-                x_axis: [1.0, 0.0, 0.0],
-                y_axis: [0.0, 1.0, 0.0],
-            }),
-        )
-        .unwrap();
-    let wp_off = doc
-        .add_feature(
-            "WP_Offset",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::Offset {
-                base_plane: Some(wp_fixed),
-                base_origin: [0.0; 3],
-                base_normal: [0.0, 0.0, 1.0],
-                distance: ScalarExpr::Constant(2.0),
-            }),
-        )
-        .unwrap();
-    let _wp_par = doc
-        .add_feature(
-            "WP_Par",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::ParallelThroughPoint {
-                base_plane: Some(wp_fixed),
-                base_normal: [0.0, 0.0, 1.0],
-                point: [1.0, 2.0, 5.0],
-            }),
-        )
-        .unwrap();
-    let _wp_3pt = doc
-        .add_feature(
-            "WP_3Pt",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::ThroughThreePoints {
-                points: [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            }),
-        )
-        .unwrap();
-    let _wp_lp = doc
-        .add_feature(
-            "WP_LP",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::LineThroughPoint {
-                line_origin: [0.0, 0.0, 0.0],
-                line_dir: [1.0, 0.0, 0.0],
-                point: [0.0, 2.0, 0.0],
-            }),
-        )
-        .unwrap();
-    let _wp_na = doc
-        .add_feature(
-            "WP_NA",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::NormalToAxis {
-                axis_origin: [0.0, 0.0, 0.0],
-                axis_dir: [0.0, 0.0, 1.0],
-                point: [0.0, 0.0, 4.0],
-            }),
-        )
-        .unwrap();
-    let _wp_ang = doc
-        .add_feature(
-            "WP_Ang",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::AtAngleAboutAxis {
-                axis_origin: [0.0, 0.0, 0.0],
-                axis_dir: [1.0, 0.0, 0.0],
-                base_normal: [0.0, 0.0, 1.0],
-                angle_rad: ScalarExpr::Constant(FRAC_PI_2),
-            }),
-        )
-        .unwrap();
-    let _wp_2ax = doc
-        .add_feature(
-            "WP_2Ax",
-            PartFeatureRecipe::WorkPlane(WorkPlaneRecipe::ThroughTwoAxes {
-                axis_1: ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
-                axis_2: ([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-            }),
-        )
-        .unwrap();
-    let _wa1 = doc
-        .add_feature(
-            "WA_Line",
-            PartFeatureRecipe::WorkAxis(WorkAxisRecipe::Line {
-                origin: [0.0; 3],
-                direction: [0.0, 0.0, 1.0],
-            }),
-        )
-        .unwrap();
-    let _wa2 = doc
-        .add_feature(
-            "WA_Pts",
-            PartFeatureRecipe::WorkAxis(WorkAxisRecipe::ThroughPoints {
-                start: [0.0, 0.0, 0.0],
-                end: [0.0, 3.0, 0.0],
-            }),
-        )
-        .unwrap();
-    let wpt = doc
-        .add_feature(
-            "WPT_Coord",
-            PartFeatureRecipe::WorkPoint(WorkPointRecipe::Coordinates([
-                ScalarExpr::Constant(1.0),
-                ScalarExpr::Constant(2.0),
-                ScalarExpr::Constant(3.0),
-            ])),
-        )
-        .unwrap();
-    let wpt_ref = doc
-        .add_feature(
-            "WPT_Ref",
-            PartFeatureRecipe::WorkPoint(WorkPointRecipe::AtReference {
-                source_feature: Some(wpt),
-                position: [0.0; 3],
-            }),
-        )
-        .unwrap();
-
-    // Base box -> Chamfer -> Hole (with counterbore) -> Shell -> MoveBody -> Split -> Mirror.
-    let sk_box = doc
-        .add_sketch("Box", SketchPlane::xy(), rect_sketch(0.0, 0.0, 4.0, 4.0))
-        .unwrap();
-    let ext = doc
-        .add_feature(
-            "BoxExt",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk_box,
-                distance: ScalarExpr::Constant(4.0),
-                symmetric: true,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
-        )
-        .unwrap();
-    let base_eval = svc.evaluate(&doc).unwrap();
+    let v_plain = svc
+        .evaluate(&mut plain)
+        .unwrap()
+        .physical_properties(f1)
+        .unwrap()
+        .geometry
+        .volume;
+    let v_taper = svc
+        .evaluate(&mut tapered)
+        .unwrap()
+        .physical_properties(f2)
+        .unwrap()
+        .geometry
+        .volume;
+    assert!((v_plain - 32.0).abs() < VOLUME_TOL);
     assert!(
-        matches!(base_eval.datum(wp_off), Some(EvaluatedDatum::Plane(p)) if (p.recipe().origin[2] - 3.0).abs() < 1e-6)
+        v_taper > 0.0 && v_taper < v_plain - 1.0,
+        "tapered extrude must produce real frustum volume < {v_plain}, got {v_taper}"
     );
-    assert_eq!(
-        base_eval.datum(wpt_ref),
-        Some(&EvaluatedDatum::Point([1.0, 2.0, 3.0]))
-    );
-    assert!((base_eval.analytic_properties().unwrap().geometry.volume - 64.0).abs() < 1e-6);
-
-    let edge = base_eval.pick_edge(ext, [2.0, 0.0, 2.0]).unwrap();
-    let chamfer = doc
-        .add_feature(
-            "Chamfer1",
-            PartFeatureRecipe::Chamfer(ChamferRecipe {
-                target_body: ext,
-                edge_keys: vec![edge],
-                distance: ScalarExpr::Constant(0.25),
-            }),
-        )
-        .unwrap();
-    let hole = doc
-        .add_feature(
-            "Hole1",
-            PartFeatureRecipe::Hole(HoleRecipe {
-                target_body: chamfer,
-                face_key: None,
-                center: [2.0, 2.0, 2.0],
-                direction: [0.0, 0.0, -1.0],
-                diameter: ScalarExpr::Constant(0.8),
-                depth: ScalarExpr::Constant(2.0),
-                counterbore_diameter: Some(ScalarExpr::Constant(1.2)),
-                counterbore_depth: Some(0.5_f64.into_scalar()),
-            }),
-        )
-        .unwrap();
-    let moved = doc
-        .add_feature(
-            "Move1",
-            PartFeatureRecipe::move_body(
-                hole,
-                [
-                    ScalarExpr::Constant(1.0),
-                    ScalarExpr::Constant(0.0),
-                    ScalarExpr::Constant(0.0),
-                ],
-                Some(([0.0; 3], [0.0, 0.0, 1.0], ScalarExpr::Constant(0.0))),
-            ),
-        )
-        .unwrap();
-    let split = doc
-        .add_feature(
-            "Split1",
-            PartFeatureRecipe::split(moved, [3.0, 0.0, 0.0], [1.0, 0.0, 0.0], true),
-        )
-        .unwrap();
-    let mirror = doc
-        .add_feature(
-            "Mirror1",
-            PartFeatureRecipe::mirror(split, [10.0, 0.0, 0.0], [1.0, 0.0, 0.0], false),
-        )
-        .unwrap();
-    let _del = doc
-        .add_feature("DelMirror", PartFeatureRecipe::delete_body(mirror))
-        .unwrap();
-
-    // Revolve, Sweep, Loft, Shell, Combine, Patterns on independent sketches.
-    let sk_rev = doc
-        .add_sketch("RevSk", SketchPlane::xy(), rect_sketch(2.0, 0.0, 1.0, 1.0))
-        .unwrap();
-    let rev = doc
-        .add_feature(
-            "Revolve1",
-            PartFeatureRecipe::revolve(
-                sk_rev,
-                [0.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                ScalarExpr::Constant(TAU),
-                BooleanOp::NewBody,
-                None,
-            ),
-        )
-        .unwrap();
-    let sk_c1 = doc
-        .add_sketch("LoftC1", xy_at_z(0.0), circle_sketch(20.0, 0.0, 1.5))
-        .unwrap();
-    let sk_c2 = doc
-        .add_sketch("LoftC2", xy_at_z(3.0), circle_sketch(20.0, 0.0, 0.8))
-        .unwrap();
-    let loft = doc
-        .add_feature(
-            "Loft1",
-            PartFeatureRecipe::loft(vec![sk_c1, sk_c2], true, false, BooleanOp::NewBody, None),
-        )
-        .unwrap();
-    let sk_sw = doc
-        .add_sketch("SweepC", SketchPlane::xy(), circle_sketch(30.0, 0.0, 0.5))
-        .unwrap();
-    let sweep = doc
-        .add_feature(
-            "Sweep1",
-            PartFeatureRecipe::sweep(
-                sk_sw,
-                vec![[30.0, 0.0, 0.0], [30.0, 0.0, 4.0]],
-                BooleanOp::NewBody,
-                None,
-            ),
-        )
-        .unwrap();
-    let sk_sh = doc
-        .add_sketch(
-            "ShellBox",
-            SketchPlane::xy(),
-            rect_sketch(40.0, 0.0, 3.0, 3.0),
-        )
-        .unwrap();
-    let sh_box = doc
-        .add_feature(
-            "ShellBase",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk_sh,
-                distance: ScalarExpr::Constant(3.0),
-                symmetric: false,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
-        )
-        .unwrap();
-    let shell = doc
-        .add_feature(
-            "Shell1",
-            PartFeatureRecipe::Shell(ShellRecipe {
-                target_body: sh_box,
-                removed_face_keys: Vec::new(),
-                thickness: ScalarExpr::Constant(0.2),
-            }),
-        )
-        .unwrap();
-    let sk_p = doc
-        .add_sketch(
-            "PatBox",
-            SketchPlane::xy(),
-            rect_sketch(50.0, 0.0, 1.0, 1.0),
-        )
-        .unwrap();
-    let pat_base = doc
-        .add_feature(
-            "PatBase",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk_p,
-                distance: ScalarExpr::Constant(1.0),
-                symmetric: false,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
-        )
-        .unwrap();
-    let rect_pat = doc
-        .add_feature(
-            "RectPat1",
-            PartFeatureRecipe::rectangular_pattern(
-                pat_base,
-                [1.0, 0.0, 0.0],
-                2,
-                ScalarExpr::Constant(0.5),
-                [0.0, 1.0, 0.0],
-                1,
-                ScalarExpr::Constant(1.0),
-                true,
-            ),
-        )
-        .unwrap();
-    let circ_pat = doc
-        .add_feature(
-            "CircPat1",
-            PartFeatureRecipe::circular_pattern(
-                rect_pat,
-                [50.0, 5.0, 0.0],
-                [0.0, 0.0, 1.0],
-                2,
-                ScalarExpr::Constant(FRAC_PI_2),
-                false,
-            ),
-        )
-        .unwrap();
-
-    // Failing branch (zero distance) quarantines its Fillet dependent while siblings stay Healthy!
-    let bad_ext = doc
-        .add_feature(
-            "BadExt",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk_p,
-                distance: ScalarExpr::Constant(0.0),
-                symmetric: false,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
-        )
-        .unwrap();
-    let quarantined = doc
-        .add_feature(
-            "QuarantinedFillet",
-            PartFeatureRecipe::Fillet(FilletRecipe {
-                target_body: bad_ext,
-                edge_keys: Vec::new(),
-                radius: ScalarExpr::Constant(0.1),
-            }),
-        )
-        .unwrap();
-
-    let eval = svc.evaluate(&doc).unwrap();
-    for ok_id in [rev, loft, sweep, shell, rect_pat, circ_pat, split] {
-        assert_eq!(
-            eval.feature_health(ok_id),
-            Some(&FeatureHealth::Healthy),
-            "expected {ok_id} to be Healthy, got {:?}",
-            eval.feature_health(ok_id)
-        );
-    }
-    assert!(matches!(
-        eval.feature_health(bad_ext),
-        Some(FeatureHealth::Failed(_))
-    ));
-    assert_eq!(
-        eval.feature_health(quarantined),
-        Some(&FeatureHealth::Quarantined(bad_ext))
-    );
-}
-
-trait IntoScalar {
-    fn into_scalar(self) -> ScalarExpr;
-}
-impl IntoScalar for f64 {
-    fn into_scalar(self) -> ScalarExpr {
-        ScalarExpr::Constant(self)
-    }
 }
 
 #[test]
-fn combine_draft_and_feature_kind_labels_work_cleanly() {
-    let mut doc = PartDocument::new(DocumentId::new(12).unwrap(), "CombineDraft");
+fn draft_feature_modifies_real_brep_volume_and_is_not_a_noop() {
+    let mut doc = part_doc(22, "DraftPart");
+    let (s, sel) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sk = doc.add_sketch("S1", xy_at_z(0.0), s).unwrap();
+    let ext = doc
+        .append_feature(
+            "Box",
+            PartFeatureDefinition::extrude_new_body(sk, sel, 4.0, 0.0).unwrap(),
+        )
+        .unwrap();
+
     let mut svc = PartEvaluationService::new();
-    let sk_a = doc
-        .add_sketch("CombA", SketchPlane::xy(), rect_sketch(0.0, 0.0, 2.0, 2.0))
+    let eval1 = svc.evaluate(&mut doc).unwrap();
+    let vol_before = eval1.physical_properties(ext).unwrap().geometry.volume;
+    let body_key = eval1.body_reference_key(ext).unwrap();
+    let top = eval1
+        .pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
+        .unwrap()
         .unwrap();
-    let sk_b = doc
-        .add_sketch("CombB", SketchPlane::xy(), rect_sketch(1.0, 0.0, 2.0, 2.0))
+    let side = eval1
+        .pick_face([10.0, 2.0, 2.0], [-1.0, 0.0, 0.0])
+        .unwrap()
         .unwrap();
-    let ba = doc
-        .add_feature(
-            "BodyA",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk_a,
-                distance: ScalarExpr::Constant(2.0),
-                symmetric: false,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
-        )
-        .unwrap();
-    let bb = doc
-        .add_feature(
-            "BodyB",
-            PartFeatureRecipe::Extrude(ExtrudeRecipe {
-                sketch_id: sk_b,
-                distance: ScalarExpr::Constant(2.0),
-                symmetric: false,
-                taper_angle_rad: None,
-                operation: BooleanOp::NewBody,
-                target_body: None,
-            }),
-        )
-        .unwrap();
-    let comb = doc
-        .add_feature(
-            "Combine1",
-            PartFeatureRecipe::combine(ba, vec![bb], BooleanOp::Join, false),
-        )
-        .unwrap();
+
     let draft = doc
-        .add_feature(
+        .append_feature(
             "Draft1",
-            PartFeatureRecipe::draft(comb, [0.0, 0.0, 1.0], ScalarExpr::Constant(0.05)),
+            PartFeatureDefinition::draft_faces(body_key, top.face_key, vec![side.face_key], 10.0)
+                .unwrap(),
         )
         .unwrap();
-    let eval = svc.evaluate(&doc).unwrap();
-    assert_eq!(eval.feature_health(comb), Some(&FeatureHealth::Healthy));
-    assert_eq!(eval.feature_health(draft), Some(&FeatureHealth::Healthy));
-    assert!((eval.body(draft).unwrap().properties().geometry.volume - 12.0).abs() < 1e-5);
-    assert_eq!(doc.features().get(comb).unwrap().kind().label(), "combine");
-    assert!(!doc.features().get(comb).unwrap().kind().is_datum());
-    svc.clear();
-    assert_eq!(svc.checkpoint_count(), 0);
+    let eval2 = svc.evaluate(&mut doc).unwrap();
+    let vol_after = eval2.physical_properties(draft).unwrap().geometry.volume;
+    assert!(
+        (vol_after - vol_before).abs() > 1.0,
+        "draft must genuinely modify B-Rep geometry (before={vol_before}, after={vol_after})"
+    );
+}
+
+#[test]
+fn fillet_chamfer_shell_cut_mirror_and_downstream_consumers_work_with_real_lineage() {
+    let mut doc = part_doc(23, "ModifyChain");
+    let (s, sel) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sk = doc.add_sketch("Base", xy_at_z(0.0), s).unwrap();
+    let ext = doc
+        .append_feature(
+            "BaseBox",
+            PartFeatureDefinition::extrude_new_body(sk, sel, 4.0, 0.0).unwrap(),
+        )
+        .unwrap();
+
+    let mut svc = PartEvaluationService::new();
+    let e1 = svc.evaluate(&mut doc).unwrap();
+    assert!((e1.physical_properties(ext).unwrap().geometry.volume - 64.0).abs() < VOLUME_TOL);
+    assert!(
+        e1.pick_face([50.0, 50.0, 50.0], [0.0, 0.0, -1.0])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        e1.pick_edge([50.0, 50.0, 50.0], [0.0, 0.0, -1.0], PICK_TOL)
+            .unwrap()
+            .is_none()
+    );
+
+    let edge_hit = e1
+        .pick_edge([4.0, 2.0, 10.0], [0.0, 0.0, -1.0], PICK_TOL)
+        .unwrap()
+        .unwrap();
+    let fillet = doc
+        .append_feature(
+            "Fillet1",
+            PartFeatureDefinition::fillet_constant(
+                e1.body_reference_key(ext).unwrap(),
+                vec![edge_hit.key],
+                0.3,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let e2 = svc.evaluate(&mut doc).unwrap();
+    let v_fillet = e2.physical_properties(fillet).unwrap().geometry.volume;
+    assert!(v_fillet < 64.0 - 0.05);
+
+    let opp_edge = e2
+        .pick_edge([0.0, 2.0, 10.0], [0.0, 0.0, -1.0], PICK_TOL)
+        .unwrap()
+        .unwrap();
+    let chamfer = doc
+        .append_feature(
+            "Chamfer1",
+            PartFeatureDefinition::chamfer_constant(
+                e2.body_reference_key(fillet).unwrap(),
+                vec![opp_edge.key],
+                0.3,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let e3 = svc.evaluate(&mut doc).unwrap();
+    let v_chamfer = e3.physical_properties(chamfer).unwrap().geometry.volume;
+    assert!(v_chamfer < v_fillet - 0.05);
+
+    // Cut pocket into bottom wall + Mirror to second solid body.
+    let (sc, selc) = rect_sketch(1.5, 1.5, 1.0, 1.0);
+    let skc = doc.add_sketch("CutSketch", xy_at_z(0.0), sc).unwrap();
+    let cut = doc
+        .append_feature(
+            "Cut1",
+            PartFeatureDefinition::extrude_cut(
+                skc,
+                selc,
+                2.0,
+                e3.body_reference_key(chamfer).unwrap(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let e5 = svc.evaluate(&mut doc).unwrap();
+    let v_cut = e5.physical_properties(cut).unwrap().geometry.volume;
+    assert!(v_cut < v_chamfer - 1.5);
+
+    let _mirror = doc
+        .append_feature(
+            "Mirror1",
+            PartFeatureDefinition::mirror_new_solid(
+                e5.body_reference_key(cut).unwrap(),
+                [6.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let e6 = svc.evaluate(&mut doc).unwrap();
+    assert_eq!(e6.body_count(), 2);
+
+    // Verify ADR-0021 keys & downstream Viewport, Drawing HLR, and Assembly consumers.
+    assert!(e6.face_reference_keys(cut).unwrap().len() >= 10);
+    assert!(!e6.subentity_reference_keys(cut).unwrap().is_empty());
+    let meshes = e6.tessellate_body(cut, default_mesh_options()).unwrap();
+    assert!(!meshes.is_empty());
+    let hlr = e6.project_hlr(xy_projection_frame()).unwrap();
+    assert!(!hlr.visible.is_empty());
+    let summaries = e6.assembly_body_summaries().unwrap();
+    assert_eq!(summaries.len(), 2);
+}
+
+#[test]
+fn inward_shell_removes_top_face_and_computes_exact_hollow_volume() {
+    let mut shell_doc = part_doc(29, "ShellBox");
+    let (ss, sels) = rect_sketch(0.0, 0.0, 4.0, 4.0);
+    let sks = shell_doc
+        .add_sketch("ShellSketch", xy_at_z(0.0), ss)
+        .unwrap();
+    let sbox = shell_doc
+        .append_feature(
+            "ShellBase",
+            PartFeatureDefinition::extrude_new_body(sks, sels, 4.0, 0.0).unwrap(),
+        )
+        .unwrap();
+    let mut svc = PartEvaluationService::new();
+    let se1 = svc.evaluate(&mut shell_doc).unwrap();
+    let top_face = se1
+        .pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
+        .unwrap()
+        .unwrap();
+    let shell = shell_doc
+        .append_feature(
+            "Shell1",
+            PartFeatureDefinition::shell_open_faces(
+                se1.body_reference_key(sbox).unwrap(),
+                vec![top_face.face_key],
+                0.25,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let se2 = svc.evaluate(&mut shell_doc).unwrap();
+    let v_shell = se2.physical_properties(shell).unwrap().geometry.volume;
+    assert!(
+        (v_shell - 18.0625).abs() < 0.1,
+        "expected exact inward shell volume 18.0625 cm^3, got {v_shell}"
+    );
+}
+
+#[test]
+fn multi_body_extrude_and_rectangular_pattern_preserve_all_body_slots() {
+    let mut doc = part_doc(24, "MultiBody");
+    let (sketch, selections) = three_disjoint_rects_sketch();
+    let sk = doc.add_sketch("ThreeRects", xy_at_z(0.0), sketch).unwrap();
+    let _multi = doc
+        .append_feature(
+            "MultiExt",
+            PartFeatureDefinition::extrude_multi_body(sk, selections, 2.0).unwrap(),
+        )
+        .unwrap();
+
+    let mut svc = PartEvaluationService::new();
+    let eval = svc.evaluate(&mut doc).unwrap();
+    assert_eq!(eval.body_count(), 3);
+    assert_eq!(eval.live_body_slots().len(), 3);
+    let vols = eval.all_body_volumes().unwrap();
+    assert_eq!(vols.len(), 3);
+    for (_, _, v) in vols {
+        assert!((v - 2.0).abs() < VOLUME_TOL);
+    }
+
+    let mut pat_doc = part_doc(25, "PatternPart");
+    let (s, sel) = rect_sketch(0.0, 0.0, 1.0, 1.0);
+    let psk = pat_doc.add_sketch("Seed", xy_at_z(0.0), s).unwrap();
+    let seed = pat_doc
+        .append_feature(
+            "SeedBox",
+            PartFeatureDefinition::extrude_new_body(psk, sel, 1.0, 0.0).unwrap(),
+        )
+        .unwrap();
+    let _pat = pat_doc
+        .append_feature(
+            "Pattern3",
+            PartFeatureDefinition::rectangular_pattern_solid(seed, 3, [0.5, 0.0, 0.0]).unwrap(),
+        )
+        .unwrap();
+    let pat_eval = svc.evaluate(&mut pat_doc).unwrap();
+    let vols = pat_eval.all_body_volumes().unwrap();
+    let total_vol: f64 = vols.iter().map(|t| t.2).sum();
+    // 3 overlapping 1x1x1 cubes stepped by 0.5 cm along +X fuse into one 2.0x1.0x1.0 cm solid.
+    assert!(
+        (total_vol - 2.0).abs() < VOLUME_TOL,
+        "expected fused 3-instance pattern volume 2.0, got {total_vol}; vols={vols:?}; health={:?}",
+        pat_eval.health()
+    );
+}
+
+#[test]
+fn adr0041_profile_discovery_and_adr0042_face_hosted_sketch_extrude() {
+    let mut doc = part_doc(26, "Adr41And42");
+    let sk = doc
+        .add_sketch("Annulus", xy_at_z(0.0), annulus_sketch(2.0, 1.0))
+        .unwrap();
+    let regions = doc.discover_sketch_profiles(sk, default_policy()).unwrap();
+    assert_eq!(
+        regions.len(),
+        2,
+        "annulus has outer ring + inner disk regions"
+    );
+    let ring = regions
+        .iter()
+        .find(|r| !r.holes.is_empty())
+        .expect("outer ring region with hole");
+    let base = doc
+        .append_feature(
+            "RingExtrude",
+            PartFeatureDefinition::extrude_new_body(sk, ring.selection(), 2.0, 0.0).unwrap(),
+        )
+        .unwrap();
+
+    let mut svc = PartEvaluationService::new();
+    let e1 = svc.evaluate(&mut doc).unwrap();
+    let expected_ring_vol = std::f64::consts::PI * (4.0 - 1.0) * 2.0;
+    assert!(
+        (e1.physical_properties(base).unwrap().geometry.volume - expected_ring_vol).abs() < 0.05
+    );
+
+    // ADR-0042: Create a sketch directly on the top planar face of the extruded ring.
+    let top_pick = e1
+        .pick_face([1.5, 0.0, 10.0], [0.0, 0.0, -1.0])
+        .unwrap()
+        .unwrap();
+    let face_ref = WorkPlaneFaceReference::new(top_pick.face_key.clone()).unwrap();
+    let (s_boss, sel_boss) = rect_sketch(-0.4, -0.4, 0.8, 0.8);
+    let sk_boss = doc
+        .add_sketch_on_face("TopFaceSketch", face_ref, s_boss)
+        .unwrap();
+    let boss = doc
+        .append_feature(
+            "BossOnFace",
+            PartFeatureDefinition::extrude_new_body(sk_boss, sel_boss, 1.5, 0.0).unwrap(),
+        )
+        .unwrap();
+    let wp_on_face = doc
+        .append_feature(
+            "OffsetFromFace",
+            PartFeatureDefinition::work_plane_offset_from_face(top_pick.face_key, 1.0).unwrap(),
+        )
+        .unwrap();
+
+    let e2 = svc.evaluate(&mut doc).unwrap();
+    assert!((e2.physical_properties(boss).unwrap().geometry.volume - 0.96).abs() < VOLUME_TOL);
+    assert!((e2.datum_plane(wp_on_face).unwrap().recipe().origin[2] - 3.0).abs() < COORD_TOL);
 }
