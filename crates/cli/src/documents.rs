@@ -37,7 +37,7 @@ fn load<F: DocumentFiles>(
     command: &str,
 ) -> Result<u64, String> {
     let mut factory = observations::CliObservationFactory;
-    let projection = oblikovati_drawing::DrawingProjectionService;
+    let projection = oblikovati_automation::drawing_projection::DrawingProjectionService;
     owned_host::host(owner, source, version, &mut factory, &projection)
         .open_path(path, true)
         .map_err(|error| format!("{command}: open {path:?}: {error}"))
@@ -75,7 +75,7 @@ fn save_as<F: DocumentFiles>(
     let extension = paths::kind_extension(kind)?;
     let destination = paths::with_extension(&args[1], extension);
     let mut factory = observations::CliObservationFactory;
-    let projection = oblikovati_drawing::DrawingProjectionService;
+    let projection = oblikovati_automation::drawing_projection::DrawingProjectionService;
     let warnings = owned_host::host(owner, source, version, &mut factory, &projection)
         .save_as_path(document, &destination)
         .map_err(|error| format!("save-as: {error}"))?;

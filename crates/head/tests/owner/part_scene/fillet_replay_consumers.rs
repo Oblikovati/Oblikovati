@@ -126,21 +126,21 @@ fn base_view_projects_fillet_cube() {
     )
     .unwrap();
     let fresh = crate::drawing_fixture_replay::evaluate(session.history(), guid).unwrap();
-    let counts = oblikovati_drawing::DrawingProjectionService
+    let counts = oblikovati_automation::drawing_projection::DrawingProjectionService
         .counts_current(session.history(), guid, &view, &fresh)
         .unwrap();
     let current = owner
         .part_scenes
         .current_part(&owner.files, document)
         .unwrap();
-    let cached_counts = oblikovati_drawing::DrawingProjectionService
+    let cached_counts = oblikovati_automation::drawing_projection::DrawingProjectionService
         .counts_current(session.history(), guid, &view, current)
         .unwrap();
     assert_eq!(cached_counts, counts);
-    let cached_lines = oblikovati_drawing::DrawingProjectionService
+    let cached_lines = oblikovati_automation::drawing_projection::DrawingProjectionService
         .saved_lines_current(session.history(), guid, &view, current)
         .unwrap();
-    let fresh_lines = oblikovati_drawing::DrawingProjectionService
+    let fresh_lines = oblikovati_automation::drawing_projection::DrawingProjectionService
         .saved_lines_current(session.history(), guid, &view, &fresh)
         .unwrap();
     assert_eq!(cached_lines, fresh_lines);

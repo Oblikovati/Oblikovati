@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D cutting-plane slicing, cross-hatching, and finite-depth clipping for drawing section views.
-use crate::shaded::ShadedDrawingTriangle;
-use oblikovati_api::types::{
-    DrawingViewStyle, HIDDEN_LINE_REMOVED_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
-};
-use oblikovati_martensite::{BodyPresentationSource, EvaluationFailure, NamedSolid};
-use oblikovati_model::{
-    drawing::{
+use crate::{
+    codec::SavedDrawingLine,
+    model::{
         DrawingBaseViewDefinition, DrawingSectionSpec, SectionDepthMode,
         section_frame_from_cutting_line,
     },
-    feature::part::PartFeatureEvaluation,
+    shaded::{ShadedDrawingTriangle, collect_evaluated_part_triangles},
+    tolerances::{GEOM_EPS, MIN_SECTION_DEPTH_CM, NORM_EPS, SLICE_BOUNDARY_EPS},
 };
-use oblikovati_persistence::package::SavedDrawingLine;
+use oblikovati_api::types::{
+    DrawingViewStyle, HIDDEN_LINE_REMOVED_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
+};
+use oblikovati_assembly::EvaluatedAssembly;
+use oblikovati_foundation::DomainError;
+use oblikovati_part::EvaluatedPart;
 
-const EPS: f64 = 1e-6;
+const EPS: f64 = GEOM_EPS;
 const HATCH_SPACING_MM: f64 = 3.5;
 
 /// Section-projected curves (cut profile, 45-degree hatch lines, and depth-clipped slab edges).
@@ -24,15 +26,38 @@ pub struct SectionProjectionOutput {
     pub max_depth_mm: f64,
 }
 
-/// Slice and project an evaluated part for a drawing section view.
+/// Slice and project an immutable [`EvaluatedPart`] for a drawing section view.
 pub fn project_section_view(
     view: &DrawingBaseViewDefinition,
     parent_scale: f64,
     spec: &DrawingSectionSpec,
     style: DrawingViewStyle,
-    part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    part: &EvaluatedPart,
+) -> Result<SectionProjectionOutput, DomainError> {
+    let raw = collect_evaluated_part_triangles(part)?;
+    project_section_from_meshes(view, parent_scale, spec, style, &raw).map_err(section_err)
+}
+
+/// Slice and project an immutable [`EvaluatedAssembly`] for a drawing section view.
+pub fn project_section_assembly(
+    view: &DrawingBaseViewDefinition,
+    parent_scale: f64,
+    spec: &DrawingSectionSpec,
+    style: DrawingViewStyle,
+    assembly: &EvaluatedAssembly,
+) -> Result<SectionProjectionOutput, DomainError> {
+    let raw = assembly.world_display_triangles(crate::DISPLAY_MESH)?;
+    project_section_from_meshes(view, parent_scale, spec, style, &raw).map_err(section_err)
+}
+
+/// Pure 3D cutting-plane slicing, cross-hatching, and slab projection from pre-tessellated triangles.
+pub fn project_section_from_meshes(
+    view: &DrawingBaseViewDefinition,
+    parent_scale: f64,
+    spec: &DrawingSectionSpec,
+    style: DrawingViewStyle,
+    raw_triangles: &[[[f64; 3]; 3]],
 ) -> Result<SectionProjectionOutput, String> {
-    let raw_triangles = collect_part_triangles(part)?;
     if raw_triangles.is_empty() {
         return Ok(SectionProjectionOutput {
             lines: Vec::new(),
@@ -40,15 +65,17 @@ pub fn project_section_view(
             max_depth_mm: 0.0,
         });
     }
-    let origin = triangles_center(&raw_triangles);
+    let origin = triangles_center(raw_triangles);
     let basis = section_basis(view, spec)?;
     let plane_origin = cutting_plane_origin(origin, parent_scale, spec, basis);
     let max_depth_cm = match spec.depth_mode {
         SectionDepthMode::Full => None,
-        SectionDepthMode::Distance => Some((spec.depth_distance_mm / 10.0).max(1e-4)),
+        SectionDepthMode::Distance => {
+            Some((spec.depth_distance_mm / 10.0).max(MIN_SECTION_DEPTH_CM))
+        }
     };
     Ok(slice_and_project_triangles(
-        &raw_triangles,
+        raw_triangles,
         view,
         spec,
         style,
@@ -59,18 +86,11 @@ pub fn project_section_view(
     ))
 }
 
-fn collect_part_triangles(
-    part: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-) -> Result<Vec<[[f64; 3]; 3]>, String> {
-    let mut tris = Vec::new();
-    for body in part.ordered_bodies() {
-        for face in body.body_face_display_triangles(crate::DISPLAY_MESH)? {
-            for tri in face {
-                tris.push(tri.positions);
-            }
-        }
+fn section_err(detail: String) -> DomainError {
+    DomainError::Validation {
+        subject: "drawing.section".into(),
+        expected: detail,
     }
-    Ok(tris)
 }
 
 fn triangles_center(tris: &[[[f64; 3]; 3]]) -> [f64; 3] {
@@ -113,7 +133,7 @@ fn cutting_plane_origin(
     let mid = [0.5 * (first[0] + last[0]), 0.5 * (first[1] + last[1])];
     let arrow = spec.arrow_direction();
     let offset_mm = mid[0] * arrow[0] + mid[1] * arrow[1];
-    let offset_cm = offset_mm / (parent_scale.max(1e-6) * 10.0);
+    let offset_cm = offset_mm / (parent_scale.max(GEOM_EPS) * 10.0);
     [
         body_origin[0] + z[0] * offset_cm,
         body_origin[1] + z[1] * offset_cm,
@@ -249,7 +269,7 @@ fn clip_polygon_halfspace(
         let curr_in = curr_s >= -EPS;
         if prev_in != curr_in {
             let denom = prev_s - curr_s;
-            if denom.abs() > 1e-12 {
+            if denom.abs() > NORM_EPS {
                 let t = (prev_s / denom).clamp(0.0, 1.0);
                 out.push([
                     prev[0] + (curr[0] - prev[0]) * t,
@@ -294,7 +314,11 @@ fn intersect_triangle_plane(
         return None;
     }
     let a = pts[0];
-    let b = pts.iter().copied().skip(1).find(|p| dist3(a, *p) > 1e-5)?;
+    let b = pts
+        .iter()
+        .copied()
+        .skip(1)
+        .find(|p| dist3(a, *p) > SLICE_BOUNDARY_EPS)?;
     Some([a, b])
 }
 
@@ -360,7 +384,7 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 fn normalize(v: [f64; 3]) -> [f64; 3] {
     let len = dot(v, v).sqrt();
-    if len <= 1e-12 {
+    if len <= NORM_EPS {
         [0., 0., 1.]
     } else {
         [v[0] / len, v[1] / len, v[2] / len]
@@ -375,107 +399,5 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use oblikovati_api::types::{BASE_VIEW_FRONT, HIDDEN_LINE_VIEW_STYLE};
-    use oblikovati_model::drawing::{SectionArrowheadStyle, SectionCutEdges, SectionMethod};
-
-    fn unit_box_triangles() -> Vec<[[f64; 3]; 3]> {
-        // 4cm x 3cm x 2cm box centered at origin: x in [-2, 2], y in [-1.5, 1.5], z in [-1, 1]
-        let v = [
-            [-2., -1.5, -1.],
-            [2., -1.5, -1.],
-            [2., 1.5, -1.],
-            [-2., 1.5, -1.],
-            [-2., -1.5, 1.],
-            [2., -1.5, 1.],
-            [2., 1.5, 1.],
-            [-2., 1.5, 1.],
-        ];
-        let quads = [
-            [0, 3, 2, 1],
-            [4, 5, 6, 7],
-            [0, 1, 5, 4],
-            [2, 3, 7, 6],
-            [0, 4, 7, 3],
-            [1, 2, 6, 5],
-        ];
-        let mut tris = Vec::new();
-        for [a, b, c, d] in quads {
-            tris.push([v[a], v[b], v[c]]);
-            tris.push([v[a], v[c], v[d]]);
-        }
-        tris
-    }
-
-    fn sample_spec(depth_mode: SectionDepthMode, depth_distance_mm: f64) -> DrawingSectionSpec {
-        DrawingSectionSpec {
-            identifier: "A".into(),
-            sketch_name: "Sketch1".into(),
-            line_points_mm: vec![[0., -20.], [0., 20.]],
-            reversed: false,
-            show_entire_line: true,
-            depth_mode,
-            depth_distance_mm,
-            include_slice: false,
-            slice_whole_part: false,
-            method: SectionMethod::Projected,
-            cut_edges: SectionCutEdges::Smooth,
-            view_projection: SectionMethod::Projected,
-            first_arrowhead: SectionArrowheadStyle::ByStyle,
-            second_arrowhead: SectionArrowheadStyle::ByStyle,
-            scale_from_base: true,
-        }
-    }
-
-    #[test]
-    fn finite_depth_clips_back_wall_triangles() {
-        let tris = unit_box_triangles();
-        let full_spec = sample_spec(SectionDepthMode::Full, 10.0);
-        let dist_spec = sample_spec(SectionDepthMode::Distance, 10.0);
-        let view = DrawingBaseViewDefinition::new_section(
-            "SECTION:1",
-            "VIEW:1",
-            BASE_VIEW_FRONT,
-            1.0,
-            HIDDEN_LINE_VIEW_STYLE,
-            [220., 120.],
-            full_spec.clone(),
-            None,
-        )
-        .unwrap();
-        let origin = triangles_center(&tris);
-        let basis = section_basis(&view, &full_spec).unwrap();
-        let plane = cutting_plane_origin(origin, 1.0, &full_spec, basis);
-
-        let full = slice_and_project_triangles(
-            &tris,
-            &view,
-            &full_spec,
-            HIDDEN_LINE_VIEW_STYLE,
-            origin,
-            plane,
-            basis,
-            None,
-        );
-        let finite = slice_and_project_triangles(
-            &tris,
-            &view,
-            &dist_spec,
-            HIDDEN_LINE_VIEW_STYLE,
-            origin,
-            plane,
-            basis,
-            Some(1.0),
-        );
-        assert!(
-            full.max_depth_mm > finite.max_depth_mm + 5.0,
-            "expected full depth ({}) > finite depth ({})",
-            full.max_depth_mm,
-            finite.max_depth_mm
-        );
-        assert!((finite.max_depth_mm - 10.0).abs() < 1e-6);
-        assert!(!full.lines.is_empty());
-        assert!(!finite.lines.is_empty());
-    }
-}
+#[path = "section_tests.rs"]
+mod tests;

@@ -1,41 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved view geometry is a presentation cache and is never used as model geometry.
 use super::{DocumentPackage, PackageCodecError};
-use oblikovati_model::drawing::{DrawingDocument, DrawingRecipe};
-use serde::{Deserialize, Serialize};
+use oblikovati_model::drawing::DrawingDocument;
 use std::collections::BTreeSet;
 
 pub(super) const SECTION: &str = "presentation/drawing-views-v1";
-/// A line sampled in sheet millimetres for deferred presentation.
-/// Example: `SavedDrawingLine { points: vec![[0., 0.], [1., 0.]], hidden: false }`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SavedDrawingLine {
-    pub points: Vec<[f64; 2]>,
-    pub hidden: bool,
-}
-/// One saved view, identified by its authored sheet and view names.
-/// Example: `SavedDrawingView { sheet: "Sheet:1".into(), view: "Front".into(), lines: vec![] }`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SavedDrawingView {
-    pub sheet: String,
-    pub view: String,
-    pub lines: Vec<SavedDrawingLine>,
-}
-/// The display cache made for one saved drawing recipe.
-/// Example: `SavedDrawingViews { version: SavedDrawingViews::VERSION, drawing_recipe: drawing.recipe().clone(), views: vec![] }`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SavedDrawingViews {
-    pub version: u32,
-    pub drawing_recipe: DrawingRecipe,
-    pub views: Vec<SavedDrawingView>,
-}
-impl SavedDrawingViews {
-    /// The current stream format; example: `views.version == SavedDrawingViews::VERSION`.
-    pub const VERSION: u32 = 1;
-}
+pub use oblikovati_drawing::{SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
 impl DocumentPackage {
     /// Store a complete display cache for this drawing; example: `package.with_saved_drawing_views(&views)?`.
     pub fn with_saved_drawing_views(

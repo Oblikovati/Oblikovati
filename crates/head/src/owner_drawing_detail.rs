@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for creating and editing drawing detail views.
 use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
+use oblikovati_automation::drawing_projection::{project_evaluated_part, sample_shaded_triangles};
 use oblikovati_drawing::{
     clip_detail_lines, clip_detail_shaded, detail_extents_mm, detail_projection_view,
-    project_evaluated_part, sample_shaded_triangles,
 };
 use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle};
 use oblikovati_model::drawing::{
@@ -166,7 +166,9 @@ pub(crate) fn append_detail_projection(
     let extents = detail_extents_mm(definition, parent_scale, spec);
     let center = [definition.center_x_mm, definition.center_y_mm];
     let projected = project_evaluated_part(history, document, &shifted, part)?;
-    let lines = oblikovati_drawing::sample_projection(&projected, style, history, document)?;
+    let lines = oblikovati_automation::drawing_projection::sample_projection(
+        &projected, style, history, document,
+    )?;
     let clipped = clip_detail_lines(lines, center, extents, spec.fence_shape);
     output
         .lines

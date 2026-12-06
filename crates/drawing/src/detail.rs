@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Magnified projection and boundary clipping for drawing detail views.
 use crate::shaded::ShadedDrawingTriangle;
-use oblikovati_model::drawing::{DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec};
-use oblikovati_persistence::package::SavedDrawingLine;
+use crate::{
+    codec::SavedDrawingLine,
+    model::{DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec},
+    tolerances::NORM_EPS,
+};
 
 /// Build a shifted temporary view definition so the fenced point projects onto the detail center.
 pub fn detail_projection_view(
@@ -100,7 +103,7 @@ fn clip_segment_circle(
     let fy = a[1] - center[1];
     let qa = dx * dx + dy * dy;
     let r2 = radius * radius;
-    if qa <= 1e-12 {
+    if qa <= NORM_EPS {
         return (fx * fx + fy * fy <= r2).then_some([a, b]);
     }
     let qb = 2. * (fx * dx + fy * dy);
@@ -141,7 +144,7 @@ fn clip_segment_rect(
         (-dy, a[1] - min_y),
         (dy, max_y - a[1]),
     ] {
-        if p.abs() <= 1e-12 {
+        if p.abs() <= NORM_EPS {
             if q < 0. {
                 return None;
             }
@@ -164,36 +167,5 @@ fn clip_segment_rect(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn circular_clipping_trims_segments_to_radius() {
-        let lines = vec![SavedDrawingLine {
-            points: vec![[0., 0.], [20., 0.]],
-            hidden: false,
-        }];
-        let clipped = clip_detail_lines(lines, [10., 0.], [5., 5.], DetailFenceShape::Circular);
-        assert_eq!(clipped.len(), 1);
-        assert!((clipped[0].points[0][0] - 5.).abs() < 1e-6);
-        assert!((clipped[0].points[1][0] - 15.).abs() < 1e-6);
-    }
-
-    #[test]
-    fn rectangular_clipping_trims_and_rejects_outside_segments() {
-        let lines = vec![
-            SavedDrawingLine {
-                points: vec![[0., 10.], [30., 10.]],
-                hidden: false,
-            },
-            SavedDrawingLine {
-                points: vec![[0., 50.], [30., 50.]],
-                hidden: true,
-            },
-        ];
-        let clipped = clip_detail_lines(lines, [15., 10.], [5., 4.], DetailFenceShape::Rectangular);
-        assert_eq!(clipped.len(), 1);
-        assert!((clipped[0].points[0][0] - 10.).abs() < 1e-6);
-        assert!((clipped[0].points[1][0] - 20.).abs() < 1e-6);
-    }
-}
+#[path = "detail_tests.rs"]
+mod tests;

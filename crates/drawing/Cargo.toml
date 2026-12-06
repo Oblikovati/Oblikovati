@@ -1,19 +1,36 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-drawing"
-description = "Shared drawing projection service"
+description = "Drawing Bounded Context: encapsulated DrawingDocument aggregate root, sheets, views, annotations, styles, martensite-tkhlr HLR projection over EvaluatedPart and EvaluatedAssembly, .opd codec, and FeatureSlice command registry"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+autotests = false
 
-[lints]
-workspace = true
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
 
 [dependencies]
 oblikovati-api.workspace = true
-oblikovati-automation = { path = "../automation" }
-oblikovati-martensite = { path = "../martensite" }
-oblikovati-model = { path = "../model" }
-oblikovati-persistence = { path = "../persistence" }
+oblikovati-assembly = { path = "../assembly" }
+oblikovati-command-core = { path = "../command-core" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-part = { path = "../part" }
+oblikovati-storage = { path = "../storage" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_yaml_ng = "=0.10.0"
+
+[dev-dependencies]
+base64 = "=0.22.1"
+oblikovati-sketch = { path = "../sketch" }
