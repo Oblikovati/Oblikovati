@@ -2,7 +2,7 @@
 use super::*;
 #[test]
 fn invalid_integrals_and_principal_certificates_are_refused() {
-    let shape = crate::build_probe([4., 3., 2.]).unwrap();
+    let shape = offset_box([0., 0., 0.], [4., 3., 2.]);
     let valid = integrate_body(&shape).unwrap();
     let mut zero_volume = valid.clone();
     zero_volume.geometry.volume = 0.;
@@ -82,7 +82,7 @@ fn near(actual: f64, expected: f64) {
 }
 #[test]
 fn combined_integrals_match_occt_at_three_scales_and_offsets() {
-    let source = include_str!("../analytic_system/occt-8.0.0.csv");
+    let source = include_str!("occt-8.0.0.csv");
     assert_eq!(source.lines().count(), 9);
     for line in source.lines() {
         let row: Vec<f64> = line

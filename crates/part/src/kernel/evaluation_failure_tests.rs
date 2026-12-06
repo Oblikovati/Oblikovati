@@ -6,8 +6,8 @@ use martensite_tkbrep::{
 };
 #[test]
 fn native_validator_failure_keeps_cause_class_stage_and_context() {
-    let cause =
-        crate::checked_shape::require_geometry(&Shape::default(), "prism result").unwrap_err();
+    let cause = super::super::checked_shape::require_geometry(&Shape::default(), "prism result")
+        .unwrap_err();
     assert_eq!(cause.phase(), EvaluationPhase::Validation);
     assert_eq!(cause.kind(), EvaluationFailureKind::Kernel);
     assert_eq!(cause.entity(), &EvaluationEntity::Body);
@@ -24,7 +24,7 @@ fn native_validator_failure_keeps_cause_class_stage_and_context() {
 fn invalid_geometry_is_distinct_from_a_failed_validator() {
     let mut face = Face::default();
     BRepBuilder::default().make_face(&mut face);
-    let cause = crate::checked_shape::require_geometry(&face, "prism profile").unwrap_err();
+    let cause = super::super::checked_shape::require_geometry(&face, "prism profile").unwrap_err();
     assert_eq!(cause.kind(), EvaluationFailureKind::InvalidGeometry);
     assert!(cause.source().is_none());
     assert_eq!(
@@ -80,7 +80,7 @@ fn model_cause_and_naming_context_are_not_kernel_exceptions() {
 }
 #[test]
 fn copy_failure_retains_the_native_exception() {
-    let failure = crate::checked_shape::copy_shape(&Shape::default(), "prism copy")
+    let failure = super::super::checked_shape::copy_shape(&Shape::default(), "prism copy")
         .err()
         .unwrap();
     assert_eq!(failure.phase(), EvaluationPhase::Copy);
@@ -91,24 +91,5 @@ fn copy_failure_retains_the_native_exception() {
             .unwrap()
             .downcast_ref::<Failure>()
             .is_some()
-    );
-}
-#[test]
-fn collinear_prism_retains_validation_decline_and_legacy_text() {
-    let definition = crate::PrismProbeDefinition {
-        outer: crate::PrismProbeLoop::polygon(vec![1, 2, 3], vec![[0., 0.], [1., 0.], [2., 0.]]),
-        holes: Vec::new(),
-        displacement: [0., 0., 1.],
-    };
-    let failure =
-        crate::prism::build_prism(&definition, oblikovati_model::sketch::SketchPlane::xy(), 0.)
-            .err()
-            .unwrap();
-    assert_eq!(failure.phase(), EvaluationPhase::Validation);
-    assert_eq!(failure.kind(), EvaluationFailureKind::InvalidGeometry);
-    assert!(failure.source().is_none());
-    assert_eq!(
-        crate::retain_planar_prism(&definition).err().unwrap(),
-        failure.to_string()
     );
 }

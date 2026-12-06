@@ -18,13 +18,7 @@ pub struct CertifiedPrismSnapshot {
     /// Authored point identities represented by each input profile vertex identity.
     pub vertex_sources: std::collections::BTreeMap<u64, Vec<u64>>,
 }
-/// Maximum measured tolerances on the kernel operation result, in model units.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PrismAchievedTolerance {
-    pub vertex: f64,
-    pub edge: f64,
-    pub face: f64,
-}
+pub use oblikovati_part::legacy::kernel::prism_types::PrismAchievedTolerance;
 
 /// Build a region and prism with the caller's explicit resolution and authored boundary.
 /// Example: `retain_certified_profile_prism(&profile, &selection, vector, resolution)?`.

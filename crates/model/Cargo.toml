@@ -18,6 +18,7 @@ oblikovati-assets = { path = "../assets" }
 oblikovati-command-core = { path = "../command-core" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-parameters = { path = "../parameters" }
+oblikovati-part = { path = "../part" }
 oblikovati-sketch = { path = "../sketch" }
 oblikovati-solve = { path = "../solve" }
 getrandom = "=0.4.3"

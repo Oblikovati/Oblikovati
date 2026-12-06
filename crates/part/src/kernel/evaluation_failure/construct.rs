@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 impl EvaluationPhase {
-    pub(crate) fn operation(
+    pub fn operation(
         self,
         entity: EvaluationEntity,
         cause: martensite_tkbo::profile_extrusion::OperationDecline,
     ) -> EvaluationFailure {
         self.operation_with_message(entity, String::new(), cause)
     }
-    pub(crate) fn operation_with_message(
+    pub fn operation_with_message(
         self,
         entity: EvaluationEntity,
         message: String,
@@ -27,7 +27,7 @@ impl EvaluationPhase {
         failure.0.cause = Some(EvaluationCause::Operation(cause));
         failure
     }
-    pub(crate) fn refused(
+    pub fn refused(
         self,
         kind: EvaluationFailureKind,
         entity: EvaluationEntity,
@@ -44,7 +44,7 @@ impl EvaluationPhase {
             cause: None,
         }))
     }
-    pub(crate) fn native(
+    pub fn native(
         self,
         entity: EvaluationEntity,
         message: String,
@@ -54,7 +54,7 @@ impl EvaluationPhase {
         failure.0.cause = Some(EvaluationCause::Kernel(cause));
         failure
     }
-    pub(crate) fn sketch(self, entity: EvaluationEntity, cause: SketchError) -> EvaluationFailure {
+    pub fn sketch(self, entity: EvaluationEntity, cause: SketchError) -> EvaluationFailure {
         let mut failure = self.refused(EvaluationFailureKind::InvalidInput, entity, String::new());
         failure.0.cause = Some(EvaluationCause::Sketch(cause));
         failure

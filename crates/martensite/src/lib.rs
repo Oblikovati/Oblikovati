@@ -8,12 +8,9 @@ mod checked_shape;
 mod occurrence_line;
 pub use occurrence_line::{line_in_occurrence, validate_occurrence_placement};
 
-/// Analytic values from a release probe, in the supplied working units.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ReleaseProbeProperties {
-    pub volume: f64,
-    pub centroid: [f64; 3],
-}
+pub use oblikovati_part::legacy::kernel::prism_types::{
+    ReleaseProbeProperties, require_finite_result,
+};
 
 /// Check the released modeling packages without sharing their mutable shape handles.
 /// Example: `let properties = probe_box_release([2.0, 3.0, 4.0])?;`.
@@ -67,19 +64,7 @@ fn analytic_shape_properties(
     analytic_body::geometry_integrals(&properties, context)
 }
 
-fn require_finite_result(properties: &ReleaseProbeProperties, context: &str) -> Result<(), String> {
-    if !properties.volume.is_finite()
-        || properties
-            .centroid
-            .iter()
-            .any(|coordinate| !coordinate.is_finite())
-    {
-        return Err(format!(
-            "{context}, properties {properties:?}: expected finite analytic volume and centroid"
-        ));
-    }
-    Ok(())
-}
+
 
 #[cfg(test)]
 #[path = "../tests/unit/validity_errors.rs"]

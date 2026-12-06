@@ -18,7 +18,7 @@ impl PartialEq for ModelStatePropertyValue {
         self.member == other.member
             && self.property == other.property
             && self.value.unit == other.value.unit
-            && crate::metadata_value::same(&self.value.value, &other.value.value)
+            && oblikovati_foundation::same_metadata_value(&self.value.value, &other.value.value)
     }
 }
 impl Eq for ModelStatePropertyValue {}
@@ -42,7 +42,8 @@ fn same_optional(first: &Option<Variant>, second: &Option<Variant>) -> bool {
     match (first, second) {
         (None, None) => true,
         (Some(first), Some(second)) => {
-            first.unit == second.unit && crate::metadata_value::same(&first.value, &second.value)
+            first.unit == second.unit
+                && oblikovati_foundation::same_metadata_value(&first.value, &second.value)
         }
         _ => false,
     }
@@ -206,5 +207,5 @@ fn validate_variant(value: &Variant) -> Result<(), &'static str> {
     if !value.unit.is_empty() {
         return Err("a document property value without a unit string");
     }
-    crate::metadata_value::validate(&value.value)
+    oblikovati_foundation::validate_metadata_value(&value.value)
 }

@@ -86,13 +86,13 @@ mod feature {
 // --- Clean Bounded-Context Public Facade (33 items <= 35 ceiling) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
-    DocumentSketches, SketchPlaneLookupError, SketchPlaneResolver, WorkPlaneOrigin,
+    DocumentSketchId, DocumentSketches, SketchPlaneLookupError, SketchPlaneResolver,
+    WorkPlaneOrigin,
 };
 pub use kernel::{
     PlanarSplineDefinition, PlanarSplineSample, SketchKernelService, SketchPickWitness,
     SolvedSketchCurve, SolvedSketchProfile,
 };
-pub use oblikovati_foundation::SketchId;
 pub use settings::{SketchInferenceError, SketchSettingsService};
 pub use sketch::{
     Sketch2D, SketchError, SketchFrameAlignment, SketchFrameAxis, SketchPlane, SketchPlaneOptions,

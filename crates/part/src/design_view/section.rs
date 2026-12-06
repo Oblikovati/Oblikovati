@@ -48,13 +48,13 @@ impl SectionPlaneSpec {
         }
         let n_len = vec_len(self.normal);
         let u_len = vec_len(self.u_axis);
-        if n_len < 1e-9 || u_len < 1e-9 {
+        if n_len < crate::tolerances::DIRECTION_TOL || u_len < crate::tolerances::DIRECTION_TOL {
             return Err(format!(
                 "section plane {self:?}: expected non-zero normal and tangent axes"
             ));
         }
         let cross_len = vec_len(cross(self.normal, self.u_axis));
-        if cross_len < 1e-9 {
+        if cross_len < crate::tolerances::DIRECTION_TOL {
             return Err(format!(
                 "section plane {self:?}: expected independent normal and tangent axes"
             ));
@@ -65,7 +65,7 @@ impl SectionPlaneSpec {
     /// Build a normalized plane from an origin and normal; example: `SectionPlaneSpec::from_origin_normal([0.; 3], [0., 0., 1.])?`.
     pub fn from_origin_normal(origin: [f64; 3], normal: [f64; 3]) -> Result<Self, String> {
         let len = vec_len(normal);
-        if !len.is_finite() || len < 1e-9 {
+        if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
             return Err(format!(
                 "section plane normal {normal:?}: expected a finite non-zero vector"
             ));
@@ -149,13 +149,17 @@ impl PartDesignViewSection {
     }
 }
 
-use crate::vec3::norm as vec_len;
+fn vec_len(v: [f64; 3]) -> f64 {
+    oblikovati_foundation::Vec3::norm(v)
+}
 
-use crate::vec3::cross;
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    oblikovati_foundation::Vec3::cross(a, b)
+}
 
 fn normalize(v: [f64; 3]) -> [f64; 3] {
     let len = vec_len(v);
-    if len < 1e-12 {
+    if len < crate::tolerances::SINGULARITY_TOL {
         return v;
     }
     [v[0] / len, v[1] / len, v[2] / len]
@@ -173,33 +177,5 @@ fn rodrigues(v: [f64; 3], axis: [f64; 3], angle: f64) -> [f64; 3] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn plane_spec_validates_offsets_flips_and_rotates() {
-        let plane = SectionPlaneSpec::from_origin_normal([0.0, 0.0, 0.8], [0.0, 0.0, 1.0]).unwrap();
-        let moved = plane.offset(-0.5);
-        assert!((moved.origin[2] - 0.3).abs() < 1e-9);
-        let flipped = plane.flipped();
-        assert!((flipped.normal[2] + 1.0).abs() < 1e-9);
-        let rotated = plane.rotated(std::f64::consts::FRAC_PI_6);
-        assert!((rotated.normal[2] - (30.0_f64.to_radians()).cos()).abs() < 1e-9);
-        rotated.validate().unwrap();
-    }
-
-    #[test]
-    fn section_validates_plane_count() {
-        let p = SectionPlaneSpec::from_origin_normal([0.0; 3], [0.0, 0.0, 1.0]).unwrap();
-        let half = PartDesignViewSection {
-            mode: SectionViewMode::Half,
-            planes: vec![p],
-        };
-        assert!(half.validate().is_ok());
-        let bad_quarter = PartDesignViewSection {
-            mode: SectionViewMode::Quarter,
-            planes: vec![p],
-        };
-        assert!(bad_quarter.validate().is_err());
-    }
-}
+#[path = "section_tests.rs"]
+mod tests;
