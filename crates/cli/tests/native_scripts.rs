@@ -28,8 +28,8 @@ fn headless_script_creates_replays_and_saves_a_named_fillet() {
     .unwrap();
     let key: String = edge.iter().map(|byte| format!("{byte:02x}")).collect();
     let source = format!(
-        r#"local result=oblikovati.call("features.add",{{kind="fillet",args={{edgeRefs={{"{key}"}},radius=0.1}}}})
-assert(result.kind=="fillet")
+        r#"local result=oblikovati.call("features.add",{{kind="fillet",args={{edgeRefs={{"{key}"}},radius="1 mm"}}}})
+assert(result.kind=="fillet" and (result.health == nil or result.health == ""))
 assert(not oblikovati.documents.update{{}}.requiresUpdate)
 print("fillet-ok")"#
     );

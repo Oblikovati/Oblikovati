@@ -235,7 +235,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-part",
                 "oblikovati-assembly",
                 "oblikovati-drawing",
-                "oblikovati-workspace",
             ],
             false,
             false,
