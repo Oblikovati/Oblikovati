@@ -9,6 +9,7 @@ mod bootstrap;
 mod cargo_tree;
 mod coverage;
 mod dependencies;
+mod deps;
 mod display_broker;
 mod distribution;
 mod docs;
@@ -88,6 +89,7 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
     match arguments {
         ["app", rest @ ..] => app::run(root, runner, rest),
         ["bdd", rest @ ..] => bdd::run(root, runner, rest),
+        ["deps", rest @ ..] => deps::run(root, runner, rest),
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
