@@ -43,6 +43,56 @@ pub(crate) fn plan(root: &Path, software_vulkan: bool) -> BuildResult<BrokerPlan
     plan_for_host(&caps, software_vulkan)
 }
 
+/// Detect the current host and return a single-display plan (foreground desktop unless forced headless).
+pub(crate) fn plan_single_display(
+    root: &Path,
+    force_headless: bool,
+    software_vulkan: bool,
+) -> BuildResult<BrokerPlan> {
+    let caps = detect_host(root);
+    plan_single_for_host(&caps, force_headless, software_vulkan)
+}
+
+/// Compute a pure single-display plan (for `cargo xtask app` or serial `cargo xtask bdd`).
+pub(crate) fn plan_single_for_host(
+    caps: &HostCapabilities,
+    force_headless: bool,
+    software_vulkan: bool,
+) -> BuildResult<BrokerPlan> {
+    let (renderer_mode, vk_icd_override) = resolve_renderer(caps, software_vulkan)?;
+    let (display_mode, use_xvfb_wrapper) = resolve_single_display(caps, force_headless)?;
+    let env = build_broker_env(vk_icd_override, None);
+    Ok(BrokerPlan {
+        renderer_mode: renderer_mode.to_owned(),
+        display_mode: display_mode.to_owned(),
+        slots: 1,
+        use_xvfb_wrapper,
+        nextest_profile: None,
+        env,
+    })
+}
+
+fn resolve_single_display(
+    caps: &HostCapabilities,
+    force_headless: bool,
+) -> BuildResult<(&'static str, bool)> {
+    if !caps.is_linux {
+        return Ok(("native-desktop", false));
+    }
+    if force_headless || (!caps.has_display && caps.active_xvfb_slots.is_none()) {
+        if caps.has_xvfb_stack {
+            return Ok(("managed-xvfb", true));
+        }
+        return Err("managed Xvfb display requires Xvfb, openbox, and xprop".into());
+    }
+    let mode = if caps.active_xvfb_slots.is_some() {
+        "managed-xvfb"
+    } else {
+        "native-desktop"
+    };
+    Ok((mode, false))
+}
+
 /// Compute a pure display/GPU plan from explicit host capabilities.
 pub(crate) fn plan_for_host(
     caps: &HostCapabilities,

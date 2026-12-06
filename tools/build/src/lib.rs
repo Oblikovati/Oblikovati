@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Repository-owned commands for building, testing, and distributing Oblikovati.
 
+mod app;
 mod archguard;
 mod archive;
 mod bootstrap;
@@ -76,6 +77,7 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["ci-matrix"] => print_ci_matrix(),
         ["gate", rest @ ..] => gate_stages::run(root, runner, rest),
         ["pr-ready", rest @ ..] => pr_ready::run(root, runner, rest),
+        ["app", rest @ ..] => app::run(root, runner, rest),
         ["version", channel] => print_version(root, runner, channel),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => dev_and_gate_task(arguments, root, runner),
@@ -164,7 +166,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected app|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }
