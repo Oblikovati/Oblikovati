@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-assembly"
+description = "Assembly Bounded Context: encapsulated AssemblyDocument aggregate root, immutable EvaluatedPart/EvaluatedAssembly evaluation, Express cache validation, .opd codec, and FeatureSlice command registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oblikovati-api.workspace = true
+oblikovati-assets = { path = "../assets" }
+oblikovati-command-core = { path = "../command-core" }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-parameters = { path = "../parameters" }
+oblikovati-part = { path = "../part" }
+oblikovati-sketch = { path = "../sketch" }
+oblikovati-storage = { path = "../storage" }
+martensite-tkmath.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_yaml_ng = "=0.10.0"

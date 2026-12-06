@@ -177,7 +177,7 @@ pub fn detect_relationship_conflict(
     }
     if candidate.kind == AssemblyRelationshipKind::Tangent
         && candidate.solution == 0
-        && candidate.offset.abs() > 1e-6
+        && candidate.offset.abs() > crate::tolerances::LIMIT_TOL
         && !active.is_empty()
     {
         return Some(
@@ -244,7 +244,7 @@ fn angle_rotation_axis(recipe: &AssemblyRelationshipRecipe) -> [f64; 3] {
         let dy = end[1] - start[1];
         let dz = end[2] - start[2];
         let len = (dx * dx + dy * dy + dz * dz).sqrt();
-        if len > 1e-9 {
+        if len > crate::tolerances::ZERO_NORM_TOL {
             return [dx / len, dy / len, dz / len];
         }
     }

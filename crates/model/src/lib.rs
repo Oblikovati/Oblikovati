@@ -4,14 +4,10 @@
 
 pub mod application_options;
 pub mod application_recent;
-pub mod assembly;
-pub mod assembly_bom;
-pub mod assembly_constraint;
-pub mod assembly_copy;
-pub mod assembly_in_place;
-pub mod assembly_joint;
-pub mod assembly_mirror;
-pub mod assembly_pattern;
+pub use oblikovati_assembly::legacy::{
+    assembly, assembly_bom, assembly_constraint, assembly_copy, assembly_in_place, assembly_joint,
+    assembly_mirror, assembly_pattern,
+};
 pub mod assets;
 pub mod attachment;
 pub mod attribute;

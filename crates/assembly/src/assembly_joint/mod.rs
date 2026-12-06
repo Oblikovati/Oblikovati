@@ -216,8 +216,8 @@ impl AssemblyJointLimits {
         if !(self.angular_start_enabled && self.angular_end_enabled) {
             return true;
         }
-        let lo = self.angular_start_deg.min(self.angular_end_deg) - 1e-6;
-        let hi = self.angular_start_deg.max(self.angular_end_deg) + 1e-6;
+        let lo = self.angular_start_deg.min(self.angular_end_deg) - crate::tolerances::LIMIT_TOL;
+        let hi = self.angular_start_deg.max(self.angular_end_deg) + crate::tolerances::LIMIT_TOL;
         deg >= lo && deg <= hi
     }
 
@@ -232,14 +232,15 @@ impl AssemblyJointLimits {
         } else if self.angular_start_enabled && self.angular_end_enabled {
             let lo = self.angular_start_deg.min(self.angular_end_deg);
             let hi = self.angular_start_deg.max(self.angular_end_deg);
-            let was_outside =
-                self.angular_current_deg < lo - 1e-6 || self.angular_current_deg > hi + 1e-6;
+            let was_outside = self.angular_current_deg < lo - crate::tolerances::LIMIT_TOL
+                || self.angular_current_deg > hi + crate::tolerances::LIMIT_TOL;
             self.angular_current_deg = self.angular_current_deg.clamp(lo, hi);
             if was_outside
                 && kind == AssemblyRelationshipKind::Cylindrical
                 && !self.linear_start_enabled
                 && self.linear_end_enabled
-                && (self.linear_current_mm - self.linear_end_mm).abs() < 1e-6
+                && (self.linear_current_mm - self.linear_end_mm).abs()
+                    < crate::tolerances::LIMIT_TOL
             {
                 self.linear_current_mm = 0.0;
             }
@@ -301,7 +302,7 @@ pub fn format_joint_browser_label(recipe: &AssemblyRelationshipRecipe) -> String
         .as_ref()
         .is_some_and(|j| j.limits.any_enabled())
         || recipe.limits.any_enabled();
-    let has_gap = recipe.offset.abs() > 1e-6;
+    let has_gap = recipe.offset.abs() > crate::tolerances::LIMIT_TOL;
     match (has_gap, has_limits) {
         (true, true) => format!("{} ({}, +/-)", recipe.name, format_joint_mm(recipe.offset)),
         (true, false) => format!("{} ({})", recipe.name, format_joint_mm(recipe.offset)),
@@ -312,13 +313,21 @@ pub fn format_joint_browser_label(recipe: &AssemblyRelationshipRecipe) -> String
 
 /// Format a millimeter value with 3 decimal places (`0.000 mm`).
 pub fn format_joint_mm(value: f64) -> String {
-    let clean = if value.abs() < 1e-9 { 0.0 } else { value };
+    let clean = if value.abs() < crate::tolerances::ZERO_NORM_TOL {
+        0.0
+    } else {
+        value
+    };
     format!("{clean:.3} mm")
 }
 
 /// Format a degree value with 2 decimal places (`0.00 deg`).
 pub fn format_joint_deg(value: f64) -> String {
-    let clean = if value.abs() < 1e-9 { 0.0 } else { value };
+    let clean = if value.abs() < crate::tolerances::ZERO_NORM_TOL {
+        0.0
+    } else {
+        value
+    };
     format!("{clean:.2} deg")
 }
 

@@ -14,8 +14,10 @@ workspace = true
 
 [dependencies]
 maryada = "=0.2.0"
+oblikovati-assembly = { path = "../assembly" }
 oblikovati-assets = { path = "../assets" }
 oblikovati-command-core = { path = "../command-core" }
+oblikovati-drawing = { path = "../drawing" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-parameters = { path = "../parameters" }
 oblikovati-part = { path = "../part" }

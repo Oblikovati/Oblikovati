@@ -211,7 +211,11 @@ pub fn parse_constraint_expression(
 /// Format a constraint parameter value with its canonical unit suffix.
 /// Example: `format_constraint_value(5.0, AssemblyConstraintUnit::Millimeters)`.
 pub fn format_constraint_value(value: f64, unit: AssemblyConstraintUnit) -> String {
-    let clean = if value.abs() < 1e-9 { 0.0 } else { value };
+    let clean = if value.abs() < crate::tolerances::ZERO_NORM_TOL {
+        0.0
+    } else {
+        value
+    };
     match unit {
         AssemblyConstraintUnit::Millimeters => format!("{clean:.3} mm"),
         AssemblyConstraintUnit::Degrees => format!("{clean:.3} deg"),
