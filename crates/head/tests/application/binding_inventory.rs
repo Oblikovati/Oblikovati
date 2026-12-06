@@ -57,11 +57,9 @@ pub(super) fn resolve_binding_target(
 fn application_step_bindings_cover_selected_source() {
     let area_setting = std::env::var("OBK_BDD_AREA").ok();
     let has_feature_filter = std::env::var_os("OBK_BDD_FEATURE").is_some();
-    let (area, require_complete) = resolve_binding_target(
-        area_setting.as_deref(),
-        has_feature_filter,
-    )
-    .unwrap_or_else(|error| panic!("{error}"));
+    let (area, require_complete) =
+        resolve_binding_target(area_setting.as_deref(), has_feature_filter)
+            .unwrap_or_else(|error| panic!("{error}"));
     report_step_bindings(
         &feature_root(area),
         accepted_application_feature,

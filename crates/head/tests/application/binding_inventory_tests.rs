@@ -97,7 +97,10 @@ fn shared_browser_preference_step_has_exactly_one_binding() {
 
 #[test]
 fn resolve_binding_target_honors_area_and_feature_filter() {
-    assert_eq!(resolve_binding_target(None, false).unwrap(), ("application", true));
+    assert_eq!(
+        resolve_binding_target(None, false).unwrap(),
+        ("application", true)
+    );
     assert_eq!(
         resolve_binding_target(Some("application"), true).unwrap(),
         ("application", false)

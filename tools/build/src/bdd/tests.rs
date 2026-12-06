@@ -242,10 +242,22 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
             .iter()
             .any(|(k, v)| k == "OBK_BDD_DIAGNOSTIC" && v == "1")
     );
-    assert!(envs[0].iter().any(|(k, v)| k == "OBK_BDD_AREA" && v == "application"));
-    assert!(envs[1].iter().any(|(k, v)| k == "OBK_BDD_AREA" && v == "assembly"));
+    assert!(
+        envs[0]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_AREA" && v == "application")
+    );
+    assert!(
+        envs[1]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_AREA" && v == "assembly")
+    );
     assert!(!envs[2].iter().any(|(k, _)| k == "OBK_BDD_AREA"));
-    assert!(envs[3].iter().any(|(k, v)| k == "OBK_BDD_AREA" && v == "sketch3d"));
+    assert!(
+        envs[3]
+            .iter()
+            .any(|(k, v)| k == "OBK_BDD_AREA" && v == "sketch3d")
+    );
     assert!(envs[0].iter().any(|(k, _)| k == "OBK_BDD_REPORTS"));
 }
 
