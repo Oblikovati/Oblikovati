@@ -10,6 +10,7 @@ mod document;
 mod eval;
 mod eval_source;
 mod feature;
+mod features;
 mod ipart_factory;
 mod kernel;
 mod model_state;
@@ -90,7 +91,7 @@ mod history {
     };
 }
 
-// --- Clean Bounded-Context Public Facade (38 items <= 40 ceiling, zero leaked Martensite handles) ---
+// --- Clean Bounded-Context Public Facade (40 items <= 40 ceiling, zero leaked Martensite handles) ---
 pub use codec::PartCodec;
 pub use design_view::{
     PartDesignView, PartDesignViewSection, PartDesignViews, SectionPlaneSpec, SectionViewMode,
@@ -106,6 +107,7 @@ pub use feature::{
     },
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
 };
+pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
 pub use kernel::{
     AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EvaluationFailure,

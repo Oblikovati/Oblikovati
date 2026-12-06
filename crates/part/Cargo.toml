@@ -13,6 +13,10 @@ autotests = false
 name = "integration"
 path = "tests/main.rs"
 
+[[test]]
+name = "vertical_slice_completeness"
+path = "tests/vertical_slice_completeness.rs"
+
 [lints.rust]
 unsafe_code = "forbid"
 unused_crate_dependencies = "deny"
@@ -23,6 +27,7 @@ all = "warn"
 [dependencies]
 oblikovati-api.workspace = true
 oblikovati-assets = { path = "../assets" }
+oblikovati-command-core = { path = "../command-core" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-parameters = { path = "../parameters" }
 oblikovati-sketch = { path = "../sketch" }

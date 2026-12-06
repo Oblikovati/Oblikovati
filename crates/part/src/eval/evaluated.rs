@@ -5,8 +5,9 @@
 
 use crate::{
     feature::{
-        FeatureHealthRecord, FeatureId,
+        FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
+        work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
     },
     kernel::{
@@ -113,6 +114,35 @@ impl EvaluatedPart {
             .datum_evaluation()
             .plane(feature)
             .map_err(|e| eval_err("work_plane", e))
+    }
+
+    /// Read the evaluated datum `WorkAxisLine` for a `WorkAxis` feature.
+    pub(crate) fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
+        self.evaluation
+            .datum_evaluation()
+            .axis(feature)
+            .map_err(|e| eval_err("work_axis", e))
+    }
+
+    /// Read the evaluated 3D coordinates for a `WorkPoint` feature.
+    pub(crate) fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
+        self.evaluation
+            .datum_evaluation()
+            .point(feature)
+            .map_err(|e| eval_err("work_point", e))
+    }
+
+    /// Format the live evaluation health string for `feature` (empty when healthy or suppressed).
+    pub(crate) fn feature_health_summary(&self, feature: FeatureId) -> String {
+        let Some(rec) = self.health().iter().find(|r| r.feature == feature) else {
+            return String::new();
+        };
+        match &rec.status {
+            FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => String::new(),
+            FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
+            FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
+            FeatureEvaluationStatus::Blocked { drivers } => format!("blocked by {drivers:?}"),
+        }
     }
 
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.

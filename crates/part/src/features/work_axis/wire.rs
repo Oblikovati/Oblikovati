@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Typed wire create, list, scalar, and edit handlers for `WorkAxis.Line` and `WorkAxis.ThroughPoints`.
+
+use crate::{
+    document::PartDocument,
+    eval::{EvaluatedPart, PartEvaluationService},
+    feature::{
+        FeatureId, part::PartFeatureDefinition, work_axis::WorkAxisLine,
+        work_geometry::WorkAxisPoints,
+    },
+    features::wire_helpers::{
+        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
+    },
+};
+use oblikovati_api::{
+    types::{WORK_AXIS_LINE, WORK_AXIS_TWO_POINTS},
+    wire::{
+        CreateWorkAxisArgs, CreateWorkAxisResult, EditFeatureArgs, FeatureScalar,
+        ListWorkAxesResult, WorkAxisInfo,
+    },
+};
+use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
+
+/// Handle `METHOD_WORK_AXES_CREATE` with real evaluated datum geometry and health.
+pub(crate) fn create(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: &CreateWorkAxisArgs,
+) -> Result<CreateWorkAxisResult, DomainError> {
+    let def = parse_axis_def(req)?;
+    let name = format!("Work Axis {}", doc.features().features().len() + 1);
+    let id = doc.append_feature(&name, def)?;
+    let evaluated = eval.evaluate(doc)?;
+    let (healthy, reason) = axis_health(&evaluated, id);
+    Ok(CreateWorkAxisResult {
+        index: id.0 as i64,
+        ref_: format!("axis/{}", id.0),
+        name,
+        healthy,
+        reason,
+    })
+}
+
+/// Handle `METHOD_WORK_AXES_LIST` with real evaluated origins, directions, kinds, and health.
+pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResult {
+    let axes = doc
+        .features()
+        .features()
+        .iter()
+        .filter(|f| f.definition().kind() == "work-axis")
+        .map(|f| axis_info(f.id(), f.name(), f.definition(), eval))
+        .collect();
+    ListWorkAxesResult { axes: Some(axes) }
+}
+
+pub(crate) fn line_scalars(
+    def: &PartFeatureDefinition,
+    _params: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Axis(line) = def else {
+        return Vec::new();
+    };
+    let o = line.origin();
+    vec![
+        scalar(0, "Origin X", "cm", o[0]),
+        scalar(1, "Origin Y", "cm", o[1]),
+        scalar(2, "Origin Z", "cm", o[2]),
+    ]
+}
+
+pub(crate) fn points_scalars(
+    _def: &PartFeatureDefinition,
+    _params: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    Vec::new()
+}
+
+pub(crate) fn edit_line(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::Axis(line) = def else {
+        return Err(wire_err("edit workAxis", "Axis definition"));
+    };
+    let origin = updated_vec3(line.origin(), req, "edit workAxis")?;
+    WorkAxisLine::new(origin, line.direction())
+        .map(PartFeatureDefinition::Axis)
+        .map_err(|e| wire_err("edit workAxis", e))
+}
+
+fn updated_vec3(
+    mut v: [f64; 3],
+    req: &EditFeatureArgs,
+    label: &str,
+) -> Result<[f64; 3], DomainError> {
+    let mut changed = false;
+    for (idx, slot) in v.iter_mut().enumerate() {
+        if let Some(val) = scalar_f64_at(req, idx as i64) {
+            *slot = val;
+            changed = true;
+        }
+    }
+    changed
+        .then_some(v)
+        .ok_or_else(|| wire_err(label, "scalar at index 0, 1, or 2"))
+}
+
+pub(crate) fn edit_through_points(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let args = req
+        .args
+        .0
+        .as_ref()
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err("edit workAxis", "args with refs [p1, p2]"))?;
+    parse_axis_points(&json_str_list(args, "refs")?)
+}
+
+fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {
+    match req.kind.as_str() {
+        k if k == WORK_AXIS_LINE.0 => parse_axis_line(req),
+        k if k == WORK_AXIS_TWO_POINTS.0 => parse_axis_points(req.refs.as_deref().unwrap_or(&[])),
+        other => Err(wire_err(
+            "create axis kind",
+            format!("supported kind, got {other:?}"),
+        )),
+    }
+}
+
+fn parse_axis_line(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {
+    let o = vec3_from(req.origin.as_deref(), [0.0, 0.0, 0.0])?;
+    let d = vec3_from(req.direction.as_deref(), [0.0, 0.0, 1.0])?;
+    WorkAxisLine::new(o, d)
+        .map(PartFeatureDefinition::Axis)
+        .map_err(|e| wire_err("create axis line", e))
+}
+
+fn parse_axis_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+    let [p1, p2] = refs else {
+        return Err(wire_err("create axis two points", "2 point refs"));
+    };
+    Ok(PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
+        first: point_ref(p1)?,
+        second: point_ref(p2)?,
+    }))
+}
+
+fn axis_info(
+    id: FeatureId,
+    name: &str,
+    def: &PartFeatureDefinition,
+    eval: &EvaluatedPart,
+) -> WorkAxisInfo {
+    let (origin, direction, healthy, reason) = axis_eval_fields(eval, id);
+    WorkAxisInfo {
+        index: id.0 as i64,
+        name: name.into(),
+        ref_: format!("axis/{}", id.0),
+        kind: axis_wire_kind(def).into(),
+        origin,
+        direction,
+        is_origin: false,
+        healthy,
+        reason,
+        ..WorkAxisInfo::default()
+    }
+}
+
+fn axis_eval_fields(
+    eval: &EvaluatedPart,
+    id: FeatureId,
+) -> (Option<Vec<f64>>, Option<Vec<f64>>, bool, String) {
+    match eval.datum_axis(id) {
+        Ok(line) => (
+            Some(line.origin().to_vec()),
+            Some(line.direction().to_vec()),
+            true,
+            String::new(),
+        ),
+        Err(err) => (None, None, false, err.to_string()),
+    }
+}
+
+fn axis_wire_kind(def: &PartFeatureDefinition) -> &'static str {
+    match def {
+        PartFeatureDefinition::AxisThroughPoints(_) => WORK_AXIS_TWO_POINTS.0.as_ref(),
+        _ => WORK_AXIS_LINE.0.as_ref(),
+    }
+}
+
+fn axis_health(eval: &EvaluatedPart, id: FeatureId) -> (bool, String) {
+    match eval.datum_axis(id) {
+        Ok(_) => (true, String::new()),
+        Err(err) => (false, err.to_string()),
+    }
+}
