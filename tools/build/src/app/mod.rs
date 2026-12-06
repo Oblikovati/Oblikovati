@@ -55,19 +55,23 @@ fn stream_binary(
     app_args: &[String],
     extra_owned: &[(String, String)],
 ) -> BuildResult<()> {
-    let extra_refs: Vec<(&str, &str)> = extra_owned
-        .iter()
-        .map(|(k, v)| (k.as_str(), v.as_str()))
-        .collect();
+    let refs = env_ref_pairs(extra_owned);
     let program = binary.to_string_lossy().into_owned();
     let cmd = DisplayCommand {
         root,
         workspace: root,
         program: &program,
         args: app_args,
-        extra_env: &extra_refs,
+        extra_env: &refs,
     };
     display_broker::stream_with_display(runner, broker, &cmd)
+}
+
+fn env_ref_pairs(owned: &[(String, String)]) -> Vec<(&str, &str)> {
+    owned
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect()
 }
 
 pub(crate) fn parse_args(args: &[&str]) -> BuildResult<AppOptions> {

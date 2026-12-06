@@ -4,6 +4,7 @@
 mod app;
 mod archguard;
 mod archive;
+mod bdd;
 mod bootstrap;
 mod cargo_tree;
 mod coverage;
@@ -77,7 +78,6 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
         ["ci-matrix"] => print_ci_matrix(),
         ["gate", rest @ ..] => gate_stages::run(root, runner, rest),
         ["pr-ready", rest @ ..] => pr_ready::run(root, runner, rest),
-        ["app", rest @ ..] => app::run(root, runner, rest),
         ["version", channel] => print_version(root, runner, channel),
         ["wasm-package", version] => wasm::package(root, runner, version),
         _ => dev_and_gate_task(arguments, root, runner),
@@ -86,11 +86,23 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
 
 fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     match arguments {
+        ["app", rest @ ..] => app::run(root, runner, rest),
+        ["bdd", rest @ ..] => bdd::run(root, runner, rest),
         ["doctor", rest @ ..] => doctor::run(root, runner, rest),
         ["worktree", rest @ ..] => worktree::run(root, runner, rest),
         ["affected", rest @ ..] => impact::run(root, runner, rest),
         ["git-check", rest @ ..] => git_check::run(root, runner, rest),
         ["docs", rest @ ..] => docs::run(root, runner, rest),
+        _ => scenario_and_local_task(arguments, root, runner),
+    }
+}
+
+fn scenario_and_local_task(
+    arguments: &[&str],
+    root: &Path,
+    runner: &dyn Runner,
+) -> BuildResult<()> {
+    match arguments {
         ["gate-shard", out] => gate_shards::gate_shard(root, runner, Path::new(out)),
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
@@ -166,7 +178,7 @@ fn distribution_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
             driver::verify_release(root, runner, version, Path::new(output))
         }
         _ => Err(format!(
-            "arguments {arguments:?}: expected app|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
+            "arguments {arguments:?}: expected app|bdd|archguard|affected|build|check|cov|dup|verify|doctor|worktree|git-check|slice-audit|pr-ready|gui|test|lint|native|gate|docs|script-docs|script-docs-check|tools|cache-tools|matrix|ci-matrix|wasm-check|wasm-build|wasm-package VERSION|version CHANNEL|preflight build/publish|release-request CHANNEL|package TARGET VERSION [--signed]|mac-bundle VERSION [--signed]|collect VERSION INPUT OUTPUT|verify-release VERSION OUTPUT"
         )),
     }
 }
