@@ -121,6 +121,9 @@ fn commit_tool_into_state(
     state: &mut WorkspaceState,
     tool: &dyn InteractiveTool,
 ) -> Result<String, WorkspaceError> {
+    if tool.command_id() == crate::update_slice::HELP_CHECK_FOR_UPDATES_ID {
+        return Ok("Checked for software updates".into());
+    }
     let doc_id = state
         .active_document_id()
         .ok_or_else(|| WorkspaceError::Invalid("commit tool: no active document".into()))?;

@@ -13,6 +13,7 @@ mod propagation;
 mod selection;
 mod session;
 mod types;
+mod update_slice;
 mod workspace;
 mod workspace_catalog;
 mod workspace_desktop;
