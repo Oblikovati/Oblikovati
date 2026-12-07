@@ -14,6 +14,30 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+pub(crate) const REQUIRED_RESOURCES: &[&str] = &[
+    "icons/oblikovati.svg",
+    "icons/oblikovati.png",
+    "icons/oblikovati.ico",
+    "icons/Oblikovati.icns",
+    "icons/hicolor/256x256/apps/oblikovati.png",
+    "icons/hicolor/scalable/apps/oblikovati.svg",
+    "icons/documents/opd.svg",
+    "icons/documents/oad.svg",
+    "icons/documents/odd.svg",
+    "icons/documents/ord.svg",
+    "icons/documents/oif.svg",
+    "icons/documents/obk.svg",
+    "fonts",
+    "shaders",
+    "templates",
+    "catalogs",
+    "NOTICES",
+    "linux/org.oblikovati.Oblikovati.desktop",
+    "linux/org.oblikovati.xml",
+    "linux/oblikovati.thumbnailer",
+    "linux/org.oblikovati.Oblikovati.metainfo.xml",
+];
+
 pub(crate) fn resources(root: &Path, config: &ReleaseConfig) -> BuildResult<PathBuf> {
     let relative = Path::new(&config.product.resources);
     if relative
@@ -27,15 +51,7 @@ pub(crate) fn resources(root: &Path, config: &ReleaseConfig) -> BuildResult<Path
         ));
     }
     let directory = root.join(relative);
-    for required in [
-        "icons/oblikovati.png",
-        "icons/Oblikovati.icns",
-        "fonts",
-        "shaders",
-        "templates",
-        "catalogs",
-        "NOTICES",
-    ] {
+    for required in REQUIRED_RESOURCES {
         let path = directory.join(required);
         if !path.exists() || source_files(&path)?.is_empty() {
             return Err(format!(

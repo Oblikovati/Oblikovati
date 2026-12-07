@@ -3,6 +3,7 @@
 
 pub(crate) mod clean;
 pub(crate) mod lifecycle;
+pub(crate) mod manifest_cli;
 pub(crate) mod preflight;
 
 use crate::{
@@ -33,8 +34,10 @@ fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> Bui
         }
         ["verify", ver, output] => driver::verify_release(root, runner, ver, Path::new(output)),
         ["publish", channel, rest @ ..] => lifecycle::run_publish_cli(root, runner, channel, rest),
+        ["sign-manifest", rest @ ..] => manifest_cli::run_sign_cli(root, rest),
+        ["verify-manifest", rest @ ..] => manifest_cli::run_verify_cli(root, rest),
         _ => Err(format!(
-            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|clean"
+            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|clean"
         )),
     }
 }

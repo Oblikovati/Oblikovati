@@ -5,13 +5,27 @@ use crate::{process::tests::FakeRunner, release_config::tests::config, tree::tes
 
 pub(crate) fn resources_fixture(tree: &FixtureTree) {
     for path in [
+        "icons/oblikovati.svg",
         "icons/oblikovati.png",
+        "icons/oblikovati.ico",
         "icons/Oblikovati.icns",
+        "icons/hicolor/256x256/apps/oblikovati.png",
+        "icons/hicolor/scalable/apps/oblikovati.svg",
+        "icons/documents/opd.svg",
+        "icons/documents/oad.svg",
+        "icons/documents/odd.svg",
+        "icons/documents/ord.svg",
+        "icons/documents/oif.svg",
+        "icons/documents/obk.svg",
         "fonts/font",
         "shaders/shader",
         "templates/part",
         "catalogs/materials",
         "NOTICES",
+        "linux/org.oblikovati.Oblikovati.desktop",
+        "linux/org.oblikovati.xml",
+        "linux/oblikovati.thumbnailer",
+        "linux/org.oblikovati.Oblikovati.metainfo.xml",
     ] {
         tree.put(&format!("packaging/resources/{path}"), "fixture bytes");
     }
@@ -29,7 +43,10 @@ fn complete_resources_are_mandatory_and_paths_cannot_escape() {
     resources_fixture(&tree);
     let source = resources(tree.root(), &config).unwrap();
     copy_tree(&source, &tree.root().join("copied")).unwrap();
-    assert_eq!(source_files(&tree.root().join("copied")).unwrap().len(), 7);
+    assert_eq!(
+        source_files(&tree.root().join("copied")).unwrap().len(),
+        REQUIRED_RESOURCES.len()
+    );
     config.product.resources = "../outside".into();
     assert!(resources(tree.root(), &config).is_err());
 }
@@ -60,4 +77,19 @@ fn stage_contains_real_binaries_and_required_metadata() {
             .unwrap_err()
             .contains("smoke test")
     );
+}
+
+#[test]
+fn repository_packaging_resources_directory_is_complete() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .unwrap();
+    let cfg = crate::release_config::load(repo_root).unwrap();
+    let dir = resources(repo_root, &cfg).unwrap();
+    assert!(
+        dir.join("linux/org.oblikovati.Oblikovati.metainfo.xml")
+            .is_file()
+    );
+    assert!(dir.join("icons/Oblikovati.icns").is_file());
 }

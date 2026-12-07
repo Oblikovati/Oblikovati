@@ -262,3 +262,72 @@ fn release_rehearse_and_clean_verify_archives_and_reclaim_storage() {
     );
     assert!(calls.iter().any(|c| c == &["git", "worktree", "prune"]));
 }
+
+#[test]
+fn release_sign_and_verify_manifest_cli_round_trips_and_rejects_bad_flags() {
+    let tree = FixtureTree::new();
+    let seed = "1111111111111111111111111111111111111111111111111111111111111111";
+    let secondary_seed = "2222222222222222222222222222222222222222222222222222222222222222";
+    let pubkey = crate::update_manifest::public_key_hex(seed).unwrap();
+    let sec_pub = crate::update_manifest::public_key_hex(secondary_seed).unwrap();
+    tree.put("signing.key", seed);
+    tree.put("pub.hex", &pubkey);
+    let manifest_json = serde_json::json!({
+        "format": 1,
+        "channel": "stable",
+        "product_version": VERSION,
+        "published_at_unix": 1796680000u64,
+        "application_commit": "a".repeat(40),
+        "minimum_from_version": "0.0015400.0.1",
+        "api": {"repository": "Oblikovati/Oblikovati.API", "version": "0.154.0", "revision": "b".repeat(40)},
+        "kernel": {"repository": "Oblikovati/Martensite", "version": "0.18.2", "revision": "c".repeat(40)},
+        "release_notes_sha256": "d".repeat(64),
+        "artifacts": [{
+            "platform": "linux",
+            "arch": "x86_64",
+            "install_kind": "deb",
+            "url": "https://downloads.oblikovati.org/oblikovati.deb",
+            "size_bytes": 1024,
+            "sha256": "e".repeat(64)
+        }]
+    })
+    .to_string();
+    tree.put("update-manifest.json", &manifest_json);
+    let runner = FakeRunner::default();
+    run(
+        tree.root(),
+        &runner,
+        &[
+            "sign-manifest",
+            "update-manifest.json",
+            "--key-file",
+            "signing.key",
+            "--out",
+            "update-manifest.json.sig",
+        ],
+    )
+    .unwrap();
+    run(
+        tree.root(),
+        &runner,
+        &[
+            "verify-manifest",
+            "update-manifest.json",
+            "--sig",
+            "update-manifest.json.sig",
+            "--pubkey",
+            "pub.hex",
+            "--secondary-pubkey",
+            &sec_pub,
+            "--channel",
+            "stable",
+            "--current-version",
+            "0.0015400.0.5",
+            "--min-published-unix",
+            "1796600000",
+        ],
+    )
+    .unwrap();
+    assert!(run(tree.root(), &runner, &["sign-manifest"]).is_err());
+    assert!(run(tree.root(), &runner, &["verify-manifest"]).is_err());
+}

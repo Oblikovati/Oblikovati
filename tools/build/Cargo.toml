@@ -9,6 +9,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64 = "0.22"
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 gherkin = "=0.16.0"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 proc-macro2 = "1"
