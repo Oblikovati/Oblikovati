@@ -111,6 +111,15 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
         ),
     ),
     (
+        "oblikovati-thumbnailer",
+        host_rule(
+            &["oblikovati-foundation", "oblikovati-storage"],
+            &[],
+            false,
+            true,
+        ),
+    ),
+    (
         "oblikovati-command-core",
         bc_rule(
             &["oblikovati-api", "oblikovati-foundation"],

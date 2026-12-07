@@ -3080,9 +3080,22 @@ dependencies = [
  "corliss",
  "oblikovati-api",
  "oblikovati-foundation",
+ "png 0.18.1",
  "serde",
  "serde_yaml_ng",
  "tempfile",
+]
+
+[[package]]
+name = "oblikovati-thumbnailer"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-storage",
+ "png 0.18.1",
+ "tempfile",
+ "windows",
+ "windows-core",
+ "windows-implement",
 ]
 
 [[package]]
