@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box JSON-line wire automation server for `oblikovati --wire-stdio` and
-//! `oblikovati --automation-listen <addr>`, delegating every public wire call to
-//! [`super::DesktopRuntime::dispatch_wire`].
+//! `oblikovati --automation-listen <addr>`, delegating every request strictly to
+//! [`super::DesktopRuntime::dispatch_wire`] (`oblikovati-api` public wire contract).
 
 use super::DesktopRuntime;
 use oblikovati_viewport::ViewportCapture;
@@ -15,8 +15,6 @@ use std::{
     sync::mpsc::{self, Receiver, Sender},
     thread,
 };
-
-const HEADLESS_CAPTURE_EXTENT: [u32; 2] = [1280, 720];
 
 /// Wire JSON-line request envelope accepted by `--wire-stdio` and `--automation-listen`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -78,18 +76,20 @@ pub struct AutomationTcpServer {
 }
 
 impl AutomationTcpServer {
-    /// Bind a loopback TCP listener on `addr` and spawn a lightweight accept thread.
+    /// Bind a loopback-only TCP listener on `addr` and spawn a lightweight accept thread.
     pub fn bind(addr: &str) -> Result<Self, String> {
         let listener = TcpListener::bind(addr)
             .map_err(|e| format!("automation listen {addr:?}: bind failed: {e}"))?;
         let local_addr = listener
             .local_addr()
             .map_err(|e| format!("automation listen {addr:?}: local_addr failed: {e}"))?;
+        if !local_addr.ip().is_loopback() {
+            return Err(format!(
+                "automation listen {addr:?}: expected loopback address, got {local_addr}"
+            ));
+        }
         let (tx, rx) = mpsc::channel();
-        thread::Builder::new()
-            .name("obk-wire-accept".into())
-            .spawn(move || accept_loop(listener, tx))
-            .map_err(|e| format!("automation listen: spawn accept thread: {e}"))?;
+        spawn_accept_thread(listener, tx)?;
         Ok(Self { local_addr, rx })
     }
 
@@ -107,6 +107,14 @@ impl AutomationTcpServer {
     }
 }
 
+fn spawn_accept_thread(listener: TcpListener, tx: Sender<PendingRpc>) -> Result<(), String> {
+    thread::Builder::new()
+        .name("obk-wire-accept".into())
+        .spawn(move || accept_loop(listener, tx))
+        .map_err(|e| format!("automation listen: spawn accept thread: {e}"))?;
+    Ok(())
+}
+
 fn accept_loop(listener: TcpListener, tx: Sender<PendingRpc>) {
     for stream in listener.incoming().flatten() {
         let client_tx = tx.clone();
@@ -120,35 +128,33 @@ fn serve_tcp_client(stream: TcpStream, tx: Sender<PendingRpc>) {
     let Ok(mut writer) = stream.try_clone() else {
         return;
     };
-    let reader = BufReader::new(stream);
-    for line in reader.lines() {
-        let Ok(raw) = line else {
-            break;
-        };
-        let trimmed = raw.trim();
+    for line in BufReader::new(stream).lines().map_while(Result::ok) {
+        let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
-        let response = match serde_json::from_str::<WireRequest>(trimmed) {
-            Ok(request) => forward_to_ui(request, &tx),
-            Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
-        };
+        let response = decode_and_forward(trimmed, &tx);
         if write_response_line(&mut writer, &response).is_err() {
             break;
         }
     }
 }
 
+fn decode_and_forward(trimmed: &str, tx: &Sender<PendingRpc>) -> WireResponse {
+    match serde_json::from_str::<WireRequest>(trimmed) {
+        Ok(request) => forward_to_ui(request, tx),
+        Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
+    }
+}
+
 fn forward_to_ui(request: WireRequest, tx: &Sender<PendingRpc>) -> WireResponse {
     let id = request.id;
     let (reply_tx, reply_rx) = mpsc::channel();
-    if tx
-        .send(PendingRpc {
-            request,
-            reply: reply_tx,
-        })
-        .is_err()
-    {
+    let pending = PendingRpc {
+        request,
+        reply: reply_tx,
+    };
+    if tx.send(pending).is_err() {
         return WireResponse::err(id, "desktop runtime closed");
     }
     reply_rx
@@ -158,8 +164,7 @@ fn forward_to_ui(request: WireRequest, tx: &Sender<PendingRpc>) -> WireResponse 
 
 /// Serve headless `oblikovati --wire-stdio` over stdin/stdout JSON lines.
 pub fn run_wire_stdio(documents: &[PathBuf]) -> Result<(), String> {
-    let version = build_version_string();
-    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, version)?;
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
     desktop.open_initial_paths(documents)?;
     let stdin = io::stdin();
     let stdout = io::stdout();
@@ -167,7 +172,7 @@ pub fn run_wire_stdio(documents: &[PathBuf]) -> Result<(), String> {
         &mut desktop,
         stdin.lock(),
         stdout.lock(),
-        &mut headless_capture,
+        &mut reject_headless_capture,
     )
 }
 
@@ -184,10 +189,7 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
         if trimmed.is_empty() {
             continue;
         }
-        let response = match serde_json::from_str::<WireRequest>(trimmed) {
-            Ok(req) => dispatch_wire_request(desktop, &req, capture),
-            Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
-        };
+        let response = dispatch_json_line(desktop, trimmed, capture);
         write_response_line(&mut writer, &response)?;
         if desktop.exit_requested() {
             break;
@@ -196,24 +198,19 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
     Ok(())
 }
 
-/// Dispatch a single [`WireRequest`] against [`DesktopRuntime`] and return its [`WireResponse`].
-pub fn dispatch_wire_request<F: DocumentFiles>(
+fn dispatch_json_line<F: DocumentFiles>(
     desktop: &mut DesktopRuntime<F>,
-    req: &WireRequest,
+    trimmed: &str,
     capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
 ) -> WireResponse {
-    match req.method.as_str() {
-        "runtime.status" => runtime_status_reply(desktop, req.id),
-        "runtime.stepFrame" => step_frame_reply(desktop, req),
-        "runtime.shutdown" => {
-            desktop.request_exit();
-            WireResponse::ok(req.id, json!({"ok": true}))
-        }
-        _ => dispatch_public_api(desktop, req, capture),
+    match serde_json::from_str::<WireRequest>(trimmed) {
+        Ok(req) => dispatch_wire_request(desktop, &req, capture),
+        Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
     }
 }
 
-fn dispatch_public_api<F: DocumentFiles>(
+/// Dispatch a public `oblikovati-api` [`WireRequest`] against [`DesktopRuntime`].
+pub fn dispatch_wire_request<F: DocumentFiles>(
     desktop: &mut DesktopRuntime<F>,
     req: &WireRequest,
     capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
@@ -225,80 +222,22 @@ fn dispatch_public_api<F: DocumentFiles>(
     match desktop.dispatch_wire(&req.method, &payload, capture) {
         Ok(reply_bytes) => {
             let _ = desktop.sync_display_from_workspace();
-            match serde_json::from_slice::<Value>(&reply_bytes) {
-                Ok(val) => WireResponse::ok(req.id, val),
-                Err(err) => WireResponse::err(req.id, format!("wire decode reply: {err}")),
-            }
+            decode_wire_reply(req.id, &reply_bytes)
         }
         Err(err) => WireResponse::err(req.id, err.to_string()),
     }
 }
 
-fn runtime_status_reply<F: DocumentFiles>(desktop: &DesktopRuntime<F>, id: u64) -> WireResponse {
-    let rows: Vec<Value> = desktop
-        .browser_rows()
-        .iter()
-        .map(|row| json!({"id": row.id.raw(), "name": row.name, "kind": row.kind, "editable": row.editable}))
-        .collect();
-    WireResponse::ok(
-        id,
-        json!({
-            "framesRendered": desktop.frames_rendered(),
-            "windowTitle": desktop.window_title(),
-            "statusMessage": desktop.status_message(),
-            "exitRequested": desktop.exit_requested(),
-            "propertyPanelOpen": desktop.shell().property_panel().is_open(),
-            "commandLine": desktop.shell().command_window().input(),
-            "browserRows": rows,
-        }),
-    )
-}
-
-fn step_frame_reply<F: DocumentFiles>(
-    desktop: &mut DesktopRuntime<F>,
-    req: &WireRequest,
-) -> WireResponse {
-    let w = req
-        .params
-        .get("width")
-        .and_then(Value::as_u64)
-        .unwrap_or(u64::from(HEADLESS_CAPTURE_EXTENT[0])) as u32;
-    let h = req
-        .params
-        .get("height")
-        .and_then(Value::as_u64)
-        .unwrap_or(u64::from(HEADLESS_CAPTURE_EXTENT[1])) as u32;
-    match desktop.step_frame([w.max(1), h.max(1)], [1.0, 1.0], 1.0 / 60.0) {
-        Ok(output) => WireResponse::ok(
-            req.id,
-            json!({
-                "framesRendered": desktop.frames_rendered(),
-                "batchCount": output.draws.batches.len(),
-                "windowTitle": desktop.window_title(),
-            }),
-        ),
-        Err(err) => WireResponse::err(req.id, err),
+fn decode_wire_reply(id: u64, reply_bytes: &[u8]) -> WireResponse {
+    match serde_json::from_slice::<Value>(reply_bytes) {
+        Ok(val) => WireResponse::ok(id, val),
+        Err(err) => WireResponse::err(id, format!("wire decode reply: {err}")),
     }
 }
 
-fn headless_capture() -> Result<ViewportCapture, String> {
-    let [w, h] = HEADLESS_CAPTURE_EXTENT;
-    let mut rgba = vec![240u8; (w as usize) * (h as usize) * 4];
-    for pixel in rgba.as_chunks_mut::<4>().0 {
-        pixel[0] = 44;
-        pixel[1] = 48;
-        pixel[2] = 56;
-        pixel[3] = 255;
-    }
-    Ok(ViewportCapture {
-        view_id: 1,
-        scene_generation: 1,
-        camera_generation: 1,
-        surface_generation: 1,
-        overlay_generation: 1,
-        extent: [w, h],
-        rgba,
-    })
+/// Headless `--wire-stdio` has no Vulkan/OS framebuffer; never fabricate synthetic solid pixels.
+pub(crate) fn reject_headless_capture() -> Result<ViewportCapture, String> {
+    Err("viewport.capture requires a live native Vulkan window (--automation-listen)".into())
 }
 
 fn write_response_line<W: Write>(writer: &mut W, response: &WireResponse) -> Result<(), String> {

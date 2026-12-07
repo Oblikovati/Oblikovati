@@ -138,6 +138,35 @@ impl PartDocument {
         &self.extras.origin_visibility
     }
 
+    /// Analyze a document sketch's structural degrees of freedom with projected origin/datum anchors grounded.
+    pub fn analyze_sketch_constraints(
+        &self,
+        id: oblikovati_sketch::DocumentSketchId,
+        rank_tolerance: f64,
+    ) -> Result<oblikovati_api::wire::ConstraintStatusResult, oblikovati_sketch::SketchError> {
+        let snap = self.to_eval_snapshot();
+        let anchors = snap.resolve_sketch_projected_points(id)?;
+        let placed = self.sketches.get(id)?;
+        let structure = placed.geometry().analyze_with_grounded_points(
+            &self.parameters,
+            &anchors,
+            rank_tolerance,
+        )?;
+        let dof = structure.degrees_of_freedom as i64;
+        Ok(oblikovati_api::wire::ConstraintStatusResult {
+            status: if dof == 0 {
+                "fullyConstrained"
+            } else {
+                "underConstrained"
+            }
+            .into(),
+            dof,
+            variables: structure.variables as i64,
+            equations: structure.equations as i64,
+            redundant: structure.redundant_equations as i64,
+        })
+    }
+
     pub fn ipart_factory(&self) -> Option<&IpartFactory> {
         self.extras.ipart_factory.as_ref()
     }

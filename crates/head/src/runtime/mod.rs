@@ -9,10 +9,10 @@ pub mod input_routing;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod native_loop;
 pub mod scene_upload;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-pub mod wire_server;
 #[cfg(test)]
 mod tests;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub mod wire_server;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
 #[cfg(any(target_os = "linux", target_os = "windows"))]

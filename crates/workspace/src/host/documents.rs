@@ -173,7 +173,7 @@ fn doc_activate(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     let id = DocumentId::new(args.id).map_err(|e| Error(e.to_string()))?;
     ws.set_active_document(id)
         .map_err(|e| Error(e.to_string()))?;
-    encode_wire_reply(&document_info(ws, id)?)
+    ok_reply()
 }
 
 fn doc_requires_update(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {

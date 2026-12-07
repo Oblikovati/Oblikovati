@@ -12,7 +12,7 @@ use oblikovati_viewport::{
     ViewportRuntime, ViewportWake,
 };
 use oblikovati_workspace::NativeDocumentFiles;
-use std::{io::Write, path::PathBuf};
+use std::{io::Write, path::PathBuf, time::Instant};
 
 const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
 const EVENT_POLL_LIMIT: usize = 64;
@@ -33,57 +33,127 @@ pub fn run_desktop_documents_with_automation(
     documents: &[PathBuf],
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
-    let version = build_version_string();
-    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, version)?;
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
     desktop.open_initial_paths(documents)?;
     let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
-    let automation = match listen {
-        Some(addr) => {
-            let server = AutomationTcpServer::bind(addr)?;
-            let mut stdout = std::io::stdout().lock();
-            let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
-            let _ = stdout.flush();
-            Some(server)
-        }
-        None => None,
-    };
+    let automation = bind_automation_server(listen)?;
     let compiler = GuiFrameCompiler::new(desktop.shell().atlas())?;
-    let mut last_title = String::new();
-    let mut last_tick = std::time::Instant::now();
-    let mut summary = HeadSummary::default();
-
-    while should_continue(&desktop, options, summary) {
-        if let Some(server) = automation.as_ref() {
-            for pending in server.drain_pending() {
-                let mut capture = || view.capture();
-                let reply = dispatch_wire_request(&mut desktop, &pending.request, &mut capture);
-                pending.respond(reply);
-            }
-        }
-        let events = view.poll_events(EVENT_POLL_LIMIT)?;
-        for event in events {
-            desktop.push_viewport_event(event);
-        }
-        if desktop.exit_requested() {
-            break;
-        }
-        let extent = view.drawable_extent()?;
-        let scale = [view.backing_scale(), view.backing_scale()];
-        let dt = last_tick.elapsed().as_secs_f32().clamp(1.0 / 240.0, 0.25);
-        last_tick = std::time::Instant::now();
-        let gui_output = desktop.step_frame(extent, scale, dt)?;
-        upload_viewport_state(&mut view, &mut desktop, &mut last_title)?;
-        update_accessibility(&mut accessibility, &view, &desktop, extent)?;
-        summary.attempts = summary.attempts.saturating_add(1);
-        if submit_and_present(&mut view, &compiler, &gui_output.draws)? {
-            summary.completed = summary.completed.saturating_add(1);
-        }
-        if options.frames.is_none() {
-            std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
-        }
+    let mut state = LoopState::new();
+    while should_continue(&desktop, options, state.summary) {
+        step_desktop_iteration(
+            &mut desktop,
+            &mut view,
+            &mut accessibility,
+            automation.as_ref(),
+            &compiler,
+            options,
+            &mut state,
+        )?;
     }
     view.close();
-    Ok(summary)
+    Ok(state.summary)
+}
+
+struct LoopState {
+    last_title: String,
+    last_tick: Instant,
+    summary: HeadSummary,
+}
+
+impl LoopState {
+    fn new() -> Self {
+        Self {
+            last_title: String::new(),
+            last_tick: Instant::now(),
+            summary: HeadSummary::default(),
+        }
+    }
+
+    fn elapsed_dt(&mut self) -> f32 {
+        let dt = self
+            .last_tick
+            .elapsed()
+            .as_secs_f32()
+            .clamp(1.0 / 240.0, 0.25);
+        self.last_tick = Instant::now();
+        dt
+    }
+}
+
+fn bind_automation_server(listen: Option<&str>) -> Result<Option<AutomationTcpServer>, String> {
+    let Some(addr) = listen else {
+        return Ok(None);
+    };
+    let server = AutomationTcpServer::bind(addr)?;
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
+    let _ = stdout.flush();
+    Ok(Some(server))
+}
+
+fn step_desktop_iteration(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    accessibility: &mut PlatformAccessibility,
+    automation: Option<&AutomationTcpServer>,
+    compiler: &GuiFrameCompiler,
+    options: HeadOptions,
+    state: &mut LoopState,
+) -> Result<(), String> {
+    drain_automation_rpc(desktop, view, automation);
+    pump_window_events(desktop, view)?;
+    if desktop.exit_requested() {
+        return Ok(());
+    }
+    render_frame_step(desktop, view, accessibility, compiler, state)?;
+    if options.frames.is_none() {
+        std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
+    }
+    Ok(())
+}
+
+fn drain_automation_rpc(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    automation: Option<&AutomationTcpServer>,
+) {
+    let Some(server) = automation else {
+        return;
+    };
+    for pending in server.drain_pending() {
+        let mut capture = || view.capture();
+        let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
+        pending.respond(reply);
+    }
+}
+
+fn pump_window_events(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+) -> Result<(), String> {
+    for event in view.poll_events(EVENT_POLL_LIMIT)? {
+        desktop.push_viewport_event(event);
+    }
+    Ok(())
+}
+
+fn render_frame_step(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    accessibility: &mut PlatformAccessibility,
+    compiler: &GuiFrameCompiler,
+    state: &mut LoopState,
+) -> Result<(), String> {
+    let extent = view.drawable_extent()?;
+    let scale = [view.backing_scale(), view.backing_scale()];
+    let gui_output = desktop.step_frame(extent, scale, state.elapsed_dt())?;
+    upload_viewport_state(view, desktop, &mut state.last_title)?;
+    update_accessibility(accessibility, view, desktop, extent)?;
+    state.summary.attempts = state.summary.attempts.saturating_add(1);
+    if submit_and_present(view, compiler, &gui_output.draws)? {
+        state.summary.completed = state.summary.completed.saturating_add(1);
+    }
+    Ok(())
 }
 
 fn should_continue(

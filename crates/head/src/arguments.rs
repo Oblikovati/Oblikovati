@@ -63,19 +63,24 @@ impl LaunchArguments {
             self.documents.push(argument.into());
             return Ok(());
         }
+        self.consume_option(argument, text, remaining)
+    }
+    fn consume_option(
+        &mut self,
+        argument: &OsStr,
+        text: &str,
+        remaining: &mut std::slice::Iter<'_, OsString>,
+    ) -> Result<(), String> {
         match text {
             "--" => self.literal_paths = true,
             "--wire-stdio" => self.set_wire_stdio()?,
             "--automation-listen" => {
-                self.set_automation_listen(remaining.next().ok_or_else(|| {
-                    format!("head option {argument:?}: expected --automation-listen HOST:PORT")
-                })?)?
+                let addr = require_next_arg(remaining, argument, "--automation-listen HOST:PORT")?;
+                self.set_automation_listen(addr)?;
             }
-            "--frames" | "-frames" => self.set_frames(
-                remaining
-                    .next()
-                    .ok_or_else(|| format!("head option {argument:?}: expected --frames N"))?,
-            )?,
+            "--frames" | "-frames" => {
+                self.set_frames(require_next_arg(remaining, argument, "--frames N")?)?;
+            }
             _ => self.named_or_path(argument, text)?,
         }
         Ok(())
@@ -155,6 +160,17 @@ impl LaunchArguments {
         }
     }
 }
+fn require_next_arg<'a>(
+    remaining: &mut std::slice::Iter<'a, OsString>,
+    argument: &OsStr,
+    expected: &str,
+) -> Result<&'a OsStr, String> {
+    remaining
+        .next()
+        .map(OsString::as_os_str)
+        .ok_or_else(|| format!("head option {argument:?}: expected {expected}"))
+}
+
 fn checked_operand(argument: &OsStr) -> Result<&str, String> {
     argument
         .to_str()
