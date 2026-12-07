@@ -13,6 +13,6 @@ body identity.
 
 The [input hashes](../2026-11-27-loft-solid-3917/current-inputs.sha256)
 identify the published scenario and Part. The
-[release probe](../../../../crates/martensite/tests/release_probe/create.rs)
+[release probe](../../../../crates/part/src/tests/release_probe/create.rs)
 checks that the open shell retains both exact source trims, one wall, and
 the analytic lateral area.

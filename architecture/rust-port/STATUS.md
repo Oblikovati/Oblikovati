@@ -1,7 +1,21 @@
 # Rust port status
 
-Last checked: 2026-11-20. Recheck the branch, issues, and scenario source before
+Last checked: 2026-12-07. Recheck the branch, issues, and scenario source before
 using this status; the live scenario directory can change.
+
+## M50 architecture cutover (#4276)
+
+- Completed M50 Bounded-Context cutover (T01–T16 / `#4275`): isolated crates
+  (`foundation`, `storage`, `command-core`, `parameters`, `assets`, `sketch`,
+  `part`, `assembly`, `drawing`, `workspace`), declarative `gui/src/declarative/`,
+  thin `head/src/runtime/`, and black-box `crates/bdd` all run cleanly under the
+  4-stage `cargo xtask gate` with zero `#[path]` escapes, zero `archguard`
+  migration ratchets, and strictly `>80%` isolated production line coverage
+  (excluding `crates/bdd` and `crates/bdd-legacy`).
+- Legacy strangler surfaces (`model`, `session`, `automation`, legacy
+  `gui`/`head`, and compiled `crates/bdd-legacy`) are frozen by `archguard`
+  production file ceilings and non-decreasing coverage floors pending retirement
+  in `#4298`.
 
 ## Start here
 
@@ -9,7 +23,7 @@ using this status; the live scenario directory can change.
 - Preserve the user's modified `README.md` and the untracked review file.
 - Integrate completed work into `rust-work` and push; remove merged task branches,
   worktrees, and task-owned caches after checking them.
-- Use the Go application as the reference and BDD scenarios as acceptance. The released host contract is [Oblikovati.API v0.168.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.168.0) at `a24b70d`.
+- Use the Go application as the reference and BDD scenarios as acceptance. The released host contract is [Oblikovati.API v0.169.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.169.0) at `f4ad87a`.
   Do not change Martensite; report kernel defects to its agent.
 
 ## Current evidence
@@ -455,40 +469,21 @@ using this status; the live scenario directory can change.
 - Standalone Projects passed [pointer docking, close, and saved-layout restart](receipts/2026-11-25-projects-docking-4073/README.md).
   [File Properties docks, closes, and reopens in the same tab group](receipts/2026-11-26-file-properties-dock-4073/README.md) on Wayland and X11.
   [Restored Projects accepts Done and Escape and returns to the selected template](receipts/2026-11-26-template-projects-dock-4073/README.md) on Wayland and X11.
-- The 60 fps sketch target remains unproven. The recorded 1440 × 900 probe
-  measured 20.738 ms median and 24.861 ms p95 against a 16.67 ms frame budget.
-  See `receipts/2026-11-16-sketch-frame-baseline-4031/` and #4032.
-- The full gate is not green. At `0c6943c4a` it stopped before workspace tests
-  because the API revision differs from the released pin (#3965). The separate
-  BDD tooling suite passed 342 tests; see
-  `receipts/2026-11-20-full-gate-3965/`. Native build-provenance and receipt-reuse
-  gaps remain #3978 and #3974. Do not count an excluded or unexecuted scenario
-  as a pass.
-- A Git package-selection diagnostic checks Cargo-selected files against locked
-  blobs and detects source or vendor changes. Its host and build inputs remain
-  unsealed; it cannot make a receipt reusable. See
-  `receipts/2026-11-20-git-package-selection-3978/` (#3978).
-- Git package checks reject a generated README path when the locked source has
-  no supported README default, including a forged vendor checksum. Unsupported
-  defaults and missing inherited defaults are refused rather than assumed (#3978).
+- The 60 fps sketch target remains unproven (recorded 1440 × 900 probe:
+  20.738 ms median, 24.861 ms p95; see `receipts/2026-11-16-sketch-frame-baseline-4031/` and #4032).
+- Full 4-stage `cargo xtask gate` is green on `rust-work` with commit-bound
+  `target/quality/gate-receipt.json` provenance (#4275, #4285); legacy
+  strangler retirement and BDD scenario migration continue under #4298.
 
 ## Work queue
 
-Work dependency-ready application scenarios one at a time, then sketch and modeling.
-1. Continue the dependency-ready application scenarios with Ribbon Customization.
-   Midpoint Line (#4178) still names a deferred Inventor fixture. Revisit it when
-   the scenario owner adopts the supplied native fixture.
-   Constraint Settings (#4158) is paused with uncommitted work while its
-   fixture questions and Relax Mode (#4164) remain open. Revisit `new-sketch`
-   when fixture #4011 and circular patterns #3905 are available. Defer
-   Inventor-file, assembly, and 3D-sketch scenarios.
-2. Complete the evaluation owner and safe dirty-prefix replay in #4079, with
-   generation, policy, invalidation, naming, and replay-count evidence.
-3. Track the separate browser row movement diagnostic in #4077.
-4. Complete the dock lifecycle checks still listed in #4073.
-5. Continue ledger baseline and milestone exit work in #3865, #3861, and #3860.
-6. Recheck scenario changes through the scheduled sync; the source may be edited
-   while tests run. Capture source hashes before and after every diagnostic.
+1. Retire the frozen `#4298` legacy strangler surfaces (`crates/bdd-legacy`,
+   `model`, `session`, `automation`, legacy `gui`/`head`) by porting remaining
+   scenarios to black-box `crates/bdd` and `Workspace`/`DesktopRuntime`.
+2. Continue dependency-ready application scenarios, browser row movement (#4077),
+   dock lifecycle checks (#4073), and ledger/milestone exit (#3865, #3861, #3860).
+3. Recheck scenario changes through `cargo xtask bdd sync` and capture source
+   hashes before and after diagnostics.
 
 ## Evidence and history
 
