@@ -70,7 +70,7 @@ fn resolve_affected(
     let names: Vec<String> = report
         .all_crates()
         .into_iter()
-        .filter(|name| name != "oblikovati-bdd")
+        .filter(|name| !crate::coverage::is_bdd_package(name))
         .collect();
     resolve_crate_list(graph, &names)
 }

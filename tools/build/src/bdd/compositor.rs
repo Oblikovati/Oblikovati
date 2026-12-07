@@ -35,8 +35,14 @@ export OBK_BDD_WESTON_NESTED_X11=1
 "$@"
 "#;
 
-const LABWC_SCRIPT: &str = "crates/head/tests/application/main-window-frame/labwc_run.sh";
-const ATSPI_SCRIPT: &str = "crates/head/tests/accessibility_atspi/frame_run.sh";
+const LABWC_SCRIPTS: &[&str] = &[
+    "crates/bdd-legacy/tests/application/main-window-frame/labwc_run.sh",
+    "crates/head/tests/application/main-window-frame/labwc_run.sh",
+];
+const ATSPI_SCRIPTS: &[&str] = &[
+    "crates/bdd-legacy/tests/accessibility_atspi/frame_run.sh",
+    "crates/head/tests/accessibility_atspi/frame_run.sh",
+];
 
 /// Context passed to compositor execution helpers.
 pub(crate) struct CompositorRun<'a> {
@@ -60,8 +66,8 @@ pub(crate) fn run_under_compositor(
     match compositor {
         Compositor::X11 => stream_x11(runner, ctx, &env_refs),
         Compositor::WaylandWeston => stream_weston(runner, ctx, &env_refs),
-        Compositor::WaylandLabwc => stream_script(runner, ctx, LABWC_SCRIPT, &env_refs),
-        Compositor::AtSpi => stream_script(runner, ctx, ATSPI_SCRIPT, &env_refs),
+        Compositor::WaylandLabwc => stream_script(runner, ctx, LABWC_SCRIPTS, &env_refs),
+        Compositor::AtSpi => stream_script(runner, ctx, ATSPI_SCRIPTS, &env_refs),
     }
 }
 
@@ -110,10 +116,10 @@ fn weston_args(cargo_args: &[String]) -> Vec<String> {
 fn stream_script(
     runner: &dyn Runner,
     ctx: &CompositorRun<'_>,
-    rel_script: &str,
+    candidates: &[&str],
     extra_env: &[(&str, &str)],
 ) -> BuildResult<()> {
-    let script = require_script(ctx.root, rel_script)?;
+    let script = require_script(ctx.root, candidates)?;
     let merged = merge_broker_and_extra(&ctx.broker.env, extra_env);
     let refs = as_env_refs(&merged);
     let args = script_args(&script, ctx.cargo_args);
@@ -122,14 +128,17 @@ fn stream_script(
     runner.stream_env(ctx.root, "bash", &arg_refs, &refs)
 }
 
-fn require_script(root: &Path, rel_script: &str) -> BuildResult<std::path::PathBuf> {
-    let script = root.join(rel_script);
-    if script.is_file() {
-        return Ok(script);
+fn require_script(root: &Path, candidates: &[&str]) -> BuildResult<std::path::PathBuf> {
+    for rel in candidates {
+        let script = root.join(rel);
+        if script.is_file() {
+            return Ok(script);
+        }
     }
+    let first = root.join(candidates.first().copied().unwrap_or_default());
     Err(format!(
         "compositor harness {}: script is missing",
-        script.display()
+        first.display()
     ))
 }
 

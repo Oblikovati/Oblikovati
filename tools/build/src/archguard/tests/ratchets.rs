@@ -256,10 +256,56 @@ fn dag_cycle_and_malformed_allowlist_fail_cleanly() {
 }
 
 #[test]
+fn compiled_bdd_reachability_ignores_dead_orphans_and_enforces_bdd_hygiene() {
+    let tree = FixtureTree::new();
+    empty_allowlist(&tree);
+    tree.put(
+        "crates/bdd/Cargo.toml",
+        "[package]\nname = \"oblikovati-bdd\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    tree.put("crates/bdd/src/lib.rs", "mod active;\n");
+    tree.put("crates/bdd/src/active.rs", "#[given(\"a\")] fn a() {}\n");
+    tree.put(
+        "crates/bdd/src/dead_orphan.rs",
+        "#[given(\"b\")] fn b() {}\n#[when(\"c\")] fn c() {}\n",
+    );
+    let metrics = crate::archguard::bdd_reachability::count_compiled_crate(
+        &tree.root().join("crates/bdd"),
+        ratchets::count_step_attrs_in_source,
+    )
+    .unwrap();
+    assert_eq!(metrics.files, 2, "dead_orphan.rs must not be counted");
+    assert_eq!(metrics.bindings, 1, "only active.rs binding should count");
+
+    let bdd_pkg = make_pkg(
+        &tree,
+        "oblikovati-bdd",
+        "crates/bdd",
+        vec![],
+        "[package]\nname = \"oblikovati-bdd\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    let err =
+        check_workspace(tree.root(), &single_pkg_workspace(&tree, bdd_pkg), false).unwrap_err();
+    assert!(
+        err.contains("publish = false")
+            && err.contains("unsafe_code")
+            && err.contains("unused_crate_dependencies"),
+        "{err}"
+    );
+}
+
+#[test]
 fn live_repository_passes_hardened_archguard_with_all_ratchets() {
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .unwrap();
+    let legacy = crate::archguard::bdd_reachability::count_compiled_crate(
+        &repo_root.join("crates/bdd-legacy"),
+        ratchets::count_step_attrs_in_source,
+    )
+    .unwrap();
+    assert_eq!(legacy.files, ratchets::MAX_LEGACY_BDD_FILES);
+    assert_eq!(legacy.bindings, ratchets::MAX_LEGACY_BDD_STEP_BINDINGS);
     check(&repo_root, &SystemRunner).unwrap();
 }

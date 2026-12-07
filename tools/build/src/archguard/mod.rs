@@ -5,6 +5,7 @@ pub(crate) mod ast;
 pub(crate) mod ast_checks;
 pub(crate) mod ast_helpers;
 pub(crate) mod ast_macro;
+pub(crate) mod bdd_reachability;
 pub(crate) mod dag;
 pub(crate) mod facade;
 pub(crate) mod ratchets;

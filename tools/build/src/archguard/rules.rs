@@ -242,26 +242,13 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
         ),
     ),
     // --- Tier-3 Black-Box BDD Runner (#4274 / T11): zero white-box crate deps ---
-    (
-        "oblikovati-bdd",
-        host_rule(&["oblikovati-api"], &[], false, true, 0),
-    ),
+    ("oblikovati-bdd", host_rule(&["oblikovati-api"], &[], false, true, 0)),
+    // Frozen legacy white-box BDD strangler pending migration & deletion (#4298).
+    ("oblikovati-bdd-legacy", host_rule(&[], LEGACY_BDD_DEV_DEPS, false, false, 0)),
     // --- Existing non-legacy crates (strangler ratchets shrink per PR T02-T12) ---
     ("oblikovati-solve", host_rule(&[], &[], false, true, 0)),
-    (
-        "oblikovati-script",
-        host_rule(
-            &["oblikovati-api", "oblikovati-foundation"],
-            &[],
-            false,
-            true,
-            0,
-        ),
-    ),
-    (
-        "oblikovati-build",
-        host_rule(&["oblikovati-script"], &[], false, true, 29),
-    ),
+    ("oblikovati-script", host_rule(&["oblikovati-api", "oblikovati-foundation"], &[], false, true, 0)),
+    ("oblikovati-build", host_rule(&["oblikovati-script"], &[], false, true, 29)),
     // Legacy martensite/model/solve retired in T10; CAD domain crates forbidden.
     (
         "oblikovati-viewport",
@@ -486,6 +473,12 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             0,
         ),
     ),
+];
+
+const LEGACY_BDD_DEV_DEPS: &[&str] = &[
+    "oblikovati-api", "oblikovati-automation", "oblikovati-drawing", "oblikovati-gui",
+    "oblikovati-head", "oblikovati-martensite", "oblikovati-model", "oblikovati-persistence",
+    "oblikovati-session", "oblikovati-solve", "oblikovati-viewport",
 ];
 
 /// Fail-closed rule lookup covering every existing and target M50 workspace crate.

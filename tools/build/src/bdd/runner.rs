@@ -50,7 +50,8 @@ pub(crate) fn run_native_with_plan(
     broker: &BrokerPlan,
 ) -> BuildResult<()> {
     let reports = allocate_fresh_report_dir(root, opts.area, opts.feature.as_deref())?;
-    let cargo_args = cargo_test_args(resolve_bdd_package(root), native_test_name(opts.area));
+    let pkg = resolve_bdd_package(root);
+    let cargo_args = cargo_test_args(pkg, native_test_name(pkg, opts.area));
     let env_owned = build_run_env(&reports, opts);
     println!("BDD reports directory: {}", reports.display());
     let ctx = CompositorRun {
@@ -156,7 +157,17 @@ fn diagnostic_test_name(area: BddArea) -> &'static str {
     }
 }
 
-fn native_test_name(area: BddArea) -> &'static str {
+fn native_test_name(pkg: &str, area: BddArea) -> &'static str {
+    if pkg == "oblikovati-bdd" {
+        return match area {
+            BddArea::Application => "application_scenarios_use_the_native_window",
+            BddArea::Sketch => "sketch_scenarios_use_the_native_window",
+            BddArea::SolidModel => "solid_model_scenarios_use_the_native_window",
+            BddArea::Assembly => "assembly_scenarios_use_the_native_window",
+            BddArea::Drawing => "drawing_scenarios_use_the_native_window",
+            BddArea::Sketch3d => "sketch3d_scenarios_use_the_native_window",
+        };
+    }
     match area {
         BddArea::Sketch => "sketch_scenarios_use_the_native_window",
         BddArea::Application
