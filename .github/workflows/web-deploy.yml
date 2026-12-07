@@ -48,10 +48,14 @@ jobs:
 
       - name: Install pinned wasm32 toolchain, WASI SDK, and wasm-bindgen
         shell: bash
+        env:
+          BUILD_CACHE: 'off'
         run: cargo xtask wasm-tools
 
       - name: Build Oblikovati Web WASM + WebGPU bundle
         shell: bash
+        env:
+          BUILD_CACHE: 'off'
         run: cargo xtask wasm-build
 
       - name: Log in to GHCR

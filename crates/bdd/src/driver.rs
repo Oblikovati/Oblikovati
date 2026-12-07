@@ -2,10 +2,9 @@
 //! Black-box process launcher and typed `oblikovati-api` wire client driving the live `oblikovati`
 //! executable over loopback TCP (`--automation-listen`, default) or headless `--wire-stdio`.
 
-use crate::{
-    input::{NativeOsInput, OsWindowInfo},
-    wait::{PumpOutcome, pump_until},
-};
+#[cfg(target_os = "linux")]
+use crate::input::{NativeOsInput, OsWindowInfo};
+use crate::wait::{PumpOutcome, pump_until};
 use oblikovati_api::{
     Error as ApiError,
     client::{Caller, Client},
@@ -158,6 +157,7 @@ pub struct AppProcess {
     mode: LaunchMode,
     child: Child,
     caller: WireCaller,
+    #[cfg(target_os = "linux")]
     window_id: RefCell<Option<u32>>,
     _stdout_drain: Option<std::thread::JoinHandle<()>>,
 }
@@ -229,6 +229,7 @@ impl AppProcess {
                 next_id: AtomicU64::new(1),
                 io: RefCell::new(io),
             },
+            #[cfg(target_os = "linux")]
             window_id: RefCell::new(None),
             _stdout_drain: stdout_drain,
         }
