@@ -2605,6 +2605,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-bdd"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "futures",
+ "oblikovati-api",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "x11rb",
+]
+
+[[package]]
 name = "oblikovati-build"
 version = "0.1.0"
 dependencies = [
