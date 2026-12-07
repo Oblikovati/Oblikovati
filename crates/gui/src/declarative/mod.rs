@@ -12,6 +12,7 @@ pub mod customize;
 pub mod desktop_shell;
 pub mod model_browser;
 pub mod property_panel;
+pub mod software_update;
 
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
@@ -25,6 +26,9 @@ pub use customize::{
 pub use desktop_shell::{DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput};
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use software_update::{
+    DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
+};
 
 #[cfg(test)]
 mod tests;
@@ -54,6 +58,14 @@ pub enum DeclarativeGuiEvent {
         operation_id: String,
         chord: Option<ShortcutChord>,
     },
+    /// Open the declarative `Software Update` dialog (e.g. from status-bar badge).
+    OpenSoftwareUpdate,
+    /// Trigger an update manifest check.
+    CheckForUpdates,
+    /// Download and stage the available verified update artifact.
+    DownloadUpdate,
+    /// Save unsaved documents (if any) and hand off to updater on restart.
+    ApplyUpdateAndRestart,
 }
 
 /// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.
@@ -62,6 +74,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) property_panel: GenericPropertyPanel,
     pub(crate) command_window: DeclarativeCommandWindow,
     pub(crate) model_browser: DeclarativeModelBrowser,
+    pub(crate) software_update: DeclarativeSoftwareUpdate,
 }
 
 impl EngineDeclarativeDocks {
@@ -71,6 +84,7 @@ impl EngineDeclarativeDocks {
     ) -> Result<(), String> {
         self.property_panel.register_dockable(registry)?;
         self.command_window.register_dockable(registry)?;
-        self.model_browser.register_dockable(registry)
+        self.model_browser.register_dockable(registry)?;
+        self.software_update.register_dockable(registry)
     }
 }

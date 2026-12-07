@@ -103,6 +103,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     self.status_message = err.to_string();
                 }
             }
+            DeclarativeGuiEvent::OpenSoftwareUpdate => {
+                self.shell.software_update_mut().set_open(true);
+            }
+            DeclarativeGuiEvent::CheckForUpdates => {
+                self.status_message = "Checking for updates...".into();
+            }
+            DeclarativeGuiEvent::DownloadUpdate => {
+                self.status_message = "Downloading verified update...".into();
+            }
+            DeclarativeGuiEvent::ApplyUpdateAndRestart => {
+                self.status_message = "Saving open documents and restarting to upgrade...".into();
+                self.exit_requested = true;
+            }
         }
     }
 
@@ -232,6 +245,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         command_id: &str,
     ) -> Result<bool, String> {
+        if command_id == "Help.CheckForUpdates" {
+            self.shell.software_update_mut().set_open(true);
+            self.status_message = "Software Update".into();
+            return Ok(true);
+        }
         let Some(active) = self.workspace.active_document_id() else {
             return Ok(false);
         };

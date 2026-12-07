@@ -32,6 +32,7 @@ use oblikovati_foundation::{
 };
 use oblikovati_gui::{
     BrowserFeatureRow, DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput,
+    SoftwareUpdateSnapshot,
 };
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
@@ -81,6 +82,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     popup_open: bool,
     frames_rendered: u64,
     exit_requested: bool,
+    auto_update_check: bool,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -108,6 +110,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             popup_open: false,
             frames_rendered: 0,
             exit_requested: false,
+            auto_update_check: std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+                .map(|v| v != "1")
+                .unwrap_or(true),
         })
     }
 
@@ -161,6 +166,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub fn request_exit(&mut self) {
         self.exit_requested = true;
+    }
+
+    pub fn auto_update_check(&self) -> bool {
+        self.auto_update_check
+    }
+
+    pub fn set_auto_update_check(&mut self, enabled: bool) {
+        self.auto_update_check = enabled;
+    }
+
+    /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
+    pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
+        self.shell.set_update_snapshot(snapshot);
     }
 
     pub fn normal_debug(&self) -> bool {

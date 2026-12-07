@@ -155,3 +155,81 @@ fn command_window_model_browser_and_desktop_shell_run_full_declarative_frame() {
         })
         .unwrap();
 }
+
+#[test]
+fn software_update_dialog_and_status_bar_badge_render_for_standalone_and_package_managed() {
+    let mut shell = DeclarativeDesktopShell::new().unwrap();
+    let catalog = CommandCatalog::new();
+    let repl = CommandRepl::new(CommandCatalog::new());
+    let router = KeyboardRouter::with_canonical_defaults();
+
+    // 1. Standalone ready-to-apply with unsaved documents + progress + badge
+    let snap = crate::declarative::SoftwareUpdateSnapshot {
+        current_version: "0.0016900.1.0".into(),
+        channel: "stable".into(),
+        origin_badge: "Windows Per-User Setup".into(),
+        package_manager_command: None,
+        available_version: Some("0.0016900.2.0".into()),
+        release_notes_summary: "Native installers and verified rollback.".into(),
+        download_progress: Some(0.75),
+        ready_to_apply: true,
+        has_unsaved_documents: true,
+        status_detail: "Verified update ready to install".into(),
+    };
+    assert_eq!(
+        snap.status_bar_badge().as_deref(),
+        Some("Update v0.0016900.2.0 available")
+    );
+    shell.set_update_snapshot(snap);
+    shell.software_update_mut().set_open(true);
+    assert!(shell.software_update().is_open());
+
+    let out = shell
+        .draw_frame(DeclarativeFrameInput {
+            extent: [1280, 720],
+            framebuffer_scale: [1.0, 1.0],
+            delta_seconds: 1.0 / 60.0,
+            events: &[],
+            document_title: "Part1",
+            ribbon_key: &PART_RIBBON,
+            catalog: &catalog,
+            repl: &repl,
+            router: &router,
+            browser_rows: &[],
+            status: Some("Ready"),
+        })
+        .unwrap();
+    assert!(!out.draws.batches.is_empty());
+
+    // 2. Package-managed APT install displays exact apt command and hides direct download
+    shell.set_update_snapshot(crate::declarative::SoftwareUpdateSnapshot {
+        current_version: "0.0016900.1.0".into(),
+        channel: "stable".into(),
+        origin_badge: "APT (.deb) Package".into(),
+        package_manager_command: Some(
+            "sudo apt-get update && sudo apt-get install --only-upgrade oblikovati".into(),
+        ),
+        available_version: Some("0.0016900.2.0".into()),
+        release_notes_summary: String::new(),
+        download_progress: None,
+        ready_to_apply: false,
+        has_unsaved_documents: false,
+        status_detail: "Update available via APT".into(),
+    });
+    let out2 = shell
+        .draw_frame(DeclarativeFrameInput {
+            extent: [1280, 720],
+            framebuffer_scale: [1.0, 1.0],
+            delta_seconds: 1.0 / 60.0,
+            events: &[],
+            document_title: "Part1",
+            ribbon_key: &PART_RIBBON,
+            catalog: &catalog,
+            repl: &repl,
+            router: &router,
+            browser_rows: &[],
+            status: Some("Ready"),
+        })
+        .unwrap();
+    assert!(!out2.draws.batches.is_empty());
+}

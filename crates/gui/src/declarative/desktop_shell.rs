@@ -5,7 +5,7 @@
 use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
-    GenericPropertyPanel,
+    DeclarativeSoftwareUpdate, GenericPropertyPanel, SoftwareUpdateSnapshot,
 };
 use crate::{
     GuiAtlas, GuiFrame, GuiInputCapture, GuiInputEvent, GuiTextureResources,
@@ -63,6 +63,7 @@ pub struct DeclarativeDesktopShell {
     command_window: DeclarativeCommandWindow,
     property_panel: GenericPropertyPanel,
     model_browser: DeclarativeModelBrowser,
+    software_update: DeclarativeSoftwareUpdate,
     customize: DeclarativeCustomize,
     customize_open: bool,
     show_key_tips: bool,
@@ -80,9 +81,11 @@ impl DeclarativeDesktopShell {
         let command_window = DeclarativeCommandWindow::default();
         let property_panel = GenericPropertyPanel::default();
         let model_browser = DeclarativeModelBrowser::default();
+        let software_update = DeclarativeSoftwareUpdate::default();
         command_window.register_dockable(&mut dock_lifecycle)?;
         property_panel.register_dockable(&mut dock_lifecycle)?;
         model_browser.register_dockable(&mut dock_lifecycle)?;
+        software_update.register_dockable(&mut dock_lifecycle)?;
         let quick_access = DeclarativeQuickAccess::with_commands([
             "Create.Extrude",
             "Modify.Fillet",
@@ -101,6 +104,7 @@ impl DeclarativeDesktopShell {
             command_window,
             property_panel,
             model_browser,
+            software_update,
             customize: DeclarativeCustomize::default(),
             customize_open: false,
             show_key_tips: false,
@@ -167,6 +171,18 @@ impl DeclarativeDesktopShell {
         &mut self.model_browser
     }
 
+    pub fn software_update(&self) -> &DeclarativeSoftwareUpdate {
+        &self.software_update
+    }
+
+    pub fn software_update_mut(&mut self) -> &mut DeclarativeSoftwareUpdate {
+        &mut self.software_update
+    }
+
+    pub fn set_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
+        self.software_update.set_snapshot(snapshot);
+    }
+
     pub fn ribbon_mut(&mut self) -> &mut DeclarativeRibbon {
         &mut self.ribbon
     }
@@ -228,6 +244,7 @@ impl DeclarativeDesktopShell {
             .draw(ui, input.document_title, input.browser_rows, events);
         self.property_panel.draw(ui, None, &mut panel_events);
         self.command_window.draw(ui, input.repl, events);
+        self.software_update.draw(ui, events);
         draw_customize_window(
             ui,
             input.router,
@@ -236,7 +253,16 @@ impl DeclarativeDesktopShell {
             &mut self.customize_open,
             events,
         );
-        draw_status_bar(ui, logical, input.status);
+        draw_status_bar(
+            ui,
+            logical,
+            input.status,
+            self.software_update
+                .snapshot()
+                .status_bar_badge()
+                .as_deref(),
+            events,
+        );
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         let popup = crate::widget_abi::any_popup_open(ui);
         let want_text = ui.io().want_text_input;
@@ -349,7 +375,13 @@ fn draw_customize_window(
     *customize_open = open;
 }
 
-fn draw_status_bar(ui: &imgui::Ui, logical: [f32; 2], status: Option<&str>) {
+fn draw_status_bar(
+    ui: &imgui::Ui,
+    logical: [f32; 2],
+    status: Option<&str>,
+    update_badge: Option<&str>,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) {
     let top = (logical[1] - STATUS_BAR_HEIGHT).max(0.0);
     crate::widget_abi::window_geometry(
         ui,
@@ -367,6 +399,12 @@ fn draw_status_bar(ui: &imgui::Ui, logical: [f32; 2], status: Option<&str>) {
         .flags(flags)
         .build(|| {
             ui.text(status.unwrap_or("Ready"));
+            if let Some(badge) = update_badge {
+                ui.same_line();
+                if ui.small_button(format!("{badge}##status-update-badge")) {
+                    events.push(DeclarativeGuiEvent::OpenSoftwareUpdate);
+                }
+            }
         });
 }
 

@@ -275,3 +275,30 @@ fn b4_assembly_renders_world_triangles_and_marks_non_part_browser_rows_non_edita
         "Drawing sheet browser rows must not emit Part EditFeature"
     );
 }
+
+#[test]
+fn help_check_for_updates_opens_declarative_software_update_dialog_and_respects_opt_out() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    assert!(rt.auto_update_check());
+    rt.set_auto_update_check(false);
+    assert!(!rt.auto_update_check());
+
+    rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot {
+        current_version: "0.0016900.1.0".into(),
+        channel: "stable".into(),
+        origin_badge: "Linux AppImage".into(),
+        package_manager_command: None,
+        available_version: Some("0.0016900.2.0".into()),
+        release_notes_summary: "M51 release".into(),
+        download_progress: None,
+        ready_to_apply: false,
+        has_unsaved_documents: false,
+        status_detail: "Update available".into(),
+    });
+    assert!(!rt.shell().software_update().is_open());
+    rt.start_command("Help.CheckForUpdates").unwrap();
+    assert!(rt.shell().software_update().is_open());
+    let out = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert!(!out.draws.batches.is_empty());
+}
