@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified Model Browser panel dispatching both right-click `"Edit Feature"` and row double-click
-//! through a single `DeclarativeGuiEvent::EditFeature(FeatureId)` path.
+//! through a single `DeclarativeGuiEvent::EditFeature(FeatureId)` path for editable Part features.
 
 use super::DeclarativeGuiEvent;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -17,6 +17,7 @@ pub struct BrowserFeatureRow {
     pub id: FeatureId,
     pub name: String,
     pub kind: String,
+    pub editable: bool,
     pub suppressed: bool,
     pub healthy: bool,
     pub health_summary: String,
@@ -58,7 +59,19 @@ impl DeclarativeModelBrowser {
         self.selected
     }
 
-    /// Trigger unified feature edit (identical path for right-click `"Edit Feature"` and double-click).
+    /// Trigger unified feature edit for an editable row (shared by right-click and double-click).
+    pub fn trigger_edit_row(
+        &mut self,
+        row: &BrowserFeatureRow,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        self.selected = Some(row.id);
+        if row.editable {
+            events.push(DeclarativeGuiEvent::EditFeature(row.id));
+        }
+    }
+
+    /// Trigger unified feature edit directly by [`FeatureId`].
     pub fn trigger_edit_feature(
         &mut self,
         feature_id: FeatureId,
@@ -102,28 +115,42 @@ impl DeclarativeModelBrowser {
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
         let selected = self.selected == Some(row.id);
-        let suffix = if row.suppressed {
-            " [Suppressed]"
-        } else if !row.healthy {
-            " [!]"
-        } else {
-            ""
-        };
+        let suffix = row_status_suffix(row);
         let label = format!("{} ({}){suffix}##brow-{}", row.name, row.kind, row.id.raw());
         let _color = (!row.healthy).then(|| {
             crate::widget_abi::push_style_color(ui, StyleColor::Text, [0.95, 0.36, 0.36, 1.0])
         });
-        if crate::widget_abi::selectable(ui, &label, selected, true) {
+        if crate::widget_abi::selectable(ui, &label, selected, row.editable) {
             self.selected = Some(row.id);
-            if ui.is_mouse_double_clicked(MouseButton::Left) {
+            if row.editable && ui.is_mouse_double_clicked(MouseButton::Left) {
                 self.trigger_edit_feature(row.id, events);
             }
         }
-        if let Some(_ctx) = ui.begin_popup_context_item() {
-            self.selected = Some(row.id);
-            if ui.menu_item("Edit Feature") {
-                self.trigger_edit_feature(row.id, events);
-            }
+        self.draw_row_context_menu(ui, row, events);
+    }
+
+    fn draw_row_context_menu(
+        &mut self,
+        ui: &Ui,
+        row: &BrowserFeatureRow,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        let Some(_ctx) = ui.begin_popup_context_item() else {
+            return;
+        };
+        self.selected = Some(row.id);
+        if row.editable && ui.menu_item("Edit Feature") {
+            self.trigger_edit_feature(row.id, events);
         }
+    }
+}
+
+fn row_status_suffix(row: &BrowserFeatureRow) -> &'static str {
+    if row.suppressed {
+        " [Suppressed]"
+    } else if !row.healthy {
+        " [!]"
+    } else {
+        ""
     }
 }

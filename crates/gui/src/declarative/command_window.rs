@@ -195,27 +195,36 @@ impl DeclarativeCommandWindow {
         repl: &CommandRepl,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
-        if let Some(tool) = repl.active_tool() {
-            ui.text(tool.prompt());
-            for (idx, option) in tool.options().iter().enumerate() {
-                ui.same_line();
-                if ui.small_button(format!("{option}##repl-opt-{idx}")) {
-                    events.push(DeclarativeGuiEvent::SubmitCommandLine((*option).to_owned()));
-                    self.focus_input_next = true;
-                }
-            }
-            ui.same_line();
-            if ui.small_button("OK##repl-ok") {
-                events.push(DeclarativeGuiEvent::SubmitCommandLine(String::new()));
-                self.focus_input_next = true;
-            }
-            ui.same_line();
-            if ui.small_button("Cancel##repl-cancel") {
-                events.push(DeclarativeGuiEvent::EscapeCommandLine);
-                self.focus_input_next = true;
-            }
-        } else {
+        let Some(tool) = repl.active_tool() else {
             ui.text("Command:");
+            return;
+        };
+        ui.text(tool.prompt());
+        self.draw_tool_option_buttons(ui, tool.options(), events);
+        ui.same_line();
+        if ui.small_button("OK##repl-ok") {
+            events.push(DeclarativeGuiEvent::SubmitCommandLine(String::new()));
+            self.focus_input_next = true;
+        }
+        ui.same_line();
+        if ui.small_button("Cancel##repl-cancel") {
+            events.push(DeclarativeGuiEvent::EscapeCommandLine);
+            self.focus_input_next = true;
+        }
+    }
+
+    fn draw_tool_option_buttons(
+        &mut self,
+        ui: &Ui,
+        options: &[&str],
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        for (idx, option) in options.iter().enumerate() {
+            ui.same_line();
+            if ui.small_button(format!("{option}##repl-opt-{idx}")) {
+                events.push(DeclarativeGuiEvent::SubmitCommandLine((*option).to_owned()));
+                self.focus_input_next = true;
+            }
         }
     }
 

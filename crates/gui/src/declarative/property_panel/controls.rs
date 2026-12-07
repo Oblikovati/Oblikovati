@@ -4,7 +4,8 @@
 use super::{CustomViewDrawer, PropertyPanelEvent};
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
-    PanelControlSpec, PanelPreset, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind,
+    CustomViewId, PanelControlSpec, PanelPreset, PanelSection, PanelValue, PropertyPanelSpec,
+    SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
 
@@ -14,20 +15,30 @@ pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<Pr
     }
     ui.text_disabled("Presets");
     for (idx, preset) in presets.iter().enumerate() {
-        if idx > 0 {
-            ui.same_line();
-        }
-        if ui.small_button(format!("{}##panel-preset-{idx}", preset.name)) {
-            events.push(PropertyPanelEvent::PresetSelected(preset.name.clone()));
-            for (field_id, value) in &preset.values {
-                events.push(PropertyPanelEvent::FieldChanged {
-                    field_id: field_id.clone(),
-                    value: value.clone(),
-                });
-            }
-        }
+        draw_preset_button(ui, idx, preset, events);
     }
     ui.separator();
+}
+
+fn draw_preset_button(
+    ui: &Ui,
+    idx: usize,
+    preset: &PanelPreset,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if idx > 0 {
+        ui.same_line();
+    }
+    if !ui.small_button(format!("{}##panel-preset-{idx}", preset.name)) {
+        return;
+    }
+    events.push(PropertyPanelEvent::PresetSelected(preset.name.clone()));
+    for (field_id, value) in &preset.values {
+        events.push(PropertyPanelEvent::FieldChanged {
+            field_id: field_id.clone(),
+            value: value.clone(),
+        });
+    }
 }
 
 pub(super) fn draw_section(
@@ -86,6 +97,17 @@ fn draw_control(
             selected,
             radio,
         } => draw_enum_choice(ui, id, label, options, selected, *radio, events),
+        other => draw_simple_control(ui, other, custom_drawer, events),
+    }
+}
+
+fn draw_simple_control(
+    ui: &Ui,
+    control: &mut PanelControlSpec,
+    custom_drawer: &mut Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    match control {
         PanelControlSpec::Toggle { id, label, checked } => {
             if ui.checkbox(format!("{label}##{id}"), checked) {
                 events.push(PropertyPanelEvent::FieldChanged {
@@ -101,12 +123,22 @@ fn draw_control(
             required,
         } => draw_text_input(ui, id, label, value, *required, events),
         PanelControlSpec::CustomView { label, view_id, .. } => {
-            if let Some(drawer) = custom_drawer.as_deref_mut() {
-                drawer(ui, view_id);
-            } else {
-                ui.text_disabled(format!("{label} [{}]", view_id.0));
-            }
+            draw_custom_view(ui, label, view_id, custom_drawer);
         }
+        _ => {}
+    }
+}
+
+fn draw_custom_view(
+    ui: &Ui,
+    label: &str,
+    view_id: &CustomViewId,
+    custom_drawer: &mut Option<CustomViewDrawer<'_>>,
+) {
+    if let Some(drawer) = custom_drawer.as_deref_mut() {
+        drawer(ui, view_id);
+    } else {
+        ui.text_disabled(format!("{label} [{}]", view_id.0));
     }
 }
 
@@ -119,12 +151,11 @@ fn draw_selector(
 ) {
     let (id, label, kind) = meta;
     let (min_count, max_count, selected_count) = counts;
-    let is_active = active_selector.as_deref() == Some(id);
     let range = match max_count {
         Some(max) => format!("{selected_count}/{max}"),
         None => format!("{selected_count} (min {min_count})"),
     };
-    let button_label = format!("{label}: {range}##sel-{id}");
+    let is_active = active_selector.as_deref() == Some(id);
     let _color = is_active.then(|| {
         crate::widget_abi::push_style_color(
             ui,
@@ -132,7 +163,7 @@ fn draw_selector(
             ui.style_color(StyleColor::ButtonActive),
         )
     });
-    if ui.button(&button_label) {
+    if ui.button(format!("{label}: {range}##sel-{id}")) {
         *active_selector = Some(id.to_owned());
         events.push(PropertyPanelEvent::SelectorActivated {
             field_id: id.to_owned(),
@@ -160,13 +191,17 @@ fn draw_quantity_input(
         });
     }
     if parameter_menu {
-        ui.same_line();
-        if ui.small_button(format!("fx##fx-{id}")) {
-            ui.open_popup(format!("##fx-popup-{id}"));
-        }
-        if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
-            ui.text_disabled("Enter expression or parameter name");
-        }
+        draw_parameter_menu(ui, id);
+    }
+}
+
+fn draw_parameter_menu(ui: &Ui, id: &str) {
+    ui.same_line();
+    if ui.small_button(format!("fx##fx-{id}")) {
+        ui.open_popup(format!("##fx-popup-{id}"));
+    }
+    if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
+        ui.text_disabled("Enter expression or parameter name");
     }
 }
 
@@ -180,21 +215,43 @@ fn draw_enum_choice(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     if radio {
-        ui.text(label);
-        for (idx, opt) in options.iter().enumerate() {
-            if idx > 0 {
-                ui.same_line();
-            }
-            if ui.radio_button_bool(format!("{opt}##rad-{id}-{idx}"), selected == opt) {
-                *selected = opt.clone();
-                events.push(PropertyPanelEvent::FieldChanged {
-                    field_id: id.to_owned(),
-                    value: PanelValue::Choice(opt.clone()),
-                });
-            }
-        }
+        draw_radio_choice(ui, id, label, options, selected, events);
         return;
     }
+    draw_combo_choice(ui, id, label, options, selected, events);
+}
+
+fn draw_radio_choice(
+    ui: &Ui,
+    id: &str,
+    label: &str,
+    options: &[String],
+    selected: &mut String,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    ui.text(label);
+    for (idx, opt) in options.iter().enumerate() {
+        if idx > 0 {
+            ui.same_line();
+        }
+        if ui.radio_button_bool(format!("{opt}##rad-{id}-{idx}"), selected == opt) {
+            *selected = opt.clone();
+            events.push(PropertyPanelEvent::FieldChanged {
+                field_id: id.to_owned(),
+                value: PanelValue::Choice(opt.clone()),
+            });
+        }
+    }
+}
+
+fn draw_combo_choice(
+    ui: &Ui,
+    id: &str,
+    label: &str,
+    options: &[String],
+    selected: &mut String,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
     if ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options)
@@ -253,24 +310,40 @@ pub(super) fn draw_lifecycle_actions(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
-    {
-        let _dis = ui.begin_disabled(!spec.actions.can_ok || !valid);
-        if ui.button("OK##panel-ok") {
-            events.push(PropertyPanelEvent::Ok);
-        }
-    }
+    draw_action_button(
+        ui,
+        "OK##panel-ok",
+        spec.actions.can_ok && valid,
+        PropertyPanelEvent::Ok,
+        events,
+    );
     ui.same_line();
-    {
-        let _dis = ui.begin_disabled(!spec.actions.can_apply || !valid);
-        if ui.button("Apply##panel-apply") {
-            events.push(PropertyPanelEvent::Apply);
-        }
-    }
+    draw_action_button(
+        ui,
+        "Apply##panel-apply",
+        spec.actions.can_apply && valid,
+        PropertyPanelEvent::Apply,
+        events,
+    );
     ui.same_line();
-    {
-        let _dis = ui.begin_disabled(!spec.actions.can_cancel);
-        if ui.button("Cancel##panel-cancel") {
-            events.push(PropertyPanelEvent::Cancel);
-        }
+    draw_action_button(
+        ui,
+        "Cancel##panel-cancel",
+        spec.actions.can_cancel,
+        PropertyPanelEvent::Cancel,
+        events,
+    );
+}
+
+fn draw_action_button(
+    ui: &Ui,
+    label: &str,
+    enabled: bool,
+    event: PropertyPanelEvent,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let _dis = ui.begin_disabled(!enabled);
+    if ui.button(label) {
+        events.push(event);
     }
 }

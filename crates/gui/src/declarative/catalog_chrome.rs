@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative Ribbon, Quick Access Toolbar (automatic icons & KeyTips for ANY catalog command),
-//! Marking Menu, and Customize views driven directly from `CommandCatalog` & `KeyboardRouter`.
+//! Declarative Ribbon and Quick Access Toolbar (automatic icons & KeyTips for ANY catalog command)
+//! driven directly from `CommandCatalog`.
 
 use super::DeclarativeGuiEvent;
-use imgui::Ui;
-use oblikovati_api::{types::RibbonKey, wire::MarkingMenuView};
-use oblikovati_command_core::{CommandCatalog, CommandDescriptor, KeyboardRouter, ShortcutChord};
+use imgui::{TabItem, TabItemFlags, Ui};
+use oblikovati_api::types::RibbonKey;
+use oblikovati_command_core::{CatalogState, CommandCatalog, CommandDescriptor};
 use std::collections::BTreeMap;
 
 /// Compute the deterministic sequential KeyTip for QAT slot `index` (`1`..`9`, `0A`..`0Z`).
@@ -96,21 +96,31 @@ impl DeclarativeQuickAccess {
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
         for (idx, entry) in self.entries(catalog).iter().enumerate() {
-            if idx > 0 {
-                ui.same_line();
-            }
-            let caption = if show_key_tips {
-                format!("[{}] {}##qat-{idx}", entry.key_tip, entry.display_name)
-            } else {
-                format!("{}##qat-{idx}", entry.display_name)
-            };
-            let _dis = (!entry.enabled).then(|| ui.begin_disabled(true));
-            if ui.small_button(&caption) && entry.enabled {
-                events.push(DeclarativeGuiEvent::ExecuteCommand(
-                    entry.command_id.clone(),
-                ));
-            }
+            draw_qat_button(ui, idx, entry, show_key_tips, events);
         }
+    }
+}
+
+fn draw_qat_button(
+    ui: &Ui,
+    idx: usize,
+    entry: &QatEntry,
+    show_key_tips: bool,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) {
+    if idx > 0 {
+        ui.same_line();
+    }
+    let caption = if show_key_tips {
+        format!("[{}] {}##qat-{idx}", entry.key_tip, entry.display_name)
+    } else {
+        format!("{}##qat-{idx}", entry.display_name)
+    };
+    let _dis = (!entry.enabled).then(|| ui.begin_disabled(true));
+    if ui.small_button(&caption) && entry.enabled {
+        events.push(DeclarativeGuiEvent::ExecuteCommand(
+            entry.command_id.clone(),
+        ));
     }
 }
 
@@ -132,6 +142,7 @@ pub struct RibbonTabGroup {
 #[derive(Clone, Debug, Default)]
 pub struct DeclarativeRibbon {
     active_tab: Option<String>,
+    pending_tab: Option<String>,
 }
 
 impl DeclarativeRibbon {
@@ -140,20 +151,11 @@ impl DeclarativeRibbon {
         let mut by_tab: BTreeMap<String, BTreeMap<String, Vec<CommandDescriptor>>> =
             BTreeMap::new();
         for desc in catalog.descriptors() {
-            let matches_ribbon = desc.ribbon == *ribbon || desc.ribbons.contains(ribbon);
-            if !matches_ribbon {
+            if desc.ribbon != *ribbon && !desc.ribbons.contains(ribbon) {
                 continue;
             }
-            let tab = if desc.tab.is_empty() {
-                "Model".to_owned()
-            } else {
-                desc.tab.clone()
-            };
-            let category = if desc.category.is_empty() {
-                "Commands".to_owned()
-            } else {
-                desc.category.clone()
-            };
+            let tab = non_empty_or(&desc.tab, "Model");
+            let category = non_empty_or(&desc.category, "Commands");
             by_tab
                 .entry(tab)
                 .or_default()
@@ -161,24 +163,18 @@ impl DeclarativeRibbon {
                 .or_default()
                 .push(desc.clone());
         }
-        by_tab
-            .into_iter()
-            .map(|(tab, cats)| RibbonTabGroup {
-                tab,
-                panels: cats
-                    .into_iter()
-                    .map(|(category, commands)| RibbonPanelGroup { category, commands })
-                    .collect(),
-            })
-            .collect()
+        collect_tab_groups(by_tab)
     }
 
     pub fn active_tab(&self) -> Option<&str> {
         self.active_tab.as_deref()
     }
 
+    /// Programmatically select `tab`; applied via `TabItemFlags::SET_SELECTED` on the next draw.
     pub fn select_tab(&mut self, tab: impl Into<String>) {
-        self.active_tab = Some(tab.into());
+        let name = tab.into();
+        self.active_tab = Some(name.clone());
+        self.pending_tab = Some(name);
     }
 
     /// Draw the declarative ribbon tabs and active-tab command panels inside an active ImGui frame.
@@ -193,28 +189,72 @@ impl DeclarativeRibbon {
         if tabs.is_empty() {
             return;
         }
-        let active_name = self
+        let fallback = tabs[0].tab.clone();
+        let active = self
             .active_tab
             .clone()
             .filter(|name| tabs.iter().any(|t| &t.tab == name))
-            .unwrap_or_else(|| tabs[0].tab.clone());
-        self.active_tab = Some(active_name.clone());
-        if let Some(_bar) = ui.tab_bar("##declarative-ribbon-tabs") {
-            let state = catalog.catalog_state();
-            for tab in &tabs {
-                if let Some(_item) = ui.tab_item(&tab.tab) {
-                    self.active_tab = Some(tab.tab.clone());
-                    draw_ribbon_panels(ui, &tab.panels, &state, events);
-                }
-            }
+            .unwrap_or(fallback);
+        self.active_tab = Some(active);
+        let Some(_bar) = ui.tab_bar("##declarative-ribbon-tabs") else {
+            return;
+        };
+        let state = catalog.catalog_state();
+        let requested = self.pending_tab.take();
+        for tab in &tabs {
+            self.draw_tab_item(ui, tab, requested.as_deref(), &state, events);
         }
     }
+
+    fn draw_tab_item(
+        &mut self,
+        ui: &Ui,
+        tab: &RibbonTabGroup,
+        requested: Option<&str>,
+        state: &CatalogState,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        let flags = if requested == Some(tab.tab.as_str()) {
+            TabItemFlags::SET_SELECTED
+        } else {
+            TabItemFlags::empty()
+        };
+        if let Some(_item) = TabItem::new(&tab.tab).flags(flags).begin(ui) {
+            if requested.is_none() || requested == Some(tab.tab.as_str()) {
+                self.active_tab = Some(tab.tab.clone());
+            }
+            draw_ribbon_panels(ui, &tab.panels, state, events);
+        }
+    }
+}
+
+fn non_empty_or(raw: &str, fallback: &str) -> String {
+    if raw.is_empty() {
+        fallback.to_owned()
+    } else {
+        raw.to_owned()
+    }
+}
+
+fn collect_tab_groups(
+    by_tab: BTreeMap<String, BTreeMap<String, Vec<CommandDescriptor>>>,
+) -> Vec<RibbonTabGroup> {
+    by_tab
+        .into_iter()
+        .map(|(tab, cats)| RibbonTabGroup {
+            tab,
+            panels: cats
+                .into_iter()
+                .map(|(category, commands)| RibbonPanelGroup { category, commands })
+                .collect(),
+        })
+        .collect()
 }
 
 fn draw_ribbon_panels(
     ui: &Ui,
     panels: &[RibbonPanelGroup],
-    state: &oblikovati_command_core::CatalogState,
+    state: &CatalogState,
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     for (p_idx, panel) in panels.iter().enumerate() {
@@ -223,152 +263,25 @@ fn draw_ribbon_panels(
             ui.text_disabled("|");
             ui.same_line();
         }
-        for (c_idx, cmd) in panel.commands.iter().enumerate() {
-            if c_idx > 0 {
-                ui.same_line();
-            }
-            let enabled = cmd.is_enabled_for(state);
-            let _dis = (!enabled).then(|| ui.begin_disabled(true));
-            if ui.small_button(format!("{}##rib-{p_idx}-{c_idx}", cmd.display_name)) && enabled {
-                events.push(DeclarativeGuiEvent::ExecuteCommand(cmd.id.clone()));
-            }
-        }
+        draw_panel_buttons(ui, p_idx, &panel.commands, state, events);
     }
 }
 
-/// One resolved radial sector on a declarative 8-sector Marking Menu.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MarkingSectorEntry {
-    pub sector: usize,
-    pub command_id: String,
-    pub display_name: String,
-    pub enabled: bool,
-}
-
-/// Declarative Marking Menu resolved directly from [`CommandCatalog`] and canonical [`MarkingMenuView`].
-pub struct DeclarativeMarkingMenu;
-
-impl DeclarativeMarkingMenu {
-    /// Resolve radial sectors from canonical `view` against `catalog`.
-    pub fn resolve_sectors(
-        catalog: &CommandCatalog,
-        view: &MarkingMenuView,
-    ) -> Vec<MarkingSectorEntry> {
-        let state = catalog.catalog_state();
-        view.quadrants
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .enumerate()
-            .filter_map(|(sector, item)| {
-                let desc = catalog.resolve_id_or_alias(&item.command_id)?;
-                Some(MarkingSectorEntry {
-                    sector,
-                    command_id: desc.id.clone(),
-                    display_name: desc.display_name.clone(),
-                    enabled: desc.is_enabled_for(&state),
-                })
-            })
-            .collect()
-    }
-
-    /// Draw the resolved marking menu entries inside an active ImGui popup.
-    pub fn draw_popup(
-        ui: &Ui,
-        popup_id: &str,
-        catalog: &CommandCatalog,
-        view: &MarkingMenuView,
-        events: &mut Vec<DeclarativeGuiEvent>,
-    ) {
-        let Some(_popup) = ui.begin_popup(popup_id) else {
-            return;
-        };
-        for entry in Self::resolve_sectors(catalog, view) {
-            if ui
-                .menu_item_config(format!("{}##mm-{}", entry.display_name, entry.sector))
-                .enabled(entry.enabled)
-                .build()
-            {
-                events.push(DeclarativeGuiEvent::ExecuteCommand(entry.command_id));
-            }
-        }
-    }
-}
-
-/// One searchable row in the declarative Customize view.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CustomizeRow {
-    pub operation_id: String,
-    pub command_id: String,
-    pub display_name: String,
-    pub chord: Option<ShortcutChord>,
-    pub pinned_to_qat: bool,
-}
-
-/// Declarative Customize view driving QAT pinning and `KeyboardRouter` shortcut rebinding.
-#[derive(Default)]
-pub struct DeclarativeCustomize {
-    filter: String,
-}
-
-impl DeclarativeCustomize {
-    pub fn filter(&self) -> &str {
-        &self.filter
-    }
-
-    pub fn set_filter(&mut self, query: impl Into<String>) {
-        self.filter = query.into();
-    }
-
-    /// Build filtered rows from [`KeyboardRouter::search_operations`] and [`DeclarativeQuickAccess`].
-    pub fn rows(&self, router: &KeyboardRouter, qat: &DeclarativeQuickAccess) -> Vec<CustomizeRow> {
-        router
-            .search_operations(&self.filter)
-            .into_iter()
-            .map(|op| CustomizeRow {
-                operation_id: op.operation_id.clone(),
-                command_id: op.command_id.clone(),
-                display_name: op.display_name.clone(),
-                chord: router.effective_chord(&op.operation_id),
-                pinned_to_qat: qat.pinned_commands().contains(&op.command_id),
-            })
-            .collect()
-    }
-
-    /// Draw the declarative Customize list inside an active ImGui frame.
-    pub fn draw(
-        &mut self,
-        ui: &Ui,
-        router: &KeyboardRouter,
-        qat: &DeclarativeQuickAccess,
-        events: &mut Vec<DeclarativeGuiEvent>,
-    ) {
-        ui.set_next_item_width(240.);
-        ui.input_text("Filter Commands##cust-filter", &mut self.filter)
-            .build();
-        ui.separator();
-        for (idx, row) in self.rows(router, qat).iter().enumerate() {
-            let chord_str = row
-                .chord
-                .map_or_else(|| "Unbound".to_owned(), |c| c.to_string());
-            ui.text(format!("{} [{}]", row.display_name, chord_str));
+fn draw_panel_buttons(
+    ui: &Ui,
+    p_idx: usize,
+    commands: &[CommandDescriptor],
+    state: &CatalogState,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) {
+    for (c_idx, cmd) in commands.iter().enumerate() {
+        if c_idx > 0 {
             ui.same_line();
-            let pin_label = if row.pinned_to_qat {
-                format!("Unpin QAT##pin-{idx}")
-            } else {
-                format!("Pin QAT##pin-{idx}")
-            };
-            if ui.small_button(&pin_label) {
-                if row.pinned_to_qat {
-                    events.push(DeclarativeGuiEvent::UnpinFromQuickAccess(
-                        row.command_id.clone(),
-                    ));
-                } else {
-                    events.push(DeclarativeGuiEvent::PinToQuickAccess(
-                        row.command_id.clone(),
-                    ));
-                }
-            }
+        }
+        let enabled = cmd.is_enabled_for(state);
+        let _dis = (!enabled).then(|| ui.begin_disabled(true));
+        if ui.small_button(format!("{}##rib-{p_idx}-{c_idx}", cmd.display_name)) && enabled {
+            events.push(DeclarativeGuiEvent::ExecuteCommand(cmd.id.clone()));
         }
     }
 }

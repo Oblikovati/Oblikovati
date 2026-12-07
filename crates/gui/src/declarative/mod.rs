@@ -8,17 +8,20 @@
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
+pub mod customize;
 pub mod desktop_shell;
 pub mod model_browser;
 pub mod property_panel;
 
 pub use catalog_chrome::{
-    CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, DeclarativeQuickAccess,
-    DeclarativeRibbon, MarkingSectorEntry, QatEntry, RibbonPanelGroup, RibbonTabGroup,
+    DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,
 };
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
+pub use customize::{
+    CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, MarkingSectorEntry,
+};
 pub use desktop_shell::{DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput};
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};

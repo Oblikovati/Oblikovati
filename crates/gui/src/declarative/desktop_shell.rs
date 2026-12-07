@@ -85,8 +85,8 @@ impl DeclarativeDesktopShell {
         model_browser.register_dockable(&mut dock_lifecycle)?;
         let quick_access = DeclarativeQuickAccess::with_commands([
             "Create.Extrude",
-            "Create.Fillet",
-            "Create.Chamfer",
+            "Modify.Fillet",
+            "Modify.Chamfer",
         ]);
         Ok(Self {
             context,
@@ -171,6 +171,14 @@ impl DeclarativeDesktopShell {
         &mut self.ribbon
     }
 
+    pub fn show_key_tips(&self) -> bool {
+        self.show_key_tips
+    }
+
+    pub fn set_show_key_tips(&mut self, show: bool) {
+        self.show_key_tips = show;
+    }
+
     /// Forward a `KeyboardRouter` decision (`BeginCommandTyping`) into the docked Command Window.
     pub fn apply_route_decision(&mut self, decision: &RouteDecision) -> bool {
         self.command_window.apply_route_decision(decision)
@@ -181,63 +189,10 @@ impl DeclarativeDesktopShell {
         &mut self,
         input: DeclarativeFrameInput<'_>,
     ) -> Result<DeclarativeFrameOutput, String> {
-        let scale = valid_scale(input.framebuffer_scale);
-        for event in input.events {
-            validate_input(event, scale)?;
-        }
-        {
-            let io = self.context.io_mut();
-            io.display_size = [
-                input.extent[0] as f32 / scale[0],
-                input.extent[1] as f32 / scale[1],
-            ];
-            io.display_framebuffer_scale = scale;
-            io.delta_time = input.delta_seconds.clamp(1.0 / 240.0, 0.25);
-            for event in input.events {
-                apply_input(io, event, scale);
-            }
-        }
+        prepare_frame_io(&mut self.context, &input)?;
         let mut events = Vec::new();
-        let mut panel_events = Vec::new();
-        let (capture, want_text_input, popup_open) = {
-            let ui = self.context.frame();
-            self.dock_lifecycle.reconcile_native_tabs(ui)?;
-            let logical = ui.io().display_size;
-            draw_top_chrome(
-                ui,
-                logical[0],
-                &input,
-                &self.quick_access,
-                self.show_key_tips,
-                &mut self.command_search,
-                &mut self.ribbon,
-                &mut self.customize_open,
-                &mut events,
-            );
-            draw_dockspace(ui, logical);
-            self.model_browser
-                .draw(ui, input.document_title, input.browser_rows, &mut events);
-            self.property_panel.draw(ui, None, &mut panel_events);
-            self.command_window.draw(ui, input.repl, &mut events);
-            draw_customize_window(
-                ui,
-                input.router,
-                &self.quick_access,
-                &mut self.customize,
-                &mut self.customize_open,
-                &mut events,
-            );
-            draw_status_bar(ui, logical, input.status);
-            self.dock_lifecycle.reconcile_native_tabs(ui)?;
-            let popup = crate::widget_abi::any_popup_open(ui);
-            let want_text = ui.io().want_text_input;
-            let mut cap = input_capture(ui.io());
-            cap.popup = popup;
-            (cap, want_text, popup)
-        };
-        for pe in panel_events {
-            events.push(DeclarativeGuiEvent::PropertyPanel(pe));
-        }
+        let (capture, want_text_input, popup_open) =
+            self.render_frame_widgets(&input, &mut events)?;
         let draws = capture_frame(self.context.render(), input.extent, &self.resources)?;
         Ok(DeclarativeFrameOutput {
             draws,
@@ -247,6 +202,72 @@ impl DeclarativeDesktopShell {
             popup_open,
         })
     }
+
+    fn render_frame_widgets(
+        &mut self,
+        input: &DeclarativeFrameInput<'_>,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) -> Result<(GuiInputCapture, bool, bool), String> {
+        let mut panel_events = Vec::new();
+        let ui = self.context.frame();
+        self.dock_lifecycle.reconcile_native_tabs(ui)?;
+        let logical = ui.io().display_size;
+        draw_top_chrome(
+            ui,
+            logical[0],
+            input,
+            &self.quick_access,
+            self.show_key_tips,
+            &mut self.command_search,
+            &mut self.ribbon,
+            &mut self.customize_open,
+            events,
+        );
+        draw_dockspace(ui, logical);
+        self.model_browser
+            .draw(ui, input.document_title, input.browser_rows, events);
+        self.property_panel.draw(ui, None, &mut panel_events);
+        self.command_window.draw(ui, input.repl, events);
+        draw_customize_window(
+            ui,
+            input.router,
+            &self.quick_access,
+            &mut self.customize,
+            &mut self.customize_open,
+            events,
+        );
+        draw_status_bar(ui, logical, input.status);
+        self.dock_lifecycle.reconcile_native_tabs(ui)?;
+        let popup = crate::widget_abi::any_popup_open(ui);
+        let want_text = ui.io().want_text_input;
+        let mut cap = input_capture(ui.io());
+        cap.popup = popup;
+        for pe in panel_events {
+            events.push(DeclarativeGuiEvent::PropertyPanel(pe));
+        }
+        Ok((cap, want_text, popup))
+    }
+}
+
+fn prepare_frame_io(
+    context: &mut Context,
+    input: &DeclarativeFrameInput<'_>,
+) -> Result<(), String> {
+    let scale = valid_scale(input.framebuffer_scale);
+    for event in input.events {
+        validate_input(event, scale)?;
+    }
+    let io = context.io_mut();
+    io.display_size = [
+        input.extent[0] as f32 / scale[0],
+        input.extent[1] as f32 / scale[1],
+    ];
+    io.display_framebuffer_scale = scale;
+    io.delta_time = input.delta_seconds.clamp(1.0 / 240.0, 0.25);
+    for event in input.events {
+        apply_input(io, event, scale);
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

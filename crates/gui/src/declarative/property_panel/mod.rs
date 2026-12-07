@@ -2,7 +2,6 @@
 //! Generic `PropertyPanelRenderer` driving Create & Edit feature panels from
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
-#[path = "property_panel_controls.rs"]
 mod controls;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -32,8 +31,7 @@ pub enum PropertyPanelEvent {
     Cancel,
 }
 
-/// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered
-/// (retained only for specialized editors such as Sketch Rich Text, Appearance/Theme Editors, and Model State Tables).
+/// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered.
 pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
 
 /// Stateless ImGui renderer for any [`PropertyPanelSpec`].
@@ -121,6 +119,13 @@ impl GenericPropertyPanel {
         self.active_selector = id;
     }
 
+    /// Attach a live diagnostic banner (e.g. rejected domain commit) onto the active spec.
+    pub fn push_diagnostic(&mut self, diagnostic: oblikovati_foundation::Diagnostic) {
+        if let Some(spec) = self.spec.as_mut() {
+            spec.diagnostics.push(diagnostic);
+        }
+    }
+
     /// Programmatically apply a named preset to the active spec, returning emitted events.
     pub fn apply_preset(&mut self, preset_name: &str) -> Vec<PropertyPanelEvent> {
         let Some(spec) = self.spec.as_mut() else {
@@ -154,19 +159,13 @@ impl GenericPropertyPanel {
     /// Trigger `OK` when valid and allowed, returning `Some(PropertyPanelEvent::Ok)`.
     pub fn trigger_ok(&mut self) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_ref()?;
-        if spec.actions.can_ok && spec.is_valid() {
-            return Some(PropertyPanelEvent::Ok);
-        }
-        None
+        (spec.actions.can_ok && spec.is_valid()).then_some(PropertyPanelEvent::Ok)
     }
 
     /// Trigger `Apply` when valid and allowed, returning `Some(PropertyPanelEvent::Apply)`.
     pub fn trigger_apply(&mut self) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_ref()?;
-        if spec.actions.can_apply && spec.is_valid() {
-            return Some(PropertyPanelEvent::Apply);
-        }
-        None
+        (spec.actions.can_apply && spec.is_valid()).then_some(PropertyPanelEvent::Apply)
     }
 
     /// Trigger `Cancel` when allowed, closing the panel.
@@ -214,35 +213,72 @@ impl GenericPropertyPanel {
 }
 
 fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {
-    spec.sections.iter().find_map(|section| {
-        section.controls.iter().find_map(|ctrl| match ctrl {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .find_map(|ctrl| match ctrl {
             PanelControlSpec::Selector { id, .. } => Some(id.clone()),
             _ => None,
         })
-    })
 }
 
 fn spec_has_selector(spec: &PropertyPanelSpec, target: &str) -> bool {
-    spec.sections.iter().any(|section| {
-        section
-            .controls
-            .iter()
-            .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
-    })
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
 }
 
 fn apply_value_to_spec(spec: &mut PropertyPanelSpec, field_id: &str, value: &PanelValue) -> bool {
-    for section in &mut spec.sections {
-        for control in &mut section.controls {
-            if apply_value_to_control(control, field_id, value) {
-                return true;
-            }
-        }
-    }
-    false
+    spec.sections
+        .iter_mut()
+        .flat_map(|s| &mut s.controls)
+        .any(|control| apply_value_to_control(control, field_id, value))
 }
 
 fn apply_value_to_control(
+    control: &mut PanelControlSpec,
+    field_id: &str,
+    value: &PanelValue,
+) -> bool {
+    if apply_scalar_or_text_value(control, field_id, value) {
+        return true;
+    }
+    apply_selection_or_toggle_value(control, field_id, value)
+}
+
+fn apply_scalar_or_text_value(
+    control: &mut PanelControlSpec,
+    field_id: &str,
+    value: &PanelValue,
+) -> bool {
+    match (control, value) {
+        (PanelControlSpec::QuantityInput { id, expression, .. }, PanelValue::Expression(expr))
+            if id == field_id =>
+        {
+            *expression = expr.clone();
+            true
+        }
+        (PanelControlSpec::EnumChoice { id, selected, .. }, PanelValue::Choice(choice))
+            if id == field_id =>
+        {
+            *selected = choice.clone();
+            true
+        }
+        (
+            PanelControlSpec::TextInput {
+                id, value: text, ..
+            },
+            PanelValue::Text(next),
+        ) if id == field_id => {
+            *text = next.clone();
+            true
+        }
+        _ => false,
+    }
+}
+
+fn apply_selection_or_toggle_value(
     control: &mut PanelControlSpec,
     field_id: &str,
     value: &PanelValue,
@@ -257,31 +293,10 @@ fn apply_value_to_control(
             *selected_count = items.len();
             true
         }
-        (PanelControlSpec::QuantityInput { id, expression, .. }, PanelValue::Expression(expr))
-            if id == field_id =>
-        {
-            *expression = expr.clone();
-            true
-        }
-        (PanelControlSpec::EnumChoice { id, selected, .. }, PanelValue::Choice(choice))
-            if id == field_id =>
-        {
-            *selected = choice.clone();
-            true
-        }
         (PanelControlSpec::Toggle { id, checked, .. }, PanelValue::Toggle(on))
             if id == field_id =>
         {
             *checked = *on;
-            true
-        }
-        (
-            PanelControlSpec::TextInput {
-                id, value: text, ..
-            },
-            PanelValue::Text(next),
-        ) if id == field_id => {
-            *text = next.clone();
             true
         }
         _ => false,
