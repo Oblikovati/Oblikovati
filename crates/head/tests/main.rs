@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[cfg(target_os = "linux")]
 use oblikovati_addin_host::test_workflow_compiler as compiler;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 use oblikovati_head::test_memory_files as files;
 
 #[cfg(target_os = "linux")]
 mod addin_startup;
 mod arguments;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod command_bar_and_shortcuts;
 #[cfg(target_os = "linux")]
 mod history_browser;

@@ -3,10 +3,9 @@
 //! real OS X11 XTest input, X11 window properties, AT-SPI probe, real Vulkan captures, and
 //! typed `oblikovati-api` `Client` calls.
 
-use crate::{
-    input::{InputChannelProvenance, NativeOsInput},
-    world::BddWorld,
-};
+#[cfg(target_os = "linux")]
+use crate::input::NativeOsInput;
+use crate::{input::InputChannelProvenance, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
@@ -133,6 +132,8 @@ fn given_no_physical_property_update(world: &mut BddWorld) {
 
 #[when("the user right-clicks the body in the model browser")]
 fn when_right_click_body_browser(world: &mut BddWorld) {
+    #[cfg(not(target_os = "linux"))]
+    let _ = world;
     #[cfg(target_os = "linux")]
     if let Some(win) = world.shell.os_window.clone() {
         let pos = [win.bounds[0] + 120, win.bounds[1] + 220];

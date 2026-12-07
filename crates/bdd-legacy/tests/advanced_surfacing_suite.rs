@@ -2,6 +2,7 @@
 //! Compiled legacy white-box advanced-surfacing Cucumber BDD suites pending migration
 //! into `crates/bdd` (#4298).
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 use oblikovati_head::test_memory_files as files;
 
 #[cfg(target_os = "linux")]
@@ -30,6 +31,7 @@ mod advanced_surfacing_menu_ws2;
 mod advanced_surfacing_nav_pick;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_ops;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod advanced_surfacing_parity_gate;
 #[cfg(target_os = "linux")]
 mod advanced_surfacing_primary;

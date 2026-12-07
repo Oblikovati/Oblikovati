@@ -22,7 +22,10 @@ mod native_services;
 mod part_view_display;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod sketch_points_xlsx;
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows")
+))]
 pub(crate) use oblikovati_gui::test_context_lease as test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
@@ -252,7 +255,10 @@ mod fixture_color;
 #[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows", target_arch = "wasm32")
+))]
 #[allow(dead_code)]
 use oblikovati_model::test_sketch_prism as scene_fixture;
 
@@ -310,8 +316,11 @@ mod dimension_annotations;
 pub use dimension_annotations::{HeadDimensionAnnotation, HeadDimensionAnnotations};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use owner::owner_precise_input::HeadConstraintMark;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod owner_rules;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_command_bar;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_rules;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -319,7 +328,10 @@ mod work_rules;
 #[allow(dead_code)]
 pub mod test_memory_files;
 
-#[cfg(feature = "test-support")]
+#[cfg(all(
+    feature = "test-support",
+    any(target_os = "linux", target_os = "windows", target_arch = "wasm32")
+))]
 #[doc(hidden)]
 pub mod legacy_bdd_bridge;
 
