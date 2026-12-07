@@ -21,6 +21,12 @@ unsafe extern "C" {
         right: *mut f32,
         bottom: *mut f32,
     ) -> bool;
+    fn oblikovati_gui_close_dock_tab(title: *const std::ffi::c_char);
+    fn oblikovati_gui_dock_tab_is_selected(title: *const std::ffi::c_char) -> bool;
+    #[cfg(test)]
+    fn oblikovati_gui_dock_selected_tab_id(title: *const std::ffi::c_char) -> u32;
+    #[cfg(test)]
+    fn oblikovati_gui_select_dock_tab(title: *const std::ffi::c_char);
 }
 
 /// Read the current Model dock tab and queue an optional replacement before the next frame.
@@ -66,4 +72,32 @@ fn dockspace_center(id: u32) -> Option<[f32; 4]> {
     let [left, top, right, bottom] = &mut bounds;
     let found = unsafe { oblikovati_gui_dockspace_center(id, left, top, right, bottom) };
     found.then_some(bounds)
+}
+
+/// Compute the exact ImGui window identity, including `###` semantics (#4073).
+pub(crate) fn dock_window_identity(title: &std::ffi::CStr) -> u32 {
+    unsafe { imgui::sys::igImHashStr(title.as_ptr(), 0, 0) }
+}
+
+/// Notify ImGui of a validated programmatic dock tab closure (#4073).
+pub(crate) fn close_dock_tab(_ui: &Ui, title: &std::ffi::CStr) {
+    // The live Ui owns the context, and C++ checks the window and tab bar's readiness.
+    unsafe { oblikovati_gui_close_dock_tab(title.as_ptr()) };
+}
+
+/// Report whether `title` is currently the selected/visible tab in its ImGui dock node.
+pub(crate) fn dock_tab_is_selected(_ui: &Ui, title: &std::ffi::CStr) -> bool {
+    unsafe { oblikovati_gui_dock_tab_is_selected(title.as_ptr()) }
+}
+
+/// Read the selected tab identity in the ImGui dock node owning `title`.
+#[cfg(test)]
+pub(crate) fn dock_selected_tab_id(_ui: &Ui, title: &std::ffi::CStr) -> u32 {
+    unsafe { oblikovati_gui_dock_selected_tab_id(title.as_ptr()) }
+}
+
+/// Select `title`'s tab in its live ImGui dock node.
+#[cfg(test)]
+pub(crate) fn select_dock_tab(_ui: &Ui, title: &std::ffi::CStr) {
+    unsafe { oblikovati_gui_select_dock_tab(title.as_ptr()) };
 }

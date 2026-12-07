@@ -1,35 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "widget_dock_widths.h"
 #include <cstddef>
 #include <cstdint>
 
 // #3803: Rust C aggregates and MSVC ARM64 C++ vector classes use different registers.
 // Only scalars and byte pointers cross this boundary; C++ constructs its own vectors.
 namespace {
-ImGuiID workspace_dockspace_id() {
-    // Keep the original host ID so saved inner layouts survive reparenting (#4071).
-    return ImHashStr("##workspace-dockspace", 0, ImHashStr("##workspace-docking-host"));
-}
-// Mirrors DockNodeCalcDropRectsAndTestMousePos in vendored Dear ImGui 1.89.2-docking (#4071).
-static_assert(IMGUI_VERSION_NUM == 18920, "Review outer dock target geometry for the new ImGui version (#4071)");
-bool is_outer_dock_target(const ImGuiWindow* outer, const ImVec2 mouse) {
-    const ImVec2 size = outer->Size;
-    const float half = ImMin(ImGui::GetFontSize() * 1.5f,
-                             ImMax(ImGui::GetFontSize() * 0.5f, ImMin(size.x, size.y) / 8.0f));
-    const float wide = ImFloor(half * 1.5f);
-    const float narrow = ImFloor(half * 0.8f);
-    const ImVec2 center(ImFloor(outer->Pos.x + size.x * 0.5f), ImFloor(outer->Pos.y + size.y * 0.5f));
-    const bool top_or_bottom = ImFabs(mouse.x - center.x) <= wide &&
-        (ImFabs(mouse.y - outer->Pos.y - narrow) <= narrow ||
-         ImFabs(mouse.y - outer->Pos.y - size.y + narrow) <= narrow);
-    const bool left_or_right = ImFabs(mouse.y - center.y) <= wide &&
-        (ImFabs(mouse.x - outer->Pos.x - narrow) <= narrow ||
-         ImFabs(mouse.x - outer->Pos.x - size.x + narrow) <= narrow);
-    return top_or_bottom || left_or_right;
-}
-
 void draw_ribbon_icon(const char* label, std::uint32_t texture, ImVec2 icon, bool large, bool show_caption) {
     const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
     const char* end = ImGui::FindRenderedTextEnd(label);
@@ -111,115 +88,6 @@ bool oblikovati_gui_window_is_moving() {
     return ImGui::GetCurrentContext()->MovingWindow != nullptr;
 }
 
-std::uint32_t oblikovati_gui_workspace_dockspace(float width, float height) {
-    const ImGuiID id = workspace_dockspace_id();
-    ImGuiContext* context = ImGui::GetCurrentContext();
-    ImGuiWindow* outer = ImGui::FindWindowByName("##workspace-outer-host");
-    const bool route_outer = context->MovingWindow && outer && is_outer_dock_target(outer, context->IO.MousePos);
-    ImGuiWindowClass blocked;
-    blocked.ClassId = ImHashStr("##outer-dock-target-only");
-    blocked.DockingAllowUnclassed = false;
-    // The central node is the live viewport and must remain open for rendering and picks (#4069).
-    return ImGui::DockSpace(id, ImVec2(width, height),
-                           ImGuiDockNodeFlags_PassthruCentralNode | ImGuiDockNodeFlags_NoDockingInCentralNode,
-                           route_outer ? &blocked : nullptr);
-}
-
-void oblikovati_gui_prepare_dock_hit_test(float x, float y) {
-    ImGuiContext* context = ImGui::GetCurrentContext();
-    const ImGuiID id = workspace_dockspace_id();
-    ImGuiDockNode* node = ImGui::DockBuilderGetNode(id);
-    ImGuiWindow* outer = ImGui::FindWindowByName("##workspace-outer-host");
-    if (!node || !node->HostWindow || !node->HostWindow->ParentWindow || !outer) return;
-    const bool route_outer = context->MovingWindow && is_outer_dock_target(outer, ImVec2(x, y));
-    ImGuiWindow* inner = node->HostWindow;
-    ImGuiWindow* parent = inner->ParentWindow;
-    if (route_outer) {
-        inner->Flags |= ImGuiWindowFlags_NoMouseInputs;
-        parent->Flags |= ImGuiWindowFlags_NoMouseInputs;
-    } else {
-        inner->Flags &= ~ImGuiWindowFlags_NoMouseInputs;
-        parent->Flags &= ~ImGuiWindowFlags_NoMouseInputs;
-    }
-}
-
-std::uint32_t oblikovati_gui_outer_dockspace(float width, float height, bool seed_asset_dock,
-                                            std::uint32_t* anchor) {
-    const ImGuiID id = ImGui::GetID("##outer-dockspace");
-    if (!ImGui::DockBuilderGetNode(id)) {
-        ImGui::DockBuilderAddNode(id, ImGuiDockNodeFlags_DockSpace);
-        ImGui::DockBuilderSetNodeSize(id, ImVec2(width, height));
-        ImGuiID center = id;
-        // Seed a quarter-width Model browser when the asset dock and viewport have room.
-        const float assets = seed_asset_dock ? ImMin(260.0f, width * 0.225f) : 0.0f;
-        const float model = ImMin(ImClamp(width * 0.25f, 260.0f, 480.0f), width * 0.45f - assets);
-        const ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, model / width, nullptr, &center);
-        ImGui::DockBuilderDockWindow("Model", left);
-        ImGui::DockBuilderDockWindow("Log", left);
-        ImGui::DockBuilderDockWindow("Favorites", left);
-        if (seed_asset_dock) {
-            const ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right,
-                assets / ImMax(1.0f, width - model - outer_splitter_width), nullptr, &center);
-            ImGui::DockBuilderDockWindow("Material Browser", right);
-            ImGui::DockBuilderDockWindow("Appearance Browser", right);
-        }
-        ImGui::DockBuilderFinish(id);
-    }
-    return draw_outer_dockspace(id, ImVec2(width, height), *anchor);
-}
-
-void oblikovati_gui_ensure_tabbed_window(const char* title, const char* group) {
-    if (ImGui::FindWindowByName(title)) return;
-    if (ImGui::FindWindowSettings(ImHashStr(title))) return;
-    ImGuiWindow* group_window = ImGui::FindWindowByName(group);
-    if (!group_window || !group_window->DockNode) return;
-    ImGui::DockBuilderDockWindow(title, group_window->DockNode->ID);
-}
-
-std::uint32_t oblikovati_gui_exchange_model_dock_tab(std::uint32_t selected) {
-    ImGuiWindow* model = ImGui::FindWindowByName("Model");
-    if (!model || !model->Active || !model->DockNode) return 0;
-    ImGuiDockNode* node = model->DockNode;
-    ImGuiTabBar* tabs = node->TabBar;
-    if (!tabs) return model->TabId;
-
-    const ImGuiID outgoing = tabs->VisibleTabId;
-    if (!selected || selected == outgoing) return outgoing;
-    const ImGuiTabItem* target = ImGui::TabBarFindTabByID(tabs, selected);
-    if (!target || !target->Window || !target->Window->Active || target->Window->DockNode != node)
-        selected = model->TabId;
-    // The tab bar consumes this before submitting the docked windows.
-    if (selected != outgoing) tabs->NextSelectedTabId = selected;
-    return outgoing;
-}
-
-bool oblikovati_gui_outer_bottom_span(std::uint32_t id, float* left, float* right) {
-    ImGuiDockNode* root = ImGui::DockBuilderGetNode(id);
-    ImGuiDockNode* node = ImGui::DockBuilderGetCentralNode(id);
-    if (!root || !node) return false;
-    ImGuiDockNode* bottom = nullptr;
-    while (node->ParentNode) {
-        ImGuiDockNode* parent = node->ParentNode;
-        if (parent->SplitAxis == ImGuiAxis_Y && parent->ChildNodes[0] == node && parent->ChildNodes[1])
-            bottom = parent->ChildNodes[1];
-        node = parent;
-    }
-    if (!bottom || !bottom->IsVisible || bottom->Size.x <= 0) return false;
-    *left = bottom->Pos.x;
-    *right = bottom->Pos.x + bottom->Size.x;
-    return true;
-}
-
-bool oblikovati_gui_dockspace_center(std::uint32_t id, float* left, float* top, float* right, float* bottom) {
-    const ImGuiDockNode* center = ImGui::DockBuilderGetCentralNode(id);
-    if (!center || center->Size.x <= 0 || center->Size.y <= 0) return false;
-    *left = center->Pos.x;
-    *top = center->Pos.y;
-    *right = center->Pos.x + center->Size.x;
-    *bottom = center->Pos.y + center->Size.y;
-    return true;
-}
-
 bool oblikovati_gui_icon_button(const unsigned char* bytes, std::uint32_t texture,
                                 float width, float height, float icon_width, float icon_height, bool large, bool show_caption) {
     const char* label = reinterpret_cast<const char*>(bytes);
@@ -288,56 +156,6 @@ void oblikovati_gui_fit_dialog(const unsigned char* title, float x, float y, flo
         ImGui::SetNextWindowPos(fitted_position, ImGuiCond_Always);
     if (!previous || previous->SizeFull.x != fitted_size.x || previous->SizeFull.y != fitted_size.y)
         ImGui::SetNextWindowSize(fitted_size, ImGuiCond_Always);
-}
-
-bool oblikovati_gui_window_is_docked() { return ImGui::IsWindowDocked(); }
-
-void oblikovati_gui_close_dock_tab(const char* title) {
-    ImGuiWindow* window = ImGui::FindWindowByName(title);
-    if (!window || !window->DockIsActive || !window->DockNode) return;
-
-    // A workspace change can suspend a window before its rebuilt tab bar is drawn.
-    // Queue removal on the window even when the bar is not ready for immediate removal.
-    ImGuiTabBar* bar = window->DockNode->TabBar;
-    if (bar && (bar->Flags & ImGuiTabBarFlags_DockNode)) {
-        const ImGuiID closing_id = window->TabId;
-        const bool was_selected =
-            bar->SelectedTabId == closing_id || bar->NextSelectedTabId == closing_id;
-        ImGui::TabBarRemoveTab(bar, closing_id);
-        if (was_selected) {
-            ImGuiID fallback = 0;
-            for (int i = 0; i < bar->Tabs.Size; ++i) {
-                const ImGuiTabItem& tab = bar->Tabs[i];
-                if (tab.ID != 0 && tab.ID != closing_id && tab.Window && tab.Window->Active) {
-                    fallback = tab.ID;
-                    break;
-                }
-            }
-            if (fallback == 0) {
-                for (int i = 0; i < bar->Tabs.Size; ++i) {
-                    const ImGuiTabItem& tab = bar->Tabs[i];
-                    if (tab.ID != 0 && tab.ID != closing_id) {
-                        fallback = tab.ID;
-                        break;
-                    }
-                }
-            }
-            if (fallback != 0) {
-                bar->SelectedTabId = fallback;
-                bar->NextSelectedTabId = fallback;
-                window->DockNode->SelectedTabId = fallback;
-            }
-        }
-    }
-    window->DockTabWantClose = true;
-}
-
-bool oblikovati_gui_window_has_dock(const unsigned char* title) {
-    const char* name = reinterpret_cast<const char*>(title);
-    const ImGuiWindow* window = ImGui::FindWindowByName(name);
-    const auto* saved = window ? nullptr : ImGui::FindWindowSettings(ImHashStr(name));
-    const ImGuiID dock = window ? window->DockId : saved ? saved->DockId : 0;
-    return dock != 0 && ImGui::DockBuilderGetNode(dock) != nullptr;
 }
 
 void oblikovati_gui_fit_viewport_properties(const unsigned char* title, float left, float top,

@@ -82,7 +82,27 @@ pub(crate) struct DockRegistry {
 }
 impl DockRegistry {
     pub(crate) fn reconcile_native_tabs(&mut self, ui: &imgui::Ui) -> Result<bool, String> {
-        self.reconcile(|title| crate::widget_abi::close_dock_tab(ui, title))
+        let changed = self.reconcile(|title| crate::widget_abi::close_dock_tab(ui, title))?;
+        self.sync_native_selected_tab(ui);
+        Ok(changed)
+    }
+
+    fn sync_native_selected_tab(&mut self, ui: &imgui::Ui) {
+        let mut selected_ids = Vec::new();
+        for entry in &self.windows {
+            if entry.state.visibility.get() != DockVisibility::Open {
+                continue;
+            }
+            let title = entry.state.title.borrow();
+            let current = title.as_ref().unwrap_or(&entry.title);
+            if crate::widget_abi::dock_tab_is_selected(ui, current) {
+                selected_ids.push(crate::widget_abi::dock_window_identity(current));
+            }
+        }
+        for id in selected_ids {
+            self.active_history.retain(|known| *known != id);
+            self.active_history.push(id);
+        }
     }
 
     pub(crate) fn register<T: crate::dockable_window::TabbedDockableWindow + 'static>(

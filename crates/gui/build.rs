@@ -16,6 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .flag_if_supported("-std=c++11")
         .flag_if_supported("-Wno-nontrivial-memcall")
         .file("src/widget_abi.cpp")
+        .file("src/widget_dock_abi.cpp")
         .file("src/widget_control_abi.cpp")
         .file("src/widget_draw_abi.cpp")
         .try_compile("oblikovati_imgui_widgets")?;
@@ -23,6 +24,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         configure_wasm_c_runtime()?;
     }
     println!("cargo:rerun-if-changed=src/widget_abi.cpp");
+    println!("cargo:rerun-if-changed=src/widget_dock_abi.cpp");
     println!("cargo:rerun-if-changed=src/widget_control_abi.cpp");
     println!("cargo:rerun-if-changed=src/widget_dock_widths.h");
     println!("cargo:rerun-if-changed=src/widget_draw_abi.cpp");
