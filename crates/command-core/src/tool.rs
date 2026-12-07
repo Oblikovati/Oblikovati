@@ -3,8 +3,10 @@
 
 use crate::{
     cmdline::CommandToken,
-    panel::{PanelValue, PropertyPanelSpec},
+    panel::{PanelControlSpec, PanelValue, PropertyPanelSpec},
+    slice::ToolLaunchMode,
 };
+use std::collections::BTreeMap;
 
 /// Normalized geometry/canvas pick delivered to an active [`InteractiveTool`].
 #[derive(Clone, Debug, PartialEq)]
@@ -47,5 +49,43 @@ pub trait InteractiveTool {
     /// so [`crate::KeyboardRouter`] routes typed digits, `Tab`, and `Enter` here before the Command Bar.
     fn dimension_input_focused(&self) -> bool {
         false
+    }
+
+    /// Report whether this tool is creating a new feature or editing an existing feature.
+    fn launch_mode(&self) -> ToolLaunchMode {
+        ToolLaunchMode::Create
+    }
+
+    /// Snapshot current panel field values for transactional commit into the active document.
+    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        extract_panel_values(&self.panel_spec())
+    }
+}
+
+fn extract_panel_values(spec: &PropertyPanelSpec) -> BTreeMap<String, PanelValue> {
+    let mut out = BTreeMap::new();
+    for section in &spec.sections {
+        for control in &section.controls {
+            insert_control_value(control, &mut out);
+        }
+    }
+    out
+}
+
+fn insert_control_value(control: &PanelControlSpec, out: &mut BTreeMap<String, PanelValue>) {
+    match control {
+        PanelControlSpec::QuantityInput { id, expression, .. } => {
+            out.insert(id.clone(), PanelValue::Expression(expression.clone()));
+        }
+        PanelControlSpec::EnumChoice { id, selected, .. } => {
+            out.insert(id.clone(), PanelValue::Choice(selected.clone()));
+        }
+        PanelControlSpec::Toggle { id, checked, .. } => {
+            out.insert(id.clone(), PanelValue::Toggle(*checked));
+        }
+        PanelControlSpec::TextInput { id, value, .. } => {
+            out.insert(id.clone(), PanelValue::Text(value.clone()));
+        }
+        PanelControlSpec::Selector { .. } | PanelControlSpec::CustomView { .. } => {}
     }
 }

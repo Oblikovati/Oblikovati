@@ -19,6 +19,7 @@ mod workspace_desktop;
 mod workspace_edits;
 mod workspace_io;
 mod workspace_state;
+mod workspace_tool_commit;
 
 #[cfg(test)]
 mod coverage_unit_tests;

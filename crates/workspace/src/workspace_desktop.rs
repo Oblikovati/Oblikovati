@@ -12,13 +12,15 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
-    types::DisplayModeEnum,
-    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
+    types::{DisplayModeEnum, Environment},
+    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs},
 };
+use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{
     BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
     RouteDecision, RouterContext, ToolLaunchMode,
 };
+use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_part::{
     EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PartFeatureSlice,
@@ -45,6 +47,7 @@ pub struct WorkspaceBrowserItem {
     pub id: FeatureId,
     pub name: String,
     pub kind: String,
+    pub editable: bool,
     pub suppressed: bool,
     pub healthy: bool,
     pub health_summary: String,
@@ -69,16 +72,19 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self.state.router
     }
 
+    /// Return the live authoring environment (e.g. Base vs Sketch) synced to `CommandCatalog`.
+    pub fn active_environment(&self) -> Environment {
+        self.state.active_environment()
+    }
+
+    /// Update the live authoring environment and synchronize `CommandCatalog::set_catalog_state`.
+    pub fn set_active_environment(&mut self, env: Environment) {
+        self.state.set_active_environment(env);
+    }
+
     /// Route one raw keyboard event through the workspace's 5-level [`KeyboardRouter`].
     pub fn route_key(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
         self.state.router.route(event, ctx)
-    }
-
-    /// Submit one command line into the workspace's unified [`oblikovati_command_core::CommandRepl`].
-    pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
-        self.state.repl.submit(&SubmitCommandLineArgs {
-            line: line.to_owned(),
-        })
     }
 
     /// Forward `Escape` to the workspace's [`oblikovati_command_core::CommandRepl`].
@@ -115,7 +121,6 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Open a hydrated [`InteractiveTool`] (`PropertyPanelSpec`) to edit `feature_id` in `doc_id`.
-    /// Shared by both Model Browser right-click `"Edit Feature"` and double-click dispatch.
     pub fn edit_feature_tool(
         &self,
         doc_id: DocumentId,
@@ -213,12 +218,7 @@ impl WorkspaceState {
             let doc = self.require_document(id)?;
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
-        let (faces, browser_features) = match kind {
-            DocumentKind::Part => self.part_display_data(id)?,
-            DocumentKind::Assembly | DocumentKind::Drawing | DocumentKind::Presentation => {
-                (Vec::new(), self.non_part_browser_items(id))
-            }
-        };
+        let (faces, browser_features) = self.display_data_for_kind(id, kind)?;
         Ok(Some(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
@@ -229,6 +229,20 @@ impl WorkspaceState {
             camera: self.camera.clone(),
             display_mode: self.display_mode,
         }))
+    }
+
+    fn display_data_for_kind(
+        &mut self,
+        id: DocumentId,
+        kind: DocumentKind,
+    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+        match kind {
+            DocumentKind::Part => self.part_display_data(id),
+            DocumentKind::Assembly => self.assembly_display_data(id),
+            DocumentKind::Drawing | DocumentKind::Presentation => {
+                Ok((Vec::new(), self.non_part_browser_items(id)))
+            }
+        }
     }
 
     fn part_display_data(
@@ -246,48 +260,109 @@ impl WorkspaceState {
         Ok((faces, browser))
     }
 
+    fn assembly_display_data(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+        self.ensure_linked_parts_evaluated(id)?;
+        let evaluated = self.evaluate_assembly(id)?;
+        let triangles = evaluated.world_display_triangles(display_mesh_options())?;
+        let faces = wrap_assembly_triangles(triangles);
+        let browser = self.non_part_browser_items(id);
+        Ok((faces, browser))
+    }
+
+    fn ensure_linked_parts_evaluated(
+        &mut self,
+        consumer: DocumentId,
+    ) -> Result<(), WorkspaceError> {
+        let sources: Vec<DocumentId> = self
+            .dependencies
+            .edges()
+            .into_iter()
+            .filter(|e| e.consumer == consumer)
+            .map(|e| e.source)
+            .collect();
+        for src in sources {
+            if self.dependencies.part_snapshot(src).is_none()
+                && self
+                    .documents
+                    .get(&src)
+                    .is_some_and(|d| d.kind() == DocumentKind::Part)
+            {
+                let _ = self.evaluate_part(src)?;
+            }
+        }
+        Ok(())
+    }
+
     fn non_part_browser_items(&self, id: DocumentId) -> Vec<WorkspaceBrowserItem> {
-        let Some(doc) = self.documents.get(&id) else {
-            return Vec::new();
-        };
-        match doc {
-            OpenDocument::Assembly(session) => session
-                .document()
-                .occurrences()
-                .iter()
-                .enumerate()
-                .filter_map(|(idx, occ)| {
-                    let fid = FeatureId::new((idx + 1) as u64).ok()?;
-                    Some(WorkspaceBrowserItem {
-                        id: fid,
-                        name: occ.name.clone(),
-                        kind: "Occurrence".into(),
-                        suppressed: occ.suppressed,
-                        healthy: true,
-                        health_summary: String::new(),
-                    })
-                })
-                .collect(),
-            OpenDocument::Drawing(session) => session
-                .document()
-                .sheets()
-                .iter()
-                .enumerate()
-                .filter_map(|(idx, sheet)| {
-                    let fid = FeatureId::new((idx + 1) as u64).ok()?;
-                    Some(WorkspaceBrowserItem {
-                        id: fid,
-                        name: sheet.name.clone(),
-                        kind: "Sheet".into(),
-                        suppressed: false,
-                        healthy: true,
-                        health_summary: String::new(),
-                    })
-                })
-                .collect(),
-            OpenDocument::Part(_) | OpenDocument::Presentation(_) => Vec::new(),
+        match self.documents.get(&id) {
+            Some(OpenDocument::Assembly(session)) => assembly_browser_items(session.document()),
+            Some(OpenDocument::Drawing(session)) => drawing_browser_items(session.document()),
+            _ => Vec::new(),
         }
     }
+}
+
+fn assembly_browser_items(doc: &AssemblyDocument) -> Vec<WorkspaceBrowserItem> {
+    doc.occurrences()
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, occ)| {
+            let id = FeatureId::new((idx + 1) as u64).ok()?;
+            Some(WorkspaceBrowserItem {
+                id,
+                name: occ.name.clone(),
+                kind: "Occurrence".into(),
+                editable: false,
+                suppressed: occ.suppressed,
+                healthy: true,
+                health_summary: String::new(),
+            })
+        })
+        .collect()
+}
+
+fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrowserItem> {
+    doc.sheets()
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, sheet)| {
+            let id = FeatureId::new((idx + 1) as u64).ok()?;
+            Some(WorkspaceBrowserItem {
+                id,
+                name: sheet.name.clone(),
+                kind: "Sheet".into(),
+                editable: false,
+                suppressed: false,
+                healthy: true,
+                health_summary: String::new(),
+            })
+        })
+        .collect()
+}
+
+fn display_mesh_options() -> PrismMeshOptions {
+    PrismMeshOptions {
+        chord_error: DISPLAY_CHORD_ERROR,
+        angular_error: DISPLAY_ANGULAR_ERROR,
+    }
+}
+
+fn wrap_assembly_triangles(triangles: Vec<[[f64; 3]; 3]>) -> Vec<WorkspaceFaceMesh> {
+    if triangles.is_empty() {
+        return Vec::new();
+    }
+    let Ok(feature_id) = FeatureId::new(1) else {
+        return Vec::new();
+    };
+    vec![WorkspaceFaceMesh {
+        feature_id,
+        face_key: Vec::new(),
+        triangles,
+        normals: Vec::new(),
+    }]
 }
 
 fn collect_part_face_meshes(
@@ -300,24 +375,29 @@ fn collect_part_face_meshes(
             continue;
         }
         seen_features.push(part_feat_id);
-        let Ok(fid) = FeatureId::new(part_feat_id.0) else {
-            continue;
-        };
-        let mesh_opts = PrismMeshOptions {
-            chord_error: DISPLAY_CHORD_ERROR,
-            angular_error: DISPLAY_ANGULAR_ERROR,
-        };
-        let meshes = evaluated.tessellate_body(part_feat_id, mesh_opts)?;
-        for mesh in meshes {
-            out.push(WorkspaceFaceMesh {
-                feature_id: fid,
-                face_key: mesh.key,
-                triangles: mesh.triangles,
-                normals: mesh.normals,
-            });
-        }
+        append_feature_face_meshes(evaluated, part_feat_id, &mut out)?;
     }
     Ok(out)
+}
+
+fn append_feature_face_meshes(
+    evaluated: &EvaluatedPart,
+    part_feat_id: oblikovati_foundation::DatumFeatureId,
+    out: &mut Vec<WorkspaceFaceMesh>,
+) -> Result<(), WorkspaceError> {
+    let Ok(fid) = FeatureId::new(part_feat_id.0) else {
+        return Ok(());
+    };
+    let meshes = evaluated.tessellate_body(part_feat_id, display_mesh_options())?;
+    for mesh in meshes {
+        out.push(WorkspaceFaceMesh {
+            feature_id: fid,
+            face_key: mesh.key,
+            triangles: mesh.triangles,
+            normals: mesh.normals,
+        });
+    }
+    Ok(())
 }
 
 fn collect_part_browser_items(
@@ -337,6 +417,7 @@ fn collect_part_browser_items(
                 id: fid,
                 name: feat.name().to_owned(),
                 kind,
+                editable: true,
                 suppressed: feat.suppressed(),
                 healthy,
                 health_summary: summary,
@@ -371,14 +452,14 @@ fn parse_project_bytes(path: &Path, bytes: &[u8]) -> Result<DesignProject, Works
         .and_then(|s| s.to_str())
         .unwrap_or("Project");
     let root = path.parent().unwrap_or_else(|| Path::new("."));
-    let mut project = DesignProject::new(stem, root.to_path_buf());
-    for line in text.lines() {
-        if let Some(rest) = line.trim().strip_prefix("name:") {
-            let clean = rest.trim().trim_matches('"').trim_matches('\'');
-            if !clean.is_empty() {
-                project = DesignProject::new(clean, root.to_path_buf());
-            }
-        }
-    }
-    Ok(project)
+    let name = extract_yaml_name(text).unwrap_or(stem);
+    Ok(DesignProject::new(name, root.to_path_buf()))
+}
+
+fn extract_yaml_name(text: &str) -> Option<&str> {
+    text.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix("name:")?;
+        let clean = rest.trim().trim_matches('"').trim_matches('\'');
+        (!clean.is_empty()).then_some(clean)
+    })
 }

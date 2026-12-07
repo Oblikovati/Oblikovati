@@ -3,8 +3,10 @@
 //! `edit_feature_tool`, `start_command_tool`, keyboard routing, REPL, catalog search, and `.opj` loading.
 
 use oblikovati_api::client::Caller;
+use oblikovati_api::types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT};
 use oblikovati_command_core::{
-    KeyInputEvent, KeyModifiers, PhysicalKey, RouteDecision, RouterContext, ToolLaunchMode,
+    KeyInputEvent, KeyModifiers, PanelValue, PhysicalKey, RouteDecision, RouterContext,
+    ToolLaunchMode,
 };
 use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
@@ -97,6 +99,10 @@ fn active_display_snapshot_tessellates_part_and_populates_browser_and_edit_tool(
     );
 
     let first_feat = snap.browser_features[0].id;
+    assert!(
+        snap.browser_features[0].editable,
+        "Part feature browser rows must be editable"
+    );
     let edit_tool = ws.edit_feature_tool(doc_id, first_feat).unwrap();
     let edit_spec = edit_tool.panel_spec();
     assert_eq!(edit_spec.command_id, "Create.Extrude");
@@ -112,26 +118,95 @@ fn active_display_snapshot_tessellates_part_and_populates_browser_and_edit_tool(
         .unwrap();
     assert_eq!(via_start.command_id(), "Create.Extrude");
 
-    // Non-part documents report empty faces and outline items cleanly.
+    // Transactional Apply (keep_open=true), rejected invalid edit, OK (keep_open=false), and Undo.
+    let gen0 = ws.active_document().unwrap().generation();
+    let _ = ws.edit_feature_in_repl(doc_id, first_feat).unwrap();
+    let edit_res = ws.edit_active_tool_field("distance", PanelValue::Expression("18 mm".into()));
+    assert!(edit_res.error.is_empty());
+    let apply_msg = ws.commit_active_tool(true).unwrap();
+    assert!(!apply_msg.is_empty());
+    assert!(
+        ws.repl().active_tool().is_some(),
+        "Apply must keep tool active"
+    );
+    assert!(ws.active_document().unwrap().generation() > gen0);
+
+    let _ = ws.edit_active_tool_field("distance", PanelValue::Expression("invalid_expr".into()));
+    assert!(
+        ws.commit_active_tool(false).is_err(),
+        "invalid quantity expression must reject without dropping the tool"
+    );
+    assert!(ws.repl().active_tool().is_some());
+
+    let _ = ws.edit_active_tool_field("distance", PanelValue::Expression("24 mm".into()));
+    let _ = ws.commit_active_tool(false).unwrap();
+    assert!(ws.repl().active_tool().is_none(), "OK must close the tool");
+    ws.undo(doc_id).unwrap();
+    ws.undo(doc_id).unwrap();
+
+    // Place the open Part into an Assembly and verify world-space display triangles (B4).
     let asm_id = ws
         .create_document(DocumentKind::Assembly, "TopAsm", "0.1.0", &mut guids)
         .unwrap();
     assert!(ws.edit_feature_tool(asm_id, first_feat).is_err());
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+        call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_ASSEMBLY_PLACE,
+            json!({
+                "document": doc_id.raw(),
+                "name": "Bracket:1",
+                "transform": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+            }),
+        );
+    }
     let asm_snap = ws.active_display_snapshot().unwrap().unwrap();
     assert_eq!(asm_snap.document_kind, DocumentKind::Assembly);
-    assert!(asm_snap.faces.is_empty());
+    assert!(
+        !asm_snap.faces.is_empty() && asm_snap.faces.iter().any(|f| !f.triangles.is_empty()),
+        "evaluated Assembly with placed Part must tessellate world display triangles"
+    );
+    assert!(
+        !asm_snap.browser_features.is_empty()
+            && asm_snap.browser_features.iter().all(|row| !row.editable),
+        "Assembly occurrence browser rows must not advertise Part feature editing"
+    );
 
     let drw_id = ws
         .create_document(DocumentKind::Drawing, "Sheet1", "0.1.0", &mut guids)
         .unwrap();
     let drw_snap = ws.active_display_snapshot().unwrap().unwrap();
     assert_eq!(drw_snap.document_id, drw_id);
-    assert!(!drw_snap.browser_features.is_empty());
+    assert!(
+        !drw_snap.browser_features.is_empty()
+            && drw_snap.browser_features.iter().all(|row| !row.editable),
+        "Drawing sheet browser rows must not advertise Part feature editing"
+    );
 }
 
 #[test]
 fn workspace_command_tools_keyboard_routing_search_repl_and_project_file() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = TestGuids::default();
+
+    // Zero-Doc CatalogState disables RequiresActiveDocument commands (B3).
+    assert!(!ws.catalog().catalog_state().has_active_document);
+    let zero_doc_res = ws.submit_command_line("E");
+    assert!(
+        !zero_doc_res.error.is_empty(),
+        "Extrude must be disabled in Zero-Doc state"
+    );
+
+    let _doc_id = create_extruded_part(&mut ws, &mut guids);
+    assert!(ws.catalog().catalog_state().has_active_document);
+    ws.set_active_environment(SKETCH_ENVIRONMENT);
+    assert_eq!(ws.active_environment(), SKETCH_ENVIRONMENT);
+    assert_eq!(
+        ws.catalog().catalog_state().active_environment,
+        SKETCH_ENVIRONMENT
+    );
+    ws.set_active_environment(BASE_ENVIRONMENT);
 
     for cmd_id in [
         "Create.Extrude",
@@ -184,7 +259,7 @@ fn workspace_command_tools_keyboard_routing_search_repl_and_project_file() {
     );
 
     let res = ws.submit_command_line("E");
-    assert!(res.error.is_empty());
+    assert!(res.error.is_empty(), "unexpected REPL error: {}", res.error);
     assert!(res.awaiting);
     let esc = ws.escape_command_line();
     assert!(!esc.awaiting);
