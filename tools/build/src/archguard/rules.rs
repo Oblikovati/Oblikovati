@@ -276,7 +276,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             true,
             true,
-            26,
+            0,
         ),
     ),
     // Legacy model retired in T10; domain crates forbidden in normal + dev.
@@ -293,7 +293,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             false,
-            70,
+            0,
         ),
     ),
     // sketch/part/assembly/storage forbidden directly; legacy crates retired in T10-T12.
@@ -320,7 +320,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-solve"],
             false,
             false,
-            55,
+            0,
         ),
     ),
     (
@@ -343,7 +343,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             false,
             true,
-            1,
+            0,
         ),
     ),
     (
@@ -357,7 +357,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-storage"],
             false,
             true,
-            1,
+            0,
         ),
     ),
     (
@@ -402,7 +402,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            3,
+            0,
         ),
     ),
     (
@@ -424,7 +424,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            1,
+            0,
         ),
     ),
     (
@@ -441,7 +441,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-persistence", "oblikovati-session"],
             true,
             true,
-            3,
+            0,
         ),
     ),
     (
@@ -459,7 +459,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            2,
+            0,
         ),
     ),
     (
@@ -483,7 +483,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            7,
+            0,
         ),
     ),
 ];
