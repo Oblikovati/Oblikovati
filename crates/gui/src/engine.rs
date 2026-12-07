@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "engine/model_click.rs"]
 mod model_click;
+#[cfg(test)]
+use crate::GuiFrame;
 use crate::{
-    GuiAtlas, GuiCommandState, GuiFrame, GuiFrameActivity, GuiInputCapture, GuiInputEvent,
-    GuiShellAction,
+    GuiAtlas, GuiCommandState, GuiInputEvent, GuiShellAction,
     context_owner::{create_owner_context, frame_activity},
     frame_keys::prepare_frame_inputs,
     input::{input_capture, validate_input},
@@ -11,12 +12,17 @@ use crate::{
 };
 use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
-#[path = "engine/close_prompt_scale.rs"] mod close_prompt_scale;
-#[path = "engine/create_dialogs.rs"] mod create_dialogs;
+#[path = "engine/close_prompt_scale.rs"]
+mod close_prompt_scale;
+#[path = "engine/create_dialogs.rs"]
+mod create_dialogs;
 pub(crate) mod dock_registration;
-#[path = "engine/dock_tab_actions.rs"] mod dock_tab_actions;
-#[path = "engine/document_name.rs"] mod document_name;
-#[path = "engine/draw_controls.rs"] mod draw_controls;
+#[path = "engine/dock_tab_actions.rs"]
+mod dock_tab_actions;
+#[path = "engine/document_name.rs"]
+mod document_name;
+#[path = "engine/draw_controls.rs"]
+mod draw_controls;
 mod external_panels;
 mod work_plane;
 use work_plane::selected_work_plane;
@@ -29,44 +35,9 @@ mod template_selection;
 #[path = "engine/workspace_layout.rs"]
 mod workspace_layout;
 use workspace_layout::home_follows_actions;
-#[derive(Clone, Debug)]
-pub struct GuiFrameRequest {
-    pub extent: [u32; 2],
-    pub events: Vec<GuiInputEvent>,
-    pub commands: GuiCommandState,
-    pub status: Option<String>,
-    pub delta_seconds: f32,
-    pub framebuffer_scale: [f32; 2],
-}
-/// A request from the application window controls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GuiWindowAction {
-    Minimize,
-    ToggleMaximize,
-    Move,
-}
-#[derive(Clone, Debug)]
-pub struct GuiWindowControls {
-    pub bounds: [[f32; 4]; 3],
-    pub focused: Option<usize>,
-}
-#[derive(Clone, Debug)]
-pub struct GuiFrameOutput {
-    pub window_action: Option<GuiWindowAction>,
-    pub window_controls: GuiWindowControls,
-    pub close_prompt: Option<crate::GuiClosePrompt>,
-    pub accessibility_popup_active: bool,
-    pub draws: GuiFrame,
-    pub actions: Vec<GuiShellAction>,
-    pub parameter_actions: Vec<crate::GuiParameterAction>,
-    pub constraint_hover: Option<crate::GuiConstraintHover>,
-    pub extrude_profile_target: Option<crate::GuiExtrudeProfilePick>,
-    pub capture: GuiInputCapture,
-    pub sketch_double_click: bool,
-    pub activity: GuiFrameActivity,
-    /// The unobstructed document area in framebuffer pixels, if it has positive size.
-    pub document_area: Option<[u32; 4]>,
-}
+#[path = "engine/frame_types.rs"]
+mod frame_types;
+pub use frame_types::{GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls};
 /// One GUI thread retains the active context for its lifetime; packets contain no borrowed FFI pointers.
 /// ```compile_fail
 /// fn require_send<T: Send>() {}
@@ -143,6 +114,7 @@ pub struct GuiFrameEngine {
     /// Modifier state across frames: a modifier and Tab can arrive in different frames.
     modifiers_held: crate::GuiModifiers,
     theme_editor: crate::theme_editor::GuiThemeEditor,
+    declarative: crate::declarative::EngineDeclarativeDocks,
 }
 impl GuiFrameEngine {
     /// Read the drawings for which the desktop owns secondary windows.
@@ -241,6 +213,7 @@ impl GuiFrameEngine {
             workspaces: Default::default(),
             modifiers_held: Default::default(),
             theme_editor: Default::default(),
+            declarative: Default::default(),
         };
         dock_registration::register(&mut engine)?;
         Ok(engine)
