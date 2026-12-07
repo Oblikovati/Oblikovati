@@ -82,10 +82,7 @@ impl NativeGui {
         self.dirty = true;
         self.deadline = Some(Duration::ZERO);
     }
-    pub fn resolve_extrusion_model_pick(
-        &mut self,
-        hit: impl FnOnce() -> Option<(u64, String)>,
-    ) {
+    pub fn resolve_extrusion_model_pick(&mut self, hit: impl FnOnce() -> Option<(u64, String)>) {
         if self.engine.resolve_extrusion_model_pick(hit) {
             self.dirty = true;
             self.deadline = Some(Duration::ZERO);

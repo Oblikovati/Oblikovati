@@ -34,9 +34,10 @@ fn assembly_occurrence_edits_are_saved_from_the_owned_snapshot() {
     use oblikovati_persistence::atomic::NativeAtomicFiles;
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("assembly.oad");
-    let mut package =
-        DocumentPackage::decode(include_bytes!("../../fixtures/go-assembly-occurrences.yaml"))
-            .unwrap();
+    let mut package = DocumentPackage::decode(include_bytes!(
+        "../../fixtures/go-assembly-occurrences.yaml"
+    ))
+    .unwrap();
     let mut records = package.assembly_occurrences().unwrap().unwrap();
     records[1].transform[3] = 8.;
     let expected = records.clone();

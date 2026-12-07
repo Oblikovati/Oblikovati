@@ -44,7 +44,8 @@ pub fn transition_matches_part_candidate(
     candidate: &DocumentSnapshot,
     history: &DocumentEditHistory,
 ) -> bool {
-    transition.matches(source, history) && candidate.part_replay_change(history.snapshot()).is_none()
+    transition.matches(source, history)
+        && candidate.part_replay_change(history.snapshot()).is_none()
 }
 
 /// An owned immutable evaluation recipe, separate from live history and its reservation state.

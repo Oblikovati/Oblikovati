@@ -463,26 +463,32 @@ fn then_surface_does_not_change(world: &mut MenuWs1World) {
 
 // --- 07: Delete Legacy Animation ---
 
+fn legacy_anim_mut(world: &mut MenuWs1World) -> &mut Vec<String> {
+    &mut world.owner.surfacing_scene_mut().legacy_animation_data
+}
+
 #[given("a scene with legacy animation data")]
 fn given_scene_legacy_animation(world: &mut MenuWs1World) {
-    world.owner.surfacing_scene_mut().legacy_animation_data.push("legacy_path_anim".into());
+    legacy_anim_mut(world).push("legacy_path_anim".into());
 }
 
 #[when(regex = r#"^I delete legacy animation(?: and confirm)?$"#)]
 fn when_delete_legacy_animation(world: &mut MenuWs1World) {
-    world.owner.surfacing_scene_mut().legacy_animation_data.clear();
+    legacy_anim_mut(world).clear();
 }
 
 #[then("the legacy data is removed")]
 fn then_legacy_data_removed(world: &mut MenuWs1World) {
-    assert!(world.owner.surfacing_scene().legacy_animation_data.is_empty());
+    assert!(legacy_anim_mut(world).is_empty());
 }
 
 #[given("an object with modern animation actions and a legacy constraint")]
 fn given_object_modern_and_legacy(world: &mut MenuWs1World) {
     let scene = world.owner.surfacing_scene_mut();
     scene.modern_actions.push("door_open_action".into());
-    scene.legacy_animation_data.push("legacy_aim_constraint".into());
+    scene
+        .legacy_animation_data
+        .push("legacy_aim_constraint".into());
 }
 
 #[then("the constraint is removed and the actions remain")]

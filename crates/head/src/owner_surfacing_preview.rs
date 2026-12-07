@@ -212,7 +212,14 @@ fn emit_trim_region_cues(
         TrimKeepRegion::KeepOutside => (SURFACING_TRIM_REMOVE_COLOR, SURFACING_TRIM_KEEP_COLOR),
         TrimKeepRegion::Divide => (SURFACING_TRIM_KEEP_COLOR, SURFACING_TRIM_KEEP_COLOR),
     };
-    emit_shaded_patch_subregion(out, base_surface, (0.1, 0.48), (0.1, 0.9), left_color, 0.015);
+    emit_shaded_patch_subregion(
+        out,
+        base_surface,
+        (0.1, 0.48),
+        (0.1, 0.9),
+        left_color,
+        0.015,
+    );
     emit_shaded_patch_subregion(
         out,
         base_surface,

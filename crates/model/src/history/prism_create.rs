@@ -30,9 +30,10 @@ impl DocumentSnapshot {
         let id = ids.allocate_feature().map_err(HistoryError::Identity)?;
         let sketch = definition.sketch();
         let feature =
-            AuthoredFeature::sketch_prism(id, name, definition, &self.part_eval_snapshot()).map_err(|cause| {
-                HistoryError::PartProgram(PartFeatureProgramError::Prism { feature: id, cause })
-            })?;
+            AuthoredFeature::sketch_prism(id, name, definition, &self.part_eval_snapshot())
+                .map_err(|cause| {
+                    HistoryError::PartProgram(PartFeatureProgramError::Prism { feature: id, cause })
+                })?;
         self.work_geometry
             .append(feature)
             .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))?;

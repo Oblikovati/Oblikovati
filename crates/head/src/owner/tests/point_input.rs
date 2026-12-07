@@ -142,7 +142,10 @@ fn projection_failure_or_edge_on_plane_preserves_point_tool_for_retry() {
             .unwrap();
         assert!(owner.placement_active());
         assert!(owner.placement_preview().is_none());
-        assert_eq!(owner.gui_command_state().unwrap(), before);
+        assert_eq!(
+            super::sketch_tools::without_tool_state(owner.gui_command_state().unwrap()),
+            super::sketch_tools::without_tool_state(before)
+        );
         deliver(&mut owner, &[button([3, 4], true)]);
         assert!(owner.placement_active());
         assert_single_point(

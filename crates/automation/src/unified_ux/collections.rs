@@ -83,10 +83,17 @@ impl DocCollections {
             .ok_or_else(|| Error(format!("{method}: collection {id:?} not found")))
     }
 
-    fn validate_unique_name(&self, name: &str, except_id: Option<&str>, method: &str) -> Result<String, Error> {
+    fn validate_unique_name(
+        &self,
+        name: &str,
+        except_id: Option<&str>,
+        method: &str,
+    ) -> Result<String, Error> {
         let trimmed = name.trim();
         if trimmed.is_empty() || trimmed.contains('\0') {
-            return Err(Error(format!("{method}: collection name must be non-empty")));
+            return Err(Error(format!(
+                "{method}: collection name must be non-empty"
+            )));
         }
         if self
             .items
@@ -119,15 +126,25 @@ impl CollectionsStore {
             .map(|c| c.id.as_str())
     }
 
-    pub(crate) fn body_keys_for_collection(&self, doc_id: u64, collection_id: &str) -> Result<Vec<String>, Error> {
+    pub(crate) fn body_keys_for_collection(
+        &self,
+        doc_id: u64,
+        collection_id: &str,
+    ) -> Result<Vec<String>, Error> {
         let doc = self.by_doc.get(&doc_id).ok_or_else(|| {
-            Error(format!("collection {collection_id:?}: not found in active part"))
+            Error(format!(
+                "collection {collection_id:?}: not found in active part"
+            ))
         })?;
         let item = doc
             .items
             .iter()
             .find(|c| c.id == collection_id)
-            .ok_or_else(|| Error(format!("collection {collection_id:?}: not found in active part")))?;
+            .ok_or_else(|| {
+                Error(format!(
+                    "collection {collection_id:?}: not found in active part"
+                ))
+            })?;
         Ok(item.body_keys.clone())
     }
 
@@ -286,7 +303,9 @@ impl CollectionsStore {
             .snapshot()
             .part_design_views
             .as_ref()
-            .ok_or_else(|| Error("part view collection visibility: expected retained views".into()))?;
+            .ok_or_else(|| {
+                Error("part view collection visibility: expected retained views".into())
+            })?;
         let active = views.active();
         if active.is_none_or(|view| view.id() != request.id) {
             return Err(Error(format!(

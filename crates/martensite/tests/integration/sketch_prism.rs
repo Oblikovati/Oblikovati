@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use fixtures::*;
 #[allow(dead_code)]
 use oblikovati_model::test_sketch_prism as fixtures;
-use fixtures::*;
 
 #[allow(dead_code)]
 fn assert_analytic_scalar(actual: f64, expected: f64) {
@@ -23,9 +23,9 @@ fn assert_source_roles(report: &oblikovati_martensite::PrismProbeReport) {
     }
 }
 
-#[path = "sketch_prism/stored.rs"]
-mod stored;
-#[path = "sketch_prism/named.rs"]
-mod named;
 #[path = "sketch_prism/conditional_profile.rs"]
 mod conditional_profile;
+#[path = "sketch_prism/named.rs"]
+mod named;
+#[path = "sketch_prism/stored.rs"]
+mod stored;

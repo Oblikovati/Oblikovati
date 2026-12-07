@@ -78,11 +78,7 @@ impl DrawingWindows {
 
     #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
     #[allow(dead_code)]
-    pub fn inspect<R>(
-        &mut self,
-        id: u64,
-        read: impl FnOnce(&Viewport) -> R,
-    ) -> Option<R> {
+    pub fn inspect<R>(&mut self, id: u64, read: impl FnOnce(&Viewport) -> R) -> Option<R> {
         let drawing = self.0.get_mut(&id)?;
         Some(drawing.gui.inspect_frame(|| read(&drawing.view)))
     }

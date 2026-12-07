@@ -20,12 +20,8 @@ impl DocumentPackage {
         sketch_high_water: u64,
         entity_high_water: u64,
     ) -> Result<Self, PackageCodecError> {
-        let raw = SketchCodec::with_sketches(
-            &self.raw,
-            sketches,
-            sketch_high_water,
-            entity_high_water,
-        )?;
+        let raw =
+            SketchCodec::with_sketches(&self.raw, sketches, sketch_high_water, entity_high_water)?;
         Ok(Self {
             raw,
             resources: self.resources.clone(),

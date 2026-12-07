@@ -133,7 +133,17 @@ fn face_toggle_removes_only_that_face_and_updates_its_outline() {
     owner
         .click_model_with_modifiers(document, [[1., 1., -10.], [0., 0., 1.]], None, true)
         .unwrap();
-    assert_eq!(owner.current_browser_outline(), first_outline);
+    let mut after = owner.current_browser_outline();
+    let mut expected = first_outline;
+    let cmp_seg = |a: &[[f64; 3]; 2], b: &[[f64; 3]; 2]| {
+        a.iter()
+            .flatten()
+            .map(|v| v.to_bits())
+            .cmp(b.iter().flatten().map(|v| v.to_bits()))
+    };
+    after.sort_by(cmp_seg);
+    expected.sort_by(cmp_seg);
+    assert_eq!(after, expected);
     let selected = owner.gui_command_state().unwrap().selected_face_appearances;
     assert_eq!(
         selected

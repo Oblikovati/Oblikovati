@@ -396,13 +396,17 @@ impl_desktop_owner! {
 }
 
 enum MirrorTarget {
-    AssociativeFeature { id: FeatureId, mirror_name: String },
-    MirroredCurve { name: String, op: Box<SurfacingOperation> },
+    AssociativeFeature {
+        id: FeatureId,
+        mirror_name: String,
+    },
+    MirroredCurve {
+        name: String,
+        op: Box<SurfacingOperation>,
+    },
 }
 
-fn is_associative_mirror_source(
-    feature: &AuthoredFeature<PartFeatureDefinition>,
-) -> bool {
+fn is_associative_mirror_source(feature: &AuthoredFeature<PartFeatureDefinition>) -> bool {
     if feature.suppressed() {
         return false;
     }
@@ -430,8 +434,17 @@ fn find_mirrorable_feature(
 ) -> Option<MirrorTarget> {
     let features = snapshot.work_geometry.features();
     if let Some(chosen) = selected
-        .and_then(|id| features.iter().find(|f| f.id() == id && is_associative_mirror_source(f)))
-        .or_else(|| features.iter().rev().find(|f| is_associative_mirror_source(f)))
+        .and_then(|id| {
+            features
+                .iter()
+                .find(|f| f.id() == id && is_associative_mirror_source(f))
+        })
+        .or_else(|| {
+            features
+                .iter()
+                .rev()
+                .find(|f| is_associative_mirror_source(f))
+        })
     {
         return Some(MirrorTarget::AssociativeFeature {
             id: chosen.id(),

@@ -54,7 +54,9 @@ impl PartHistoryOwner for DocumentEditHistory {
     }
 }
 
-impl oblikovati_part::legacy::eval_source::PartPreparedCandidate for super::PreparedPrivateEdit<'_> {
+impl oblikovati_part::legacy::eval_source::PartPreparedCandidate
+    for super::PreparedPrivateEdit<'_>
+{
     fn candidate_part_snapshot(&self) -> PartEvalSnapshot {
         self.snapshot().to_part_eval_snapshot()
     }

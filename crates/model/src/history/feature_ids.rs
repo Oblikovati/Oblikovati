@@ -30,10 +30,7 @@ impl DocumentEditHistory {
         let prev = self.current.work_geometry.features();
         let next = candidate.work_geometry.features();
         if next.len() == prev.len() + 1
-            && prev
-                .iter()
-                .zip(next.iter())
-                .all(|(a, b)| a.id() == b.id())
+            && prev.iter().zip(next.iter()).all(|(a, b)| a.id() == b.id())
         {
             let added = next[prev.len()].id().0;
             if added <= before || added > self.feature_high_water() {

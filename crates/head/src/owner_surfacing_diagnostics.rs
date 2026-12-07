@@ -8,8 +8,7 @@ use oblikovati_model::{
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     history::DocumentSnapshot,
     surfacing::{
-        NurbsCurve3D, diagnostics::sample_curve_curvature_comb,
-        primary_surfaces::NurbsSurfacePatch,
+        NurbsCurve3D, diagnostics::sample_curve_curvature_comb, primary_surfaces::NurbsSurfacePatch,
     },
 };
 use oblikovati_viewport::{

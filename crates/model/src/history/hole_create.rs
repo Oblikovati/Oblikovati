@@ -323,12 +323,14 @@ impl DocumentSnapshot {
         definition: crate::feature::mark::MarkDefinition,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
-        let reads = definition.reads(&self.part_eval_snapshot()).map_err(|cause| {
-            HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Mark {
-                feature: FeatureId(0),
-                cause,
-            })
-        })?;
+        let reads = definition
+            .reads(&self.part_eval_snapshot())
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Mark {
+                    feature: FeatureId(0),
+                    cause,
+                })
+            })?;
         self.create_body_feature(
             name,
             PartFeatureDefinition::Mark(Box::new(definition)),
@@ -343,12 +345,14 @@ impl DocumentSnapshot {
         feature: FeatureId,
         definition: crate::feature::mark::MarkDefinition,
     ) -> Result<(), HistoryError> {
-        let reads = definition.reads(&self.part_eval_snapshot()).map_err(|cause| {
-            HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Mark {
-                feature,
-                cause,
-            })
-        })?;
+        let reads = definition
+            .reads(&self.part_eval_snapshot())
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Mark {
+                    feature,
+                    cause,
+                })
+            })?;
         self.replace_part_feature(
             feature,
             PartFeatureDefinition::Mark(Box::new(definition)),

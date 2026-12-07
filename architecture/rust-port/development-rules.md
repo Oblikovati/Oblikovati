@@ -36,6 +36,34 @@
 - Reference issue numbers / commit SHAs when a line exists because
   of a specific bug or upstream constraint.
 
+## M50 architecture rules
+
+- **Bounded-Context encapsulation:** Place all new domain, UI, and desktop
+  runtime code in the owning Bounded-Context crate (`foundation`, `storage`,
+  `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
+  `drawing`, `workspace`), `crates/gui/src/declarative/`, or
+  `crates/head/src/runtime/`. `cargo xtask archguard` enforces the DAG, facade
+  discipline, `unused_crate_dependencies = "deny"`, zero `#[path]`/`include!`
+  escapes workspace-wide, and non-increasing production `.rs` file ceilings on
+  frozen `#4298` legacy strangler surfaces (`model`, `session`, `automation`,
+  legacy `gui`, legacy `head`, `bdd-legacy`).
+- **`FeatureSlice` and `CommandSlice` workflow:** Implement new CAD features
+  and interactive tools as vertical slices exporting recipe, kernel evaluation,
+  declarative `PropertyPanelSpec`, and wire contract from one module, audited
+  by `cargo xtask slice-audit`.
+- **Global Keyboard Router:** Route all keyboard shortcuts, chords, and command
+  bar focus handoffs through `oblikovati-command-core::KeyboardRouter`. Bare
+  letter chords without explicit modifier state are rejected by
+  `cargo xtask slice-audit`.
+- **3-tier isolated testing and coverage:** Keep Tier 1 unit tests alongside
+  production modules (`*_tests.rs` / `tests/`), Tier 2 public-API integration
+  tests in each crate's `tests/`, and Tier 3 live black-box desktop acceptance
+  in `crates/bdd`. `cargo xtask gate` enforces strictly `>80%` isolated
+  production line coverage (excluding `crates/bdd` and `crates/bdd-legacy`) on
+  every M50/core crate plus `crates/gui/src/declarative/` and
+  `crates/head/src/runtime/`, with explicit `#4298` non-decreasing floors on
+  frozen legacy strangler crates until deleted.
+
 ## Testing instructions
 
 - Use `cargo xtask` / `make` exclusively for builds, tests, lint, coverage,

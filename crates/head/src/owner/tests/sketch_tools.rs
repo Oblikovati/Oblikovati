@@ -58,6 +58,7 @@ pub(super) fn without_tool_state(
     state.takes_command_alias = false;
     state.repeat_command = None;
     state.sketch_block.last_circle_tool = None;
+    state.command_bar = Default::default();
     state
 }
 #[test]

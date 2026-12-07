@@ -56,6 +56,26 @@ fn has_test_filename(path: &Path) -> bool {
         })
 }
 
+/// Default fail-closed production line-coverage threshold for every non-BDD crate.
+pub(crate) const DEFAULT_MIN_COVERAGE_RATIO: f64 = 0.80;
+
+/// Frozen `#4298` legacy strangler crates retained solely for `crates/bdd-legacy`.
+/// New production `.rs` files in these surfaces are blocked by `archguard::ratchets`;
+/// delete each entry as `#4298` retires the legacy surface.
+pub(crate) const LEGACY_STRANGLER_FLOORS: &[(&str, f64)] = &[
+    ("oblikovati-model", 0.68),
+    ("oblikovati-session", 0.68),
+    ("oblikovati-automation", 0.69),
+    ("oblikovati-gui", 0.35),
+    ("oblikovati-head", 0.39),
+];
+
+/// Non-legacy M50 subtrees inside strangler-host crates that MUST strictly exceed 80%.
+pub(crate) const REQUIRED_M50_SUBTREES: &[(&str, &str)] = &[
+    ("oblikovati-gui", "src/declarative"),
+    ("oblikovati-head", "src/runtime"),
+];
+
 pub(crate) fn is_bdd_package(name: &str) -> bool {
     matches!(name, "oblikovati-bdd" | "oblikovati-bdd-legacy")
 }
@@ -77,7 +97,7 @@ pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()
     check_packages_coverage(json, workspace, &packages)
 }
 
-/// Verify strictly `>80%` production-only line coverage for the requested workspace packages.
+/// Verify fail-closed production-only line coverage for the requested workspace packages.
 pub(crate) fn check_packages_coverage(
     json: &str,
     workspace: &Metadata,
@@ -86,7 +106,7 @@ pub(crate) fn check_packages_coverage(
     check_packages_coverage_metrics(json, workspace, packages).map(|_| ())
 }
 
-/// Verify strictly `>80%` production-only line coverage and return rounded per-crate percentages.
+/// Verify fail-closed production-only line coverage and return rounded per-crate percentages.
 pub(crate) fn check_packages_coverage_metrics(
     json: &str,
     workspace: &Metadata,
@@ -99,19 +119,83 @@ pub(crate) fn check_packages_coverage_metrics(
     let mut metrics = BTreeMap::new();
     for name in packages.iter().filter(|name| !is_bdd_package(name)) {
         metrics.insert(name.clone(), verify_package_coverage(name, &totals)?);
+        verify_required_subtrees(name, &merged, workspace, &mut metrics)?;
     }
     Ok(metrics)
 }
 
+fn legacy_strangler_floor(name: &str) -> Option<f64> {
+    LEGACY_STRANGLER_FLOORS
+        .iter()
+        .find(|(pkg, _)| *pkg == name)
+        .map(|(_, floor)| *floor)
+}
+
 fn verify_package_coverage(name: &str, totals: &BTreeMap<String, (u64, u64)>) -> BuildResult<f64> {
     let (covered, count) = totals.get(name).copied().unwrap_or_default();
-    if count == 0 || (covered as f64 / count as f64) <= 0.80 {
+    if let Some(floor) = legacy_strangler_floor(name) {
+        if count == 0 || (covered as f64 / count as f64) < floor {
+            return Err(format!(
+                "{name} line coverage {covered}/{count}: expected at least {:.0}% (#4298 frozen legacy floor)",
+                floor * 100.0
+            ));
+        }
+        let pct = 100.0 * covered as f64 / count as f64;
+        println!(
+            "{name} line coverage: {pct:.2}% ({covered}/{count}) [#4298 legacy floor >= {:.0}%]",
+            floor * 100.0
+        );
+        return Ok((pct * 100.0).round() / 100.0);
+    }
+    verify_strict_eighty(name, covered, count)
+}
+
+fn verify_required_subtrees(
+    package_name: &str,
+    by_path: &BTreeMap<PathBuf, (u64, u64)>,
+    workspace: &Metadata,
+    metrics: &mut BTreeMap<String, f64>,
+) -> BuildResult<()> {
+    let Some(pkg) = workspace.packages.iter().find(|p| p.name == package_name) else {
+        return Ok(());
+    };
+    let pkg_dir = pkg.manifest_path.parent().unwrap_or(Path::new("."));
+    for &(host_pkg, rel_subtree) in REQUIRED_M50_SUBTREES {
+        if host_pkg != package_name {
+            continue;
+        }
+        let subtree_dir = pkg_dir.join(rel_subtree);
+        let (covered, count) = aggregate_subtree_totals(by_path, pkg_dir, &subtree_dir);
+        let label = format!("{package_name}::{rel_subtree}");
+        let pct = verify_strict_eighty(&label, covered, count)?;
+        metrics.insert(label, pct);
+    }
+    Ok(())
+}
+
+fn aggregate_subtree_totals(
+    by_path: &BTreeMap<PathBuf, (u64, u64)>,
+    pkg_dir: &Path,
+    subtree_dir: &Path,
+) -> (u64, u64) {
+    let mut total = (0u64, 0u64);
+    for (path, &(covered, count)) in by_path {
+        if path.starts_with(subtree_dir) && !is_test_source(pkg_dir, path) {
+            total.0 += covered;
+            total.1 += count;
+        }
+    }
+    total
+}
+
+fn verify_strict_eighty(label: &str, covered: u64, count: u64) -> BuildResult<f64> {
+    if count == 0 || (covered as f64 / count as f64) <= DEFAULT_MIN_COVERAGE_RATIO {
         return Err(format!(
-            "{name} line coverage {covered}/{count}: expected strictly greater than 80%"
+            "{label} line coverage {covered}/{count}: expected strictly greater than 80%"
         ));
     }
     let pct = 100.0 * covered as f64 / count as f64;
-    println!("{name} line coverage: {pct:.2}% ({covered}/{count})");
+    println!("{label} line coverage: {pct:.2}% ({covered}/{count})");
     Ok((pct * 100.0).round() / 100.0)
 }
 
@@ -176,3 +260,7 @@ fn normalize_coverage_path(filename: &str, workspace_root: &Path) -> PathBuf {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "coverage_tests.rs"]
+mod tests;

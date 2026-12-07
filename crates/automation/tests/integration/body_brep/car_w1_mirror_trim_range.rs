@@ -335,5 +335,8 @@ fn car01_and_car02_chained_trim_and_mirror_surfacing_via_features_add() {
         },
     )
     .expect("validate mirrored body");
-    assert!(val.valid, "mirrored surface body must pass B-Rep validation");
+    assert!(
+        val.valid,
+        "mirrored surface body must pass B-Rep validation"
+    );
 }

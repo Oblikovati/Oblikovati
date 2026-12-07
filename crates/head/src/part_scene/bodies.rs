@@ -343,7 +343,12 @@ mod tests {
         ) -> Result<(), String> {
             Ok(())
         }
-        fn after(&mut self, _: &oblikovati_api::wire::TransactionEventPayload, _: &DocumentSnapshot) {}
+        fn after(
+            &mut self,
+            _: &oblikovati_api::wire::TransactionEventPayload,
+            _: &DocumentSnapshot,
+        ) {
+        }
         fn changed(&mut self, _: u64, _: u64) {}
     }
     impl WorkspaceObserver for SilentObserver {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::GuiClipboard;
+use oblikovati_viewport::test_private_x11 as private_server;
 use oblikovati_viewport::{
     NativeClipboardEndpoint, NativeClipboardOptions, ViewportClipboard, ViewportWake,
 };
@@ -10,7 +11,6 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use oblikovati_viewport::test_private_x11 as private_server;
 enum WidgetPeerCommand {
     Read(mpsc::SyncSender<Result<Option<String>, String>>),
     Stop,

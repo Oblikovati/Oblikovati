@@ -47,7 +47,7 @@ mod windows;
 mod worktree;
 
 #[cfg(test)]
-#[path = "../tests/release_fixture.rs"]
+#[path = "release_fixture_tests.rs"]
 mod release_fixture;
 
 use process::{BuildResult, Runner, SystemRunner};
@@ -230,5 +230,5 @@ fn native(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
 }
 
 #[cfg(test)]
-#[path = "../tests/lib.rs"]
+#[path = "lib_tests.rs"]
 mod tests;

@@ -12,6 +12,6 @@ body and section settings survive saving and reopening.
 | X11 under Xvfb and Openbox | [Eight steps passed](x11/junit.xml) |
 
 The [input hashes](current-inputs.sha256) identify the published scenario and
-Part. The [Martensite release probe](../../../../crates/martensite/tests/release_probe/create.rs)
+Part. The [Martensite release probe](../../../../crates/part/src/tests/release_probe/create.rs)
 checks the valid solid, exact wall history, and volume change with a larger
 intermediate section.

@@ -85,22 +85,20 @@ fn inspect_member(
     let src_dir = package.manifest_path.parent().unwrap_or(root).join("src");
     let summary = ast::inspect_crate_sources(&package.name, &src_dir, &rule, allowlist)?;
     violations.extend(summary.violations.iter().cloned());
-    record_path_escape_violation(&package.name, &rule, &summary, violations);
+    record_path_escape_violation(&package.name, &summary, violations);
     ratchets::check_crate_hygiene(package, &rule, &summary, violations)?;
     Ok(Some(summary))
 }
 
 fn record_path_escape_violation(
     name: &str,
-    rule: &rules::CrateRule,
     summary: &CrateAstSummary,
     violations: &mut Vec<String>,
 ) {
-    if summary.path_escapes.len() > rule.max_path_escapes {
+    if !summary.path_escapes.is_empty() {
         violations.push(format!(
-            "PathEscape {name}: found {} #[path]/include! escapes (limit {}): {}",
+            "PathEscape {name}: found {} forbidden #[path]/include! escape(s): {}",
             summary.path_escapes.len(),
-            rule.max_path_escapes,
             summary.path_escapes.join("; ")
         ));
     }

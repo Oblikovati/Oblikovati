@@ -176,5 +176,5 @@ fn verify_checksums(output: &Path, manifest: &ReleaseManifest) -> BuildResult<()
 }
 
 #[cfg(test)]
-#[path = "../tests/distribution.rs"]
+#[path = "distribution_tests.rs"]
 mod tests;

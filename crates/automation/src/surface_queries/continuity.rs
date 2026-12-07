@@ -4,6 +4,8 @@
 
 use super::continuity_eval::{eval_curve_endpoint_pair, eval_surface_edge_pair};
 use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
+pub use oblikovati_api::wire::METHOD_ANALYSIS_CONTINUITY;
+pub(super) use oblikovati_api::wire::{ContinuityEntityRef, ContinuitySample};
 use oblikovati_api::{
     Error,
     wire::{
@@ -11,8 +13,6 @@ use oblikovati_api::{
         CURVATURE_NORM_RELATIVE, CURVATURE_NORM_SUM, ContinuityTolerances,
     },
 };
-pub use oblikovati_api::wire::METHOD_ANALYSIS_CONTINUITY;
-pub(super) use oblikovati_api::wire::{ContinuityEntityRef, ContinuitySample};
 use oblikovati_martensite::NamedSolid;
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use oblikovati_persistence::file_access::DocumentFiles;
@@ -117,19 +117,21 @@ pub(super) fn handle_analysis_continuity<
         || (faces_a.is_empty() && faces_b.is_empty());
 
     let (mode_label, samples) = if curve_mode {
-        let sample = eval_curve_endpoint_pair(body_a, &args.a, body_b, &args.b, history, guid, norm)
-            .map_err(Error)?;
+        let sample =
+            eval_curve_endpoint_pair(body_a, &args.a, body_b, &args.b, history, guid, norm)
+                .map_err(Error)?;
         ("curveEndpoint".to_string(), vec![sample])
     } else {
         let count = if args.samples <= 0 {
             DEFAULT_SAMPLES
         } else {
-            usize::try_from(args.samples).unwrap_or(DEFAULT_SAMPLES).clamp(2, 256)
+            usize::try_from(args.samples)
+                .unwrap_or(DEFAULT_SAMPLES)
+                .clamp(2, 256)
         };
-        let list = eval_surface_edge_pair(
-            body_a, &args.a, body_b, &args.b, history, guid, count, norm,
-        )
-        .map_err(Error)?;
+        let list =
+            eval_surface_edge_pair(body_a, &args.a, body_b, &args.b, history, guid, count, norm)
+                .map_err(Error)?;
         ("surfaceEdge".to_string(), list)
     };
 

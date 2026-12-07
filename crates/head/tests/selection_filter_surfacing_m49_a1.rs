@@ -106,12 +106,16 @@ fn new_seeded_owner() -> (A1Owner, u64) {
             SurfacingOperation::MeshSurface {
                 kind: SurfacingMeshKind::MeshSmooth,
                 mesh: TriangleMesh {
-                    vertices: (0..16).map(|i| [10.0 + (i % 4) as f64, (i / 4) as f64, 0.0]).collect(),
+                    vertices: (0..16)
+                        .map(|i| [10.0 + (i % 4) as f64, (i / 4) as f64, 0.0])
+                        .collect(),
                     triangles: (0..3)
-                        .flat_map(|y| (0..3).flat_map(move |x| {
-                            let a = y * 4 + x;
-                            [[a, a + 1, a + 5], [a, a + 5, a + 4]]
-                        }))
+                        .flat_map(|y| {
+                            (0..3).flat_map(move |x| {
+                                let a = y * 4 + x;
+                                [[a, a + 1, a + 5], [a, a + 5, a + 4]]
+                            })
+                        })
                         .collect(),
                 },
                 iterations: 1,
@@ -389,31 +393,52 @@ fn blend_curve_curve_fillet_trim_and_project_cos_enforce_two_pick_gates() {
     let pick = |o: &mut A1Owner, k: &str| {
         o.advanced_surfacing_action_from_gui(Act::AddSurfacingPickCandidate(k.into()))
     };
-    let can_accept = |o: &mut A1Owner| o.gui_command_state().unwrap().advanced_surfacing.active_tool_can_accept;
+    let can_accept = |o: &mut A1Owner| {
+        o.gui_command_state()
+            .unwrap()
+            .advanced_surfacing
+            .active_tool_can_accept
+    };
 
     for action in [Act::CreateBlendCurve, Act::CreateCurveFillet] {
         owner.advanced_surfacing_action_from_gui(action).unwrap();
         let s0 = owner.gui_command_state().unwrap().advanced_surfacing;
-        assert!(s0.active_tool_pick_mode && s0.active_tool_required_picks == 2 && s0.active_tool_max_picks == Some(2));
+        assert!(
+            s0.active_tool_pick_mode
+                && s0.active_tool_required_picks == 2
+                && s0.active_tool_max_picks == Some(2)
+        );
         assert!(!s0.active_tool_can_accept);
         pick(&mut owner, "sketch:Sketch1").unwrap();
         assert!(!can_accept(&mut owner));
         pick(&mut owner, "sketch:Sketch2").unwrap();
         assert!(can_accept(&mut owner));
-        owner.advanced_surfacing_action_from_gui(Act::CancelSurfacingTool).unwrap();
+        owner
+            .advanced_surfacing_action_from_gui(Act::CancelSurfacingTool)
+            .unwrap();
     }
 
     // TrimSurface: slot 0 = Surface, slot 1 = Curve.
-    owner.advanced_surfacing_action_from_gui(Act::CreateTrimSurface).unwrap();
-    assert!(pick(&mut owner, "sketch:Sketch1").is_err(), "Trim slot 0 must reject curve");
+    owner
+        .advanced_surfacing_action_from_gui(Act::CreateTrimSurface)
+        .unwrap();
+    assert!(
+        pick(&mut owner, "sketch:Sketch1").is_err(),
+        "Trim slot 0 must reject curve"
+    );
     pick(&mut owner, "surface:FloorPlane").unwrap();
     assert!(!can_accept(&mut owner));
     pick(&mut owner, "sketch:Sketch1").unwrap();
     assert!(can_accept(&mut owner));
 
     // ProjectCos: slot 0 = Curve, slot 1 = Surface.
-    owner.advanced_surfacing_action_from_gui(Act::ProjectCos).unwrap();
-    assert!(pick(&mut owner, "surface:FloorPlane").is_err(), "ProjectCos slot 0 must reject surface");
+    owner
+        .advanced_surfacing_action_from_gui(Act::ProjectCos)
+        .unwrap();
+    assert!(
+        pick(&mut owner, "surface:FloorPlane").is_err(),
+        "ProjectCos slot 0 must reject surface"
+    );
     pick(&mut owner, "sketch:Sketch1").unwrap();
     pick(&mut owner, "surface:FloorPlane").unwrap();
     assert!(can_accept(&mut owner));
@@ -451,7 +476,10 @@ fn plain_viewport_curve_pick_filter_blocks_surface_face_selection() {
     let selected = owner
         .click_model_with_modifiers(doc_id, hit_ray, Some(0.2), false)
         .unwrap();
-    assert!(selected, "Surface filter must allow selecting a surface face");
+    assert!(
+        selected,
+        "Surface filter must allow selecting a surface face"
+    );
     assert!(
         owner.gui_command_state().unwrap().model_pick_cue.is_some(),
         "Surface filter face click should produce a face pick cue"

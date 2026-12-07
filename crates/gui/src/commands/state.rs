@@ -2,8 +2,7 @@
 //! Snapshot of command availability and validation.
 use super::*;
 pub use methods::{GuiAuthoringContext, GuiWindowChrome};
-use oblikovati_model::document_sketch::DocumentSketchId;
-use oblikovati_model::sketch::SketchEntityId;
+use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -496,4 +495,5 @@ pub struct GuiCommandState {
     pub advanced_surfacing: crate::GuiAdvancedSurfacingState,
     pub command_bar: crate::GuiCommandBarState,
 }
-#[path = "state_methods.rs"] mod methods;
+#[path = "state_methods.rs"]
+mod methods;

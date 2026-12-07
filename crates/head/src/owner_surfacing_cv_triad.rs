@@ -3,9 +3,7 @@
 //! surfaces via non-destructive `CvSculpt` with Undo/Redo), and Curve Endpoint Snapping
 //! (Wave 5; #4249, #4250, #4255, #4261).
 
-use super::curve_cv_edit::{
-    build_edited_curve_definition, find_curve3d_edit_target,
-};
+use super::curve_cv_edit::{build_edited_curve_definition, find_curve3d_edit_target};
 use super::session_ops::find_cv_sculpt_target_ref;
 use super::tools::{SurfacingToolSession, next_surfacing_feature_name};
 use crate::owner::surfacing_viewport::{
@@ -70,7 +68,12 @@ pub(in crate::owner) fn resolve_selected_cv_triad(
     if let Some(surf_ref) = picked_surface
         && let Ok(patch) = resolve_surface_ref(snapshot, surf_ref)
     {
-        return Some(surface_cv_triad(&patch, u_index, v_index, local_axes_active));
+        return Some(surface_cv_triad(
+            &patch,
+            u_index,
+            v_index,
+            local_axes_active,
+        ));
     }
 
     let fallback_surf = find_cv_sculpt_target_ref(snapshot, selected);
@@ -86,7 +89,12 @@ pub(in crate::owner) fn resolve_selected_cv_triad(
     if let Some(surf_ref) = fallback_surf
         && let Ok(patch) = resolve_surface_ref(snapshot, &surf_ref)
     {
-        return Some(surface_cv_triad(&patch, u_index, v_index, local_axes_active));
+        return Some(surface_cv_triad(
+            &patch,
+            u_index,
+            v_index,
+            local_axes_active,
+        ));
     }
     None
 }

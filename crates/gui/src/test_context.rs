@@ -2,9 +2,7 @@
 //! Guard context creation in tests that instantiate Dear ImGui directly.
 use std::ops::{Deref, DerefMut};
 
-#[path = "test_context_lease.rs"]
-mod context_lease;
-pub use context_lease::{TestContextLease, acquire};
+pub use crate::test_context_lease::{TestContextLease, acquire};
 
 /// An ImGui context that keeps its test lease until after the context is dropped.
 pub struct TestContext {

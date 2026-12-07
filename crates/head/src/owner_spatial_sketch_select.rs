@@ -6,7 +6,9 @@ use super::spline::ray_hits_spline;
 use oblikovati_gui::GuiSpatialPlanarSelectionKind;
 use oblikovati_model::{
     document_sketch::{DocumentSketchId, SketchPlaneResolver},
-    history::DocumentSnapshot, sketch::SketchEntityId, spatial_sketch::SpatialSketch,
+    history::DocumentSnapshot,
+    sketch::SketchEntityId,
+    spatial_sketch::SpatialSketch,
 };
 
 type OtherSketchHit = (DocumentSketchId, SketchEntityId, bool, [f64; 3], String);

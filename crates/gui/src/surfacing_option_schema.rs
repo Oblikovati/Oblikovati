@@ -46,7 +46,8 @@ const SKIN_TOPOLOGY_MODES: &[&str] = &["Single", "Multi"];
 const EXTEND_TYPES: &[&str] = &["Linear", "Extrapolate", "Circular", "AlongEdge"];
 const BOUNDARY_EDGES: &[&str] = &["U Min", "U Max", "V Min", "V Max"];
 const TRIM_TYPES: &[&str] = &["Keep Inside", "Keep Outside", "Divide"];
-pub(super) const ALIGN_CONTINUITY: &[&str] = &["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Torsion"];
+pub(super) const ALIGN_CONTINUITY: &[&str] =
+    &["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Torsion"];
 const ALIGN_MODIFY: &[&str] = &["Project", "Edge"];
 const FILLET_SECTION_MODES: &[&str] = &[
     "G0 Chamfer",
@@ -149,15 +150,44 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             dropdown("crown_mode", "Crown Mode", 0.0, SKIN_CROWN_MODES),
             float("crown", "Crown", 0.0, 0.1, None, None, false),
             checkbox("crown_flip", "Crown Flip", 0.0),
-            float("crown_shape", "Crown Shape", 0.0, 0.1, Some(-1.0), Some(1.0), false),
-            float("crown_position", "Crown Position", 0.5, 0.05, Some(0.05), Some(0.95), false),
+            float(
+                "crown_shape",
+                "Crown Shape",
+                0.0,
+                0.1,
+                Some(-1.0),
+                Some(1.0),
+                false
+            ),
+            float(
+                "crown_position",
+                "Crown Position",
+                0.5,
+                0.05,
+                Some(0.05),
+                Some(0.95),
+                false
+            ),
             checkbox("explicit_control", "Explicit Control", 0.0),
             checkbox("rebuild", "Rebuild", 0.0),
             integer("rebuild_spans", "Rebuild Spans", 4.0, 1, 32, false),
-            dropdown("flow_control_start", "Flow Control Start", 0.0, SKIN_FLOW_MODES),
+            dropdown(
+                "flow_control_start",
+                "Flow Control Start",
+                0.0,
+                SKIN_FLOW_MODES
+            ),
             dropdown("flow_control_end", "Flow Control End", 0.0, SKIN_FLOW_MODES),
             dropdown("topology", "Topology", 0.0, SKIN_TOPOLOGY_MODES),
-            float("min_span", "Min Span", 0.01, 0.01, Some(0.0001), None, false),
+            float(
+                "min_span",
+                "Min Span",
+                0.01,
+                0.01,
+                Some(0.0001),
+                None,
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
             integer("sections", "Sections", 2.0, 2, 16, true),
@@ -171,7 +201,12 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
         ],
         K::Square => fields![
             float("crown", "Crown", 0.0, 0.1, None, None, false),
-            dropdown("boundary_continuity", "Boundary Continuity", 1.0, ALIGN_CONTINUITY),
+            dropdown(
+                "boundary_continuity",
+                "Boundary Continuity",
+                1.0,
+                ALIGN_CONTINUITY
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
         ],
@@ -196,16 +231,48 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             float("depth", "Depth", 4.0, 0.5, Some(0.001), None, false),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, false),
             float("radius", "Radius", 2.0, 0.5, Some(0.001), None, false),
-            float("bottom_radius", "Bottom Radius", 2.0, 0.5, Some(0.001), None, false),
+            float(
+                "bottom_radius",
+                "Bottom Radius",
+                2.0,
+                0.5,
+                Some(0.001),
+                None,
+                false
+            ),
             float("top_radius", "Top Radius", 1.0, 0.5, Some(0.0), None, false),
-            float("major_radius", "Major Radius", 4.0, 0.5, Some(0.001), None, false),
-            float("minor_radius", "Minor Radius", 1.0, 0.25, Some(0.001), None, false),
+            float(
+                "major_radius",
+                "Major Radius",
+                4.0,
+                0.5,
+                Some(0.001),
+                None,
+                false
+            ),
+            float(
+                "minor_radius",
+                "Minor Radius",
+                1.0,
+                0.25,
+                Some(0.001),
+                None,
+                false
+            ),
         ],
         K::SurfaceFillet => fields![
             dropdown("section_mode", "Section Mode", 1.0, FILLET_SECTION_MODES),
             dropdown("continuity", "Continuity", 1.0, FILLET_CONTINUITY),
             float("radius", "Radius", 1.0, 0.25, Some(0.001), None, false),
-            float("form_factor", "Form Factor", 1.0, 0.1, Some(0.01), None, false),
+            float(
+                "form_factor",
+                "Form Factor",
+                1.0,
+                0.1,
+                Some(0.01),
+                None,
+                false
+            ),
             integer("u_samples", "U Samples", 9.0, 3, 64, false),
             checkbox("flip_normal_a", "Flip Normal A", 0.0),
             checkbox("flip_normal_b", "Flip Normal B", 1.0),
@@ -236,7 +303,15 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
             dropdown("continuity", "Continuity", 2.0, ALIGN_CONTINUITY),
             dropdown("modify", "Modify", 0.0, ALIGN_MODIFY),
             float("gap", "Gap", 0.2, 0.05, Some(0.0), None, false),
-            float("tangent_scale", "Tangent", 1.0, 0.1, Some(0.01), None, false),
+            float(
+                "tangent_scale",
+                "Tangent",
+                1.0,
+                0.1,
+                Some(0.01),
+                None,
+                false
+            ),
             float(
                 "curvature_scale",
                 "Curvature",
@@ -312,7 +387,10 @@ pub fn tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOpti
 ///
 /// For input-requiring tools (`tool_requires_picks(kind)`), demo-only fields are hidden
 /// while `pick_mode == true` and revealed only when the user enables Demo Defaults (`pick_mode == false`).
-pub fn tool_option_fields(kind: GuiSurfacingToolKind, pick_mode: bool) -> Vec<SurfacingOptionField> {
+pub fn tool_option_fields(
+    kind: GuiSurfacingToolKind,
+    pick_mode: bool,
+) -> Vec<SurfacingOptionField> {
     let hide_demo = pick_mode && tool_requires_picks(kind);
     tool_option_schema(kind)
         .iter()

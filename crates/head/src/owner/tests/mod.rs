@@ -2,14 +2,14 @@
 use super::*;
 use crate::DesktopObservations;
 use crate::HeadSketchWork;
+pub(crate) use crate::test_memory_files as files;
+use files::{MemoryDocumentFiles, OwnerThreadGuids};
 use oblikovati_api::{client::Client, wire::*};
 use std::{
     sync::mpsc::{self, Receiver, Sender},
     thread,
     time::Duration,
 };
-pub(crate) use crate::test_memory_files as files;
-use files::{MemoryDocumentFiles, OwnerThreadGuids};
 #[derive(Clone)]
 struct RecordedWake(Sender<()>);
 impl DispatchWakeup for RecordedWake {

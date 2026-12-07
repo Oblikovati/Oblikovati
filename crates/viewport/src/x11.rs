@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{ViewportEvent, types::valid_extent};
 mod dpi;
-#[path = "x11/input.rs"]
 pub(crate) mod input;
 mod keyboard;
 mod keyboard_map;

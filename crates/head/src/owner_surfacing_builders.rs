@@ -79,7 +79,13 @@ impl SurfacingToolSession {
         let height = self.positive("height")?;
         let crown = self.param("crown")?;
         let continuity = Some(self.continuity_param("continuity"));
-        let parallel = self.params.get("generation_mode").copied().unwrap_or(0.0).round() as usize == 1;
+        let parallel = self
+            .params
+            .get("generation_mode")
+            .copied()
+            .unwrap_or(0.0)
+            .round() as usize
+            == 1;
         let profile = if crown.abs() > 1e-9 {
             NurbsCurve3D::from_cvs(
                 2,
@@ -168,7 +174,9 @@ impl SurfacingToolSession {
                 u_axis: [1.0, 0.0, 0.0],
                 v_axis: [0.0, 1.0, 0.0],
                 width: self.positive("width")?,
-                height: self.positive("length").or_else(|_| self.positive("height"))?,
+                height: self
+                    .positive("length")
+                    .or_else(|_| self.positive("height"))?,
                 degree: None,
                 spans: None,
             }),

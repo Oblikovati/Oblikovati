@@ -412,5 +412,5 @@ fn describe_scenario(
     }
 }
 #[cfg(test)]
-#[path = "../../tests/scenarios/ledger.rs"]
+#[path = "ledger_tests.rs"]
 mod tests;

@@ -3,7 +3,8 @@
 use super::line::SpatialLineToolState;
 use oblikovati_model::{
     document_sketch::{DocumentSketchId, SketchPlaneResolver},
-    history::DocumentSnapshot, theme::Rgba,
+    history::DocumentSnapshot,
+    theme::Rgba,
 };
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 

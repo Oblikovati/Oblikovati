@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI unit tests for N3 (6 NURBS primitives), N7 (no flyout Accept/Cancel overlap),
 //! N8 (floating Surfacing Tool Option Window), and G3 (Inspect > Analysis Shading popup).
-
 use super::*;
 use crate::ribbon::RibbonTab;
 use crate::{
@@ -9,7 +8,6 @@ use crate::{
     GuiFrameEngine, GuiFrameRequest, GuiInputEvent, GuiPointerButton,
 };
 use std::collections::BTreeMap;
-
 fn part_request(extent: [u32; 2]) -> GuiFrameRequest {
     GuiFrameRequest {
         extent,
@@ -25,14 +23,12 @@ fn part_request(extent: [u32; 2]) -> GuiFrameRequest {
         framebuffer_scale: [1.0, 1.0],
     }
 }
-
 fn settle(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest) {
     request.events.clear();
     for _ in 0..4 {
         let _ = engine.frame(request).unwrap();
     }
 }
-
 fn click_at(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
@@ -54,7 +50,6 @@ fn click_at(
     let _ = engine.frame(request).unwrap();
     actions
 }
-
 #[test]
 fn primitive_kinds_cover_all_six_alias_nurbs_primitives_in_index_order() {
     let labels: Vec<&str> = GuiSurfacePrimitiveKind::ALL
@@ -71,7 +66,6 @@ fn primitive_kinds_cover_all_six_alias_nurbs_primitives_in_index_order() {
     }
     assert_eq!(GuiSurfacePrimitiveKind::from_index(6), None);
 }
-
 #[test]
 fn every_surfacing_tool_has_unique_non_empty_title_and_prompt() {
     let mut titles = std::collections::BTreeSet::new();
@@ -351,7 +345,12 @@ fn alias_parity_dropdown_and_checkbox_metadata_for_core_surfacing_tools() {
     // Align
     assert_eq!(
         find_field(GuiSurfacingToolKind::AlignSurface, "Continuity").widget,
-        SurfacingOptionWidget::Dropdown(&["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Torsion"])
+        SurfacingOptionWidget::Dropdown(&[
+            "G0 Position",
+            "G1 Tangent",
+            "G2 Curvature",
+            "G3 Torsion"
+        ])
     );
     assert_eq!(
         find_field(GuiSurfacingToolKind::AlignSurface, "Modify").widget,
@@ -375,7 +374,12 @@ fn alias_parity_dropdown_and_checkbox_metadata_for_core_surfacing_tools() {
     );
     assert_eq!(
         find_field(GuiSurfacingToolKind::SurfaceFillet, "Continuity").widget,
-        SurfacingOptionWidget::Dropdown(&["G0 Position", "G1 Tangent", "G2 Curvature", "G3 Curvature"])
+        SurfacingOptionWidget::Dropdown(&[
+            "G0 Position",
+            "G1 Tangent",
+            "G2 Curvature",
+            "G3 Curvature"
+        ])
     );
     assert_eq!(
         find_field(GuiSurfacingToolKind::SurfaceFillet, "Flip Normal A").widget,

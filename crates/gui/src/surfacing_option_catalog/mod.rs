@@ -7,6 +7,7 @@
 //! by an interactive `GuiSurfacingToolKind` dialog, its `(GuiAdvancedSurfacingAction, GuiSurfacingToolKind)`.
 
 mod curves;
+mod curves_ext;
 mod eval;
 mod mesh;
 mod nav_pick;
@@ -46,6 +47,7 @@ pub struct SurfacingOptionWindowSpec {
 const CATALOG_GROUPS: &[&[SurfacingOptionWindowSpec]] = &[
     nav_pick::SPECS,
     curves::SPECS,
+    curves_ext::SPECS,
     surfaces::SPECS,
     transform::SPECS,
     subd::SPECS,

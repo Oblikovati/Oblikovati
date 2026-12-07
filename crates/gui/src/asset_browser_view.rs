@@ -3,7 +3,6 @@
 use crate::{GuiAssetChoice, GuiAssetLibrary};
 use imgui::Ui;
 #[path = "asset_browser_view/row.rs"]
-
 mod row;
 #[path = "asset_browser_view/thumbnail.rs"]
 mod thumbnail;

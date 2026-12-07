@@ -28,7 +28,8 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) stitch: crate::stitch_dialog::StitchDialog,
     pub(super) sculpt: crate::sculpt_dialog::SculptDialog,
     pub(super) surface_trim: crate::surface_trim_dialog::SurfaceTrimDialog,
-    pub(super) surfacing_properties: crate::surfacing_pick_filter::tool_dialog::SurfacingPropertiesPanel,
+    pub(super) surfacing_properties:
+        crate::surfacing_pick_filter::tool_dialog::SurfacingPropertiesPanel,
     pub(super) grounded_point: crate::work_point::overlay::GroundedPointHud,
     pub(super) work_plane: crate::work_plane_dialog::WorkPlaneDialog,
     pub(super) extend_surface: crate::extend_surface_dialog::ExtendSurfaceDialog,

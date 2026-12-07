@@ -2,7 +2,9 @@
 //! Extended Surfaces, Fillets & Shells option-window and palette specs (#4251–#4254, #4261).
 
 use super::SurfacingOptionWindowSpec;
-use crate::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS};
+use crate::{
+    GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS,
+};
 
 pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
     SurfacingOptionWindowSpec {
@@ -16,8 +18,13 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
         controls: &[
-            "Length", "Normal Distance", "Continuity", "G1 Tangent", "G2 Curvature",
-            "G3 Curvature", "Form Factor",
+            "Length",
+            "Normal Distance",
+            "Continuity",
+            "G1 Tangent",
+            "G2 Curvature",
+            "G3 Curvature",
+            "Form Factor",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -54,8 +61,14 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
         controls: &[
-            "Sweep", "Snapshots", "Group Results", "Skin Surface", "Parameters", "All",
-            "Parameter Control", "Hierarchy",
+            "Sweep",
+            "Snapshots",
+            "Group Results",
+            "Skin Surface",
+            "Parameters",
+            "All",
+            "Parameter Control",
+            "Hierarchy",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -69,9 +82,14 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
         controls: &[
-            "Combine Surfaces Control options", "Tolerance", "Angle Tolerance",
-            "Iterate to Tolerance", "Explicit Control Options", "U Degree/ V Degree",
-            "U Max Spans/ V Max Spans", "Combine several surfaces into one new surface",
+            "Combine Surfaces Control options",
+            "Tolerance",
+            "Angle Tolerance",
+            "Iterate to Tolerance",
+            "Explicit Control Options",
+            "U Degree/ V Degree",
+            "U Max Spans/ V Max Spans",
+            "Combine several surfaces into one new surface",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -120,8 +138,12 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
         controls: &[
-            "Profile Orientation", "Profile Target", "Use Profile Point", "Profile Scaling",
-            "Frame Travel", "Transition type",
+            "Profile Orientation",
+            "Profile Target",
+            "Use Profile Point",
+            "Profile Scaling",
+            "Frame Travel",
+            "Transition type",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -135,8 +157,14 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
         controls: &[
-            "Fillets", "Continuity", "G1 Circular", "G1 Tangent", "G2 Curvature", "Form Factor",
-            "Initial Radius", "Corner Blends",
+            "Fillets",
+            "Continuity",
+            "G1 Circular",
+            "G1 Tangent",
+            "G2 Curvature",
+            "Form Factor",
+            "Initial Radius",
+            "Corner Blends",
         ],
     },
     SurfacingOptionWindowSpec {

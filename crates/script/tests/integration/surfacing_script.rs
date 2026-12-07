@@ -461,15 +461,23 @@ assert(rebuilt.rebuildReport ~= nil and rebuilt.rebuildReport.uSpans == 4 and re
             parse_only: false,
         })
         .expect("start d3 lua script");
-    execution.wait(&host, &mut output).expect("run d3 lua script");
+    execution
+        .wait(&host, &mut output)
+        .expect("run d3 lua script");
     let calls = host.calls.borrow();
     assert_eq!(calls.len(), 6);
     assert_eq!(calls[0]["kind"], "setPlanar");
-    assert_eq!(calls[0]["args"]["curveRefs"], serde_json::json!(["ClosedCurve1"]));
+    assert_eq!(
+        calls[0]["args"]["curveRefs"],
+        serde_json::json!(["ClosedCurve1"])
+    );
     assert_eq!(calls[1]["kind"], "setPlanar");
     assert_eq!(calls[1]["args"]["boundary"].as_array().unwrap().len(), 4);
     assert_eq!(calls[2]["kind"], "freeformBlend");
-    assert_eq!(calls[2]["args"]["bodyRefs"], serde_json::json!(["SkinA", "SkinB"]));
+    assert_eq!(
+        calls[2]["args"]["bodyRefs"],
+        serde_json::json!(["SkinA", "SkinB"])
+    );
     assert_eq!(calls[3]["kind"], "flange");
     assert_eq!(calls[3]["args"]["bodyRefs"], serde_json::json!(["SkinA"]));
 }

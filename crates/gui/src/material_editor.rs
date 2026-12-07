@@ -9,7 +9,6 @@ use imgui::{Condition, Ui};
 use oblikovati_api::types::{AnisotropicElastic, Mechanical, Thermal};
 use oblikovati_model::assets::MaterialMetadata;
 #[path = "material_editor/appearance.rs"]
-
 mod appearance;
 #[path = "material_editor/identity.rs"]
 mod identity;

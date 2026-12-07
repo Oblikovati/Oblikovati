@@ -23,9 +23,7 @@ use oblikovati_api::{
         SymmetryRealizeArgs, SymmetryRealizeResult, SymmetrySetArgs, SymmetryState,
     },
 };
-use oblikovati_model::feature::mirror::{
-    MirrorComputeMethod, MirrorMode, MirrorSolidOperation,
-};
+use oblikovati_model::feature::mirror::{MirrorComputeMethod, MirrorMode, MirrorSolidOperation};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeMap;
@@ -84,7 +82,11 @@ impl SymmetryStore {
             .workspace()
             .session(doc_id)
             .map_err(|cause| Error(cause.to_string()))?;
-        let state = self.by_doc.get(&doc_id).cloned().unwrap_or_else(default_state);
+        let state = self
+            .by_doc
+            .get(&doc_id)
+            .cloned()
+            .unwrap_or_else(default_state);
         encode(&state)
     }
 
@@ -140,7 +142,11 @@ impl SymmetryStore {
             decode(METHOD_SYMMETRY_REALIZE, request)?
         };
         let doc_id = crate::part_owner::active_part(files)?;
-        let active = self.by_doc.get(&doc_id).cloned().unwrap_or_else(default_state);
+        let active = self
+            .by_doc
+            .get(&doc_id)
+            .cloned()
+            .unwrap_or_else(default_state);
 
         let plane_str = if !args.work_plane_ref.trim().is_empty() {
             normalize_plane_ref(&args.work_plane_ref)

@@ -53,7 +53,11 @@ fn body_list_returns_face_keys_and_face_evaluate_succeeds() {
     let face_keys = bodies[0]["faceKeys"]
         .as_array()
         .expect("body.list must include faceKeys");
-    assert_eq!(face_keys.len(), 6, "extruded block should expose 6 faceKeys");
+    assert_eq!(
+        face_keys.len(),
+        6,
+        "extruded block should expose 6 faceKeys"
+    );
     let first_key = face_keys[0].as_str().expect("non-empty hex face key");
     assert!(!first_key.is_empty());
 
@@ -112,9 +116,12 @@ fn surface_world_to_uv_maps_3d_points_on_curved_skin_back_to_uv() {
         None,
     )
     .unwrap();
-    let expected_patch =
-        oblikovati_model::surfacing::primary_surfaces::skin_surface(&[s0.clone(), s1.clone(), s2.clone()])
-            .unwrap();
+    let expected_patch = oblikovati_model::surfacing::primary_surfaces::skin_surface(&[
+        s0.clone(),
+        s1.clone(),
+        s2.clone(),
+    ])
+    .unwrap();
 
     let _: FeatureInfo = wire_call(
         &host,
@@ -452,7 +459,11 @@ fn b5_body_face_evaluate_supports_face_index_default_mode_and_point_output() {
     .expect("body.faceEvaluate with faceIndex and default mode");
     let mid_pt = mid["point"].as_array().expect("top-level point [x,y,z]");
     assert_eq!(mid_pt.len(), 3);
-    assert!(mid_pt.iter().all(|v| v.as_f64().is_some_and(f64::is_finite)));
+    assert!(
+        mid_pt
+            .iter()
+            .all(|v| v.as_f64().is_some_and(f64::is_finite))
+    );
     assert_eq!(mid["points"].as_array().map(Vec::len), Some(3));
     assert_eq!(mid["paramRange"].as_array().map(Vec::len), Some(4));
 

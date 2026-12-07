@@ -369,5 +369,5 @@ fn require_tool(
 }
 
 #[cfg(test)]
-#[path = "../tests/quality.rs"]
+#[path = "quality_tests.rs"]
 mod tests;

@@ -5,9 +5,7 @@ use super::{PreviewLight, concrete_shading};
 use crate::GuiAssetChoice;
 use crate::appearance_editor::CheckerSampler;
 use imgui::DrawListMut;
-use oblikovati_model::assets::{
-    AppearanceHeightMap, ConcreteAppearance, GenericAppearanceEffects,
-};
+use oblikovati_model::assets::{AppearanceHeightMap, ConcreteAppearance, GenericAppearanceEffects};
 
 pub(super) fn paint(
     draw: &DrawListMut<'_>,

@@ -44,7 +44,8 @@ fn first_component_grounding_follows_go_assembly_options() {
 #[test]
 fn reads_an_assembly_package_written_by_the_go_host() {
     let package =
-        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml")).unwrap();
+        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml"))
+            .unwrap();
     let records = package.assembly_occurrences().unwrap().unwrap();
     assert_eq!(records.len(), 2);
     assert_eq!([records[0].session_id, records[1].session_id], [0, 0]);
@@ -62,7 +63,8 @@ fn reads_an_assembly_package_written_by_the_go_host() {
 #[test]
 fn session_ids_do_not_change_the_saved_recipe() {
     let package =
-        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml")).unwrap();
+        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml"))
+            .unwrap();
     let mut records = package.assembly_occurrences().unwrap().unwrap();
     oblikovati_model::assembly::assign_open_occurrence_ids(&mut records).unwrap();
     records.swap(0, 1);
@@ -84,7 +86,8 @@ fn session_ids_do_not_change_the_saved_recipe() {
 #[test]
 fn occurrence_edits_preserve_other_go_package_fields() {
     let package =
-        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml")).unwrap();
+        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml"))
+            .unwrap();
     let mut records = package.assembly_occurrences().unwrap().unwrap();
     assert_eq!(
         package.with_assembly_occurrences(&records).unwrap(),
@@ -127,7 +130,8 @@ fn occurrence_edits_refuse_unowned_reference_or_dependent_changes() {
         );
     }
     let package =
-        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml")).unwrap();
+        DocumentPackage::decode(include_bytes!("../fixtures/go-assembly-occurrences.yaml"))
+            .unwrap();
     let mut records = package.assembly_occurrences().unwrap().unwrap();
     let original = package.clone();
     records[0].transform = vec![1.];

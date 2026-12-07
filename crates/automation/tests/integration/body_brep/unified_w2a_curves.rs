@@ -3,11 +3,7 @@
 //! and `sketch3d.addSurfaceCurve` (`onFace`, `projectToSurface`, `intersection`, `silhouette`).
 
 use super::{SilentObserver, TestGuids, wire_call};
-use oblikovati_api::{
-    json::JsonValue,
-    types::DOCUMENT_PART,
-    wire::*,
-};
+use oblikovati_api::{json::JsonValue, types::DOCUMENT_PART, wire::*};
 use oblikovati_automation::{FileHost, PartReplayService};
 use oblikovati_martensite::{PrismResolution, PrismResolutionPolicy, TransientBrepRegistry};
 use oblikovati_model::surfacing::NurbsCurve3D;
@@ -149,18 +145,19 @@ fn w2a_sketch3d_add_surface_curve_all_modes_healthy() {
         }),
     );
 
-    let sk: CreateSketch3DResult =
-        wire_call(&host, METHOD_SKETCH3_D_CREATE, &CreateSketch3DArgs::default()).unwrap();
+    let sk: CreateSketch3DResult = wire_call(
+        &host,
+        METHOD_SKETCH3_D_CREATE,
+        &CreateSketch3DArgs::default(),
+    )
+    .unwrap();
     let line: AddSketch3DEntityResult = wire_call(
         &host,
         METHOD_SKETCH3_D_ADD_ENTITY,
         &AddSketch3DEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "line".into(),
-            points: Some(vec![
-                Some(vec![6.0, -2.0, 1.0]),
-                Some(vec![6.0, 2.0, 6.0]),
-            ]),
+            points: Some(vec![Some(vec![6.0, -2.0, 1.0]), Some(vec![6.0, 2.0, 6.0])]),
             ..Default::default()
         },
     )
@@ -255,10 +252,7 @@ fn w2a_sketch3d_add_surface_curve_all_modes_healthy() {
         inter.entity_id,
         sil.entity_id,
     ] {
-        let ent = list
-            .iter()
-            .find(|e| e["id"].as_u64() == Some(id))
-            .unwrap();
+        let ent = list.iter().find(|e| e["id"].as_u64() == Some(id)).unwrap();
         assert!(!ent["points"].as_array().unwrap().is_empty());
     }
 }

@@ -201,15 +201,35 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
                         set(session, "crown", v);
                     }
                 }
-                set(session, "crown_flip", if opts.crown_flip { 1.0 } else { 0.0 });
+                set(
+                    session,
+                    "crown_flip",
+                    if opts.crown_flip { 1.0 } else { 0.0 },
+                );
                 set(session, "crown_shape", opts.crown_shape);
                 set(session, "crown_position", opts.crown_position);
-                set(session, "explicit_control", if opts.explicit_control { 1.0 } else { 0.0 });
-                set(session, "rebuild", if opts.rebuild_spans.is_some() { 1.0 } else { 0.0 });
+                set(
+                    session,
+                    "explicit_control",
+                    if opts.explicit_control { 1.0 } else { 0.0 },
+                );
+                set(
+                    session,
+                    "rebuild",
+                    if opts.rebuild_spans.is_some() {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                );
                 if let Some(spans) = opts.rebuild_spans {
                     set(session, "rebuild_spans", spans as f64);
                 }
-                set(session, "flow_control_start", flow_index(opts.start_continuity));
+                set(
+                    session,
+                    "flow_control_start",
+                    flow_index(opts.start_continuity),
+                );
                 set(session, "flow_control_end", flow_index(opts.end_continuity));
                 set(
                     session,
@@ -222,14 +242,27 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
                 set(session, "min_span", opts.min_span_length);
             }
         }
-        SurfacingOperation::Rail { crown, continuity, parallel, .. } => {
+        SurfacingOperation::Rail {
+            crown,
+            continuity,
+            parallel,
+            ..
+        } => {
             set(session, "crown", *crown);
             if let Some(c) = continuity {
                 set(session, "continuity", continuity_index(*c));
             }
-            set(session, "generation_mode", if *parallel { 1.0 } else { 0.0 });
+            set(
+                session,
+                "generation_mode",
+                if *parallel { 1.0 } else { 0.0 },
+            );
         }
-        SurfacingOperation::Square { crown, boundary_continuity, .. } => {
+        SurfacingOperation::Square {
+            crown,
+            boundary_continuity,
+            ..
+        } => {
             set(session, "crown", *crown);
             if let Some(c) = boundary_continuity {
                 set(session, "boundary_continuity", continuity_index(*c));
@@ -252,18 +285,32 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
             set(session, "primitive_kind", 2.0);
             set(session, "radius", *radius);
         }
-        SurfacingOperation::PrimitiveCone { bottom_radius, top_radius, height, .. } => {
+        SurfacingOperation::PrimitiveCone {
+            bottom_radius,
+            top_radius,
+            height,
+            ..
+        } => {
             set(session, "primitive_kind", 3.0);
             set(session, "bottom_radius", *bottom_radius);
             set(session, "top_radius", *top_radius);
             set(session, "height", *height);
         }
-        SurfacingOperation::PrimitiveTorus { major_radius, minor_radius, .. } => {
+        SurfacingOperation::PrimitiveTorus {
+            major_radius,
+            minor_radius,
+            ..
+        } => {
             set(session, "primitive_kind", 4.0);
             set(session, "major_radius", *major_radius);
             set(session, "minor_radius", *minor_radius);
         }
-        SurfacingOperation::PrimitiveCube { size_x, size_y, size_z, .. } => {
+        SurfacingOperation::PrimitiveCube {
+            size_x,
+            size_y,
+            size_z,
+            ..
+        } => {
             set(session, "primitive_kind", 5.0);
             set(session, "width", *size_x);
             set(session, "depth", *size_y);
@@ -283,8 +330,16 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
             set(session, "radius", spec.radius);
             set(session, "form_factor", spec.form_factor);
             set(session, "u_samples", spec.u_samples as f64);
-            set(session, "flip_normal_a", if spec.flip_normal_a { 1.0 } else { 0.0 });
-            set(session, "flip_normal_b", if spec.flip_normal_b { 1.0 } else { 0.0 });
+            set(
+                session,
+                "flip_normal_a",
+                if spec.flip_normal_a { 1.0 } else { 0.0 },
+            );
+            set(
+                session,
+                "flip_normal_b",
+                if spec.flip_normal_b { 1.0 } else { 0.0 },
+            );
         }
         SurfacingOperation::TrimSurface { keep, .. } => {
             let t = match keep {
@@ -297,7 +352,13 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
         SurfacingOperation::UntrimSurface { face_index, .. } => {
             set(session, "face_index", *face_index as f64);
         }
-        SurfacingOperation::ExtendSurface { edge, distance, mode, merge, .. } => {
+        SurfacingOperation::ExtendSurface {
+            edge,
+            distance,
+            mode,
+            merge,
+            ..
+        } => {
             let m = match mode {
                 ExtendMode::Linear => 0.0,
                 ExtendMode::Extrapolate => 1.0,
@@ -317,7 +378,12 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
                 set(session, "distance", *d);
             }
         }
-        SurfacingOperation::AlignSurface { continuity, gap, options, .. } => {
+        SurfacingOperation::AlignSurface {
+            continuity,
+            gap,
+            options,
+            ..
+        } => {
             set(session, "continuity", continuity_index(*continuity));
             if let Some(g) = gap {
                 set(session, "gap", *g);
@@ -333,26 +399,50 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
             }
         }
         SurfacingOperation::RebuildSurface {
-            u_degree, v_degree, u_spans, v_spans, non_rational, max_deviation, ..
+            u_degree,
+            v_degree,
+            u_spans,
+            v_spans,
+            non_rational,
+            max_deviation,
+            ..
         } => {
             set(session, "u_degree", *u_degree as f64);
             set(session, "v_degree", *v_degree as f64);
             set(session, "u_spans", *u_spans as f64);
             set(session, "v_spans", *v_spans as f64);
-            set(session, "non_rational", if *non_rational { 1.0 } else { 0.0 });
+            set(
+                session,
+                "non_rational",
+                if *non_rational { 1.0 } else { 0.0 },
+            );
             set(session, "max_deviation", max_deviation.unwrap_or(0.0));
         }
         SurfacingOperation::FairSurface {
-            smoothing_factor, iterations, lock_boundary, smooth_u, smooth_v, edge_influence, ..
+            smoothing_factor,
+            iterations,
+            lock_boundary,
+            smooth_u,
+            smooth_v,
+            edge_influence,
+            ..
         } => {
             set(session, "smoothing_factor", *smoothing_factor);
             set(session, "iterations", *iterations as f64);
-            set(session, "lock_boundary", if *lock_boundary { 1.0 } else { 0.0 });
+            set(
+                session,
+                "lock_boundary",
+                if *lock_boundary { 1.0 } else { 0.0 },
+            );
             set(session, "smooth_u", if *smooth_u { 1.0 } else { 0.0 });
             set(session, "smooth_v", if *smooth_v { 1.0 } else { 0.0 });
             set(session, "edge_influence", *edge_influence);
         }
-        SurfacingOperation::SubdSurface { subdiv_levels, edge_creases, .. } => {
+        SurfacingOperation::SubdSurface {
+            subdiv_levels,
+            edge_creases,
+            ..
+        } => {
             set(session, "subdiv_levels", *subdiv_levels as f64);
             if let Some(first) = edge_creases.first() {
                 set(session, "crease_sharpness", first.sharpness);
@@ -368,7 +458,13 @@ fn hydrate_params_from_operation(session: &mut SurfacingToolSession, op: &Surfac
             }
         }
         SurfacingOperation::DeformSurface {
-            kind, magnitude, axis, range_min, range_max, lattice_counts, ..
+            kind,
+            magnitude,
+            axis,
+            range_min,
+            range_max,
+            lattice_counts,
+            ..
         } => {
             let key = match kind {
                 SurfacingDeformKind::LatticeFfd => "displacement",

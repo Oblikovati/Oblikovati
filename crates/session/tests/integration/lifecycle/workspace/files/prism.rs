@@ -17,7 +17,10 @@ fn extrusion_depth(host: &Host, document: u64, feature: FeatureId) -> f64 {
     let PartFeatureDefinition::SketchPrism(definition) = authored.definition() else {
         panic!("feature {feature:?}: expected an authored sketch extrusion");
     };
-    definition.resolve(&snapshot.part_eval_snapshot()).unwrap().displacement[2]
+    definition
+        .resolve(&snapshot.part_eval_snapshot())
+        .unwrap()
+        .displacement[2]
 }
 fn edit_saved_depth(host: &mut Host, document: u64, feature: FeatureId) {
     host.commands(document)

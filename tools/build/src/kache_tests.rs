@@ -73,5 +73,5 @@ fn a_bad_archive_never_reaches_extraction() {
 }
 
 #[cfg(unix)]
-#[path = "kache/make_environment.rs"]
+#[path = "kache_make_environment_tests.rs"]
 mod make_environment;

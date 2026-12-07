@@ -19,41 +19,15 @@ pub enum SurfacingFieldGroup {
 /// Classify a surfacing parameter key into `Standard` or `Class-A Structure & Crown`.
 pub fn field_group(key: &str) -> SurfacingFieldGroup {
     match key {
-        "explicit_control"
-        | "crown_mode"
-        | "crown"
-        | "crown_flip"
-        | "crown_shape"
-        | "crown_position"
-        | "rebuild"
-        | "rebuild_spans"
-        | "flow_control_start"
-        | "flow_control_end"
-        | "topology"
-        | "min_span"
-        | "u_degree"
-        | "v_degree"
-        | "u_spans"
-        | "v_spans"
-        | "degree"
-        | "knot_spacing"
-        | "progressive_degree"
-        | "spans"
-        | "non_rational"
-        | "max_deviation"
-        | "form_factor"
-        | "u_samples"
-        | "flip_normal_a"
-        | "flip_normal_b"
-        | "lock_boundary"
-        | "smooth_u"
-        | "smooth_v"
-        | "edge_influence"
-        | "range_min"
-        | "range_max"
-        | "lattice_u"
-        | "lattice_v"
-        | "lattice_w" => SurfacingFieldGroup::ClassAStructure,
+        "explicit_control" | "crown_mode" | "crown" | "crown_flip" | "crown_shape"
+        | "crown_position" | "rebuild" | "rebuild_spans" | "flow_control_start"
+        | "flow_control_end" | "topology" | "min_span" | "u_degree" | "v_degree" | "u_spans"
+        | "v_spans" | "degree" | "knot_spacing" | "progressive_degree" | "spans"
+        | "non_rational" | "max_deviation" | "form_factor" | "u_samples" | "flip_normal_a"
+        | "flip_normal_b" | "lock_boundary" | "smooth_u" | "smooth_v" | "edge_influence"
+        | "range_min" | "range_max" | "lattice_u" | "lattice_v" | "lattice_w" => {
+            SurfacingFieldGroup::ClassAStructure
+        }
         _ => SurfacingFieldGroup::Standard,
     }
 }
@@ -66,9 +40,7 @@ pub(super) fn draw_inputs_section(
     active_slot: &mut usize,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if !ui
-        .collapsing_header("Input Geometry", TreeNodeFlags::DEFAULT_OPEN)
-    {
+    if !ui.collapsing_header("Input Geometry", TreeNodeFlags::DEFAULT_OPEN) {
         return;
     }
     let surf = &state.advanced_surfacing;

@@ -130,7 +130,8 @@ use super::overlay::plane_normal;
 use oblikovati_gui::GuiSpatialCandidateKind;
 use oblikovati_model::{
     document_sketch::{DocumentSketchId, SketchPlaneResolver},
-    history::DocumentSnapshot, sketch::SketchEntityId,
+    history::DocumentSnapshot,
+    sketch::SketchEntityId,
 };
 
 pub(in crate::owner) struct ResolvedLinePick {

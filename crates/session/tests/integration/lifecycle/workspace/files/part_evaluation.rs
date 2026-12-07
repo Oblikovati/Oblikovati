@@ -36,7 +36,8 @@ fn file_owned_commands_adopt_restored_prism_results_without_dirtying_the_documen
     let request = host.commands(id).unwrap().prepare_part_evaluation();
     let completed = {
         let session = host.workspace().session(id).unwrap();
-        let mut evaluator = PartKernelEvaluator::with_optional_policy(session.history(), guid, None);
+        let mut evaluator =
+            PartKernelEvaluator::with_optional_policy(session.history(), guid, None);
         request.evaluate(&mut evaluator).unwrap()
     };
     let mut slot = PartEvaluationSlot::default();

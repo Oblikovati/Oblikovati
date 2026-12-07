@@ -12,9 +12,7 @@ use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        FeatureId,
-        part::PartFeatureDefinition,
-        sketch_decal::SketchDecalDefinition,
+        FeatureId, part::PartFeatureDefinition, sketch_decal::SketchDecalDefinition,
         work_geometry::WorkGeometryEvaluation,
     },
     history::DocumentSnapshot,

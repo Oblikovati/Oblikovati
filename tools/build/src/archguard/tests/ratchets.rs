@@ -295,6 +295,40 @@ fn compiled_bdd_reachability_ignores_dead_orphans_and_enforces_bdd_hygiene() {
 }
 
 #[test]
+fn frozen_legacy_surfaces_block_new_prod_files_but_allow_m50_subtrees_and_tests() {
+    let tree = FixtureTree::new();
+    for i in 0..=171 {
+        tree.put(&format!("crates/model/src/file_{i}.rs"), "");
+    }
+    let mut violations = Vec::new();
+    ratchets::check_frozen_legacy_surfaces(tree.root(), &mut violations).unwrap();
+    assert!(
+        violations
+            .iter()
+            .any(|v| v.contains("crates/model/src") && v.contains("#4298")),
+        "{violations:?}"
+    );
+
+    let clean = FixtureTree::new();
+    clean.put("crates/gui/src/legacy.rs", "");
+    clean.put("crates/gui/src/declarative/new_panel.rs", "");
+    clean.put("crates/gui/src/legacy_tests.rs", "");
+    clean.put("crates/head/src/owner.rs", "");
+    clean.put("crates/head/src/runtime/new_loop.rs", "");
+    clean.put("crates/head/src/owner_tests.rs", "");
+    assert_eq!(
+        ratchets::count_frozen_surface_prod_files(clean.root(), "crates/gui", Some("declarative"))
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        ratchets::count_frozen_surface_prod_files(clean.root(), "crates/head", Some("runtime"))
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
 fn live_repository_passes_hardened_archguard_with_all_ratchets() {
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -307,5 +341,14 @@ fn live_repository_passes_hardened_archguard_with_all_ratchets() {
     .unwrap();
     assert_eq!(legacy.files, ratchets::MAX_LEGACY_BDD_FILES);
     assert_eq!(legacy.bindings, ratchets::MAX_LEGACY_BDD_STEP_BINDINGS);
+    for &(pkg_rel, excluded_subdir, ceiling) in ratchets::FROZEN_LEGACY_SURFACES {
+        let actual =
+            ratchets::count_frozen_surface_prod_files(&repo_root, pkg_rel, excluded_subdir)
+                .unwrap();
+        assert!(
+            actual <= ceiling,
+            "frozen #4298 surface {pkg_rel} ({actual}) exceeded ceiling ({ceiling})"
+        );
+    }
     check(&repo_root, &SystemRunner).unwrap();
 }

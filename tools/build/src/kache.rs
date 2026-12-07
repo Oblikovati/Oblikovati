@@ -105,5 +105,5 @@ fn extract_pair(
     )
 }
 #[cfg(test)]
-#[path = "../tests/kache.rs"]
+#[path = "kache_tests.rs"]
 mod tests;

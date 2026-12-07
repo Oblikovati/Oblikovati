@@ -136,9 +136,23 @@ fn window_label(label: Option<&Expr>) -> String {
         _ => "<unknown>".into(),
     }
 }
+fn is_test_source(path: &Path) -> bool {
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    if path.is_dir() {
+        return matches!(name, "tests" | "unit_tests");
+    }
+    name == "tests.rs"
+        || name.ends_with("_tests.rs")
+        || name.ends_with("_test.rs")
+        || name.starts_with("test_")
+}
+
 fn source_files(directory: &Path, files: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(directory).expect("expected a readable source directory") {
         let path = entry.expect("expected a source entry").path();
+        if is_test_source(&path) {
+            continue;
+        }
         if path.is_dir() {
             source_files(&path, files);
         } else if path.extension().is_some_and(|extension| extension == "rs") {

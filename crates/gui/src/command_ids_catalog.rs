@@ -66,11 +66,9 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Slot.Arc" | "sketch-slot-arc" => A::PlaceSketchTool(GuiSketchTool::SlotArc),
         "Sketch.Text" | "sketch-text" => A::PlaceSketchTool(GuiSketchTool::Text),
         "Sketch.Dimension" | "dimension" => A::Dimension(GuiDimensionAction::Start),
-        "Sketch.AutoDimension" => {
-            A::Dimension(GuiDimensionAction::AutoDimension(
-                crate::GuiAutoDimensionAction::Start,
-            ))
-        }
+        "Sketch.AutoDimension" => A::Dimension(GuiDimensionAction::AutoDimension(
+            crate::GuiAutoDimensionAction::Start,
+        )),
         "Sketch.Centerline" => A::ToggleSketchFormat(SketchCurveFormat::Centerline),
         "Sketch.Construction" => A::ToggleSketchFormat(SketchCurveFormat::Construction),
         "Sketch.Project" | "Sketch.ProjectGeometry" | "sketch-project-geometry" => {
@@ -91,9 +89,7 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Scale" => A::SketchScale(GuiSketchScaleAction::Start),
         "Sketch.Stretch" => A::SketchStretch(GuiSketchStretchAction::Start),
         "Sketch.Split" | "sketch-split" => A::SketchSplit(GuiSketchSplitAction::Start),
-        "Sketch.CircularPattern" => {
-            A::SketchCircularPattern(GuiSketchCircularPatternAction::Start)
-        }
+        "Sketch.CircularPattern" => A::SketchCircularPattern(GuiSketchCircularPatternAction::Start),
         "Sketch.Coincident" | "constraint-coincident" => {
             A::ConstrainSketch(GuiSketchConstraint::Coincident)
         }
@@ -157,9 +153,7 @@ fn resolve_part(id: &str) -> Option<GuiShellAction> {
         "Modify.Mirror" => A::Mirror(GuiMirrorAction::Open),
         "Modify.RectangularPattern" => A::RectangularPattern(GuiRectangularPatternAction::Open),
         "Modify.CircularPattern" => A::CircularPattern(GuiCircularPatternAction::Open),
-        "Modify.SketchDrivenPattern" => {
-            A::SketchDrivenPattern(GuiSketchDrivenPatternAction::Open)
-        }
+        "Modify.SketchDrivenPattern" => A::SketchDrivenPattern(GuiSketchDrivenPatternAction::Open),
         "WorkPlane.Offset" => A::OpenOffsetPlane,
         "WorkPlane.Midplane" => A::WorkPlane(GuiWorkPlaneAction::Start(
             GuiWorkPlaneMode::MidplaneTwoPlanes,
@@ -195,12 +189,24 @@ fn resolve_surface(id: &str) -> Option<GuiShellAction> {
         "Surface.Rail" => A::AdvancedSurfacing(Surf::CreateRail),
         "Surface.Square" => A::AdvancedSurfacing(Surf::CreateSquare),
         "Surface.Revolve" => A::AdvancedSurfacing(Surf::CreateSurfaceRevolve),
-        "Surface.Primitive.Plane" => A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Plane)),
-        "Surface.Primitive.Cylinder" => A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cylinder)),
-        "Surface.Primitive.Sphere" => A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Sphere)),
-        "Surface.Primitive.Cone" => A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cone)),
-        "Surface.Primitive.Torus" => A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Torus)),
-        "Surface.Primitive.Cube" => A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cube)),
+        "Surface.Primitive.Plane" => {
+            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Plane))
+        }
+        "Surface.Primitive.Cylinder" => {
+            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cylinder))
+        }
+        "Surface.Primitive.Sphere" => {
+            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Sphere))
+        }
+        "Surface.Primitive.Cone" => {
+            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cone))
+        }
+        "Surface.Primitive.Torus" => {
+            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Torus))
+        }
+        "Surface.Primitive.Cube" => {
+            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cube))
+        }
         "Surface.SubD" => A::AdvancedSurfacing(Surf::CreateSubdSurface),
         "Surface.Fillet" => A::AdvancedSurfacing(Surf::CreateSurfaceFillet),
         "Surface.Untrim" => A::AdvancedSurfacing(Surf::CreateUntrimSurface),
@@ -232,9 +238,9 @@ fn resolve_surface(id: &str) -> Option<GuiShellAction> {
         "Surface.FitNurbsFromMesh" => A::AdvancedSurfacing(Surf::FitNurbsFromMesh),
         "Surface.CenterPivot" => A::AdvancedSurfacing(Surf::CenterPivot),
         "Surface.LocalAxes" => A::AdvancedSurfacing(Surf::ToggleLocalAxes),
-        "Surface.ConstructionPlane" => {
-            A::AdvancedSurfacing(Surf::CreateConstructionPlane(GuiConstructionPlaneMode::World))
-        }
+        "Surface.ConstructionPlane" => A::AdvancedSurfacing(Surf::CreateConstructionPlane(
+            GuiConstructionPlaneMode::World,
+        )),
         "Surface.ToggleConstructionPlane" => A::AdvancedSurfacing(Surf::ToggleConstructionPlane),
         "Surface.Symmetry" => A::AdvancedSurfacing(Surf::ToggleSymmetry),
         "Surface.RealizeMirror" => A::AdvancedSurfacing(Surf::CreateSymmetricGeometry),
@@ -245,8 +251,13 @@ fn resolve_surface(id: &str) -> Option<GuiShellAction> {
 fn resolve_env_and_view(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
-        "Assembly.Mate" | "Assembly.Flush" | "Assembly.Angle" | "Assembly.Tangent"
-        | "Assembly.Insert" | "Assembly.Symmetry" | "Assembly.Transitional"
+        "Assembly.Mate"
+        | "Assembly.Flush"
+        | "Assembly.Angle"
+        | "Assembly.Tangent"
+        | "Assembly.Insert"
+        | "Assembly.Symmetry"
+        | "Assembly.Transitional"
         | "Assembly.Custom" => A::AssemblyConstraint(GuiAssemblyConstraintAction::OpenPlace),
         "Assembly.JointRigid"
         | "Assembly.JointRotational"
@@ -260,11 +271,9 @@ fn resolve_env_and_view(id: &str) -> Option<GuiShellAction> {
             A::AssemblyPattern(GuiAssemblyPatternAction::Open)
         }
         "Assembly.BOM" => A::OpenAssemblyBom,
-        "Assemble.FreeMove" => {
-            A::AssemblyPlacement(GuiAssemblyPlacementAction::FreeMove(
-                GuiAssemblyFreeMoveAction::Start,
-            ))
-        }
+        "Assemble.FreeMove" => A::AssemblyPlacement(GuiAssemblyPlacementAction::FreeMove(
+            GuiAssemblyFreeMoveAction::Start,
+        )),
         "View.Home" | "view.home" | "View.Orient.Iso" => A::Home,
         "View.ZoomAll" => A::ViewCommand(GuiViewCommand::FitAll),
         "View.Previous" | "view.previous" => A::ViewCommand(GuiViewCommand::Previous),

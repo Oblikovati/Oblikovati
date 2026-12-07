@@ -449,7 +449,11 @@ fn part_create_controls(
         .quick_access
         .ribbon_command_menu(ui, "Revolve", false, state);
     for (index, label, action) in [
-        (2, "Sweep", GuiShellAction::Sweep(crate::GuiSweepAction::Open)),
+        (
+            2,
+            "Sweep",
+            GuiShellAction::Sweep(crate::GuiSweepAction::Open),
+        ),
         (3, "Loft", GuiShellAction::Loft(crate::GuiLoftAction::Open)),
     ] {
         let (position, size) = owners.icons.appearance.cell(index);

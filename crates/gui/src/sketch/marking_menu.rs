@@ -235,10 +235,7 @@ pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
             "Chamfer",
             GuiShellAction::PlaceSketchTool(GuiSketchTool::Chamfer),
         ),
-        "Sketch.Text" => (
-            "Text",
-            GuiShellAction::PlaceSketchTool(GuiSketchTool::Text),
-        ),
+        "Sketch.Text" => ("Text", GuiShellAction::PlaceSketchTool(GuiSketchTool::Text)),
         "Sketch.Offset" => (
             "Offset",
             GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),

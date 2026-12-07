@@ -40,11 +40,7 @@ fn curves_panel() -> RibbonPanelInfo {
             ),
             compact("Surfacing.CurveFillet", "Curve Fillet", "curve-fillet"),
             compact("Surfacing.ReverseCurve", "Reverse", "reverse-curve"),
-            compact(
-                "Surfacing.RebuildCurve",
-                "Rebuild Curve",
-                "rebuild-curve",
-            ),
+            compact("Surfacing.RebuildCurve", "Rebuild Curve", "rebuild-curve"),
             compact("Surfacing.FairCurve", "Fair Curve", "fair-curve"),
             compact("Surfacing.PlanarizeCurve", "Planarize", "planarize-curve"),
             compact("Surfacing.ProjectCos", "Project COS", "project-cos"),
@@ -175,11 +171,7 @@ fn work_symmetry_panel() -> RibbonPanelInfo {
                 "Align to C-Plane",
                 "align-symmetry-cplane",
             ),
-            compact(
-                "Surfacing.SuspendSymmetry",
-                "Suspend",
-                "suspend-symmetry",
-            ),
+            compact("Surfacing.SuspendSymmetry", "Suspend", "suspend-symmetry"),
             compact(
                 "Surfacing.RealizeMirror",
                 "Realize Mirror",

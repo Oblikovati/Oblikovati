@@ -217,5 +217,5 @@ fn check_link(source: &Path, link: &str) -> BuildResult<()> {
 }
 
 #[cfg(test)]
-#[path = "../tests/docs.rs"]
+#[path = "docs_tests.rs"]
 mod tests;
