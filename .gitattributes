@@ -1,0 +1,3 @@
+# Keep pinned BDD snapshot manifests byte-identical across Windows and Unix checkouts.
+test-utilities/benchmarks/scenario-snapshots/*.json text eol=lf
+test-utilities/benchmarks/scenario-snapshots/*.bundle binary
