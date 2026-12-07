@@ -192,7 +192,7 @@ fn write_fixture_cov(root: &Path, arguments: &[&str]) -> BuildResult<String> {
                     "summary": {"lines": {"count": 100, "covered": 91}}
                 },
                 {
-                    "filename": root.join("crates/head/src/lib.rs"),
+                    "filename": root.join("crates/head/src/runtime/mod.rs"),
                     "summary": {"lines": {"count": 100, "covered": 88}}
                 }
             ]
@@ -258,6 +258,12 @@ fn four_stage_gate_runs_in_order_for_headless_display_and_bdd_crates() {
     );
     assert_eq!(
         outcome.crate_coverage_pct.get("oblikovati-head"),
+        Some(&88.0)
+    );
+    assert_eq!(
+        outcome
+            .crate_coverage_pct
+            .get("oblikovati-head::src/runtime"),
         Some(&88.0)
     );
     assert_eq!(outcome.jscpd_duplication_pct, Some(0.75));
