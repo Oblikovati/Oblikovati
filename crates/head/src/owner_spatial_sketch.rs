@@ -39,7 +39,7 @@ pub(in crate::owner) mod helix;
 pub(in crate::owner) mod input;
 #[path = "owner_spatial_sketch_lifecycle.rs"]
 pub(in crate::owner) mod lifecycle;
-#[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+#[cfg(any(test, all(feature = "test-support", target_os = "linux")))]
 #[allow(dead_code)]
 #[path = "owner_spatial_sketch_lifecycle_test.rs"]
 mod lifecycle_test_helpers;
@@ -71,7 +71,7 @@ pub(in crate::owner) mod spline;
 pub(in crate::owner) mod split;
 #[path = "owner_spatial_sketch_tangent.rs"]
 pub(in crate::owner) mod tangent;
-#[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+#[cfg(any(test, all(feature = "test-support", target_os = "linux")))]
 #[allow(dead_code)]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;

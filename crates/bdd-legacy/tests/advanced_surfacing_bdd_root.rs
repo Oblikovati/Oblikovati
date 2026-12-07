@@ -57,6 +57,7 @@ pub fn resolve_bdd_root_with(
 
 /// Resolve the `MCAD-Scenarios` root directory from `OBK_BDD_ROOT` or the default mount.
 /// Panics if `OBK_BDD_ROOT` points to a missing directory or if `OBK_BDD_STRICT=1` and no root exists.
+#[cfg(target_os = "linux")]
 pub fn resolve_bdd_root() -> Option<PathBuf> {
     let env_root = std::env::var_os("OBK_BDD_ROOT").map(PathBuf::from);
     resolve_bdd_root_with(
