@@ -172,6 +172,8 @@ jobs:
         run: ./tools/bootstrap/windows_gui_debug.ps1 -Architecture x64 -NativeLog (Join-Path $env:RUNNER_TEMP 'oblikovati-native.log')
   wasm:
     runs-on: ubuntu-24.04
+    env:
+      BUILD_CACHE: 'off'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
