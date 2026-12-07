@@ -16,7 +16,9 @@ pub trait HeadWork: HeadSketchWork {
     crate::work_command_bar::command_bar_work_methods!();
     /// Move the transaction cursor. Example: `work.jump_history_from_gui(document, 0)?`.
     fn jump_history_from_gui(&mut self, document: u64, position: i64) -> Result<bool, String> {
-        Err(format!("history {document}/{position}: expected a document history owner"))
+        Err(format!(
+            "history {document}/{position}: expected a document history owner"
+        ))
     }
     /// Recompute the active part; example: `work.update_part_from_gui()?`.
     fn update_part_from_gui(&mut self) -> Result<bool, String> {
@@ -451,8 +453,7 @@ pub trait HeadWork: HeadSketchWork {
             "GUI parameter action {action:?}: expected a parameter-edit owner"
         ))
     }
-    /// Apply a shell action through an owner that supports it.
-    /// Example: `work.apply_gui_shell_action(action)?`.
+    /// Apply a shell action through an owner that supports it; example: `work.apply_gui_shell_action(action)?`.
     fn apply_gui_shell_action(
         &mut self,
         action: oblikovati_gui::GuiShellAction,

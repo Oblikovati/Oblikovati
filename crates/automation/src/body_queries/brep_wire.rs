@@ -35,7 +35,12 @@ fn bspline_curve_to_wire(src: &BsplineCurveModel) -> BSplineCurveDef {
 fn bspline_curve2d_to_wire(src: &BsplineCurve2dModel) -> BSplineCurve2dDef {
     BSplineCurve2dDef {
         degree: i64::from(src.degree),
-        poles: Some(src.poles.iter().map(|p| Point2d { x: p.x, y: p.y }).collect()),
+        poles: Some(
+            src.poles
+                .iter()
+                .map(|p| Point2d { x: p.x, y: p.y })
+                .collect(),
+        ),
         weights: src.weights.clone(),
         knots: Some(src.knots.clone()),
         periodic: src.periodic,

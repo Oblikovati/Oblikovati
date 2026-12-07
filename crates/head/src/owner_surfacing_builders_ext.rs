@@ -294,7 +294,11 @@ impl SurfacingToolSession {
 
     fn build_lattice_ffd(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let base = cubic_patch(origin, self.positive("width")?, self.positive("height")?)?;
-        Ok(self.build_deform_op(SurfacingDeformKind::LatticeFfd, base, self.param("displacement")?))
+        Ok(self.build_deform_op(
+            SurfacingDeformKind::LatticeFfd,
+            base,
+            self.param("displacement")?,
+        ))
     }
 
     fn build_bend_deform(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
@@ -321,7 +325,9 @@ impl SurfacingToolSession {
         let width = self.positive("width")?;
         let resolution = self.usize_param("resolution", 2, 64)?;
         let max_edge = self.positive("max_edge_length")?;
-        let grid_n = resolution.max(((width / max_edge).ceil() as usize) + 1).clamp(3, 65);
+        let grid_n = resolution
+            .max(((width / max_edge).ceil() as usize) + 1)
+            .clamp(3, 65);
         let mesh = sample_grid_mesh(origin, width, grid_n, false);
         Ok(SurfacingOperation::MeshSurface {
             kind: SurfacingMeshKind::NurbsToMesh,
@@ -356,7 +362,9 @@ impl SurfacingToolSession {
     fn build_mesh_hole_fill(&self, origin: [f64; 3]) -> Result<SurfacingOperation, String> {
         let mesh = sample_grid_mesh(origin, self.positive("width")?, 4, true);
         let fill_mode = self.usize_param("fill_mode", 0, 2).unwrap_or(0) as f64;
-        let max_edges = self.usize_param("max_boundary_edges", 3, 1000).unwrap_or(64) as u32;
+        let max_edges = self
+            .usize_param("max_boundary_edges", 3, 1000)
+            .unwrap_or(64) as u32;
         Ok(SurfacingOperation::MeshSurface {
             kind: SurfacingMeshKind::MeshHoleFill,
             mesh,

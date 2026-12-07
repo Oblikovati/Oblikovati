@@ -63,10 +63,7 @@ fn viewport_display_bar_and_browser_collections_layers_render_cleanly() {
         v_spans: 2,
         patch_count: 1,
     });
-    assert_eq!(
-        viewport_display_bar_summary(&state),
-        "Deg 3x2 | Spans 4x2"
-    );
+    assert_eq!(viewport_display_bar_summary(&state), "Deg 3x2 | Spans 4x2");
 
     let mut browser = GuiModelBrowser {
         name: "Part1".into(),
@@ -104,10 +101,11 @@ fn viewport_display_bar_and_browser_collections_layers_render_cleanly() {
     });
 
     // Model Browser Edit Feature dispatches EditSurfacingFeature for surfacing_edits.
-    let edit_action = crate::application::workspace_layout::browser_feature::edit::feature_edit_action(
-        &browser,
-        &browser.features[0],
-    );
+    let edit_action =
+        crate::application::workspace_layout::browser_feature::edit::feature_edit_action(
+            &browser,
+            &browser.features[0],
+        );
     assert_eq!(
         edit_action,
         GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::EditSurfacingFeature(

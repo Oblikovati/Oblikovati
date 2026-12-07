@@ -50,7 +50,10 @@ fn assert_faces(body: &NamedPrismSnapshot, history: &DocumentEditHistory, depth:
             .face_report(history, document(), &key("side", &[1, edge]))
             .unwrap();
         assert_analytic_scalar(face.area, length * depth);
-        assert_eq!(face.role, oblikovati_martensite::PrismFaceRole::ProfileEdge(edge));
+        assert_eq!(
+            face.role,
+            oblikovati_martensite::PrismFaceRole::ProfileEdge(edge)
+        );
         assert_eq!(face.loops, 1);
     }
 }
@@ -250,7 +253,7 @@ fn complete_named_checkpoints<O: oblikovati_session::TransactionObserver, F>(
 mod named_checkpoint;
 #[path = "named/fillet_prefix_replay.rs"]
 mod prefix_replay;
-#[path = "named/rebuild_projection.rs"]
-mod projection;
 #[path = "named/private_full_replay.rs"]
 mod private_full_replay;
+#[path = "named/rebuild_projection.rs"]
+mod projection;

@@ -17,7 +17,8 @@ impl PartEvaluationRequest {
         self,
         backend: &mut PartKernelEvaluator<'_>,
         options: oblikovati_solve::nonlinear::SolveOptions,
-    ) -> Result<CompletedPartSketchRecompute<NamedSolid, EvaluationFailure>, PartEvaluationError> {
+    ) -> Result<CompletedPartSketchRecompute<NamedSolid, EvaluationFailure>, PartEvaluationError>
+    {
         let scope = self.snapshot.scope().clone();
         let (evaluation, sketches) = self
             .snapshot

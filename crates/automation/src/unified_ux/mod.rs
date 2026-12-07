@@ -12,10 +12,7 @@ pub use inspect::INSPECT_METHODS;
 pub use symmetry::SYMMETRY_METHODS;
 
 use crate::{PartTopologyAccess, PartUpdateAccess};
-use oblikovati_api::{
-    Error,
-    wire::METHOD_PART_DESIGN_VIEWS_SET_COLLECTION_VISIBILITY,
-};
+use oblikovati_api::{Error, wire::METHOD_PART_DESIGN_VIEWS_SET_COLLECTION_VISIBILITY};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeSet;
@@ -72,13 +69,10 @@ impl UnifiedUxState {
             ));
         }
         if INSPECT_METHODS.contains(&method) {
-            return Some(self.inspect.dispatch(
-                files,
-                part_update,
-                part_topology,
-                method,
-                request,
-            ));
+            return Some(
+                self.inspect
+                    .dispatch(files, part_update, part_topology, method, request),
+            );
         }
         None
     }

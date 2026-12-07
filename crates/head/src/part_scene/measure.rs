@@ -12,9 +12,11 @@ impl DesktopPartScenes {
         feature: FeatureId,
         face: &[u8],
     ) -> Result<f64, String> {
-        face_area(self.measure_named(files, document, feature, face, |b, h, d, k| {
-            b.face_area(h, d, k)
-        })?)
+        face_area(
+            self.measure_named(files, document, feature, face, |b, h, d, k| {
+                b.face_area(h, d, k)
+            })?,
+        )
     }
 
     /// Read an analytic cylinder radius in mm; example: `scenes.face_cylinder_radius_mm(files, document, feature, face)?`.

@@ -311,8 +311,14 @@ pub enum GuiAdvancedSurfacingAction {
         axis_lock: Option<u8>,
     },
     EditSurfacingFeature(oblikovati_model::feature::FeatureId),
-    SetSurfacingToolParam { key: String, value: f64 },
-    SetSurfacingParamExpression { key: String, expression: String },
+    SetSurfacingToolParam {
+        key: String,
+        value: f64,
+    },
+    SetSurfacingParamExpression {
+        key: String,
+        expression: String,
+    },
     SetSurfacingPickMode(bool),
     AddSurfacingPickCandidate(String),
     AddCurvePointCoordinate {

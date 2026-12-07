@@ -10,7 +10,8 @@ fn hex_bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn legacy_upgrade_matches_go_bytes_exactly() {
-    let fixture = include_str!("../../../model/tests/integration/fixtures/go-reference-envelope.tsv");
+    let fixture =
+        include_str!("../../../model/tests/integration/fixtures/go-reference-envelope.tsv");
     let rows: Vec<&str> = fixture
         .lines()
         .filter(|row| !row.starts_with('#'))

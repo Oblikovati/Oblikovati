@@ -301,13 +301,26 @@ fn g30_incremental_skin_add_800_plus_linear_scaling() {
             }
         }
         let total_ms = t_total.elapsed().as_secs_f64() * 1000.0;
-        let bodies: BodyListResult = wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
+        let bodies: BodyListResult =
+            wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
         assert_eq!(bodies.bodies.as_deref().unwrap_or(&[]).len(), count);
         let ratio = total_ms / half_ms.max(1.0);
-        eprintln!("[G30] N={half} -> {half_ms:.1} ms | N={count} -> {total_ms:.1} ms | ratio={ratio:.2}x");
-        let budget_ms = if cfg!(debug_assertions) { 20_000.0 } else { 1_500.0 };
-        assert!(total_ms < budget_ms, "G30 regression: {count} skins took {total_ms:.1} ms (budget {budget_ms:.0} ms)");
-        assert!(ratio < 3.2, "G30 regression: N={count}/N={half} ratio {ratio:.2}x is super-linear");
+        eprintln!(
+            "[G30] N={half} -> {half_ms:.1} ms | N={count} -> {total_ms:.1} ms | ratio={ratio:.2}x"
+        );
+        let budget_ms = if cfg!(debug_assertions) {
+            20_000.0
+        } else {
+            1_500.0
+        };
+        assert!(
+            total_ms < budget_ms,
+            "G30 regression: {count} skins took {total_ms:.1} ms (budget {budget_ms:.0} ms)"
+        );
+        assert!(
+            ratio < 3.2,
+            "G30 regression: N={count}/N={half} ratio {ratio:.2}x is super-linear"
+        );
     });
 }
 
@@ -345,13 +358,21 @@ fn g34_multi_patch_stitch_10x10_grid_scaling() {
         )
         .expect("stitch 100 skins");
         let stitch_ms = t_stitch.elapsed().as_secs_f64() * 1000.0;
-        let bodies: BodyListResult = wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
+        let bodies: BodyListResult =
+            wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
         let body_list = bodies.bodies.as_deref().unwrap_or(&[]);
         assert_eq!(body_list.len(), 1);
         assert_eq!(body_list[0].faces, 100);
         eprintln!("[G34] 10x10 (100 skins) stitch={stitch_ms:.2} ms | bodies=1 | faces=100");
-        let budget_ms = if cfg!(debug_assertions) { 10_000.0 } else { 500.0 };
-        assert!(stitch_ms < budget_ms, "G34 regression: stitching 100 skins took {stitch_ms:.1} ms (budget {budget_ms:.0} ms)");
+        let budget_ms = if cfg!(debug_assertions) {
+            10_000.0
+        } else {
+            500.0
+        };
+        assert!(
+            stitch_ms < budget_ms,
+            "G34 regression: stitching 100 skins took {stitch_ms:.1} ms (budget {budget_ms:.0} ms)"
+        );
     });
 }
 
@@ -399,16 +420,23 @@ fn g30_car_scale_1915_skins_and_400_patch_stitch_profile() {
                 METHOD_FEATURES_ADD,
                 &AddFeatureArgs {
                     kind: "stitch".into(),
-                    args: JsonValue(Some(json!({ "tolerance": 0.01, "maintainAsSurface": true }))),
+                    args: JsonValue(Some(
+                        json!({ "tolerance": 0.01, "maintainAsSurface": true }),
+                    )),
                 },
             )
             .expect("stitch grid");
             let stitch_ms = t_stitch.elapsed().as_secs_f64() * 1000.0;
-            let bodies: BodyListResult = wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
+            let bodies: BodyListResult =
+                wire_call(host, METHOD_BODY_LIST, &json!({})).expect("body.list");
             let body_list = bodies.bodies.as_deref().unwrap_or(&[]);
             assert_eq!(body_list.len(), 1);
             assert_eq!(body_list[0].faces as usize, grid * grid);
-            eprintln!("[G34-NOW] {grid}x{grid} ({:3} skins) | stitch={stitch_ms:8.2} ms | bodies=1 | faces={}", grid * grid, body_list[0].faces);
+            eprintln!(
+                "[G34-NOW] {grid}x{grid} ({:3} skins) | stitch={stitch_ms:8.2} ms | bodies=1 | faces={}",
+                grid * grid,
+                body_list[0].faces
+            );
         });
     }
 }

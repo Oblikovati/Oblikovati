@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-
 use crate::{
     EDIT_METHODS, FileQueryHost, TRANSACTION_METHODS, command_owner, decode, encode, host::busy,
     transactions,
@@ -43,7 +42,6 @@ mod sketch_preferences;
 mod startup_sketch;
 pub use open::DocumentObserverFactory;
 pub(crate) use sketch_construction::SketchConstructionAccess;
-
 /// Implemented calls that require the file owner.
 pub const FILE_COMMAND_METHODS: [&str; 13] = [
     METHOD_DOCUMENT_SET_END_OF_PART,
@@ -76,7 +74,6 @@ pub const APPLICATION_PREFERENCE_METHODS: [&str; 2] = [
     METHOD_APPLICATION_GET_HUD_OPTIONS,
     METHOD_APPLICATION_SET_HUD_OPTIONS,
 ];
-
 /// Synchronous API access that retains file, history, and identity ownership.
 pub struct FileHost<'a, O: TransactionObserver, W, F> {
     context: RefCell<FileContext<'a, O, W, F>>,
@@ -217,7 +214,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             let registry = context.color_schemes.as_deref_mut().ok_or_else(|| Error(format!(
                 "color scheme call {method:?}: expected an injected application palette registry"
             )))?;
-            return oblikovati_assets::AssetWireService::apply_color_scheme(registry, method, request);
+            return oblikovati_assets::AssetWireService::apply_color_scheme(
+                registry, method, request,
+            );
         }
         if crate::THEME_QUERY_METHODS.contains(&method) {
             let library = context.themes.ok_or_else(|| {
@@ -258,7 +257,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return context.sketch_command(method, request);
         }
         if crate::SKETCH3D_COMMAND_METHODS.contains(&method) {
-            let FileContext { files, part_update, part_topology, .. } = &mut *context;
+            let FileContext {
+                files,
+                part_update,
+                part_topology,
+                ..
+            } = &mut *context;
             return crate::sketch3d::apply(files, part_update, part_topology, method, request);
         }
         if method == METHOD_DOCUMENT_SET_SKETCH_SETTINGS {
@@ -273,11 +277,19 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return crate::end_of_part::apply(files, part_topology, request);
         }
         if method == METHOD_FEATURES_GET || method == METHOD_FEATURES_DEPENDENCIES {
-            let FileContext { files, part_topology, .. } = &mut *context;
+            let FileContext {
+                files,
+                part_topology,
+                ..
+            } = &mut *context;
             return crate::feature_lifecycle::query(files, part_topology, method, request);
         }
         if method == crate::METHOD_FEATURES_PERF {
-            let FileContext { files, part_topology, .. } = &mut *context;
+            let FileContext {
+                files,
+                part_topology,
+                ..
+            } = &mut *context;
             return crate::feature_perf::query(files, part_topology, request);
         }
         if method == METHOD_FEATURES_DELETE {
@@ -460,19 +472,13 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 Ok(None) => (transactions::apply(self.files, method, request)?, true),
                 Err(cause) => {
                     if pending_sync {
-                        self.synchronize_drawing_references();
-                        self.synchronize_assembly_references().map_err(|error| {
-                            Error(format!("transaction {method} failed: {cause}; reference synchronization failed: {error}"))
-                        })?;
+                        self.sync_after_tx(&format!("transaction {method} failed: {cause}"))?;
                     }
                     return Err(cause);
                 }
             };
             if method != METHOD_TRANSACTION_BEGIN && needs_sync {
-                self.synchronize_drawing_references();
-                self.synchronize_assembly_references().map_err(|error| {
-                    Error(format!("transaction {method} was applied, but reference synchronization failed: {error}"))
-                })?;
+                self.sync_after_tx(&format!("transaction {method} was applied, but"))?;
             }
             return Ok(result);
         }

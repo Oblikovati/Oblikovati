@@ -484,11 +484,11 @@ pub mod declarative;
 pub use declarative::*;
 
 #[cfg(any(test, feature = "test-support"))]
-#[allow(dead_code, unsafe_code)]
-pub mod test_drawn_text;
-#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code)]
 pub mod test_context_lease;
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code, unsafe_code)]
+pub mod test_drawn_text;
 #[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code, unsafe_code)]
 pub mod test_drawn_windows;

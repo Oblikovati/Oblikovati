@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{
-    document_sketch::DocumentSketchId,
-    identity::RecipeIdError,
-    parameter::ParameterCollection,
+    document_sketch::DocumentSketchId, identity::RecipeIdError, parameter::ParameterCollection,
 };
 use std::collections::BTreeMap;
 

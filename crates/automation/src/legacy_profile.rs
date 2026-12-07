@@ -58,8 +58,12 @@ impl LegacyProfileResolver for WitnessedLegacyProfileResolver<'_> {
             .prepare_qualified_profile(&self.base.part_eval_snapshot(), sketch, self.qualifier)
             .map_err(|e| e.to_string())?;
         let expected = self.witness.boundary(candidate, sketch, index)?;
-        let regions = certified_sketch_regions_with_policy(&oblikovati_model::history::DocumentSnapshot::from_part_eval_snapshot(&snapshot), sketch, self.policy)
-            .map_err(|e| e.to_string())?;
+        let regions = certified_sketch_regions_with_policy(
+            &oblikovati_model::history::DocumentSnapshot::from_part_eval_snapshot(&snapshot),
+            sketch,
+            self.policy,
+        )
+        .map_err(|e| e.to_string())?;
         let geometry = snapshot
             .sketches
             .get(sketch)

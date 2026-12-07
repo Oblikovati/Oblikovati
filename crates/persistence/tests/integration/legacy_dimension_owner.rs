@@ -2,8 +2,9 @@
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::PlanarConstraint};
 use oblikovati_persistence::package::DocumentPackage;
 
-const GO_CUBE: &str =
-    include_str!("../../../../architecture/rust-port/receipts/2026-11-14-go-cube-fixture/go-cube.obk");
+const GO_CUBE: &str = include_str!(
+    "../../../../architecture/rust-port/receipts/2026-11-14-go-cube-fixture/go-cube.obk"
+);
 
 fn named_dimensions(first: &str, second: &str) -> String {
     let marker = "              expression: size\n";

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Modulate local preview lighting using procedural or embedded height differences.
-use oblikovati_model::assets::{
-    AppearanceHeightMap, CeramicAppearance, GenericAppearanceEffects,
-};
+use oblikovati_model::assets::{AppearanceHeightMap, CeramicAppearance, GenericAppearanceEffects};
 
 #[derive(Default)]
 pub(super) struct HeightShading<'a> {
@@ -55,10 +53,7 @@ impl<'a> HeightShading<'a> {
         }
     }
 
-    pub(super) fn metal_relief(
-        image: Option<&'a AppearanceHeightMap>,
-        effect: (bool, u8),
-    ) -> Self {
+    pub(super) fn metal_relief(image: Option<&'a AppearanceHeightMap>, effect: (bool, u8)) -> Self {
         Self {
             relief: image_effect(image, effect),
             ..Default::default()

@@ -122,7 +122,12 @@ pub(super) fn parse_pick_candidate(
 ) -> Result<PickedSurfacingInput, String> {
     if let Some(rest) = key.strip_prefix("sketch:") {
         let (name, entity_index) = split_indexed_key(rest);
-        let Some(sk) = snapshot.sketches.sketches().iter().find(|s| s.name() == name) else {
+        let Some(sk) = snapshot
+            .sketches
+            .sketches()
+            .iter()
+            .find(|s| s.name() == name)
+        else {
             return Err(format!(
                 "add surfacing pick: sketch {name:?} not found in active document"
             ));
@@ -176,12 +181,10 @@ pub(super) fn parse_pick_candidate(
     }
     if let Some(rest) = key.strip_prefix("surface:") {
         let (name, face_index) = split_indexed_key(rest);
-        let Some(record) = snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .find(|f| f.name() == name && classify_feature_name(snapshot, name) == Some(SurfacingCandidateKind::Surface))
-        else {
+        let Some(record) = snapshot.work_geometry.features().iter().find(|f| {
+            f.name() == name
+                && classify_feature_name(snapshot, name) == Some(SurfacingCandidateKind::Surface)
+        }) else {
             return Err(format!(
                 "add surfacing pick: surface feature {name:?} not found in active document"
             ));

@@ -16,9 +16,6 @@ impl DocumentPackage {
         &self,
         settings: Option<&SketchSettings>,
     ) -> Result<Self, PackageCodecError> {
-        Ok(self.with_raw(SketchCodec::with_sketch_settings(
-            self.raw(),
-            settings,
-        )?))
+        Ok(self.with_raw(SketchCodec::with_sketch_settings(self.raw(), settings)?))
     }
 }

@@ -328,9 +328,7 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         direct_start: true,
         stays_floating: false,
         gui_tool: None,
-        prompt: Some(
-            "Use mouse to pick / unpick: [Left Toggle] [Middle Add] [Right Unpick]",
-        ),
+        prompt: Some("Use mouse to pick / unpick: [Left Toggle] [Middle Add] [Right Unpick]"),
         buttons: &[],
         enabled_before_rig: &[],
         controls: &[],

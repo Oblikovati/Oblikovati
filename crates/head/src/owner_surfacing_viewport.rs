@@ -11,8 +11,8 @@ mod preview;
 #[path = "owner_surfacing_viewport_pick.rs"]
 pub(super) mod viewport_pick;
 
-pub use curve_viewport::{SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR};
 pub(in crate::owner) use curve_viewport::intersect_ray_with_plane as intersect_ray_with_plane_pub;
+pub use curve_viewport::{SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR};
 pub(in crate::owner) use preview::emit_3d_arrow as emit_3d_arrow_pub;
 #[cfg(test)]
 pub(crate) use preview::{
@@ -331,8 +331,20 @@ fn append_symmetry_plane_overlay(
     push_ribbon_segment(out, c1, c2, w, SYMMETRY_PLANE_COLOR);
     push_ribbon_segment(out, c2, c3, w, SYMMETRY_PLANE_COLOR);
     push_ribbon_segment(out, c3, c0, w, SYMMETRY_PLANE_COLOR);
-    push_ribbon_segment(out, corner(-ext, 0.0), corner(ext, 0.0), w * 0.7, SYMMETRY_PLANE_COLOR);
-    push_ribbon_segment(out, corner(0.0, -ext), corner(0.0, ext), w * 0.7, SYMMETRY_PLANE_COLOR);
+    push_ribbon_segment(
+        out,
+        corner(-ext, 0.0),
+        corner(ext, 0.0),
+        w * 0.7,
+        SYMMETRY_PLANE_COLOR,
+    );
+    push_ribbon_segment(
+        out,
+        corner(0.0, -ext),
+        corner(0.0, ext),
+        w * 0.7,
+        SYMMETRY_PLANE_COLOR,
+    );
 }
 
 impl_desktop_owner! {

@@ -52,7 +52,8 @@ impl super::request::PartEvaluationRequest {
         self,
         backend: &mut PartKernelEvaluator<'_>,
         options: oblikovati_solve::nonlinear::SolveOptions,
-    ) -> Result<CompletedPartSketchCheckpoints<NamedSolid, EvaluationFailure>, PartEvaluationError> {
+    ) -> Result<CompletedPartSketchCheckpoints<NamedSolid, EvaluationFailure>, PartEvaluationError>
+    {
         let scope = self.snapshot.scope().clone();
         let (checkpoints, sketches) = self
             .snapshot

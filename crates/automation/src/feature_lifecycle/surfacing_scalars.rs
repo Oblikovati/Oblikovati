@@ -177,9 +177,8 @@ pub(super) fn apply_surfacing_args_patch(
         .map_err(Error)?;
     }
     recipe.input_refs.bind_ids(snapshot);
-    let updated =
-        SurfacingFeatureDefinition::new_with_refs(recipe.operation, recipe.input_refs)
-            .map_err(Error)?;
+    let updated = SurfacingFeatureDefinition::new_with_refs(recipe.operation, recipe.input_refs)
+        .map_err(Error)?;
     snapshot
         .edit_surfacing_feature(fid, updated)
         .map_err(|e| Error(e.to_string()))

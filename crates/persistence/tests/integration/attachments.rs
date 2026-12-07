@@ -12,7 +12,8 @@ fn package(records: &str) -> DocumentPackage {
 
 #[test]
 fn go_attachment_fixture_round_trips_owned_payload_time_visibility_and_order() {
-    let original = DocumentPackage::decode(include_bytes!("../fixtures/go-attachments.yml")).unwrap();
+    let original =
+        DocumentPackage::decode(include_bytes!("../fixtures/go-attachments.yml")).unwrap();
     let mut attachments = original.restore_attachments().unwrap();
     assert_eq!(
         attachments

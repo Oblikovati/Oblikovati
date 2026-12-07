@@ -13,8 +13,8 @@ pub use conditional_profile::{
 };
 
 pub mod planar_curve;
-pub mod sketch_region;
 mod planar_spline;
+pub mod sketch_region;
 pub use planar_spline::{PlanarSplineDefinition, PlanarSplineSample, evaluate_planar_spline};
 mod sketch_projection;
 pub use sketch_projection::{SKETCH_PROJECTION_MIN_NORMAL_COSINE, sketch_projection};
@@ -24,15 +24,15 @@ pub use oblikovati_part::legacy::kernel::{
     BlendHistoryRecord, BlendNamedTopology, BodyEdgeEvaluateOutput, BodyEdgeGeometryOutput,
     BodyFaceGeometryOutput, BodyPresentationSource, CapturedNamedSolid,
     CertifiedNamedSolidEvaluator, CertifiedPrismEvidence, CertifiedPrismSnapshot, CutEdgeCurve2D,
-    DisplayTriangle,
-    DrawingBaseProjection, DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind,
-    DrawingProjectionFrame, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
-    EDGE_EVAL_SECOND_DERIVATIVE, EDGE_EVAL_TANGENT, EvaluationEntity, EvaluationFailure,
-    EvaluationFailureKind, EvaluationPhase, FACE_EVAL_CURVATURE, FACE_EVAL_SECOND_DERIVATIVES,
-    FaceCurvatureSample, FaceDifferentialOutput, FaceProbe, FaceSecondDerivativeSample,
-    FilletCandidate, FilletHistoryRecord, FilletNamedTopology, MarkEligibility, NamedEdgeHit,
-    NamedFaceMesh, NamedKeyedVertexHit, NamedPrismSnapshot, NamedSolid, NamedVertexHit,
-    PartEvalCounts, PartKernelEvaluator, PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe, PrismFaceRole,
+    DisplayTriangle, DrawingBaseProjection, DrawingProjectedCurve, DrawingProjection,
+    DrawingProjectionCurveKind, DrawingProjectionFrame, EDGE_EVAL_CLOSEST_POINT,
+    EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT, EDGE_EVAL_SECOND_DERIVATIVE, EDGE_EVAL_TANGENT,
+    EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
+    FACE_EVAL_CURVATURE, FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample, FaceDifferentialOutput,
+    FaceProbe, FaceSecondDerivativeSample, FilletCandidate, FilletHistoryRecord,
+    FilletNamedTopology, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
+    NamedPrismSnapshot, NamedSolid, NamedVertexHit, PartEvalCounts, PartKernelEvaluator,
+    PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe, PrismFaceRole,
     PrismFaceTopology, PrismHistoryRelation, PrismHistorySource, PrismMeshOptions,
     PrismPresentation, PrismPresentationSource, PrismProbeDefinition, PrismProbeLoop,
     PrismProbeReport, PrismProbeSnapshot, PrismResolution, PrismResolutionPolicy,
@@ -57,13 +57,14 @@ pub use oblikovati_part::legacy::kernel::{
     pick_sketch_profile_with_triangles, pick_sketch_region, pick_sketch_region_index,
     prepare_dependent_named_publication, prepare_full_named_publication, preview_sculpt_curves,
     preview_wrapped_cylinder_extrusion, probe_box_release, probe_planar_prism,
-    probe_planar_revolve, probe_revolve_on_plane, require_finite_result, resolve_region_by_boundary,
-    retain_box_release, retain_certified_named_sketch_prism, retain_certified_profile_prism,
-    retain_certified_profile_prisms, retain_certified_sketch_prism, retain_named_sketch_prism,
-    retain_planar_prism, retain_prism_on_plane, retain_resolved_sketch_prism,
-    retain_selected_sketch_prism, retain_sketch_prism_definition, retain_stored_sketch_prism,
-    shape_to_brep_model, sketch_profile_extent, sketch_profile_region_triangles, sweep,
-    validate_full_named_snapshot, with_prewarmed_sketch_regions, wrapped_cylinder,
+    probe_planar_revolve, probe_revolve_on_plane, require_finite_result,
+    resolve_region_by_boundary, retain_box_release, retain_certified_named_sketch_prism,
+    retain_certified_profile_prism, retain_certified_profile_prisms, retain_certified_sketch_prism,
+    retain_named_sketch_prism, retain_planar_prism, retain_prism_on_plane,
+    retain_resolved_sketch_prism, retain_selected_sketch_prism, retain_sketch_prism_definition,
+    retain_stored_sketch_prism, shape_to_brep_model, sketch_profile_extent,
+    sketch_profile_region_triangles, sweep, validate_full_named_snapshot,
+    with_prewarmed_sketch_regions, wrapped_cylinder,
 };
 
 fn base_view_spec(

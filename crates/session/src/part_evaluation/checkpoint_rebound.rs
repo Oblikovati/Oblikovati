@@ -66,10 +66,11 @@ impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
         {
             return Ok(None);
         }
-        let replay = self
-            .published
-            .checkpoints
-            .replay_candidate_tail_rebound(&part_candidate, backend, rebind)?;
+        let replay = self.published.checkpoints.replay_candidate_tail_rebound(
+            &part_candidate,
+            backend,
+            rebind,
+        )?;
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected an unchanged owner after replay".into());
         }

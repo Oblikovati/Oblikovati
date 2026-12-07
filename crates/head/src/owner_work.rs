@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-#[macro_use] #[path = "owner_work_part_view.rs"] mod part_view_work;
-#[macro_use] #[path = "owner_work_extrusion.rs"] mod extrusion_work;
-#[macro_use] #[path = "owner_work_document.rs"] mod document_work;
-#[macro_use] #[path = "owner_work_selection.rs"] mod selection_work;
-#[macro_use] #[path = "owner_work_model_state.rs"] mod model_state_work;
+#[macro_use]
+#[path = "owner_work_part_view.rs"]
+mod part_view_work;
+#[macro_use]
+#[path = "owner_work_extrusion.rs"]
+mod extrusion_work;
+#[macro_use]
+#[path = "owner_work_document.rs"]
+mod document_work;
+#[macro_use]
+#[path = "owner_work_selection.rs"]
+mod selection_work;
+#[macro_use]
+#[path = "owner_work_model_state.rs"]
+mod model_state_work;
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -445,15 +455,11 @@ impl<
         inputs: &[oblikovati_viewport::ViewportEvent],
         window: &dyn crate::HeadWindow,
     ) -> Result<bool, String> {
-        let cue_changed = self.update_model_pick_cue(inputs, window);
-        let wp_cancelled = self.handle_work_point_escape(inputs);
-        let copy_changed = self.process_copy_components_inputs(inputs, window)?;
-        let free_move_changed = self.process_assembly_free_move_inputs(inputs);
-        Ok(self.process_placement_inputs(inputs, window)?
-            || cue_changed
-            || wp_cancelled
-            || copy_changed
-            || free_move_changed)
+        let mut changed = self.update_model_pick_cue(inputs, window);
+        changed |= self.handle_work_point_escape(inputs);
+        changed |= self.process_copy_components_inputs(inputs, window)?;
+        changed |= self.process_assembly_free_move_inputs(inputs);
+        Ok(self.process_placement_inputs(inputs, window)? || changed)
     }
     fn take_command_notice(&mut self) -> Option<DesktopCommandNotice> {
         let notice = self.command_notice.take()?;
@@ -475,8 +481,8 @@ impl<
     }
     fn close_allowed(&mut self) -> Result<bool, String> {
         self.refused_close = self.close_blockers()?;
-        let pending = self.dispatch.pending().map_err(|error| error.to_string())?;
-        Ok(self.refused_close.is_empty() && pending == 0 && self.pending_express_opens.is_empty())
+        let ok = self.dispatch.pending().map_err(|e| e.to_string())? == 0;
+        Ok(self.refused_close.is_empty() && ok && self.pending_express_opens.is_empty())
     }
     fn finish(&mut self) -> Result<(), String> {
         self.retire_sketch_tool()?;

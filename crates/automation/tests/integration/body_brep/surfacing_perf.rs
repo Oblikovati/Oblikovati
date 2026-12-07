@@ -51,7 +51,11 @@ fn curve_json(degree: usize, pts: Vec<[f64; 3]>) -> serde_json::Value {
     })
 }
 
-fn canopy_sections(stations: usize, cvs_per_station: usize, x_offset: f64) -> Vec<serde_json::Value> {
+fn canopy_sections(
+    stations: usize,
+    cvs_per_station: usize,
+    x_offset: f64,
+) -> Vec<serde_json::Value> {
     (0..stations)
         .map(|s| {
             let t = s as f64 / (stations - 1) as f64;
@@ -385,14 +389,13 @@ fn features_add_get_and_perf_expose_per_feature_timing_telemetry() {
     assert_eq!(add_perf["facetCount"].as_u64(), Some(0));
 
     // features.get also exposes perf both at top level and under feature.perf.
-    let fetched: serde_json::Value = wire_call(
-        &host,
-        METHOD_FEATURES_GET,
-        &FeatureRefArgs { id },
-    )
-    .expect("features.get");
+    let fetched: serde_json::Value =
+        wire_call(&host, METHOD_FEATURES_GET, &FeatureRefArgs { id }).expect("features.get");
     assert_eq!(fetched["perf"]["inputCvCount"].as_u64(), Some(12));
-    assert_eq!(fetched["feature"]["perf"]["inputCvCount"].as_u64(), Some(12));
+    assert_eq!(
+        fetched["feature"]["perf"]["inputCvCount"].as_u64(),
+        Some(12)
+    );
 
     // features.perf queries by name, by id, and lists all features.
     let by_name: serde_json::Value = wire_call(

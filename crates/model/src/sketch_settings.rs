@@ -3,8 +3,8 @@
 
 use crate::history::DocumentSnapshot;
 pub use oblikovati_api::types::SketchSettings;
-pub use oblikovati_sketch::SketchInferenceError;
 use oblikovati_api::wire::InferenceOptionsView;
+pub use oblikovati_sketch::SketchInferenceError;
 use oblikovati_sketch::SketchSettingsService;
 
 /// Match the Go document defaults, rather than the API DTO's zero-value default (#3772).

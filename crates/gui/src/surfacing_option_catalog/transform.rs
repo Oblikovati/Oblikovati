@@ -2,7 +2,9 @@
 //! Transform, Pivot, Symmetry & Deform option-window, rig toolbox, and direct-start specs (#4259, #4261).
 
 use super::SurfacingOptionWindowSpec;
-use crate::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS};
+use crate::{
+    GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS,
+};
 
 const UPDATE_BUTTONS: [&str; 4] = ["Reset", "Update", "Undo All", "Next"];
 
@@ -72,7 +74,12 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: None,
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
-        controls: &["Transform > Move", "Global", "Local", "Mouse buttons in Local mode"],
+        controls: &[
+            "Transform > Move",
+            "Global",
+            "Local",
+            "Mouse buttons in Local mode",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Path Array",

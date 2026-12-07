@@ -323,10 +323,7 @@ pub fn quad_glyph(
         color: [start.col[0], start.col[1], start.col[2]],
     })
 }
-pub fn glyph_for_uv(
-    uv: [f32; 4],
-    lookup: &BTreeMap<GlyphCoordinates, char>,
-) -> Option<char> {
+pub fn glyph_for_uv(uv: [f32; 4], lookup: &BTreeMap<GlyphCoordinates, char>) -> Option<char> {
     if let Some(letter) = lookup.get(&uv.map(f32::to_bits)) {
         return Some(*letter);
     }

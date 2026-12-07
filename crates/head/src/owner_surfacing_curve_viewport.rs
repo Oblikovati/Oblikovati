@@ -94,12 +94,7 @@ fn emit_polyline(out: &mut Vec<ViewportTriangle>, pts: &[[f64; 3]], half_w: f64,
     }
 }
 
-fn emit_point_markers(
-    out: &mut Vec<ViewportTriangle>,
-    pts: &[[f64; 3]],
-    radius: f64,
-    half_w: f64,
-) {
+fn emit_point_markers(out: &mut Vec<ViewportTriangle>, pts: &[[f64; 3]], radius: f64, half_w: f64) {
     for &pt in pts {
         for axis in 0..3 {
             let mut a = pt;

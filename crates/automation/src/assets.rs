@@ -28,11 +28,7 @@ pub(crate) fn with_asset_scopes<
     T,
 >(
     files: &FileWorkspace<O, W, F>,
-    action: impl FnOnce(
-        &DocumentAssets,
-        &ProjectAssetLibrary,
-        &BuiltinAssetCatalog,
-    ) -> Result<T, Error>,
+    action: impl FnOnce(&DocumentAssets, &ProjectAssetLibrary, &BuiltinAssetCatalog) -> Result<T, Error>,
 ) -> Result<T, Error> {
     let catalog = files
         .builtin_catalog()

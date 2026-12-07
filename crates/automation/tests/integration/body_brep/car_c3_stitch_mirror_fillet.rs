@@ -62,7 +62,9 @@ fn new_part(
     doc.id
 }
 
-fn add_adjacent_skins(host: &FileHost<'_, SilentObserver, SilentObserver, MemoryDocumentFiles>) -> (FeatureInfo, FeatureInfo) {
+fn add_adjacent_skins(
+    host: &FileHost<'_, SilentObserver, SilentObserver, MemoryDocumentFiles>,
+) -> (FeatureInfo, FeatureInfo) {
     let skin1: FeatureInfo = wire_call(
         host,
         METHOD_FEATURES_ADD,
@@ -121,7 +123,11 @@ fn gap23_and_gap22_stitch_consumes_inputs_undo_restores_and_accepts_numeric_and_
             .with_transient_brep(&mut registry);
         add_adjacent_skins(&host);
         let before: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &json!({})).unwrap();
-        assert_eq!(before.bodies.as_ref().unwrap().len(), 2, "2 skins before stitch");
+        assert_eq!(
+            before.bodies.as_ref().unwrap().len(),
+            2,
+            "2 skins before stitch"
+        );
 
         // Gap 22: numeric tolerance (mm)
         let _: FeatureInfo = wire_call(
@@ -141,7 +147,11 @@ fn gap23_and_gap22_stitch_consumes_inputs_undo_restores_and_accepts_numeric_and_
         // Gap 23: only 1 stitched body with 2 faces remains (input bodies consumed).
         let after: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &json!({})).unwrap();
         let bodies = after.bodies.as_ref().unwrap();
-        assert_eq!(bodies.len(), 1, "stitch must consume its 2 input surface bodies");
+        assert_eq!(
+            bodies.len(),
+            1,
+            "stitch must consume its 2 input surface bodies"
+        );
         assert_eq!(bodies[0].faces, 2, "stitched body must have 2 faces");
     }
 
@@ -177,7 +187,11 @@ fn gap23_and_gap22_stitch_consumes_inputs_undo_restores_and_accepts_numeric_and_
 
         let after_str: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &json!({})).unwrap();
         let bodies = after_str.bodies.as_ref().unwrap();
-        assert_eq!(bodies.len(), 1, "stitch with string tolerance must consume inputs");
+        assert_eq!(
+            bodies.len(),
+            1,
+            "stitch with string tolerance must consume inputs"
+        );
         assert_eq!(bodies[0].faces, 2);
     }
 }

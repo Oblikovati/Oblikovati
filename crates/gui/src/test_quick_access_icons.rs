@@ -58,7 +58,9 @@ pub fn toolbar_images() -> Vec<ToolbarImage> {
 }
 
 fn on_toolbar(center: [f32; 2]) -> bool {
-    if let Some((position, size)) = crate::test_drawn_windows::window_geometry("##quick-access-below") {
+    if let Some((position, size)) =
+        crate::test_drawn_windows::window_geometry("##quick-access-below")
+    {
         return (0..2).all(|axis| {
             center[axis] >= position[axis] && center[axis] < position[axis] + size[axis]
         });

@@ -26,7 +26,11 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
     use GuiSurfacingToolKind as K;
     vec![
         tool_entry("CV Curve", K::CvCurve, A::CreateCvCurve),
-        tool_entry("Edit-Point Curve", K::EditPointCurve, A::CreateEditPointCurve),
+        tool_entry(
+            "Edit-Point Curve",
+            K::EditPointCurve,
+            A::CreateEditPointCurve,
+        ),
         tool_entry("Blend Curve", K::BlendCurve, A::CreateBlendCurve),
         tool_entry(
             "Keypoint Line/Arc/Circle",
@@ -52,16 +56,36 @@ pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
         tool_entry("Rail", K::Rail, A::CreateRail),
         tool_entry("Square", K::Square, A::CreateSquare),
         tool_entry("Revolve", K::SurfaceRevolve, A::CreateSurfaceRevolve),
-        tool_entry("Plane", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Plane)),
+        tool_entry(
+            "Plane",
+            K::SurfacePrimitive,
+            A::CreateSurfacePrimitiveKind(P::Plane),
+        ),
         tool_entry(
             "Cylinder",
             K::SurfacePrimitive,
             A::CreateSurfacePrimitiveKind(P::Cylinder),
         ),
-        tool_entry("Sphere", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Sphere)),
-        tool_entry("Cone", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Cone)),
-        tool_entry("Torus", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Torus)),
-        tool_entry("Cube", K::SurfacePrimitive, A::CreateSurfacePrimitiveKind(P::Cube)),
+        tool_entry(
+            "Sphere",
+            K::SurfacePrimitive,
+            A::CreateSurfacePrimitiveKind(P::Sphere),
+        ),
+        tool_entry(
+            "Cone",
+            K::SurfacePrimitive,
+            A::CreateSurfacePrimitiveKind(P::Cone),
+        ),
+        tool_entry(
+            "Torus",
+            K::SurfacePrimitive,
+            A::CreateSurfacePrimitiveKind(P::Torus),
+        ),
+        tool_entry(
+            "Cube",
+            K::SurfacePrimitive,
+            A::CreateSurfacePrimitiveKind(P::Cube),
+        ),
         tool_entry("SubD", K::SubdSurface, A::CreateSubdSurface),
     ]
 }
@@ -102,8 +126,15 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
         tool_entry("Mesh Reduce", K::MeshReduce, A::MeshReduce),
         tool_entry("Hole Fill", K::MeshHoleFill, A::MeshHoleFill),
         tool_entry("Mesh Offset", K::MeshOffset, A::MeshOffset),
-        tool_entry("Fit NURBS from Mesh", K::FitNurbsFromMesh, A::FitNurbsFromMesh),
-        action_entry("Center Pivot", GuiShellAction::AdvancedSurfacing(A::CenterPivot)),
+        tool_entry(
+            "Fit NURBS from Mesh",
+            K::FitNurbsFromMesh,
+            A::FitNurbsFromMesh,
+        ),
+        action_entry(
+            "Center Pivot",
+            GuiShellAction::AdvancedSurfacing(A::CenterPivot),
+        ),
         action_entry(
             "Set Pivot",
             GuiShellAction::AdvancedSurfacing(A::SetPivot([0.0; 3])),
@@ -117,12 +148,18 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
 
 pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
-        action_entry("Stitch", GuiShellAction::Stitch(crate::GuiStitchAction::Open)),
+        action_entry(
+            "Stitch",
+            GuiShellAction::Stitch(crate::GuiStitchAction::Open),
+        ),
         action_entry(
             "Thicken / Offset",
             GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::Open),
         ),
-        action_entry("Sculpt", GuiShellAction::Sculpt(crate::GuiSculptAction::Open)),
+        action_entry(
+            "Sculpt",
+            GuiShellAction::Sculpt(crate::GuiSculptAction::Open),
+        ),
         action_entry(
             "Boundary Patch",
             GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open),

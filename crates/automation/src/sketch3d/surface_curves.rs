@@ -13,9 +13,9 @@ use super::*;
 use crate::{PartTopologyAccess, PartUpdateAccess};
 use oblikovati_model::{
     spatial_sketch::{
-        SpatialProjectFacePlane, SpatialProjectOutputMode, SpatialSketch,
-        SpatialSketchCurveOnFace, SpatialSketchIntersectionCurve, SpatialSketchLine,
-        SpatialSketchPoint, SpatialSketchProjectedCurve, SpatialSketchSilhouetteCurve,
+        SpatialProjectFacePlane, SpatialProjectOutputMode, SpatialSketch, SpatialSketchCurveOnFace,
+        SpatialSketchIntersectionCurve, SpatialSketchLine, SpatialSketchPoint,
+        SpatialSketchProjectedCurve, SpatialSketchSilhouetteCurve,
     },
     vec3::{dot as dot3, sub as sub3},
 };
@@ -345,7 +345,10 @@ fn add_silhouette<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         ));
     }
     let body_name = surface.body_name().to_string();
-    let dir_label = format!("[{:.3}, {:.3}, {:.3}]", view_dir[0], view_dir[1], view_dir[2]);
+    let dir_label = format!(
+        "[{:.3}, {:.3}, {:.3}]",
+        view_dir[0], view_dir[1], view_dir[2]
+    );
     let mut commands = files.commands(document).map_err(api_error)?;
     commands
         .run_projected(

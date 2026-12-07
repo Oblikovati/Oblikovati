@@ -26,6 +26,73 @@ pub(super) fn draw(
     apply(tab_action.or(launcher_action), browser_available, owners);
 }
 
+pub(super) struct DocumentPanels<'a> {
+    pub home_active: bool,
+    pub files: &'a mut crate::files::GuiDocumentFiles,
+    pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
+    pub tabs: &'a mut crate::document_tabs::DocumentTabs,
+}
+
+impl super::GuiFrameEngine {
+    pub(super) fn finalize_frame_activity(
+        &mut self,
+        request: &crate::GuiFrameRequest,
+        flags: [bool; 4],
+        over: (bool, bool, bool),
+    ) -> Result<(crate::GuiInputCapture, crate::GuiFrameActivity), String> {
+        let [
+            tool_keyboard,
+            popup_open,
+            dock_lifecycle_changed,
+            extra_layout,
+        ] = flags;
+        let mut activity = super::frame_activity()?;
+        let mut capture = super::input_capture(self.context.io());
+        let kb = [tool_keyboard, popup_open, activity.pending_navigation];
+        self.update_keyboard_capture(&mut capture, request, kb);
+        let pop = (popup_open, self.dock_editor_consumed_escape());
+        super::draw_controls::feature_actions::finish_frame_capture(
+            &mut capture,
+            &self.ribbon,
+            &request.events,
+            pop,
+            over,
+        );
+        activity.pending_layout |= dock_lifecycle_changed
+            || extra_layout
+            || self.plane_selection.active
+            || self.create_dialogs.is_opening();
+        Ok((capture, activity))
+    }
+}
+
+pub(super) fn draw_document_properties_and_dock_tabs(
+    ui: &imgui::Ui,
+    request: &crate::GuiFrameRequest,
+    area: crate::application::document_creation::workspaces::WorkspaceArea,
+    panels: DocumentPanels<'_>,
+    owners: DockTabOwners<'_>,
+    selected: &mut Vec<crate::GuiShellAction>,
+) -> Result<(), String> {
+    if panels.files.take_options_request() {
+        panels.preferences.request();
+    }
+    if panels.files.take_properties_request()
+        && let Some(id) = request.commands.document
+    {
+        panels.tabs.menu.properties.request(&request.commands, id);
+    }
+    panels.tabs.menu.properties.panel(ui, &request.commands)?;
+    panels.files.closing_panel(ui, &request.commands, selected);
+    draw(
+        ui,
+        request.commands.browser.is_some(),
+        (!panels.home_active).then_some(area),
+        owners,
+    );
+    Ok(())
+}
+
 pub(super) fn apply(
     action: Option<DockTabAction>,
     browser_available: bool,

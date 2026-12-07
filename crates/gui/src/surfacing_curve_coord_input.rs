@@ -82,7 +82,10 @@ pub(super) fn draw_curve_coordinate_entry(
     drop(_add_disabled);
 
     ui.same_line();
-    let has_points = !state.advanced_surfacing.active_tool_picked_labels.is_empty();
+    let has_points = !state
+        .advanced_surfacing
+        .active_tool_picked_labels
+        .is_empty();
     let _undo_disabled = ui.begin_disabled(!has_points);
     if ui.small_button("Undo Last Point##surfacing-coord-undo") && has_points {
         actions.push(GuiShellAction::AdvancedSurfacing(

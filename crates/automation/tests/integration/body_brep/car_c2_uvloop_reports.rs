@@ -123,10 +123,21 @@ fn gap15_gap16_gap25_uv_loop_overshoot_and_wheel_arch_notch_with_trim_report() {
         .expect("Gap 25: trimSurface response must include trimReport");
     assert_eq!(trim_report["outerLoopCount"].as_u64(), Some(1));
     assert_eq!(trim_report["holeLoopCount"].as_u64(), Some(0));
-    approx(trim_report["untrimmedAreaMm2"].as_f64().unwrap(), 10_000.0, 10.0);
-    approx(trim_report["trimmedAreaMm2"].as_f64().unwrap(), 2_500.0, 50.0);
+    approx(
+        trim_report["untrimmedAreaMm2"].as_f64().unwrap(),
+        10_000.0,
+        10.0,
+    );
+    approx(
+        trim_report["trimmedAreaMm2"].as_f64().unwrap(),
+        2_500.0,
+        50.0,
+    );
     approx(trim_report["keptFraction"].as_f64().unwrap(), 0.25, 0.01);
-    assert!(clip_resp.get("perf").is_some(), "perf telemetry must still be attached");
+    assert!(
+        clip_resp.get("perf").is_some(),
+        "perf telemetry must still be attached"
+    );
 
     let rb: BodyRangeBoxResult = wire_call(
         &host,
@@ -301,8 +312,14 @@ fn gap20_align_surface_attaches_align_report_to_features_add() {
     let angle_after = report["angleAfterDeg"].as_f64().expect("angleAfterDeg");
     let max_cv_delta = report["maxCvDelta"].as_f64().expect("maxCvDelta");
 
-    assert!(gap_before > 1.0, "expected gapBefore > 1.0, got {gap_before}");
-    assert!(gap_after < 1e-5, "expected gapAfter < 1e-5, got {gap_after}");
+    assert!(
+        gap_before > 1.0,
+        "expected gapBefore > 1.0, got {gap_before}"
+    );
+    assert!(
+        gap_after < 1e-5,
+        "expected gapAfter < 1e-5, got {gap_after}"
+    );
     assert!(
         angle_before > 10.0,
         "expected angleBeforeDeg > 10 deg, got {angle_before}"
@@ -315,5 +332,8 @@ fn gap20_align_surface_attaches_align_report_to_features_add() {
         max_cv_delta >= gap_before - 1e-5,
         "expected maxCvDelta >= gapBefore, got {max_cv_delta} vs {gap_before}"
     );
-    assert!(resp.get("perf").is_some(), "perf telemetry must still be attached");
+    assert!(
+        resp.get("perf").is_some(),
+        "perf telemetry must still be attached"
+    );
 }

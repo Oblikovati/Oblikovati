@@ -60,14 +60,11 @@ pub(crate) fn attach_perf_to_response<
     let Some(obj) = value.as_object_mut() else {
         return Ok(encoded);
     };
-    let feature_id = obj
-        .get("id")
-        .and_then(Value::as_u64)
-        .or_else(|| {
-            obj.get("feature")
-                .and_then(|f| f.get("id"))
-                .and_then(Value::as_u64)
-        });
+    let feature_id = obj.get("id").and_then(Value::as_u64).or_else(|| {
+        obj.get("feature")
+            .and_then(|f| f.get("id"))
+            .and_then(Value::as_u64)
+    });
     let Some(id) = feature_id else {
         return Ok(encoded);
     };
@@ -103,10 +100,11 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .map_err(|cause| Error(cause.to_string()))?;
     let snapshot = session.snapshot();
     if let Some(id) = args.id {
-        let feature = snapshot
-            .work_geometry
-            .get(FeatureId(id))
-            .map_err(|_| Error(format!("features.perf id {id}: expected an existing feature")))?;
+        let feature = snapshot.work_geometry.get(FeatureId(id)).map_err(|_| {
+            Error(format!(
+                "features.perf id {id}: expected an existing feature"
+            ))
+        })?;
         return crate::encode(&FeaturePerfEntry {
             id,
             name: feature.name().into(),

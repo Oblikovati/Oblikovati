@@ -7,20 +7,20 @@ pub(super) mod curve_cv_edit;
 pub(in crate::owner) mod cv_triad;
 #[path = "owner_surfacing_nav_eval.rs"]
 mod nav_eval;
-#[path = "owner_surfacing_session_ops.rs"]
-mod session_ops;
 #[path = "owner_surfacing_studio_ops.rs"]
 mod ops;
+#[path = "owner_surfacing_session_ops.rs"]
+mod session_ops;
 #[path = "owner_surfacing_tools.rs"]
 mod tools;
-#[path = "owner_surfacing_workspace.rs"]
-mod workspace;
 #[cfg(test)]
 #[path = "owner_surfacing_uicompare_tests.rs"]
 mod uicompare_tests;
 #[cfg(test)]
 #[path = "owner_surfacing_unified_tests.rs"]
 mod unified_tests;
+#[path = "owner_surfacing_workspace.rs"]
+mod workspace;
 
 use oblikovati_gui::{
     DiagnosticShaderParams, GuiAdvancedSurfacingAction, GuiAdvancedSurfacingState,
@@ -32,8 +32,8 @@ use oblikovati_model::surfacing::{
 };
 pub(super) use tools::{DesktopSurfacingStudioState, SurfacingToolSession};
 use tools::{
-    apply_pick_action, gui_surface_pick_filter, gui_to_model_shader_mode,
-    model_to_gui_shader_mode, pick_ui_snapshot, session_surface_pick_filter, tool_kind_for_action,
+    apply_pick_action, gui_surface_pick_filter, gui_to_model_shader_mode, model_to_gui_shader_mode,
+    pick_ui_snapshot, session_surface_pick_filter, tool_kind_for_action,
 };
 
 impl_desktop_owner! {

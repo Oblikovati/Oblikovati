@@ -2,7 +2,9 @@
 //! Extended Hybrid Mesh & Scan-Fit option-window, palette, and direct-start specs (#4258, #4261).
 
 use super::SurfacingOptionWindowSpec;
-use crate::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS};
+use crate::{
+    GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS,
+};
 
 const RESET_ONLY: [&str; 1] = ["Reset"];
 
@@ -18,7 +20,9 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
         controls: &[
-            "Mesh Tolerance (cm) 0.0500", "Displacement Detail 40", "Buttons: Reset, Cancel, Go",
+            "Mesh Tolerance (cm) 0.0500",
+            "Displacement Detail 40",
+            "Buttons: Reset, Cancel, Go",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -31,7 +35,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: None,
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
-        controls: &["Keep intersection history: on", "Buttons: Reset, Cancel, Go"],
+        controls: &[
+            "Keep intersection history: on",
+            "Buttons: Reset, Cancel, Go",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Mesh to Surface",
@@ -43,7 +50,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: None,
         buttons: &SURFACING_OPTION_BUTTONS,
         enabled_before_rig: &[],
-        controls: &["Show Min on; Show Max on; Show Comb on", "Buttons: Reset, Cancel, Go"],
+        controls: &[
+            "Show Min on; Show Max on; Show Comb on",
+            "Buttons: Reset, Cancel, Go",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Fit Scan",
@@ -56,7 +66,9 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Fit Scan Control", "Projection direction: Surface Normal", "U degree 5, V degree 5",
+            "Fit Scan Control",
+            "Projection direction: Surface Normal",
+            "U degree 5, V degree 5",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -70,7 +82,8 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Mesh Collar Control", "Width 25.0000; Spans Per Segment 3",
+            "Mesh Collar Control",
+            "Width 25.0000; Spans Per Segment 3",
             "Create History on; Auto Update on",
         ],
     },
@@ -87,8 +100,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Mesh Edge Reconstruct Control", "Surface edge distance 10.0000",
-            "Sampling factor 0.5000", "Create Fillet: off",
+            "Mesh Edge Reconstruct Control",
+            "Surface edge distance 10.0000",
+            "Sampling factor 0.5000",
+            "Create Fillet: off",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -103,7 +118,8 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         enabled_before_rig: &[],
         controls: &[
             "Mesh Extract Theoretical Intersection",
-            "Theoretical Intersection (curve output): on", "Tangent line distance 20.0000",
+            "Theoretical Intersection (curve output): on",
+            "Tangent line distance 20.0000",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -117,7 +133,9 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Mesh Offset Control", "Distance 10.0000", "Output: Solid (default) or Offset",
+            "Mesh Offset Control",
+            "Distance 10.0000",
+            "Output: Solid (default) or Offset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -130,7 +148,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: Some("Select a mesh."),
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
-        controls: &["Mesh Patch Control", "Max edge length 10.0000", "Stitch tolerance 0.5000"],
+        controls: &[
+            "Mesh Patch Control",
+            "Max edge length 10.0000",
+            "Stitch tolerance 0.5000",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Mesh Positioning",
@@ -142,7 +164,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: Some("Select a mesh to transform."),
         buttons: &["Reset", "Go", "Undo All"],
         enabled_before_rig: &[],
-        controls: &["Mesh Positioning Control", "Deviation Average", "Buttons: Reset, Go, Undo All"],
+        controls: &[
+            "Mesh Positioning Control",
+            "Deviation Average",
+            "Buttons: Reset, Go, Undo All",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Mesh Repair",
@@ -155,7 +181,8 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &["Check", "Repair"],
         enabled_before_rig: &[],
         controls: &[
-            "Mesh Repair Control", "Number of triangles, vertices, boundaries and components",
+            "Mesh Repair Control",
+            "Number of triangles, vertices, boundaries and components",
             "Viewport buttons: Check and Repair",
         ],
     },
@@ -181,7 +208,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: Some("Select a mesh."),
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
-        controls: &["Mesh Subset Control", "Selection mode: Normal Angle", "Max angle 3.0000"],
+        controls: &[
+            "Mesh Subset Control",
+            "Selection mode: Normal Angle",
+            "Max angle 3.0000",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Surface from Mesh",
@@ -194,7 +225,9 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Surface From Mesh Control", "U Degree 3; V Degree 3", "Max angle to normal 3.0000",
+            "Surface From Mesh Control",
+            "U Degree 3; V Degree 3",
+            "Max angle to normal 3.0000",
         ],
     },
     SurfacingOptionWindowSpec {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Conditional source attribution using the same profile input converter as region discovery.
-use oblikovati_part::legacy::kernel::sketch_prism::regions::input::profile;
 use martensite_tkbo::profile_extrusion::ProfileCurve;
 use oblikovati_model::{
     history::{ConditionalPointDisplacement, ConditionalProjectedSketchRoot},
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
+use oblikovati_part::legacy::kernel::sketch_prism::regions::input::profile;
 use std::collections::BTreeMap;
 
 /// One exact converted profile line and its converter-selected endpoints.

@@ -91,7 +91,8 @@ fn sample() -> ProjectConfiguration {
 
 #[test]
 fn go_project_round_trip_keeps_recorded_paths_and_order() {
-    let project = ProjectConfiguration::decode(include_bytes!("../fixtures/go-project.opj")).unwrap();
+    let project =
+        ProjectConfiguration::decode(include_bytes!("../fixtures/go-project.opj")).unwrap();
     assert_eq!(project, sample());
     assert_eq!(
         ProjectConfiguration::decode(&project.encode().unwrap()).unwrap(),

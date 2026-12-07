@@ -52,7 +52,16 @@ pub(super) fn build_cage_geometry(
                     FreeformBoxDirection::OneSide => (0.0, s.height_cm),
                     FreeformBoxDirection::Symmetric => (-s.height_cm * 0.5, s.height_cm * 0.5),
                 };
-                push_box_cage(&mut verts, &mut faces, base, s.center_cm, s.length_cm * 0.5, s.width_cm * 0.5, z0, z1);
+                push_box_cage(
+                    &mut verts,
+                    &mut faces,
+                    base,
+                    s.center_cm,
+                    s.length_cm * 0.5,
+                    s.width_cm * 0.5,
+                    z0,
+                    z1,
+                );
             }
             FreeformPrimitive::Plane(s) => {
                 let nx = s.length_faces.max(1) as usize;
@@ -88,7 +97,11 @@ pub(super) fn build_cage_geometry(
                     let z = z0 + (j as f64 / h as f64) * (z1 - z0);
                     for i in 0..n {
                         let ang = TAU * (i as f64 / n as f64);
-                        verts.push([cx + s.radius_cm * ang.cos(), cy + s.radius_cm * ang.sin(), z]);
+                        verts.push([
+                            cx + s.radius_cm * ang.cos(),
+                            cy + s.radius_cm * ang.sin(),
+                            z,
+                        ]);
                     }
                 }
                 let ni = n as i64;

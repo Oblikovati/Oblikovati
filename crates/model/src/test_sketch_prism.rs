@@ -209,11 +209,8 @@ pub fn selected_prism_document() -> DocumentSnapshot {
     document
 }
 /// Share the parameter-backed stored source without evaluated coordinates; example: `selected_prism_definition().recipe()`.
-pub fn selected_prism_definition() -> crate::feature::sketch_prism::SketchPrismDefinition
-{
-    use crate::feature::{
-        sketch_prism::SketchPrismDefinition, work_geometry::DatumLength,
-    };
+pub fn selected_prism_definition() -> crate::feature::sketch_prism::SketchPrismDefinition {
+    use crate::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
     SketchPrismDefinition::new(
         SKETCH,
         selected_sketch_boundary(),

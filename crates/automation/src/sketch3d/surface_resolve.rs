@@ -11,9 +11,7 @@ use oblikovati_martensite::NamedSolid;
 use oblikovati_model::{
     feature::{
         FeatureId,
-        surfacing_feature::{
-            SurfacingGeometryRef, resolve_surface_ref, resolve_work_plane_ref,
-        },
+        surfacing_feature::{SurfacingGeometryRef, resolve_surface_ref, resolve_work_plane_ref},
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::DocumentGuid,
@@ -23,7 +21,11 @@ use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::W
 
 /// Resolve a face reference (hex face key, `"featureName"`, `"featureName:faceIndex"`, or
 /// `"bodyIndex:faceIndex"`) against evaluated B-Rep bodies or document surfacing features.
-pub(super) fn resolve_face_target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn resolve_face_target<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &mut FileWorkspace<O, W, F>,
     part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
@@ -32,7 +34,9 @@ pub(super) fn resolve_face_target<O: TransactionObserver, W: WorkspaceObserver, 
 ) -> Result<ResolvedSurface, Error> {
     let trimmed = raw_ref.trim();
     if trimmed.is_empty() {
-        return Err(Error("sketch3d.addSurfaceCurve: empty face reference".into()));
+        return Err(Error(
+            "sketch3d.addSurfaceCurve: empty face reference".into(),
+        ));
     }
     if let Some(surface) =
         try_resolve_brep_face(files, part_update, part_topology, document, trimmed)?
@@ -164,7 +168,10 @@ fn sample_brep_face(
     let probe = body
         .body_face_evaluate(history, guid, face_key, FACE_EVAL_TANGENTS, &[])
         .map_err(Error)?;
-    let pr = probe.param_range.as_deref().unwrap_or(&[0.0, 0.0, 1.0, 1.0]);
+    let pr = probe
+        .param_range
+        .as_deref()
+        .unwrap_or(&[0.0, 0.0, 1.0, 1.0]);
     let (u0, v0, u1, v1) = if pr.len() == 4 {
         (pr[0], pr[1], pr[2], pr[3])
     } else {
@@ -216,9 +223,24 @@ fn feature_name_or_default(
 
 fn origin_plane(name: &str) -> Option<super::surface_eval::PlaneFrame> {
     match name.to_ascii_lowercase().as_str() {
-        "xy" | "xy plane" => Some(([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0])),
-        "yz" | "yz plane" => Some(([0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])),
-        "xz" | "xz plane" => Some(([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0])),
+        "xy" | "xy plane" => Some((
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        )),
+        "yz" | "yz plane" => Some((
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+        )),
+        "xz" | "xz plane" => Some((
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 0.0],
+        )),
         _ => None,
     }
 }

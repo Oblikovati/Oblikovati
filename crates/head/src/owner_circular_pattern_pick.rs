@@ -249,7 +249,7 @@ fn source_seed_center(
     match feature.definition() {
         PartFeatureDefinition::SketchEmboss(emboss) => {
             let part_snap = snapshot.part_eval_snapshot();
-    let resolved = emboss.resolve_for_replay(&part_snap, datums).ok()?;
+            let resolved = emboss.resolve_for_replay(&part_snap, datums).ok()?;
             Some(resolved.sketch.plane.recipe().origin)
         }
         _ => None,

@@ -97,7 +97,11 @@ fn w2a_g1_nurbs_readback_and_brep_to_definition_round_trip() {
         .with_part_topology(&mut replay)
         .with_transient_brep(&mut brep);
 
-    add_feature_json(&host, "skin", planar_skin_args("SkinG1", 0.0, 4.0, 5.0, 5.0));
+    add_feature_json(
+        &host,
+        "skin",
+        planar_skin_args("SkinG1", 0.0, 4.0, 5.0, 5.0),
+    );
 
     let bodies: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &EmptyObject {}).unwrap();
     let body_list = bodies.bodies.unwrap();
@@ -168,7 +172,10 @@ fn w2a_g1_nurbs_readback_and_brep_to_definition_round_trip() {
         &json!({ "definition": exported["definition"] }),
     )
     .unwrap();
-    assert!(recreated.handle > 0, "expected valid handle, got {recreated:?}");
+    assert!(
+        recreated.handle > 0,
+        "expected valid handle, got {recreated:?}"
+    );
     assert!(recreated.issues.is_none());
 }
 
@@ -251,7 +258,13 @@ fn w2a_g2_edge_evaluate_and_face_curvature_with_body_key() {
         &json!({ "bodyKey": body_key, "faceKey": face_key, "mode": "secondDerivatives" }),
     )
     .unwrap();
-    assert_eq!(face_d2["secondDerivatives"][0]["duu"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        face_d2["secondDerivatives"][0]["duu"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
 }
 
 #[test]
@@ -261,8 +274,16 @@ fn w2a_g3_analysis_continuity_surface_edge_and_curve_endpoints() {
         .with_part_topology(&mut replay)
         .with_transient_brep(&mut brep);
 
-    add_feature_json(&host, "skin", planar_skin_args("PatchA", 0.0, 4.0, 0.0, 0.0));
-    add_feature_json(&host, "skin", planar_skin_args("PatchB", 4.0, 8.0, 0.0, 0.0));
+    add_feature_json(
+        &host,
+        "skin",
+        planar_skin_args("PatchA", 0.0, 4.0, 0.0, 0.0),
+    );
+    add_feature_json(
+        &host,
+        "skin",
+        planar_skin_args("PatchB", 4.0, 8.0, 0.0, 0.0),
+    );
 
     let bodies: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &EmptyObject {}).unwrap();
     let b_list = bodies.bodies.unwrap();
@@ -310,8 +331,16 @@ fn w2a_g3_analysis_continuity_surface_edge_and_curve_endpoints() {
 
     let curve_a = NurbsCurve3D::line([0.0, 0.0, 0.0], [4.0, 0.0, 0.0]);
     let curve_b = NurbsCurve3D::line([4.0, 0.0, 0.0], [8.0, 0.0, 0.0]);
-    add_feature_json(&host, "curve3d", json!({ "name": "CrvA", "mode": "cv", "curve": curve_a }));
-    add_feature_json(&host, "curve3d", json!({ "name": "CrvB", "mode": "cv", "curve": curve_b }));
+    add_feature_json(
+        &host,
+        "curve3d",
+        json!({ "name": "CrvA", "mode": "cv", "curve": curve_a }),
+    );
+    add_feature_json(
+        &host,
+        "curve3d",
+        json!({ "name": "CrvB", "mode": "cv", "curve": curve_b }),
+    );
 
     let bodies2: BodyListResult = wire_call(&host, METHOD_BODY_LIST, &EmptyObject {}).unwrap();
     let b2 = bodies2.bodies.unwrap();
@@ -346,7 +375,11 @@ fn w2a_g4_and_g13_rich_features_get_edit_and_dependencies() {
     )
     .unwrap();
 
-    let skin_add = add_feature_json(&host, "skin", planar_skin_args("BaseSkin", 0.0, 4.0, 0.0, 0.0));
+    let skin_add = add_feature_json(
+        &host,
+        "skin",
+        planar_skin_args("BaseSkin", 0.0, 4.0, 0.0, 0.0),
+    );
     let skin_id = skin_add["id"].as_u64().unwrap();
 
     let off_add = add_feature_json(
@@ -385,12 +418,30 @@ fn w2a_g4_and_g13_rich_features_get_edit_and_dependencies() {
     .unwrap();
     assert_eq!(edited["feature"]["scalars"][0]["expression"], "25 mm");
 
-    let off_deps: serde_json::Value =
-        wire_call(&host, METHOD_FEATURES_DEPENDENCIES, &json!({ "id": off_id })).unwrap();
-    assert!(off_deps["featureIds"].as_array().unwrap().contains(&json!(skin_id)));
+    let off_deps: serde_json::Value = wire_call(
+        &host,
+        METHOD_FEATURES_DEPENDENCIES,
+        &json!({ "id": off_id }),
+    )
+    .unwrap();
+    assert!(
+        off_deps["featureIds"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(skin_id))
+    );
     assert!(!off_deps["parameterIds"].as_array().unwrap().is_empty());
 
-    let skin_deps: serde_json::Value =
-        wire_call(&host, METHOD_FEATURES_DEPENDENCIES, &json!({ "id": skin_id })).unwrap();
-    assert!(skin_deps["dependentFeatureIds"].as_array().unwrap().contains(&json!(off_id)));
+    let skin_deps: serde_json::Value = wire_call(
+        &host,
+        METHOD_FEATURES_DEPENDENCIES,
+        &json!({ "id": skin_id }),
+    )
+    .unwrap();
+    assert!(
+        skin_deps["dependentFeatureIds"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(off_id))
+    );
 }

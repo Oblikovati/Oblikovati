@@ -109,7 +109,10 @@ fn draw_inspect_diagnostic_toggles(
     let shader_toggle = |mode: M| {
         let is_on = active_mode == Some(mode);
         let next = if is_on { None } else { Some(mode) };
-        (is_on, GuiShellAction::AdvancedSurfacing(A::SetDiagnosticShader(next)))
+        (
+            is_on,
+            GuiShellAction::AdvancedSurfacing(A::SetDiagnosticShader(next)),
+        )
     };
     let entries = [
         ("Zebra", shader_toggle(M::Zebra)),
