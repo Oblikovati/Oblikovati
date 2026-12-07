@@ -157,58 +157,114 @@ fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
 }
 
 fn workspace_tests(runner: &dyn Runner, workspace: &Metadata) -> BuildResult<()> {
+    workspace_tests_with_options(runner, workspace, false)
+}
+
+fn workspace_tests_with_options(
+    runner: &dyn Runner,
+    workspace: &Metadata,
+    ci_mode: bool,
+) -> BuildResult<()> {
     let root = &workspace.workspace_root;
     if nextest::available(runner, root) {
-        nextest::run_workspace(runner, root)?;
+        if ci_mode {
+            nextest::run_workspace_ci(runner, root)?;
+        } else {
+            nextest::run_workspace(runner, root)?;
+        }
         if nextest::is_secondary_partition(nextest::configured_partition().as_deref()) {
             return Ok(());
         }
         return doctests(runner, root);
     }
-    let serial = serial_packages(workspace)?;
+    run_cargo_workspace_tests(runner, workspace, ci_mode)
+}
+
+fn run_cargo_workspace_tests(
+    runner: &dyn Runner,
+    workspace: &Metadata,
+    ci_mode: bool,
+) -> BuildResult<()> {
+    let root = &workspace.workspace_root;
+    let env: &[(&str, &str)] = if ci_mode {
+        &[("OBK_BDD_REQUIRE_PINNED", "1")]
+    } else {
+        &[]
+    };
+    let exclude_legacy = ci_mode && root.join("crates/bdd-legacy/Cargo.toml").is_file();
+    let serial: Vec<String> = serial_packages(workspace)?
+        .into_iter()
+        .filter(|name| !(exclude_legacy && name == "oblikovati-bdd-legacy"))
+        .collect();
     if serial.is_empty() {
         stream_command(
             runner,
             root,
-            &[
-                "cargo",
-                "test",
-                "--locked",
-                "--workspace",
-                "--all-targets",
-                "--all-features",
-            ],
-            &[],
+            &cargo_workspace_test_base(exclude_legacy),
+            env,
         )?;
         return doctests(runner, root);
     }
     if serial.len() < workspace.packages.len() {
-        let mut parallel = vec![
-            "cargo",
-            "test",
-            "--locked",
-            "--workspace",
-            "--all-targets",
-            "--all-features",
-        ];
-        for name in &serial {
-            parallel.extend(["--exclude", name.as_str()]);
-        }
-        stream_command(runner, root, &parallel, &[])?;
-        let mut display = vec![
-            "cargo",
-            "test",
-            "--locked",
-            "--all-targets",
-            "--all-features",
-        ];
-        for name in &serial {
-            display.extend(["--package", name.as_str()]);
-        }
-        execute_tests(runner, root, &display)?;
+        run_split_cargo_tests(runner, root, &serial, exclude_legacy, env)?;
         return doctests(runner, root);
     }
-    workspace_command(runner, root, "test")
+    stream_tests(
+        runner,
+        root,
+        &cargo_workspace_test_base(exclude_legacy),
+        env,
+    )?;
+    doctests(runner, root)
+}
+
+fn run_split_cargo_tests(
+    runner: &dyn Runner,
+    root: &Path,
+    serial: &[String],
+    exclude_legacy: bool,
+    env: &[(&str, &str)],
+) -> BuildResult<()> {
+    let mut parallel = cargo_workspace_test_base(exclude_legacy);
+    for name in serial {
+        parallel.extend(["--exclude", name.as_str()]);
+    }
+    stream_command(runner, root, &parallel, env)?;
+    let mut display = vec![
+        "cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "--all-features",
+    ];
+    for name in serial {
+        display.extend(["--package", name.as_str()]);
+    }
+    stream_tests(runner, root, &display, env)
+}
+
+fn cargo_workspace_test_base(exclude_legacy: bool) -> Vec<&'static str> {
+    let mut cmd = vec![
+        "cargo",
+        "test",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--all-features",
+    ];
+    if exclude_legacy {
+        cmd.extend(["--exclude", "oblikovati-bdd-legacy"]);
+    }
+    cmd
+}
+
+pub(crate) fn run_ci_tests(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let workspaces = inventory(root, runner)?;
+    check_display_env(&workspaces)?;
+    for workspace in &workspaces {
+        workspace_tests_with_options(runner, workspace, true)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<()> {

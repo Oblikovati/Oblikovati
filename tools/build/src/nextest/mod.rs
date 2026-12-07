@@ -40,6 +40,11 @@ pub(crate) fn run_workspace(runner: &dyn Runner, workspace: &Path) -> BuildResul
     run_workspace_with_partition(runner, workspace, partition.as_deref())
 }
 
+pub(crate) fn run_workspace_ci(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
+    let partition = configured_partition();
+    run_workspace_ci_with_partition(runner, workspace, partition.as_deref())
+}
+
 const WORKSPACE_NEXTEST_ARGS: &[&str] = &[
     "nextest",
     "run",
@@ -62,6 +67,28 @@ pub(crate) fn run_workspace_with_partition(
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     println!("+ cargo {}", args.join(" "));
     runner.stream_env(workspace, "cargo", &args, &[])
+}
+
+pub(crate) fn run_workspace_ci_with_partition(
+    runner: &dyn Runner,
+    workspace: &Path,
+    partition: Option<&str>,
+) -> BuildResult<()> {
+    let mut owned: Vec<String> = WORKSPACE_NEXTEST_ARGS.iter().map(|s| (*s).into()).collect();
+    if workspace.join("crates/bdd-legacy/Cargo.toml").is_file() {
+        owned.extend(["--exclude".into(), "oblikovati-bdd-legacy".into()]);
+    }
+    if let Some(spec) = partition {
+        owned.push(format!("--partition={spec}"));
+    }
+    let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+    println!("+ cargo {}", args.join(" "));
+    runner.stream_env(
+        workspace,
+        "cargo",
+        &args,
+        &[("OBK_BDD_REQUIRE_PINNED", "1")],
+    )
 }
 
 pub(crate) fn run_gate_coverage_lcov(

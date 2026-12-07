@@ -8,6 +8,7 @@ use std::cell::RefCell;
 struct StubRunner {
     version: Option<&'static str>,
     calls: RefCell<Vec<Vec<String>>>,
+    envs: RefCell<Vec<Vec<(String, String)>>>,
 }
 
 impl Runner for StubRunner {
@@ -32,11 +33,17 @@ impl Runner for StubRunner {
         _root: &Path,
         program: &str,
         arguments: &[&str],
-        _environment: &[(&str, &str)],
+        environment: &[(&str, &str)],
     ) -> BuildResult<()> {
         let mut call = vec![program.to_owned()];
         call.extend(arguments.iter().map(|arg| (*arg).to_owned()));
         self.calls.borrow_mut().push(call);
+        self.envs.borrow_mut().push(
+            environment
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+        );
         Ok(())
     }
 }
@@ -46,6 +53,7 @@ fn detects_nextest_and_dispatches_workspace_and_gate_coverage() {
     let with_nextest = StubRunner {
         version: Some("cargo-nextest 0.9.148\n"),
         calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
     };
     assert!(available(&with_nextest, Path::new(".")));
     run_workspace_with_partition(&with_nextest, Path::new("."), None).unwrap();
@@ -65,6 +73,7 @@ fn detects_nextest_and_dispatches_workspace_and_gate_coverage() {
     let without_nextest = StubRunner {
         version: None,
         calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
     };
     assert!(!available(&without_nextest, Path::new(".")));
     run_gate_coverage_with_options(
@@ -90,6 +99,7 @@ fn forwards_partition_and_lcov_flags_when_configured() {
     let with_nextest = StubRunner {
         version: Some("cargo-nextest 0.9.148\n"),
         calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
     };
     run_workspace_with_partition(&with_nextest, Path::new("."), Some("hash:2/4")).unwrap();
     run_gate_coverage_with_options(
@@ -120,6 +130,7 @@ fn dispatches_tier_aware_headless_display_and_bdd_suites() {
     let runner = StubRunner {
         version: Some("cargo-nextest 0.9.148\n"),
         calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
     };
     let excludes = vec!["oblikovati-viewport".into(), "oblikovati-head".into()];
     run_headless_coverage(
@@ -183,4 +194,43 @@ fn dispatches_tier_aware_headless_display_and_bdd_suites() {
             .any(|w| w == ["-p", "oblikovati-viewport"])
     );
     assert!(calls[4].ends_with(&["--".into(), "--test-threads=1".into()]));
+}
+
+#[test]
+fn ci_native_excludes_only_legacy_bdd_and_requires_pinned_scenarios() {
+    let dir = tempfile::tempdir().unwrap();
+    let runner = StubRunner {
+        version: Some("cargo-nextest 0.9.148\n"),
+        calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
+    };
+    run_workspace_ci_with_partition(&runner, dir.path(), Some("hash:2/4")).unwrap();
+
+    let legacy_dir = dir.path().join("crates/bdd-legacy");
+    std::fs::create_dir_all(&legacy_dir).unwrap();
+    std::fs::write(
+        legacy_dir.join("Cargo.toml"),
+        "[package]\nname = \"oblikovati-bdd-legacy\"\n",
+    )
+    .unwrap();
+    run_workspace_ci_with_partition(&runner, dir.path(), Some("hash:3/4")).unwrap();
+
+    let calls = runner.calls.borrow();
+    let envs = runner.envs.borrow();
+    assert!(!calls[0].contains(&"--exclude".to_owned()));
+    assert!(calls[0].contains(&"--partition=hash:2/4".to_owned()));
+    assert_eq!(envs[0], vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]);
+
+    assert!(
+        calls[1]
+            .windows(2)
+            .any(|w| w == ["--exclude", "oblikovati-bdd-legacy"])
+    );
+    assert!(
+        !calls[1]
+            .windows(2)
+            .any(|w| w == ["--exclude", "oblikovati-bdd"])
+    );
+    assert!(calls[1].contains(&"--partition=hash:3/4".to_owned()));
+    assert_eq!(envs[1], vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]);
 }

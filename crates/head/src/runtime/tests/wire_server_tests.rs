@@ -126,29 +126,32 @@ fn automation_tcp_server_round_trips_public_wire_request_via_ui_drain() {
         let mut reader = BufReader::new(stream);
         let mut reply = String::new();
         reader.read_line(&mut reply).unwrap();
-        serde_json::from_str::<WireResponse>(&reply).unwrap()
+        reply.trim().to_owned()
     });
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    loop {
+    let expected = loop {
         let batch = server.drain_pending();
         if !batch.is_empty() {
+            let mut last_expected = None;
             for pending in batch {
                 let mut cap = dummy_capture;
                 let res = dispatch_wire_request(&mut rt, &pending.request, &mut cap);
+                assert_eq!(res.id, 42);
+                assert!(res.error.is_none());
+                assert!(res.ok.is_some());
+                last_expected = Some(serde_json::to_string(&res).unwrap());
                 pending.respond(res);
             }
-            break;
+            break last_expected.expect("expected dispatched reply");
         }
         assert!(
             std::time::Instant::now() < deadline,
             "timed out waiting for TCP RPC"
         );
         std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    };
 
     let reply = client.join().unwrap();
-    assert_eq!(reply.id, 42);
-    assert!(reply.error.is_none());
-    assert!(reply.ok.is_some());
+    assert_eq!(reply, expected);
 }

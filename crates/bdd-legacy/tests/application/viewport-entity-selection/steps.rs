@@ -294,7 +294,7 @@ fn inventor_fixture_opens_solid_and_3d_sketches_for_viewport_selection() {
 
     let mut world = ApplicationWorld::new();
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../persistence/tests/fixtures/viewport-selection-solid.ipt");
+        .join("../part/src/tests/codec_part/fixtures/viewport-selection-solid.ipt");
     let request = OpenDocumentArgs {
         full_document_name: fixture.to_string_lossy().into_owned(),
         visible: true,

@@ -263,12 +263,34 @@ impl DesktopPartScenes {
         feature: FeatureId,
         only: Option<&[u8]>,
     ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-        if let Some(cache) = self.face_mesh_cache.as_ref()
-            && cache.source == (session.document_id(), session.generation())
-            && let Some(cached) = cache.feature_boundary_segments(feature, only)
-        {
-            return cached;
+        let mut outline = match self.cached_feature_edges(session, feature, only) {
+            Some(cached) => cached?,
+            None => self.uncached_feature_edges(session, document, feature, only)?,
+        };
+        sort_edge_segments(&mut outline);
+        Ok(outline)
+    }
+
+    fn cached_feature_edges<O: TransactionObserver>(
+        &self,
+        session: &oblikovati_session::DocumentSession<O>,
+        feature: FeatureId,
+        only: Option<&[u8]>,
+    ) -> Option<Result<Vec<[[f64; 3]; 2]>, String>> {
+        let cache = self.face_mesh_cache.as_ref()?;
+        if cache.source != (session.document_id(), session.generation()) {
+            return None;
         }
+        cache.feature_boundary_segments(feature, only)
+    }
+
+    fn uncached_feature_edges<O: TransactionObserver>(
+        &self,
+        session: &oblikovati_session::DocumentSession<O>,
+        document: DocumentGuid,
+        feature: FeatureId,
+        only: Option<&[u8]>,
+    ) -> Result<Vec<[[f64; 3]; 2]>, String> {
         let evaluation = self.current(session)?;
         if let Some(key) = only {
             return evaluation.inspect_body_reference(feature, key, |body| {
@@ -335,6 +357,19 @@ impl DesktopPartScenes {
     }
 }
 
+fn sort_edge_segments(segments: &mut [[[f64; 3]; 2]]) {
+    segments.sort_by(|a, b| {
+        a.as_flattened()
+            .iter()
+            .zip(b.as_flattened().iter())
+            .find_map(|(x, y)| match x.total_cmp(y) {
+                std::cmp::Ordering::Equal => None,
+                ord => Some(ord),
+            })
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,5 +412,26 @@ mod tests {
         assert!(!scenes.presentation_invalidated);
         scenes.set_selected_faces(None);
         assert!(scenes.presentation_invalidated);
+    }
+
+    #[test]
+    fn sort_edge_segments_orders_permutations_deterministically() {
+        let mut left = vec![
+            [[0.0, 3.0, 2.0], [0.0, 0.0, 2.0]],
+            [[4.0, 0.0, 2.0], [4.0, 3.0, 2.0]],
+            [[0.0, 0.0, 2.0], [4.0, 0.0, 2.0]],
+            [[4.0, 3.0, 2.0], [0.0, 3.0, 2.0]],
+        ];
+        let mut right = vec![
+            [[4.0, 0.0, 2.0], [4.0, 3.0, 2.0]],
+            [[0.0, 0.0, 2.0], [4.0, 0.0, 2.0]],
+            [[0.0, 3.0, 2.0], [0.0, 0.0, 2.0]],
+            [[4.0, 3.0, 2.0], [0.0, 3.0, 2.0]],
+        ];
+        sort_edge_segments(&mut left);
+        sort_edge_segments(&mut right);
+        assert_eq!(left, right);
+        assert_eq!(left[0], [[0.0, 0.0, 2.0], [4.0, 0.0, 2.0]]);
+        assert_eq!(left[3], [[4.0, 3.0, 2.0], [0.0, 3.0, 2.0]]);
     }
 }
