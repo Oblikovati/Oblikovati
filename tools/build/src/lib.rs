@@ -213,20 +213,24 @@ fn ci_native(root: &Path, runner: &dyn Runner, target: &str) -> BuildResult<()> 
         quality::run(root, runner, "lint")?;
         return quality::run(root, runner, "build");
     }
-    native(root, runner)
+    run_native_sequence(root, runner, true)
 }
 
 fn native(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    let tasks: &[&str] =
-        if nextest::is_secondary_partition(nextest::configured_partition().as_deref()) {
-            &["build", "test"]
-        } else {
-            &["lint", "build", "test"]
-        };
-    for task in tasks {
-        quality::run(root, runner, task)?;
+    run_native_sequence(root, runner, false)
+}
+
+fn run_native_sequence(root: &Path, runner: &dyn Runner, ci_mode: bool) -> BuildResult<()> {
+    let secondary = nextest::is_secondary_partition(nextest::configured_partition().as_deref());
+    if !secondary {
+        quality::run(root, runner, "lint")?;
     }
-    Ok(())
+    quality::run(root, runner, "build")?;
+    if ci_mode {
+        quality::run_ci_tests(root, runner)
+    } else {
+        quality::run(root, runner, "test")
+    }
 }
 
 #[cfg(test)]
