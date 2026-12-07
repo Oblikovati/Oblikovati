@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [workspace]
-members = ["tools/build", "crates/foundation", "crates/storage", "crates/command-core", "crates/parameters", "crates/assets", "crates/sketch", "crates/part", "crates/assembly", "crates/workspace", "crates/model", "crates/persistence", "crates/session", "crates/cli", "crates/automation", "crates/solve", "crates/martensite", "crates/drawing", "crates/addin-host", "crates/script", "crates/viewport", "crates/head", "crates/gui", "crates/web", "crates/bdd", "crates/bdd-legacy"]
+members = ["tools/build", "crates/foundation", "crates/storage", "crates/updater", "crates/command-core", "crates/parameters", "crates/assets", "crates/sketch", "crates/part", "crates/assembly", "crates/workspace", "crates/model", "crates/persistence", "crates/session", "crates/cli", "crates/automation", "crates/solve", "crates/martensite", "crates/drawing", "crates/addin-host", "crates/script", "crates/viewport", "crates/head", "crates/gui", "crates/web", "crates/bdd", "crates/bdd-legacy"]
 resolver = "3"
 
 [workspace.package]
