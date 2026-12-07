@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Bounded condition-based wait helpers replacing arbitrary `sleep()` loops in BDD scenarios.
+//! Bounded `pump_until(predicate, max_frames)` waiter replacing arbitrary frame-count loops.
 
-use std::{
-    fmt, thread,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
-/// Result of a bounded [`pump_until`] wait that satisfied its predicate.
+/// Successful result of a bounded [`pump_until`] wait.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PumpOutcome {
-    pub frames: usize,
+    pub frames_pumped: usize,
     pub elapsed: Duration,
 }
 
-/// Structured timeout error returned when [`pump_until`] exhausts its frame budget.
+/// Diagnostic failure emitted when [`pump_until`] exhausts its frame budget.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PumpTimeoutError {
     pub label: String,
@@ -21,11 +18,11 @@ pub struct PumpTimeoutError {
     pub elapsed: Duration,
 }
 
-impl fmt::Display for PumpTimeoutError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for PumpTimeoutError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "pump_until({:?}): predicate did not become true within {} frames ({:?})",
+            "pump_until({:?}): predicate did not become true within {} frame(s) ({:?})",
             self.label, self.max_frames, self.elapsed
         )
     }
@@ -33,10 +30,7 @@ impl fmt::Display for PumpTimeoutError {
 
 impl std::error::Error for PumpTimeoutError {}
 
-/// Pump frames until `predicate` returns `Ok(true)` or `max_frames` frames have been pumped.
-///
-/// `step` is called once per frame iteration (for example `runtime.stepFrame` or yielding to the
-/// live window loop) before re-evaluating `predicate`.
+/// Pump at most `max_frames` iterations until `predicate()` returns `Ok(true)`.
 pub fn pump_until<S, P>(
     label: impl Into<String>,
     max_frames: usize,
@@ -49,29 +43,61 @@ where
     P: FnMut() -> Result<bool, String>,
 {
     let label = label.into();
-    let started = Instant::now();
+    let start = Instant::now();
     if predicate()? {
-        return Ok(PumpOutcome {
-            frames: 0,
-            elapsed: started.elapsed(),
-        });
+        return Ok(PumpOutcome::zero(start));
     }
+    pump_loop(
+        &label,
+        max_frames,
+        poll_interval,
+        start,
+        &mut step,
+        &mut predicate,
+    )
+}
+
+fn pump_loop(
+    label: &str,
+    max_frames: usize,
+    poll: Duration,
+    start: Instant,
+    step: &mut dyn FnMut(usize) -> Result<(), String>,
+    predicate: &mut dyn FnMut() -> Result<bool, String>,
+) -> Result<PumpOutcome, String> {
     for frame in 1..=max_frames {
         step(frame)?;
+        if !poll.is_zero() {
+            std::thread::sleep(poll);
+        }
         if predicate()? {
-            return Ok(PumpOutcome {
-                frames: frame,
-                elapsed: started.elapsed(),
-            });
-        }
-        if !poll_interval.is_zero() {
-            thread::sleep(poll_interval);
+            return Ok(PumpOutcome::at(frame, start));
         }
     }
-    Err(PumpTimeoutError {
-        label,
+    Err(timeout_message(label, max_frames, start))
+}
+
+impl PumpOutcome {
+    fn zero(start: Instant) -> Self {
+        Self {
+            frames_pumped: 0,
+            elapsed: start.elapsed(),
+        }
+    }
+
+    fn at(frames_pumped: usize, start: Instant) -> Self {
+        Self {
+            frames_pumped,
+            elapsed: start.elapsed(),
+        }
+    }
+}
+
+fn timeout_message(label: &str, max_frames: usize, start: Instant) -> String {
+    PumpTimeoutError {
+        label: label.to_owned(),
         max_frames,
-        elapsed: started.elapsed(),
+        elapsed: start.elapsed(),
     }
-    .to_string())
+    .to_string()
 }

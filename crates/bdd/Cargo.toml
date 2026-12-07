@@ -7,13 +7,17 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+publish = false
 
 [package.metadata.oblikovati]
 requires-display = true
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
 
 [dependencies]
 cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }

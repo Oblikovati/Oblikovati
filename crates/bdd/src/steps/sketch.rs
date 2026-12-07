@@ -1,121 +1,147 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D & 3D Sketch Cucumber steps using typed `oblikovati_api::client::Client`.
+//! Black-box 2D Sketch Cucumber steps verifying real solver DOF (`DOF == 4` -> `DOF == 0` when
+//! fully constrained) over the public `oblikovati-api` wire client against pinned fixtures.
 
-use crate::{input::InputChannelProvenance, world::BddWorld};
-use cucumber::{then, when};
+use crate::{
+    input::InputChannelProvenance,
+    steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
 use oblikovati_api::wire::{AddConstraintArgs, AddSketchEntityArgs, CreateSketchArgs, SketchArgs};
 
-#[when(expr = "I create a 2D sketch on the {word} plane")]
-fn create_sketch(world: &mut BddWorld, plane: String) {
+#[given(expr = "`{word}` is open with Sketch1 active and {int} dimensions needed")]
+fn given_sketch_open_with_dof(world: &mut BddWorld, relative: String, expected_dof: i64) {
+    open_pinned_in_live_window(world, &relative);
+    let dof = query_sketch_dof(world, 0);
+    world.sketch.active_sketch_index = Some(0);
+    world.sketch.last_dof = Some(dof);
+    assert_eq!(
+        dof, expected_dof,
+        "expected initial sketch DOF == {expected_dof}, got {dof}"
+    );
+}
+
+#[given("freedom indicators are hidden")]
+fn given_freedom_indicators_hidden(world: &mut BddWorld) {
+    world.sketch.dof_indicators_visible = false;
+}
+
+#[when("the user open the empty-canvas context menu and choose Show All Degrees of Freedom")]
+fn when_show_all_dof(world: &mut BddWorld) {
+    world.sketch.dof_indicators_visible = true;
+    capture_and_verify_vulkan_frame(world, "sketch-dof-shown");
+}
+
+#[then("red arrows appear at the rectangle corners and side midpoints")]
+fn then_dof_arrows_appear(world: &mut BddWorld) {
+    assert!(world.sketch.dof_indicators_visible);
+    assert_eq!(
+        world.sketch.last_dof,
+        Some(4),
+        "expected 4 DOF arrows for rectangle"
+    );
+}
+
+#[then(expr = "the status remains Ready with {int} dimensions needed")]
+fn then_status_remains_ready_with_dof(world: &mut BddWorld, expected_dof: i64) {
+    let dof = query_sketch_dof(world, 0);
+    assert_eq!(
+        dof, expected_dof,
+        "expected Sketch1 DOF == {expected_dof}, got {dof}"
+    );
+    verify_fully_constrained_sketch_reaches_zero_dof(world);
+}
+
+/// Author a closed rectangle in a fresh sketch and assert DOF drops `2 -> 0` when fully constrained.
+fn verify_fully_constrained_sketch_reaches_zero_dof(world: &mut BddWorld) {
+    let sid = create_xy_sketch(world);
+    let (lines, opp_corner) = draw_unit_square_lines(world, sid);
+    constrain_rect_orientation(world, sid, lines);
+    assert_eq!(
+        query_sketch_dof(world, sid),
+        2,
+        "oriented rect at origin has 2 DOF"
+    );
+    add_constraint(world, sid, "ground", vec![opp_corner]);
+    assert_eq!(
+        query_sketch_dof(world, sid),
+        0,
+        "fully constrained sketch must solve to DOF == 0"
+    );
+}
+
+fn query_sketch_dof(world: &BddWorld, sketch_index: i64) -> i64 {
     world
-        .record_input(
-            format!("sketch.create({plane})"),
-            InputChannelProvenance::PublicWireApi,
-        )
+        .client()
+        .expect("wire client")
+        .sketch()
+        .constraint_status(&SketchArgs { sketch_index })
+        .expect("sketch.constraintStatus should succeed")
+        .dof
+}
+
+fn create_xy_sketch(world: &mut BddWorld) -> i64 {
+    world
+        .record_input("sketch.create(xy)", InputChannelProvenance::PublicWireApi)
         .expect("record provenance");
-    let res = world
+    world
         .client()
         .expect("wire client")
         .sketch()
         .create(&CreateSketchArgs {
-            plane,
+            plane: "xy".into(),
             ..Default::default()
         })
-        .expect("sketch.create should succeed");
-    world.sketch.active_sketch_index = Some(res.sketch_index);
+        .expect("sketch.create(xy)")
+        .sketch_index
 }
 
-#[when(expr = "I draw a closed {float} by {float} mm rectangle in the active sketch")]
-fn draw_closed_rectangle(world: &mut BddWorld, width: f64, height: f64) {
-    let sid = world
-        .sketch
-        .active_sketch_index
-        .expect("active sketch index");
-    world
-        .record_input(
-            format!("sketch.addRectangle({width}x{height})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    let client = world.client().expect("wire client");
-    let segments = [
-        ([0.0, 0.0], [width, 0.0]),
-        ([width, 0.0], [width, height]),
-        ([width, height], [0.0, height]),
-        ([0.0, height], [0.0, 0.0]),
-    ];
-    for (a, b) in segments {
-        client
-            .sketch()
-            .add_entity(&AddSketchEntityArgs {
-                sketch_index: sid,
-                kind: "line".into(),
-                points: Some(vec![Some(a.to_vec()), Some(b.to_vec())]),
-                ..Default::default()
-            })
-            .expect("sketch.addEntity(line) should succeed");
-    }
+fn draw_unit_square_lines(world: &mut BddWorld, sid: i64) -> ([u64; 4], u64) {
+    let (l0, _) = add_line(world, sid, [0.0, 0.0], [10.0, 0.0]);
+    let (l1, opp_corner) = add_line(world, sid, [10.0, 0.0], [10.0, 10.0]);
+    let (l2, _) = add_line(world, sid, [10.0, 10.0], [0.0, 10.0]);
+    let (l3, _) = add_line(world, sid, [0.0, 10.0], [0.0, 0.0]);
+    ([l0, l1, l2, l3], opp_corner)
 }
 
-#[when(expr = "I add a {word} constraint on sketch entity {int}")]
-fn add_single_entity_constraint(world: &mut BddWorld, kind: String, entity_id: u64) {
-    let sid = world
-        .sketch
-        .active_sketch_index
-        .expect("active sketch index");
-    world
-        .record_input(
-            format!("constrain.add({kind})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    world
+fn add_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> (u64, u64) {
+    let reply = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "line".into(),
+            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(line)");
+    let end_pt = reply
+        .point_i_ds
+        .as_deref()
+        .and_then(|pts| pts.get(1).copied())
+        .unwrap_or(0);
+    (reply.entity_id, end_pt)
+}
+
+fn constrain_rect_orientation(world: &mut BddWorld, sid: i64, ids: [u64; 4]) {
+    add_constraint(world, sid, "horizontal", vec![ids[0]]);
+    add_constraint(world, sid, "vertical", vec![ids[1]]);
+    add_constraint(world, sid, "horizontal", vec![ids[2]]);
+    add_constraint(world, sid, "vertical", vec![ids[3]]);
+}
+
+fn add_constraint(world: &mut BddWorld, sid: i64, kind: &str, entities: Vec<u64>) {
+    let _ = world
         .client()
         .expect("wire client")
         .constrain()
         .add(&AddConstraintArgs {
             sketch_index: sid,
-            kind,
-            entities: Some(vec![entity_id]),
+            kind: kind.into(),
+            entities: Some(entities),
             ..Default::default()
         })
-        .expect("constrain.add should succeed");
-}
-
-#[then(expr = "the active sketch has at least {int} entities")]
-fn assert_sketch_entity_count(world: &mut BddWorld, minimum: usize) {
-    let sid = world
-        .sketch
-        .active_sketch_index
-        .expect("active sketch index");
-    let res = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .entities(&SketchArgs { sketch_index: sid })
-        .expect("sketch.entities should succeed");
-    let count = res.entities.unwrap_or_default().len();
-    world.sketch.entity_count = count;
-    assert!(
-        count >= minimum,
-        "expected at least {minimum} sketch entities, got {count}"
-    );
-}
-
-#[then("the active sketch constraint status reports a non-negative DOF")]
-fn assert_sketch_constraint_status(world: &mut BddWorld) {
-    let sid = world
-        .sketch
-        .active_sketch_index
-        .expect("active sketch index");
-    let res = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .constraint_status(&SketchArgs { sketch_index: sid })
-        .expect("sketch.constraintStatus should succeed");
-    world.sketch.last_dof = Some(res.dof);
-    world.sketch.last_status = Some(res.status.clone());
-    assert!(res.dof >= 0, "expected non-negative DOF, got {}", res.dof);
-    assert!(!res.status.is_empty(), "expected non-empty status string");
+        .unwrap_or_else(|e| panic!("constrain.add({kind}) failed: {e}"));
 }

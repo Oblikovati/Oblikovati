@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Modular black-box Cucumber step definitions split by bounded context (`shell`, `sketch`,
-//! `part`, `assembly`, `drawing`).
+//! Strictly black-box Cucumber step definitions for pinned `MCAD-Scenarios` across all six areas.
 
 pub mod assembly;
 pub mod drawing;
 pub mod part;
 pub mod shell;
 pub mod sketch;
+pub mod sketch3d;

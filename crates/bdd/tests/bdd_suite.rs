@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dedicated black-box Tier-3 BDD test entry points invoked by `cargo test -p oblikovati-bdd`
-//! and `cargo xtask bdd {steps,run}` across all six areas (`application`, `sketch`, `solid-model`,
-//! `assembly`, `drawing`, `sketch3d`).
+//! and `cargo xtask bdd {steps,run}` across all six areas against the pinned `MCAD-Scenarios`.
+
+#![allow(unused_crate_dependencies)]
 
 use oblikovati_bdd::{BddArea, run_area_scenarios, run_area_step_diagnostic};
 
@@ -18,7 +19,7 @@ fn application_step_bindings_cover_selected_source() {
     let report = run_area_step_diagnostic(area).expect("step diagnostic should succeed");
     assert!(
         report.scenario_count >= 1,
-        "area {} must contain at least 1 scenario",
+        "area {} must contain at least 1 pinned scenario",
         area.as_str()
     );
 }

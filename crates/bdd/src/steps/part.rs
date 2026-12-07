@@ -1,33 +1,75 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Solid-Model / Part Cucumber steps exercising real Martensite B-Rep extrusion,
-//! feature edit, physical properties, reference keys, and transactional undo/redo over the public wire.
+//! Black-box Solid-Model / Part Cucumber steps verifying Martensite B-Rep extrusion, exact
+//! analytic volume/area, and per-face analytic surface/normal/loop invariants via `oblikovati-api`.
 
-use crate::{input::InputChannelProvenance, world::BddWorld};
-use cucumber::{then, when};
+use crate::{
+    input::InputChannelProvenance,
+    steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyPhysicalPropertiesArgs, EditFeatureArgs, FeatureRefArgs, ScalarEdit,
+        AddFeatureArgs, AddSketchEntityArgs, BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs,
+        CreateSketchArgs,
     },
 };
 use serde_json::{Value, json};
 
-const VOLUME_TOL_CM3: f64 = 1.0e-2;
+const ANALYTIC_VOLUME_TOL_CM3: f64 = 1.0e-5; // tol:metric
+const ANALYTIC_AREA_TOL_CM2: f64 = 1.0e-5; // tol:metric
+const UNIT_NORMAL_TOL: f64 = 1.0e-6; // tol:unit_normal
 
-#[when(expr = "I extrude the active sketch by {string}")]
-fn extrude_active_sketch(world: &mut BddWorld, distance: String) {
-    let sid = world
-        .sketch
-        .active_sketch_index
-        .expect("active sketch index");
+#[given(expr = "{string} is open in the part modeling workspace")]
+fn given_part_open_in_workspace(world: &mut BddWorld, relative: String) {
+    open_pinned_in_live_window(world, &relative);
+}
+
+#[when("the user starts a sketch on the vertical origin plane")]
+fn when_start_vertical_origin_sketch(world: &mut BddWorld) {
+    world
+        .record_input("sketch.create(xy)", InputChannelProvenance::PublicWireApi)
+        .expect("record provenance");
+    let reply = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(xy)");
+    world.sketch.active_sketch_index = Some(reply.sketch_index);
+}
+
+#[when("the user draws a closed rectangular profile and finishes the sketch")]
+fn when_draw_closed_rectangular_profile(world: &mut BddWorld) {
+    let sid = world.sketch.active_sketch_index.expect("active sketch");
+    let segs = [
+        ([0.0, 0.0], [10.0, 0.0]),
+        ([10.0, 0.0], [10.0, 10.0]),
+        ([10.0, 10.0], [0.0, 10.0]),
+        ([0.0, 10.0], [0.0, 0.0]),
+    ];
+    for (p0, p1) in segs {
+        add_sketch_line(world, sid, p0, p1);
+    }
+    world.sketch.entity_count = 4;
+}
+
+#[when(expr = "the user accepts Extrude with Distance A {int} mm and zero taper")]
+fn when_accept_extrude_distance(world: &mut BddWorld, distance_mm: i64) {
+    let sid = world.sketch.active_sketch_index.expect("active sketch");
+    let dist = format!("{distance_mm} mm");
     world
         .record_input(
-            format!("features.add(extrude,{distance})"),
+            format!("features.add(extrude,{dist})"),
             InputChannelProvenance::PublicWireApi,
         )
         .expect("record provenance");
-    let raw_args = serde_json::to_string(&json!({"sketch": sid, "distance": distance})).unwrap();
-    let args = JsonValue::parse(&raw_args).expect("valid extrude JSON args");
+    let args = JsonValue::parse(&json!({"sketch": sid, "distance": dist}).to_string())
+        .expect("extrude args");
     let reply = world
         .client()
         .expect("wire client")
@@ -38,147 +80,127 @@ fn extrude_active_sketch(world: &mut BddWorld, distance: String) {
         })
         .expect("features.add(extrude) should succeed");
     let val: Value = serde_json::to_value(&reply).unwrap_or(Value::Null);
-    let id = val["id"].as_i64().or_else(|| val["feature"]["id"].as_i64());
-    world.part.last_feature_id = id;
+    world.part.last_feature_id = val["id"].as_i64().or_else(|| val["feature"]["id"].as_i64());
 }
 
-#[when(expr = "I edit the last feature distance to {string}")]
-fn edit_last_feature_distance(world: &mut BddWorld, distance: String) {
-    let id = world
-        .part
-        .last_feature_id
-        .expect("last feature id recorded");
-    let value_cm = parse_length_cm(&distance).expect("valid distance expression");
-    world
-        .record_input(
-            format!("features.edit({id},{distance})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
+#[then("Solid1 is available as the source for sketch projection observations")]
+fn then_solid1_available_with_analytic_faces(world: &mut BddWorld) {
+    verify_prism_physical_properties(world, 1.0, 6.0);
+    verify_prism_topology_and_per_face_geometry(world);
+    capture_and_verify_vulkan_frame(world, "solid-model-extrude");
+}
+
+fn add_sketch_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) {
     world
         .client()
         .expect("wire client")
-        .features()
-        .edit(&EditFeatureArgs {
-            id: id as u64,
-            scalars: Some(vec![ScalarEdit {
-                index: 0,
-                value: format!("{value_cm:.6}"),
-            }]),
-            repick: None,
-            args: JsonValue::default(),
-        })
-        .expect("features.edit should succeed");
-}
-
-fn parse_length_cm(raw: &str) -> Result<f64, String> {
-    let trimmed = raw.trim();
-    if let Some(mm) = trimmed.strip_suffix("mm") {
-        let v: f64 = mm
-            .trim()
-            .parse()
-            .map_err(|e| format!("parse mm {raw:?}: {e}"))?;
-        return Ok(v / 10.0);
-    }
-    if let Some(cm) = trimmed.strip_suffix("cm") {
-        return cm
-            .trim()
-            .parse()
-            .map_err(|e| format!("parse cm {raw:?}: {e}"));
-    }
-    trimmed
-        .parse()
-        .map_err(|e| format!("parse length {raw:?}: {e}"))
-}
-
-#[when("I undo the last transaction")]
-fn undo_transaction(world: &mut BddWorld) {
-    world
-        .record_input("transaction.undo", InputChannelProvenance::PublicWireApi)
-        .expect("record provenance");
-    world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .undo()
-        .expect("transaction.undo should succeed");
-}
-
-#[when("I redo the last transaction")]
-fn redo_transaction(world: &mut BddWorld) {
-    world
-        .record_input("transaction.redo", InputChannelProvenance::PublicWireApi)
-        .expect("record provenance");
-    world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .redo()
-        .expect("transaction.redo should succeed");
-}
-
-#[then(expr = "the solid body has volume approximately {float} cm3 and {int} faces")]
-fn assert_body_volume_and_faces(world: &mut BddWorld, expected_vol: f64, expected_faces: i64) {
-    let client = world.client().expect("wire client");
-    let props = client
-        .body()
-        .physical_properties(&BodyPhysicalPropertiesArgs {
-            body_index: 0,
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "line".into(),
+            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
             ..Default::default()
         })
-        .expect("body.physicalProps should succeed");
+        .expect("sketch.addEntity(line)");
+}
+
+fn verify_prism_physical_properties(world: &mut BddWorld, expected_vol: f64, expected_area: f64) {
+    let args = BodyPhysicalPropertiesArgs {
+        body_index: 0,
+        ..Default::default()
+    };
+    let props = world
+        .client()
+        .expect("wire client")
+        .body()
+        .physical_properties(&args)
+        .expect("body.physicalProps");
+    let (vol_cm3, area_cm2) = (props.volume_mm3 / 1000.0, props.surface_area_mm2 / 100.0);
+    world.part.last_volume_cm3 = Some(vol_cm3);
+    world.part.last_area_cm2 = Some(area_cm2);
+    assert!(
+        (vol_cm3 - expected_vol).abs() < ANALYTIC_VOLUME_TOL_CM3,
+        "vol {vol_cm3} != {expected_vol}"
+    );
+    assert!(
+        (area_cm2 - expected_area).abs() < ANALYTIC_AREA_TOL_CM2,
+        "area {area_cm2} != {expected_area}"
+    );
+}
+
+fn verify_prism_topology_and_per_face_geometry(world: &mut BddWorld) {
+    let client = world.client().expect("wire client");
     let bodies = client
         .body()
         .list(&EmptyObject::default())
-        .expect("body.list should succeed");
-    let face_count = bodies
+        .expect("body.list");
+    let solid = bodies
         .bodies
-        .as_deref()
-        .and_then(|list| list.first())
-        .map(|b| b.faces)
-        .unwrap_or(0);
-    let volume_cm3 = props.volume_mm3 / 1000.0;
-    let area_cm2 = props.surface_area_mm2 / 100.0;
-    world.part.last_volume_cm3 = Some(volume_cm3);
-    world.part.last_area_cm2 = Some(area_cm2);
-    world.part.last_face_count = Some(face_count);
-    assert!(
-        (volume_cm3 - expected_vol).abs() < VOLUME_TOL_CM3,
-        "expected volume ~{expected_vol} cm^3, got {volume_cm3} cm^3"
-    );
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .expect("Solid1");
     assert_eq!(
-        face_count, expected_faces,
-        "expected {expected_faces} B-Rep faces, got {face_count}"
+        (solid.faces, solid.edges, solid.vertices, solid.shells),
+        (6, 12, 8, 1)
     );
+    let face_keys = collect_first_body_face_keys(world);
+    assert_eq!(
+        face_keys.len(),
+        6,
+        "expected 6 persistent face reference keys"
+    );
+    verify_all_faces_planar_analytic(world, &face_keys);
 }
 
-#[then("the model reference keys report at least 1 persistent key")]
-fn assert_reference_keys(world: &mut BddWorld) {
+fn collect_first_body_face_keys(world: &BddWorld) -> Vec<String> {
     let keys = world
         .client()
         .expect("wire client")
         .model()
         .reference_keys()
-        .expect("model.referenceKeys should succeed");
-    let count = keys.bodies.unwrap_or_default().len();
-    world.part.reference_key_count = count;
-    assert!(
-        count >= 1,
-        "expected at least 1 reference key body, got {count}"
-    );
+        .expect("model.referenceKeys");
+    keys.bodies
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .and_then(|b| b.faces)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| f.key)
+        .collect()
 }
 
-#[then(expr = "the last feature detail reports kind {string}")]
-fn assert_last_feature_kind(world: &mut BddWorld, expected_kind: String) {
-    let id = world
-        .part
-        .last_feature_id
-        .expect("last feature id recorded");
-    let detail = world
-        .client()
-        .expect("wire client")
-        .features()
-        .get(&FeatureRefArgs { id: id as u64 })
-        .expect("features.get should succeed");
-    assert_eq!(detail.feature.feature_info.kind, expected_kind);
+fn verify_all_faces_planar_analytic(world: &mut BddWorld, face_keys: &[String]) {
+    let client = world.client().expect("wire client");
+    for face_key in face_keys {
+        let geom = client
+            .body()
+            .face_geometry(&BodyFaceGeometryArgs {
+                body_index: 0,
+                face_key: face_key.clone(),
+                ..Default::default()
+            })
+            .expect("body.faceGeometry should succeed");
+        assert_eq!(
+            geom.surface.kind, "plane",
+            "expected planar face for {face_key}"
+        );
+        assert_unit_normal(geom.surface.normal.as_deref().expect("plane normal"));
+        assert!(
+            geom.loops.as_ref().is_some_and(|l| !l.is_empty()),
+            "expected trim loop"
+        );
+    }
+    world.part.verified_planar_faces = face_keys.len();
+    world.part.reference_key_count = face_keys.len();
+}
+
+fn assert_unit_normal(n: &[f64]) {
+    assert_eq!(n.len(), 3, "expected 3D normal vector");
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    assert!(
+        (len - 1.0).abs() < UNIT_NORMAL_TOL,
+        "expected unit normal length 1.0, got {len}"
+    );
 }

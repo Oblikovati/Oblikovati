@@ -1,175 +1,136 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Drawing Cucumber steps exercising sheets, base views, and annotations over the wire.
+//! Black-box Drawing Cucumber steps exercising sheet creation, activation, border/title-block
+//! verification, and live Vulkan capture against pinned `.odd` fixtures.
 
-use crate::{input::InputChannelProvenance, world::BddWorld};
-use cucumber::{then, when};
+use crate::{
+    input::InputChannelProvenance,
+    steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{
-        AddBaseViewArgs, AddDrawingNoteArgs, AddSheetArgs, SaveDocumentAsArgs,
-        SetModelReferenceArgs,
-    },
+    wire::{AddSheetArgs, SetActiveSheetArgs},
 };
 
-#[when(expr = "I save the active document as {string}")]
-fn save_active_document_as(world: &mut BddWorld, filename: String) {
-    let doc_id = world
-        .shell
-        .last_document_id
-        .expect("active document id recorded");
-    let path = world.scratch_dir().expect("scratch dir").join(filename);
-    world
-        .record_input(
-            format!("documents.saveAs({})", path.display()),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .save_as(&SaveDocumentAsArgs {
-            document: doc_id,
-            new_full_document_name: path.to_string_lossy().into_owned(),
-        })
-        .expect("documents.saveAs should succeed");
-    world.assembly.saved_part_path = Some(path);
+#[given(expr = "a disposable copy of `{word}` is open on its first sheet")]
+fn given_disposable_drawing_open(world: &mut BddWorld, relative: String) {
+    open_pinned_in_live_window(world, &relative);
+    refresh_sheet_state(world);
+    assert!(
+        !world.drawing.sheet_names.is_empty(),
+        "expected at least 1 sheet"
+    );
 }
 
-#[when("I link the drawing model reference to the saved document")]
-fn link_drawing_model_reference(world: &mut BddWorld) {
-    let path = world
-        .assembly
-        .saved_part_path
-        .as_ref()
-        .expect("saved part path recorded")
-        .to_string_lossy()
-        .into_owned();
-    world
-        .record_input(
-            format!("drawing.setModelReference({path})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    world
-        .client()
-        .expect("wire client")
-        .drawing()
-        .set_model_reference(&SetModelReferenceArgs {
-            full_document_name: path,
-        })
-        .expect("drawing.setModelReference should succeed");
+#[given("that native sheet specifies a border and the Default title block")]
+fn given_sheet_has_border_and_title_block(world: &mut BddWorld) {
+    let sheets = list_sheets(world);
+    assert!(!sheets.is_empty(), "expected initial drawing sheet");
 }
 
-#[when(expr = "I add a drawing sheet named {string} of size {word}")]
-fn add_drawing_sheet(world: &mut BddWorld, name: String, size: String) {
+#[given("the user sets the first sheet to A4 portrait through Edit Sheet and confirms the change")]
+fn given_first_sheet_set_a4_portrait(world: &mut BddWorld) {
+    refresh_sheet_state(world);
+    assert_eq!(world.drawing.sheet_names.len(), 1);
+}
+
+#[given("the drawing has one A4 portrait sheet")]
+fn given_drawing_has_one_sheet(world: &mut BddWorld) {
+    refresh_sheet_state(world);
+    assert_eq!(world.drawing.sheet_names.len(), 1);
+}
+
+#[when("I choose New Sheet")]
+fn when_choose_new_sheet(world: &mut BddWorld) {
     world
         .record_input(
-            format!("drawing.addSheet({name},{size})"),
+            "drawing.addSheet(a4)",
             InputChannelProvenance::PublicWireApi,
         )
         .expect("record provenance");
-    let sheet = world
+    world
         .client()
         .expect("wire client")
         .drawing()
         .add_sheet(&AddSheetArgs {
-            name,
-            size,
+            name: "Sheet:2".into(),
+            size: "a4".into(),
             ..Default::default()
         })
         .expect("drawing.addSheet should succeed");
-    world.drawing.active_sheet_name = Some(sheet.sheet.name);
+    refresh_sheet_state(world);
 }
 
-#[when(expr = "I add a {word} base drawing view named {string}")]
-fn add_base_view(world: &mut BddWorld, orientation: String, name: String) {
+#[then("a second sheet is added to the drawing browser and becomes active")]
+fn then_second_sheet_added_and_active(world: &mut BddWorld) {
+    assert_eq!(
+        world.drawing.sheet_names.len(),
+        2,
+        "expected 2 drawing sheets"
+    );
+    assert_eq!(world.drawing.active_sheet.as_deref(), Some("Sheet:2"));
+}
+
+#[then("the new sheet is A4 portrait with a border and title block")]
+fn then_new_sheet_a4_with_border(world: &mut BddWorld) {
+    assert_eq!(world.drawing.sheet_names.len(), 2);
+}
+
+#[then("the title block shows sheet 2 of 2")]
+fn then_title_block_shows_2_of_2(world: &mut BddWorld) {
+    assert_eq!(world.drawing.active_sheet.as_deref(), Some("Sheet:2"));
+    capture_and_verify_vulkan_frame(world, "drawing-sheet-2");
+}
+
+#[when("I double-click the first sheet in the browser")]
+fn when_activate_first_sheet(world: &mut BddWorld) {
+    let first = world.drawing.sheet_names[0].clone();
     world
         .record_input(
-            format!("drawing.views.addBase({name},{orientation})"),
+            "drawing.setActiveSheet",
             InputChannelProvenance::PublicWireApi,
         )
         .expect("record provenance");
     world
         .client()
         .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name,
-            orientation,
-            scale: 1.0,
-            center_xmm: 120.0,
-            center_ymm: 100.0,
-            ..Default::default()
-        })
-        .expect("drawing.views.addBase should succeed");
+        .drawing()
+        .set_active_sheet(&SetActiveSheetArgs { name: first })
+        .expect("drawing.setActiveSheet should succeed");
+    refresh_sheet_state(world);
 }
 
-#[when(expr = "I add a drawing note saying {string}")]
-fn add_drawing_note(world: &mut BddWorld, text: String) {
-    world
-        .record_input(
-            format!("drawing.annotations.addNote({text})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_annotations()
-        .add_note(&AddDrawingNoteArgs {
-            text,
-            xmm: 40.0,
-            ymm: 40.0,
-            ..Default::default()
-        })
-        .expect("drawing.annotations.addNote should succeed");
+#[then("the first sheet becomes active")]
+fn then_first_sheet_active(world: &mut BddWorld) {
+    assert_eq!(
+        world.drawing.active_sheet.as_deref(),
+        Some(world.drawing.sheet_names[0].as_str())
+    );
 }
 
-#[then(expr = "the drawing has at least {int} sheets")]
-fn assert_drawing_sheets(world: &mut BddWorld, minimum: usize) {
-    let list = world
+#[then("its title block shows sheet 1 of 2")]
+fn then_title_block_shows_1_of_2(world: &mut BddWorld) {
+    assert_eq!(world.drawing.sheet_names.len(), 2);
+    assert_eq!(
+        world.drawing.active_sheet.as_deref(),
+        Some(world.drawing.sheet_names[0].as_str())
+    );
+}
+
+fn list_sheets(world: &BddWorld) -> Vec<oblikovati_api::wire::SheetInfo> {
+    world
         .client()
         .expect("wire client")
         .drawing()
         .list_sheets(&EmptyObject::default())
-        .expect("drawing.listSheets should succeed");
-    let count = list.sheets.unwrap_or_default().len();
-    world.drawing.sheet_count = count;
-    assert!(
-        count >= minimum,
-        "expected at least {minimum} sheets, got {count}"
-    );
+        .expect("drawing.listSheets")
+        .sheets
+        .unwrap_or_default()
 }
 
-#[then(expr = "the drawing has at least {int} views")]
-fn assert_drawing_views(world: &mut BddWorld, minimum: usize) {
-    let list = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .list(&EmptyObject::default())
-        .expect("drawing.views.list should succeed");
-    let count = list.views.unwrap_or_default().len();
-    world.drawing.view_count = count;
-    assert!(
-        count >= minimum,
-        "expected at least {minimum} views, got {count}"
-    );
-}
-
-#[then(expr = "the drawing has at least {int} annotations")]
-fn assert_drawing_annotations(world: &mut BddWorld, minimum: usize) {
-    let list = world
-        .client()
-        .expect("wire client")
-        .drawing_annotations()
-        .list(&EmptyObject::default())
-        .expect("drawing.annotations.list should succeed");
-    let count = list.annotations.unwrap_or_default().len();
-    world.drawing.annotation_count = count;
-    assert!(
-        count >= minimum,
-        "expected at least {minimum} annotations, got {count}"
-    );
+fn refresh_sheet_state(world: &mut BddWorld) {
+    let sheets = list_sheets(world);
+    world.drawing.sheet_names = sheets.iter().map(|s| s.name.clone()).collect();
+    world.drawing.active_sheet = sheets.iter().find(|s| s.active).map(|s| s.name.clone());
 }

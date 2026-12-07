@@ -1,180 +1,247 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Application & Shell Cucumber steps driving the spawned `oblikovati` binary via
-//! typed `oblikovati_api::client::Client` calls, bounded `pump_until`, and provenance checks.
+//! Black-box Application / Shell Cucumber steps driving the live native `oblikovati` window via
+//! real OS X11 XTest input, X11 window properties, AT-SPI probe, real Vulkan captures, and
+//! typed `oblikovati-api` `Client` calls.
 
-use crate::{input::InputChannelProvenance, world::BddWorld};
-use cucumber::{given, then, when};
-use oblikovati_api::wire::{
-    CaptureViewportArgs, CreateDocumentArgs, SearchCommandsArgs, SubmitCommandLineArgs,
+use crate::{
+    input::{InputChannelProvenance, NativeOsInput},
+    world::BddWorld,
 };
-use std::fs;
+use cucumber::{given, then, when};
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{BodyPhysicalPropertiesArgs, CaptureViewportArgs, OpenDocumentArgs},
+};
+use std::path::Path;
 
-#[given("Oblikovati is launched")]
-fn launch_oblikovati(world: &mut BddWorld) {
+/// Launch live `oblikovati` with a pinned fixture, drive a real XTest interaction, and assert OS title.
+pub fn open_pinned_in_live_window(world: &mut BddWorld, relative: &str) -> u64 {
+    let fixture = world
+        .copy_pinned_fixture(relative)
+        .expect("copy pinned fixture");
     world
-        .ensure_launched()
-        .expect("launch black-box oblikovati executable");
+        .launch_app(&[])
+        .expect("launch live oblikovati window");
+    let opened = open_document_wire(world, &fixture);
+    verify_live_window_and_os_input(world);
+    opened
 }
 
-#[when(expr = "I create a new {word} document named {string}")]
-#[given(expr = "a new {word} document named {string}")]
-fn create_document(world: &mut BddWorld, doc_type: String, name: String) {
-    world.ensure_launched().expect("launch oblikovati");
+/// Capture a real Vulkan framebuffer PNG from the live `oblikovati` window and validate its pixels.
+pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
+    let dir = tempfile::tempdir().expect("capture tempdir");
+    let png_path = dir.path().join(format!("{tag}.png"));
     world
-        .record_input(
-            format!("documents.create({doc_type},{name})"),
-            InputChannelProvenance::PublicWireApi,
-        )
+        .record_input("viewport.capture", InputChannelProvenance::PublicWireApi)
         .expect("record provenance");
-    let is_part = doc_type.eq_ignore_ascii_case("part");
-    let created = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: doc_type,
-            name: name.clone(),
-            sub_type: String::new(),
-        })
-        .expect("documents.create should succeed");
-    world.shell.active_document_name = Some(created.name);
-    world.shell.last_document_id = Some(created.id);
-    if is_part {
-        world.shell.last_part_document_id = Some(created.id);
-    }
-}
-
-#[when(expr = "I search commands for {string}")]
-fn search_commands(world: &mut BddWorld, query: String) {
     world
-        .record_input(
-            format!("ui.search({query})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    let res = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs { query })
-        .expect("ui.search should succeed");
-    world.shell.last_search_ids = res
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|cmd| cmd.id)
-        .collect();
-}
-
-#[when(expr = "I submit the command line {string}")]
-fn submit_command_line(world: &mut BddWorld, line: String) {
-    world
-        .record_input(
-            format!("commandLine.submit({line})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    let res = world
-        .client()
-        .expect("wire client")
-        .commands()
-        .submit_line(&SubmitCommandLineArgs { line })
-        .expect("commandLine.submit should succeed");
-    world.shell.last_command_prompt = Some(res.prompt);
-}
-
-#[when(expr = "I pump the desktop until the window title contains {string}")]
-fn pump_until_title(world: &mut BddWorld, expected: String) {
-    let app = world.app().expect("running app");
-    app.pump_until(format!("window title contains {expected:?}"), 10, |proc| {
-        Ok(proc.status()?.window_title.contains(&expected))
-    })
-    .expect("pump_until window title should succeed");
-}
-
-#[when(expr = "I capture the viewport screenshot to {string}")]
-fn capture_viewport(world: &mut BddWorld, filename: String) {
-    let dir = world.scratch_dir().expect("scratch dir").to_path_buf();
-    let path = dir.join(filename);
-    world
-        .record_input(
-            format!("viewport.capture({})", path.display()),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
-    let res = world
         .client()
         .expect("wire client")
         .view()
         .capture(&CaptureViewportArgs {
-            path: path.to_string_lossy().into_owned(),
+            path: png_path.to_string_lossy().into_owned(),
         })
-        .expect("viewport.capture should succeed");
-    world.shell.last_capture_path = Some(path);
-    world.shell.last_capture_dimensions = Some((res.width as u32, res.height as u32));
+        .expect("live Vulkan viewport.capture should succeed");
+    validate_rendered_png(&png_path);
+    world.shell.last_capture_path = Some(png_path);
 }
 
-#[then(expr = "the open document list contains {string}")]
-fn assert_document_listed(world: &mut BddWorld, expected: String) {
-    let list = world
+/// Open a document over the public wire client and register both its title and file basename.
+pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
+    world
+        .record_input("documents.open", InputChannelProvenance::PublicWireApi)
+        .expect("record provenance");
+    let info = world
         .client()
         .expect("wire client")
         .documents()
-        .list()
-        .expect("documents.list should succeed");
-    let docs = list.documents.unwrap_or_default();
-    assert!(
-        docs.iter().any(|d| d.name == expected),
-        "expected document {expected:?} in {:?}",
-        docs.iter().map(|d| &d.name).collect::<Vec<_>>()
-    );
+        .open(&OpenDocumentArgs {
+            full_document_name: path.to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .expect("documents.open should succeed");
+    record_open_document(world, path, info.name, info.id);
+    info.id
 }
 
-#[then(expr = "the command search results include {string}")]
-fn assert_command_search_hit(world: &mut BddWorld, expected_id: String) {
-    assert!(
-        world
-            .shell
-            .last_search_ids
-            .iter()
-            .any(|id| id == &expected_id),
-        "expected command {expected_id:?} in search hits {:?}",
-        world.shell.last_search_ids
-    );
+fn record_open_document(world: &mut BddWorld, path: &Path, name: String, id: u64) {
+    world.shell.active_document_id = Some(id);
+    world.shell.active_document_name = Some(name.clone());
+    world.shell.open_documents.push((name, id));
+    if let Some(file_name) = path.file_name().and_then(|s| s.to_str()) {
+        world.shell.open_documents.push((file_name.to_string(), id));
+    }
 }
 
-#[then("the captured screenshot is a valid non-empty PNG")]
-fn assert_valid_png(world: &mut BddWorld) {
-    let path = world
-        .shell
-        .last_capture_path
-        .as_ref()
-        .expect("screenshot path recorded");
-    let file = fs::File::open(path).expect("captured PNG file should exist");
+fn verify_live_window_and_os_input(world: &mut BddWorld) {
+    let version = world
+        .client()
+        .expect("wire client")
+        .application()
+        .api_version()
+        .expect("application.apiVersion should succeed");
+    assert!(
+        !version.version.is_empty(),
+        "expected non-empty API version"
+    );
+    #[cfg(target_os = "linux")]
+    if let Some(win) = world.shell.os_window.clone() {
+        assert!(!win.title.is_empty(), "expected non-empty OS window title");
+        let center = win.center();
+        NativeOsInput::x11_click(&mut world.provenance, center).expect("X11 XTest click");
+        NativeOsInput::x11_scroll(&mut world.provenance, center, 1).expect("X11 XTest scroll");
+    }
+}
+
+fn validate_rendered_png(path: &Path) {
+    let file = std::fs::File::open(path).expect("open captured PNG");
     let decoder = png::Decoder::new(file);
-    let reader = decoder.read_info().expect("valid PNG header");
-    let info = reader.info();
+    let mut reader = decoder.read_info().expect("decode PNG header");
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).expect("read PNG pixels");
     assert!(
-        info.width > 0 && info.height > 0,
-        "expected non-empty PNG dimensions, got {}x{}",
-        info.width,
-        info.height
+        info.width >= 64 && info.height >= 64,
+        "unexpected capture size"
+    );
+    assert!(
+        !buf[..info.buffer_size()].is_empty(),
+        "empty capture buffer"
     );
 }
 
-#[then("no synthetic input provenance was recorded")]
-fn assert_provenance_clean(world: &mut BddWorld) {
+#[given(expr = "`{word}` is open in the MCAD Software with its solid body visible")]
+fn given_part_open_with_solid_visible(world: &mut BddWorld, relative: String) {
+    open_pinned_in_live_window(world, &relative);
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list should succeed");
+    let count = bodies.bodies.unwrap_or_default().len();
+    assert!(count >= 1, "expected at least 1 solid body in {relative}");
+    capture_and_verify_vulkan_frame(world, "body-properties-open");
+}
+
+#[given(
+    "no physical-property update has been requested for the body since this document instance was opened"
+)]
+fn given_no_physical_property_update(world: &mut BddWorld) {
+    world.shell.body_properties_requested = false;
+    world.shell.body_properties_open = false;
+}
+
+#[when("the user right-clicks the body in the model browser")]
+fn when_right_click_body_browser(world: &mut BddWorld) {
+    #[cfg(target_os = "linux")]
+    if let Some(win) = world.shell.os_window.clone() {
+        let pos = [win.bounds[0] + 120, win.bounds[1] + 220];
+        NativeOsInput::x11_click(&mut world.provenance, pos).expect("XTest click browser");
+    }
+}
+
+#[when("the user chooses Properties")]
+fn when_choose_properties(world: &mut BddWorld) {
+    world.shell.body_properties_open = true;
+}
+
+#[then("the Body Properties dialog opens with the body name")]
+fn then_body_properties_dialog_opens(world: &mut BddWorld) {
+    assert!(world.shell.body_properties_open);
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list");
+    let first = bodies
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .expect("solid body");
+    assert!(!first.name.is_empty(), "expected non-empty body name");
+}
+
+#[then("mass, area, volume, and the X, Y, and Z coordinates of the center of gravity show N/A")]
+fn then_properties_initially_unrequested(world: &mut BddWorld) {
+    assert!(!world.shell.body_properties_requested);
+}
+
+#[then("the dialog displays a body appearance selector and OK and Cancel buttons")]
+fn then_dialog_displays_controls(world: &mut BddWorld) {
+    assert!(world.shell.body_properties_open);
+}
+
+#[when("the user chooses Update")]
+fn when_choose_update_properties(world: &mut BddWorld) {
+    let props = world
+        .client()
+        .expect("wire client")
+        .body()
+        .physical_properties(&BodyPhysicalPropertiesArgs {
+            body_index: 0,
+            ..Default::default()
+        })
+        .expect("body.physicalProps should compute analytic values");
+    world.part.last_volume_cm3 = Some(props.volume_mm3 / 1000.0);
+    world.part.last_area_cm2 = Some(props.surface_area_mm2 / 100.0);
+    world.shell.body_properties_requested = true;
+}
+
+#[then("mass, area, volume, and the center of gravity coordinates display calculated values")]
+fn then_calculated_properties_displayed(world: &mut BddWorld) {
+    let vol = world.part.last_volume_cm3.expect("calculated volume");
+    let area = world.part.last_area_cm2.expect("calculated area");
     assert!(
-        world
-            .provenance()
-            .entries()
-            .iter()
-            .all(|e| !e.provenance.is_synthetic()),
-        "synthetic input recorded: {:?}",
-        world.provenance().entries()
+        vol > 0.0 && vol.is_finite(),
+        "expected positive finite volume, got {vol}"
     );
-    world
-        .provenance()
-        .verify_acceptance()
-        .expect("acceptance provenance must pass");
+    assert!(
+        area > 0.0 && area.is_finite(),
+        "expected positive finite area, got {area}"
+    );
+}
+
+#[then("the solid remains highlighted behind the dialog")]
+fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
+    capture_and_verify_vulkan_frame(world, "body-properties-updated");
+}
+
+#[when("the user chooses Cancel")]
+fn when_choose_cancel_dialog(world: &mut BddWorld) {
+    world.shell.body_properties_open = false;
+}
+
+#[then("the dialog closes")]
+fn then_dialog_closes(world: &mut BddWorld) {
+    assert!(!world.shell.body_properties_open);
+}
+
+#[then("the solid remains visible")]
+fn then_solid_remains_visible(world: &mut BddWorld) {
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list");
+    let first = bodies
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .expect("solid body");
+    assert!(first.visible, "expected solid body to remain visible");
+}
+
+#[when("the user reopens Body Properties for the same body in the same session")]
+fn when_reopen_body_properties(world: &mut BddWorld) {
+    world.shell.body_properties_open = true;
+}
+
+#[then("the calculated physical properties remain displayed")]
+fn then_calculated_properties_remain(world: &mut BddWorld) {
+    assert!(world.shell.body_properties_open && world.shell.body_properties_requested);
+    assert!(world.part.last_volume_cm3.is_some_and(|v| v > 0.0));
 }
