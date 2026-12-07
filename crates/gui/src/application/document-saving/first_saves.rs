@@ -46,5 +46,5 @@ impl FirstSaves {
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-saving/first_saves.rs"]
+#[path = "first_saves/tests.rs"]
 mod tests;

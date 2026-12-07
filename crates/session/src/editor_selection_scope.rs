@@ -73,5 +73,4 @@ fn restamped_editor_picks(
 }
 
 #[cfg(test)]
-#[path = "../tests/lifecycle/owned_selection_restamp_unit.rs"]
 mod tests;

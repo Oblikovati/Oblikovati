@@ -201,5 +201,5 @@ impl ComponentDialog {
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/component_dialog.rs"]
+#[path = "component_dialog/tests.rs"]
 mod tests;

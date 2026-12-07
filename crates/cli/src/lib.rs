@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 //! Headless commands with injected file input and user-facing output.
-#[path = "../build_identity.rs"]
 mod build_identity;
 pub use build_identity::BuildIdentity;
 mod create;

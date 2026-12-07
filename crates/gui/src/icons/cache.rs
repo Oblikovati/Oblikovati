@@ -347,5 +347,5 @@ fn role_colors(palette: &oblikovati_model::theme::ThemePalette) -> [[f32; 4]; 4]
 }
 
 #[cfg(test)]
-#[path = "../../tests/icons/cache.rs"]
+#[path = "cache/tests.rs"]
 mod tests;

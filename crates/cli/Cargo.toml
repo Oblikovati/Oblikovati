@@ -2,7 +2,7 @@
 [package]
 name = "oblikovati-cli"
 description = "Headless document tools for Oblikovati"
-autotests = false
+autotests = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -35,6 +35,3 @@ oblikovati-sketch = { path = "../sketch" }
 serde_yaml_ng = "=0.10.0"
 tempfile = "=3.27.0"
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"

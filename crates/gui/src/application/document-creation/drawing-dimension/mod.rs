@@ -7,9 +7,7 @@ pub(crate) mod baseline_tool;
 pub(crate) mod draw_primitives;
 pub(crate) mod edit_dialog;
 pub(crate) mod format_text_dialog;
-#[path = "../drawing-general-table/mod.rs"]
 pub(crate) mod general_table;
-#[path = "../drawing-leader-text/mod.rs"]
 pub(crate) mod leader_text;
 mod menus;
 pub(crate) mod ordinate_geometry;
@@ -22,7 +20,6 @@ pub(crate) mod overlay;
 mod palettes;
 pub(crate) mod pick;
 pub(crate) mod style_editor;
-#[path = "../drawing-text-note/mod.rs"]
 pub(crate) mod text_note;
 pub(crate) mod tool;
 

@@ -290,5 +290,4 @@ fn is_sha256(value: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../tests/application/assembly_view_snapshot.rs"]
 mod tests;

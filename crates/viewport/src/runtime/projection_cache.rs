@@ -79,5 +79,4 @@ fn same_point_bits(left: &[[f64; 2]], right: &[[f64; 2]]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../tests/projection_cache.rs"]
 mod tests;

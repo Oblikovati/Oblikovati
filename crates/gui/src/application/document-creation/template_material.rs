@@ -41,5 +41,5 @@ fn material_caption(material: Option<&GuiTemplateMaterial>) -> String {
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/template_material.rs"]
+#[path = "template_material/tests.rs"]
 mod tests;

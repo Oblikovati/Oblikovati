@@ -451,5 +451,4 @@ mod w3a;
 
 #[cfg(test)]
 #[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod prism_test_fixture;
+use oblikovati_model::test_sketch_prism as prism_test_fixture;

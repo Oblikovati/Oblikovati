@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
+#[path = "src/build_identity.rs"]
 mod build_identity;
 use std::{env, fs, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("cargo:rerun-if-changed=build_identity.rs");
+    println!("cargo:rerun-if-changed=src/build_identity.rs");
     println!("cargo:rerun-if-env-changed=OBLIKOVATI_BUILD_MANIFEST");
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     let manifest = match env::var_os("OBLIKOVATI_BUILD_MANIFEST") {

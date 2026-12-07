@@ -7,11 +7,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-autotests = false
+autotests = true
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"
 
 [lints]
 workspace = true

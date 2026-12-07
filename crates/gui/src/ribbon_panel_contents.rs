@@ -3,20 +3,30 @@
 use crate::ribbon_panels::RibbonPanel;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
+#[path = "ribbon_panel_contents/appearance_other.rs"]
 mod appearance_other;
+#[path = "ribbon_panel_contents/appearance_sketch.rs"]
 mod appearance_sketch;
+#[path = "ribbon_panel_contents/appearance_tools.rs"]
 mod appearance_tools;
 pub(super) use appearance_tools::highlight_new;
+#[path = "ribbon_panel_contents/appearance_view.rs"]
 mod appearance_view;
+#[path = "ribbon_panel_contents/factory_scope.rs"]
 mod factory_scope;
+#[path = "ribbon_panel_contents/freeform.rs"]
 mod freeform;
+#[path = "ribbon_panel_contents/muted.rs"]
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
     floating_notes,
 };
+#[path = "ribbon_panel_contents/sketch.rs"]
 mod sketch;
+#[path = "ribbon_panel_contents/sketch3d.rs"]
 mod sketch3d;
+#[path = "ribbon_panel_contents/view_visibility.rs"]
 pub(crate) mod view_visibility;
 use muted::{muted_icon_commands, part_modify_controls};
 
@@ -438,26 +448,16 @@ fn part_create_controls(
     owners
         .quick_access
         .ribbon_command_menu(ui, "Revolve", false, state);
-    let (position, size) = owners.icons.appearance.cell(2);
-    owners.icons.cursor(ui, origin, position);
-    owners.icons.command_button(
-        ui,
-        "Sweep",
-        GuiShellAction::Sweep(crate::GuiSweepAction::Open),
-        state,
-        size,
-        actions,
-    );
-    let (position, size) = owners.icons.appearance.cell(3);
-    owners.icons.cursor(ui, origin, position);
-    owners.icons.command_button(
-        ui,
-        "Loft",
-        GuiShellAction::Loft(crate::GuiLoftAction::Open),
-        state,
-        size,
-        actions,
-    );
+    for (index, label, action) in [
+        (2, "Sweep", GuiShellAction::Sweep(crate::GuiSweepAction::Open)),
+        (3, "Loft", GuiShellAction::Loft(crate::GuiLoftAction::Open)),
+    ] {
+        let (position, size) = owners.icons.appearance.cell(index);
+        owners.icons.cursor(ui, origin, position);
+        owners
+            .icons
+            .command_button(ui, label, action, state, size, actions);
+    }
 }
 /// Stays lit while the origin planes wait for a choice.
 fn start_sketch_command(

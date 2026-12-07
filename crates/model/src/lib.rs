@@ -52,3 +52,7 @@ pub mod color_scheme;
 
 pub mod application_prompts;
 pub mod ui_scale;
+
+#[doc(hidden)]
+#[allow(dead_code)]
+pub mod test_sketch_prism;

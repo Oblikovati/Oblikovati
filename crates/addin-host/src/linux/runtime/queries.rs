@@ -107,5 +107,4 @@ impl<W: DispatchWakeup + 'static> AddInRegistry for NativeAddInRuntime<W> {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/runtime/catalog.rs"]
 mod tests;

@@ -492,5 +492,4 @@ fn separator(ui: &Ui) {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/quick-access-toolbar/selection.rs"]
 mod tests;

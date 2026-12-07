@@ -59,5 +59,4 @@ fn bounded_wait_timeout(
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/clipboard/readiness.rs"]
 mod tests;

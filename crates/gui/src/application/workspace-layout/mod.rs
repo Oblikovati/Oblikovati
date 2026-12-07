@@ -490,5 +490,4 @@ fn panel_launcher_flags() -> WindowFlags {
         | WindowFlags::NO_FOCUS_ON_APPEARING
 }
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/layout.rs"]
 mod tests;

@@ -108,5 +108,4 @@ pub trait PromptPreferenceAccess {
 }
 
 #[cfg(test)]
-#[path = "../tests/application_prompts/model.rs"]
 mod tests;

@@ -432,10 +432,8 @@ fn next_generation(current: u64) -> Result<u64, String> {
 }
 
 #[cfg(all(test, target_os = "linux"))]
-#[path = "../tests/render_capture_timing.rs"]
-mod render_capture_timing;
+mod render_capture_timing_tests;
 #[cfg(test)]
-#[path = "../tests/recorded.rs"]
 mod tests;
 
 mod title;

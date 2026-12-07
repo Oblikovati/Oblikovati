@@ -445,7 +445,6 @@ pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 mod clear_appearance;
 mod constraint_settings_ui;
 #[cfg(test)]
-#[path = "../tests/context/parallel.rs"]
 mod context_parallel_tests;
 #[allow(unsafe_code)]
 mod detached_drawing;
@@ -482,3 +481,18 @@ mod surfacing_pick_filter;
 pub use surfacing_pick_filter::*;
 pub mod declarative;
 pub use declarative::*;
+
+#[doc(hidden)]
+#[allow(dead_code, unsafe_code)]
+pub mod test_drawn_text;
+
+#[doc(hidden)]
+#[allow(dead_code)]
+pub mod test_context_lease;
+
+#[doc(hidden)]
+#[allow(dead_code, unsafe_code)]
+pub mod test_drawn_windows;
+#[doc(hidden)]
+#[allow(dead_code, unsafe_code)]
+pub mod test_quick_access_icons;

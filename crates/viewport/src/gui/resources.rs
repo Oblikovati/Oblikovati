@@ -136,5 +136,5 @@ fn validate_font_channels(pixels: &GuiAtlas) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/gui/resources.rs"]
+#[path = "resources/tests.rs"]
 mod tests;

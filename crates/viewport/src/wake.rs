@@ -96,5 +96,4 @@ fn check_descriptors(descriptors: &[PollFd<'_>]) -> Result<(), String> {
     Ok(())
 }
 #[cfg(test)]
-#[path = "../tests/wake.rs"]
 mod tests;

@@ -54,5 +54,4 @@ fn button_input(pointer: xlib::XButtonEvent) -> Option<ViewportInput> {
     })
 }
 #[cfg(test)]
-#[path = "../../tests/x11_input.rs"]
 mod tests;

@@ -91,9 +91,9 @@ fn window_needs_layout(window: &imgui::sys::ImGuiWindow) -> bool {
             || window.HiddenFramesCannotSkipItems > 0)
 }
 #[cfg(test)]
-#[path = "../tests/activity/native.rs"]
+#[path = "context_owner/tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/clipboard/native.rs"]
+#[path = "context_owner/clipboard_tests.rs"]
 mod clipboard_tests;

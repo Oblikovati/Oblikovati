@@ -131,3 +131,13 @@ mod sketch_palette;
 pub use sketch_palette::ViewportSketchPalette;
 
 pub mod assembly_presentation;
+
+#[doc(hidden)]
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+pub mod test_private_x11;
+
+#[doc(hidden)]
+#[cfg(any(test, target_os = "linux"))]
+#[allow(dead_code)]
+pub mod test_gui_fixture;

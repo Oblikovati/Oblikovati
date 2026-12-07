@@ -276,5 +276,5 @@ fn validate_title(title: &str) -> Result<std::ffi::CString, String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/dockable_lifecycle/unit.rs"]
+#[path = "dockable_lifecycle/tests.rs"]
 mod tests;

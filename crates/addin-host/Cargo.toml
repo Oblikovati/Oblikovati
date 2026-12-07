@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-addin-host"
-autotests = false
+autotests = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -27,6 +27,3 @@ unsafe_code = "deny"
 [lints.clippy]
 all = "warn"
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"

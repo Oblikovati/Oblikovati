@@ -7,15 +7,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-autotests = false
+autotests = true
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"
 
-[[test]]
-name = "vertical_slice_completeness"
-path = "tests/vertical_slice_completeness.rs"
 
 [lints.rust]
 unsafe_code = "forbid"

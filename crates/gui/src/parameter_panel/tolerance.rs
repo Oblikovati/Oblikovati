@@ -371,5 +371,5 @@ fn selection_from_name(name: &str) -> Result<ModelValueType, String> {
         })
 }
 #[cfg(test)]
-#[path = "../../tests/parameters/tolerance.rs"]
+#[path = "tolerance/tests.rs"]
 mod tests;

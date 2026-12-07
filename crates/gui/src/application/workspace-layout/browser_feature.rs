@@ -483,9 +483,9 @@ fn segment_distance_squared(point: [f32; 2], segment: [[i32; 2]; 2]) -> f32 {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/browser_feature_unit.rs"]
+#[path = "browser_feature/tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/browser_feature_click.rs"]
+#[path = "browser_feature/click_tests.rs"]
 mod click_tests;

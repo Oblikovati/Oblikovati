@@ -230,5 +230,4 @@ pub(crate) fn valid_extent(extent: [u32; 2]) -> Result<[i32; 2], String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/validation.rs"]
 mod tests;

@@ -339,5 +339,4 @@ fn neighbor_tab(
     })
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-tabs/commands.rs"]
 mod tests;

@@ -2,10 +2,14 @@
 //! Draw visible appearance cards from their authored base color and finish.
 use super::{AssetRows, GuiAssetChoice};
 use imgui::{DrawListMut, StyleColor, Ui};
+#[path = "thumbnail/concrete_shading.rs"]
 
 mod concrete_shading;
+#[path = "thumbnail/cube.rs"]
 mod cube;
+#[path = "thumbnail/height_shading.rs"]
 mod height_shading;
+#[path = "thumbnail/sampled_surface.rs"]
 mod sampled_surface;
 pub(crate) use cube::paint_cube_preview;
 
