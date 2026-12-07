@@ -34,8 +34,13 @@ pub(crate) fn package(
     if target.contains("apple") {
         return mac_stage(root, runner, platform, &stage);
     }
-    if target.contains("linux") && platform.head {
-        return linux_image(root, runner, config, &stage, version);
+    if target.contains("linux") {
+        crate::linux_pkg::build_deb(root, runner, &stage, target, version, &output)?;
+        crate::linux_pkg::build_rpm(root, runner, &stage, target, version, &output)?;
+        if platform.head {
+            return linux_image(root, runner, config, &stage, version);
+        }
+        return Ok(());
     }
     if platform.head {
         archive(
@@ -142,7 +147,7 @@ fn linux_image(
     write_text(
         &desktop,
         &format!(
-            "[Desktop Entry]\nType=Application\nName=Oblikovati Rust\nExec={GUI_BINARY}\nIcon=oblikovati\nCategories=Graphics;Engineering;\nTerminal=false\n"
+            "[Desktop Entry]\nType=Application\nName=Oblikovati\nExec={GUI_BINARY} %F\nIcon=oblikovati\nCategories=Graphics;3DGraphics;Engineering;\nMimeType=application/x-oblikovati-part;application/x-oblikovati-assembly;application/x-oblikovati-drawing;application/x-oblikovati-presentation;application/x-oblikovati-ifeature;application/x-oblikovati-legacy;\nTerminal=false\n"
         ),
     )?;
     let output = root

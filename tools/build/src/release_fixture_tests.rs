@@ -190,6 +190,26 @@ impl Runner for ReleaseFixture {
         if let Some((_, output)) = environment.iter().find(|(name, _)| *name == "OUTPUT") {
             write_text(Path::new(output), "fixture AppImage")?;
         }
+        if program == "dpkg-deb"
+            && let Some(out) = arguments.last()
+        {
+            write_text(Path::new(out), "fixture deb")?;
+        }
+        if program == "rpmbuild"
+            && let Some(arch_idx) = arguments.iter().position(|a| *a == "--target")
+            && let Some(def_idx) = arguments.iter().position(|a| *a == "--define")
+            && let Some(arch) = arguments.get(arch_idx + 1)
+            && let Some(topdir) = arguments
+                .get(def_idx + 1)
+                .and_then(|s| s.strip_prefix("_topdir "))
+        {
+            let rpm_dir = Path::new(topdir).join("RPMS").join(arch);
+            let pkg = crate::channel::Channel::from_version(VERSION)
+                .identity()
+                .package_name;
+            let name = format!("{pkg}-{VERSION}-1.{arch}.rpm");
+            write_text(&rpm_dir.join(name), "fixture rpm")?;
+        }
         self.output(root, program, arguments)
     }
 }

@@ -25,6 +25,7 @@ mod git_check;
 pub mod impact;
 mod kache;
 mod linux;
+mod linux_pkg;
 mod macos;
 mod native_package;
 mod native_validation;

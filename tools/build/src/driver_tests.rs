@@ -45,8 +45,20 @@ fn released_dependency_preflight_builds_all_native_package_plans() {
             path.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("oblikovati-rust-")
+                .starts_with("oblikovati")
         }));
+        if platform.target.contains("linux") {
+            assert!(
+                files
+                    .iter()
+                    .any(|p| p.extension().is_some_and(|e| e == "deb"))
+            );
+            assert!(
+                files
+                    .iter()
+                    .any(|p| p.extension().is_some_and(|e| e == "rpm"))
+            );
+        }
         assert!(
             fixture
                 .calls
