@@ -10,6 +10,7 @@ pub(crate) mod dag;
 pub(crate) mod facade;
 pub(crate) mod ratchets;
 pub(crate) mod rules;
+pub(crate) mod rules_legacy;
 
 use crate::{
     archguard::ast::CrateAstSummary,
