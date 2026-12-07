@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 
 pub(super) const CLIPBOARD_BYTES: usize = 1024 * 1024;
 
-pub(super) struct NativeClipboardChannel {
+pub struct NativeClipboardChannel {
     clipboard: WebClipboard,
     issue: RefCell<Option<String>>,
 }
