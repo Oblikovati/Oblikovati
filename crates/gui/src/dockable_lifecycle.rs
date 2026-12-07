@@ -78,6 +78,7 @@ struct DockRegistryEntry {
 #[derive(Default)]
 pub(crate) struct DockRegistry {
     windows: Vec<DockRegistryEntry>,
+    active_history: Vec<u32>,
 }
 impl DockRegistry {
     pub(crate) fn reconcile_native_tabs(&mut self, ui: &imgui::Ui) -> Result<bool, String> {
@@ -150,7 +151,58 @@ impl DockRegistry {
             entry.was_open = state.visibility.get() == DockVisibility::Open;
             !dropped
         });
+        self.sync_active_history();
         Ok(changed)
+    }
+
+    /// Return the currently restored active dock tab title after reconciliation (`D4`).
+    #[cfg(test)]
+    pub(crate) fn active_tab_title(&self) -> Option<String> {
+        let active_id = *self.active_history.last()?;
+        self.windows.iter().find_map(|entry| {
+            let open = entry.state.visibility.get() == DockVisibility::Open;
+            let title = entry.state.title.borrow();
+            let current = title.as_ref().unwrap_or(&entry.title);
+            (open && crate::widget_abi::dock_window_identity(current) == active_id)
+                .then(|| current.to_string_lossy().into_owned())
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn registered_windows(&self) -> Vec<(String, &'static str, DockableState)> {
+        self.windows
+            .iter()
+            .map(|entry| {
+                let owner = entry
+                    .owner_type
+                    .rsplit("::")
+                    .next()
+                    .unwrap_or(entry.owner_type);
+                (
+                    entry.title.to_string_lossy().into_owned(),
+                    owner,
+                    DockableState(Rc::clone(&entry.state)),
+                )
+            })
+            .collect()
+    }
+
+    fn sync_active_history(&mut self) {
+        let mut open_ids = Vec::new();
+        for entry in &self.windows {
+            if entry.state.visibility.get() != DockVisibility::Open {
+                continue;
+            }
+            let title = entry.state.title.borrow();
+            let current = title.as_ref().unwrap_or(&entry.title);
+            open_ids.push(crate::widget_abi::dock_window_identity(current));
+        }
+        self.active_history.retain(|id| open_ids.contains(id));
+        for id in open_ids {
+            if !self.active_history.contains(&id) {
+                self.active_history.push(id);
+            }
+        }
     }
     #[cfg(test)]
     pub(crate) fn owner_instance_counts(&self) -> BTreeMap<&'static str, usize> {

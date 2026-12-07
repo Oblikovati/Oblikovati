@@ -299,8 +299,36 @@ void oblikovati_gui_close_dock_tab(const char* title) {
     // A workspace change can suspend a window before its rebuilt tab bar is drawn.
     // Queue removal on the window even when the bar is not ready for immediate removal.
     ImGuiTabBar* bar = window->DockNode->TabBar;
-    if (bar && (bar->Flags & ImGuiTabBarFlags_DockNode))
-        ImGui::TabBarRemoveTab(bar, window->TabId);
+    if (bar && (bar->Flags & ImGuiTabBarFlags_DockNode)) {
+        const ImGuiID closing_id = window->TabId;
+        const bool was_selected =
+            bar->SelectedTabId == closing_id || bar->NextSelectedTabId == closing_id;
+        ImGui::TabBarRemoveTab(bar, closing_id);
+        if (was_selected) {
+            ImGuiID fallback = 0;
+            for (int i = 0; i < bar->Tabs.Size; ++i) {
+                const ImGuiTabItem& tab = bar->Tabs[i];
+                if (tab.ID != 0 && tab.ID != closing_id && tab.Window && tab.Window->Active) {
+                    fallback = tab.ID;
+                    break;
+                }
+            }
+            if (fallback == 0) {
+                for (int i = 0; i < bar->Tabs.Size; ++i) {
+                    const ImGuiTabItem& tab = bar->Tabs[i];
+                    if (tab.ID != 0 && tab.ID != closing_id) {
+                        fallback = tab.ID;
+                        break;
+                    }
+                }
+            }
+            if (fallback != 0) {
+                bar->SelectedTabId = fallback;
+                bar->NextSelectedTabId = fallback;
+                window->DockNode->SelectedTabId = fallback;
+            }
+        }
+    }
     window->DockTabWantClose = true;
 }
 

@@ -328,3 +328,54 @@ fn dropping_a_suspended_owner_does_not_detach_its_tab_twice() {
     assert!(!closed.reconcile(&mut registry));
     assert_eq!(closed.0, ["Suspended"]);
 }
+
+#[test]
+fn every_registered_dockable_window_restores_active_tab_on_close() {
+    let engine = crate::GuiFrameEngine::new().unwrap();
+    let entries = crate::engine::dock_registration::registered_windows(&engine);
+    assert!(
+        !entries.is_empty(),
+        "expected registered DockableWindow entries in GuiFrameEngine"
+    );
+    let mut covered_owners = std::collections::BTreeSet::new();
+    for (index, (title, owner, _engine_state)) in entries.iter().enumerate() {
+        covered_owners.insert(*owner);
+        let anchor_title = format!("AnchorTab###anchor-{index}");
+        let anchor = DockableState::default();
+        let target = DockableState::default();
+        let mut registry = DockRegistry::default();
+        registry
+            .register::<ExampleOwner>(&anchor_title, &anchor)
+            .unwrap();
+        registry.register::<ExampleOwner>(title, &target).unwrap();
+
+        anchor.set_open(true);
+        let mut closed = ClosedWindows::default();
+        assert!(!closed.reconcile(&mut registry));
+        assert_eq!(
+            registry.active_tab_title().as_deref(),
+            Some(anchor_title.as_str())
+        );
+
+        target.set_open(true);
+        assert!(!closed.reconcile(&mut registry));
+        assert_eq!(registry.active_tab_title().as_deref(), Some(title.as_str()));
+
+        target.set_open(false);
+        assert!(
+            closed.reconcile(&mut registry),
+            "closing registered DockableWindow {owner} ({title:?}) must reconcile centrally"
+        );
+        assert_eq!(closed.0, [title.as_str()]);
+        assert_eq!(
+            registry.active_tab_title().as_deref(),
+            Some(anchor_title.as_str()),
+            "closing registered DockableWindow {owner} ({title:?}) must restore anchor active tab"
+        );
+    }
+    assert_eq!(
+        covered_owners,
+        crate::engine::dock_registration::owner_types(&engine),
+        "parameterized D4 close test must enumerate every registered DockableWindow owner"
+    );
+}
