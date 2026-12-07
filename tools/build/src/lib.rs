@@ -26,6 +26,7 @@ pub mod impact;
 mod kache;
 mod linux;
 mod linux_pkg;
+mod linux_repo;
 mod macos;
 mod native_package;
 mod native_validation;

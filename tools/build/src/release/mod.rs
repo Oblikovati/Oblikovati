@@ -36,8 +36,11 @@ fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> Bui
         ["publish", channel, rest @ ..] => lifecycle::run_publish_cli(root, runner, channel, rest),
         ["sign-manifest", rest @ ..] => manifest_cli::run_sign_cli(root, rest),
         ["verify-manifest", rest @ ..] => manifest_cli::run_verify_cli(root, rest),
+        ["apt-repo", rest @ ..] => crate::linux_repo::run_apt_cli(root, runner, rest),
+        ["rpm-repo", rest @ ..] => crate::linux_repo::run_rpm_cli(root, runner, rest),
+        ["aur", rest @ ..] => crate::linux_repo::run_aur_cli(root, rest),
         _ => Err(format!(
-            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|clean"
+            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|clean"
         )),
     }
 }
