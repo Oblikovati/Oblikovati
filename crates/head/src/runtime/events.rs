@@ -2,8 +2,8 @@
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
 use super::{DesktopRuntime, input_routing};
-use oblikovati_api::types::BASE_ENVIRONMENT;
-use oblikovati_command_core::{InteractiveTool, RouteDecision, RouterContext, ToolStepOutcome};
+use oblikovati_command_core::{RouteDecision, RouterContext};
+use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::DocumentFiles;
@@ -16,19 +16,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.exit_requested = true;
                 continue;
             }
-            if let ViewportEvent::Input(ViewportInput::PhysicalKey {
-                key,
-                pressed,
-                modifiers,
-                ..
-            }) = event
-                && self.route_physical_key(*key, *modifiers, *pressed)
-            {
+            if self.try_route_key_event(event) {
                 continue;
             }
             gui_events.extend(input_routing::viewport_event_to_gui(event));
         }
         gui_events
+    }
+
+    fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {
+        let ViewportEvent::Input(ViewportInput::PhysicalKey {
+            key,
+            pressed,
+            modifiers,
+            ..
+        }) = event
+        else {
+            return false;
+        };
+        self.route_physical_key(*key, *modifiers, *pressed)
     }
 
     fn route_physical_key(
@@ -41,15 +47,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             modal_text_focus: self.want_text_input,
             popup_open: self.popup_open,
             in_canvas_dimension_focus: false,
-            ribbon_keytips_active: false,
+            ribbon_keytips_active: self.shell.show_key_tips(),
             active_tool: None,
-            active_environment: BASE_ENVIRONMENT,
+            active_environment: self.workspace.active_environment(),
         };
-        if let Some(tool) = self.active_tool.as_deref() {
+        if let Some(tool) = self.workspace.repl().active_tool() {
             ctx = ctx.with_active_tool(tool);
         }
         let key_event = input_routing::key_input_event(key, modifiers, pressed);
         let decision = self.workspace.route_key(&key_event, &ctx);
+        self.apply_key_route_decision(decision)
+    }
+
+    fn apply_key_route_decision(&mut self, decision: RouteDecision) -> bool {
         match decision {
             RouteDecision::BeginCommandTyping { .. } => self.shell.apply_route_decision(&decision),
             RouteDecision::InvokeOperation {
@@ -68,11 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn handle_gui_event(&mut self, event: &DeclarativeGuiEvent) {
         match event {
-            DeclarativeGuiEvent::ExecuteCommand(id) => {
-                if let Err(err) = self.start_command(id) {
-                    self.status_message = err;
-                }
-            }
+            DeclarativeGuiEvent::ExecuteCommand(id) => self.run_command_or_status(id),
             DeclarativeGuiEvent::SubmitCommandLine(line) => self.submit_repl_line(line),
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
             DeclarativeGuiEvent::PropertyPanel(panel_event) => {
@@ -100,69 +106,126 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    fn run_command_or_status(&mut self, id: &str) {
+        if let Err(err) = self.start_command(id) {
+            self.status_message = err;
+        }
+    }
+
+    pub(super) fn sync_panel_visibility_from_repl(&mut self) {
+        match self.workspace.repl().active_tool() {
+            Some(tool) if !self.shell.property_panel().is_open() => {
+                self.shell.open_property_panel(tool.panel_spec());
+            }
+            None if self.shell.property_panel().is_open() => {
+                self.shell.close_property_panel();
+            }
+            _ => {}
+        }
+    }
+
     fn submit_repl_line(&mut self, line: &str) {
         let res = self.workspace.submit_command_line(line);
+        let err_msg = res.error.clone();
         if !res.error.is_empty() {
             self.status_message = res.error;
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt;
         }
-        if let Some(tool) = self.workspace.repl().active_tool() {
-            self.shell.update_property_panel(tool.panel_spec());
+        self.sync_panel_after_repl(&err_msg);
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+        }
+    }
+
+    fn sync_panel_after_repl(&mut self, err_msg: &str) {
+        let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) else {
+            self.shell.close_property_panel();
+            return;
+        };
+        if self.shell.property_panel().is_open() {
+            self.shell.update_property_panel(spec);
+        } else {
+            self.shell.open_property_panel(spec);
+        }
+        if !err_msg.is_empty() {
+            self.shell
+                .property_panel_mut()
+                .push_diagnostic(Diagnostic::new(Severity::Error, "repl.rejected", err_msg));
         }
     }
 
     fn escape_active_interaction(&mut self) {
         let res = self.workspace.escape_command_line();
-        if let Some(mut tool) = self.active_tool.take() {
-            let outcome = tool.on_escape();
-            self.apply_tool_outcome(tool, outcome);
-        } else if !res.prompt.is_empty() {
-            self.status_message = res.prompt;
+        self.shell.close_property_panel();
+        self.status_message = if res.prompt.is_empty() {
+            "Ready".into()
         } else {
-            self.status_message = "Ready".into();
-        }
+            res.prompt
+        };
     }
 
     fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
-        let Some(mut tool) = self.active_tool.take() else {
-            if matches!(event, PropertyPanelEvent::Cancel) {
-                self.shell.close_property_panel();
-            }
-            return;
-        };
-        let outcome = match event {
+        match event {
             PropertyPanelEvent::FieldChanged { field_id, value } => {
-                tool.on_panel_edit(field_id, value.clone())
+                self.apply_panel_field_change(field_id, value.clone());
             }
-            PropertyPanelEvent::Ok | PropertyPanelEvent::Apply => tool.on_enter(),
-            PropertyPanelEvent::Cancel => tool.on_escape(),
+            PropertyPanelEvent::Ok => self.commit_panel_tool(false),
+            PropertyPanelEvent::Apply => self.commit_panel_tool(true),
+            PropertyPanelEvent::Cancel => self.escape_active_interaction(),
             PropertyPanelEvent::SelectorActivated { .. }
-            | PropertyPanelEvent::PresetSelected(_) => ToolStepOutcome::Continue {
-                prompt: tool.prompt().to_owned(),
-                message: None,
-            },
-        };
-        self.apply_tool_outcome(tool, outcome);
+            | PropertyPanelEvent::PresetSelected(_) => {}
+        }
     }
 
-    fn apply_tool_outcome(&mut self, tool: Box<dyn InteractiveTool>, outcome: ToolStepOutcome) {
-        match outcome {
-            ToolStepOutcome::Continue { prompt, .. } => {
-                self.status_message = prompt;
-                self.shell.update_property_panel(tool.panel_spec());
-                self.active_tool = Some(tool);
-            }
-            ToolStepOutcome::Committed { message } | ToolStepOutcome::Cancelled { message } => {
-                self.status_message = message;
-                self.shell.close_property_panel();
-            }
-            ToolStepOutcome::Rejected { reason } => {
-                self.status_message = reason;
-                self.shell.update_property_panel(tool.panel_spec());
-                self.active_tool = Some(tool);
-            }
+    fn apply_panel_field_change(
+        &mut self,
+        field_id: &str,
+        value: oblikovati_command_core::PanelValue,
+    ) {
+        let res = self.workspace.edit_active_tool_field(field_id, value);
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.shell.update_property_panel(spec);
         }
+        if !res.error.is_empty() {
+            self.status_message = res.error.clone();
+            self.shell
+                .property_panel_mut()
+                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", res.error));
+        } else if !res.prompt.is_empty() {
+            self.status_message = res.prompt;
+        }
+    }
+
+    fn commit_panel_tool(&mut self, keep_open: bool) {
+        match self.workspace.commit_active_tool(keep_open) {
+            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
+            Err(err) => self.on_panel_commit_err(err.to_string()),
+        }
+    }
+
+    fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {
+        self.status_message = msg;
+        if keep_open {
+            if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+                self.shell.update_property_panel(spec);
+            }
+        } else {
+            self.shell.close_property_panel();
+        }
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+        }
+    }
+
+    fn on_panel_commit_err(&mut self, msg: String) {
+        self.status_message = msg.clone();
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.shell.update_property_panel(spec);
+        }
+        self.shell
+            .property_panel_mut()
+            .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
     }
 
     pub(super) fn try_builtin_workspace_command(
@@ -175,11 +238,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command_id {
             "Edit.Undo" => {
                 self.workspace.undo(active).map_err(|e| e.to_string())?;
+                let _ = self.sync_display_from_workspace()?;
                 self.status_message = "Undid last edit".into();
                 Ok(true)
             }
             "Edit.Redo" => {
                 self.workspace.redo(active).map_err(|e| e.to_string())?;
+                let _ = self.sync_display_from_workspace()?;
                 self.status_message = "Redid edit".into();
                 Ok(true)
             }
@@ -191,7 +256,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(true)
             }
             "Cancel" | "Command.Cancel" => {
-                self.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+                self.escape_active_interaction();
                 Ok(true)
             }
             _ => Ok(false),

@@ -2,6 +2,8 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod workflow_tests;
+
 use super::*;
 use oblikovati_api::wire::{
     METHOD_DOCUMENTS_CREATE, METHOD_DOCUMENTS_LIST, METHOD_FEATURES_ADD, METHOD_SKETCH_ADD_ENTITY,
@@ -9,14 +11,13 @@ use oblikovati_api::wire::{
     METHOD_VIEWPORT_CAPTURE_WINDOW, METHOD_VIEWPORT_CLICK, METHOD_VIEWPORT_KEY,
     METHOD_VIEWPORT_SCROLL, METHOD_VIEWPORT_SET_MESH_COLORS, METHOD_VIEWPORT_SET_NORMAL_DEBUG,
 };
-use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_viewport::{ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 use std::path::Path;
 
-fn dummy_capture() -> Result<ViewportCapture, String> {
+pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     Ok(ViewportCapture {
         view_id: 1,
         scene_generation: 1,
@@ -28,7 +29,11 @@ fn dummy_capture() -> Result<ViewportCapture, String> {
     })
 }
 
-fn call_wire(rt: &mut DesktopRuntime<MemoryDocumentFiles>, method: &str, args: Value) -> Value {
+pub(super) fn call_wire(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    method: &str,
+    args: Value,
+) -> Value {
     let mut cap = dummy_capture;
     let raw = rt
         .dispatch_wire(
@@ -40,21 +45,17 @@ fn call_wire(rt: &mut DesktopRuntime<MemoryDocumentFiles>, method: &str, args: V
     serde_json::from_slice(&raw).unwrap()
 }
 
-#[test]
-fn desktop_runtime_steps_frames_uploads_part_scene_and_edits_features_via_property_panel() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
-    let frame0 = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
-    assert!(!frame0.draws.batches.is_empty());
-    assert_eq!(rt.frames_rendered(), 1);
-
-    // Author a real Part with an Extrude through DisplayHost -> WorkspaceHost.
+pub(super) fn author_extruded_part(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    name: &str,
+    distance: &str,
+) {
     let _ = call_wire(
-        &mut rt,
+        rt,
         METHOD_DOCUMENTS_CREATE,
-        json!({"type": "part", "name": "Housing"}),
+        json!({"type": "part", "name": name}),
     );
-    let sk = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let sk = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
         [[0.0, 0.0], [20.0, 0.0]],
@@ -63,49 +64,16 @@ fn desktop_runtime_steps_frames_uploads_part_scene_and_edits_features_via_proper
         [[0.0, 10.0], [0.0, 0.0]],
     ] {
         call_wire(
-            &mut rt,
+            rt,
             METHOD_SKETCH_ADD_ENTITY,
             json!({"sketchIndex": sid, "kind": "line", "points": [a, b]}),
         );
     }
     call_wire(
-        &mut rt,
+        rt,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"sketch": sid, "distance": "12 mm"}}),
+        json!({"kind": "extrude", "args": {"sketch": sid, "distance": distance}}),
     );
-
-    let frame1 = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
-    assert!(!frame1.draws.batches.is_empty());
-    assert!(
-        !rt.current_scene().triangles.is_empty(),
-        "Workspace display snapshot must upload tessellated Part triangles to ViewportScene"
-    );
-    assert!(rt.take_scene_dirty());
-    assert_eq!(rt.window_title(), "Housing - Oblikovati");
-    assert!(!rt.browser_rows().is_empty());
-
-    // Unified Model Browser feature edit opens GenericPropertyPanel hydrated for the feature.
-    let feat_id = rt.browser_rows()[0].id;
-    rt.open_feature_edit(feat_id).unwrap();
-    assert!(rt.shell().property_panel().is_open());
-    assert_eq!(
-        rt.shell()
-            .property_panel()
-            .active_spec()
-            .unwrap()
-            .command_id,
-        "Create.Extrude"
-    );
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::FieldChanged {
-            field_id: "distance".into(),
-            value: PanelValue::Expression("18 mm".into()),
-        },
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::Cancel,
-    ));
-    assert!(!rt.shell().property_panel().is_open());
 }
 
 #[test]
@@ -200,11 +168,9 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert!(rt.normal_debug());
     assert_eq!(rt.mesh_colors(), (true, true));
 
-    // AccessKit tree carries window title and frame controls.
     let tree = rt.accessibility_tree([1024, 640]);
     assert_eq!(tree.nodes.len(), 4);
 
-    // Loading `.opj` project files via open_initial_paths.
     let project_path = Path::new("/mem/demo.opj");
     rt.workspace_mut()
         .files_mut()
@@ -214,7 +180,6 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
         .unwrap();
     assert_eq!(rt.workspace().project().name(), "DemoProject");
 
-    // CloseRequested marks runtime for clean exit.
     rt.push_viewport_event(ViewportEvent::CloseRequested);
     let _ = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.exit_requested());
@@ -225,9 +190,7 @@ fn desktop_runtime_module_has_zero_martensite_or_legacy_desktop_owner_references
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/runtime");
     for entry in std::fs::read_dir(&dir).unwrap() {
         let path = entry.unwrap().path();
-        if path.extension().and_then(|e| e.to_str()) != Some("rs")
-            || path.file_name().and_then(|n| n.to_str()) == Some("tests.rs")
-        {
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap();
@@ -259,7 +222,6 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     let _lease = crate::test_context::acquire();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
 
-    // Exercise input_routing across all ViewportInput variants, buttons, digits, letters, and modifiers.
     for ev in [
         ViewportEvent::Focus(true),
         ViewportEvent::Expose,
@@ -348,7 +310,6 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
         let _ = input_routing::key_input_event(key, ctrl, true);
     }
 
-    // Exercise handle_gui_event, built-in workspace commands (undo/redo/save/cancel), and QAT/rebind.
     let _ = call_wire(
         &mut rt,
         METHOD_DOCUMENTS_CREATE,
@@ -367,7 +328,9 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::PresetSelected("Default".into()),
     ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::Cancel,
+    ));
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("E".into()));
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
         "nonexistent_cmd".into(),
@@ -388,11 +351,10 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     ));
     assert!(rt.start_command("Edit.Undo").is_ok());
     assert!(rt.start_command("Edit.Redo").is_ok());
-    assert!(rt.start_command("File.Save").is_err()); // unsaved document without path
+    assert!(rt.start_command("File.Save").is_err());
     assert!(rt.start_command("Cancel").is_ok());
     assert!(rt.start_command("Unknown.Nonexistent").is_err());
 
-    // Route Ctrl+Z through KeyboardRouter -> InvokeOperation path.
     rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
         key: ViewportPhysicalKey::Z,
         layout_key: ViewportPhysicalKey::Z,
@@ -402,7 +364,6 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     }));
     let _ = rt.step_frame([800, 600], [1.0, 1.0], 1.0 / 60.0).unwrap();
 
-    // Exercise DisplayHost error paths and named keys.
     let mut cap = dummy_capture;
     assert!(
         rt.dispatch_wire(

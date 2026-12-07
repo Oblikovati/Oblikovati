@@ -60,44 +60,66 @@ fn viewport_input_to_gui(input: &ViewportInput) -> Vec<GuiInputEvent> {
         ViewportInput::Motion {
             position,
             modifiers,
-        } => vec![
-            GuiInputEvent::Modifiers(*modifiers),
-            GuiInputEvent::PointerMoved([position[0] as f32, position[1] as f32]),
-        ],
+        } => pointer_motion_gui(*position, *modifiers),
         ViewportInput::Button {
             button,
             pressed,
             position,
             modifiers,
-        } => vec![
-            GuiInputEvent::Modifiers(*modifiers),
-            GuiInputEvent::PointerMoved([position[0] as f32, position[1] as f32]),
-            GuiInputEvent::PointerButton {
-                button: to_gui_button(*button),
-                pressed: *pressed,
-            },
-        ],
+        } => pointer_button_gui(*button, *pressed, *position, *modifiers),
         ViewportInput::Wheel {
             notches, position, ..
-        } => vec![
-            GuiInputEvent::PointerMoved([position[0] as f32, position[1] as f32]),
-            GuiInputEvent::Wheel([0.0, *notches as f32]),
-        ],
+        } => pointer_wheel_gui(*position, *notches),
         ViewportInput::PhysicalKey {
             key,
             pressed,
             modifiers,
             ..
-        } => vec![
-            GuiInputEvent::Modifiers(*modifiers),
-            GuiInputEvent::Key {
-                key: *key,
-                pressed: *pressed,
-            },
-        ],
+        } => physical_key_gui(*key, *pressed, *modifiers),
         ViewportInput::Text(ch) => vec![GuiInputEvent::Text(ch.to_string())],
         ViewportInput::Key { .. } => Vec::new(),
     }
+}
+
+fn pointer_motion_gui(position: [i32; 2], modifiers: ViewportModifiers) -> Vec<GuiInputEvent> {
+    vec![
+        GuiInputEvent::Modifiers(modifiers),
+        GuiInputEvent::PointerMoved([position[0] as f32, position[1] as f32]),
+    ]
+}
+
+fn pointer_button_gui(
+    button: ViewportButton,
+    pressed: bool,
+    position: [i32; 2],
+    modifiers: ViewportModifiers,
+) -> Vec<GuiInputEvent> {
+    vec![
+        GuiInputEvent::Modifiers(modifiers),
+        GuiInputEvent::PointerMoved([position[0] as f32, position[1] as f32]),
+        GuiInputEvent::PointerButton {
+            button: to_gui_button(button),
+            pressed,
+        },
+    ]
+}
+
+fn pointer_wheel_gui(position: [i32; 2], notches: i32) -> Vec<GuiInputEvent> {
+    vec![
+        GuiInputEvent::PointerMoved([position[0] as f32, position[1] as f32]),
+        GuiInputEvent::Wheel([0.0, notches as f32]),
+    ]
+}
+
+fn physical_key_gui(
+    key: ViewportPhysicalKey,
+    pressed: bool,
+    modifiers: ViewportModifiers,
+) -> Vec<GuiInputEvent> {
+    vec![
+        GuiInputEvent::Modifiers(modifiers),
+        GuiInputEvent::Key { key, pressed },
+    ]
 }
 
 fn to_gui_button(button: ViewportButton) -> GuiPointerButton {

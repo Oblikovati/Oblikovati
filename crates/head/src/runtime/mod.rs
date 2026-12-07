@@ -61,7 +61,6 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     guids: DesktopGuidSource,
     version: String,
     shell: DeclarativeDesktopShell,
-    active_tool: Option<Box<dyn InteractiveTool>>,
     last_scene_stamp: Option<(DocumentId, u64)>,
     current_scene: ViewportScene,
     current_camera: ViewportCamera,
@@ -89,7 +88,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             guids: DesktopGuidSource::default(),
             version: version.into(),
             shell: DeclarativeDesktopShell::new()?,
-            active_tool: None,
             last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
             current_camera: camera,
@@ -125,7 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
-        self.active_tool.as_deref()
+        self.workspace.repl().active_tool()
     }
 
     pub fn current_scene(&self) -> &ViewportScene {
@@ -236,14 +234,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .active_document_id()
             .ok_or_else(|| "edit feature: no active document".to_owned())?;
-        let tool = self
+        let spec = self
             .workspace
-            .edit_feature_tool(doc_id, feature_id)
+            .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
-        let spec = tool.panel_spec();
-        self.status_message = tool.prompt().to_owned();
+        self.status_message = self
+            .workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.prompt().to_owned())
+            .unwrap_or_else(|| spec.title.clone());
         self.shell.open_property_panel(spec);
-        self.active_tool = Some(tool);
         Ok(())
     }
 
@@ -252,30 +253,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_builtin_workspace_command(command_id)? {
             return Ok(());
         }
-        match self
+        if let Ok(spec) = self
             .workspace
-            .start_command_tool(command_id, ToolLaunchMode::Create)
+            .start_command_in_repl(command_id, ToolLaunchMode::Create)
         {
-            Ok(tool) => {
-                let spec = tool.panel_spec();
-                self.status_message = tool.prompt().to_owned();
-                self.shell.open_property_panel(spec);
-                self.active_tool = Some(tool);
-                Ok(())
-            }
-            Err(_) => {
-                let res = self.workspace.submit_command_line(command_id);
-                if !res.error.is_empty() {
-                    return Err(res.error);
-                }
-                self.status_message = if res.prompt.is_empty() {
-                    format!("Executed {command_id}")
-                } else {
-                    res.prompt
-                };
-                Ok(())
-            }
+            self.status_message = self
+                .workspace
+                .repl()
+                .active_tool()
+                .map(|t| t.prompt().to_owned())
+                .unwrap_or_else(|| spec.title.clone());
+            self.shell.open_property_panel(spec);
+            return Ok(());
         }
+        let res = self.workspace.submit_command_line(command_id);
+        if !res.error.is_empty() {
+            return Err(res.error);
+        }
+        self.sync_panel_visibility_from_repl();
+        let _ = self.sync_display_from_workspace();
+        self.status_message = if res.prompt.is_empty() {
+            format!("Executed {command_id}")
+        } else {
+            res.prompt
+        };
+        Ok(())
     }
 
     /// Execute one complete desktop frame step (input routing -> workspace sync -> declarative GUI -> events).
@@ -287,6 +289,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<DeclarativeFrameOutput, String> {
         let raw_events = std::mem::take(&mut self.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
+        self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
         let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
         let doc_title = self
