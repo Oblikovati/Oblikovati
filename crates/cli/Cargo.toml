@@ -17,6 +17,7 @@ oblikovati-api.workspace = true
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-script = { path = "../script" }
 oblikovati-storage = { path = "../storage" }
+oblikovati-updater = { path = "../updater" }
 oblikovati-workspace = { path = "../workspace" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
@@ -26,6 +27,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
+base64 = "=0.22.1"
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 oblikovati-assembly = { path = "../assembly" }
 oblikovati-assets = { path = "../assets" }
 oblikovati-drawing = { path = "../drawing" }
@@ -33,5 +36,6 @@ oblikovati-parameters = { path = "../parameters" }
 oblikovati-part = { path = "../part" }
 oblikovati-sketch = { path = "../sketch" }
 serde_yaml_ng = "=0.10.0"
+sha2 = "0.10"
 tempfile = "=3.27.0"
 
