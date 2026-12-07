@@ -1,0 +1,11 @@
+schemaVersion: 3
+documentType: 1
+displayName: Standard Part
+partModelStates:
+  members:
+    - id: 1
+      name: Primary
+  active: 1
+  scope: SingleMember
+model:
+  properties: []

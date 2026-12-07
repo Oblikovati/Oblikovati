@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=oblikovati-thumbnailer
+Exec=oblikovati-thumbnailer --size %s %i %o
+MimeType=application/x-oblikovati-part;application/x-oblikovati-assembly;application/x-oblikovati-drawing;application/x-oblikovati-presentation;application/x-oblikovati-ifeature;application/x-oblikovati-legacy;

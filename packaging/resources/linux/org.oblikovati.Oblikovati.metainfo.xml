@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.oblikovati.Oblikovati</id>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <name>Oblikovati</name>
+  <summary>Parametric, feature-based mechanical CAD application</summary>
+  <description>
+    <p>
+      Oblikovati is a parametric, feature-based mechanical CAD application built
+      in Rust with the Martensite geometry kernel and Vulkan viewport renderer.
+    </p>
+    <p>
+      Author parametric sketches, 3D parts, assemblies, engineering drawings,
+      and Lua automation rules in native YAML document formats.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.oblikovati.Oblikovati.desktop</launchable>
+  <url type="homepage">https://github.com/Oblikovati/Oblikovati</url>
+  <url type="bugtracker">https://github.com/Oblikovati/Oblikovati/issues</url>
+  <developer id="org.oblikovati">
+    <name>Oblikovati Project</name>
+  </developer>
+  <provides>
+    <binary>oblikovati</binary>
+    <binary>oblikovati-cli</binary>
+    <binary>oblikovati-thumbnailer</binary>
+    <mediatype>application/x-oblikovati-part</mediatype>
+    <mediatype>application/x-oblikovati-assembly</mediatype>
+    <mediatype>application/x-oblikovati-drawing</mediatype>
+    <mediatype>application/x-oblikovati-presentation</mediatype>
+    <mediatype>application/x-oblikovati-ifeature</mediatype>
+    <mediatype>application/x-oblikovati-legacy</mediatype>
+  </provides>
+  <categories>
+    <category>Graphics</category>
+    <category>Engineering</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.0016900.0.0" date="2026-12-07">
+      <description>
+        <p>Initial cross-platform native installer and self-upgrade release line.</p>
+      </description>
+    </release>
+  </releases>
+</component>
