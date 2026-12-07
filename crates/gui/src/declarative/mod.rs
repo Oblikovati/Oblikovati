@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Declarative `oblikovati-command-core`-driven GUI surfaces:
+//! generic `PropertyPanelRenderer`, global top-bar `CatalogCommandSearch`,
+//! docked `DeclarativeCommandWindow` (`CommandRepl` + `KeyboardRouter`),
+//! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
+//! and unified Model Browser feature editing.
+
+pub mod catalog_chrome;
+pub mod catalog_search;
+pub mod command_window;
+pub mod customize;
+pub mod desktop_shell;
+pub mod model_browser;
+pub mod property_panel;
+
+pub use catalog_chrome::{
+    DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
+    qat_key_tip_for_index,
+};
+pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
+pub use command_window::DeclarativeCommandWindow;
+pub use customize::{
+    CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, MarkingSectorEntry,
+};
+pub use desktop_shell::{DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput};
+pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+
+#[cfg(test)]
+mod tests;
+
+use oblikovati_command_core::ShortcutChord;
+use oblikovati_foundation::FeatureId;
+
+/// Unified shell event emitted by declarative `command-core` GUI surfaces.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DeclarativeGuiEvent {
+    /// Execute a canonical command ID from Ribbon, QAT, Marking Menu, or Command Search.
+    ExecuteCommand(String),
+    /// Submit a command line or inline token sequence into `CommandRepl`.
+    SubmitCommandLine(String),
+    /// Cancel/step back in `CommandRepl` and restore Command Window focus.
+    EscapeCommandLine,
+    /// Interaction emitted by [`GenericPropertyPanel`].
+    PropertyPanel(PropertyPanelEvent),
+    /// Unified Model Browser edit (both right-click `"Edit Feature"` and double-click).
+    EditFeature(FeatureId),
+    /// Pin any catalog command ID to the Quick Access Toolbar.
+    PinToQuickAccess(String),
+    /// Remove a command ID from the Quick Access Toolbar.
+    UnpinFromQuickAccess(String),
+    /// Rebind a `BindableOperation` shortcut in Customize.
+    RebindOperation {
+        operation_id: String,
+        chord: Option<ShortcutChord>,
+    },
+}
+
+/// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.
+#[derive(Default)]
+pub(crate) struct EngineDeclarativeDocks {
+    pub(crate) property_panel: GenericPropertyPanel,
+    pub(crate) command_window: DeclarativeCommandWindow,
+    pub(crate) model_browser: DeclarativeModelBrowser,
+}
+
+impl EngineDeclarativeDocks {
+    pub(crate) fn register_dockables(
+        &self,
+        registry: &mut crate::dockable_lifecycle::DockRegistry,
+    ) -> Result<(), String> {
+        self.property_panel.register_dockable(registry)?;
+        self.command_window.register_dockable(registry)?;
+        self.model_browser.register_dockable(registry)
+    }
+}

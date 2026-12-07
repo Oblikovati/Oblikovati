@@ -10,15 +10,10 @@ pub use accessibility::{
 mod activity;
 pub mod addin_ui;
 mod application;
+mod application_exports;
 #[cfg(test)]
 mod test_context;
-pub use application::document_creation::{
-    template_previews::GuiTemplateSheet,
-    templates::{
-        GuiDocumentTemplate, GuiProjectTemplate, GuiTemplateFolder, GuiTemplateKind,
-        GuiTemplateMaterial, GuiTemplateMaterialEntry, GuiTemplateUnits,
-    },
-};
+pub use application_exports::*;
 mod appearance_choice;
 mod asset_choice;
 pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, GuiMaterialData};
@@ -80,12 +75,24 @@ mod ribbon_part_assets;
 mod ribbon_split;
 mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
-mod freeform_add_distance_dialog; mod freeform_box_dialog; mod freeform_convert_dialog;
-mod freeform_cylinder_dialog; mod freeform_edit_form_dialog; mod freeform_exports;
-mod freeform_face_dialog; mod freeform_flatten_dialog; mod freeform_insert_edge_dialog;
-mod freeform_match_edge_dialog; mod freeform_mirror_dialog; mod freeform_plane_dialog;
-mod freeform_quadball_dialog; mod freeform_sphere_dialog; mod freeform_symmetry_dialog;
-mod freeform_thicken_dialog; mod freeform_torus_dialog; mod work_plane_dialog;
+mod freeform_add_distance_dialog;
+mod freeform_box_dialog;
+mod freeform_convert_dialog;
+mod freeform_cylinder_dialog;
+mod freeform_edit_form_dialog;
+mod freeform_exports;
+mod freeform_face_dialog;
+mod freeform_flatten_dialog;
+mod freeform_insert_edge_dialog;
+mod freeform_match_edge_dialog;
+mod freeform_mirror_dialog;
+mod freeform_plane_dialog;
+mod freeform_quadball_dialog;
+mod freeform_sphere_dialog;
+mod freeform_symmetry_dialog;
+mod freeform_thicken_dialog;
+mod freeform_torus_dialog;
+mod work_plane_dialog;
 pub use freeform_exports::*;
 mod shape_generator;
 pub use shape_generator::{
@@ -98,21 +105,6 @@ pub use work_plane_dialog::types::{
     GuiWorkPlaneViewportPick,
 };
 mod sketch;
-pub use {
-    application::document_opening::GuiInspectedFile,
-    application::document_tabs::windows::{GuiDocumentWindow, active_window_name},
-    application::home_recent_documents::{GuiRecentAction, GuiRecentDocument},
-};
-pub use application::quick_access_toolbar::plane_selection::{GuiOriginPlane, GuiOriginPlaneKind};
-pub use application::viewport_orientation::{
-    GuiCubeFace, GuiNavigationMode, GuiOrientCommand, GuiOrientationLayout, GuiViewAxes,
-    GuiViewCommand, GuiViewProjection, GuiViewStep,
-};
-pub use application::workspace_layout::{
-    body_properties::{GuiAppearanceChoice, GuiBodyPhysical},
-    browser_origin::GuiOriginAxis,
-    object_visibility::GuiOverlayCategory,
-};
 pub use sketch::rectangular_pattern::types::*;
 pub use sketch::{
     GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiProjectDwgSelectionMode,
@@ -488,3 +480,5 @@ mod surfacing_options;
 pub use surfacing_options::*;
 mod surfacing_pick_filter;
 pub use surfacing_pick_filter::*;
+pub mod declarative;
+pub use declarative::*;

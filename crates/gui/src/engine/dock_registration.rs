@@ -61,7 +61,8 @@ fn register_model_windows(engine: &mut GuiFrameEngine) -> Result<(), String> {
     engine.move_body_dialog.register_dockable(registry)?;
     engine.history_browser.register_dockable(registry)?;
     engine.selection_filter.register_dockable(registry)?;
-    engine.command_bar.register_dockable(registry)
+    engine.command_bar.register_dockable(registry)?;
+    engine.declarative.register_dockables(registry)
 }
 
 #[cfg(test)]
@@ -74,6 +75,17 @@ pub(crate) fn owner_instance_counts(
     engine: &GuiFrameEngine,
 ) -> std::collections::BTreeMap<&'static str, usize> {
     engine.dock_lifecycle.owner_instance_counts()
+}
+
+#[cfg(test)]
+pub(crate) fn registered_windows(
+    engine: &GuiFrameEngine,
+) -> Vec<(
+    String,
+    &'static str,
+    crate::dockable_lifecycle::DockableState,
+)> {
+    engine.dock_lifecycle.registered_windows()
 }
 
 impl GuiFrameEngine {

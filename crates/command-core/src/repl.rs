@@ -7,6 +7,7 @@ use crate::{
         CommandScrollback, CommandSeverity, CommandToken, CommandWindowState, match_keyword,
         parse_coord, parse_distance, tokenize_line,
     },
+    panel::PanelValue,
     tool::{InteractiveTool, ToolStepOutcome},
 };
 use oblikovati_api::wire::{CommandLineResult, METHOD_COMMAND_LINE_SUBMIT, SubmitCommandLineArgs};
@@ -25,6 +26,7 @@ pub struct CommandRepl {
     window: CommandWindowState,
     factories: BTreeMap<String, ToolFactory>,
     active_tool: Option<Box<dyn InteractiveTool>>,
+    pending_commit: Option<Box<dyn InteractiveTool>>,
     last_command: Option<String>,
     command_bar_focused: bool,
 }
@@ -37,6 +39,7 @@ impl CommandRepl {
             window: CommandWindowState::default(),
             factories: BTreeMap::new(),
             active_tool: None,
+            pending_commit: None,
             last_command: None,
             command_bar_focused: true,
         }
@@ -56,6 +59,63 @@ impl CommandRepl {
 
     pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
         self.active_tool.as_deref()
+    }
+
+    pub fn active_tool_mut(&mut self) -> Option<&mut (dyn InteractiveTool + 'static)> {
+        self.active_tool.as_deref_mut()
+    }
+
+    /// Install a Create or hydrated Edit [`InteractiveTool`] as the single authoritative active tool.
+    pub fn install_tool(&mut self, tool: Box<dyn InteractiveTool>) -> CommandLineResult {
+        let mut output = Vec::new();
+        let command_id = tool.command_id().to_owned();
+        let prompt = tool.prompt().to_owned();
+        self.last_command = Some(command_id.clone());
+        self.window.scrollback_mut().record_command(&command_id);
+        self.push_entry(CommandSeverity::Prompt, &prompt, &mut output);
+        self.active_tool = Some(tool);
+        self.pending_commit = None;
+        self.result(output, String::new())
+    }
+
+    /// Take the currently active [`InteractiveTool`] out for transactional commit.
+    pub fn take_active_tool(&mut self) -> Option<Box<dyn InteractiveTool>> {
+        self.active_tool.take()
+    }
+
+    /// Restore an [`InteractiveTool`] after a rejected commit or `Apply` keep-open commit.
+    pub fn restore_active_tool(&mut self, tool: Box<dyn InteractiveTool>) {
+        self.active_tool = Some(tool);
+    }
+
+    /// Take a tool that transitioned to [`ToolStepOutcome::Committed`] during `submit`.
+    pub fn take_pending_commit(&mut self) -> Option<Box<dyn InteractiveTool>> {
+        self.pending_commit.take()
+    }
+
+    /// Forward one Property Panel field edit to the single active tool and log feedback.
+    pub fn apply_panel_edit(&mut self, field_id: &str, value: PanelValue) -> CommandLineResult {
+        let mut output = Vec::new();
+        let Some(mut tool) = self.active_tool.take() else {
+            return self.error_result("no active interactive tool", output);
+        };
+        let outcome = tool.on_panel_edit(field_id, value);
+        self.apply_outcome(tool, outcome, &mut output)
+    }
+
+    /// Record a committed domain mutation message in scrollback and restore Command Bar focus.
+    pub fn record_commit_message(&mut self, message: &str) {
+        self.window
+            .scrollback_mut()
+            .append(message, CommandSeverity::Info);
+        self.command_bar_focused = true;
+    }
+
+    /// Record a rejected domain commit error in scrollback.
+    pub fn record_rejection(&mut self, reason: &str) {
+        self.window
+            .scrollback_mut()
+            .append(reason, CommandSeverity::Error);
     }
 
     pub fn is_command_bar_focused(&self) -> bool {
@@ -181,6 +241,7 @@ impl CommandRepl {
                 self.continue_tool(tool, prompt, message, out)
             }
             ToolStepOutcome::Committed { message } => {
+                self.pending_commit = Some(tool);
                 self.finish_tool(CommandSeverity::Info, &message, out)
             }
             ToolStepOutcome::Cancelled { message } => {

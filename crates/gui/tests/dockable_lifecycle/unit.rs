@@ -328,3 +328,163 @@ fn dropping_a_suspended_owner_does_not_detach_its_tab_twice() {
     assert!(!closed.reconcile(&mut registry));
     assert_eq!(closed.0, ["Suspended"]);
 }
+
+fn dock_probe_context() -> crate::test_context::TestContext {
+    let mut context = crate::test_context::create();
+    context.set_ini_filename(None);
+    context.set_log_filename(None);
+    context.io_mut().config_flags |= imgui::ConfigFlags::DOCKING_ENABLE;
+    context.io_mut().display_size = [1200., 800.];
+    context.io_mut().delta_time = 1. / 60.;
+    context.fonts().build_rgba32_texture();
+    context
+}
+
+fn step_dock_probe_frame(
+    context: &mut imgui::Context,
+    anchor_id: &mut u32,
+    tabs: &[(&str, bool)],
+    seed_model: bool,
+    mut after_draw: impl FnMut(&imgui::Ui),
+) {
+    let ui = context.frame();
+    ui.window("##probe-outer-host")
+        .position([0., 0.], imgui::Condition::Always)
+        .size([1200., 800.], imgui::Condition::Always)
+        .title_bar(false)
+        .resizable(false)
+        .movable(false)
+        .build(|| {
+            let _ = crate::widget_abi::outer_dockspace(ui, [1200., 800.], false, anchor_id);
+        });
+    if seed_model {
+        ui.window("Model").build(|| ui.text("seed"));
+    }
+    for (title, _open) in tabs.iter().filter(|(_, open)| *open) {
+        if *title != "Model" {
+            crate::widget_abi::ensure_tabbed_window(ui, title, "Model");
+        }
+        let mut keep = true;
+        <ExampleOwner as crate::dockable_window::DockableWindow>::dockable_window(
+            ui, title, &mut keep,
+        )
+        .build(|| ui.text(*title));
+    }
+    after_draw(ui);
+    context.render();
+}
+
+fn verify_native_tab_close_restores_sibling(owner: &str, target_title: &str) {
+    let mut ctx = dock_probe_context();
+    let (anchor_a, anchor_b) = ("D4AnchorA###d4-anchor-a", "D4AnchorB###d4-anchor-b");
+    let (a_state, b_state, t_state) = (
+        DockableState::default(),
+        DockableState::default(),
+        DockableState::default(),
+    );
+    let mut registry = DockRegistry::default();
+    registry
+        .register::<ExampleOwner>(anchor_a, &a_state)
+        .unwrap();
+    registry
+        .register::<ExampleOwner>(anchor_b, &b_state)
+        .unwrap();
+    registry
+        .register::<ExampleOwner>(target_title, &t_state)
+        .unwrap();
+    a_state.set_open(true);
+    b_state.set_open(true);
+    t_state.set_open(true);
+
+    let seed_model = target_title != "Model";
+    let target_c = std::ffi::CString::new(target_title).unwrap();
+    let anchor_a_c = std::ffi::CString::new(anchor_a).unwrap();
+    let anchor_b_c = std::ffi::CString::new(anchor_b).unwrap();
+    let target_id = crate::widget_abi::dock_window_identity(&target_c);
+    let anchor_b_id = crate::widget_abi::dock_window_identity(&anchor_b_c);
+    let mut dock_anchor = 0u32;
+    let open_tabs = if seed_model {
+        [(anchor_a, true), (anchor_b, true), (target_title, true)]
+    } else {
+        [(target_title, true), (anchor_a, true), (anchor_b, true)]
+    };
+    for frame in 0..3 {
+        step_dock_probe_frame(&mut ctx, &mut dock_anchor, &open_tabs, seed_model, |ui| {
+            if frame == 2 {
+                crate::widget_abi::select_dock_tab(ui, &target_c);
+            }
+            registry.reconcile_native_tabs(ui).unwrap();
+        });
+    }
+    step_dock_probe_frame(&mut ctx, &mut dock_anchor, &open_tabs, seed_model, |ui| {
+        assert!(
+            crate::widget_abi::dock_tab_is_selected(ui, &target_c),
+            "expected ImGui dock node to select {owner} ({target_title:?}) before close"
+        );
+        registry.reconcile_native_tabs(ui).unwrap();
+    });
+
+    t_state.set_open(false);
+    let closed_tabs = [(anchor_a, true), (anchor_b, true), (target_title, false)];
+    let mut restored_tab_id = 0u32;
+    step_dock_probe_frame(&mut ctx, &mut dock_anchor, &closed_tabs, seed_model, |ui| {
+        assert!(
+            registry.reconcile_native_tabs(ui).unwrap(),
+            "closing registered DockableWindow {owner} ({target_title:?}) must reconcile centrally"
+        );
+        restored_tab_id = crate::widget_abi::dock_selected_tab_id(ui, &anchor_b_c);
+    });
+    assert_ne!(
+        restored_tab_id, 0,
+        "{owner}: dock node must select a remaining tab"
+    );
+    assert_ne!(
+        restored_tab_id, target_id,
+        "{owner}: closed tab must no longer be selected"
+    );
+    if !matches!(target_title, "Model" | "Log" | "Favorites") {
+        assert_eq!(
+            restored_tab_id, anchor_b_id,
+            "{owner} ({target_title:?}): closing last tab must restore adjacent sibling AnchorB"
+        );
+    }
+
+    step_dock_probe_frame(&mut ctx, &mut dock_anchor, &closed_tabs, seed_model, |ui| {
+        registry.reconcile_native_tabs(ui).unwrap();
+        let expected = if crate::widget_abi::dock_tab_is_selected(ui, &anchor_b_c) {
+            Some(anchor_b)
+        } else if crate::widget_abi::dock_tab_is_selected(ui, &anchor_a_c) {
+            Some(anchor_a)
+        } else {
+            None
+        };
+        if let Some(expected) = expected {
+            assert_eq!(
+                registry.active_tab_title().as_deref(),
+                Some(expected),
+                "{owner}: DockRegistry active tab must mirror ImGui's actual selected tab"
+            );
+        }
+    });
+}
+
+#[test]
+fn every_registered_dockable_window_restores_active_tab_on_close() {
+    let (entries, expected_owners) = {
+        let engine = crate::GuiFrameEngine::new().unwrap();
+        let entries: Vec<(String, &'static str)> =
+            crate::engine::dock_registration::registered_windows(&engine)
+                .into_iter()
+                .map(|(title, owner, _)| (title, owner))
+                .collect();
+        let owners = crate::engine::dock_registration::owner_types(&engine);
+        (entries, owners)
+    };
+    assert!(!entries.is_empty());
+    let mut covered_owners = std::collections::BTreeSet::new();
+    for (title, owner) in &entries {
+        covered_owners.insert(*owner);
+        verify_native_tab_close_restores_sibling(owner, title);
+    }
+    assert_eq!(covered_owners, expected_owners);
+}

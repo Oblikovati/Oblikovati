@@ -175,6 +175,14 @@ impl InteractiveTool for PartInteractiveTool {
         self.dim_focused
     }
 
+    fn launch_mode(&self) -> ToolLaunchMode {
+        self.mode
+    }
+
+    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        self.values.clone()
+    }
+
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         let tag = match pick {
             ToolPick::Point2D([x, y]) => format!("pt2:{x:.3},{y:.3}"),

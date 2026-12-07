@@ -147,12 +147,20 @@ pub use selection_preferences::SelectionPreferenceAccess;
 mod part_scene;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use owner::surfacing_viewport::{
-    SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR,
-    SURFACING_HULL_COLOR, SURFACING_ISOPARM_COLOR,
+    SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR, SURFACING_HULL_COLOR,
+    SURFACING_ISOPARM_COLOR,
 };
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub mod runtime;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[doc(hidden)]
+// Legacy T11/T12 quarantine: retained strictly for white-box head/tests harnesses.
 pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
 pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub use runtime::run_desktop_documents;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub use runtime::{DesktopRuntime, DisplayHost};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod observations;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -185,7 +193,7 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
 }
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> Result<(), String> {
-    run_native_documents(options, documents).map(|_| ())
+    runtime::run_desktop_documents(options, documents).map(|_| ())
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {

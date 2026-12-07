@@ -13,10 +13,11 @@ use crate::{
     workspace_catalog::build_command_runtime,
 };
 use oblikovati_api::types::{
-    DisplayModeEnum, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum, SHADED_WITH_EDGES_RENDERING,
+    BASE_ENVIRONMENT, DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
+    SHADED_WITH_EDGES_RENDERING,
 };
 use oblikovati_assembly::AssemblyDocument;
-use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
+use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{Document, DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_part::{EvaluatedPart, PartDocument};
@@ -41,12 +42,13 @@ pub(crate) struct WorkspaceState {
     pub(crate) camera: CameraState,
     pub(crate) camera_projection: ProjectionTypeEnum,
     pub(crate) display_mode: DisplayModeEnum,
+    pub(crate) active_environment: Environment,
 }
 
 impl WorkspaceState {
     pub(crate) fn new() -> Self {
         let (repl, router) = build_command_runtime();
-        Self {
+        let mut state = Self {
             project: DesignProject::default(),
             documents: BTreeMap::new(),
             active_document: None,
@@ -60,7 +62,27 @@ impl WorkspaceState {
             camera: CameraState::default(),
             camera_projection: ORTHOGRAPHIC_PROJECTION,
             display_mode: SHADED_WITH_EDGES_RENDERING,
-        }
+            active_environment: BASE_ENVIRONMENT,
+        };
+        state.sync_catalog_state();
+        state
+    }
+
+    pub(crate) fn active_environment(&self) -> Environment {
+        self.active_environment
+    }
+
+    pub(crate) fn set_active_environment(&mut self, env: Environment) {
+        self.active_environment = env;
+        self.sync_catalog_state();
+    }
+
+    pub(crate) fn sync_catalog_state(&mut self) {
+        self.repl.catalog_mut().set_catalog_state(CatalogState {
+            has_active_document: self.active_document.is_some(),
+            active_environment: self.active_environment,
+            has_selection: !self.selection.items().is_empty(),
+        });
     }
 
     pub(crate) fn catalog(&self) -> &CommandCatalog {
@@ -155,6 +177,7 @@ impl WorkspaceState {
             return Ok(());
         }
         self.active_document = Some(id);
+        self.sync_catalog_state();
         self.events.publish(DomainEvent::ActiveDocumentChanged {
             previous,
             current: Some(id),
@@ -195,6 +218,7 @@ impl WorkspaceState {
     pub(crate) fn select_single(&mut self, item: SelectionItem) -> bool {
         let accepted = self.selection.select_single(item);
         if accepted {
+            self.sync_catalog_state();
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
             });
@@ -206,6 +230,7 @@ impl WorkspaceState {
         if !self.selection.clear() {
             return false;
         }
+        self.sync_catalog_state();
         self.events
             .publish(DomainEvent::SelectionChanged { count: 0 });
         true
@@ -226,6 +251,7 @@ impl WorkspaceState {
         let previous = self.active_document;
         self.documents.insert(id, session);
         self.active_document = Some(id);
+        self.sync_catalog_state();
         self.events
             .publish(DomainEvent::DocumentOpened { id, kind });
         self.events.publish(DomainEvent::ActiveDocumentChanged {
@@ -271,6 +297,7 @@ impl WorkspaceState {
                 current: next,
             });
         }
+        self.sync_catalog_state();
     }
 }
 
