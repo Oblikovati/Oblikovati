@@ -153,6 +153,7 @@ fn decode_png(bytes: &[u8]) -> Option<DecodedSketchImage> {
 
 /// Produce oriented RGBA8 pixels with optional chroma-key transparency masking.
 #[cfg(all(test, target_os = "linux"))]
+#[allow(dead_code)]
 pub(crate) fn render_oriented_rgba(
     img: &DecodedSketchImage,
     orientation: SketchImageOrientation,

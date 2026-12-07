@@ -439,7 +439,7 @@ fn owner_and_gui_wake_use_the_earliest_deadline() {
     }
 }
 
-#[path = "gui_frames/annotations.rs"]
+#[path = "annotations.rs"]
 mod annotations;
 
 impl crate::HeadSketchWork for FakeGuiOwner {
@@ -482,14 +482,14 @@ impl crate::HeadSketchWork for FakeGuiOwner {
     }
 }
 
-#[path = "gui_frames/parameter.rs"]
+#[path = "parameter.rs"]
 mod parameter;
 
-#[path = "gui_frames/sketch_scene_order.rs"]
+#[path = "sketch_scene_order.rs"]
 mod sketch_scene_order;
 
-#[path = "gui_frames/ready_motion.rs"]
+#[path = "ready_motion.rs"]
 mod ready_motion;
 
-#[path = "gui_frames/document_settings.rs"]
+#[path = "document_settings.rs"]
 mod document_settings;

@@ -3,6 +3,7 @@
 use super::*;
 impl_desktop_owner! {
     #[cfg(all(test, target_os = "linux"))]
+    #[allow(dead_code)]
     pub(crate) fn face_mesh_builds(&self) -> usize {
         self.part_scenes.face_mesh_builds()
     }

@@ -333,5 +333,5 @@ fn context_kind_label(kind: &oblikovati_api::types::SketchEntityKind) -> String 
 }
 
 #[cfg(test)]
-#[path = "../tests/owner/sketch_context_batch.rs"]
+#[path = "owner_sketch_context/batch_tests.rs"]
 mod batch_tests;

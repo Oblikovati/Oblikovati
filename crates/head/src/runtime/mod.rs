@@ -9,12 +9,16 @@ pub mod input_routing;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod native_loop;
 pub mod scene_upload;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub mod wire_server;
 #[cfg(test)]
 mod tests;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-pub use native_loop::run_desktop_documents;
+pub use native_loop::{run_desktop_documents, run_desktop_documents_with_automation};
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub use wire_server::run_wire_stdio;
 
 use crate::accessibility::frame::FrameSemantics;
 use oblikovati_api::types::{
@@ -152,6 +156,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub fn exit_requested(&self) -> bool {
         self.exit_requested
+    }
+
+    pub fn request_exit(&mut self) {
+        self.exit_requested = true;
     }
 
     pub fn normal_debug(&self) -> bool {

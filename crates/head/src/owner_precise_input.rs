@@ -453,5 +453,5 @@ impl_desktop_owner! {
 }
 use relation_marks::{cancels_pick, left_press};
 #[cfg(test)]
-#[path = "../tests/owner/sketch_context_other.rs"]
+#[path = "owner_precise_input/context_other_tests.rs"]
 mod context_other_tests;

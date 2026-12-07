@@ -112,5 +112,4 @@ impl WorkspaceObserver for DesktopObservations {
     }
 }
 #[cfg(test)]
-#[path = "../tests/observations.rs"]
 mod tests;

@@ -484,11 +484,8 @@ fn publish_gui(
 }
 
 #[cfg(all(test, target_os = "linux"))]
-#[path = "../../../tests/native_clipboard_health.rs"]
 mod clipboard_health_tests;
 #[cfg(test)]
-#[path = "../../../tests/native_input_method.rs"]
 mod provider_tests;
 #[cfg(test)]
-#[path = "../../../tests/gui_loop_clock.rs"]
 mod tests;

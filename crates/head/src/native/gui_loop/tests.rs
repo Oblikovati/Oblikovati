@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::native::quick_access_icons;
+use oblikovati_gui::test_quick_access_icons as quick_access_icons;
 use oblikovati_gui::GuiShellAction;
 use oblikovati_viewport::{ViewportButton, ViewportInput};
 impl NativeGui {

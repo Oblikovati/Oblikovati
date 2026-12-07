@@ -415,39 +415,39 @@ fn rotate_native_profile(
             ..Default::default()
         })
 }
-#[path = "native_scene/certified.rs"]
+#[path = "certified.rs"]
 mod certified_tests;
-#[path = "native_scene/copy.rs"]
+#[path = "copy.rs"]
 mod copy_tests;
-#[path = "native_scene/placement_recipe.rs"]
+#[path = "placement_recipe.rs"]
 mod placement_recipe_tests;
-#[path = "native_scene/polygon.rs"]
+#[path = "polygon.rs"]
 mod polygon_tests;
-#[path = "native_scene/polyline.rs"]
+#[path = "polyline.rs"]
 mod polyline_tests;
-#[path = "native_scene/slots.rs"]
+#[path = "slots.rs"]
 mod slot_tests;
-#[path = "native_scene/split.rs"]
+#[path = "split.rs"]
 mod split_tests;
-#[path = "native_scene/three_point.rs"]
+#[path = "three_point.rs"]
 mod three_point_tests;
 
-#[path = "native_scene/projection.rs"]
+#[path = "projection.rs"]
 mod projection_tests;
 
-#[path = "native_scene/slot_input.rs"]
+#[path = "slot_input.rs"]
 mod slot_input_tests;
 
-#[path = "native_scene/sketch_edit.rs"]
+#[path = "sketch_edit.rs"]
 mod sketch_edit_tests;
 
-#[path = "native_scene/recipe_input.rs"]
+#[path = "recipe_input.rs"]
 mod recipe_input_tests;
 
-#[path = "native_scene/chain_recipe.rs"]
+#[path = "chain_recipe.rs"]
 mod chain_recipe_tests;
 
-#[path = "native_scene/inferred_chain.rs"]
+#[path = "inferred_chain.rs"]
 mod inferred_chain_tests;
 
 /// Apply the same owner palette before recording a model-only baseline; example: `apply_application_appearance(owner, window)`.
@@ -482,12 +482,12 @@ pub(super) fn assert_same_native_pixels(actual: &ViewportCapture, expected: &Vie
     );
 }
 
-#[path = "native_scene/depth.rs"]
+#[path = "depth.rs"]
 mod depth;
 
 #[cfg(target_os = "linux")]
-#[path = "native_scene/normal_debug.rs"]
+#[path = "normal_debug.rs"]
 mod normal_debug;
 
-#[path = "native_scene/wire_command.rs"]
+#[path = "wire_command.rs"]
 mod wire_command;

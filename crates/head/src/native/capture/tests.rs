@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::HeadWork;
-use crate::native::addin_services_tests::isolation;
+use crate::test_isolation as isolation;
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},

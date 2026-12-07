@@ -2,14 +2,17 @@
 //! Thin native OS window + Vulkan + ImGui + AccessKit loop driving [`DesktopRuntime`]
 //! as the live entry point for `crates/head/src/main.rs` (`oblikovati` binary).
 
-use super::DesktopRuntime;
+use super::{
+    DesktopRuntime,
+    wire_server::{AutomationTcpServer, dispatch_wire_request},
+};
 use crate::{HeadOptions, HeadSummary};
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportOptions, ViewportPresentation,
     ViewportRuntime, ViewportWake,
 };
 use oblikovati_workspace::NativeDocumentFiles;
-use std::path::PathBuf;
+use std::{io::Write, path::PathBuf};
 
 const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
 const EVENT_POLL_LIMIT: usize = 64;
@@ -20,16 +23,43 @@ pub fn run_desktop_documents(
     options: HeadOptions,
     documents: &[PathBuf],
 ) -> Result<HeadSummary, String> {
+    run_desktop_documents_with_automation(options, documents, None)
+}
+
+/// Launch the live `Workspace`-backed desktop application with an optional loopback JSON-line
+/// wire automation server (`--automation-listen HOST:PORT`).
+pub fn run_desktop_documents_with_automation(
+    options: HeadOptions,
+    documents: &[PathBuf],
+    listen: Option<&str>,
+) -> Result<HeadSummary, String> {
     let version = build_version_string();
     let mut desktop = DesktopRuntime::new(NativeDocumentFiles, version)?;
     desktop.open_initial_paths(documents)?;
     let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
+    let automation = match listen {
+        Some(addr) => {
+            let server = AutomationTcpServer::bind(addr)?;
+            let mut stdout = std::io::stdout().lock();
+            let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
+            let _ = stdout.flush();
+            Some(server)
+        }
+        None => None,
+    };
     let compiler = GuiFrameCompiler::new(desktop.shell().atlas())?;
     let mut last_title = String::new();
     let mut last_tick = std::time::Instant::now();
     let mut summary = HeadSummary::default();
 
     while should_continue(&desktop, options, summary) {
+        if let Some(server) = automation.as_ref() {
+            for pending in server.drain_pending() {
+                let mut capture = || view.capture();
+                let reply = dispatch_wire_request(&mut desktop, &pending.request, &mut capture);
+                pending.respond(reply);
+            }
+        }
         let events = view.poll_events(EVENT_POLL_LIMIT)?;
         for event in events {
             desktop.push_viewport_event(event);

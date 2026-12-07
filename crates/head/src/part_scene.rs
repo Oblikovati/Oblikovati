@@ -446,6 +446,7 @@ fn resolved_body_color(
     Ok([color.r, color.g, color.b, 1.])
 }
 #[cfg(all(test, target_os = "linux"))]
+#[allow(unused_imports)]
 pub(crate) use face_display::THREAD_OVERLAY_COLOR;
 pub(crate) use face_display::render_part_scene;
 
@@ -462,11 +463,9 @@ mod physical;
 mod topology;
 
 #[cfg(test)]
-#[path = "../tests/part_scene_certified.rs"]
 mod certified_tests;
 
 #[cfg(test)]
-#[path = "../tests/part_scene_assembly.rs"]
 mod assembly_tests;
 
 mod health;

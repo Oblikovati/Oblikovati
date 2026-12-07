@@ -48,6 +48,7 @@ impl super::NativeHeadWindow {
     }
 
     #[cfg(all(test, target_os = "linux"))]
+    #[allow(dead_code)]
     pub(crate) fn presentation_bounds_refresh_count(&self) -> usize {
         self.presentation_bounds_refreshes
     }
@@ -196,5 +197,4 @@ fn point_depth(point: [f32; 3], eye: [f64; 3], axis: [f64; 3]) -> f64 {
 }
 
 #[cfg(test)]
-#[path = "../../tests/native_scene/depth_unit.rs"]
 mod tests;

@@ -40,6 +40,7 @@ pub(in crate::owner) mod input;
 #[path = "owner_spatial_sketch_lifecycle.rs"]
 pub(in crate::owner) mod lifecycle;
 #[cfg(all(test, target_os = "linux"))]
+#[allow(dead_code)]
 #[path = "owner_spatial_sketch_lifecycle_test.rs"]
 mod lifecycle_test_helpers;
 #[path = "owner_spatial_sketch_line.rs"]
@@ -71,6 +72,7 @@ pub(in crate::owner) mod split;
 #[path = "owner_spatial_sketch_tangent.rs"]
 pub(in crate::owner) mod tangent;
 #[cfg(all(test, target_os = "linux"))]
+#[allow(dead_code)]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;
 #[path = "owner_spatial_sketch_trim.rs"]

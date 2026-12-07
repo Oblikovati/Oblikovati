@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[cfg(target_os = "linux")]
 #[allow(dead_code)]
-#[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
+#[path = "../../addin-host/tests/integration/typed_workflow/compiler.rs"]
 mod compiler;
-#[allow(dead_code)]
-#[path = "owner/files.rs"]
-mod files;
+use oblikovati_head::test_memory_files as files;
 #[cfg(target_os = "linux")]
 #[allow(dead_code)]
-#[path = "../../addin-host/tests/support/resources.rs"]
+#[path = "../../addin-host/tests/integration/support/resources.rs"]
 mod resources;
 
 #[cfg(target_os = "linux")]

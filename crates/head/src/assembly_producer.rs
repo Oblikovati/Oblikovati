@@ -183,5 +183,4 @@ fn digest_reader(mut reader: impl Read) -> Result<String, String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/assembly_producer.rs"]
 mod tests;

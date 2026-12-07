@@ -89,5 +89,4 @@ impl ViewportClipboard for NativeClipboardChannel {
     }
 }
 #[cfg(test)]
-#[path = "../../tests/native_clipboard_channel.rs"]
 mod tests;

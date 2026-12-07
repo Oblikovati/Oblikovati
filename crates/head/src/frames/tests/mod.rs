@@ -282,7 +282,7 @@ impl crate::HeadWork for FakeHeadWork {
         Ok(())
     }
 }
-#[path = "frames/closing.rs"]
+#[path = "closing.rs"]
 mod closing;
 #[test]
 fn queued_work_prevents_idle_wait_between_bounded_owner_batches() {
@@ -451,13 +451,13 @@ fn bounded_frames_start_counting_after_owner_startup() {
     assert_eq!(owner.polls, 4);
 }
 
-#[path = "frames/preview_refusal.rs"]
+#[path = "preview_refusal.rs"]
 mod preview_refusal;
 
-#[path = "frames/edit_framing.rs"]
+#[path = "edit_framing.rs"]
 mod edit_framing;
 
-#[path = "frames/sketch_display.rs"]
+#[path = "sketch_display.rs"]
 mod sketch_display;
 
 impl crate::HeadSketchWork for FakeHeadWork {

@@ -405,5 +405,5 @@ fn arc_middle(
     Ok([c[0] + r * mid.cos(), c[1] + r * mid.sin()])
 }
 #[cfg(test)]
-#[path = "../tests/owner/measure_projection.rs"]
+#[path = "owner_inspect/projection_tests.rs"]
 mod projection_tests;

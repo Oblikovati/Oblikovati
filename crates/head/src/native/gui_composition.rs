@@ -135,5 +135,4 @@ fn downsampled_preview(
     }
 }
 #[cfg(test)]
-#[path = "../../tests/native_preview/downsample.rs"]
 mod preview_tests;

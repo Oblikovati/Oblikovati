@@ -12,6 +12,7 @@ pub(super) type DatumBoundsCache = (u64, u64, Option<[[f64; 3]; 2]>);
 
 impl_desktop_owner! {
     #[cfg(all(test, target_os = "linux"))]
+    #[allow(dead_code)]
     pub(crate) fn datum_planes_for_view_test(
         &mut self,
     ) -> Result<crate::HeadDatumPlaneUpdate, String> {

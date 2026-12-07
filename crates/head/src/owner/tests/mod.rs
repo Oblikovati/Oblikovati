@@ -8,8 +8,7 @@ use std::{
     thread,
     time::Duration,
 };
-#[path = "owner/files.rs"]
-pub(crate) mod files;
+pub(crate) use crate::test_memory_files as files;
 use files::{MemoryDocumentFiles, OwnerThreadGuids};
 #[derive(Clone)]
 struct RecordedWake(Sender<()>);
@@ -36,7 +35,7 @@ struct FakeKeymapStore {
     fail: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-#[path = "owner/marking_menu.rs"]
+#[path = "marking_menu.rs"]
 mod marking_menu;
 
 impl oblikovati_model::keymap::KeymapPreferenceAccess for FakeKeymapStore {
@@ -214,7 +213,7 @@ fn selection_filter_updates_owner_state_and_rejects_invalid_moves() {
             .all(|entry| entry.enabled)
     );
 }
-#[path = "owner/document_lifecycle.rs"]
+#[path = "document_lifecycle.rs"]
 mod document_lifecycle;
 #[test]
 fn owner_thread_transport_is_declined_and_retirement_releases_admitted_waiters() {
@@ -296,154 +295,154 @@ fn ui_commands_borrow_the_same_canonical_owner_without_worker_admission() {
     assert!(!owner.close_allowed().unwrap());
 }
 
-#[path = "owner/extrusion.rs"]
+#[path = "extrusion.rs"]
 mod extrusion;
-#[path = "owner/part_scene.rs"]
+#[path = "part_scene.rs"]
 mod part_scene;
 
-#[path = "owner/commands.rs"]
+#[path = "commands.rs"]
 mod commands;
 
-#[path = "owner/browser.rs"]
+#[path = "browser.rs"]
 mod browser;
-#[path = "owner/file_tools.rs"]
+#[path = "file_tools.rs"]
 mod file_tools;
-#[path = "owner/gui_commands.rs"]
+#[path = "gui_commands.rs"]
 mod gui_commands;
-#[path = "owner/parameter_editor.rs"]
+#[path = "parameter_editor.rs"]
 mod parameter_editor;
-#[path = "owner/parameter_view.rs"]
+#[path = "parameter_view.rs"]
 mod parameter_view;
-#[path = "owner/part_view_history.rs"]
+#[path = "part_view_history.rs"]
 mod part_view_history;
-#[path = "owner/placement_fields.rs"]
+#[path = "placement_fields.rs"]
 mod placement_fields;
-#[path = "owner/prompts.rs"]
+#[path = "prompts.rs"]
 mod prompts;
-#[path = "owner/rectangle_input.rs"]
+#[path = "rectangle_input.rs"]
 mod rectangle_input;
-#[path = "owner/sketch_edit.rs"]
+#[path = "sketch_edit.rs"]
 mod sketch_edit;
-#[path = "owner/sketch_history.rs"]
+#[path = "sketch_history.rs"]
 mod sketch_history;
-#[path = "owner/slot_input.rs"]
+#[path = "slot_input.rs"]
 mod slot_input;
 
-#[path = "owner/arc_input.rs"]
+#[path = "arc_input.rs"]
 mod arc_input;
-#[path = "owner/circle_input.rs"]
+#[path = "circle_input.rs"]
 mod circle_input;
 
-#[path = "owner/ellipse_input.rs"]
+#[path = "ellipse_input.rs"]
 mod ellipse_input;
 
-#[path = "owner/polygon_input.rs"]
+#[path = "polygon_input.rs"]
 mod polygon_input;
 
-#[path = "owner/arc_slot_input.rs"]
+#[path = "arc_slot_input.rs"]
 mod arc_slot_input;
 
-#[path = "owner/point_input.rs"]
+#[path = "point_input.rs"]
 mod point_input;
 
-#[path = "owner/ribbon.rs"]
+#[path = "ribbon.rs"]
 mod ribbon;
 
-#[path = "owner/document_tabs.rs"]
+#[path = "document_tabs.rs"]
 mod document_tabs;
 
-#[path = "owner/sketch_tools.rs"]
+#[path = "sketch_tools.rs"]
 mod sketch_tools;
 
-#[path = "owner/themes.rs"]
+#[path = "themes.rs"]
 mod themes;
 
-#[path = "owner/color_schemes.rs"]
+#[path = "color_schemes.rs"]
 mod color_schemes;
 
-#[path = "owner/theme_editor.rs"]
+#[path = "theme_editor.rs"]
 mod theme_editor;
 
-#[path = "owner/theme_lifecycle.rs"]
+#[path = "theme_lifecycle.rs"]
 mod theme_lifecycle;
 
-#[path = "owner/sketch_picking.rs"]
+#[path = "sketch_picking.rs"]
 mod sketch_picking;
 
-#[path = "owner/geometric_tools.rs"]
+#[path = "geometric_tools.rs"]
 mod geometric_tools;
 
-#[path = "owner/dimension_tools.rs"]
+#[path = "dimension_tools.rs"]
 mod dimension_tools;
 
-#[path = "owner/browser_visibility.rs"]
+#[path = "browser_visibility.rs"]
 mod browser_visibility;
 
-#[path = "owner/fix_tools.rs"]
+#[path = "fix_tools.rs"]
 mod fix_tools;
 
-#[path = "owner/fix_veto.rs"]
+#[path = "fix_veto.rs"]
 mod fix_veto;
 
-#[path = "owner/line_tools.rs"]
+#[path = "line_tools.rs"]
 mod line_tools;
 
-#[path = "owner/line_lifecycle.rs"]
+#[path = "line_lifecycle.rs"]
 mod line_lifecycle;
-#[path = "owner/line_veto.rs"]
+#[path = "line_veto.rs"]
 mod line_veto;
-#[path = "owner/tool_veto.rs"]
+#[path = "tool_veto.rs"]
 mod tool_veto;
 
-#[path = "owner/line_relations.rs"]
+#[path = "line_relations.rs"]
 mod line_relations;
 
-#[path = "owner/curve_relations.rs"]
+#[path = "curve_relations.rs"]
 mod curve_relations;
 
-#[path = "owner/sketch_delete.rs"]
+#[path = "sketch_delete.rs"]
 mod sketch_delete;
-#[path = "owner/sketch_move.rs"]
+#[path = "sketch_move.rs"]
 mod sketch_move;
 
-#[path = "owner/sketch_formats.rs"]
+#[path = "sketch_formats.rs"]
 mod sketch_formats;
 
-#[path = "owner/ui_scale.rs"]
+#[path = "ui_scale.rs"]
 mod ui_scale;
 
-#[path = "application/document-creation/owner.rs"]
+#[path = "document_creation/mod.rs"]
 mod document_creation_benchmark;
 
-#[path = "owner/point_preview.rs"]
+#[path = "point_preview.rs"]
 mod point_preview;
 
-#[path = "owner/cube_ui.rs"]
+#[path = "cube_ui.rs"]
 mod cube_ui;
-#[path = "owner/origin_identity.rs"]
+#[path = "origin_identity.rs"]
 mod origin_identity;
-#[path = "owner/saved_extrude_shortcut.rs"]
+#[path = "saved_extrude_shortcut.rs"]
 mod saved_extrude_shortcut;
-#[path = "owner/selection_preferences.rs"]
+#[path = "selection_preferences.rs"]
 mod selection_preferences;
-#[path = "owner/sketch_context_selection.rs"]
+#[path = "sketch_context_selection.rs"]
 mod sketch_context_selection;
-#[path = "owner/sketch_pattern.rs"]
+#[path = "sketch_pattern.rs"]
 mod sketch_pattern;
 
-#[path = "owner/part_view_table_history.rs"]
+#[path = "part_view_table_history.rs"]
 mod part_view_table_history;
 
-#[path = "owner/model_state_ack.rs"]
+#[path = "model_state_ack.rs"]
 mod model_state_ack;
 
-#[path = "owner/sketch_point_drag.rs"]
+#[path = "sketch_point_drag.rs"]
 mod sketch_point_drag;
-#[path = "owner/spatial_drag_release.rs"]
+#[path = "spatial_drag_release.rs"]
 mod spatial_drag_release;
 
-#[path = "owner/wrapped_cylinder.rs"]
+#[path = "wrapped_cylinder.rs"]
 mod wrapped_cylinder;
 
-#[path = "owner/in_place_return.rs"]
+#[path = "in_place_return.rs"]
 mod in_place_return;

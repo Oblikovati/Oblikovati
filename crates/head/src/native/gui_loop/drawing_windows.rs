@@ -76,6 +76,7 @@ impl DrawingWindows {
     }
 
     #[cfg(all(test, target_os = "linux"))]
+    #[allow(dead_code)]
     pub(in crate::native) fn inspect<R>(
         &mut self,
         id: u64,

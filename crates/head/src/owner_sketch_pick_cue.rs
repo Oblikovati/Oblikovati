@@ -462,5 +462,5 @@ fn kind_label(kind: &str) -> &str {
 }
 
 #[cfg(test)]
-#[path = "../tests/owner/pick_cue/kind.rs"]
+#[path = "owner_sketch_pick_cue/tests.rs"]
 mod tests;

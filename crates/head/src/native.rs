@@ -107,31 +107,20 @@ mod run;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use run::{run_native, run_native_documents};
 #[cfg(test)]
-#[path = "../tests/navigation/native.rs"]
 mod navigation_tests;
 #[cfg(test)]
-#[path = "../tests/native_owner.rs"]
 mod owner_tests;
 #[cfg(test)]
-#[path = "../tests/native_scene.rs"]
 mod scene_tests;
 #[cfg(test)]
-#[path = "../tests/native_startup.rs"]
 mod startup_tests;
 #[cfg(test)]
-#[path = "../tests/native_wait.rs"]
 mod tests;
 
 #[cfg(test)]
-#[allow(unsafe_code)]
-#[path = "../tests/native_services.rs"]
-mod addin_services_tests;
-#[cfg(test)]
-#[path = "../tests/native_history.rs"]
 mod history_tests;
 mod projection;
 #[cfg(test)]
-#[path = "../tests/native_save.rs"]
 mod save_tests;
 mod sketch_display;
 mod sketch_edit;
@@ -139,25 +128,12 @@ mod title;
 
 mod gui_composition;
 #[cfg(test)]
-#[path = "../tests/native_sketch_display.rs"]
 mod sketch_display_tests;
 #[cfg(all(test, target_os = "linux"))]
-#[path = "../tests/native_spatial_sketch_drag.rs"]
 mod spatial_sketch_drag_tests;
 
 mod accessibility;
 #[cfg(test)]
-#[allow(unsafe_code)]
-#[path = "../../../test-utilities/rust/drawn_windows.rs"]
-mod drawn_windows;
-#[cfg(test)]
-#[path = "../tests/native_gui_composition.rs"]
 mod gui_composition_tests;
 mod gui_loop;
-#[cfg(all(test, target_os = "linux"))]
-#[path = "../tests/native_gui_loop.rs"]
-mod gui_loop_tests;
-#[cfg(test)]
-#[allow(dead_code, unsafe_code)]
-#[path = "../../../test-utilities/rust/quick_access_icons.rs"]
-mod quick_access_icons;
+

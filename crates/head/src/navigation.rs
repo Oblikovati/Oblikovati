@@ -193,5 +193,4 @@ fn drag_navigation(gesture: DragGesture, [x, y]: [i32; 2]) -> ViewportNavigation
     }
 }
 #[cfg(test)]
-#[path = "../tests/navigation/controller.rs"]
 mod tests;

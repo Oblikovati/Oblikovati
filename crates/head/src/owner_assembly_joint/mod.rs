@@ -387,6 +387,7 @@ impl_desktop_owner! {
     }
 
     #[cfg(all(test, target_os = "linux"))]
+    #[allow(dead_code)]
     pub(crate) fn assembly_joint_preview_transform(&self, occurrence: &str) -> Option<[f64; 16]> {
         let raw = self
             .create_features

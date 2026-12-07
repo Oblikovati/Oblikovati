@@ -433,6 +433,7 @@ impl_desktop_owner! {
     }
 
     #[cfg(all(test, target_os = "linux"))]
+    #[allow(dead_code)]
     pub(crate) fn ucs_solid_vertices(&self, document: u64) -> Result<Vec<SolidVertex>, String> {
         self.solid_vertices(document)
     }
