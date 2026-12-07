@@ -155,6 +155,7 @@ pub mod runtime;
 #[doc(hidden)]
 // Legacy T11/T12 quarantine: retained strictly for white-box head/tests harnesses.
 pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use runtime::run_desktop_documents;
