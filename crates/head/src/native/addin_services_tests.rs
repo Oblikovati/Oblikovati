@@ -3,17 +3,10 @@ use super::*;
 use crate::HeadSketchWork;
 use crate::{HeadWork, HeadWorkStatus, NativeAddInDesktop, ScriptDocumentOwner};
 use oblikovati_addin_host::NativeCompletion;
+use oblikovati_addin_host::test_workflow_compiler::{compiler, isolation};
 use std::{cell::Cell, collections::VecDeque, path::PathBuf, rc::Rc};
-#[allow(dead_code)]
-#[path = "../../addin-host/tests/typed_workflow/compiler.rs"]
-mod compiler;
-#[path = "native_services/window.rs"]
+#[path = "addin_services_tests/window.rs"]
 mod controlled_window;
-#[path = "../../addin-host/tests/support/isolation.rs"]
-pub(super) mod isolation;
-#[allow(dead_code)]
-#[path = "../../addin-host/tests/support/resources.rs"]
-mod resources;
 use controlled_window::CloseWhenReadyWindow;
 
 #[test]
@@ -119,9 +112,7 @@ fn native_frame_owner_services_real_go_and_rust_addins() {
     let mut window = NativeHeadWindow::open().unwrap();
     let mut owner = native_owner(window.wake.clone()).unwrap();
     let done = Rc::new(Cell::new(false));
-    let compiler = compiler::WorkflowCompiler::from_fixture_root(
-        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../addin-host/tests/typed_workflow"),
-    );
+    let compiler = compiler::WorkflowCompiler::new();
     let directory = tempfile::tempdir().unwrap();
     run_native_fixture_frame(&mut window, &mut owner, done, &compiler, directory.path());
     assert_eq!(owner.documents().workspace().documents().len(), 2);

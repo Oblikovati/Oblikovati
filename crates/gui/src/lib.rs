@@ -11,8 +11,9 @@ mod activity;
 pub mod addin_ui;
 mod application;
 mod application_exports;
-#[cfg(test)]
-mod test_context;
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code)]
+pub mod test_context;
 pub use application_exports::*;
 mod appearance_choice;
 mod asset_choice;
@@ -482,17 +483,15 @@ pub use surfacing_pick_filter::*;
 pub mod declarative;
 pub use declarative::*;
 
-#[doc(hidden)]
+#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code, unsafe_code)]
 pub mod test_drawn_text;
-
-#[doc(hidden)]
+#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code)]
 pub mod test_context_lease;
-
-#[doc(hidden)]
+#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code, unsafe_code)]
 pub mod test_drawn_windows;
-#[doc(hidden)]
+#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code, unsafe_code)]
 pub mod test_quick_access_icons;

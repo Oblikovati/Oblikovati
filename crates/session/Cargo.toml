@@ -23,4 +23,5 @@ oblikovati-api.workspace = true
 oblikovati-persistence = { path = "../persistence" }
 
 [dev-dependencies]
+oblikovati-model = { path = "../model", features = ["test-support"] }
 tempfile = "=3.27.0"

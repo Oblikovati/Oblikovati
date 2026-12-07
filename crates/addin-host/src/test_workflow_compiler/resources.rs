@@ -23,7 +23,12 @@ impl FixtureResources {
         }
     }
 }
-pub(crate) fn run(command: &mut Command) {
+impl Default for FixtureResources {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+pub fn run(command: &mut Command) {
     let output = command
         .output()
         .expect("expected installed fixture compiler");

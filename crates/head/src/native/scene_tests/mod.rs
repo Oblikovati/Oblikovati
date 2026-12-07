@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#![cfg_attr(not(test), allow(dead_code, unused_imports))]
 use super::*;
 
 #[test]
@@ -40,7 +41,7 @@ pub(super) fn native_scene_package() -> Vec<u8> {
         .unwrap()
 }
 /// Open a real stored part through the typed API; example: `open_native_part(owner, path)` for foreground acceptance.
-pub(super) fn open_native_part(owner: &mut NativeDesktopOwner, path: &std::path::Path) -> u64 {
+pub(crate) fn open_native_part(owner: &mut NativeDesktopOwner, path: &std::path::Path) -> u64 {
     std::fs::write(path, native_scene_package()).unwrap();
     Client::new(owner.document_host())
         .documents()
@@ -64,7 +65,7 @@ fn infer_native_sketch_from_all_geometry(owner: &mut NativeDesktopOwner) {
 }
 
 /// Edit a retained part parameter; example: `native_set(owner, "width", "6 cm")`.
-pub(super) fn native_set(owner: &mut NativeDesktopOwner, name: &str, expression: &str) {
+pub(crate) fn native_set(owner: &mut NativeDesktopOwner, name: &str, expression: &str) {
     Client::new(owner.document_host())
         .parameters()
         .set(&ParameterSetArgs {
@@ -83,7 +84,7 @@ pub(super) fn publish_native_scene(
     capture_native_scene(window)
 }
 /// Submit the current owner scene without selecting a pixel oracle; example: `submit_native_scene(owner, window)`.
-pub(super) fn submit_native_scene(owner: &mut NativeDesktopOwner, window: &mut NativeHeadWindow) {
+pub(crate) fn submit_native_scene(owner: &mut NativeDesktopOwner, window: &mut NativeHeadWindow) {
     if let Some(update) = owner.take_sketch_scene().unwrap() {
         window.submit_sketch_scene(update).unwrap();
     }
@@ -108,7 +109,7 @@ pub(super) fn capture_native_scene(window: &mut NativeHeadWindow) -> ViewportCap
 }
 /// Capture the current completed framebuffer; example: `capture_framebuffer(window)` for GUI acceptance.
 #[cfg(target_os = "linux")]
-pub(super) fn capture_framebuffer(window: &mut NativeHeadWindow) -> ViewportCapture {
+pub(crate) fn capture_framebuffer(window: &mut NativeHeadWindow) -> ViewportCapture {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     completed_framebuffer_until(window, deadline)
 }
@@ -138,7 +139,7 @@ fn verify_native_pixels(
     }
 }
 /// Count the visible fixture body pixels; example: `solid_pixels(&capture)` after native presentation.
-pub(super) fn solid_pixels(capture: &ViewportCapture) -> usize {
+pub(crate) fn solid_pixels(capture: &ViewportCapture) -> usize {
     capture
         .rgba
         .as_chunks::<4>()
@@ -415,43 +416,55 @@ fn rotate_native_profile(
             ..Default::default()
         })
 }
+#[cfg(test)]
 #[path = "certified.rs"]
 mod certified_tests;
+#[cfg(test)]
 #[path = "copy.rs"]
 mod copy_tests;
+#[cfg(test)]
 #[path = "placement_recipe.rs"]
 mod placement_recipe_tests;
+#[cfg(test)]
 #[path = "polygon.rs"]
 mod polygon_tests;
+#[cfg(test)]
 #[path = "polyline.rs"]
 mod polyline_tests;
+#[cfg(test)]
 #[path = "slots.rs"]
 mod slot_tests;
+#[cfg(test)]
 #[path = "split.rs"]
 mod split_tests;
+#[cfg(test)]
 #[path = "three_point.rs"]
 mod three_point_tests;
 
+#[cfg(test)]
 #[path = "projection.rs"]
 mod projection_tests;
 
+#[cfg(test)]
 #[path = "slot_input.rs"]
 mod slot_input_tests;
 
+#[cfg(test)]
 #[path = "sketch_edit.rs"]
 mod sketch_edit_tests;
 
+#[cfg(test)]
 #[path = "recipe_input.rs"]
 mod recipe_input_tests;
-
+#[cfg(test)]
 #[path = "chain_recipe.rs"]
 mod chain_recipe_tests;
-
+#[cfg(test)]
 #[path = "inferred_chain.rs"]
 mod inferred_chain_tests;
 
 /// Apply the same owner palette before recording a model-only baseline; example: `apply_application_appearance(owner, window)`.
-pub(super) fn apply_application_appearance(
+pub(crate) fn apply_application_appearance(
     owner: &mut dyn crate::HeadWork,
     window: &mut NativeHeadWindow,
 ) {
@@ -459,13 +472,10 @@ pub(super) fn apply_application_appearance(
     let palette = state.color_scheme.expect("native owner palette");
     window.view.set_background(palette.background()).unwrap();
     let theme = state.theme.expect("native owner theme");
-    window
-        .view
-        .set_sketch_palette(theme.sketch_palette())
-        .unwrap();
+    window.view.set_sketch_palette(theme.sketch_palette()).unwrap();
 }
 /// Keep exact pixel checks bounded on failure; example: `assert_same_native_pixels(&actual, &expected)`.
-pub(super) fn assert_same_native_pixels(actual: &ViewportCapture, expected: &ViewportCapture) {
+pub(crate) fn assert_same_native_pixels(actual: &ViewportCapture, expected: &ViewportCapture) {
     assert_eq!(actual.extent, expected.extent);
     assert_eq!(actual.rgba.len(), expected.rgba.len());
     let mismatch = actual
@@ -476,18 +486,14 @@ pub(super) fn assert_same_native_pixels(actual: &ViewportCapture, expected: &Vie
         .zip(expected.rgba.as_chunks::<4>().0)
         .enumerate()
         .find(|(_, (actual, expected))| actual != expected);
-    assert!(
-        mismatch.is_none(),
-        "expected identical native pixels; first mismatch {mismatch:?}"
-    );
+    assert!(mismatch.is_none(), "expected identical native pixels; first mismatch {mismatch:?}");
 }
 
 #[path = "depth.rs"]
 mod depth;
-
-#[cfg(target_os = "linux")]
+#[cfg(all(test, target_os = "linux"))]
 #[path = "normal_debug.rs"]
 mod normal_debug;
-
+#[cfg(test)]
 #[path = "wire_command.rs"]
 mod wire_command;

@@ -25,7 +25,12 @@ imgui = { version = "=0.12.0", features = ["docking", "tables-api"] }
 imgui-sys = { version = "=0.12.0", features = ["docking"] }
 oblikovati-viewport = { path = "../viewport" }
 
+[features]
+test-support = []
+
 [dev-dependencies]
+oblikovati-gui = { path = ".", features = ["test-support"] }
+oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
 syn = { version = "=2.0.119", features = ["full", "visit"] }
 tempfile = "=3.27.0"
 

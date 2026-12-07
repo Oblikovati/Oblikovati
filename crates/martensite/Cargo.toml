@@ -40,6 +40,7 @@ martensite-tkxsbase.workspace = true
 workspace = true
 
 [dev-dependencies]
+oblikovati-model = { path = "../model", features = ["test-support"] }
 oblikovati-session = { path = "../session" }
 oblikovati-persistence = { path = "../persistence" }
 serde = { version = "1.0.229", features = ["derive"] }

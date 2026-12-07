@@ -12,7 +12,9 @@ pub struct WorkflowCompiler {
 impl WorkflowCompiler {
     /// Prepare an API-only fixture project; example: `WorkflowCompiler::new()`.
     pub fn new() -> Self {
-        Self::from_fixture_root(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/typed_workflow"))
+        Self::from_fixture_root(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/integration/typed_workflow"),
+        )
     }
     /// Share the same typed corpus with another application consumer; example: `WorkflowCompiler::from_fixture_root(root)`.
     pub fn from_fixture_root(root: &Path) -> Self {
@@ -57,6 +59,11 @@ impl WorkflowCompiler {
         library
     }
 }
+impl Default for WorkflowCompiler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 fn prepare_go_workflow(project: &Path, sdk: &Path, output: &Path, catalog: bool) {
     std::fs::create_dir_all(project).unwrap();
     let api_root = sdk.parent().unwrap().parent().unwrap().parent().unwrap();
@@ -73,13 +80,13 @@ fn prepare_go_workflow(project: &Path, sdk: &Path, output: &Path, catalog: bool)
     write_go_workflow_sources(project, output, catalog);
 }
 fn write_go_workflow_sources(project: &Path, output: &Path, catalog: bool) {
-    let exports = include_str!("../support/workflow_addin.go.txt")
+    let exports = include_str!("workflow_addin.go.txt")
         .replace("OUTPUT_PATH", &format!("{output:?}"))
         .replace("VERIFY_CATALOG", if catalog { "true" } else { "false" });
     std::fs::write(project.join("exports.go"), exports).unwrap();
     std::fs::write(
         project.join("workflow.go"),
-        include_str!("../support/workflow_client.go.txt"),
+        include_str!("workflow_client.go.txt"),
     )
     .unwrap();
 }
@@ -97,7 +104,7 @@ fn prepare_workflow_project(
         "[package]\nname = \"typed-workflow-fixture\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[lib]\ncrate-type = [\"cdylib\"]\n[dependencies]\noblikovati-api = {{ path = {api:?} }}\nserde_json = \"=1.0.151\"\nserde = {{ version = \"1\", features = [\"derive\"] }}\n"
     );
     std::fs::write(project.join("Cargo.toml"), manifest).unwrap();
-    let library = include_str!("../support/workflow_addin.rs.txt")
+    let library = include_str!("workflow_addin.rs.txt")
         .replace("OUTPUT_PATH", &format!("{output:?}"))
         .replace("VERIFY_CATALOG", if catalog { "true" } else { "false" });
     std::fs::write(source.join("lib.rs"), library).unwrap();
