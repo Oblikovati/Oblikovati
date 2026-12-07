@@ -173,5 +173,5 @@ pub(crate) fn requires_display(package: &Package) -> BuildResult<bool> {
 }
 
 #[cfg(test)]
-#[path = "../tests/cargo_tree.rs"]
+#[path = "cargo_tree_tests.rs"]
 pub(crate) mod tests;

@@ -20,20 +20,18 @@ pub(crate) struct CrateRule {
     pub(crate) allows_martensite: bool,
     pub(crate) is_bounded_context: bool,
     pub(crate) is_cad_bounded_context: bool,
-    pub(crate) transitional_strangler: bool,
     pub(crate) allows_legacy_bridge: bool,
     pub(crate) forbids_imgui: bool,
     pub(crate) max_facade_items: usize,
-    pub(crate) max_path_escapes: usize,
 }
 
 impl CrateRule {
     pub(crate) const fn enforces_bc_strict(&self) -> bool {
-        self.is_bounded_context && !self.transitional_strangler
+        self.is_bounded_context
     }
 
     pub(crate) const fn enforces_cad_precision(&self) -> bool {
-        self.is_cad_bounded_context && !self.transitional_strangler
+        self.is_cad_bounded_context
     }
 
     const fn with_legacy_bridge(mut self) -> Self {
@@ -63,11 +61,9 @@ const fn bc_rule(
         allows_martensite,
         is_bounded_context: true,
         is_cad_bounded_context,
-        transitional_strangler: false,
         allows_legacy_bridge: false,
         forbids_imgui: true,
         max_facade_items,
-        max_path_escapes: 0,
     }
 }
 
@@ -76,7 +72,6 @@ const fn host_rule(
     dev_deps: &'static [&'static str],
     allows_martensite: bool,
     forbids_imgui: bool,
-    max_path_escapes: usize,
 ) -> CrateRule {
     CrateRule {
         normal_deps,
@@ -85,11 +80,9 @@ const fn host_rule(
         allows_martensite,
         is_bounded_context: false,
         is_cad_bounded_context: false,
-        transitional_strangler: false,
         allows_legacy_bridge: false,
         forbids_imgui,
         max_facade_items: 0,
-        max_path_escapes,
     }
 }
 
@@ -242,13 +235,30 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
         ),
     ),
     // --- Tier-3 Black-Box BDD Runner (#4274 / T11): zero white-box crate deps ---
-    ("oblikovati-bdd", host_rule(&["oblikovati-api"], &[], false, true, 0)),
+    (
+        "oblikovati-bdd",
+        host_rule(&["oblikovati-api"], &[], false, true),
+    ),
     // Frozen legacy white-box BDD strangler pending migration & deletion (#4298).
-    ("oblikovati-bdd-legacy", host_rule(&[], LEGACY_BDD_DEV_DEPS, false, false, 0)),
+    (
+        "oblikovati-bdd-legacy",
+        host_rule(&[], LEGACY_BDD_DEV_DEPS, false, false),
+    ),
     // --- Existing non-legacy crates (strangler ratchets shrink per PR T02-T12) ---
-    ("oblikovati-solve", host_rule(&[], &[], false, true, 0)),
-    ("oblikovati-script", host_rule(&["oblikovati-api", "oblikovati-foundation"], &[], false, true, 0)),
-    ("oblikovati-build", host_rule(&["oblikovati-script"], &[], false, true, 29)),
+    ("oblikovati-solve", host_rule(&[], &[], false, true)),
+    (
+        "oblikovati-script",
+        host_rule(
+            &["oblikovati-api", "oblikovati-foundation"],
+            &[],
+            false,
+            true,
+        ),
+    ),
+    (
+        "oblikovati-build",
+        host_rule(&["oblikovati-script"], &[], false, true),
+    ),
     // Legacy martensite/model/solve retired in T10; CAD domain crates forbidden.
     (
         "oblikovati-viewport",
@@ -263,7 +273,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             true,
             true,
-            0,
         ),
     ),
     // Legacy model retired in T10; domain crates forbidden in normal + dev.
@@ -280,7 +289,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             false,
-            0,
         ),
     ),
     // sketch/part/assembly/storage forbidden directly; legacy crates retired in T10-T12.
@@ -307,7 +315,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-solve"],
             false,
             false,
-            0,
         ),
     ),
     (
@@ -330,7 +337,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             false,
             true,
-            0,
         ),
     ),
     (
@@ -344,7 +350,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-storage"],
             false,
             true,
-            0,
         ),
     ),
     (
@@ -367,7 +372,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            0,
         ),
     ),
     // --- Legacy Strangler Crates (deleted only in T12 after full git-mv migration) ---
@@ -389,7 +393,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            0,
         ),
     ),
     (
@@ -411,7 +414,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            0,
         ),
     ),
     (
@@ -428,7 +430,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-persistence", "oblikovati-session"],
             true,
             true,
-            0,
         ),
     ),
     (
@@ -446,7 +447,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            0,
         ),
     ),
     (
@@ -470,15 +470,22 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[],
             false,
             true,
-            0,
         ),
     ),
 ];
 
 const LEGACY_BDD_DEV_DEPS: &[&str] = &[
-    "oblikovati-api", "oblikovati-automation", "oblikovati-drawing", "oblikovati-gui",
-    "oblikovati-head", "oblikovati-martensite", "oblikovati-model", "oblikovati-persistence",
-    "oblikovati-session", "oblikovati-solve", "oblikovati-viewport",
+    "oblikovati-api",
+    "oblikovati-automation",
+    "oblikovati-drawing",
+    "oblikovati-gui",
+    "oblikovati-head",
+    "oblikovati-martensite",
+    "oblikovati-model",
+    "oblikovati-persistence",
+    "oblikovati-session",
+    "oblikovati-solve",
+    "oblikovati-viewport",
 ];
 
 /// Fail-closed rule lookup covering every existing and target M50 workspace crate.

@@ -199,13 +199,10 @@ fn resolve_external_mod(
 ) -> Option<PathBuf> {
     if let Some(rel) = explicit_path {
         let from_base = base_dir.join(rel);
-        return from_base
-            .is_file()
-            .then_some(from_base)
-            .or_else(|| {
-                let from_file = file_dir.join(rel);
-                from_file.is_file().then_some(from_file)
-            });
+        return from_base.is_file().then_some(from_base).or_else(|| {
+            let from_file = file_dir.join(rel);
+            from_file.is_file().then_some(from_file)
+        });
     }
     let flat = base_dir.join(format!("{ident}.rs"));
     flat.is_file().then_some(flat).or_else(|| {

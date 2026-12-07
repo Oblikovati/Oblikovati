@@ -3,7 +3,11 @@
 use super::*;
 
 pub(crate) fn config() -> ReleaseConfig {
-    toml::from_str(include_str!("fixtures/release.toml")).unwrap()
+    toml::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/release.toml"
+    )))
+    .unwrap()
 }
 
 #[test]

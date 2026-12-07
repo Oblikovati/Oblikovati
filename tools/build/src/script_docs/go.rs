@@ -84,7 +84,7 @@ impl<'source> GoSource<'source> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/script_docs_go.rs"]
+#[path = "go_tests.rs"]
 mod tests;
 
 fn parsed_tree(text: &str) -> BuildResult<Tree> {

@@ -242,5 +242,5 @@ fn run_linux_smoke(
 }
 
 #[cfg(test)]
-#[path = "../tests/packaging.rs"]
+#[path = "packaging_tests.rs"]
 pub(crate) mod tests;

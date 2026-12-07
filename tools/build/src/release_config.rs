@@ -111,5 +111,5 @@ pub(crate) fn publication_ready(config: &ReleaseConfig) -> BuildResult<()> {
 }
 
 #[cfg(test)]
-#[path = "../tests/release_config.rs"]
+#[path = "release_config_tests.rs"]
 pub(crate) mod tests;
