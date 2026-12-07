@@ -48,6 +48,7 @@ mod update_manifest;
 mod version;
 mod wasm;
 mod windows;
+mod windows_msi;
 mod worktree;
 
 #[cfg(test)]

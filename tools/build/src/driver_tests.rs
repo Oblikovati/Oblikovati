@@ -59,6 +59,13 @@ fn released_dependency_preflight_builds_all_native_package_plans() {
                     .any(|p| p.extension().is_some_and(|e| e == "rpm"))
             );
         }
+        if platform.target.contains("windows") {
+            assert!(
+                files
+                    .iter()
+                    .any(|p| p.extension().is_some_and(|e| e == "msi"))
+            );
+        }
         assert!(
             fixture
                 .calls

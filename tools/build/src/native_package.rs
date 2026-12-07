@@ -28,6 +28,10 @@ pub(crate) fn package(
     if signed && target.contains("apple") {
         crate::signing::sign_stage(root, runner, &stage, &crate::signing::credentials()?)?;
     }
+    if signed && target.contains("windows") {
+        let creds = crate::signing::windows_credentials()?;
+        crate::signing::sign_windows_tree(root, runner, &stage, &creds)?;
+    }
     let output = root.join("dist");
     fs::create_dir_all(&output).map_err(|error| error.to_string())?;
     cli_archive(root, runner, platform, &stage, version)?;
@@ -41,6 +45,10 @@ pub(crate) fn package(
             return linux_image(root, runner, config, &stage, version);
         }
         return Ok(());
+    }
+    if target.contains("windows") {
+        let res_dir = resources(root, config)?;
+        crate::windows_msi::build_msi(root, runner, platform, &stage, &res_dir, version, signed)?;
     }
     if platform.head {
         archive(

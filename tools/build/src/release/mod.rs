@@ -39,8 +39,9 @@ fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> Bui
         ["apt-repo", rest @ ..] => crate::linux_repo::run_apt_cli(root, runner, rest),
         ["rpm-repo", rest @ ..] => crate::linux_repo::run_rpm_cli(root, runner, rest),
         ["aur", rest @ ..] => crate::linux_repo::run_aur_cli(root, rest),
+        ["winget", rest @ ..] => crate::windows_msi::winget::run_winget_cli(root, rest),
         _ => Err(format!(
-            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|clean"
+            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|winget|clean"
         )),
     }
 }

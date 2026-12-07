@@ -172,6 +172,14 @@ impl Runner for ReleaseFixture {
                 write_text(Path::new(arguments[index + 1]), "fixture tool")?;
                 Ok(String::new())
             }
+            ("wix", _) => {
+                if let Some(idx) = arguments.iter().position(|v| *v == "-o")
+                    && let Some(out) = arguments.get(idx + 1)
+                {
+                    write_text(Path::new(out), "fixture msi")?;
+                }
+                Ok(String::new())
+            }
             (_, ["--version"]) => Ok(VERSION.into()),
             _ => {
                 let _ = root;

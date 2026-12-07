@@ -164,6 +164,79 @@ pub(crate) fn sign_app(
     )
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct WindowsSigningCredentials {
+    pub(crate) pfx_path: String,
+    pub(crate) password: String,
+    pub(crate) timestamp_url: String,
+}
+
+pub(crate) fn windows_credentials() -> BuildResult<WindowsSigningCredentials> {
+    let get = |key: &str| {
+        std::env::var(key)
+            .ok()
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| format!("{key}: expected Windows Authenticode signing credentials"))
+    };
+    let timestamp_url = std::env::var("WINDOWS_TIMESTAMP_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "http://timestamp.digicert.com".into());
+    Ok(WindowsSigningCredentials {
+        pfx_path: get("WINDOWS_CERT_PFX_PATH")?,
+        password: get("WINDOWS_CERT_PASSWORD")?,
+        timestamp_url,
+    })
+}
+
+pub(crate) fn sign_windows_file(
+    root: &Path,
+    runner: &dyn Runner,
+    path: &Path,
+    creds: &WindowsSigningCredentials,
+) -> BuildResult<()> {
+    let target = path.to_string_lossy();
+    execute(
+        runner,
+        root,
+        &[
+            "signtool",
+            "sign",
+            "/fd",
+            "SHA256",
+            "/tr",
+            &creds.timestamp_url,
+            "/td",
+            "SHA256",
+            "/f",
+            &creds.pfx_path,
+            "/p",
+            &creds.password,
+            &target,
+        ],
+    )?;
+    execute(runner, root, &["signtool", "verify", "/pa", "/v", &target])
+}
+
+pub(crate) fn sign_windows_tree(
+    root: &Path,
+    runner: &dyn Runner,
+    directory: &Path,
+    creds: &WindowsSigningCredentials,
+) -> BuildResult<()> {
+    for file in all_files(directory)? {
+        let lower = file
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        if lower.ends_with(".exe") || lower.ends_with(".dll") {
+            sign_windows_file(root, runner, &file, creds)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "signing_tests.rs"]
 mod tests;
