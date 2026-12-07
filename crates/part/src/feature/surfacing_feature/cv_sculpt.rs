@@ -76,17 +76,18 @@ fn greville_abscissa(knots: &[f64], degree: usize, index: usize, domain: (f64, f
     (sum / degree as f64).clamp(domain.0, domain.1)
 }
 
-/// Compute the normalized `(e_u, e_v, e_n)` frame at the Greville abscissa of CV `(iu, iv)`,
-/// falling back smoothly toward patch interior and control hull at degenerate poles.
+/// Compute the normalized `(e_u, e_v, e_n)` frame at the Greville abscissa of CV
+/// `(u_index, v_index)`, falling back smoothly toward patch interior and control hull at
+/// degenerate poles.
 pub fn local_cv_uvn_frame(
     patch: &NurbsSurfacePatch,
-    iu: usize,
-    iv: usize,
+    u_index: usize,
+    v_index: usize,
 ) -> ([f64; 3], [f64; 3], [f64; 3]) {
     let u_dom = patch.u_domain();
     let v_dom = patch.v_domain();
-    let u = greville_abscissa(&patch.u_knots, patch.u_degree, iu, u_dom);
-    let v = greville_abscissa(&patch.v_knots, patch.v_degree, iv, v_dom);
+    let u = greville_abscissa(&patch.u_knots, patch.u_degree, u_index, u_dom);
+    let v = greville_abscissa(&patch.v_knots, patch.v_degree, v_index, v_dom);
     if let Some(frame) = frame_from_partials(patch, u, v) {
         return frame;
     }
@@ -99,7 +100,7 @@ pub fn local_cv_uvn_frame(
             return frame;
         }
     }
-    frame_from_hull(patch, iu, iv)
+    frame_from_hull(patch, u_index, v_index)
 }
 
 fn frame_from_partials(
@@ -116,18 +117,18 @@ fn frame_from_partials(
 
 fn frame_from_hull(
     patch: &NurbsSurfacePatch,
-    iu: usize,
-    iv: usize,
+    u_index: usize,
+    v_index: usize,
 ) -> ([f64; 3], [f64; 3], [f64; 3]) {
     let nu = patch.poles_u();
     let nv = patch.poles_v();
     let raw_u = vec3::sub(
-        patch.cv_grid[(iu + 1).min(nu - 1)][iv],
-        patch.cv_grid[iu.saturating_sub(1)][iv],
+        patch.cv_grid[(u_index + 1).min(nu - 1)][v_index],
+        patch.cv_grid[u_index.saturating_sub(1)][v_index],
     );
     let raw_v = vec3::sub(
-        patch.cv_grid[iu][(iv + 1).min(nv - 1)],
-        patch.cv_grid[iu][iv.saturating_sub(1)],
+        patch.cv_grid[u_index][(v_index + 1).min(nv - 1)],
+        patch.cv_grid[u_index][v_index.saturating_sub(1)],
     );
     let e_u = vec3::normalize(raw_u, FRAME_EPS).unwrap_or([1.0, 0.0, 0.0]);
     let e_v = vec3::normalize(raw_v, FRAME_EPS).unwrap_or_else(|| orthogonal_axis(e_u));
