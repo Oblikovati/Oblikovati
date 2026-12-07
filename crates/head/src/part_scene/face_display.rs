@@ -263,22 +263,40 @@ impl DesktopPartScenes {
         feature: FeatureId,
         only: Option<&[u8]>,
     ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-        if let Some(cache) = self.face_mesh_cache.as_ref()
+        let mut outline = if let Some(cache) = self.face_mesh_cache.as_ref()
             && cache.source == (session.document_id(), session.generation())
             && let Some(cached) = cache.feature_boundary_segments(feature, only)
         {
-            return cached;
-        }
-        let evaluation = self.current(session)?;
-        if let Some(key) = only {
-            return evaluation.inspect_body_reference(feature, key, |body| {
-                body.face_outlines(session.history(), document, Some(key), DISPLAY_MESH)
-            });
-        }
-        let mut outline = Vec::new();
-        for body in evaluation.bodies_for_feature(feature) {
-            outline.extend(body.face_outlines(session.history(), document, None, DISPLAY_MESH)?);
-        }
+            cached?
+        } else {
+            let evaluation = self.current(session)?;
+            if let Some(key) = only {
+                evaluation.inspect_body_reference(feature, key, |body| {
+                    body.face_outlines(session.history(), document, Some(key), DISPLAY_MESH)
+                })?
+            } else {
+                let mut outline = Vec::new();
+                for body in evaluation.bodies_for_feature(feature) {
+                    outline.extend(body.face_outlines(
+                        session.history(),
+                        document,
+                        None,
+                        DISPLAY_MESH,
+                    )?);
+                }
+                outline
+            }
+        };
+        outline.sort_by(|a, b| {
+            a.as_flattened()
+                .iter()
+                .zip(b.as_flattened().iter())
+                .find_map(|(x, y)| match x.total_cmp(y) {
+                    std::cmp::Ordering::Equal => None,
+                    ord => Some(ord),
+                })
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         Ok(outline)
     }
 
