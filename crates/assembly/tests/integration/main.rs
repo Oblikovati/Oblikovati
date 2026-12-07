@@ -121,7 +121,7 @@ fn valid_express_view(
     let producer = RecipeDigest::of_recipe(b"assembly-producer-v1").to_string();
     let catalog = RecipeDigest::of_recipe(b"asset-catalog-v1").to_string();
     let src_digest = RecipeDigest::of_recipe(b"part-bytes-v1").to_string();
-    let resolved = PathBuf::from("/workspace/box.opd");
+    let resolved = std::env::temp_dir().join("box.opd");
     let view = SavedAssemblyView {
         version: SavedAssemblyView::VERSION,
         occurrences: vec![occ],
@@ -270,14 +270,14 @@ fn express_cache_validation_and_upgrade_to_full_loading_work_end_to_end() {
         .unwrap();
     let (view, producer, catalog, mut live) = valid_express_view(doc.occurrences()[0].clone());
 
-    let root = PathBuf::from("/workspace/top.opd");
+    let root = std::env::temp_dir().join("top.opd");
     view.validate_against_sources(&root, &producer, &catalog, &live)
         .unwrap();
     view.validate_display_quality(0.05, 0.5).unwrap();
     assert!(view.validate_display_quality(0.001, 0.5).is_err());
 
     // Dirty source must invalidate Express cache.
-    live.get_mut(&PathBuf::from("/workspace/box.opd"))
+    live.get_mut(&std::env::temp_dir().join("box.opd"))
         .unwrap()
         .dirty = true;
     assert!(

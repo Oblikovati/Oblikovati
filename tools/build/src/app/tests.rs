@@ -116,11 +116,10 @@ fn builds_oblikovati_and_launches_with_headless_display_and_mcp_bridge_env() {
             .iter()
             .any(|(k, v)| k == "OBK_MCP_ADDR" && v.starts_with("127.0.0.1:"))
     );
-    assert!(
-        launch_env
-            .iter()
-            .any(|(k, v)| k == "OBK_ADDINS_DIR" && v.ends_with("target/debug/addins"))
-    );
+    assert!(launch_env.iter().any(|(k, v)| {
+        k == "OBK_ADDINS_DIR"
+            && Path::new(v).ends_with(Path::new("target").join("debug").join("addins"))
+    }));
     assert!(run(tree.root(), &FakeRunner::default(), &["--bad"]).is_err());
 }
 

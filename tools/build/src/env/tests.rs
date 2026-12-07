@@ -25,9 +25,18 @@ fn resolves_default_kache_and_prepends_tools_and_cargo_bin() {
     assert_eq!(paths[2], PathBuf::from("/home/dev/.cargo/bin"));
     assert_eq!(paths[3], PathBuf::from("/usr/bin"));
     assert_eq!(env["RUSTC_WRAPPER"], "kache");
-    assert_eq!(env["KACHE_CONFIG"], "/repo/.kache.toml");
-    assert_eq!(env["KACHE_CACHE_DIR"], "/repo/.git/oblikovati-kache");
-    assert_eq!(env["CARGO_TARGET_DIR"], "/repo/wt/target");
+    assert_eq!(
+        PathBuf::from(&env["KACHE_CONFIG"]),
+        PathBuf::from("/repo").join(".kache.toml")
+    );
+    assert_eq!(
+        PathBuf::from(&env["KACHE_CACHE_DIR"]),
+        PathBuf::from("/repo/.git").join("oblikovati-kache")
+    );
+    assert_eq!(
+        PathBuf::from(&env["CARGO_TARGET_DIR"]),
+        PathBuf::from("/repo/wt").join("target")
+    );
 }
 
 #[test]

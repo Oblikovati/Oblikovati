@@ -30,6 +30,10 @@ pub(crate) fn shift_x(dx: f64) -> Vec<f64> {
     ]
 }
 
+pub(crate) fn abs_test_path(name: &str) -> PathBuf {
+    std::env::temp_dir().join(name)
+}
+
 pub(crate) fn sample_view(occ: AssemblyOccurrenceRecipe) -> SavedAssemblyView {
     SavedAssemblyView {
         version: SavedAssemblyView::VERSION,
@@ -37,7 +41,7 @@ pub(crate) fn sample_view(occ: AssemblyOccurrenceRecipe) -> SavedAssemblyView {
         sources: vec![AssemblySourceRecord {
             occurrence_path: vec![0],
             reference: "cube.opd".into(),
-            resolved_path: PathBuf::from("/abs/cube.opd"),
+            resolved_path: abs_test_path("cube.opd"),
             identity: "guid-cube".into(),
             digest: sha(b"cube-src"),
         }],
@@ -191,9 +195,9 @@ fn express_view_validation_and_codec_error_paths() {
 
     let mut live = BTreeMap::new();
     live.insert(
-        PathBuf::from("/abs/cube.opd"),
+        abs_test_path("cube.opd"),
         ExpressSourceState {
-            resolved_path: PathBuf::from("/abs/cube.opd"),
+            resolved_path: abs_test_path("cube.opd"),
             identity: "guid-cube".into(),
             digest: sha(b"cube-src"),
             dirty: false,
@@ -208,24 +212,19 @@ fn express_view_validation_and_codec_error_paths() {
     );
     assert!(
         base_view
-            .validate_against_sources(&PathBuf::from("/abs/cube.opd"), &prod, &cat, &live)
+            .validate_against_sources(&abs_test_path("cube.opd"), &prod, &cat, &live)
             .is_err()
     );
     assert!(
         base_view
-            .validate_against_sources(
-                &PathBuf::from("/abs/top.opd"),
-                &prod,
-                &cat,
-                &BTreeMap::new()
-            )
+            .validate_against_sources(&abs_test_path("top.opd"), &prod, &cat, &BTreeMap::new())
             .is_err()
     );
     let mut few_src = base_view.clone();
     few_src.sources.clear();
     assert!(
         few_src
-            .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+            .validate_against_sources(&abs_test_path("top.opd"), &prod, &cat, &live)
             .is_err()
     );
 
@@ -293,12 +292,12 @@ fn express_view_validation_and_codec_error_paths() {
     shared.sources.push(AssemblySourceRecord {
         occurrence_path: vec![1],
         reference: "cube.opd".into(),
-        resolved_path: PathBuf::from("/abs/cube.opd"),
+        resolved_path: abs_test_path("cube.opd"),
         identity: "guid-cube".into(),
         digest: sha(b"cube-src"),
     });
     shared
-        .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+        .validate_against_sources(&abs_test_path("top.opd"), &prod, &cat, &live)
         .unwrap();
 
     // Duplicate occurrence_path and true ancestor cycle must both be rejected.
@@ -306,20 +305,20 @@ fn express_view_validation_and_codec_error_paths() {
     dup_path.sources[1].occurrence_path = vec![0];
     assert!(
         dup_path
-            .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+            .validate_against_sources(&abs_test_path("top.opd"), &prod, &cat, &live)
             .is_err()
     );
     let mut ancestor_cycle = base_view.clone();
     ancestor_cycle.sources.push(AssemblySourceRecord {
         occurrence_path: vec![0, 0],
         reference: "cube.opd".into(),
-        resolved_path: PathBuf::from("/abs/cube.opd"),
+        resolved_path: abs_test_path("cube.opd"),
         identity: "guid-cube".into(),
         digest: sha(b"cube-src"),
     });
     assert!(
         ancestor_cycle
-            .validate_against_sources(&PathBuf::from("/abs/top.opd"), &prod, &cat, &live)
+            .validate_against_sources(&abs_test_path("top.opd"), &prod, &cat, &live)
             .is_err()
     );
 }

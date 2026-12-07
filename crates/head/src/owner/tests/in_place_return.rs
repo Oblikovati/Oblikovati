@@ -31,11 +31,14 @@ fn create_saved_doc(owner: &mut TestOwner, awake: &Receiver<()>, type_: &str, na
             .id
     });
     let ext = if type_ == "assembly" { "oad" } else { "opd" };
+    let virtual_path = std::env::temp_dir()
+        .join("oblikovati-virtual")
+        .join(format!("{name}.{ext}"));
     Client::new(owner.document_host())
         .documents()
         .save_as(&SaveDocumentAsArgs {
             document: doc,
-            new_full_document_name: format!("/virtual/{name}.{ext}"),
+            new_full_document_name: virtual_path.to_string_lossy().into_owned(),
         })
         .unwrap();
     doc
@@ -71,11 +74,14 @@ fn setup_nested_assembly(owner: &mut TestOwner, awake: &Receiver<()>) -> NestedA
             },
         )
         .unwrap();
+    let sub_path = std::env::temp_dir()
+        .join("oblikovati-virtual")
+        .join("SubAssembly.oad");
     Client::new(owner.document_host())
         .documents()
         .save_as(&SaveDocumentAsArgs {
             document: sub_doc,
-            new_full_document_name: "/virtual/SubAssembly.oad".into(),
+            new_full_document_name: sub_path.to_string_lossy().into_owned(),
         })
         .unwrap();
 
