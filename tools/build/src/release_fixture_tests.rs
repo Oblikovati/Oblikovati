@@ -180,6 +180,12 @@ impl Runner for ReleaseFixture {
                 }
                 Ok(String::new())
             }
+            ("hdiutil" | "pkgbuild" | "productbuild" | "productsign", _) => {
+                if let Some(out) = arguments.last() {
+                    write_text(Path::new(out), "fixture macos installer")?;
+                }
+                Ok(String::new())
+            }
             (_, ["--version"]) => Ok(VERSION.into()),
             _ => {
                 let _ = root;

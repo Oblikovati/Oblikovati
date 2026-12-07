@@ -8,9 +8,18 @@ fn apple_rejection_stops_publication_and_nested_code_is_signed_first() {
     let tree = FixtureTree::new();
     tree.put("app/Contents/MacOS/oblikovati-cli", "cli");
     tree.put("app/Contents/Frameworks/libMoltenVK.dylib", "dylib");
+    tree.put(
+        "app/Contents/PlugIns/OblikovatiThumbnailExtension.appex/Contents/MacOS/OblikovatiThumbnailExtension",
+        "appex",
+    );
+    tree.put(
+        "packaging/macos/ThumbnailExtension/ThumbnailExtension.entitlements",
+        "<plist/>",
+    );
     let runner = FakeRunner::default();
     let identity = SigningIdentity {
         developer_id: "Developer ID".into(),
+        installer_id: Some("Developer ID Installer".into()),
         keychain: "temporary.keychain".into(),
     };
     sign_app(
@@ -23,8 +32,17 @@ fn apple_rejection_stops_publication_and_nested_code_is_signed_first() {
     .unwrap();
     let calls = runner.calls.borrow();
     assert!(calls[0].last().unwrap().ends_with("libMoltenVK.dylib"));
-    assert!(calls[5].contains(&"notarytool".into()));
-    assert!(calls[6].contains(&"staple".into()));
+    assert!(
+        calls[1]
+            .last()
+            .unwrap()
+            .ends_with("OblikovatiThumbnailExtension")
+    );
+    assert!(calls[2].contains(&"--entitlements".into()));
+    assert!(calls[2].last().unwrap().ends_with(".appex"));
+    assert!(calls[3].last().unwrap().ends_with("oblikovati-cli"));
+    assert!(calls.iter().any(|c| c.contains(&"notarytool".into())));
+    assert!(calls.iter().any(|c| c.contains(&"staple".into())));
     drop(calls);
     runner
         .replies
@@ -50,6 +68,7 @@ fn standalone_gui_and_cli_executables_are_both_signed() {
     let runner = FakeRunner::default();
     let identity = SigningIdentity {
         developer_id: "Developer ID".into(),
+        installer_id: None,
         keychain: "temporary.keychain".into(),
     };
     sign_tree(tree.root(), &runner, &tree.root().join("bin"), &identity).unwrap();

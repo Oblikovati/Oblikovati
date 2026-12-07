@@ -135,7 +135,15 @@ fn universal_app_plan_checks_merged_package_and_preserves_source_metadata() {
     }
     mac_bundle(root, &fixture, VERSION, false).unwrap();
     assert!(
-        root.join("dist/Oblikovati Rust.app/Contents/Info.plist")
+        root.join("dist/Oblikovati.app/Contents/Info.plist")
+            .is_file()
+    );
+    assert!(
+        root.join(format!("dist/oblikovati-{VERSION}-macos-universal.dmg"))
+            .is_file()
+    );
+    assert!(
+        root.join(format!("dist/oblikovati-{VERSION}-macos-universal.pkg"))
             .is_file()
     );
     assert!(

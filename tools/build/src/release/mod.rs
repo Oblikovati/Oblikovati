@@ -40,8 +40,9 @@ fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> Bui
         ["rpm-repo", rest @ ..] => crate::linux_repo::run_rpm_cli(root, runner, rest),
         ["aur", rest @ ..] => crate::linux_repo::run_aur_cli(root, rest),
         ["winget", rest @ ..] => crate::windows_msi::winget::run_winget_cli(root, rest),
+        ["homebrew-cask", rest @ ..] => crate::macos_pkg::cask::run_cask_cli(root, rest),
         _ => Err(format!(
-            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|winget|clean"
+            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|winget|homebrew-cask|clean"
         )),
     }
 }

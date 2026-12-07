@@ -68,27 +68,30 @@ pub(crate) fn mac_bundle(
     let output = root
         .join("dist")
         .join(format!("oblikovati-rust-{version}-macos-universal.zip"));
-    if signed {
-        return crate::signing::sign_app(
-            root,
+    let identity = if signed {
+        Some(crate::signing::credentials()?)
+    } else {
+        None
+    };
+    if let Some(ref id) = identity {
+        crate::signing::sign_app(root, runner, &app, &output, id)?;
+    } else {
+        execute(
             runner,
-            &app,
-            &output,
-            &crate::signing::credentials()?,
-        );
+            root,
+            &[
+                "ditto",
+                "-c",
+                "-k",
+                "--keepParent",
+                &app.to_string_lossy(),
+                &output.to_string_lossy(),
+            ],
+        )?;
     }
-    execute(
-        runner,
-        root,
-        &[
-            "ditto",
-            "-c",
-            "-k",
-            "--keepParent",
-            &app.to_string_lossy(),
-            &output.to_string_lossy(),
-        ],
-    )
+    crate::macos_pkg::build_dmg(root, runner, &app, version, identity.as_ref())?;
+    crate::macos_pkg::build_pkg(root, runner, &app, version, identity.as_ref())?;
+    Ok(())
 }
 
 pub(crate) fn collect(

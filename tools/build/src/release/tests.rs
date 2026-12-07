@@ -133,9 +133,32 @@ fn release_mac_bundle_extracts_stage_archives_and_publish_runs_draft_to_immutabl
     )
     .unwrap();
     assert!(
-        root.join("dist/Oblikovati Rust.app/Contents/Info.plist")
+        root.join("dist/Oblikovati.app/Contents/Info.plist")
             .is_file()
     );
+    assert!(
+        root.join(format!("dist/oblikovati-{VERSION}-macos-universal.dmg"))
+            .is_file()
+    );
+    assert!(
+        root.join(format!("dist/oblikovati-{VERSION}-macos-universal.pkg"))
+            .is_file()
+    );
+    run(
+        root,
+        &fixture,
+        &[
+            "homebrew-cask",
+            "--version",
+            VERSION,
+            "--dmg",
+            &format!("dist/oblikovati-{VERSION}-macos-universal.dmg"),
+            "--out",
+            "dist/homebrew",
+        ],
+    )
+    .unwrap();
+    assert!(root.join("dist/homebrew/Casks/oblikovati.rb").is_file());
 
     for name in artifact_names(VERSION).unwrap() {
         fixture.tree.put(&format!("artifacts/{name}"), "pkg bytes");

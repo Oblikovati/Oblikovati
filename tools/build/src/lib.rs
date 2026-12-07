@@ -28,6 +28,7 @@ mod linux;
 mod linux_pkg;
 mod linux_repo;
 mod macos;
+mod macos_pkg;
 mod native_package;
 mod native_validation;
 mod nextest;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Native dependency relocation replaces the Go cgo packaging path from aa8297d1 (#3560).
 
+use crate::channel::Channel;
 use crate::executable_names::GUI_BINARY;
 use crate::{
     packaging::{copy_file, copy_tree},
@@ -157,7 +158,7 @@ pub(crate) fn merge(
     }
     copy_tree(arm, output)?;
     for name in intel_names {
-        if name.starts_with("bin/") || name.starts_with("lib/") {
+        if is_macho_path(&name) {
             execute(
                 runner,
                 root,
@@ -190,6 +191,13 @@ pub(crate) fn merge(
     Ok(())
 }
 
+fn is_macho_path(name: &str) -> bool {
+    name.starts_with("bin/")
+        || name.starts_with("lib/")
+        || (name.starts_with("PlugIns/")
+            && (name.contains("/Contents/MacOS/") || name.ends_with(".dylib")))
+}
+
 pub(crate) fn assemble(
     root: &Path,
     runner: &dyn Runner,
@@ -197,22 +205,12 @@ pub(crate) fn assemble(
     version: &str,
 ) -> BuildResult<std::path::PathBuf> {
     crate::platform::validate_version(version)?;
-    let app = root.join("dist/Oblikovati Rust.app");
+    let identity = Channel::from_version(version).identity();
+    let app = root.join("dist").join(identity.macos_app_name);
     if app.exists() {
         return Err(format!("{}: expected a new app bundle", app.display()));
     }
-    copy_tree(&stage.join("bin"), &app.join("Contents/MacOS"))?;
-    copy_tree(&stage.join("lib"), &app.join("Contents/Frameworks"))?;
-    copy_tree(
-        &stage.join("share/oblikovati-rust"),
-        &app.join("Contents/Resources"),
-    )?;
-    for name in ["LICENSE", "release-manifest.json"] {
-        copy_file(
-            &stage.join(name),
-            &app.join("Contents/Resources").join(name),
-        )?;
-    }
+    copy_stage_into_app(stage, &app)?;
     let epoch = runner.output(root, "git", &["show", "-s", "--format=%ct", "HEAD"])?;
     write_text(
         &app.join("Contents/Info.plist"),
@@ -232,7 +230,101 @@ pub(crate) fn assemble(
     Ok(app)
 }
 
-fn plist(version: &str, epoch: &str) -> BuildResult<String> {
+fn copy_stage_into_app(stage: &Path, app: &Path) -> BuildResult<()> {
+    copy_tree(&stage.join("bin"), &app.join("Contents/MacOS"))?;
+    copy_tree(&stage.join("lib"), &app.join("Contents/Frameworks"))?;
+    copy_tree(
+        &stage.join("share/oblikovati-rust"),
+        &app.join("Contents/Resources"),
+    )?;
+    let plugins = stage.join("PlugIns");
+    if plugins.is_dir() {
+        copy_tree(&plugins, &app.join("Contents/PlugIns"))?;
+    }
+    for name in ["LICENSE", "release-manifest.json"] {
+        copy_file(
+            &stage.join(name),
+            &app.join("Contents/Resources").join(name),
+        )?;
+    }
+    Ok(())
+}
+
+/// Convert a release version (e.g. `0.0015400.1.0-nightly.26101012`) into an Apple 3-part short version (`0.15400.1`).
+pub(crate) fn short_version(version: &str) -> BuildResult<String> {
+    let base = version.split('-').next().unwrap_or(version);
+    let parts: Vec<u64> = base
+        .split('.')
+        .take(3)
+        .map(|part| {
+            part.parse::<u64>()
+                .map_err(|err| format!("version {version:?}: invalid numeric component: {err}"))
+        })
+        .collect::<BuildResult<_>>()?;
+    if parts.len() < 3 {
+        return Err(format!(
+            "version {version:?}: expected at least three numeric components"
+        ));
+    }
+    Ok(format!("{}.{}.{}", parts[0], parts[1], parts[2]))
+}
+
+const DOC_TYPES: &[(&str, &str, &str)] = &[
+    ("opd", "org.oblikovati.part", "Oblikovati Part Document"),
+    (
+        "oad",
+        "org.oblikovati.assembly",
+        "Oblikovati Assembly Document",
+    ),
+    (
+        "odd",
+        "org.oblikovati.drawing",
+        "Oblikovati Drawing Document",
+    ),
+    (
+        "ord",
+        "org.oblikovati.presentation",
+        "Oblikovati Presentation Document",
+    ),
+    (
+        "oif",
+        "org.oblikovati.ifeature",
+        "Oblikovati iFeature Document",
+    ),
+    ("obk", "org.oblikovati.legacy", "Oblikovati Legacy Document"),
+];
+
+fn plist_document_types() -> String {
+    let mut out = String::from("<key>CFBundleDocumentTypes</key><array>\n");
+    for (ext, uti, desc) in DOC_TYPES {
+        out.push_str(&format!(
+            "<dict><key>CFBundleTypeName</key><string>{desc}</string>\
+<key>CFBundleTypeIconFile</key><string>icons/documents/{ext}</string>\
+<key>CFBundleTypeRole</key><string>Editor</string>\
+<key>LSHandlerRank</key><string>Owner</string>\
+<key>LSItemContentTypes</key><array><string>{uti}</string></array></dict>\n"
+        ));
+    }
+    out.push_str("</array>\n");
+    out
+}
+
+fn plist_exported_utis() -> String {
+    let mut out = String::from("<key>UTExportedTypeDeclarations</key><array>\n");
+    for (ext, uti, desc) in DOC_TYPES {
+        out.push_str(&format!(
+            "<dict><key>UTTypeIdentifier</key><string>{uti}</string>\
+<key>UTTypeDescription</key><string>{desc}</string>\
+<key>UTTypeIconFile</key><string>icons/documents/{ext}</string>\
+<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.yaml</string></array>\
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>{ext}</string></array></dict></dict>\n"
+        ));
+    }
+    out.push_str("</array>\n");
+    out
+}
+
+fn apple_build_number(epoch: &str) -> BuildResult<String> {
     let minutes = epoch
         .parse::<u64>()
         .map_err(|error| format!("commit time {epoch:?}: expected UNIX seconds: {error}"))?
@@ -242,28 +334,36 @@ fn plist(version: &str, epoch: &str) -> BuildResult<String> {
             "commit minutes {minutes}: expected an Apple build number below 100000000"
         ));
     }
-    let build = format!(
+    Ok(format!(
         "{}.{}.{}",
         minutes / 10000,
         (minutes / 100) % 100,
         minutes % 100
-    );
+    ))
+}
+
+fn plist(version: &str, epoch: &str) -> BuildResult<String> {
+    let identity = Channel::from_version(version).identity();
+    let short = short_version(version)?;
+    let build = apple_build_number(epoch)?;
+    let doc_types = plist_document_types();
+    let utis = plist_exported_utis();
     Ok(format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>{GUI_BINARY}</string>
-<key>CFBundleIdentifier</key><string>org.oblikovati.rust</string>
-<key>CFBundleName</key><string>Oblikovati Rust</string>
-<key>CFBundleIconFile</key><string>icons/Oblikovati</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>{build}</string>
-<key>OblikovatiProductVersion</key><string>{version}</string>
-<key>LSMinimumSystemVersion</key><string>11.0</string>
-<key>NSHighResolutionCapable</key><true/>
-</dict></plist>
-"#
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+<plist version=\"1.0\"><dict>\n\
+<key>CFBundleExecutable</key><string>{GUI_BINARY}</string>\n\
+<key>CFBundleIdentifier</key><string>{}</string>\n\
+<key>CFBundleName</key><string>{}</string>\n\
+<key>CFBundleIconFile</key><string>icons/Oblikovati</string>\n\
+<key>CFBundlePackageType</key><string>APPL</string>\n\
+<key>CFBundleShortVersionString</key><string>{short}</string>\n\
+<key>CFBundleVersion</key><string>{build}</string>\n\
+<key>OblikovatiProductVersion</key><string>{version}</string>\n\
+<key>LSMinimumSystemVersion</key><string>11.0</string>\n\
+<key>NSHighResolutionCapable</key><true/>\n\
+{doc_types}{utis}</dict></plist>\n",
+        identity.macos_bundle_id, identity.display_name
     ))
 }
 
