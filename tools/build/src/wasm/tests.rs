@@ -135,7 +135,12 @@ fn wasm_tools_resolves_all_platforms_skips_installed_and_installs_missing() {
         tools::wasi_sdk_asset(std::env::consts::OS, std::env::consts::ARCH).unwrap();
     let host_sdk = cache.join(host_dir);
     std::fs::create_dir_all(host_sdk.join("bin")).unwrap();
-    std::fs::write(host_sdk.join("bin/clang++"), b"").unwrap();
+    let clang_cxx = if cfg!(windows) {
+        "bin/clang++.exe"
+    } else {
+        "bin/clang++"
+    };
+    std::fs::write(host_sdk.join(clang_cxx), b"").unwrap();
     let r_check = FakeRunner::default();
     r_check.replies.borrow_mut().extend([
         Ok("wasm32-unknown-unknown\n".into()),

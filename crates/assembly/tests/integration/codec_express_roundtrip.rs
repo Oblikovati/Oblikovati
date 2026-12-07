@@ -13,7 +13,7 @@ use oblikovati_assembly::{
 use oblikovati_assets::{AssetCodec, MaterialAsset};
 use oblikovati_foundation::{DocumentId, RecipeDigest};
 use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
-use std::{collections::BTreeMap, path::PathBuf};
+use std::collections::BTreeMap;
 
 fn sha(tag: &[u8]) -> String {
     RecipeDigest::of_recipe(tag).to_string()
@@ -145,7 +145,7 @@ fn express_view_accepts_multiple_occurrences_of_same_component_and_rejects_ances
     let mut occ2 = occ1.clone();
     occ2.name = "Bolt:2".into();
 
-    let bolt_path = PathBuf::from("/workspace/bolt.opd");
+    let bolt_path = std::env::temp_dir().join("bolt.opd");
     let bolt_digest = sha(b"bolt-v1");
     let prod = sha(b"prod-v1");
     let cat = sha(b"cat-v1");
@@ -188,12 +188,12 @@ fn express_view_accepts_multiple_occurrences_of_same_component_and_rejects_ances
             dirty: false,
         },
     );
-    let root = PathBuf::from("/workspace/top.opd");
+    let root = std::env::temp_dir().join("top.opd");
     view.validate_against_sources(&root, &prod, &cat, &live)
         .unwrap();
 
     // True ancestor cycle: [0] -> sub.opd, [0, 0] -> sub.opd must be rejected.
-    let sub_path = PathBuf::from("/workspace/sub.opd");
+    let sub_path = std::env::temp_dir().join("sub.opd");
     let sub_digest = sha(b"sub-v1");
     live.insert(
         sub_path.clone(),

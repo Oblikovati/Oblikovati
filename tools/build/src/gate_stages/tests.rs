@@ -239,7 +239,7 @@ fn stage_0_static_failure_aborts_before_compiling_llvm_cov() {
 fn four_stage_gate_runs_in_order_for_headless_display_and_bdd_crates() {
     let stub = GateStub::new(true, true, None);
     let opts = GateOptions {
-        software_vulkan: true,
+        software_vulkan: false,
         git_base: Some("origin/rust-work".into()),
         enforce_global_ratchets: false,
     };

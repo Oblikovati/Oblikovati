@@ -339,7 +339,7 @@ fn desktop_wrapped_cylinder_sketch_drag_boss_pocket_undo_redo_and_save_reopen() 
     );
 
     // 6. Save and reopen -> verify replay produces identical pocket volume.
-    let path = std::path::PathBuf::from("/wrapped_cylinder_test.opd");
+    let path = std::env::temp_dir().join("wrapped_cylinder_test.opd");
     desktop
         .files
         .save_as(doc, &path, &desktop.version, &mut desktop.guids)
