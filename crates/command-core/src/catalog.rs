@@ -276,6 +276,14 @@ impl CommandCatalog {
         self.entries.get(id)
     }
 
+    /// Return all registered command descriptors in deterministic registration order.
+    pub fn descriptors(&self) -> Vec<&CommandDescriptor> {
+        self.order
+            .iter()
+            .filter_map(|id| self.entries.get(id))
+            .collect()
+    }
+
     /// Resolve a command by exact ID, alias, display name, or vocabulary keyword (case-insensitive).
     pub fn resolve_id_or_alias(&self, input: &str) -> Option<&CommandDescriptor> {
         let trimmed = input.trim();

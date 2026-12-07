@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Integration tests for `Workspace` desktop helpers: `active_display_snapshot`,
+//! `edit_feature_tool`, `start_command_tool`, keyboard routing, REPL, catalog search, and `.opj` loading.
+
+use oblikovati_api::client::Caller;
+use oblikovati_command_core::{
+    KeyInputEvent, KeyModifiers, PhysicalKey, RouteDecision, RouterContext, ToolLaunchMode,
+};
+use oblikovati_foundation::{
+    DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
+};
+use oblikovati_storage::MemoryDocumentFiles;
+use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde_json::{Value, json};
+use std::path::Path;
+
+#[derive(Default)]
+struct TestGuids(u64);
+
+impl GuidSource for TestGuids {
+    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
+        self.0 += 1;
+        Ok(format!("aaaa0000-0000-4000-8000-{:012x}", self.0)
+            .parse()
+            .unwrap())
+    }
+}
+
+fn call_ok(host: &dyn Caller, method: &str, args: Value) -> Value {
+    let raw = host
+        .call(method, serde_json::to_string(&args).unwrap().as_bytes())
+        .unwrap_or_else(|e| panic!("{method} failed: {e}"));
+    serde_json::from_slice(&raw).unwrap()
+}
+
+fn create_extruded_part(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut TestGuids,
+) -> DocumentId {
+    let host = WorkspaceHost::new(ws, guids, "0.1.0");
+    let created = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "Bracket"}),
+    );
+    let doc_id = DocumentId::new(created["id"].as_u64().unwrap()).unwrap();
+    let sk = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_SKETCH_CREATE,
+        json!({"plane": "xy"}),
+    );
+    let sid = sk["sketchIndex"].as_i64().unwrap();
+    for [a, b] in [
+        [[0.0, 0.0], [20.0, 0.0]],
+        [[20.0, 0.0], [20.0, 10.0]],
+        [[20.0, 10.0], [0.0, 10.0]],
+        [[0.0, 10.0], [0.0, 0.0]],
+    ] {
+        call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY,
+            json!({"sketchIndex": sid, "kind": "line", "points": [a, b]}),
+        );
+    }
+    call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        json!({"kind": "extrude", "args": {"sketch": sid, "distance": "15 mm"}}),
+    );
+    doc_id
+}
+
+#[test]
+fn active_display_snapshot_tessellates_part_and_populates_browser_and_edit_tool() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = TestGuids::default();
+    assert!(ws.active_display_snapshot().unwrap().is_none());
+
+    let doc_id = create_extruded_part(&mut ws, &mut guids);
+    let snap = ws
+        .active_display_snapshot()
+        .unwrap()
+        .expect("active part snapshot");
+    assert_eq!(snap.document_id, doc_id);
+    assert_eq!(snap.document_kind, DocumentKind::Part);
+    assert!(
+        !snap.faces.is_empty(),
+        "extruded part must tessellate display faces"
+    );
+    assert!(
+        snap.faces.iter().any(|f| !f.triangles.is_empty()),
+        "display faces must carry triangles"
+    );
+    assert!(
+        !snap.browser_features.is_empty(),
+        "browser must list authored Extrude feature"
+    );
+
+    let first_feat = snap.browser_features[0].id;
+    let edit_tool = ws.edit_feature_tool(doc_id, first_feat).unwrap();
+    let edit_spec = edit_tool.panel_spec();
+    assert_eq!(edit_spec.command_id, "Create.Extrude");
+    assert!(!edit_spec.sections.is_empty());
+
+    let via_start = ws
+        .start_command_tool(
+            "Create.Extrude",
+            ToolLaunchMode::Edit {
+                target_id: first_feat,
+            },
+        )
+        .unwrap();
+    assert_eq!(via_start.command_id(), "Create.Extrude");
+
+    // Non-part documents report empty faces and outline items cleanly.
+    let asm_id = ws
+        .create_document(DocumentKind::Assembly, "TopAsm", "0.1.0", &mut guids)
+        .unwrap();
+    assert!(ws.edit_feature_tool(asm_id, first_feat).is_err());
+    let asm_snap = ws.active_display_snapshot().unwrap().unwrap();
+    assert_eq!(asm_snap.document_kind, DocumentKind::Assembly);
+    assert!(asm_snap.faces.is_empty());
+
+    let drw_id = ws
+        .create_document(DocumentKind::Drawing, "Sheet1", "0.1.0", &mut guids)
+        .unwrap();
+    let drw_snap = ws.active_display_snapshot().unwrap().unwrap();
+    assert_eq!(drw_snap.document_id, drw_id);
+    assert!(!drw_snap.browser_features.is_empty());
+}
+
+#[test]
+fn workspace_command_tools_keyboard_routing_search_repl_and_project_file() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+
+    for cmd_id in [
+        "Create.Extrude",
+        "Create.Revolve",
+        "Create.Sweep",
+        "Create.Loft",
+        "Modify.Fillet",
+        "Modify.Chamfer",
+        "Modify.Hole",
+        "Modify.Shell",
+        "Modify.MoveBodies",
+        "Pattern.Rectangular",
+        "Pattern.Circular",
+        "Pattern.Mirror",
+        "WorkPlane.Offset",
+        "Sketch.Line",
+        "Assembly.Place",
+        "Drawing.BaseView",
+    ] {
+        let tool = ws
+            .start_command_tool(cmd_id, ToolLaunchMode::Create)
+            .unwrap_or_else(|e| panic!("start_command_tool({cmd_id}) failed: {e}"));
+        assert_eq!(tool.command_id(), cmd_id);
+        assert!(!tool.panel_spec().sections.is_empty());
+    }
+    assert!(
+        ws.start_command_tool("Unknown.Command", ToolLaunchMode::Create)
+            .is_err()
+    );
+    assert!(
+        ws.edit_feature_tool(DocumentId::new(999).unwrap(), FeatureId::new(1).unwrap())
+            .is_err()
+    );
+
+    // Search, descriptors, bindable operations, REPL, and keyboard routing.
+    assert!(!ws.search_commands("extrude").is_empty());
+    assert!(!ws.catalog_descriptors().is_empty());
+    assert!(!ws.bindable_operations().is_empty());
+
+    let key = KeyInputEvent {
+        key: PhysicalKey::E,
+        modifiers: KeyModifiers::default(),
+        text: Some('e'),
+        pressed: true,
+        repeat: false,
+    };
+    assert_eq!(
+        ws.route_key(&key, &RouterContext::default()),
+        RouteDecision::BeginCommandTyping { seed: Some('e') }
+    );
+
+    let res = ws.submit_command_line("E");
+    assert!(res.error.is_empty());
+    assert!(res.awaiting);
+    let esc = ws.escape_command_line();
+    assert!(!esc.awaiting);
+
+    // Load `.opj` project file through `DocumentFiles`.
+    let project_path = Path::new("/virtual/shop.opj");
+    ws.files_mut()
+        .insert(project_path, b"name: \"Shop Floor\"\n".to_vec())
+        .unwrap();
+    ws.load_project_file(project_path).unwrap();
+    assert_eq!(ws.project().name(), "Shop Floor");
+    assert!(ws.project().root().is_some());
+}

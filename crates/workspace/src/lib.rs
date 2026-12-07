@@ -15,6 +15,7 @@ mod session;
 mod types;
 mod workspace;
 mod workspace_catalog;
+mod workspace_desktop;
 mod workspace_edits;
 mod workspace_io;
 mod workspace_state;
@@ -32,6 +33,7 @@ pub use dispatch::{
 
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::{
     ApplicationOptions, ThemeDefinition, ThemeLibrary, UiScale, WorkspacePreferences,
 };
@@ -40,3 +42,4 @@ pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependen
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
 pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
 pub use workspace::{CameraState, Workspace, WorkspaceError};
+pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};

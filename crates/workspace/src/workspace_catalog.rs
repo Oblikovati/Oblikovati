@@ -4,22 +4,68 @@
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_assets::AssetCommandSlice;
 use oblikovati_command_core::{
-    CommandCatalog, CommandRepl, CommandSlice, KeyboardRouter, ToolLaunchMode,
+    CommandCatalog, CommandRepl, CommandSlice, InteractiveTool, KeyboardRouter, ToolLaunchMode,
 };
 use oblikovati_drawing::DrawingCommandSlice;
 use oblikovati_parameters::ManageParametersSlice;
-use oblikovati_part::PartFeatureSlice;
-use oblikovati_sketch::{SketchConstraintKind, SketchConstraintSlice, SketchToolSlice};
+use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+use oblikovati_sketch::{
+    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
+};
 
 /// Build a [`CommandRepl`] (with its [`CommandCatalog`]) and [`KeyboardRouter`] pre-populated
 /// with every vertical slice across Parameters, Assets, Sketch, Part, Assembly, and Drawing.
 pub(crate) fn build_command_runtime() -> (CommandRepl, KeyboardRouter) {
     let mut catalog = CommandCatalog::new();
-    let mut router = KeyboardRouter::new();
+    let mut router = KeyboardRouter::with_canonical_defaults();
     register_all_slices(&mut catalog, &mut router);
     let mut repl = CommandRepl::new(catalog);
     register_all_tool_factories(&mut repl);
     (repl, router)
+}
+
+/// Start an [`InteractiveTool`] directly from any registered vertical slice matching `command_id`.
+pub(crate) fn start_slice_tool(
+    command_id: &str,
+    mode: ToolLaunchMode,
+) -> Option<Box<dyn InteractiveTool>> {
+    for &kind in PartFeatureKind::ALL {
+        let slice = PartFeatureSlice::new(kind);
+        if matches_slice(&slice, command_id) {
+            return slice.start_tool(mode).into_option();
+        }
+    }
+    for &kind in SketchToolKind::ALL {
+        let slice = SketchToolSlice::new(kind);
+        if matches_slice(&slice, command_id) {
+            return slice.start_tool(mode).into_option();
+        }
+    }
+    start_assembly_or_drawing_tool(command_id, mode)
+}
+
+fn start_assembly_or_drawing_tool(
+    command_id: &str,
+    mode: ToolLaunchMode,
+) -> Option<Box<dyn InteractiveTool>> {
+    for slice in AssemblyCommandSlice::all() {
+        if matches_slice(&slice, command_id) {
+            return slice.start_tool(mode).into_option();
+        }
+    }
+    for slice in DrawingCommandSlice::all() {
+        if matches_slice(&slice, command_id) {
+            return slice.start_tool(mode).into_option();
+        }
+    }
+    None
+}
+
+fn matches_slice<S: CommandSlice>(slice: &S, command_id: &str) -> bool {
+    slice
+        .command_descriptor()
+        .into_option()
+        .is_some_and(|desc| desc.id.eq_ignore_ascii_case(command_id))
 }
 
 fn register_all_slices(catalog: &mut CommandCatalog, router: &mut KeyboardRouter) {
