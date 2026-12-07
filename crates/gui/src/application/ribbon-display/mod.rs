@@ -475,5 +475,4 @@ impl RibbonDisplayState {
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/application/ribbon-display/modes.rs"]
 mod tests;

@@ -59,5 +59,4 @@ fn within_pick_radius([x, y]: [i32; 2], [u, v]: [i32; 2]) -> bool {
 }
 
 #[cfg(all(test, target_os = "linux"))]
-#[path = "../../tests/runtime/spatial_preview_fence.rs"]
 mod tests;

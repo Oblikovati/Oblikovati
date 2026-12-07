@@ -82,7 +82,7 @@ pub(crate) struct DesktopPartScenes {
     occurrence_highlights: std::collections::BTreeMap<oblikovati_gui::GuiOccurrencePath, [f32; 4]>,
     face_selection: Option<face_display::FaceSelection>,
     face_mesh_cache: Option<face_display::FaceMeshCache>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     face_mesh_builds: usize,
     #[cfg(test)]
     checkpoint_previews: std::cell::Cell<usize>,
@@ -445,7 +445,8 @@ fn resolved_body_color(
         .color;
     Ok([color.r, color.g, color.b, 1.])
 }
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+#[allow(unused_imports)]
 pub(crate) use face_display::THREAD_OVERLAY_COLOR;
 pub(crate) use face_display::render_part_scene;
 
@@ -462,11 +463,9 @@ mod physical;
 mod topology;
 
 #[cfg(test)]
-#[path = "../tests/part_scene_certified.rs"]
 mod certified_tests;
 
 #[cfg(test)]
-#[path = "../tests/part_scene_assembly.rs"]
 mod assembly_tests;
 
 mod health;

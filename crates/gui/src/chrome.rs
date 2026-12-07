@@ -13,9 +13,12 @@ pub(crate) fn application_bar_height(icons: &crate::icons::GuiRibbonIcons) -> f3
 }
 #[path = "chrome/model_click.rs"]
 mod model_click;
+#[path = "chrome/side.rs"]
 mod side;
+#[path = "chrome/tab_click.rs"]
 mod tab_click;
 use model_click::process_ribbon_key_tips;
+#[path = "chrome/tab_overflow.rs"]
 mod tab_overflow;
 use side::{reserve_ribbon_margins, side_ribbon};
 use tab_overflow::tab_row_height;

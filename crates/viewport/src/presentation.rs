@@ -131,7 +131,6 @@ fn display_triangle(
     })
 }
 #[cfg(test)]
-#[path = "../tests/presentation.rs"]
 mod tests;
 
 /// A local display decline never changes the retained analytic body.
@@ -241,5 +240,4 @@ impl PartPresentation {
 }
 
 #[cfg(test)]
-#[path = "../tests/part_presentation.rs"]
 mod part_tests;

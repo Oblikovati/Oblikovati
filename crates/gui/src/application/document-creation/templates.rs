@@ -164,5 +164,5 @@ pub(crate) const TEMPLATE_GROUPS: [(&str, &[GuiTemplateKind]); 4] = [
     ("Presentation", &[GuiTemplateKind::Presentation]),
 ];
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/template_kinds.rs"]
+#[path = "templates/tests.rs"]
 mod tests;

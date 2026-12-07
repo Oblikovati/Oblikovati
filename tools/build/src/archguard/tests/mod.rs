@@ -81,7 +81,12 @@ fn exploit_1_unknown_crate_m50_dag_and_black_box_bdd_rules() {
         let t = FixtureTree::new();
         empty_allowlist(&t);
         t.put("crates/pkg/src/lib.rs", "");
-        let pkg = make_pkg(&t, crate_name, "crates/pkg", deps, &bc_manifest(crate_name));
+        let manifest = if crate_name == "oblikovati-bdd" {
+            "[package]\nname = \"oblikovati-bdd\"\npublish = false\n[lints.rust]\nunsafe_code = \"forbid\"\nunused_crate_dependencies = \"deny\"\n".into()
+        } else {
+            bc_manifest(crate_name)
+        };
+        let pkg = make_pkg(&t, crate_name, "crates/pkg", deps, &manifest);
         check_workspace(t.root(), &single_pkg_workspace(&t, pkg), false).unwrap();
     }
 

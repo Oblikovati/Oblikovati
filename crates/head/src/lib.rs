@@ -2,7 +2,7 @@
 //! Desktop window lifetime and document-owned frame dispatch. Native UI and model display remain open.
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
 #[macro_use]
-#[path = "../tests/document_fixture_path.rs"]
+#[path = "unit_tests/document_fixture_path.rs"]
 mod document_fixture_path;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
 mod accessibility;
@@ -22,12 +22,8 @@ mod native_services;
 mod part_view_display;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod sketch_points_xlsx;
-#[cfg(all(test, target_os = "linux"))]
-#[path = "../../gui/src/test_context.rs"]
-mod test_context;
-#[cfg(all(test, target_os = "windows"))]
-#[path = "../../gui/src/test_context_lease.rs"]
-mod test_context;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use oblikovati_gui::test_context_lease as test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -189,6 +185,12 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
         }
         HeadCommand::Window(options) => launch_documents(options, &[]),
         HeadCommand::OpenDocuments { options, documents } => launch_documents(options, &documents),
+        HeadCommand::WireStdio { documents } => launch_wire_stdio(&documents),
+        HeadCommand::AutomationWindow {
+            options,
+            listen,
+            documents,
+        } => launch_automation_window(options, &listen, &documents),
     }
 }
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -199,23 +201,49 @@ fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> R
 fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {
     Err("desktop target: expected a Windows or Linux desktop".into())
 }
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn launch_wire_stdio(documents: &[std::path::PathBuf]) -> Result<(), String> {
+    runtime::run_wire_stdio(documents)
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn launch_wire_stdio(_: &[std::path::PathBuf]) -> Result<(), String> {
+    Err("desktop target: expected a Windows or Linux desktop".into())
+}
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn launch_automation_window(
+    options: HeadOptions,
+    listen: &str,
+    documents: &[std::path::PathBuf],
+) -> Result<(), String> {
+    runtime::run_desktop_documents_with_automation(options, documents, Some(listen)).map(|_| ())
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn launch_automation_window(
+    _: HeadOptions,
+    _: &str,
+    _: &[std::path::PathBuf],
+) -> Result<(), String> {
+    Err("desktop target: expected a Windows or Linux desktop".into())
+}
 fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
     writeln!(output, "{text}")
         .map_err(|error| format!("head output: expected a writable stream: {error}"))
 }
 
 #[cfg(test)]
-#[path = "../tests/fixture_color.rs"]
+#[path = "unit_tests/fixture_color.rs"]
 mod fixture_color;
 
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
-#[path = "../tests/drawing_fixture_replay.rs"]
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows")
+))]
+#[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod scene_fixture;
+use oblikovati_model::test_sketch_prism as scene_fixture;
 
 #[cfg(any(
     target_os = "linux",
@@ -227,10 +255,10 @@ mod scene_fixture;
 mod placement_input;
 
 #[cfg(test)]
-#[path = "../tests/placement_inputs.rs"]
+#[path = "unit_tests/placement_test_inputs.rs"]
 mod placement_test_inputs;
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
-#[path = "../tests/placement_samples.rs"]
+#[path = "unit_tests/placement_test_samples.rs"]
 mod placement_test_samples;
 
 mod sketch_edit;
@@ -274,3 +302,16 @@ pub use owner::owner_precise_input::HeadConstraintMark;
 mod owner_rules;
 mod work_command_bar;
 mod work_rules;
+
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+#[allow(dead_code)]
+pub mod test_memory_files;
+
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+pub mod legacy_bdd_bridge;
+
+#[cfg(test)]
+#[path = "unit_tests/isolation.rs"]
+pub(crate) mod test_isolation;

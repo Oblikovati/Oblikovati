@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Dedicated black-box Tier-3 BDD runner for Oblikovati (`oblikovati-bdd`).
+//!
+//! Strictly depends ONLY on `oblikovati-api` (zero white-box workspace or kernel dependencies).
+//! Restores and verifies the pinned `MCAD-Scenarios` snapshot via `tools/bdd/verify_snapshot.py`,
+//! spawns the real live native `oblikovati` window (`--automation-listen`), drives it through
+//! real native OS input (`XTest` / X11 window properties / AT-SPI) and typed
+//! [`oblikovati_api::client::Client`] calls, waits via bounded [`pump_until`], and captures real
+//! Vulkan framebuffers.
+
+pub mod areas;
+pub mod driver;
+pub mod input;
+pub mod snapshot;
+pub mod steps;
+pub mod wait;
+pub mod world;
+
+#[cfg(test)]
+mod unit_tests;
+
+pub use areas::{
+    BddArea, PortedScenario, StepBindingDiagnostic, discover_features, resolve_feature_path,
+};
+pub use driver::{AppProcess, LaunchMode, WireCaller, resolve_oblikovati_binary};
+pub use input::{
+    InputChannelProvenance, InputProvenanceLedger, NativeOsInput, OsWindowInfo, RecordedInput,
+};
+pub use snapshot::{is_strict_pinned, resolve_verified_root};
+pub use wait::{PumpOutcome, PumpTimeoutError, pump_until};
+pub use world::{
+    AssemblyBddState, BddWorld, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
+};
+
+use cucumber::{World as _, WriterExt as _, gherkin::Scenario, writer, writer::Stats};
+use std::path::{Path, PathBuf};
+
+/// Run all ported pinned `MCAD-Scenarios` for `area`, enforcing `OBK_BDD_REQUIRE_PINNED=1`.
+pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
+    let checkout_root = snapshot::resolve_verified_root()?;
+    let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();
+    let scenario_filter = std::env::var("OBK_BDD_SCENARIO").ok();
+    let area_dir = resolve_feature_path(&checkout_root, area, feature_filter.as_deref());
+    ensure_features_present(area, &area_dir)?;
+    let targets = selected_ported_targets(&area_dir, area, scenario_filter.as_deref())?;
+    for (feature_path, expected_scenario) in targets {
+        run_single_pinned_feature(area, &feature_path, expected_scenario.as_deref())?;
+    }
+    Ok(())
+}
+
+/// Run the fast step-binding diagnostic for `area`, writing `step-bindings.json` to `OBK_BDD_REPORTS`.
+pub fn run_area_step_diagnostic(area: BddArea) -> Result<StepBindingDiagnostic, String> {
+    let checkout_root = snapshot::resolve_verified_root()?;
+    let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();
+    let report_dir = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from);
+    let source = resolve_feature_path(&checkout_root, area, feature_filter.as_deref());
+    areas::write_step_binding_diagnostic(area, &checkout_root, &source, report_dir.as_deref())
+}
+
+fn ensure_features_present(area: BddArea, dir: &Path) -> Result<(), String> {
+    let features = discover_features(dir)?;
+    if features.is_empty() {
+        return Err(format!(
+            "BDD area {}: no .feature files found under {}",
+            area.as_str(),
+            dir.display()
+        ));
+    }
+    Ok(())
+}
+
+fn selected_ported_targets(
+    area_dir: &Path,
+    area: BddArea,
+    scenario_filter: Option<&str>,
+) -> Result<Vec<(PathBuf, Option<String>)>, String> {
+    let needle = scenario_filter
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_ascii_lowercase);
+    let mut out = Vec::new();
+    for entry in area.ported_scenarios() {
+        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle.as_deref())? {
+            out.push(target);
+        }
+    }
+    if out.is_empty() {
+        return Err(format!(
+            "BDD area {}: no ported scenarios matched {scenario_filter:?}",
+            area.as_str()
+        ));
+    }
+    Ok(out)
+}
+
+fn resolve_ported_entry(
+    area_dir: &Path,
+    area: BddArea,
+    entry: &PortedScenario,
+    needle: Option<&str>,
+) -> Result<Option<(PathBuf, Option<String>)>, String> {
+    if needle.is_some_and(|n| !entry.scenario_name.to_ascii_lowercase().contains(n)) {
+        return Ok(None);
+    }
+    let path = area_dir.join(entry.feature_rel);
+    if !path.is_file() {
+        return Err(format!(
+            "pinned feature missing for {}: {}",
+            area.as_str(),
+            path.display()
+        ));
+    }
+    Ok(Some((path, Some(entry.scenario_name.to_owned()))))
+}
+
+fn run_single_pinned_feature(
+    area: BddArea,
+    feature_path: &Path,
+    expected_scenario: Option<&str>,
+) -> Result<(), String> {
+    let expected = expected_scenario.map(str::to_owned);
+    let writer = futures::executor::block_on(async move {
+        BddWorld::cucumber()
+            .max_concurrent_scenarios(1)
+            .with_writer(writer::Basic::stdout().summarized().normalized())
+            .with_default_cli()
+            .fail_on_skipped()
+            .after(|_, _, _, _, world| Box::pin(async move { finalize_world(world) }))
+            .filter_run(feature_path, move |_, _, sc| {
+                scenario_matches(sc, expected.as_deref())
+            })
+            .await
+    });
+    validate_cucumber_outcome(area, &writer)
+}
+
+fn finalize_world(world: Option<&mut BddWorld>) {
+    if let Some(w) = world {
+        w.provenance
+            .verify_acceptance()
+            .expect("acceptance provenance must contain zero synthetic input");
+        w.shutdown_app();
+    }
+}
+
+fn scenario_matches(sc: &Scenario, expected: Option<&str>) -> bool {
+    match expected {
+        Some(name) => sc.name == name,
+        None => true,
+    }
+}
+
+fn validate_cucumber_outcome(area: BddArea, writer: &impl Stats<BddWorld>) -> Result<(), String> {
+    if writer.execution_has_failed() || writer.passed_steps() == 0 {
+        return Err(format!(
+            "BDD area {}: passed_steps={} failed_steps={} skipped_steps={} parsing_errors={}",
+            area.as_str(),
+            writer.passed_steps(),
+            writer.failed_steps(),
+            writer.skipped_steps(),
+            writer.parsing_errors()
+        ));
+    }
+    Ok(())
+}

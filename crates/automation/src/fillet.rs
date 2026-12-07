@@ -264,5 +264,4 @@ pub(crate) fn next_name(snapshot: &DocumentSnapshot, prefix: &str) -> Result<Str
 }
 
 #[cfg(test)]
-#[path = "../tests/fillet/mod.rs"]
 mod tests;

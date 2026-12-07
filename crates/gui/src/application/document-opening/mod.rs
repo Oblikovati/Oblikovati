@@ -486,5 +486,4 @@ fn open_action(path: &str, defer_content: bool, express: bool) -> GuiShellAction
     })
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-opening/open_dialog.rs"]
 mod tests;

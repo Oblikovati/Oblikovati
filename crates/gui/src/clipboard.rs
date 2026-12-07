@@ -75,9 +75,9 @@ fn require_callback_text(text: &str, byte_limit: usize) -> Result<(), String> {
     Ok(())
 }
 #[cfg(test)]
-#[path = "../tests/clipboard/unit.rs"]
+#[path = "clipboard/tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/clipboard/fake.rs"]
+#[path = "clipboard/test_provider.rs"]
 pub(crate) mod test_provider;

@@ -278,5 +278,5 @@ impl RelationshipsDialog {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/model-browser/relationships.rs"]
+#[path = "relationships/tests.rs"]
 mod tests;

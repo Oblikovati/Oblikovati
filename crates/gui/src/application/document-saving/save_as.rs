@@ -439,5 +439,5 @@ fn close_after_save(id: u64) -> GuiShellAction {
     GuiShellAction::CloseDocument(CloseDocumentArgs { id, force: false })
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-saving/save_as.rs"]
+#[path = "save_as/tests.rs"]
 mod tests;

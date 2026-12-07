@@ -375,5 +375,5 @@ fn scene_blocks(
 }
 
 #[cfg(test)]
-#[path = "../tests/sketch_scene.rs"]
+#[path = "sketch_scene_runtime/tests.rs"]
 mod tests;

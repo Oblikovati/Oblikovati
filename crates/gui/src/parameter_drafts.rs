@@ -241,5 +241,5 @@ pub(crate) fn require_draft_text(text: &str, byte_limit: usize) -> Result<(), St
     Ok(())
 }
 #[cfg(test)]
-#[path = "../tests/parameters/drafts.rs"]
+#[path = "parameter_drafts/tests.rs"]
 mod tests;

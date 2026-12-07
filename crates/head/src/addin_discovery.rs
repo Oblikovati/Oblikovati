@@ -71,5 +71,4 @@ fn shared_library_name(name: &OsStr) -> bool {
         })
 }
 #[cfg(test)]
-#[path = "../tests/addin_discovery.rs"]
 mod tests;

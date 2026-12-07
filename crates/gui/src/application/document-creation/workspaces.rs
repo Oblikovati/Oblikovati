@@ -492,5 +492,5 @@ fn sheet_color(ui: &Ui) -> [f32; 4] {
 #[cfg(test)]
 use drawing_view_labels::{sheet_inner_bounds, title_bounds};
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/workspaces.rs"]
+#[path = "workspaces/tests.rs"]
 mod tests;

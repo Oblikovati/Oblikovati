@@ -295,6 +295,9 @@ fn build_coverage_args(
     args.extend(["--locked".to_owned(), "--workspace".to_owned()]);
     if exclude_bdd {
         args.extend(["--exclude".to_owned(), "oblikovati-bdd".to_owned()]);
+        if workspace_has_legacy_bdd(report) {
+            args.extend(["--exclude".to_owned(), "oblikovati-bdd-legacy".to_owned()]);
+        }
     }
     append_coverage_tail(&mut args, report, partition, lcov, use_nextest);
     args
@@ -314,6 +317,12 @@ fn append_coverage_tail(
     if !use_nextest {
         args.extend(["--".to_owned(), "--test-threads=1".to_owned()]);
     }
+}
+
+fn workspace_has_legacy_bdd(report: &Path) -> bool {
+    report
+        .ancestors()
+        .any(|dir| dir.join("crates/bdd-legacy/Cargo.toml").is_file())
 }
 
 #[cfg(test)]

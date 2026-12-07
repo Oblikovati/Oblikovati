@@ -200,22 +200,40 @@ impl EvaluatedPart {
         &self,
         index: usize,
     ) -> Result<AnalyticBodyProperties, DomainError> {
-        let solids: Vec<_> = self
-            .evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface())
-            .collect();
-        let body = solids.get(index).copied().ok_or_else(|| {
-            eval_err(
-                format!("body index {index}"),
-                format!("0 <= index < {}", solids.len()),
-            )
-        })?;
+        let body = self.solid_body_at(index)?;
         let key = body
             .body_reference_key(&self.scope, self.document)
             .map_err(|e| eval_err("body_reference_key", e))?;
         body.physical_properties(&self.scope, self.document, key)
             .map_err(|e| eval_err("physical_properties", e))
+    }
+
+    /// Extract exact analytic surface geometry and trim loops for one face of solid body `index`.
+    pub fn solid_face_geometry(
+        &self,
+        index: usize,
+        face_key: &str,
+        as_nurbs: bool,
+    ) -> Result<oblikovati_api::wire::BodyFaceGeometryResult, DomainError> {
+        let body = self.solid_body_at(index)?;
+        let raw = body
+            .body_face_geometry(&self.scope, self.document, face_key, as_nurbs)
+            .map_err(|e| eval_err("body_face_geometry", e))?;
+        Ok(super::face_wire::to_wire_face_geometry(&raw))
+    }
+
+    fn solid_body_at(&self, index: usize) -> Result<&NamedSolid, DomainError> {
+        let solids: Vec<_> = self
+            .evaluation
+            .ordered_bodies()
+            .filter(|body| !body.is_surface())
+            .collect();
+        solids.get(index).copied().ok_or_else(|| {
+            eval_err(
+                format!("body index {index}"),
+                format!("0 <= index < {}", solids.len()),
+            )
+        })
     }
 
     /// Compute real OCCT analytic volumes for every live body (including multi-body outputs).

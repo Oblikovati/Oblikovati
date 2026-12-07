@@ -71,5 +71,4 @@ fn png_encoding_error(cause: png::EncodingError) -> String {
 }
 
 #[cfg(test)]
-#[path = "../tests/capture_png.rs"]
 mod tests;

@@ -8,7 +8,7 @@ use crate::{HeadPresentation, HeadWindow};
 mod addin_launch;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 #[path = "native_preferences.rs"]
-mod preferences;
+pub(crate) mod preferences;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 use oblikovati_viewport::ViewportPresentation;
 use oblikovati_viewport::{Viewport, ViewportEvent, ViewportRuntime, ViewportScene, ViewportWake};
@@ -18,23 +18,31 @@ pub struct NativeHeadWindow {
     capture_files: Box<dyn crate::WindowCaptureFiles>,
     capture_requests: Vec<crate::WindowCaptureJob>,
     exit_requested: bool,
-    runtime: ViewportRuntime,
+    #[doc(hidden)]
+    pub runtime: ViewportRuntime,
     validate_vulkan: bool,
-    view: Viewport,
+    #[doc(hidden)]
+    pub view: Viewport,
     orientation_transition: Option<orientation_transition::OrientationTransition>,
-    drawing_windows: gui_loop::DrawingWindows,
-    view_projection: oblikovati_gui::GuiViewProjection,
+    #[doc(hidden)]
+    pub drawing_windows: gui_loop::DrawingWindows,
+    #[doc(hidden)]
+    pub view_projection: oblikovati_gui::GuiViewProjection,
     marked_view: Option<oblikovati_viewport::ViewportCamera>,
-    wake: ViewportWake,
-    scene_status: Option<crate::HeadSceneStatus>,
+    #[doc(hidden)]
+    pub wake: ViewportWake,
+    #[doc(hidden)]
+    pub scene_status: Option<crate::HeadSceneStatus>,
     current_scene: Option<ViewportScene>,
     scene_depth_bounds: Option<scene_depth::SceneBounds>,
     presentation_bounds: Option<[[f64; 3]; 2]>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     presentation_bounds_refreshes: usize,
     preview_background: Option<oblikovati_viewport::ViewportBackground>,
-    sketch_scene: Option<crate::HeadSketchSceneUpdate>,
-    glyph_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
+    #[doc(hidden)]
+    pub sketch_scene: Option<crate::HeadSketchSceneUpdate>,
+    #[doc(hidden)]
+    pub glyph_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
     glyph_target: Option<(
         oblikovati_model::document_sketch::DocumentSketchId,
         oblikovati_model::sketch::SketchConstraintId,
@@ -43,21 +51,25 @@ pub struct NativeHeadWindow {
         oblikovati_model::document_sketch::DocumentSketchId,
         Vec<oblikovati_gui::GuiConstraintCandidate>,
     )>,
-    tool_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
+    #[doc(hidden)]
+    pub tool_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
     presented_spatial_source: Option<((u64, u64), [u64; 3])>,
     datum_declines: Vec<(oblikovati_model::feature::FeatureId, String)>,
     navigation: crate::navigation::DesktopNavigation,
     sketch_view: Option<SketchCameraState>,
     /// The window of a document in front; each keeps its own view while another is shown.
     /// What the title bar names: the active document, with its window number when it has one.
-    document_title: Option<String>,
+    #[doc(hidden)]
+    pub document_title: Option<String>,
     status_pointer: Option<[i32; 2]>,
     status_projection: status_telemetry::StatusProjection,
     view_slot: u64,
     saved_views: std::collections::BTreeMap<u64, SavedWindowView>,
     wire_camera_stamp: Option<saved_view::WireCameraStamp>,
-    command_notice: Option<crate::DesktopCommandNotice>,
-    gui: Option<Box<gui_loop::NativeGui>>,
+    #[doc(hidden)]
+    pub command_notice: Option<crate::DesktopCommandNotice>,
+    #[doc(hidden)]
+    pub gui: Option<Box<gui_loop::NativeGui>>,
     #[cfg(target_os = "linux")]
     accessibility: crate::accessibility::unix::UnixFrameAccessibility,
     #[cfg(target_os = "windows")]
@@ -66,12 +78,14 @@ pub struct NativeHeadWindow {
     accessibility_bounds: [i32; 4],
     accessibility_title: String,
     injected_events: std::collections::VecDeque<ViewportEvent>,
-    ribbon_settings_directory: Option<std::path::PathBuf>,
+    #[doc(hidden)]
+    pub ribbon_settings_directory: Option<std::path::PathBuf>,
     gui_epoch: crate::clock::Instant,
     input_batch_now: Option<std::time::Duration>,
-    clipboard: std::rc::Rc<clipboard::NativeClipboardChannel>,
+    #[doc(hidden)]
+    pub clipboard: std::rc::Rc<clipboard::NativeClipboardChannel>,
     // Last so the GUI context drops before another test acquires the lease.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     _context_lease: crate::test_context::TestContextLease,
 }
 mod open;
@@ -97,7 +111,7 @@ mod clipboard;
 #[path = "native/clipboard_web.rs"]
 mod clipboard;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-mod owner;
+pub(crate) mod owner;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 use owner::{NativeDesktopOwner, NativeOwnerWake, native_owner_at, native_script_engine};
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
@@ -107,31 +121,25 @@ mod run;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use run::{run_native, run_native_documents};
 #[cfg(test)]
-#[path = "../tests/navigation/native.rs"]
 mod navigation_tests;
 #[cfg(test)]
-#[path = "../tests/native_owner.rs"]
 mod owner_tests;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) mod scene_tests;
 #[cfg(test)]
-#[path = "../tests/native_scene.rs"]
-mod scene_tests;
-#[cfg(test)]
-#[path = "../tests/native_startup.rs"]
 mod startup_tests;
 #[cfg(test)]
-#[path = "../tests/native_wait.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 #[allow(unsafe_code)]
-#[path = "../tests/native_services.rs"]
 mod addin_services_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod automation_tests;
 #[cfg(test)]
-#[path = "../tests/native_history.rs"]
 mod history_tests;
 mod projection;
 #[cfg(test)]
-#[path = "../tests/native_save.rs"]
 mod save_tests;
 mod sketch_display;
 mod sketch_edit;
@@ -139,25 +147,11 @@ mod title;
 
 mod gui_composition;
 #[cfg(test)]
-#[path = "../tests/native_sketch_display.rs"]
 mod sketch_display_tests;
 #[cfg(all(test, target_os = "linux"))]
-#[path = "../tests/native_spatial_sketch_drag.rs"]
 mod spatial_sketch_drag_tests;
 
 mod accessibility;
 #[cfg(test)]
-#[allow(unsafe_code)]
-#[path = "../../../test-utilities/rust/drawn_windows.rs"]
-mod drawn_windows;
-#[cfg(test)]
-#[path = "../tests/native_gui_composition.rs"]
 mod gui_composition_tests;
 mod gui_loop;
-#[cfg(all(test, target_os = "linux"))]
-#[path = "../tests/native_gui_loop.rs"]
-mod gui_loop_tests;
-#[cfg(test)]
-#[allow(dead_code, unsafe_code)]
-#[path = "../../../test-utilities/rust/quick_access_icons.rs"]
-mod quick_access_icons;

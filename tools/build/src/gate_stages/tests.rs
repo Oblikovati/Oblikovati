@@ -119,7 +119,7 @@ impl GateStub {
         if include_bdd {
             tree.put(
                 "crates/bdd/Cargo.toml",
-                "[package]\nname = \"oblikovati-bdd\"\n",
+                "[package]\nname = \"oblikovati-bdd\"\npublish = false\n[lints.rust]\nunsafe_code = \"forbid\"\nunused_crate_dependencies = \"deny\"\n",
             );
             tree.put(
                 "crates/bdd/src/lib.rs",

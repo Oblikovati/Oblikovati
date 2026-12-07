@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! BDD area taxonomy, pinned `MCAD-Scenarios` feature discovery across all six areas
+//! (including `solid-model` with zero legacy sketch allowlists), and step-binding diagnostics.
+
+use serde::Serialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+/// Canonical BDD feature area executed by `oblikovati-bdd` and `cargo xtask bdd`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BddArea {
+    Application,
+    Sketch,
+    SolidModel,
+    Assembly,
+    Drawing,
+    Sketch3d,
+}
+
+/// One pinned `MCAD-Scenarios` `(feature_rel_path, scenario_name)` ported to pure black-box steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PortedScenario {
+    pub feature_rel: &'static str,
+    pub scenario_name: &'static str,
+}
+
+impl BddArea {
+    /// All six first-class BDD areas — zero areas skipped, including `solid-model`.
+    pub const ALL: [Self; 6] = [
+        Self::Application,
+        Self::Sketch,
+        Self::SolidModel,
+        Self::Assembly,
+        Self::Drawing,
+        Self::Sketch3d,
+    ];
+
+    /// Parse an area slug (`application`, `sketch`, `solid-model`, `assembly`, `drawing`, `sketch3d`).
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "application" => Ok(Self::Application),
+            "sketch" => Ok(Self::Sketch),
+            "solid-model" | "solid_model" | "part" => Ok(Self::SolidModel),
+            "assembly" => Ok(Self::Assembly),
+            "drawing" => Ok(Self::Drawing),
+            "sketch3d" => Ok(Self::Sketch3d),
+            other => Err(format!(
+                "unknown BDD area {other:?}: expected application, sketch, solid-model, assembly, drawing, or sketch3d"
+            )),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Application => "application",
+            Self::Sketch => "sketch",
+            Self::SolidModel => "solid-model",
+            Self::Assembly => "assembly",
+            Self::Drawing => "drawing",
+            Self::Sketch3d => "sketch3d",
+        }
+    }
+
+    /// Pinned `MCAD-Scenarios` scenarios currently ported to strict black-box `crates/bdd` (#4298).
+    pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
+        match self {
+            Self::Application => &[PortedScenario {
+                feature_rel: "body-properties/body-properties.feature",
+                scenario_name: "Update unavailable physical properties for a solid body",
+            }],
+            Self::Sketch => &[PortedScenario {
+                feature_rel: "degrees-of-freedom/scenario.feature",
+                scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
+            }],
+            Self::SolidModel => &[PortedScenario {
+                feature_rel: "projection-fixtures/projection-fixtures.feature",
+                scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
+            }],
+            Self::Assembly => &[PortedScenario {
+                feature_rel: "assembly-document-basics/assembly-document-basics.feature",
+                scenario_name: "Switch between open assembly documents with unique tab names",
+            }],
+            Self::Drawing => &[PortedScenario {
+                feature_rel: "sheets/sheets.feature",
+                scenario_name: "Add a sheet and activate the first sheet",
+            }],
+            Self::Sketch3d => &[PortedScenario {
+                feature_rel: "smooth-g2/smooth-g2.feature",
+                scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
+            }],
+        }
+    }
+}
+
+/// Resolve the feature source directory for `area` inside the verified pinned `checkout_root`.
+pub fn resolve_feature_path(
+    checkout_root: &Path,
+    area: BddArea,
+    feature_filter: Option<&str>,
+) -> PathBuf {
+    let base = resolve_area_base(checkout_root, area);
+    let Some(filter) = feature_filter.filter(|s| !s.trim().is_empty()) else {
+        return base;
+    };
+    resolve_filtered_target(&base, filter)
+}
+
+fn resolve_area_base(checkout_root: &Path, area: BddArea) -> PathBuf {
+    let under_features = checkout_root.join("features").join(area.as_str());
+    if under_features.exists() {
+        return under_features;
+    }
+    let direct = checkout_root.join(area.as_str());
+    if direct.exists() {
+        return direct;
+    }
+    checkout_root.to_path_buf()
+}
+
+fn resolve_filtered_target(base: &Path, filter: &str) -> PathBuf {
+    let direct = base.join(filter);
+    if direct.exists() {
+        return direct;
+    }
+    let with_ext = base.join(format!("{filter}.feature"));
+    if with_ext.exists() {
+        return with_ext;
+    }
+    base.to_path_buf()
+}
+
+/// Recursively discover all `.feature` files under `root` in deterministic sorted order.
+pub fn discover_features(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    collect_features(root, &mut files)?;
+    files.sort();
+    Ok(files)
+}
+
+fn collect_features(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    if path.is_file() {
+        if path.extension().and_then(|e| e.to_str()) == Some("feature") {
+            out.push(path.to_path_buf());
+        }
+        return Ok(());
+    }
+    if !path.is_dir() {
+        return Err(format!(
+            "BDD feature source {}: path does not exist",
+            path.display()
+        ));
+    }
+    for entry in fs::read_dir(path).map_err(|e| format!("read {}: {e}", path.display()))? {
+        let child = entry
+            .map_err(|e| format!("iterate {}: {e}", path.display()))?
+            .path();
+        collect_features(&child, out)?;
+    }
+    Ok(())
+}
+
+/// JSON diagnostic report written by `cargo xtask bdd steps` to `step-bindings.json`.
+#[derive(Clone, Debug, Serialize)]
+pub struct StepBindingDiagnostic {
+    pub area: String,
+    pub runner: &'static str,
+    pub pinned_checkout: String,
+    pub feature_files: Vec<String>,
+    pub scenario_count: usize,
+    pub step_count: usize,
+}
+
+/// Scan `.feature` files under `source` and write `step-bindings.json` when `report_dir` is set.
+pub fn write_step_binding_diagnostic(
+    area: BddArea,
+    checkout_root: &Path,
+    source: &Path,
+    report_dir: Option<&Path>,
+) -> Result<StepBindingDiagnostic, String> {
+    let files = discover_features(source)?;
+    let (scenario_count, step_count) = count_scenarios_and_steps(&files)?;
+    let report = build_diagnostic(area, checkout_root, &files, scenario_count, step_count);
+    if let Some(dir) = report_dir {
+        persist_diagnostic_report(dir, &report)?;
+    }
+    Ok(report)
+}
+
+fn build_diagnostic(
+    area: BddArea,
+    checkout_root: &Path,
+    files: &[PathBuf],
+    scenario_count: usize,
+    step_count: usize,
+) -> StepBindingDiagnostic {
+    StepBindingDiagnostic {
+        area: area.as_str().to_owned(),
+        runner: "oblikovati-bdd",
+        pinned_checkout: checkout_root.to_string_lossy().into_owned(),
+        feature_files: files
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect(),
+        scenario_count,
+        step_count,
+    }
+}
+
+fn count_scenarios_and_steps(files: &[PathBuf]) -> Result<(usize, usize), String> {
+    let mut scenarios = 0usize;
+    let mut steps = 0usize;
+    for file in files {
+        let text = fs::read_to_string(file)
+            .map_err(|e| format!("read feature {}: {e}", file.display()))?;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with("Scenario:") || line.starts_with("Scenario Outline:") {
+                scenarios += 1;
+            } else if is_gherkin_step(line) {
+                steps += 1;
+            }
+        }
+    }
+    Ok((scenarios, steps))
+}
+
+fn is_gherkin_step(line: &str) -> bool {
+    line.starts_with("Given ")
+        || line.starts_with("When ")
+        || line.starts_with("Then ")
+        || line.starts_with("And ")
+        || line.starts_with("But ")
+}
+
+fn persist_diagnostic_report(dir: &Path, report: &StepBindingDiagnostic) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("create report dir {}: {e}", dir.display()))?;
+    let out_path = dir.join("step-bindings.json");
+    let body = serde_json::to_string_pretty(report)
+        .map_err(|e| format!("encode step-bindings.json: {e}"))?;
+    fs::write(&out_path, body).map_err(|e| format!("write {}: {e}", out_path.display()))
+}

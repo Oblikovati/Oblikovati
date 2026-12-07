@@ -131,7 +131,7 @@ impl NativeHeadWindow {
         extent: [u32; 2],
         capture_files: Box<dyn crate::WindowCaptureFiles>,
     ) -> Result<Self, String> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         let context_lease = crate::test_context::acquire();
         validate_window_extent(extent)?;
         let options = ViewportOptions {
@@ -197,7 +197,7 @@ impl NativeHeadWindow {
             current_scene: None,
             scene_depth_bounds: None,
             presentation_bounds: None,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             presentation_bounds_refreshes: 0,
             preview_background: None,
             sketch_scene: None,
@@ -226,7 +226,7 @@ impl NativeHeadWindow {
             gui_epoch: crate::clock::Instant::now(),
             input_batch_now: None,
             clipboard,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             _context_lease: context_lease,
         })
     }

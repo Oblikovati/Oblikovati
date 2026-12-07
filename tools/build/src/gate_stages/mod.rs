@@ -221,8 +221,11 @@ fn prepare_cov_report(root: &Path, tier: &str, index: usize) -> BuildResult<std:
 
 fn headless_excludes(workspace: &Metadata, display_crates: &[String]) -> Vec<String> {
     let mut excludes = display_crates.to_vec();
-    if has_bdd_package(workspace) && !excludes.iter().any(|c| c == "oblikovati-bdd") {
-        excludes.push("oblikovati-bdd".into());
+    for bdd in ["oblikovati-bdd", "oblikovati-bdd-legacy"] {
+        let present = workspace.packages.iter().any(|p| p.name == bdd);
+        if present && !excludes.iter().any(|c| c == bdd) {
+            excludes.push(bdd.into());
+        }
     }
     excludes
 }
@@ -354,7 +357,11 @@ fn split_workspaces<'a>(workspaces: &'a [Metadata]) -> BuildResult<Vec<Workspace
 fn partition_workspace_crates(ws: &Metadata) -> BuildResult<(Vec<String>, Vec<String>)> {
     let mut headless = Vec::new();
     let mut display = Vec::new();
-    for pkg in ws.packages.iter().filter(|p| p.name != "oblikovati-bdd") {
+    for pkg in ws
+        .packages
+        .iter()
+        .filter(|p| !crate::coverage::is_bdd_package(&p.name))
+    {
         if requires_display(pkg)? {
             display.push(pkg.name.clone());
         } else {

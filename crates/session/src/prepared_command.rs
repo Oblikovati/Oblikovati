@@ -69,8 +69,7 @@ fn prepared_error(error: String) -> CommandError<String> {
 
 #[cfg(test)]
 #[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-pub(crate) mod fixture;
+pub(crate) use oblikovati_model::test_sketch_prism as fixture;
 #[cfg(test)]
 #[path = "prepared_command_tests.rs"]
 mod tests;

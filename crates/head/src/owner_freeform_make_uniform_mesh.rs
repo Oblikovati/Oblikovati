@@ -34,7 +34,7 @@ impl FreeformBoxKnots {
     }
 
     /// Insert a nonuniform edge loop along the vertical (W) axis at normalized `location` in `(0, 1)`.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn insert_edge_location(&mut self, location: f64) {
         let clamped = location.clamp(0.05, 0.95);
         if self.w.iter().any(|&k| (k - clamped).abs() < 1e-4) {

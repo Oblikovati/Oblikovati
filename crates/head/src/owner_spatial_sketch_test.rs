@@ -5,7 +5,7 @@ use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::GuiHelicalCurveViewportPick;
 
 impl_desktop_owner! {
-    pub(crate) fn pick_helical_curve_point_for_test(&mut self, document: u64, point: [f64; 3]) {
+    pub fn pick_helical_curve_point_for_test(&mut self, document: u64, point: [f64; 3]) {
         let sp = &mut self.create_features.spatial_sketch;
         sp.pick_seq += 1;
         let sequence = sp.pick_seq;
@@ -17,7 +17,7 @@ impl_desktop_owner! {
         sp.line.helix.pick_stage = (sp.line.helix.pick_stage + 1).min(3);
     }
 
-    pub(crate) fn first_spatial_helix_points_for_test(
+    pub fn first_spatial_helix_points_for_test(
         &self,
         document: u64,
     ) -> ([f64; 3], [f64; 3]) {
@@ -35,7 +35,7 @@ impl_desktop_owner! {
         (mid, start)
     }
 
-    pub(crate) fn add_centered_circle_to_active_sketch_for_test(
+    pub fn add_centered_circle_to_active_sketch_for_test(
         &mut self,
         document: u64,
         radius: f64,
@@ -64,7 +64,7 @@ impl_desktop_owner! {
                 let solved = snapshot
                     .solve_one_document_sketch_with_datums(
                         sketch_id,
-                        oblikovati_solve::nonlinear::SolveOptions::default(),
+                        Default::default(),
                         &mut || false,
                         &datums,
                     )
@@ -75,7 +75,7 @@ impl_desktop_owner! {
             .unwrap();
     }
 
-    pub(crate) fn active_spatial_sketch_snapshot_for_test(
+    pub fn active_spatial_sketch_snapshot_for_test(
         &self,
         document: u64,
     ) -> Option<oblikovati_model::spatial_sketch::SpatialSketch> {
@@ -84,7 +84,7 @@ impl_desktop_owner! {
         session.snapshot().sketches.spatial(sketch_id).cloned()
     }
 
-    pub(crate) fn find_spatial_sketch_by_name_for_test(
+    pub fn find_spatial_sketch_by_name_for_test(
         &self,
         document: u64,
         name: &str,
@@ -99,7 +99,7 @@ impl_desktop_owner! {
             .map(|s| s.id())
     }
 
-    pub(crate) fn first_planar_line_endpoint_for_test(
+    pub fn first_planar_line_endpoint_for_test(
         &self,
         document: u64,
         sketch_name: &str,
@@ -118,18 +118,18 @@ impl_desktop_owner! {
         sketch.plane(planes).ok()?.to_model(pt.position).ok()
     }
 
-    pub(crate) fn datum_overlay_for_test(&mut self) -> crate::HeadDatumPlaneUpdate {
+    pub fn datum_overlay_for_test(&mut self) -> crate::HeadDatumPlaneUpdate {
         self.datum_planes_for_view().unwrap()
     }
 
-    pub(crate) fn dispatch_spatial_action_for_test(
+    pub fn dispatch_spatial_action_for_test(
         &mut self,
         action: oblikovati_gui::GuiSpatialSketchAction,
     ) {
         self.spatial_sketch_command(action).unwrap();
     }
 
-    pub(crate) fn rename_active_spatial_sketch_for_test(&mut self, document: u64, name: &str) {
+    pub fn rename_active_spatial_sketch_for_test(&mut self, document: u64, name: &str) {
         let sketch_id = self
             .active_spatial_sketch_for(document)
             .expect("expected active spatial sketch");
@@ -183,7 +183,7 @@ impl_desktop_owner! {
         self.update_spatial_sketch_with(document, sketch_id, label, f)
     }
 
-    pub(crate) fn bend_annotation_points_for_test(
+    pub fn bend_annotation_points_for_test(
         &self,
         document: u64,
     ) -> Vec<(SketchEntityId, [f64; 3], [f64; 3], String)> {
@@ -204,7 +204,7 @@ impl_desktop_owner! {
         })
     }
 
-    pub(crate) fn axis_constraint_glyph_points_for_test(
+    pub fn axis_constraint_glyph_points_for_test(
         &self,
         document: u64,
     ) -> Vec<(SketchEntityId, SketchEntityId, [f64; 3])> {
@@ -218,7 +218,7 @@ impl_desktop_owner! {
         })
     }
 
-    pub(crate) fn add_spatial_control_vertex_spline_for_test(
+    pub fn add_spatial_control_vertex_spline_for_test(
         &mut self,
         document: u64,
         positions: &[[f64; 3]],
@@ -255,7 +255,7 @@ impl_desktop_owner! {
         .unwrap()
     }
 
-    pub(crate) fn add_spatial_axis_constraint_for_test(
+    pub fn add_spatial_axis_constraint_for_test(
         &mut self,
         document: u64,
         line_id: SketchEntityId,
@@ -279,7 +279,7 @@ impl_desktop_owner! {
         .unwrap()
     }
 
-    pub(crate) fn add_spatial_free_point_for_test(
+    pub fn add_spatial_free_point_for_test(
         &mut self,
         document: u64,
         position: [f64; 3],
@@ -304,7 +304,7 @@ impl_desktop_owner! {
         .unwrap()
     }
 
-    pub(crate) fn fix_spatial_point_for_test(&mut self, document: u64, point: SketchEntityId) {
+    pub fn fix_spatial_point_for_test(&mut self, document: u64, point: SketchEntityId) {
         self.mutate_active_spatial_for_test(document, "Fix Point", |current, ids| {
             let mut fixes = current.fix_constraints().to_vec();
             let id = ids
@@ -320,7 +320,7 @@ impl_desktop_owner! {
         .unwrap();
     }
 
-    pub(crate) fn add_spatial_line_for_test(
+    pub fn add_spatial_line_for_test(
         &mut self,
         document: u64,
         start: [f64; 3],
@@ -330,7 +330,7 @@ impl_desktop_owner! {
             .unwrap()
     }
 
-    pub(crate) fn add_spatial_connected_line_for_test(
+    pub fn add_spatial_connected_line_for_test(
         &mut self,
         document: u64,
         start_point: SketchEntityId,
@@ -363,7 +363,7 @@ impl_desktop_owner! {
         .unwrap()
     }
 
-    pub(crate) fn fix_constraint_glyph_points_for_test(
+    pub fn fix_constraint_glyph_points_for_test(
         &self,
         document: u64,
     ) -> Vec<(SketchEntityId, SketchEntityId, [f64; 3])> {

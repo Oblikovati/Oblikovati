@@ -45,5 +45,4 @@ fn startup_open_request(path: &Path) -> Result<OpenDocumentArgs, String> {
     })
 }
 #[cfg(test)]
-#[path = "../tests/startup.rs"]
 mod tests;

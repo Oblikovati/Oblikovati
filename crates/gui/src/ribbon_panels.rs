@@ -495,5 +495,5 @@ mod flyout;
 use flyout::draw_panel_popup;
 
 #[cfg(test)]
-#[path = "../tests/ribbon/panel_appearance.rs"]
+#[path = "ribbon_panels/appearance_tests.rs"]
 mod appearance_tests;

@@ -3,6 +3,7 @@ use crate::GuiFrameRequest;
 use oblikovati_api::types::{
     TOKEN_DIMENSION_DRIVEN, TOKEN_DIMENSION_DRIVING, TOKEN_DIMENSION_SKETCH, TOKEN_SKETCH_SELECTED,
 };
+#[path = "dimension_labels/layout.rs"]
 mod layout;
 pub(crate) use layout::{LabelPosition, dimension_label_layout};
 

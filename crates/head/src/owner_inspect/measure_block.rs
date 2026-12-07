@@ -160,5 +160,5 @@ fn resolve_pick(
 }
 
 #[cfg(test)]
-#[path = "../../tests/owner/measure_block.rs"]
+#[path = "measure_block/tests.rs"]
 mod tests;

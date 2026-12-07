@@ -181,5 +181,5 @@ impl RecentChecks {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/home-recent-documents/view.rs"]
+#[path = "recent_view/tests.rs"]
 mod tests;

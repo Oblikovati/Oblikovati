@@ -22,6 +22,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_BODY_LIST,
     METHOD_BODY_DELETE,
     METHOD_BODY_PHYSICAL_PROPS,
+    METHOD_BODY_FACE_GEOMETRY,
     METHOD_BREP_LIST,
     METHOD_BREP_CREATE_PRIMITIVE,
     METHOD_BREP_CREATE_FROM_DEFINITION,
@@ -42,6 +43,9 @@ pub(super) fn try_dispatch(
     }
     if method == METHOD_BODY_PHYSICAL_PROPS {
         return Some(body_properties(ws, request));
+    }
+    if method == METHOD_BODY_FACE_GEOMETRY {
+        return Some(body_face_geometry(ws, request));
     }
     if METHODS.contains(&method) {
         return Some(dispatch_part_slice(ws, method, request));
@@ -78,6 +82,22 @@ fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
         .map_err(|e| Error(e.to_string()))?;
     let result = convert_mass_properties(&props, density)?;
     encode_wire_reply(&result)
+}
+
+fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: BodyFaceGeometryArgs = decode_wire_arguments(METHOD_BODY_FACE_GEOMETRY, request)?;
+    let id = active_part_id(ws)?;
+    let index = usize::try_from(args.body_index).map_err(|_| {
+        Error(format!(
+            "body index {}: expected non-negative solid body index",
+            args.body_index
+        ))
+    })?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let reply = evaluated
+        .solid_face_geometry(index, &args.face_key, args.as_nurbs)
+        .map_err(|e| Error(e.to_string()))?;
+    encode_wire_reply(&reply)
 }
 
 fn resolve_density(

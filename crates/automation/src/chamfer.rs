@@ -439,5 +439,4 @@ fn api_error(error: impl std::fmt::Display) -> Error {
 }
 
 #[cfg(test)]
-#[path = "../tests/chamfer/mod.rs"]
 mod tests;

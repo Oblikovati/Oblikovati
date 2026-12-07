@@ -225,5 +225,5 @@ fn linked_health_label(health: &str) -> &str {
     health
 }
 #[cfg(test)]
-#[path = "../../tests/parameters/linked_tables.rs"]
+#[path = "linked_tables/tests.rs"]
 mod tests;

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-gui"
-autotests = false
+autotests = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -25,7 +25,12 @@ imgui = { version = "=0.12.0", features = ["docking", "tables-api"] }
 imgui-sys = { version = "=0.12.0", features = ["docking"] }
 oblikovati-viewport = { path = "../viewport" }
 
+[features]
+test-support = []
+
 [dev-dependencies]
+oblikovati-gui = { path = ".", features = ["test-support"] }
+oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
 syn = { version = "=2.0.119", features = ["full", "visit"] }
 tempfile = "=3.27.0"
 
@@ -35,6 +40,3 @@ rustix = { version = "=1.1.6", features = ["event"] }
 [build-dependencies]
 cc = "=1.7.0"
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"

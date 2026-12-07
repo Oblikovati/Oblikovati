@@ -50,7 +50,7 @@ pub(crate) use control::{
     input_text_multiline_always, selectable_sized,
 };
 #[cfg(test)]
-#[path = "widget_text_line_advance_tests.rs"]
+#[path = "widget_abi/text_line_advance_tests.rs"]
 mod text_line_advance_tests;
 unsafe extern "C" {
     fn oblikovati_gui_gallery_selectable(
@@ -347,7 +347,7 @@ fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, ba
 }
 
 #[cfg(test)]
-#[path = "../tests/widget_abi/native.rs"]
+#[path = "widget_abi/tests.rs"]
 mod tests;
 
 /// Reserve layout space through scalar ABI; example: `dummy(ui, [364.,0.])` keeps the Create grid's width.

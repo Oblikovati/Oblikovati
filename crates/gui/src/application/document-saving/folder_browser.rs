@@ -457,5 +457,5 @@ pub(crate) fn dialog_button_clicks(
     cancelled.then_some(DialogEnd::Cancelled)
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-saving/folder_browser.rs"]
+#[path = "folder_browser/tests.rs"]
 mod tests;

@@ -468,5 +468,5 @@ fn sketch_tooltip(row: &GuiBrowserSketch) -> String {
 }
 
 #[cfg(test)]
-#[path = "../tests/browser/unit.rs"]
+#[path = "browser_sketch_row/tests.rs"]
 mod tests;

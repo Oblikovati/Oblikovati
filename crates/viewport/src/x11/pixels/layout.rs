@@ -143,5 +143,4 @@ fn pixel_value(bytes: &[u8], order: ImageOrder) -> u64 {
     })
 }
 #[cfg(test)]
-#[path = "../../../tests/native_pixel_layout.rs"]
 mod tests;

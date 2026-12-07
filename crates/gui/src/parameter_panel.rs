@@ -5,18 +5,29 @@ use crate::{
     GuiParameterTextEdit, GuiParameterTextField, GuiParameterTextTarget,
 };
 use imgui::{Condition, Ui};
+#[path = "parameter_panel/control_identity.rs"]
 mod control_identity;
+#[path = "parameter_panel/create.rs"]
 mod create;
+#[path = "parameter_panel/export_xml.rs"]
 mod export_xml;
+#[path = "parameter_panel/group.rs"]
 mod group;
+#[path = "parameter_panel/group_manager.rs"]
 mod group_manager;
+#[path = "parameter_panel/linked_tables.rs"]
 mod linked_tables;
 use control_identity::parameter_controls_identity;
 pub use group::GuiParameterGroupEdit;
+#[path = "parameter_panel/request_state.rs"]
 mod request_state;
+#[path = "parameter_panel/rows.rs"]
 mod rows;
+#[path = "parameter_panel/tolerance.rs"]
 mod tolerance;
+#[path = "parameter_panel/tolerance_format.rs"]
 mod tolerance_format;
+#[path = "parameter_panel/value_list.rs"]
 mod value_list;
 pub use create::{GuiParameterCreation, GuiParameterInitialValue};
 pub use tolerance::GuiParameterToleranceEdit;
@@ -477,5 +488,5 @@ fn parameter_matches(row: &GuiParameterRow, user: bool, filter: &str) -> bool {
     .any(|text| text.to_lowercase().contains(filter))
 }
 #[cfg(test)]
-#[path = "../tests/parameters/panel.rs"]
+#[path = "parameter_panel/tests.rs"]
 mod tests;

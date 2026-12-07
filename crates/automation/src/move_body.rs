@@ -118,5 +118,4 @@ fn api_error(error: impl std::fmt::Display) -> Error {
     Error(error.to_string())
 }
 #[cfg(test)]
-#[path = "../tests/move_body/mod.rs"]
 mod tests;

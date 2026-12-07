@@ -148,7 +148,7 @@ fn check_internal_dep(
     rule: &CrateRule,
     violations: &mut Vec<String>,
 ) {
-    let Some(allowed) = is_internal_dep_allowed(dep, rule) else {
+    let Some(allowed) = is_internal_dep_allowed(pkg, dep, rule) else {
         violations.push(format!(
             "DAG: {} bad kind {:?} on {}",
             pkg.name, dep.kind, dep.name
@@ -164,11 +164,13 @@ fn check_internal_dep(
     }
 }
 
-fn is_internal_dep_allowed(dep: &Dependency, rule: &CrateRule) -> Option<bool> {
+fn is_internal_dep_allowed(pkg: &Package, dep: &Dependency, rule: &CrateRule) -> Option<bool> {
     let name = dep.name.as_str();
     match dep.kind.as_deref() {
         None => Some(rule.normal_deps.contains(&name)),
-        Some("dev") => Some(rule.dev_deps.contains(&name) || rule.normal_deps.contains(&name)),
+        Some("dev") => Some(
+            name == pkg.name || rule.dev_deps.contains(&name) || rule.normal_deps.contains(&name),
+        ),
         Some("build") => Some(rule.build_deps.contains(&name)),
         Some(_) => None,
     }

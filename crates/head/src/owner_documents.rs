@@ -54,7 +54,7 @@ impl_desktop_owner! {
             .collect()
     }
     /// Register a validated project. Example: `owner.load_desktop_project(path)?`.
-    pub(crate) fn load_desktop_project(
+    pub fn load_desktop_project(
         &mut self,
         path: &std::path::Path,
     ) -> Result<String, String> {

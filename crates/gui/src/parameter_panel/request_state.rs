@@ -174,5 +174,5 @@ macro_rules! impl_parameter_modal_methods {
 }
 pub(super) use impl_parameter_modal_methods;
 #[cfg(test)]
-#[path = "../../tests/parameters/request.rs"]
+#[path = "request_state/tests.rs"]
 mod tests;

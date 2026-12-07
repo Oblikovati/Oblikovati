@@ -469,5 +469,5 @@ fn contextual_tab(
 }
 
 #[cfg(test)]
-#[path = "../tests/ribbon/unit.rs"]
+#[path = "ribbon/tests.rs"]
 mod tests;

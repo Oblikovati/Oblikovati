@@ -117,5 +117,4 @@ fn present_occurrence<S: AssemblyPresentationSource>(
 }
 
 #[cfg(test)]
-#[path = "../tests/assembly_presentation.rs"]
 mod tests;

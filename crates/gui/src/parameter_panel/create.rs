@@ -139,5 +139,5 @@ fn require_creation_text(text: &str) -> Result<(), String> {
     Ok(())
 }
 #[cfg(test)]
-#[path = "../../tests/parameters/create.rs"]
+#[path = "create/tests.rs"]
 mod tests;

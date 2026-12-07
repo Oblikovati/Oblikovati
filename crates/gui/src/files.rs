@@ -368,5 +368,5 @@ fn file_close_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellA
     }
 }
 #[cfg(test)]
-#[path = "../tests/files/unit.rs"]
+#[path = "files/tests.rs"]
 mod tests;

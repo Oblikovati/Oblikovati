@@ -2,6 +2,8 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod wire_server_tests;
 mod workflow_tests;
 
 use super::*;

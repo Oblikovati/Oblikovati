@@ -105,29 +105,29 @@ impl GuiFrameEngine {
 }
 
 #[cfg(test)]
-#[path = "../tests/ui_scale/engine.rs"]
+#[path = "engine_resources/scale_tests.rs"]
 mod scale_tests;
 
 #[cfg(test)]
-#[path = "../tests/textures/owner.rs"]
+#[path = "engine_resources/texture_tests.rs"]
 mod texture_tests;
 
 #[cfg(test)]
-#[path = "../tests/icons/engine.rs"]
+#[path = "engine_resources/tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/application/ribbon-display/panel_selector.rs"]
+#[path = "engine_resources/panel_selector_tests.rs"]
 mod panel_selector_tests;
 
 #[cfg(test)]
-#[path = "../tests/browser/click.rs"]
+#[path = "engine_resources/browser_click_tests/mod.rs"]
 mod browser_click_tests;
 
 #[cfg(test)]
-#[path = "../tests/document-tabs/click.rs"]
+#[path = "engine_resources/document_tab_click_tests.rs"]
 mod document_tab_click_tests;
 
 #[cfg(test)]
-#[path = "../tests/icons/shell_pointer.rs"]
+#[path = "engine_resources/shell_pointer_tests.rs"]
 mod shell_pointer_tests;

@@ -493,5 +493,5 @@ fn forward_origin_pick_to_circular_pattern(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/browser_origin_focus.rs"]
+#[path = "browser_origin/focus_tests.rs"]
 mod focus_tests;

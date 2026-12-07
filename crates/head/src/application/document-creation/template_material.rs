@@ -118,5 +118,4 @@ fn recipe_material(
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/template_material.rs"]
 mod tests;

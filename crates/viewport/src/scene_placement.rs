@@ -100,5 +100,4 @@ fn place_point(point: [f32; 3], cells: &[f64; 16]) -> Result<[f32; 3], String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/scene_placement.rs"]
 mod tests;

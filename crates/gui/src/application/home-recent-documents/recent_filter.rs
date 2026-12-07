@@ -95,5 +95,5 @@ pub(crate) fn matching_rows<'a>(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/home-recent-documents/filter.rs"]
+#[path = "recent_filter/tests.rs"]
 mod tests;

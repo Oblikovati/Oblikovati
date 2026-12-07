@@ -269,19 +269,8 @@ pub(super) fn sketch_constraint_status(
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_CONSTRAINT_STATUS, request)?;
     let doc = active_part(ws)?;
     let sid = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
-    let placed = doc.sketches().get(sid).map_err(|e| Error(e.to_string()))?;
-    let dof = placed
-        .require_fully_constrained(doc.parameters())
-        .map_or(1, |d| d.structure.degrees_of_freedom as i64);
-    let status = if dof == 0 {
-        "fullyConstrained"
-    } else {
-        "underConstrained"
-    }
-    .into();
-    encode_wire_reply(&ConstraintStatusResult {
-        status,
-        dof,
-        ..ConstraintStatusResult::default()
-    })
+    let result = doc
+        .analyze_sketch_constraints(sid, 1.0e-9)
+        .map_err(|e| Error(e.to_string()))?;
+    encode_wire_reply(&result)
 }

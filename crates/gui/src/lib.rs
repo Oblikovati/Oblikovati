@@ -11,8 +11,9 @@ mod activity;
 pub mod addin_ui;
 mod application;
 mod application_exports;
-#[cfg(test)]
-mod test_context;
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code)]
+pub mod test_context;
 pub use application_exports::*;
 mod appearance_choice;
 mod asset_choice;
@@ -445,7 +446,6 @@ pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 mod clear_appearance;
 mod constraint_settings_ui;
 #[cfg(test)]
-#[path = "../tests/context/parallel.rs"]
 mod context_parallel_tests;
 #[allow(unsafe_code)]
 mod detached_drawing;
@@ -482,3 +482,16 @@ mod surfacing_pick_filter;
 pub use surfacing_pick_filter::*;
 pub mod declarative;
 pub use declarative::*;
+
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code, unsafe_code)]
+pub mod test_drawn_text;
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code)]
+pub mod test_context_lease;
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code, unsafe_code)]
+pub mod test_drawn_windows;
+#[cfg(any(test, feature = "test-support"))]
+#[allow(dead_code, unsafe_code)]
+pub mod test_quick_access_icons;

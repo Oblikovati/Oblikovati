@@ -15,8 +15,7 @@ mod wayland;
 mod window_events;
 // The native suite shares the authored kernel-consumer corpus without running every fixture helper.
 #[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod sketch_fixture;
+use oblikovati_model::test_sketch_prism as sketch_fixture;
 fn scene() -> ViewportScene {
     ViewportScene {
         background: [0., 0., 1.],

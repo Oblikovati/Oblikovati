@@ -231,5 +231,5 @@ fn timestamp_field(
     stamp.map_or_else(|| NOT_AVAILABLE.to_string(), timestamp_text)
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-tabs/properties.rs"]
+#[path = "properties/tests.rs"]
 mod tests;

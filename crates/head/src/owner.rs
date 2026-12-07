@@ -463,7 +463,6 @@ mod point_preview;
 #[path = "owner_sketch_edit.rs"]
 mod sketch_environment;
 #[cfg(test)]
-#[path = "../tests/owner.rs"]
 pub(crate) mod tests;
 #[path = "owner_ui_scale.rs"]
 mod ui_scale;

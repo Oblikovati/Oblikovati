@@ -230,7 +230,8 @@ pub(in crate::owner) fn append_free_points_and_fix_glyphs(
     super::fix::append_fix_lock_glyphs(axes, sketch, state, active_spatial);
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+#[allow(dead_code)]
 pub(in crate::owner) fn fix_glyph_position(
     sketch: &SpatialSketch,
     fix: &oblikovati_model::spatial_sketch::SpatialSketchFixConstraint,

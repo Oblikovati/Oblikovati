@@ -256,5 +256,4 @@ fn api_error(error: impl std::fmt::Display) -> Error {
 }
 
 #[cfg(test)]
-#[path = "../tests/hole/mod.rs"]
 mod tests;

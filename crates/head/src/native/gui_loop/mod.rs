@@ -14,7 +14,8 @@ mod profile;
 pub(super) use drawing_windows::DrawingWindows;
 // Go head/cmd/oblikovati-head/main.go uses animationTickSeconds = 1/60.
 const GUI_TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
-pub(super) struct NativeGui {
+#[doc(hidden)]
+pub struct NativeGui {
     engine: Box<GuiFrameEngine>,
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
@@ -40,10 +41,10 @@ pub(super) struct NativeGui {
     extrude_profile_target: Option<oblikovati_gui::GuiExtrudeProfilePick>,
 }
 impl NativeGui {
-    pub(super) fn save_workspace_layout(&mut self) -> Result<Vec<u8>, String> {
+    pub fn save_workspace_layout(&mut self) -> Result<Vec<u8>, String> {
         self.engine.save_workspace_layout()
     }
-    pub(super) fn frame_controls(
+    pub fn frame_controls(
         &self,
     ) -> Option<(
         oblikovati_gui::GuiWindowControls,
@@ -64,7 +65,7 @@ impl NativeGui {
         self.accessibility_focus_frames = 2;
         self.deadline = Some(Duration::ZERO);
     }
-    pub(super) fn answer_close_prompt(&mut self, choice: oblikovati_gui::GuiClosePromptChoice) {
+    pub fn answer_close_prompt(&mut self, choice: oblikovati_gui::GuiClosePromptChoice) {
         self.engine.answer_close_prompt(choice);
         self.parameter_changed = true;
         self.deadline = Some(Duration::ZERO);
@@ -81,7 +82,7 @@ impl NativeGui {
         self.dirty = true;
         self.deadline = Some(Duration::ZERO);
     }
-    pub(super) fn resolve_extrusion_model_pick(
+    pub fn resolve_extrusion_model_pick(
         &mut self,
         hit: impl FnOnce() -> Option<(u64, String)>,
     ) {
@@ -317,7 +318,7 @@ impl NativeGui {
         };
         (left..right).contains(&x) && (top..bottom).contains(&y)
     }
-    pub(super) fn document_area(&self, extent: [u32; 2]) -> Result<[u32; 4], String> {
+    pub fn document_area(&self, extent: [u32; 2]) -> Result<[u32; 4], String> {
         let (observed, area) = self
             .document_area
             .ok_or("document area: expected a completed GUI layout")?;
@@ -484,11 +485,8 @@ fn publish_gui(
 }
 
 #[cfg(all(test, target_os = "linux"))]
-#[path = "../../../tests/native_clipboard_health.rs"]
 mod clipboard_health_tests;
 #[cfg(test)]
-#[path = "../../../tests/native_input_method.rs"]
 mod provider_tests;
 #[cfg(test)]
-#[path = "../../../tests/gui_loop_clock.rs"]
 mod tests;

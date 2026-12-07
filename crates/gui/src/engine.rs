@@ -16,6 +16,7 @@ use std::sync::Arc;
 mod close_prompt_scale;
 #[path = "engine/create_dialogs.rs"]
 mod create_dialogs;
+#[path = "engine/dock_registration.rs"]
 pub(crate) mod dock_registration;
 #[path = "engine/dock_tab_actions.rs"]
 mod dock_tab_actions;
@@ -23,11 +24,16 @@ mod dock_tab_actions;
 mod document_name;
 #[path = "engine/draw_controls.rs"]
 mod draw_controls;
+#[path = "engine/external_panels.rs"]
 mod external_panels;
+#[path = "engine/work_plane.rs"]
 mod work_plane;
 use work_plane::selected_work_plane;
+#[path = "engine/frame_inputs.rs"]
 mod frame_inputs;
+#[path = "engine/inference_dialog.rs"]
 mod inference_dialog;
+#[path = "engine/quick_access.rs"]
 mod quick_access;
 use quick_access::{apply_home_requests, apply_quick_access};
 #[path = "engine/template_selection.rs"]
@@ -459,11 +465,11 @@ fn workspace_front(
     front_key(&request.commands, home_active).map(|key| (key, bounds))
 }
 #[cfg(test)]
-#[path = "../tests/parameter_journey/platform.rs"]
-mod parameter_shortcuts;
+#[path = "engine/parameter_shortcuts_tests/mod.rs"]
+mod parameter_shortcuts_tests;
 #[path = "engine_resources.rs"]
 mod resources;
 
 #[cfg(test)]
-#[path = "../tests/engine/work_plane.rs"]
+#[path = "engine/selected_work_plane_tests.rs"]
 mod selected_work_plane_tests;

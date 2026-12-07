@@ -56,6 +56,10 @@ fn has_test_filename(path: &Path) -> bool {
         })
 }
 
+pub(crate) fn is_bdd_package(name: &str) -> bool {
+    matches!(name, "oblikovati-bdd" | "oblikovati-bdd-legacy")
+}
+
 pub(crate) fn has_bdd_package(workspace: &Metadata) -> bool {
     workspace
         .packages
@@ -67,7 +71,7 @@ pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()
     let packages: Vec<String> = workspace
         .packages
         .iter()
-        .filter(|pkg| pkg.name != "oblikovati-bdd")
+        .filter(|pkg| !is_bdd_package(&pkg.name))
         .map(|pkg| pkg.name.clone())
         .collect();
     check_packages_coverage(json, workspace, &packages)
@@ -93,10 +97,7 @@ pub(crate) fn check_packages_coverage_metrics(
     let merged = merge_normalized_files(&report, &workspace.workspace_root);
     let totals = aggregate_package_totals(&merged, workspace);
     let mut metrics = BTreeMap::new();
-    for name in packages
-        .iter()
-        .filter(|name| name.as_str() != "oblikovati-bdd")
-    {
+    for name in packages.iter().filter(|name| !is_bdd_package(name)) {
         metrics.insert(name.clone(), verify_package_coverage(name, &totals)?);
     }
     Ok(metrics)
@@ -148,7 +149,7 @@ fn record_file_for_packages(
     for pkg in workspace
         .packages
         .iter()
-        .filter(|p| p.name != "oblikovati-bdd")
+        .filter(|p| !is_bdd_package(&p.name))
     {
         let dir = pkg.manifest_path.parent().unwrap_or(Path::new("."));
         if path.starts_with(dir) && !is_test_source(dir, path) {

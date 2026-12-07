@@ -330,5 +330,4 @@ fn project_row_name(project: &GuiProject) -> String {
     format!("{mark}{}", project.name)
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/projects.rs"]
 mod tests;

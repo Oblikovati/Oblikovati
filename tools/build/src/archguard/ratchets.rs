@@ -2,7 +2,11 @@
 //! Anti-deletion capability ratchets and dead-dependency spoofing checks.
 
 use crate::{
-    archguard::{ast::CrateAstSummary, rules::CrateRule},
+    archguard::{
+        ast::CrateAstSummary,
+        bdd_reachability::{CompiledBddMetrics, count_compiled_crate},
+        rules::CrateRule,
+    },
     cargo_tree::{Metadata, Package},
     process::BuildResult,
     tree::{read_text, source_files},
@@ -15,13 +19,18 @@ use syn::{
     Attribute, Meta,
     visit::{self, Visit},
 };
-use walkdir::WalkDir;
 
 /// Exact 8fdd9b04d non-test AST baseline of distinct `METHOD_*` constants wired in `crates/*/src/`.
 pub(crate) const MIN_WIRED_METHODS: usize = 685;
 
 /// Exact 8fdd9b04d `syn`-parsed baseline of Cucumber `#[given]`/`#[when]`/`#[then]` bindings.
 pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
+
+/// Non-increasing frozen ceiling on `crates/bdd-legacy` step bindings (#4298).
+pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 30_459;
+
+/// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298).
+pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_571;
 
 /// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.
 pub(crate) const MIN_CAD_FIXTURES: usize = 44;
@@ -33,11 +42,11 @@ pub(crate) fn check_crate_hygiene(
     summary: &CrateAstSummary,
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
-    if package.name == "oblikovati-viewport" {
-        check_viewport_hygiene(package, summary, violations);
-    }
-    if package.name == "oblikovati-gui" {
-        check_gui_hygiene(package, summary, violations);
+    match package.name.as_str() {
+        "oblikovati-viewport" => check_viewport_hygiene(package, summary, violations),
+        "oblikovati-gui" => check_gui_hygiene(package, summary, violations),
+        "oblikovati-bdd" => check_bdd_manifest_hygiene(package, violations)?,
+        _ => {}
     }
     if rule.enforces_bc_strict() {
         check_unused_crate_deps_lint(package, violations)?;
@@ -46,8 +55,7 @@ pub(crate) fn check_crate_hygiene(
         &package.manifest_path,
         &package.name,
         violations,
-    )?;
-    Ok(())
+    )
 }
 
 fn check_viewport_hygiene(
@@ -101,18 +109,44 @@ fn check_unused_crate_deps_lint(
     Ok(())
 }
 
+fn check_bdd_manifest_hygiene(package: &Package, violations: &mut Vec<String>) -> BuildResult<()> {
+    let manifest: toml::Value = toml::from_str(&read_text(&package.manifest_path)?)
+        .map_err(|error| format!("{}: {error}", package.manifest_path.display()))?;
+    let publish_false = manifest
+        .get("package")
+        .and_then(|p| p.get("publish"))
+        .and_then(toml::Value::as_bool)
+        == Some(false);
+    if !publish_false {
+        violations.push("Hygiene: oblikovati-bdd must set `publish = false` in [package]".into());
+    }
+    if !manifest_rust_lint_is(&manifest, "unsafe_code", &["forbid"]) {
+        violations.push(
+            "Hygiene: oblikovati-bdd must set `unsafe_code = \"forbid\"` in [lints.rust]".into(),
+        );
+    }
+    if !manifest_denies_unused_deps(&manifest) {
+        violations.push("Hygiene: oblikovati-bdd must set `unused_crate_dependencies = \"deny\"` in [lints.rust]".into());
+    }
+    Ok(())
+}
+
 fn manifest_denies_unused_deps(manifest: &toml::Value) -> bool {
+    manifest_rust_lint_is(manifest, "unused_crate_dependencies", &["deny", "forbid"])
+}
+
+fn manifest_rust_lint_is(manifest: &toml::Value, key: &str, allowed: &[&str]) -> bool {
     let Some(entry) = manifest
         .get("lints")
         .and_then(|l| l.get("rust"))
-        .and_then(|r| r.get("unused_crate_dependencies"))
+        .and_then(|r| r.get(key))
     else {
         return false;
     };
     let level = entry
         .as_str()
         .or_else(|| entry.get("level").and_then(toml::Value::as_str));
-    matches!(level, Some("deny" | "forbid"))
+    level.is_some_and(|lvl| allowed.contains(&lvl))
 }
 
 /// Checks repository-wide anti-deletion capability ratchets across the real Oblikovati workspace.
@@ -157,13 +191,31 @@ fn check_method_ratchet(
 }
 
 fn check_bdd_binding_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
-    let bindings = count_cucumber_step_bindings(root)?;
-    if bindings < MIN_BDD_STEP_BINDINGS {
+    let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
+    let legacy = count_compiled_crate(&root.join("crates/bdd-legacy"), count_step_attrs_in_source)?;
+    let total = bdd.bindings + legacy.bindings;
+    if total < MIN_BDD_STEP_BINDINGS {
         violations.push(format!(
-            "Ratchet: Cucumber step-binding count dropped to {bindings} (minimum is {MIN_BDD_STEP_BINDINGS})"
+            "Ratchet: compiled Cucumber step-binding count dropped to {total} (minimum is {MIN_BDD_STEP_BINDINGS})"
         ));
     }
+    check_legacy_bdd_ceiling(legacy, violations);
     Ok(())
+}
+
+fn check_legacy_bdd_ceiling(legacy: CompiledBddMetrics, violations: &mut Vec<String>) {
+    if legacy.bindings > MAX_LEGACY_BDD_STEP_BINDINGS {
+        violations.push(format!(
+            "Ratchet: crates/bdd-legacy step bindings grew to {} (frozen ceiling is {MAX_LEGACY_BDD_STEP_BINDINGS}; add new steps to crates/bdd, #4298)",
+            legacy.bindings
+        ));
+    }
+    if legacy.files > MAX_LEGACY_BDD_FILES {
+        violations.push(format!(
+            "Ratchet: crates/bdd-legacy compiled files grew to {} (frozen ceiling is {MAX_LEGACY_BDD_FILES}; add new modules to crates/bdd, #4298)",
+            legacy.files
+        ));
+    }
 }
 
 fn check_fixture_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
@@ -189,28 +241,12 @@ pub(crate) fn count_cad_fixtures(root: &Path) -> BuildResult<usize> {
     Ok(count)
 }
 
-/// Counts `#[given(...)]`, `#[when(...)]`, and `#[then(...)]` attributes via `syn`.
+/// Counts compiled `#[given]`, `#[when]`, and `#[then]` attributes across `crates/bdd` and `crates/bdd-legacy`.
+#[allow(dead_code)]
 pub(crate) fn count_cucumber_step_bindings(root: &Path) -> BuildResult<usize> {
-    let crates_dir = root.join("crates");
-    if !crates_dir.is_dir() {
-        return Ok(0);
-    }
-    let mut total = 0usize;
-    for entry in WalkDir::new(&crates_dir) {
-        let entry = entry.map_err(|error| format!("walk {}: {error}", crates_dir.display()))?;
-        if is_bdd_rust_file(entry.path(), entry.file_type().is_file()) {
-            total += count_step_attrs_in_source(&read_text(entry.path())?)?;
-        }
-    }
-    Ok(total)
-}
-
-fn is_bdd_rust_file(path: &Path, is_file: bool) -> bool {
-    is_file
-        && path.extension().is_some_and(|ext| ext == "rs")
-        && path
-            .components()
-            .any(|c| matches!(c.as_os_str().to_str(), Some("tests" | "bdd")))
+    let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
+    let legacy = count_compiled_crate(&root.join("crates/bdd-legacy"), count_step_attrs_in_source)?;
+    Ok(bdd.bindings + legacy.bindings)
 }
 
 pub(crate) fn count_step_attrs_in_source(source: &str) -> BuildResult<usize> {

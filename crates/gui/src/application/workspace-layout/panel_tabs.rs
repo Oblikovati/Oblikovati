@@ -243,5 +243,5 @@ impl DockPanels {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/panel_tabs.rs"]
+#[path = "panel_tabs/tests.rs"]
 mod tests;

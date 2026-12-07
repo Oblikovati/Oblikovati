@@ -20,3 +20,8 @@ pub struct AddInProbe {
     pub minor: i32,
     pub has_automation: bool,
 }
+
+#[cfg(all(target_os = "linux", feature = "test-support"))]
+#[doc(hidden)]
+#[allow(dead_code)]
+pub mod test_workflow_compiler;

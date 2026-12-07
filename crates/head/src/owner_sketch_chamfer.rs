@@ -288,8 +288,9 @@ impl_desktop_owner! {
         self.placement_notice(format!("Chamfer: Select {next} line or corner"));
     }
 
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn show_chamfer_point_chooser(&mut self) {
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn show_chamfer_point_chooser(&mut self) {
         if let Some(SketchToolState::Chamfer(tool)) = self.sketch_tool.as_mut() {
             tool.point_chooser_open = true;
         }

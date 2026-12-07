@@ -410,5 +410,4 @@ fn axis_triple(context: &MeasureContext<'_>, values: [f64; 3]) -> Result<String,
 }
 
 #[cfg(test)]
-#[path = "../../tests/sketch/measure_rows.rs"]
 mod tests;

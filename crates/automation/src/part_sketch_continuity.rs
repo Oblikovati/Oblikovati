@@ -171,5 +171,4 @@ impl SketchContinuityResolver for PartSketchContinuity {
 }
 
 #[cfg(test)]
-#[path = "../tests/part_sketch_continuity/mod.rs"]
 mod tests;

@@ -489,5 +489,5 @@ pub(super) fn dispatch_sketch_double_click(
 }
 use super::earliest_wake;
 #[cfg(test)]
-#[path = "../../tests/gui_frames.rs"]
+#[path = "gui/tests/mod.rs"]
 mod tests;
