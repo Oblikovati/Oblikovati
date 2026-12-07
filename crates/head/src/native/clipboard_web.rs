@@ -18,7 +18,7 @@ impl NativeClipboardChannel {
         })
     }
 
-    pub(super) fn issue(&self) -> Option<String> {
+    pub fn issue(&self) -> Option<String> {
         self.issue.borrow().clone()
     }
 

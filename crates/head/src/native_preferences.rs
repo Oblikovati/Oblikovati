@@ -85,7 +85,8 @@ pub(super) fn native_config_directory() -> Result<PathBuf, String> {
 
 /// Load options from the selected configuration directory.
 /// Example: `load_native_application_options(config_dir)?`.
-pub(super) fn load_native_application_options(
+#[doc(hidden)]
+pub fn load_native_application_options(
     directory: &Path,
 ) -> Result<
     oblikovati_persistence::application_options::ApplicationPreferenceFile<
@@ -141,19 +142,20 @@ impl oblikovati_gui::GuiSweepPresetStore for NativeSweepPresets {
 }
 
 /// The desktop's atomically replaced workspace docking arrangement.
-pub(super) struct NativeWorkspaceLayout {
+#[doc(hidden)]
+pub struct NativeWorkspaceLayout {
     path: PathBuf,
 }
 impl NativeWorkspaceLayout {
-    pub(super) fn new(directory: &Path) -> Self {
+    pub fn new(directory: &Path) -> Self {
         Self {
             path: directory.join("workspace-layout.json"),
         }
     }
-    pub(super) fn load(&self) -> Result<Option<Vec<u8>>, String> {
+    pub fn load(&self) -> Result<Option<Vec<u8>>, String> {
         read_settings_file(&self.path, "workspace layout")
     }
-    pub(super) fn save(&self, bytes: &[u8]) -> Result<(), String> {
+    pub fn save(&self, bytes: &[u8]) -> Result<(), String> {
         save_settings_file(&self.path, bytes)
     }
 }

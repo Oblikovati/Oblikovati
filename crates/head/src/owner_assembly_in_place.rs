@@ -75,7 +75,7 @@ impl_desktop_owner! {
         })
     }
 
-    pub(crate) fn assembly_in_place_command(
+    pub fn assembly_in_place_command(
         &mut self,
         action: GuiAssemblyInPlaceAction,
     ) -> Result<bool, String> {

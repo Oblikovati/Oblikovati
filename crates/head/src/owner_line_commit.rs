@@ -207,8 +207,8 @@ impl_desktop_owner! {
         }
     }
     /// A fixture's way to build document state through the product's own commands.
-    #[cfg(test)]
-    pub(crate) fn document_commands(
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn document_commands(
         &mut self,
         document: u64,
     ) -> oblikovati_session::workspace::SessionCommands<'_, O> {
@@ -230,7 +230,7 @@ impl_desktop_owner! {
         self
     }
     /// Persist first, so a failed write leaves the options in effect unchanged.
-    pub(crate) fn change_sketch_options(
+    pub fn change_sketch_options(
         &mut self,
         options: SketchApplicationOptions,
     ) -> Result<(), String> {

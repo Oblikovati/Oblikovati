@@ -8,7 +8,7 @@ pub(in crate::owner) mod dimension_line;
 mod dimension_tolerance_text;
 
 impl_desktop_owner! {
-    pub(crate) fn dimension_annotations(&self) -> Result<HeadDimensionAnnotations, String> {
+    pub fn dimension_annotations(&self) -> Result<HeadDimensionAnnotations, String> {
         let mut output = HeadDimensionAnnotations::default();
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(output);

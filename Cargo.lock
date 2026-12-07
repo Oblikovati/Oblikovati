@@ -2534,6 +2534,7 @@ name = "oblikovati-addin-host"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "oblikovati-addin-host",
  "oblikovati-api",
  "oblikovati-foundation",
  "oblikovati-storage",
@@ -2616,6 +2617,34 @@ dependencies = [
  "serde_json",
  "tempfile",
  "x11rb",
+]
+
+[[package]]
+name = "oblikovati-bdd-legacy"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "futures",
+ "imgui",
+ "oblikovati-api",
+ "oblikovati-automation",
+ "oblikovati-drawing",
+ "oblikovati-gui",
+ "oblikovati-head",
+ "oblikovati-martensite",
+ "oblikovati-model",
+ "oblikovati-persistence",
+ "oblikovati-session",
+ "oblikovati-solve",
+ "oblikovati-viewport",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "x11-dl",
+ "x11rb",
+ "xml",
 ]
 
 [[package]]
@@ -2713,6 +2742,7 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-command-core",
  "oblikovati-foundation",
+ "oblikovati-gui",
  "oblikovati-model",
  "oblikovati-viewport",
  "resvg",
@@ -2731,10 +2761,7 @@ dependencies = [
  "accesskit",
  "accesskit_unix",
  "accesskit_windows",
- "cucumber",
  "flate2",
- "futures",
- "imgui",
  "oblikovati-addin-host",
  "oblikovati-api",
  "oblikovati-automation",
@@ -2743,6 +2770,7 @@ dependencies = [
  "oblikovati-drawing",
  "oblikovati-foundation",
  "oblikovati-gui",
+ "oblikovati-head",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-persistence",
@@ -2757,9 +2785,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "web-time",
- "x11-dl",
- "x11rb",
- "xml",
 ]
 
 [[package]]
@@ -2811,6 +2836,7 @@ dependencies = [
  "oblikovati-command-core",
  "oblikovati-drawing",
  "oblikovati-foundation",
+ "oblikovati-model",
  "oblikovati-parameters",
  "oblikovati-part",
  "oblikovati-sketch",
@@ -2983,6 +3009,7 @@ dependencies = [
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-solve",
+ "oblikovati-viewport",
  "rustix",
  "smithay-client-toolkit",
  "wayland-client",

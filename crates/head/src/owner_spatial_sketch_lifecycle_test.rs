@@ -11,11 +11,11 @@ use oblikovati_model::{
 };
 
 impl_desktop_owner! {
-    pub(crate) fn part_overlap_state_for_test(&self) -> PartOverlapChooserState {
+    pub fn part_overlap_state_for_test(&self) -> PartOverlapChooserState {
         self.create_features.spatial_sketch.part_overlap.clone()
     }
 
-    pub(crate) fn pick_part_overlap_for_test(
+    pub fn pick_part_overlap_for_test(
         &mut self,
         document: u64,
         target: [f64; 3],
@@ -26,14 +26,14 @@ impl_desktop_owner! {
         self.pick_part_overlap_at_point(document, target, ray, tol, select_other_face_first)
     }
 
-    pub(crate) fn open_part_overlap_dropdown_for_test(&mut self) {
+    pub fn open_part_overlap_dropdown_for_test(&mut self) {
         self.create_features
             .spatial_sketch
             .part_overlap
             .dropdown_open = true;
     }
 
-    pub(crate) fn choose_part_overlap_for_test(
+    pub fn choose_part_overlap_for_test(
         &mut self,
         document: u64,
         index: usize,
@@ -41,7 +41,7 @@ impl_desktop_owner! {
         self.choose_part_overlap_candidate(document, index)
     }
 
-    pub(crate) fn select_browser_sketch_for_test(
+    pub fn select_browser_sketch_for_test(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
@@ -55,7 +55,7 @@ impl_desktop_owner! {
         });
     }
 
-    pub(crate) fn add_spatial_length_dimension_for_test(
+    pub fn add_spatial_length_dimension_for_test(
         &mut self,
         document: u64,
         line_index: usize,
@@ -110,7 +110,7 @@ impl_desktop_owner! {
         Ok(did)
     }
 
-    pub(crate) fn add_spatial_coincident_for_test(
+    pub fn add_spatial_coincident_for_test(
         &mut self,
         document: u64,
         point_id: SketchEntityId,
@@ -135,7 +135,7 @@ impl_desktop_owner! {
         })
     }
 
-    pub(crate) fn add_spatial_line_direct_for_test(
+    pub fn add_spatial_line_direct_for_test(
         &mut self,
         document: u64,
         a: [f64; 3],
@@ -168,7 +168,7 @@ impl_desktop_owner! {
         })
     }
 
-    pub(crate) fn create_planar_sketch_with_shape_for_test(
+    pub fn create_planar_sketch_with_shape_for_test(
         &mut self,
         document: u64,
         kind: &str,
@@ -251,7 +251,7 @@ impl_desktop_owner! {
             .map_err(|e| e.to_string())
     }
 
-    pub(crate) fn visible_spatial_entity_count_for_test(&self, document: u64) -> usize {
+    pub fn visible_spatial_entity_count_for_test(&self, document: u64) -> usize {
         let Ok(session) = self.workspace_session(document) else {
             return 0;
         };

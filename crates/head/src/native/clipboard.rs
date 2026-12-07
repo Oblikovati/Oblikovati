@@ -5,7 +5,8 @@ use oblikovati_viewport::{
 use std::{cell::RefCell, rc::Rc, time::Duration};
 // Owner policy bounds UI callback memory, pending clients, and external waits independently.
 pub(super) const CLIPBOARD_BYTES: usize = 1024 * 1024;
-pub(super) struct NativeClipboardChannel {
+#[doc(hidden)]
+pub struct NativeClipboardChannel {
     backend: ClipboardBackend,
     issue: RefCell<Option<String>>,
 }
@@ -45,7 +46,7 @@ impl NativeClipboardChannel {
             ClipboardBackend::Wayland(_) => None,
         }
     }
-    pub(super) fn issue(&self) -> Option<String> {
+    pub fn issue(&self) -> Option<String> {
         self.issue.borrow().clone()
     }
     pub(super) fn service_pending(&self, budget: usize) {

@@ -7,7 +7,8 @@ use oblikovati_api::types::{
 use oblikovati_automation::PartViewDisplayAccess;
 use oblikovati_gui::{GuiCubeFace, GuiOrientCommand};
 
-pub(crate) struct WindowPartViewDisplay<'a>(pub(crate) &'a mut dyn crate::HeadWindow);
+#[doc(hidden)]
+pub struct WindowPartViewDisplay<'a>(pub &'a mut dyn crate::HeadWindow);
 impl PartViewDisplayAccess for WindowPartViewDisplay<'_> {
     fn camera(&mut self) -> Result<PartDesignViewCamera, String> {
         Ok(self.0.view_camera()?.part_view_camera())

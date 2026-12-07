@@ -250,9 +250,9 @@ fn has_selected_mesh(cache: &FaceMeshCache, feature: FeatureId, key: &[u8]) -> b
 }
 
 impl DesktopPartScenes {
-    #[cfg(all(test, target_os = "linux"))]
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
     #[allow(dead_code)]
-    pub(crate) fn face_mesh_builds(&self) -> usize {
+    pub fn face_mesh_builds(&self) -> usize {
         self.face_mesh_builds
     }
 
@@ -327,7 +327,7 @@ impl DesktopPartScenes {
             guid,
         );
         self.face_mesh_cache = Some(cache);
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         {
             self.face_mesh_builds += 1;
         }

@@ -22,7 +22,7 @@ mod native_services;
 mod part_view_display;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod sketch_points_xlsx;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) use oblikovati_gui::test_context_lease as test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
@@ -234,11 +234,14 @@ fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
 #[path = "unit_tests/fixture_color.rs"]
 mod fixture_color;
 
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows")
+))]
 #[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code)]
 use oblikovati_model::test_sketch_prism as scene_fixture;
 
@@ -300,9 +303,14 @@ mod owner_rules;
 mod work_command_bar;
 mod work_rules;
 
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 #[allow(dead_code)]
 pub mod test_memory_files;
+
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+pub mod legacy_bdd_bridge;
 
 #[cfg(test)]
 #[path = "unit_tests/isolation.rs"]

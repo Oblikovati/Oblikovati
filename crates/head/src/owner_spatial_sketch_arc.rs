@@ -300,9 +300,9 @@ impl_desktop_owner! {
         Ok(true)
     }
 
-    #[cfg(all(test, target_os = "linux"))]
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
     #[allow(dead_code)]
-    pub(crate) fn add_spatial_three_point_arc_for_test(
+    pub fn add_spatial_three_point_arc_for_test(
         &mut self,
         document: u64,
         start: [f64; 3],

@@ -8,7 +8,8 @@ use oblikovati_model::{
 };
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum PartOverlapTarget {
+#[doc(hidden)]
+pub enum PartOverlapTarget {
     SpatialPoint(DocumentSketchId, SketchEntityId),
     SpatialCurve(DocumentSketchId, SketchEntityId),
     SolidVertex([f64; 3]),
@@ -18,13 +19,15 @@ pub(crate) enum PartOverlapTarget {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct PartOverlapCandidate {
+#[doc(hidden)]
+pub struct PartOverlapCandidate {
     pub label: String,
     pub target: PartOverlapTarget,
 }
 
 #[derive(Default, Clone, Debug)]
-pub(crate) struct PartOverlapChooserState {
+#[doc(hidden)]
+pub struct PartOverlapChooserState {
     pub cue: Option<String>,
     pub dropdown_open: bool,
     pub candidates: Vec<PartOverlapCandidate>,
@@ -58,7 +61,7 @@ impl PartOverlapChooserState {
         self.selected_vertex = None;
     }
 
-    pub(crate) fn numbered_labels(&self) -> Vec<String> {
+    pub fn numbered_labels(&self) -> Vec<String> {
         self.candidates
             .iter()
             .enumerate()

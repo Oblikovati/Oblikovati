@@ -120,9 +120,9 @@ impl_desktop_owner! {
         Ok(true)
     }
 
-    #[cfg(all(test, target_os = "linux"))]
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
     #[allow(dead_code)]
-    pub(crate) fn assembly_occurrence_transform(
+    pub fn assembly_occurrence_transform(
         &self,
         document: u64,
         occurrence: &str,

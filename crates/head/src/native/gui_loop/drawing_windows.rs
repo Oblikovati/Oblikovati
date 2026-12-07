@@ -13,7 +13,8 @@ use oblikovati_viewport::{
 use std::{collections::BTreeMap, time::Duration};
 
 #[derive(Default)]
-pub(in crate::native) struct DrawingWindows(BTreeMap<u64, DrawingWindow>);
+#[doc(hidden)]
+pub struct DrawingWindows(BTreeMap<u64, DrawingWindow>);
 
 #[derive(Default)]
 pub(super) struct DrawingWindowUpdate {
@@ -75,9 +76,9 @@ impl DrawingWindows {
         Ok(())
     }
 
-    #[cfg(all(test, target_os = "linux"))]
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
     #[allow(dead_code)]
-    pub(in crate::native) fn inspect<R>(
+    pub fn inspect<R>(
         &mut self,
         id: u64,
         read: impl FnOnce(&Viewport) -> R,
