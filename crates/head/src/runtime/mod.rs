@@ -20,6 +20,7 @@ pub use native_loop::{run_desktop_documents, run_desktop_documents_with_automati
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use wire_server::run_wire_stdio;
 
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
 use crate::accessibility::frame::FrameSemantics;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
@@ -187,12 +188,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for project in projects {
             self.workspace
                 .load_project_file(&project)
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| format!("{}: {e}", project.display()))?;
         }
         for doc_path in documents {
             self.workspace
                 .open_document(&doc_path, &self.version, &mut self.guids)
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| format!("{}: {e}", doc_path.display()))?;
         }
         self.sync_display_from_workspace()?;
         Ok(())
@@ -328,6 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
+    #[cfg(any(target_os = "linux", target_os = "windows", test))]
     pub(crate) fn frame_semantics(&self, extent: [u32; 2]) -> FrameSemantics {
         let width = f64::from(extent[0].max(1));
         FrameSemantics {
@@ -345,6 +347,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
+    #[cfg(any(target_os = "linux", target_os = "windows", test))]
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         self.frame_semantics(extent).tree()
     }

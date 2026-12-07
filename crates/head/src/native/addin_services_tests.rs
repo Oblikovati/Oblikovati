@@ -221,7 +221,15 @@ fn verify_service_delegation(services: &mut TestNativeServices<'_>) {
             .message()
             .contains("test camera refusal")
     );
-    let zero_document = services.gui_command_state().unwrap();
+    let mut zero_document = services.gui_command_state().unwrap();
+    assert!(
+        zero_document
+            .command_bar
+            .lines
+            .iter()
+            .any(|line| line.text.contains("test camera refusal"))
+    );
+    zero_document.command_bar = before.command_bar.clone();
     assert_eq!(zero_document, before);
     assert!(zero_document.documents.is_empty());
     assert_eq!(

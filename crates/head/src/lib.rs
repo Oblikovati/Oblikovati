@@ -195,6 +195,17 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
 }
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> Result<(), String> {
+    let dir = addin_discovery::addin_directory(
+        std::env::var_os("OBK_ADDINS_DIR").as_deref(),
+        std::env::current_exe(),
+    );
+    let has_native_addins =
+        addin_discovery::discover_addins(&addin_discovery::NativeAddInDirectoryReader, &dir)
+            .is_ok_and(|libs| !libs.is_empty());
+    if has_native_addins {
+        // Temporary bridge until #4298 migrates native C-ABI add-in startup onto DesktopRuntime.
+        return native::run_native_documents(options, documents).map(|_| ());
+    }
     runtime::run_desktop_documents(options, documents).map(|_| ())
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]

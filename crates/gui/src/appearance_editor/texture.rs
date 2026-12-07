@@ -5,7 +5,6 @@ use crate::dockable_window::DockableWindow;
 use imgui::{Condition, Ui};
 use oblikovati_model::assets::{AppearanceChecker, TextureRepeat};
 #[path = "texture/sample.rs"]
-
 mod sample;
 pub(crate) use sample::CheckerSampler;
 

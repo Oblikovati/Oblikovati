@@ -3,7 +3,6 @@
 use super::{AssetRows, GuiAssetChoice};
 use imgui::{DrawListMut, StyleColor, Ui};
 #[path = "thumbnail/concrete_shading.rs"]
-
 mod concrete_shading;
 #[path = "thumbnail/cube.rs"]
 mod cube;

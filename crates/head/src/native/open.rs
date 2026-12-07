@@ -15,7 +15,8 @@ impl NativeHeadWindow {
     ) -> Result<Self, String> {
         let wake = ViewportWake::new()?;
         view.submit(&ViewportScene {
-            background: [0.; 3],
+            // Go Dark's empty-document chrome clear `#1f1f24` (sRGB [31, 31, 36]) in linear RGB.
+            background: [0.0137, 0.0137, 0.0176],
             triangles: Vec::new(),
         })?;
         let clipboard =
@@ -165,7 +166,8 @@ impl NativeHeadWindow {
             (view, adapter)
         };
         view.submit(&ViewportScene {
-            background: [0.; 3],
+            // Go Dark's empty-document chrome clear `#1f1f24` (sRGB [31, 31, 36]) in linear RGB.
+            background: [0.0137, 0.0137, 0.0176],
             triangles: Vec::new(),
         })?;
         #[cfg(target_os = "linux")]

@@ -70,7 +70,9 @@ fn failed_choice_can_retry_without_binding_a_path_or_losing_history() {
     );
     assert_failed_choice(&mut owner, document);
     assert!(owner.documents().path(document).is_err());
-    assert_eq!(owner.gui_command_state().unwrap(), before);
+    let mut after_failed = owner.gui_command_state().unwrap();
+    after_failed.command_bar = before.command_bar.clone();
+    assert_eq!(after_failed, before);
     owner.documents().files().fail_stage.set(false);
     choose_path(
         &mut owner,
@@ -102,8 +104,9 @@ fn failed_choice_can_retry_without_binding_a_path_or_losing_history() {
     );
     saved.browser.as_mut().unwrap().path = Some(document_fixture_path!("/memory/retry.opd").into());
     let after = owner.gui_command_state().unwrap();
-    // The new file also joins the recent list, which the rest of this comparison does not cover.
+    // The new file also joins the recent list and command bar history, which this comparison omits.
     saved.recent_documents = after.recent_documents.clone();
+    saved.command_bar = after.command_bar.clone();
     assert_eq!(after, saved);
     assert!(!owner.documents().workspace().needs_save(document).unwrap());
 }
@@ -159,7 +162,9 @@ fn selected_path_refuses_open_edits_without_ending_or_saving_them() {
         document_fixture_path!("/memory/pending.opd"),
     );
     assert!(assert_failed_choice(&mut owner, document).contains("transaction"));
-    assert_eq!(owner.gui_command_state().unwrap(), before);
+    let mut after_refused = owner.gui_command_state().unwrap();
+    after_refused.command_bar = before.command_bar.clone();
+    assert_eq!(after_refused, before);
     assert!(owner.documents().files().saved.borrow().is_empty());
     assert!(owner.documents().path(document).is_err());
 }

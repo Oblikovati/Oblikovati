@@ -64,8 +64,6 @@ impl SketchProjectionInputs for BorrowedSketchProjectionInputs<'_> {
             }
         };
         placed.resolve_point_projections_with(|reference, anchor| {
-            let mut snap = oblikovati_part::legacy::eval_source::PartEvalSnapshot::default();
-            snap.sketches = crate::document_sketch::DocumentSketches::default();
             project_anchor(placed, datums, reference, anchor)
         })
     }
@@ -88,24 +86,28 @@ fn project_anchor(
                 cause: cause.into(),
             }),
         })?;
-    let model_position = reference.position(datums).map_err(|cause| {
-        SketchError::ProjectionSource {
-            point: anchor,
-            cause: oblikovati_foundation::SharedCause::new(DocumentSketchPlacementError::Point {
-                sketch,
-                reference,
-                cause: Box::new(cause),
-            }),
-        }
-    })?;
-    let local_position = plane
-        .to_sketch(model_position)
-        .map_err(|cause| SketchError::ProjectionSource {
-            point: anchor,
-            cause: oblikovati_foundation::SharedCause::new(DocumentSketchPlacementError::Sketch(
-                cause,
-            )),
-        })?;
+    let model_position =
+        reference
+            .position(datums)
+            .map_err(|cause| SketchError::ProjectionSource {
+                point: anchor,
+                cause: oblikovati_foundation::SharedCause::new(
+                    DocumentSketchPlacementError::Point {
+                        sketch,
+                        reference,
+                        cause: Box::new(cause),
+                    },
+                ),
+            })?;
+    let local_position =
+        plane
+            .to_sketch(model_position)
+            .map_err(|cause| SketchError::ProjectionSource {
+                point: anchor,
+                cause: oblikovati_foundation::SharedCause::new(
+                    DocumentSketchPlacementError::Sketch(cause),
+                ),
+            })?;
     Ok(SketchPoint2D {
         id: anchor,
         position: local_position,

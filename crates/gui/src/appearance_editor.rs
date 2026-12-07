@@ -7,7 +7,6 @@ use crate::{GuiAssetChoice, GuiCommandState, GuiShellAction, widget_abi};
 use imgui::{Condition, Ui};
 use oblikovati_model::assets::AppearanceMetadata;
 #[path = "appearance_editor/ceramic.rs"]
-
 mod ceramic;
 #[path = "appearance_editor/concrete.rs"]
 mod concrete;
