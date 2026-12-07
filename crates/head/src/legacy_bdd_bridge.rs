@@ -198,6 +198,7 @@ pub mod native {
             crate::native::scene_tests::submit_native_scene(owner, window);
         }
 
+        #[cfg(target_os = "linux")]
         pub fn capture_framebuffer(window: &mut NativeHeadWindow) -> ViewportCapture {
             crate::native::scene_tests::capture_framebuffer(window)
         }
