@@ -65,27 +65,32 @@ pub(crate) fn flush_and_capture_png(
     window.capture_window_png_sync(path)
 }
 
-fn settle_gui_frames(window: &mut dyn HeadWindow, owner: &mut dyn HeadWork) -> Result<(), String> {
-    for _ in 0..4 {
+fn settle_gui_frames(
+    window: &mut dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+) -> Result<bool, String> {
+    for _ in 0..6 {
         let update = super::gui::advance_gui(window, owner, None)?;
         if !update.deferred && update.wake_after != Some(std::time::Duration::ZERO) {
-            return Ok(());
+            return Ok(true);
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 fn settle_and_present_frame(
     window: &mut dyn HeadWindow,
     owner: &mut dyn HeadWork,
 ) -> Result<(), String> {
-    for _ in 0..3 {
-        settle_gui_frames(window, owner)?;
-        if window.present()? == super::HeadPresentation::Completed {
+    for _ in 0..4 {
+        let _ = window.events(64)?;
+        if settle_gui_frames(window, owner)?
+            && window.present()? == super::HeadPresentation::Completed
+        {
             return Ok(());
         }
     }
-    Ok(())
+    Err("wire capture: expected settled GUI and completed window presentation".into())
 }
 
 /// Dispatch a native menu command ID (`File.Save`, `Edit.Undo`, `Edit.Redo`, etc.) if enabled.
