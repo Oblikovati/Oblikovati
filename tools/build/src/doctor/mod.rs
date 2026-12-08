@@ -114,6 +114,14 @@ fn vulkan_icd_env() -> Option<String> {
 }
 
 pub(crate) fn default_icd_dirs() -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return vec![
+            PathBuf::from("/opt/homebrew/etc/vulkan/icd.d"),
+            PathBuf::from("/opt/homebrew/share/vulkan/icd.d"),
+            PathBuf::from("/usr/local/etc/vulkan/icd.d"),
+            PathBuf::from("/usr/local/share/vulkan/icd.d"),
+        ];
+    }
     vec![
         PathBuf::from("/usr/share/vulkan/icd.d"),
         PathBuf::from("/etc/vulkan/icd.d"),

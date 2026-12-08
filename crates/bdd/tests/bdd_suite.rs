@@ -4,7 +4,7 @@
 
 #![allow(unused_crate_dependencies)]
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use oblikovati_bdd::run_area_scenarios;
 use oblikovati_bdd::{BddArea, run_area_step_diagnostic};
 
@@ -32,38 +32,38 @@ fn sketch_step_binding_diagnostic() {
     assert!(report.scenario_count >= 1);
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
 fn application_scenarios_use_the_native_window() {
     let area = configured_area(BddArea::Application);
     run_area_scenarios(area).expect("application/selected area black-box BDD scenarios");
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
 fn sketch_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::Sketch).expect("sketch black-box BDD scenarios");
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
 fn solid_model_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::SolidModel).expect("solid-model black-box BDD scenarios");
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
 fn assembly_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::Assembly).expect("assembly black-box BDD scenarios");
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
 fn drawing_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::Drawing).expect("drawing black-box BDD scenarios");
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
 fn sketch3d_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::Sketch3d).expect("sketch3d black-box BDD scenarios");

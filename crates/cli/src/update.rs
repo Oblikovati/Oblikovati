@@ -171,7 +171,10 @@ fn select_host_artifact<'a>(
     manifest
         .artifacts
         .iter()
-        .find(|a| a.platform == platform && a.arch == arch)
+        .find(|a| {
+            a.platform == platform
+                && (a.arch == arch || (platform == "macos" && a.arch == "universal"))
+        })
         .ok_or_else(|| {
             format!("update download: no artifact matching host ({platform}, {arch}) in manifest")
         })

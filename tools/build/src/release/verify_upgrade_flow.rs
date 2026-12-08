@@ -111,7 +111,7 @@ pub(super) fn stage_real_candidate_binary(
 ) -> BuildResult<PathBuf> {
     let name = format!("{CLI_BINARY}{}", opts.platform.exe_suffix());
     let payload = opts.work_dir.join("staged-next").join(&name);
-    let active = opts.work_dir.join("install/bin").join(&name);
+    let active = swap_paths(opts).active;
     copy_file(cli_bin, &payload)?;
     copy_file(cli_bin, &active)?;
     Ok(payload)
@@ -153,9 +153,14 @@ fn construct_update_manifest(
 
 fn standalone_artifact(platform: UpgradePlatform, payload: &Path) -> BuildResult<UpdateArtifact> {
     let size_bytes = fs::metadata(payload).map_err(|e| e.to_string())?.len();
+    let arch = if platform == UpgradePlatform::Macos {
+        "universal"
+    } else {
+        std::env::consts::ARCH
+    };
     Ok(UpdateArtifact {
         platform: platform.as_str().into(),
-        arch: "x86_64".into(),
+        arch: arch.into(),
         install_kind: "standalone".into(),
         url: "https://downloads.oblikovati.org/oblikovati".into(),
         size_bytes,

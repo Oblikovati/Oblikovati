@@ -66,4 +66,11 @@ runs:
         cargo xtask native-validation "$RUNNER_TEMP/oblikovati-vulkan" "$GITHUB_ENV"
     - if: runner.os == 'macOS'
       shell: bash
-      run: brew install glfw vulkan-loader vulkan-headers molten-vk pkg-config
+      run: |
+        brew install glfw vulkan-loader vulkan-headers molten-vk pkg-config
+        BREW_PREFIX="$(brew --prefix)"
+        MVK_PREFIX="$(brew --prefix molten-vk)"
+        printf 'DYLD_FALLBACK_LIBRARY_PATH=%s/lib:/usr/local/lib:/usr/lib\n' "$BREW_PREFIX" >> "$GITHUB_ENV"
+        if [ -f "$MVK_PREFIX/etc/vulkan/icd.d/MoltenVK_icd.json" ]; then
+          printf 'VK_DRIVER_FILES=%s/etc/vulkan/icd.d/MoltenVK_icd.json\n' "$MVK_PREFIX" >> "$GITHUB_ENV"
+        fi

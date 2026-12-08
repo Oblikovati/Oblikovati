@@ -30,6 +30,14 @@ bootstrap_cleanup() {
 }
 bootstrap_paths() {
     export PATH="$BOOTSTRAP_ROOT/.tools:${CARGO_HOME:-$HOME/.cargo}/bin:$PATH:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin"
+    if [[ $BOOTSTRAP_OS = Darwin ]]; then
+        if [[ -f /opt/homebrew/lib/libvulkan.1.dylib && :${DYLD_FALLBACK_LIBRARY_PATH:-}: != *:/opt/homebrew/lib:* ]]; then
+            export DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/lib:${DYLD_FALLBACK_LIBRARY_PATH:-/usr/local/lib:/usr/lib}"
+        fi
+        if [[ -z ${VK_DRIVER_FILES:-} && -z ${VK_ICD_FILENAMES:-} && -f /opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json ]]; then
+            export VK_DRIVER_FILES="/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json"
+        fi
+    fi
     CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$BOOTSTRAP_ROOT/target}
     [[ $CARGO_TARGET_DIR = /* ]] || CARGO_TARGET_DIR="$BOOTSTRAP_ROOT/$CARGO_TARGET_DIR"
     CARGO_TARGET_DIR=$(bootstrap_absolute_target "$CARGO_TARGET_DIR") || return

@@ -2,7 +2,7 @@
 //! Black-box Tier-3 BDD test for `application.*Update*` wire methods against a live native
 //! `oblikovati` window and an in-process Ed25519-signed mock HTTP feed (`#4315`).
 #![allow(unused_crate_dependencies)]
-#![cfg(any(target_os = "linux", target_os = "windows"))]
+#![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use ed25519_dalek::{Signer, SigningKey};

@@ -318,6 +318,13 @@ impl AppProcess {
                     .status();
             }
         }
+        #[cfg(target_os = "macos")]
+        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
+        {
+            let _ = Command::new("kill")
+                .args(["-TERM", &self.child.id().to_string()])
+                .status();
+        }
     }
 }
 

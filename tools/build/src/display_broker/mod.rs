@@ -141,7 +141,8 @@ pub(crate) fn stream_with_display(
     broker: &BrokerPlan,
     cmd: &DisplayCommand<'_>,
 ) -> BuildResult<()> {
-    let env_owned = merge_env(&broker.env, cmd.extra_env);
+    let mut env_owned = merge_env(&broker.env, cmd.extra_env);
+    append_macos_vulkan_env(&mut env_owned);
     let env_refs: Vec<(&str, &str)> = env_owned
         .iter()
         .map(|(k, v)| (k.as_str(), v.as_str()))
@@ -310,6 +311,23 @@ fn merge_env(base: &[(String, String)], extra: &[(&str, &str)]) -> Vec<(String, 
         }
     }
     merged
+}
+
+fn append_macos_vulkan_env(env: &mut Vec<(String, String)>) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let brew_lib = Path::new("/opt/homebrew/lib/libvulkan.1.dylib");
+    if brew_lib.is_file() && !env.iter().any(|(k, _)| k == "DYLD_FALLBACK_LIBRARY_PATH") {
+        let base = std::env::var("DYLD_FALLBACK_LIBRARY_PATH")
+            .unwrap_or_else(|_| "/usr/local/lib:/usr/lib".into());
+        if !base.split(':').any(|p| p == "/opt/homebrew/lib") {
+            env.push((
+                "DYLD_FALLBACK_LIBRARY_PATH".into(),
+                format!("/opt/homebrew/lib:{base}"),
+            ));
+        }
+    }
 }
 
 fn has_managed_xvfb_stack(root: &Path, path_env: &str) -> bool {

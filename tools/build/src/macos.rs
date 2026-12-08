@@ -378,7 +378,18 @@ pub(crate) fn assemble(
     write_app_metadata(&app, version, epoch.trim())?;
     let (mac, fw) = (app.join("Contents/MacOS"), app.join("Contents/Frameworks"));
     relocate(root, runner, &mac, &fw, "@executable_path/../Frameworks")?;
+    ensure_vulkan_unversioned_dylib(&fw)?;
     Ok(app)
+}
+
+fn ensure_vulkan_unversioned_dylib(frameworks: &Path) -> BuildResult<()> {
+    let versioned = frameworks.join("libvulkan.1.dylib");
+    let unversioned = frameworks.join("libvulkan.dylib");
+    if !versioned.is_file() || unversioned.exists() {
+        return Ok(());
+    }
+    // `ash::Entry::load` opens `libvulkan.dylib` on macOS; copy instead of symlink so DMG/PKG tree copies stay regular files.
+    copy_file(&versioned, &unversioned)
 }
 
 fn write_app_metadata(app: &Path, version: &str, epoch: &str) -> BuildResult<()> {
@@ -391,7 +402,7 @@ fn write_app_metadata(app: &Path, version: &str, epoch: &str) -> BuildResult<()>
     write_text(&ext_plist, &thumbnail_extension_plist(version, epoch)?)?;
     write_text(
         &app.join("Contents/Resources/vulkan/icd.d/MoltenVK_icd.json"),
-        "{\"file_format_version\":\"1.0.0\",\"ICD\":{\"library_path\":\"../../../Frameworks/libMoltenVK.dylib\",\"api_version\":\"1.2.0\"}}\n",
+        "{\"file_format_version\":\"1.0.0\",\"ICD\":{\"library_path\":\"../../../Frameworks/libMoltenVK.dylib\",\"api_version\":\"1.4.0\",\"is_portability_driver\":true}}\n",
     )
 }
 
