@@ -185,8 +185,12 @@ pub(crate) fn render_rpm_spec(meta: &LinuxPackageMeta, payload_root: &Path) -> B
     let ver = rpm_version(&meta.version);
     let mut files_list = String::new();
     for file in all_files(payload_root)? {
-        let rel = file.strip_prefix(payload_root).map_err(|e| e.to_string())?;
-        files_list.push_str(&format!("/{}\n", rel.to_string_lossy()));
+        let rel = file
+            .strip_prefix(payload_root)
+            .map_err(|e| e.to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+        files_list.push_str(&format!("/{rel}\n"));
     }
     Ok(format!(
         "Name: {pkg}\n\

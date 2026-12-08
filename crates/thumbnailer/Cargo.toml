@@ -36,7 +36,6 @@ windows = { version = "=0.62.2", features = [
     "Win32_UI_Shell_PropertiesSystem",
 ] }
 windows-core = "=0.62.2"
-windows-implement = "=0.60.2"
 
 [dev-dependencies]
 tempfile = "=3.27.0"

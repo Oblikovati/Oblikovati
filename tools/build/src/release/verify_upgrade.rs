@@ -14,12 +14,27 @@ use crate::{
     },
 };
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
-const TEST_SIGNING_SEED: &str = "3333333333333333333333333333333333333333333333333333333333333333";
+fn ephemeral_verify_seed(work_dir: &Path, from: &str, to: &str) -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut hasher = Sha256::new();
+    hasher.update(work_dir.to_string_lossy().as_bytes());
+    hasher.update(from.as_bytes());
+    hasher.update(to.as_bytes());
+    hasher.update(std::process::id().to_le_bytes());
+    hasher.update(nanos.to_le_bytes());
+    let digest = hasher.finalize();
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
 
 /// Supported verification target platform for `cargo xtask release verify-upgrade`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -270,8 +285,9 @@ fn verify_signed_manifest_and_downgrade(
         &m_path,
         &serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?,
     )?;
-    sign_manifest_file(&m_path, TEST_SIGNING_SEED, &sig_path)?;
-    let pubkey = public_key_hex(TEST_SIGNING_SEED)?;
+    let seed = ephemeral_verify_seed(&opts.work_dir, &opts.from_version, &opts.to_version);
+    sign_manifest_file(&m_path, &seed, &sig_path)?;
+    let pubkey = public_key_hex(&seed)?;
     let policy = VerificationPolicy {
         expected_channel: channel,
         current_version: Some(opts.from_version.clone()),

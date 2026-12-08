@@ -64,7 +64,12 @@ fn shell_register_unregister_and_install_path_operate_hermetically() {
         &mut out,
     )
     .unwrap();
-    assert!(local_bin.join("oblikovati-cli").exists());
+    let installed_cli = if cfg!(windows) {
+        "oblikovati-cli.exe"
+    } else {
+        "oblikovati-cli"
+    };
+    assert!(local_bin.join(installed_cli).exists());
 
     assert!(run(&args(&["shell"]), &mut reader, &mut out).is_err());
     assert!(run(&args(&["shell", "unknown"]), &mut reader, &mut out).is_err());
