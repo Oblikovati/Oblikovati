@@ -18,35 +18,40 @@ pub(crate) fn generate_rpm_repo(
     runner: &dyn Runner,
     opts: &RepoOptions,
 ) -> BuildResult<()> {
-    let channel = opts.channel.as_str();
-    let mut staged_any = false;
+    let ch = opts.channel.as_str();
+    let mut staged = false;
     for arch in RPM_ARCHES {
-        let arch_dir = opts.out_dir.join(channel).join(arch);
-        fs::create_dir_all(&arch_dir).map_err(|e| format!("{}: {e}", arch_dir.display()))?;
-        let count = copy_arch_rpms(&opts.input_dir, &arch_dir, arch)?;
-        staged_any |= count > 0;
-        if let Some(key) = &opts.gpg_key {
-            sign_arch_rpms(root, runner, &arch_dir, key)?;
-        }
-        execute(
-            runner,
-            root,
-            &["createrepo_c", "--update", &arch_dir.to_string_lossy()],
-        )?;
-        if let Some(key) = &opts.gpg_key {
-            sign_repomd(root, runner, &arch_dir, key)?;
-        }
+        staged |= populate_rpm_arch(root, runner, opts, ch, arch)?;
     }
-    if !staged_any {
+    if !staged {
         return Err(format!(
-            "rpm-repo input {}: expected at least one .rpm package",
+            "rpm-repo {}: no .rpm found",
             opts.input_dir.display()
         ));
     }
-    write_text(
-        &opts.out_dir.join("oblikovati.repo"),
-        &render_dnf_repo(&opts.base_url, channel),
-    )
+    let body = render_dnf_repo(&opts.base_url, ch);
+    write_text(&opts.out_dir.join("oblikovati.repo"), &body)
+}
+
+fn populate_rpm_arch(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &RepoOptions,
+    channel: &str,
+    arch: &str,
+) -> BuildResult<bool> {
+    let arch_dir = opts.out_dir.join(channel).join(arch);
+    fs::create_dir_all(&arch_dir).map_err(|e| format!("{}: {e}", arch_dir.display()))?;
+    let count = copy_arch_rpms(&opts.input_dir, &arch_dir, arch)?;
+    if let Some(key) = &opts.gpg_key {
+        sign_arch_rpms(root, runner, &arch_dir, key)?;
+    }
+    let dir_str = arch_dir.to_string_lossy();
+    execute(runner, root, &["createrepo_c", "--update", &dir_str])?;
+    if let Some(key) = &opts.gpg_key {
+        sign_repomd(root, runner, &arch_dir, key)?;
+    }
+    Ok(count > 0)
 }
 
 /// Render a DNF/YUM `.repo` descriptor enforcing both package and metadata GPG verification.
@@ -76,42 +81,31 @@ fn copy_arch_rpms(input_dir: &Path, arch_dir: &Path, arch: &str) -> BuildResult<
 }
 
 fn sign_arch_rpms(root: &Path, runner: &dyn Runner, arch_dir: &Path, key: &str) -> BuildResult<()> {
+    let key_def = format!("_gpg_name {key}");
     for file in all_files(arch_dir)? {
-        if file.extension().is_some_and(|e| e == "rpm") {
-            let key_def = format!("_gpg_name {key}");
-            execute(
-                runner,
-                root,
-                &[
-                    "rpmsign",
-                    "--define",
-                    &key_def,
-                    "--addsign",
-                    &file.to_string_lossy(),
-                ],
-            )?;
+        if !file.extension().is_some_and(|e| e == "rpm") {
+            continue;
         }
+        let target = file.to_string_lossy();
+        execute(
+            runner,
+            root,
+            &["rpmsign", "--define", &key_def, "--addsign", &target],
+        )?;
     }
     Ok(())
 }
 
 fn sign_repomd(root: &Path, runner: &dyn Runner, arch_dir: &Path, key: &str) -> BuildResult<()> {
-    let repomd = arch_dir.join("repodata/repomd.xml");
-    let asc = arch_dir.join("repodata/repomd.xml.asc");
-    execute(
-        runner,
-        root,
-        &[
-            "gpg",
-            "--batch",
-            "--yes",
-            "--local-user",
-            key,
-            "--detach-sign",
-            "--armor",
-            "--output",
-            &asc.to_string_lossy(),
-            &repomd.to_string_lossy(),
-        ],
-    )
+    let repomd = arch_dir
+        .join("repodata/repomd.xml")
+        .to_string_lossy()
+        .into_owned();
+    let asc = arch_dir
+        .join("repodata/repomd.xml.asc")
+        .to_string_lossy()
+        .into_owned();
+    let mut args = vec!["gpg", "--batch", "--yes", "--local-user", key];
+    args.extend(["--detach-sign", "--armor", "--output", &asc, &repomd]);
+    execute(runner, root, &args)
 }

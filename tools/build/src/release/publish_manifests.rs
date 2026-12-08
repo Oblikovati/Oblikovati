@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Manifest, checksum, package-manager, and Linux repository emitters for `cargo xtask release publish`.
+
+use super::publish::{PublishOptions, resolve_rel};
+use crate::{
+    channel::Channel,
+    distribution::{ReleaseManifest, sha256},
+    linux_pkg::LinuxPackageMeta,
+    linux_repo::{
+        RepoOptions,
+        apt::generate_apt_repo,
+        aur::{AurOptions, write_aur_package},
+        rpm::generate_rpm_repo,
+    },
+    macos_pkg::{
+        cask::{CaskOptions, generate_cask},
+        dmg_filename,
+    },
+    process::{BuildResult, Runner},
+    tree::{all_files, read_text, write_text},
+    update_manifest::{UPDATE_MANIFEST_FORMAT, UpdateArtifact, UpdateManifest, sign_manifest_file},
+    windows_msi::winget::{WingetOptions, write_winget_manifests},
+};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub(super) fn emit_signed_update_manifest(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &PublishOptions,
+    out_dir: &Path,
+    url_base: &str,
+) -> BuildResult<()> {
+    let manifest = build_update_manifest(root, runner, out_dir, url_base)?;
+    let m_path = out_dir.join("update-manifest.json");
+    let json = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
+    write_text(&m_path, &(json + "\n"))?;
+    let Some(seed) = load_signing_seed(root, opts)? else {
+        return Ok(());
+    };
+    sign_manifest_file(&m_path, &seed, &out_dir.join("update-manifest.json.sig"))
+}
+
+fn build_update_manifest(
+    root: &Path,
+    runner: &dyn Runner,
+    out_dir: &Path,
+    url_base: &str,
+) -> BuildResult<UpdateManifest> {
+    let rel = load_release_manifest(out_dir)?;
+    Ok(UpdateManifest {
+        format: UPDATE_MANIFEST_FORMAT,
+        channel: Channel::from_version(&rel.version),
+        product_version: rel.version,
+        published_at_unix: git_commit_epoch(root, runner)?,
+        application_commit: rel.application_commit,
+        minimum_from_version: None,
+        api: rel.dependencies.api,
+        kernel: rel.dependencies.kernel,
+        release_notes_sha256: release_notes_sha(root, out_dir)?,
+        artifacts: collect_update_artifacts(out_dir, &rel.artifacts, url_base)?,
+    })
+}
+
+fn load_release_manifest(out_dir: &Path) -> BuildResult<ReleaseManifest> {
+    let raw = read_text(&out_dir.join("release-manifest.json"))?;
+    serde_json::from_str(&raw).map_err(|e| format!("release-manifest.json: {e}"))
+}
+
+fn git_commit_epoch(root: &Path, runner: &dyn Runner) -> BuildResult<u64> {
+    let raw = runner.output(root, "git", &["show", "-s", "--format=%ct", "HEAD"])?;
+    Ok(raw.trim().parse::<u64>().unwrap_or(0))
+}
+
+fn collect_update_artifacts(
+    out_dir: &Path,
+    digests: &BTreeMap<String, String>,
+    url_base: &str,
+) -> BuildResult<Vec<UpdateArtifact>> {
+    digests
+        .iter()
+        .map(|(name, digest)| build_update_artifact(out_dir, name, digest, url_base))
+        .collect()
+}
+
+fn build_update_artifact(
+    out_dir: &Path,
+    name: &str,
+    digest: &str,
+    url_base: &str,
+) -> BuildResult<UpdateArtifact> {
+    let size_bytes = fs::metadata(out_dir.join(name))
+        .map_err(|e| format!("{name}: {e}"))?
+        .len();
+    let (platform, arch, install_kind) = classify_artifact(name);
+    Ok(UpdateArtifact {
+        platform: platform.into(),
+        arch: arch.into(),
+        install_kind: install_kind.into(),
+        url: format!("{url_base}/{name}"),
+        size_bytes,
+        sha256: digest.to_owned(),
+    })
+}
+
+fn classify_artifact(name: &str) -> (&'static str, &'static str, &'static str) {
+    let platform = if name.contains("windows") {
+        "windows"
+    } else if name.contains("macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    let arch = if name.contains("universal") {
+        "universal"
+    } else if name.contains("arm64") || name.contains("aarch64") {
+        "aarch64"
+    } else {
+        "x86_64"
+    };
+    (platform, arch, artifact_install_kind(name))
+}
+
+fn artifact_install_kind(name: &str) -> &'static str {
+    for (suffix, kind) in [
+        (".deb", "deb"),
+        (".rpm", "rpm"),
+        (".AppImage", "appimage"),
+        (".msi", "msi"),
+        (".dmg", "dmg"),
+        (".pkg", "pkg"),
+    ] {
+        if name.ends_with(suffix) {
+            return kind;
+        }
+    }
+    "standalone"
+}
+
+fn release_notes_sha(root: &Path, out_dir: &Path) -> BuildResult<String> {
+    let changelog = root.join("CHANGELOG.md");
+    if changelog.is_file() {
+        return sha256(&changelog);
+    }
+    sha256(&out_dir.join("release-manifest.json"))
+}
+
+fn load_signing_seed(root: &Path, opts: &PublishOptions) -> BuildResult<Option<String>> {
+    if let Some(path) = &opts.signing_key_file {
+        return Ok(Some(read_text(&resolve_rel(root, path))?.trim().to_owned()));
+    }
+    Ok(std::env::var("OBLIKOVATI_UPDATE_SIGNING_KEY")
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty()))
+}
+
+pub(super) fn emit_package_manager_manifests(
+    root: &Path,
+    opts: &PublishOptions,
+    out_dir: &Path,
+    url_base: &str,
+) -> BuildResult<()> {
+    let ch = Channel::from_version(&opts.version);
+    let pkg = ch.identity().package_name;
+    let manifests = resolve_rel(root, &opts.manifests_out);
+    emit_aur_manifest(ch, &opts.version, out_dir, url_base, &manifests)?;
+    emit_winget_manifest(ch, pkg, &opts.version, out_dir, url_base, &manifests)?;
+    emit_cask_manifest(ch, &opts.version, out_dir, url_base, &manifests)
+}
+
+fn emit_aur_manifest(
+    channel: Channel,
+    version: &str,
+    out_dir: &Path,
+    url_base: &str,
+    manifests: &Path,
+) -> BuildResult<()> {
+    let x86 = LinuxPackageMeta::new("x86_64-unknown-linux-gnu", version, "0")?.deb_filename();
+    let arm = LinuxPackageMeta::new("aarch64-unknown-linux-gnu", version, "0")?.deb_filename();
+    write_aur_package(&AurOptions {
+        channel,
+        version: version.to_owned(),
+        out_dir: manifests.join("aur"),
+        x86_64_url: format!("{url_base}/{x86}"),
+        x86_64_sha256: sha256(&out_dir.join(&x86))?,
+        aarch64_url: format!("{url_base}/{arm}"),
+        aarch64_sha256: sha256(&out_dir.join(&arm))?,
+    })
+}
+
+fn emit_winget_manifest(
+    channel: Channel,
+    pkg: &str,
+    version: &str,
+    out_dir: &Path,
+    url_base: &str,
+    manifests: &Path,
+) -> BuildResult<()> {
+    let x64 = format!("{pkg}-{version}-windows-amd64.msi");
+    let arm = format!("{pkg}-{version}-windows-arm64.msi");
+    write_winget_manifests(&WingetOptions {
+        channel,
+        version: version.to_owned(),
+        out_dir: manifests.join("winget"),
+        x64_url: format!("{url_base}/{x64}"),
+        x64_sha256: sha256(&out_dir.join(&x64))?,
+        arm64_url: format!("{url_base}/{arm}"),
+        arm64_sha256: sha256(&out_dir.join(&arm))?,
+    })
+}
+
+fn emit_cask_manifest(
+    channel: Channel,
+    version: &str,
+    out_dir: &Path,
+    url_base: &str,
+    manifests: &Path,
+) -> BuildResult<()> {
+    generate_cask(&CaskOptions {
+        version: version.to_owned(),
+        channel,
+        dmg_path: out_dir.join(dmg_filename(version)),
+        output_dir: manifests.join("homebrew"),
+        url_base: url_base.to_owned(),
+    })
+    .map(|_| ())
+}
+
+pub(super) fn emit_optional_linux_repos(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &PublishOptions,
+    out_dir: &Path,
+) -> BuildResult<()> {
+    let Some(repo_out) = &opts.repo_out else {
+        return Ok(());
+    };
+    let repo_dir = resolve_rel(root, repo_out);
+    let apt = build_repo_options(root, opts, out_dir, repo_dir.join("apt"));
+    generate_apt_repo(root, runner, &apt)?;
+    let rpm = RepoOptions {
+        out_dir: repo_dir.join("rpm"),
+        ..apt
+    };
+    generate_rpm_repo(root, runner, &rpm)
+}
+
+fn build_repo_options(
+    root: &Path,
+    opts: &PublishOptions,
+    input_dir: &Path,
+    out_dir: PathBuf,
+) -> RepoOptions {
+    RepoOptions {
+        channel: Channel::from_version(&opts.version),
+        input_dir: input_dir.to_path_buf(),
+        out_dir,
+        base_url: opts.repo_base_url.clone(),
+        gpg_key: opts.gpg_key.clone(),
+        keyring_pub: opts.keyring_pub.as_ref().map(|p| resolve_rel(root, p)),
+        version: opts.version.clone(),
+    }
+}
+
+pub(super) fn refresh_checksums(out_dir: &Path) -> BuildResult<()> {
+    let mut entries = BTreeMap::new();
+    for file in all_files(out_dir)? {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        if name != "checksums.txt" {
+            entries.insert(name.into_owned(), sha256(&file)?);
+        }
+    }
+    let sums: String = entries
+        .iter()
+        .map(|(name, digest)| format!("{digest}  {name}\n"))
+        .collect();
+    write_text(&out_dir.join("checksums.txt"), &sums)
+}

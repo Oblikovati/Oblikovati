@@ -5,7 +5,7 @@ use crate::{
     process::{BuildResult, Runner, execute},
     tree::all_files,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub(crate) struct SigningIdentity {
     pub(crate) developer_id: String,
@@ -14,18 +14,28 @@ pub(crate) struct SigningIdentity {
 }
 
 pub(crate) fn credentials() -> BuildResult<SigningIdentity> {
-    let get = |key: &str| {
-        std::env::var(key).ok().filter(|value| !value.is_empty())
-        .ok_or_else(|| format!("{key}: expected macOS signing credentials; publication cannot skip this platform"))
-    };
-    let installer_id = std::env::var("DEVELOPER_ID_INSTALLER")
-        .ok()
-        .filter(|value| !value.is_empty());
+    let developer_id = required_env(
+        "DEVELOPER_ID_APP",
+        "expected macOS signing credentials; publication cannot skip this platform",
+    )?;
+    let keychain = required_env(
+        "OBLIKOVATI_SIGNING_KEYCHAIN",
+        "expected macOS signing credentials; publication cannot skip this platform",
+    )?;
+    let installer_id = optional_env("DEVELOPER_ID_INSTALLER");
     Ok(SigningIdentity {
-        developer_id: get("DEVELOPER_ID_APP")?,
+        developer_id,
         installer_id,
-        keychain: get("OBLIKOVATI_SIGNING_KEYCHAIN")?,
+        keychain,
     })
+}
+
+fn required_env(key: &str, message: &str) -> BuildResult<String> {
+    optional_env(key).ok_or_else(|| format!("{key}: {message}"))
+}
+
+fn optional_env(key: &str) -> Option<String> {
+    std::env::var(key).ok().filter(|value| !value.is_empty())
 }
 
 fn sign_code_with_entitlements(
@@ -35,23 +45,26 @@ fn sign_code_with_entitlements(
     identity: &SigningIdentity,
     entitlements: Option<&Path>,
 ) -> BuildResult<()> {
-    let path_str = path.to_string_lossy().into_owned();
-    let mut args = vec![
-        "codesign".to_owned(),
-        "--force".to_owned(),
-        "--options".to_owned(),
-        "runtime".to_owned(),
-        "--timestamp".to_owned(),
-        "--sign".to_owned(),
-        identity.developer_id.clone(),
-    ];
+    let mut args = base_codesign_args(&identity.developer_id);
     if let Some(ent) = entitlements {
-        args.push("--entitlements".to_owned());
+        args.push("--entitlements".into());
         args.push(ent.to_string_lossy().into_owned());
     }
-    args.push(path_str);
+    args.push(path.to_string_lossy().into_owned());
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     execute(runner, root, &refs)
+}
+
+fn base_codesign_args(developer_id: &str) -> Vec<String> {
+    vec![
+        "codesign".into(),
+        "--force".into(),
+        "--options".into(),
+        "runtime".into(),
+        "--timestamp".into(),
+        "--sign".into(),
+        developer_id.into(),
+    ]
 }
 
 fn sign_code(
@@ -71,21 +84,31 @@ pub(crate) fn sign_tree(
     identity: &SigningIdentity,
 ) -> BuildResult<()> {
     let files = all_files(directory)?;
-    for file in files
-        .iter()
-        .filter(|f| f.extension().is_some_and(|e| e == "dylib"))
-    {
-        sign_code(root, runner, file, identity)?;
-    }
+    sign_matching_files(root, runner, &files, identity, is_dylib)?;
     sign_plugins(root, runner, directory, identity)?;
-    for file in files.iter().filter(|f| {
-        let name = f.file_name().unwrap_or_default().to_string_lossy();
-        [CLI_BINARY, GUI_BINARY].contains(&name.as_ref())
-            && !f.to_string_lossy().contains(".appex/")
-    }) {
+    sign_matching_files(root, runner, &files, identity, is_top_level_bin)
+}
+
+fn sign_matching_files(
+    root: &Path,
+    runner: &dyn Runner,
+    files: &[PathBuf],
+    identity: &SigningIdentity,
+    predicate: fn(&Path) -> bool,
+) -> BuildResult<()> {
+    for file in files.iter().filter(|f| predicate(f)) {
         sign_code(root, runner, file, identity)?;
     }
     Ok(())
+}
+
+fn is_dylib(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "dylib")
+}
+
+fn is_top_level_bin(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    [CLI_BINARY, GUI_BINARY].contains(&name.as_ref()) && !path.to_string_lossy().contains(".appex/")
 }
 
 fn sign_plugins(
@@ -98,21 +121,24 @@ fn sign_plugins(
     if !plugins_dir.is_dir() {
         return Ok(());
     }
-    let entitlements =
-        root.join("packaging/macos/ThumbnailExtension/ThumbnailExtension.entitlements");
-    let ent_opt = entitlements.is_file().then_some(entitlements.as_path());
-    let mut entries: Vec<_> = std::fs::read_dir(&plugins_dir)
+    let ent = root.join("packaging/macos/ThumbnailExtension/ThumbnailExtension.entitlements");
+    let ent_opt = ent.is_file().then_some(ent.as_path());
+    for appex in sorted_appex_dirs(&plugins_dir)? {
+        sign_appex_inner(root, runner, &appex, identity)?;
+        sign_code_with_entitlements(root, runner, &appex, identity, ent_opt)?;
+    }
+    Ok(())
+}
+
+fn sorted_appex_dirs(plugins_dir: &Path) -> BuildResult<Vec<PathBuf>> {
+    let mut entries: Vec<_> = std::fs::read_dir(plugins_dir)
         .map_err(|err| format!("{}: {err}", plugins_dir.display()))?
         .filter_map(Result::ok)
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "appex"))
         .collect();
     entries.sort();
-    for appex in entries {
-        sign_appex_inner(root, runner, &appex, identity)?;
-        sign_code_with_entitlements(root, runner, &appex, identity, ent_opt)?;
-    }
-    Ok(())
+    Ok(entries)
 }
 
 fn sign_appex_inner(
@@ -135,24 +161,19 @@ fn notarize(
     root: &Path,
     runner: &dyn Runner,
     archive: &Path,
-    identity: &SigningIdentity,
+    id: &SigningIdentity,
 ) -> BuildResult<()> {
     // Apple credentials are stored by CI in a temporary keychain, never in command logs.
-    execute(
-        runner,
-        root,
-        &[
-            "xcrun",
-            "notarytool",
-            "submit",
-            &archive.to_string_lossy(),
-            "--keychain-profile",
-            "oblikovati-rust",
-            "--keychain",
-            &identity.keychain,
-            "--wait",
-        ],
-    )
+    let target = archive.to_string_lossy();
+    let mut args = vec!["xcrun", "notarytool", "submit", &target];
+    args.extend([
+        "--keychain-profile",
+        "oblikovati-rust",
+        "--keychain",
+        &id.keychain,
+        "--wait",
+    ]);
+    execute(runner, root, &args)
 }
 
 pub(crate) fn sign_stage(
@@ -163,18 +184,7 @@ pub(crate) fn sign_stage(
 ) -> BuildResult<()> {
     sign_tree(root, runner, stage, identity)?;
     let archive = root.join("target/notarize-cli.zip");
-    execute(
-        runner,
-        root,
-        &[
-            "ditto",
-            "-c",
-            "-k",
-            "--keepParent",
-            &stage.to_string_lossy(),
-            &archive.to_string_lossy(),
-        ],
-    )?;
+    ditto_zip(root, runner, stage, &archive)?;
     notarize(root, runner, &archive, identity)
 }
 
@@ -187,36 +197,25 @@ pub(crate) fn sign_app(
 ) -> BuildResult<()> {
     sign_tree(root, runner, app, identity)?;
     sign_code(root, runner, app, identity)?;
-    execute(
-        runner,
-        root,
-        &[
-            "codesign",
-            "--verify",
-            "--deep",
-            "--strict",
-            &app.to_string_lossy(),
-        ],
-    )?;
+    verify_codesign(root, runner, app)?;
     ditto_zip(root, runner, app, output)?;
     notarize(root, runner, output, identity)?;
     staple_and_validate(root, runner, app)?;
     ditto_zip(root, runner, app, output)
 }
 
-fn ditto_zip(root: &Path, runner: &dyn Runner, src: &Path, dst: &Path) -> BuildResult<()> {
+fn verify_codesign(root: &Path, runner: &dyn Runner, path: &Path) -> BuildResult<()> {
+    let target = path.to_string_lossy();
     execute(
         runner,
         root,
-        &[
-            "ditto",
-            "-c",
-            "-k",
-            "--keepParent",
-            &src.to_string_lossy(),
-            &dst.to_string_lossy(),
-        ],
+        &["codesign", "--verify", "--deep", "--strict", &target],
     )
+}
+
+fn ditto_zip(root: &Path, runner: &dyn Runner, src: &Path, dst: &Path) -> BuildResult<()> {
+    let (s, d) = (src.to_string_lossy(), dst.to_string_lossy());
+    execute(runner, root, &["ditto", "-c", "-k", "--keepParent", &s, &d])
 }
 
 fn staple_and_validate(root: &Path, runner: &dyn Runner, path: &Path) -> BuildResult<()> {
@@ -235,20 +234,7 @@ pub(crate) fn sign_and_notarize_dmg(
     sign_code(root, runner, dmg, identity)?;
     notarize(root, runner, dmg, identity)?;
     staple_and_validate(root, runner, dmg)?;
-    execute(
-        runner,
-        root,
-        &[
-            "spctl",
-            "--assess",
-            "--type",
-            "open",
-            "--context",
-            "context:primary-signature",
-            "--verbose=4",
-            &dmg.to_string_lossy(),
-        ],
-    )
+    assess_spctl(root, runner, dmg, "open", Some("context:primary-signature"))
 }
 
 /// Sign with Developer ID Installer (`productsign`), notarize, staple, and verify a `.pkg`.
@@ -259,40 +245,50 @@ pub(crate) fn sign_and_notarize_pkg(
     signed_pkg: &Path,
     identity: &SigningIdentity,
 ) -> BuildResult<()> {
-    let installer_id = identity
+    let installer_id = require_installer_id(identity)?;
+    run_productsign(root, runner, installer_id, unsigned_pkg, signed_pkg)?;
+    notarize(root, runner, signed_pkg, identity)?;
+    staple_and_validate(root, runner, signed_pkg)?;
+    assess_spctl(root, runner, signed_pkg, "install", None)
+}
+
+fn assess_spctl(
+    root: &Path,
+    runner: &dyn Runner,
+    path: &Path,
+    kind: &str,
+    context: Option<&str>,
+) -> BuildResult<()> {
+    let target = path.to_string_lossy();
+    let mut args = vec!["spctl", "--assess", "--type", kind];
+    if let Some(ctx) = context {
+        args.extend(["--context", ctx]);
+    }
+    args.extend(["--verbose=4", &target]);
+    execute(runner, root, &args)
+}
+
+fn require_installer_id(identity: &SigningIdentity) -> BuildResult<&str> {
+    identity
         .installer_id
         .as_deref()
         .filter(|s| !s.is_empty())
         .ok_or_else(|| {
             "DEVELOPER_ID_INSTALLER: expected macOS Developer ID Installer signing identity"
                 .to_owned()
-        })?;
-    execute(
-        runner,
-        root,
-        &[
-            "productsign",
-            "--sign",
-            installer_id,
-            "--timestamp",
-            &unsigned_pkg.to_string_lossy(),
-            &signed_pkg.to_string_lossy(),
-        ],
-    )?;
-    notarize(root, runner, signed_pkg, identity)?;
-    staple_and_validate(root, runner, signed_pkg)?;
-    execute(
-        runner,
-        root,
-        &[
-            "spctl",
-            "--assess",
-            "--type",
-            "install",
-            "--verbose=4",
-            &signed_pkg.to_string_lossy(),
-        ],
-    )
+        })
+}
+
+fn run_productsign(
+    root: &Path,
+    runner: &dyn Runner,
+    installer_id: &str,
+    unsigned_pkg: &Path,
+    signed_pkg: &Path,
+) -> BuildResult<()> {
+    let (u, s) = (unsigned_pkg.to_string_lossy(), signed_pkg.to_string_lossy());
+    let args = ["productsign", "--sign", installer_id, "--timestamp", &u, &s];
+    execute(runner, root, &args)
 }
 
 #[derive(Clone, Debug)]
@@ -303,19 +299,14 @@ pub(crate) struct WindowsSigningCredentials {
 }
 
 pub(crate) fn windows_credentials() -> BuildResult<WindowsSigningCredentials> {
-    let get = |key: &str| {
-        std::env::var(key)
-            .ok()
-            .filter(|v| !v.is_empty())
-            .ok_or_else(|| format!("{key}: expected Windows Authenticode signing credentials"))
-    };
-    let timestamp_url = std::env::var("WINDOWS_TIMESTAMP_URL")
-        .ok()
-        .filter(|v| !v.is_empty())
+    let msg = "expected Windows Authenticode signing credentials";
+    let pfx_path = required_env("WINDOWS_CERT_PFX_PATH", msg)?;
+    let password = required_env("WINDOWS_CERT_PASSWORD", msg)?;
+    let timestamp_url = optional_env("WINDOWS_TIMESTAMP_URL")
         .unwrap_or_else(|| "http://timestamp.digicert.com".into());
     Ok(WindowsSigningCredentials {
-        pfx_path: get("WINDOWS_CERT_PFX_PATH")?,
-        password: get("WINDOWS_CERT_PASSWORD")?,
+        pfx_path,
+        password,
         timestamp_url,
     })
 }
@@ -327,26 +318,30 @@ pub(crate) fn sign_windows_file(
     creds: &WindowsSigningCredentials,
 ) -> BuildResult<()> {
     let target = path.to_string_lossy();
-    execute(
-        runner,
-        root,
-        &[
-            "signtool",
-            "sign",
-            "/fd",
-            "SHA256",
-            "/tr",
-            &creds.timestamp_url,
-            "/td",
-            "SHA256",
-            "/f",
-            &creds.pfx_path,
-            "/p",
-            &creds.password,
-            &target,
-        ],
-    )?;
+    let args = windows_signtool_args(creds, &target);
+    execute(runner, root, &args)?;
     execute(runner, root, &["signtool", "verify", "/pa", "/v", &target])
+}
+
+fn windows_signtool_args<'a>(
+    creds: &'a WindowsSigningCredentials,
+    target: &'a str,
+) -> [&'a str; 13] {
+    [
+        "signtool",
+        "sign",
+        "/fd",
+        "SHA256",
+        "/tr",
+        &creds.timestamp_url,
+        "/td",
+        "SHA256",
+        "/f",
+        &creds.pfx_path,
+        "/p",
+        &creds.password,
+        target,
+    ]
 }
 
 pub(crate) fn sign_windows_tree(
@@ -356,16 +351,20 @@ pub(crate) fn sign_windows_tree(
     creds: &WindowsSigningCredentials,
 ) -> BuildResult<()> {
     for file in all_files(directory)? {
-        let lower = file
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_ascii_lowercase();
-        if lower.ends_with(".exe") || lower.ends_with(".dll") {
+        if is_windows_pe(&file) {
             sign_windows_file(root, runner, &file, creds)?;
         }
     }
     Ok(())
+}
+
+fn is_windows_pe(path: &Path) -> bool {
+    let lower = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    lower.ends_with(".exe") || lower.ends_with(".dll")
 }
 
 #[cfg(test)]

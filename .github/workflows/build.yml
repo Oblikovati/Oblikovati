@@ -157,7 +157,17 @@ jobs:
         run: security delete-keychain "$RUNNER_TEMP/oblikovati-rust.keychain-db"
   verify-upgrade:
     needs: [package, macos-universal]
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: windows
+            runner: windows-2025
+          - platform: macos
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -168,7 +178,9 @@ jobs:
         with:
           pattern: package-*
           path: artifacts
-      - name: Verify cross-platform upgrade, rollback, and Linux package metadata
+      - name: Verify cross-platform upgrade, rollback, and native installer lifecycle
         env:
           VERSION: ${{ inputs.version }}
-        run: cargo xtask release verify-upgrade --from "$VERSION" --platform linux --dist artifacts
+          PLATFORM: ${{ matrix.platform }}
+          SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+        run: cargo xtask release verify-upgrade --from "$VERSION" --platform "$PLATFORM" --dist artifacts ${SIGNED_FLAG:+"$SIGNED_FLAG"}

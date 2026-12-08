@@ -163,6 +163,8 @@ fn release_mac_bundle_extracts_stage_archives_and_publish_runs_draft_to_immutabl
     for name in artifact_names(VERSION).unwrap() {
         fixture.tree.put(&format!("artifacts/{name}"), "pkg bytes");
     }
+    let sign_seed = "1111111111111111111111111111111111111111111111111111111111111111";
+    fixture.tree.put("update-signing.key", sign_seed);
     let rev = "c".repeat(40);
     run(
         root,
@@ -178,23 +180,53 @@ fn release_mac_bundle_extracts_stage_archives_and_publish_runs_draft_to_immutabl
             "artifacts",
             "--output",
             "published",
+            "--manifests-out",
+            "pkg-manifests",
+            "--signing-key-file",
+            "update-signing.key",
         ],
     )
     .unwrap();
+    assert!(root.join("published/update-manifest.json").is_file());
+    assert!(root.join("published/update-manifest.json.sig").is_file());
+    assert!(root.join("pkg-manifests/aur/PKGBUILD").is_file());
+    assert!(root.join("pkg-manifests/aur/.SRCINFO").is_file());
+    assert!(
+        root.join("pkg-manifests/winget/Oblikovati.Oblikovati.yaml")
+            .is_file()
+    );
+    assert!(
+        root.join("pkg-manifests/homebrew/Casks/oblikovati.rb")
+            .is_file()
+    );
+    let sums = read_text(&root.join("published/checksums.txt")).unwrap();
+    assert!(sums.contains("update-manifest.json"));
+    assert!(sums.contains("update-manifest.json.sig"));
     let calls = fixture.calls.borrow();
-    assert!(calls.iter().any(|c| {
-        c.contains("gh release create rust-nightly-")
-            && c.contains("--draft")
-            && c.contains("--latest=false")
-            && c.contains("--prerelease")
-    }));
-    assert!(calls.iter().any(|c| {
-        c.contains("gh release edit rust-nightly-")
-            && c.contains("--draft=false")
-            && c.contains("--latest=false")
-    }));
+    let create_idx = calls
+        .iter()
+        .position(|c| {
+            c.contains("gh release create rust-nightly-")
+                && c.contains("--draft")
+                && c.contains("--latest=false")
+                && c.contains("--prerelease")
+                && c.contains("update-manifest.json")
+        })
+        .expect("expected draft gh release create with update-manifest.json");
+    let edit_idx = calls
+        .iter()
+        .position(|c| {
+            c.contains("gh release edit rust-nightly-")
+                && c.contains("--draft=false")
+                && c.contains("--latest=false")
+        })
+        .expect("expected gh release edit --draft=false");
+    assert!(
+        create_idx < edit_idx,
+        "draft release creation must happen before --draft=false finalization"
+    );
     assert_eq!(
-        lifecycle::release_tag("stable", VERSION, &rev).unwrap(),
+        publish::release_tag("stable", VERSION, &rev).unwrap(),
         format!("rust-v{VERSION}")
     );
 }

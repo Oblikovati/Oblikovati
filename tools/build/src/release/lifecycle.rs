@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Release packaging, macOS universal staging, local rehearsal, and draft-to-immutable publication.
+//! Release packaging, macOS universal staging, and local rehearsal.
 
 use super::preflight::run_preflight;
 use crate::{
     distribution::sha256,
     driver,
-    process::{BuildResult, Runner, execute},
-    release_config::{self, hex_digest},
+    process::{BuildResult, Runner},
+    release_config,
     tree::all_files,
     version, wasm,
 };
@@ -16,16 +16,6 @@ use std::{
     path::{Path, PathBuf},
 };
 use tar::Archive;
-
-/// Parsed arguments for `cargo xtask release publish`.
-#[derive(Debug, Clone)]
-pub(crate) struct PublishOptions {
-    pub(crate) channel: String,
-    pub(crate) version: String,
-    pub(crate) revision: String,
-    pub(crate) input: Option<PathBuf>,
-    pub(crate) output: PathBuf,
-}
 
 /// Parse CLI args and run `cargo xtask release package <target> <version> [--signed]`.
 pub(crate) fn run_package_cli(
@@ -80,14 +70,9 @@ fn consume_mac_bundle_arg(
         return Ok(idx + 1);
     }
     if rest[idx] != "--stage-archives" {
-        return Err(format!(
-            "release mac-bundle {:?}: unexpected flag",
-            rest[idx]
-        ));
+        return Err(format!("mac-bundle {:?}: unexpected flag", rest[idx]));
     }
-    let dir = rest
-        .get(idx + 1)
-        .ok_or("release mac-bundle --stage-archives: expected dir")?;
+    let dir = rest.get(idx + 1).ok_or("--stage-archives: expected dir")?;
     *archives = Some(PathBuf::from(dir));
     Ok(idx + 2)
 }
@@ -188,162 +173,4 @@ fn verify_dist_archives(dist: &Path) -> BuildResult<()> {
         println!("SHA-256 {}  {}", digest, file.display());
     }
     Ok(())
-}
-
-/// Parse CLI args and execute `cargo xtask release publish <nightly|stable> ...`.
-pub(crate) fn run_publish_cli(
-    root: &Path,
-    runner: &dyn Runner,
-    channel: &str,
-    rest: &[&str],
-) -> BuildResult<()> {
-    let opts = parse_publish_args(channel, rest)?;
-    run_publish(root, runner, &opts)
-}
-
-#[derive(Default)]
-struct PublishDraft {
-    version: Option<String>,
-    revision: Option<String>,
-    input: Option<PathBuf>,
-    output: Option<PathBuf>,
-}
-
-fn parse_publish_args(channel: &str, args: &[&str]) -> BuildResult<PublishOptions> {
-    if !matches!(channel, "nightly" | "stable") {
-        return Err(format!(
-            "release publish channel {channel:?}: expected nightly or stable"
-        ));
-    }
-    let (mut draft, mut idx) = (PublishDraft::default(), 0);
-    while idx < args.len() {
-        idx = consume_publish_arg(args, idx, &mut draft)?;
-    }
-    finalize_publish_options(channel, draft)
-}
-
-fn finalize_publish_options(channel: &str, draft: PublishDraft) -> BuildResult<PublishOptions> {
-    Ok(PublishOptions {
-        channel: channel.to_owned(),
-        version: draft
-            .version
-            .ok_or("release publish: expected --version <ver>")?,
-        revision: draft
-            .revision
-            .ok_or("release publish: expected --revision <sha>")?,
-        input: draft.input,
-        output: draft.output.unwrap_or_else(|| PathBuf::from("dist")),
-    })
-}
-
-fn consume_publish_arg(args: &[&str], idx: usize, draft: &mut PublishDraft) -> BuildResult<usize> {
-    let val = args
-        .get(idx + 1)
-        .ok_or_else(|| format!("release publish {}: expected value", args[idx]))?;
-    match args[idx] {
-        "--version" => draft.version = Some((*val).to_owned()),
-        "--revision" => draft.revision = Some((*val).to_owned()),
-        "--input" => draft.input = Some(PathBuf::from(val)),
-        "--output" => draft.output = Some(PathBuf::from(val)),
-        other => return Err(format!("release publish {other:?}: unexpected flag")),
-    }
-    Ok(idx + 2)
-}
-
-/// Collect, verify, and atomically publish a draft-to-immutable GitHub release (`--latest=false`).
-pub(crate) fn run_publish(
-    root: &Path,
-    runner: &dyn Runner,
-    opts: &PublishOptions,
-) -> BuildResult<()> {
-    verify_publish_revision(root, runner, &opts.revision)?;
-    let out_dir = root.join(&opts.output);
-    if let Some(input) = &opts.input {
-        driver::collect(root, runner, &opts.version, &root.join(input), &out_dir)?;
-    }
-    driver::verify_release(root, runner, &opts.version, &out_dir)?;
-    let tag = release_tag(&opts.channel, &opts.version, &opts.revision)?;
-    publish_github_release(root, runner, opts, &tag, &out_dir)
-}
-
-fn verify_publish_revision(root: &Path, runner: &dyn Runner, revision: &str) -> BuildResult<()> {
-    if !hex_digest(revision, 40) {
-        return Err(format!(
-            "release publish revision {revision:?}: expected 40-char hex"
-        ));
-    }
-    let head = runner.output(root, "git", &["rev-parse", "HEAD"])?;
-    if head.trim() != revision {
-        return Err(format!(
-            "release publish: HEAD {} does not match {revision}",
-            head.trim()
-        ));
-    }
-    let anc = ["merge-base", "--is-ancestor", "HEAD", "origin/rust"];
-    runner
-        .output(root, "git", &anc)
-        .map_err(|_| "release publish: expected HEAD on origin/rust".to_string())?;
-    Ok(())
-}
-
-pub(crate) fn release_tag(channel: &str, version: &str, revision: &str) -> BuildResult<String> {
-    match channel {
-        "nightly" => Ok(format!("rust-nightly-{version}-{}", &revision[..12])),
-        "stable" => Ok(format!("rust-v{version}")),
-        other => Err(format!(
-            "release channel {other:?}: expected nightly or stable"
-        )),
-    }
-}
-
-fn publish_github_release(
-    root: &Path,
-    runner: &dyn Runner,
-    opts: &PublishOptions,
-    tag: &str,
-    out_dir: &Path,
-) -> BuildResult<()> {
-    let assets = all_files(out_dir)?;
-    if assets.is_empty() {
-        return Err(format!(
-            "release publish: no assets in {}",
-            out_dir.display()
-        ));
-    }
-    let create = build_gh_create_args(opts, tag, &assets);
-    let refs: Vec<&str> = create.iter().map(String::as_str).collect();
-    execute(runner, root, &refs)?;
-    finalize_github_release(root, runner, tag)
-}
-
-fn finalize_github_release(root: &Path, runner: &dyn Runner, tag: &str) -> BuildResult<()> {
-    execute(
-        runner,
-        root,
-        &[
-            "gh",
-            "release",
-            "edit",
-            tag,
-            "--draft=false",
-            "--latest=false",
-        ],
-    )
-}
-
-fn build_gh_create_args(opts: &PublishOptions, tag: &str, assets: &[PathBuf]) -> Vec<String> {
-    let mut args = vec!["gh".into(), "release".into(), "create".into(), tag.into()];
-    args.extend(assets.iter().map(|p| p.to_string_lossy().into_owned()));
-    args.extend(["--draft".into(), "--latest=false".into()]);
-    if opts.channel == "nightly" {
-        args.push("--prerelease".into());
-    }
-    args.extend([
-        "--target".into(),
-        opts.revision.clone(),
-        "--title".into(),
-        format!("Oblikovati Rust {}", opts.version),
-        "--generate-notes".into(),
-    ]);
-    args
 }

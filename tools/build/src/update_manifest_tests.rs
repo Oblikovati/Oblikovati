@@ -142,3 +142,34 @@ fn rejects_malformed_manifest_structure_and_orders_nightly_before_stable() {
 
     assert!(sign_manifest_bytes(b"{}", "not-hex").is_err());
 }
+
+#[test]
+fn rejects_loopback_lookalike_http_urls_and_allows_exact_loopback() {
+    for evil in [
+        "http://127.0.0.1.attacker.example/payload.deb",
+        "http://127.0.0.1@attacker.example/payload.deb",
+        "http://[::1].attacker.example/payload.deb",
+        "http://example.com/payload.deb",
+    ] {
+        let mut m = sample_manifest();
+        m.artifacts[0].url = evil.into();
+        assert!(
+            validate_manifest_structure(&m).is_err(),
+            "expected rejection for {evil}"
+        );
+    }
+    for ok in [
+        "https://downloads.oblikovati.org/oblikovati.deb",
+        "http://127.0.0.1:8080/oblikovati.deb",
+        "http://127.0.0.1/oblikovati.deb",
+        "http://[::1]:8080/oblikovati.deb",
+        "http://[::1]/oblikovati.deb",
+    ] {
+        let mut m = sample_manifest();
+        m.artifacts[0].url = ok.into();
+        assert!(
+            validate_manifest_structure(&m).is_ok(),
+            "expected acceptance for {ok}"
+        );
+    }
+}

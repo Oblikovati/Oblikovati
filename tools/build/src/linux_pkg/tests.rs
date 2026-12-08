@@ -142,3 +142,21 @@ fn builds_real_deb_with_dpkg_deb_and_renders_valid_rpm_spec() {
     assert!(spec.contains("vulkan-loader"));
     assert!(spec.contains("/usr/lib/oblikovati/libTKernel.so.7"));
 }
+
+#[test]
+fn stage_fhs_tree_fails_closed_when_thumbnailer_binary_is_missing() {
+    let tree = FixtureTree::new();
+    resources_fixture(&tree);
+    tree.put("stage/bin/oblikovati", "gui-elf");
+    tree.put("stage/bin/oblikovati-cli", "cli-elf");
+    let meta =
+        LinuxPackageMeta::new("x86_64-unknown-linux-gnu", "0.0016900.1.0", "1796700000").unwrap();
+    let err = stage_fhs_tree(
+        tree.root(),
+        &tree.root().join("stage"),
+        &meta,
+        &tree.root().join("fhs"),
+    )
+    .unwrap_err();
+    assert!(err.contains("oblikovati-thumbnailer"), "{err}");
+}

@@ -37,6 +37,14 @@ impl ReleaseFixture {
         self.tree.put("Cargo.toml", "[workspace]\nmembers = []");
         self.tree.put("LICENSE", "GPL fixture");
         self.tree.put(
+            "packaging/macos/ThumbnailExtension/ThumbnailProvider.swift",
+            "fixture swift",
+        );
+        self.tree.put(
+            "packaging/macos/ThumbnailExtension/oblikovati_thumbnailer.h",
+            "fixture header",
+        );
+        self.tree.put(
             &format!("packaging/smoke/{}.sh", self.platform.target),
             "fixture smoke program",
         );
@@ -122,6 +130,11 @@ impl ReleaseFixture {
                 "fixture executable bytes",
             );
         }
+        let (_, thumb_file) = crate::executable_names::thumbnailer_artifact(self.platform.target);
+        self.tree.put(
+            &format!("target/{}/release/{thumb_file}", self.platform.target),
+            "fixture thumbnailer bytes",
+        );
     }
 }
 
@@ -170,6 +183,14 @@ impl Runner for ReleaseFixture {
                     .position(|value| *value == "--output")
                     .unwrap();
                 write_text(Path::new(arguments[index + 1]), "fixture tool")?;
+                Ok(String::new())
+            }
+            ("swiftc", _) => {
+                if let Some(idx) = arguments.iter().position(|v| *v == "-o")
+                    && let Some(out) = arguments.get(idx + 1)
+                {
+                    write_text(Path::new(out), "fixture appex binary")?;
+                }
                 Ok(String::new())
             }
             ("wix", _) => {

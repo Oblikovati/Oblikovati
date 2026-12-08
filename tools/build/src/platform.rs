@@ -25,27 +25,32 @@ pub(crate) const LINUX_NATIVE_SHARDS: usize = 4;
 pub(crate) fn ci_matrix() -> Vec<CiMatrixEntry> {
     let mut entries = Vec::new();
     for entry in PLATFORMS {
-        if entry.target == "x86_64-unknown-linux-gnu" {
-            for shard in 1..=LINUX_NATIVE_SHARDS {
-                entries.push(CiMatrixEntry {
-                    target: entry.target,
-                    runner: entry.runner,
-                    suffix: entry.suffix,
-                    head: entry.head,
-                    shard: format!("hash:{shard}/{LINUX_NATIVE_SHARDS}"),
-                });
-            }
-        } else {
-            entries.push(CiMatrixEntry {
-                target: entry.target,
-                runner: entry.runner,
-                suffix: entry.suffix,
-                head: entry.head,
-                shard: String::new(),
-            });
-        }
+        push_ci_entries(&mut entries, entry);
     }
     entries
+}
+
+fn push_ci_entries(entries: &mut Vec<CiMatrixEntry>, entry: Platform) {
+    if entry.target != "x86_64-unknown-linux-gnu" {
+        entries.push(ci_entry(entry, String::new()));
+        return;
+    }
+    for shard in 1..=LINUX_NATIVE_SHARDS {
+        entries.push(ci_entry(
+            entry,
+            format!("hash:{shard}/{LINUX_NATIVE_SHARDS}"),
+        ));
+    }
+}
+
+fn ci_entry(entry: Platform, shard: String) -> CiMatrixEntry {
+    CiMatrixEntry {
+        target: entry.target,
+        runner: entry.runner,
+        suffix: entry.suffix,
+        head: entry.head,
+        shard,
+    }
 }
 
 pub(crate) const PLATFORMS: [Platform; 6] = [
@@ -59,7 +64,7 @@ pub(crate) const PLATFORMS: [Platform; 6] = [
         target: "aarch64-unknown-linux-gnu",
         runner: "ubuntu-24.04-arm",
         suffix: "linux-arm64",
-        head: false,
+        head: true,
     },
     Platform {
         target: "x86_64-pc-windows-msvc",
@@ -71,7 +76,7 @@ pub(crate) const PLATFORMS: [Platform; 6] = [
         target: "aarch64-pc-windows-msvc",
         runner: "windows-11-arm",
         suffix: "windows-arm64",
-        head: false,
+        head: true,
     },
     Platform {
         target: "x86_64-apple-darwin",

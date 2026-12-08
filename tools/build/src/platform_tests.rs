@@ -24,6 +24,11 @@ fn legacy_matrix_is_complete_and_rust_artifacts_are_isolated() {
     );
     for entry in PLATFORMS {
         assert_eq!(platform(entry.target).unwrap().suffix, entry.suffix);
+        assert!(
+            entry.head,
+            "platform {:?}: expected desktop head packaging enabled",
+            entry.target
+        );
     }
     assert!(platform("unknown").is_err());
     for version in ["../../escape", "$(id)", "1.2.3", "1.2.3.4\n", "1.2.3.4-rc"] {

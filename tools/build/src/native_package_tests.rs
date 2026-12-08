@@ -18,16 +18,20 @@ fn archive_inputs_and_linuxdeploy_arguments_are_checked() {
             .iter()
             .filter(|value| *value == "--executable")
             .count(),
-        2
+        3
     );
-    assert!(
-        arguments.contains(
-            &Path::new("app dir")
-                .join("usr/bin/oblikovati")
-                .to_string_lossy()
-                .into_owned()
-        )
-    );
+    for bin in ["oblikovati", "oblikovati-cli", "oblikovati-thumbnailer"] {
+        assert!(
+            arguments.contains(
+                &Path::new("app dir")
+                    .join("usr/bin")
+                    .join(bin)
+                    .to_string_lossy()
+                    .into_owned()
+            ),
+            "missing --executable for {bin}: {arguments:?}"
+        );
+    }
 }
 
 #[test]

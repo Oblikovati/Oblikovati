@@ -5,7 +5,11 @@ pub(crate) mod clean;
 pub(crate) mod lifecycle;
 pub(crate) mod manifest_cli;
 pub(crate) mod preflight;
+pub(crate) mod publish;
+mod publish_manifests;
 pub(crate) mod verify_upgrade;
+mod verify_upgrade_flow;
+mod verify_upgrade_platform;
 
 use crate::{
     driver,
@@ -34,7 +38,7 @@ fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> Bui
             driver::collect(root, runner, ver, Path::new(input), Path::new(output))
         }
         ["verify", ver, output] => driver::verify_release(root, runner, ver, Path::new(output)),
-        ["publish", channel, rest @ ..] => lifecycle::run_publish_cli(root, runner, channel, rest),
+        ["publish", channel, rest @ ..] => publish::run_publish_cli(root, runner, channel, rest),
         ["sign-manifest", rest @ ..] => manifest_cli::run_sign_cli(root, rest),
         ["verify-manifest", rest @ ..] => manifest_cli::run_verify_cli(root, rest),
         ["apt-repo", rest @ ..] => crate::linux_repo::run_apt_cli(root, runner, rest),

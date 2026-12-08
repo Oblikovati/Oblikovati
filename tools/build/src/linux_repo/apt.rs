@@ -17,6 +17,7 @@ use std::{
 };
 
 const APT_ARCHES: [&str; 2] = ["amd64", "arm64"];
+const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 /// Generate multi-arch `pool/`, `dists/<channel>/main/binary-{amd64,arm64}/Packages(.gz)`,
 /// `Release`, optional GPG `InRelease`/`Release.gpg`, and DEB822 `.sources` + keyring `.deb`.
@@ -25,34 +26,54 @@ pub(crate) fn generate_apt_repo(
     runner: &dyn Runner,
     opts: &RepoOptions,
 ) -> BuildResult<()> {
-    let channel = opts.channel.as_str();
+    let debs = stage_channel_pool(opts)?;
+    let dist_dir = opts.out_dir.join("dists").join(opts.channel.as_str());
+    let release_entries = build_all_arch_indices(root, runner, &opts.out_dir, &dist_dir, &debs)?;
+    write_and_sign_release(root, runner, opts, &dist_dir, &release_entries)?;
+    write_deb822_sources(opts)?;
+    if let Some(pub_key) = &opts.keyring_pub {
+        build_keyring_deb(root, runner, opts, pub_key)?;
+    }
+    Ok(())
+}
+
+fn stage_channel_pool(opts: &RepoOptions) -> BuildResult<Vec<PathBuf>> {
     let pool_dir = opts
         .out_dir
         .join("pool/main/o")
         .join(opts.channel.identity().package_name);
     fs::create_dir_all(&pool_dir).map_err(|e| format!("{}: {e}", pool_dir.display()))?;
-    let debs = stage_pool_debs(&opts.input_dir, &pool_dir)?;
-    let dist_dir = opts.out_dir.join("dists").join(channel);
-    let mut release_entries = BTreeMap::new();
+    stage_pool_debs(&opts.input_dir, &pool_dir)
+}
+
+fn build_all_arch_indices(
+    root: &Path,
+    runner: &dyn Runner,
+    repo_root: &Path,
+    dist_dir: &Path,
+    debs: &[PathBuf],
+) -> BuildResult<BTreeMap<String, (u64, String)>> {
+    let mut entries = BTreeMap::new();
     for arch in APT_ARCHES {
-        write_arch_packages(
-            root,
-            runner,
-            &opts.out_dir,
-            &dist_dir,
-            arch,
-            &debs,
-            &mut release_entries,
-        )?;
+        write_arch_packages(root, runner, repo_root, dist_dir, arch, debs, &mut entries)?;
     }
+    Ok(entries)
+}
+
+fn write_and_sign_release(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &RepoOptions,
+    dist_dir: &Path,
+    entries: &BTreeMap<String, (u64, String)>,
+) -> BuildResult<()> {
     let release_path = dist_dir.join("Release");
-    write_text(&release_path, &render_release(channel, &release_entries))?;
+    write_text(
+        &release_path,
+        &render_release(opts.channel.as_str(), entries),
+    )?;
     if let Some(key) = &opts.gpg_key {
-        sign_apt_release(root, runner, &release_path, &dist_dir, key)?;
-    }
-    write_deb822_sources(opts)?;
-    if let Some(pub_key) = &opts.keyring_pub {
-        build_keyring_deb(root, runner, opts, pub_key)?;
+        sign_apt_release(root, runner, &release_path, dist_dir, key)?;
     }
     Ok(())
 }
@@ -101,6 +122,23 @@ fn write_arch_packages(
 ) -> BuildResult<()> {
     let bin_dir = dist_dir.join("main").join(format!("binary-{arch}"));
     fs::create_dir_all(&bin_dir).map_err(|e| format!("{}: {e}", bin_dir.display()))?;
+    let index = collect_arch_stanzas(root, runner, repo_root, debs, arch)?;
+    let pkg_path = bin_dir.join("Packages");
+    let gz_path = bin_dir.join("Packages.gz");
+    write_text(&pkg_path, &index)?;
+    fs::write(&gz_path, gzip_bytes(index.as_bytes())?)
+        .map_err(|e| format!("{}: {e}", gz_path.display()))?;
+    record_release_entry(dist_dir, &pkg_path, release_entries)?;
+    record_release_entry(dist_dir, &gz_path, release_entries)
+}
+
+fn collect_arch_stanzas(
+    root: &Path,
+    runner: &dyn Runner,
+    repo_root: &Path,
+    debs: &[PathBuf],
+    arch: &str,
+) -> BuildResult<String> {
     let mut index = String::new();
     for deb in debs {
         if let Some(stanza) = deb_stanza_for_arch(root, runner, repo_root, deb, arch)? {
@@ -108,13 +146,7 @@ fn write_arch_packages(
             index.push('\n');
         }
     }
-    let pkg_path = bin_dir.join("Packages");
-    write_text(&pkg_path, &index)?;
-    let gz_bytes = gzip_bytes(index.as_bytes())?;
-    let gz_path = bin_dir.join("Packages.gz");
-    fs::write(&gz_path, &gz_bytes).map_err(|e| format!("{}: {e}", gz_path.display()))?;
-    record_release_entry(dist_dir, &pkg_path, release_entries)?;
-    record_release_entry(dist_dir, &gz_path, release_entries)
+    Ok(index)
 }
 
 fn deb_stanza_for_arch(
@@ -125,21 +157,11 @@ fn deb_stanza_for_arch(
     arch: &str,
 ) -> BuildResult<Option<String>> {
     let control = runner.output(root, "dpkg-deb", &["--field", &deb.to_string_lossy()])?;
-    let matches_arch = control.lines().any(|l| {
-        let t = l.trim();
-        t == format!("Architecture: {arch}") || t == "Architecture: all"
-    });
-    if !matches_arch {
+    if !control_matches_arch(&control, arch) {
         return Ok(None);
     }
-    let rel = deb
-        .strip_prefix(repo_root)
-        .map_err(|e| e.to_string())?
-        .to_string_lossy()
-        .replace('\\', "/");
-    let size = fs::metadata(deb)
-        .map_err(|e| format!("{}: {e}", deb.display()))?
-        .len();
+    let rel = relative_unix_path(repo_root, deb)?;
+    let size = file_size(deb)?;
     let digest = sha256(deb)?;
     Ok(Some(format!(
         "{}\nFilename: {rel}\nSize: {size}\nSHA256: {digest}\n",
@@ -147,21 +169,37 @@ fn deb_stanza_for_arch(
     )))
 }
 
+fn control_matches_arch(control: &str, arch: &str) -> bool {
+    let expected = format!("Architecture: {arch}");
+    control.lines().any(|line| {
+        let trimmed = line.trim();
+        trimmed == expected || trimmed == "Architecture: all"
+    })
+}
+
+fn relative_unix_path(base: &Path, path: &Path) -> BuildResult<String> {
+    Ok(path
+        .strip_prefix(base)
+        .map_err(|e| e.to_string())?
+        .to_string_lossy()
+        .replace('\\', "/"))
+}
+
+fn file_size(path: &Path) -> BuildResult<u64> {
+    fs::metadata(path)
+        .map(|m| m.len())
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
 fn record_release_entry(
     dist_dir: &Path,
     path: &Path,
     entries: &mut BTreeMap<String, (u64, String)>,
 ) -> BuildResult<()> {
-    let rel = path
-        .strip_prefix(dist_dir)
-        .map_err(|e| e.to_string())?
-        .to_string_lossy()
-        .replace('\\', "/");
-    let size = fs::metadata(path)
-        .map_err(|e| format!("{}: {e}", path.display()))?
-        .len();
+    let rel = relative_unix_path(dist_dir, path)?;
+    let size = file_size(path)?;
     let digest = if size == 0 {
-        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into()
+        EMPTY_SHA256.into()
     } else {
         sha256(path)?
     };
@@ -192,39 +230,32 @@ fn sign_apt_release(
     dist_dir: &Path,
     gpg_key: &str,
 ) -> BuildResult<()> {
-    let inrelease = dist_dir.join("InRelease");
-    let release_gpg = dist_dir.join("Release.gpg");
-    execute(
-        runner,
+    let rel = release_path.to_string_lossy();
+    let inrel = dist_dir.join("InRelease").to_string_lossy().into_owned();
+    let gpg_out = dist_dir.join("Release.gpg").to_string_lossy().into_owned();
+    gpg_sign(root, runner, gpg_key, &["--clearsign"], &inrel, &rel)?;
+    gpg_sign(
         root,
-        &[
-            "gpg",
-            "--batch",
-            "--yes",
-            "--local-user",
-            gpg_key,
-            "--clearsign",
-            "--output",
-            &inrelease.to_string_lossy(),
-            &release_path.to_string_lossy(),
-        ],
-    )?;
-    execute(
         runner,
-        root,
-        &[
-            "gpg",
-            "--batch",
-            "--yes",
-            "--local-user",
-            gpg_key,
-            "--detach-sign",
-            "--armor",
-            "--output",
-            &release_gpg.to_string_lossy(),
-            &release_path.to_string_lossy(),
-        ],
+        gpg_key,
+        &["--detach-sign", "--armor"],
+        &gpg_out,
+        &rel,
     )
+}
+
+fn gpg_sign(
+    root: &Path,
+    runner: &dyn Runner,
+    gpg_key: &str,
+    mode: &[&str],
+    output: &str,
+    input: &str,
+) -> BuildResult<()> {
+    let mut args = vec!["gpg", "--batch", "--yes", "--local-user", gpg_key];
+    args.extend_from_slice(mode);
+    args.extend_from_slice(&["--output", output, input]);
+    execute(runner, root, &args)
 }
 
 fn write_deb822_sources(opts: &RepoOptions) -> BuildResult<()> {
@@ -239,8 +270,22 @@ fn build_keyring_deb(
     pub_key: &Path,
 ) -> BuildResult<()> {
     let stage = root.join("target/linux-pkg/keyring-deb");
+    stage_keyring_tree(&stage, opts, pub_key)?;
+    let out = opts.out_dir.join(format!(
+        "oblikovati-archive-keyring_{}_all.deb",
+        opts.version
+    ));
+    let (s, o) = (stage.to_string_lossy(), out.to_string_lossy());
+    execute(
+        runner,
+        root,
+        &["dpkg-deb", "--root-owner-group", "--build", &s, &o],
+    )
+}
+
+fn stage_keyring_tree(stage: &Path, opts: &RepoOptions, pub_key: &Path) -> BuildResult<()> {
     if stage.exists() {
-        fs::remove_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
+        fs::remove_dir_all(stage).map_err(|e| format!("{}: {e}", stage.display()))?;
     }
     copy_file(
         pub_key,
@@ -250,31 +295,21 @@ fn build_keyring_deb(
         &stage.join("etc/apt/sources.list.d/oblikovati.sources"),
         &render_deb822_sources(&opts.base_url, opts.channel.as_str()),
     )?;
-    let control = format!(
+    write_text(
+        &stage.join("DEBIAN/control"),
+        &keyring_control(&opts.version),
+    )
+}
+
+fn keyring_control(version: &str) -> String {
+    format!(
         "Package: oblikovati-archive-keyring\n\
-         Version: {}\n\
+         Version: {version}\n\
          Section: misc\n\
          Priority: optional\n\
          Architecture: all\n\
          Maintainer: Oblikovati Project <maintainers@oblikovati.org>\n\
-         Description: GnuPG archive keyring and DEB822 source list for Oblikovati\n",
-        opts.version
-    );
-    write_text(&stage.join("DEBIAN/control"), &control)?;
-    let out = opts.out_dir.join(format!(
-        "oblikovati-archive-keyring_{}_all.deb",
-        opts.version
-    ));
-    execute(
-        runner,
-        root,
-        &[
-            "dpkg-deb",
-            "--root-owner-group",
-            "--build",
-            &stage.to_string_lossy(),
-            &out.to_string_lossy(),
-        ],
+         Description: GnuPG archive keyring and DEB822 source list for Oblikovati\n"
     )
 }
 

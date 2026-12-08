@@ -96,10 +96,15 @@ pub(crate) fn publication_ready(config: &ReleaseConfig) -> BuildResult<()> {
     if !config.product.publication_ready {
         return Err("publication-ready = false: R9 application, package, install/update/rollback, and add-in acceptance is incomplete (#3560)".into());
     }
+    require_compatibility_ids(&config.product)?;
+    require_pinned_linuxdeploy(&config.linuxdeploy)
+}
+
+fn require_compatibility_ids(product: &Product) -> BuildResult<()> {
     for (name, value) in [
-        ("document-schema", &config.product.document_schema),
-        ("reference-key", &config.product.reference_key),
-        ("c-abi", &config.product.c_abi),
+        ("document-schema", &product.document_schema),
+        ("reference-key", &product.reference_key),
+        ("c-abi", &product.c_abi),
     ] {
         if value.is_empty() || value == "pending" {
             return Err(format!(
@@ -108,6 +113,16 @@ pub(crate) fn publication_ready(config: &ReleaseConfig) -> BuildResult<()> {
         }
     }
     Ok(())
+}
+
+fn require_pinned_linuxdeploy(download: &Download) -> BuildResult<()> {
+    if download.url.starts_with("https://") && hex_digest(&download.sha256, 64) {
+        return Ok(());
+    }
+    Err(format!(
+        "linuxdeploy url={:?} sha256={:?}: expected HTTPS URL and 64-char SHA-256 before publication",
+        download.url, download.sha256
+    ))
 }
 
 #[cfg(test)]

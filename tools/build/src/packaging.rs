@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use crate::executable_names::{CLI_BINARY, CLI_PACKAGE, GUI_BINARY, GUI_PACKAGE, binary_filename};
+use crate::executable_names::{
+    CLI_BINARY, CLI_PACKAGE, GUI_BINARY, GUI_PACKAGE, THUMBNAILER_BINARY, THUMBNAILER_PACKAGE,
+    binary_filename, thumbnailer_artifact,
+};
 use crate::{
     display_broker::{self, DisplayCommand},
     distribution::{new_manifest, sha256},
@@ -39,18 +42,27 @@ pub(crate) const REQUIRED_RESOURCES: &[&str] = &[
 ];
 
 pub(crate) fn resources(root: &Path, config: &ReleaseConfig) -> BuildResult<PathBuf> {
-    let relative = Path::new(&config.product.resources);
-    if relative
-        .components()
-        .any(|component| !matches!(component, Component::Normal(_)))
-        || relative.as_os_str().is_empty()
-    {
+    let relative = validate_resources_path(&config.product.resources)?;
+    let directory = root.join(relative);
+    verify_required_resources(&directory)?;
+    Ok(directory)
+}
+
+fn validate_resources_path(raw: &str) -> BuildResult<&Path> {
+    let relative = Path::new(raw);
+    let invalid = relative.as_os_str().is_empty()
+        || relative
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_)));
+    if invalid {
         return Err(format!(
-            "resources {:?}: expected a relative path inside the repository",
-            config.product.resources
+            "resources {raw:?}: expected a relative path inside the repository"
         ));
     }
-    let directory = root.join(relative);
+    Ok(relative)
+}
+
+fn verify_required_resources(directory: &Path) -> BuildResult<()> {
     for required in REQUIRED_RESOURCES {
         let path = directory.join(required);
         if !path.exists() || source_files(&path)?.is_empty() {
@@ -60,7 +72,7 @@ pub(crate) fn resources(root: &Path, config: &ReleaseConfig) -> BuildResult<Path
             ));
         }
     }
-    Ok(directory)
+    Ok(())
 }
 
 pub(crate) fn copy_tree(source: &Path, destination: &Path) -> BuildResult<()> {
@@ -96,43 +108,78 @@ pub(crate) fn build_product(
 ) -> BuildResult<Platform> {
     validate_version(version)?;
     let platform = platform(target)?;
+    let manifest_path = write_build_manifest(root, runner, config, version)?;
+    let epoch = runner.output(root, "git", &["show", "-s", "--format=%ct", "HEAD"])?;
+    let manifest_str = manifest_path.to_string_lossy();
+    let env = [
+        ("OBLIKOVATI_BUILD_MANIFEST", manifest_str.as_ref()),
+        ("SOURCE_DATE_EPOCH", epoch.trim()),
+    ];
+    build_application_bins(root, runner, platform, &env)?;
+    build_thumbnailer(root, runner, platform, &env)?;
+    Ok(platform)
+}
+
+fn write_build_manifest(
+    root: &Path,
+    runner: &dyn Runner,
+    config: &ReleaseConfig,
+    version: &str,
+) -> BuildResult<PathBuf> {
     let manifest = new_manifest(root, runner, config.clone(), version)?;
-    let manifest_path = root.join("target/release-build.json");
-    write_text(
-        &manifest_path,
-        &serde_json::to_string_pretty(&manifest).map_err(|error| error.to_string())?,
-    )?;
+    let path = root.join("target/release-build.json");
+    let json = serde_json::to_string_pretty(&manifest).map_err(|error| error.to_string())?;
+    write_text(&path, &json)?;
+    Ok(path)
+}
+
+fn build_application_bins(
+    root: &Path,
+    runner: &dyn Runner,
+    platform: Platform,
+    env: &[(&str, &str)],
+) -> BuildResult<()> {
     let mut args = vec![
         "build",
         "--locked",
         "--release",
         "--target",
-        target,
-        "-p",
-        CLI_PACKAGE,
-        "--bin",
-        CLI_BINARY,
+        platform.target,
     ];
+    args.extend(["-p", CLI_PACKAGE, "--bin", CLI_BINARY]);
     if platform.head {
         args.extend(["-p", GUI_PACKAGE, "--bin", GUI_BINARY]);
     }
-    let epoch = runner.output(root, "git", &["show", "-s", "--format=%ct", "HEAD"])?;
-    print!(
-        "{}",
-        runner.output_env(
-            root,
-            "cargo",
-            &args,
-            &[
-                (
-                    "OBLIKOVATI_BUILD_MANIFEST",
-                    &manifest_path.to_string_lossy()
-                ),
-                ("SOURCE_DATE_EPOCH", epoch.trim())
-            ]
-        )?
-    );
-    Ok(platform)
+    print!("{}", runner.output_env(root, "cargo", &args, env)?);
+    Ok(())
+}
+
+fn build_thumbnailer(
+    root: &Path,
+    runner: &dyn Runner,
+    platform: Platform,
+    env: &[(&str, &str)],
+) -> BuildResult<()> {
+    let flags = thumbnailer_cargo_flags(platform.target);
+    let mut args = vec![
+        "build",
+        "--locked",
+        "--release",
+        "--target",
+        platform.target,
+    ];
+    args.extend(["-p", THUMBNAILER_PACKAGE]);
+    args.extend_from_slice(flags);
+    print!("{}", runner.output_env(root, "cargo", &args, env)?);
+    Ok(())
+}
+
+fn thumbnailer_cargo_flags(target: &str) -> &'static [&'static str] {
+    if target.contains("linux") {
+        &["--bin", THUMBNAILER_BINARY]
+    } else {
+        &["--lib"]
+    }
 }
 
 pub(crate) fn stage_product(
@@ -141,24 +188,8 @@ pub(crate) fn stage_product(
     platform: Platform,
 ) -> BuildResult<PathBuf> {
     let stage = root.join("target/package").join(platform.target);
-    if stage.exists() {
-        fs::remove_dir_all(&stage)
-            .map_err(|error| format!("clear generated stage {}: {error}", stage.display()))?;
-    }
-    for name in [CLI_BINARY, GUI_BINARY]
-        .iter()
-        .take(if platform.head { 2 } else { 1 })
-    {
-        let binary = binary_filename(name, platform.target);
-        copy_file(
-            &root
-                .join("target")
-                .join(platform.target)
-                .join("release")
-                .join(&binary),
-            &stage.join("bin").join(binary),
-        )?;
-    }
+    reset_stage(&stage)?;
+    stage_release_binaries(root, platform, &stage)?;
     copy_file(&root.join("LICENSE"), &stage.join("LICENSE"))?;
     copy_file(
         &root.join("target/release-build.json"),
@@ -171,6 +202,28 @@ pub(crate) fn stage_product(
     Ok(stage)
 }
 
+fn reset_stage(stage: &Path) -> BuildResult<()> {
+    if !stage.exists() {
+        return Ok(());
+    }
+    fs::remove_dir_all(stage)
+        .map_err(|error| format!("clear generated stage {}: {error}", stage.display()))
+}
+
+fn stage_release_binaries(root: &Path, platform: Platform, stage: &Path) -> BuildResult<()> {
+    let release_dir = root.join("target").join(platform.target).join("release");
+    let count = if platform.head { 2 } else { 1 };
+    for name in [CLI_BINARY, GUI_BINARY].iter().take(count) {
+        let binary = binary_filename(name, platform.target);
+        copy_file(&release_dir.join(&binary), &stage.join("bin").join(binary))?;
+    }
+    let (subdir, thumb_file) = thumbnailer_artifact(platform.target);
+    copy_file(
+        &release_dir.join(thumb_file),
+        &stage.join(subdir).join(thumb_file),
+    )
+}
+
 pub(crate) fn smoke(
     root: &Path,
     runner: &dyn Runner,
@@ -178,26 +231,25 @@ pub(crate) fn smoke(
     installed: &Path,
     version: &str,
 ) -> BuildResult<()> {
-    let directory = if installed
-        .extension()
-        .is_some_and(|extension| extension == "app")
-    {
-        "Contents/MacOS"
-    } else {
-        "bin"
-    };
-    let executable = installed
-        .join(directory)
-        .join(if platform.target.contains("windows") {
-            "oblikovati-cli.exe"
-        } else {
-            "oblikovati-cli"
-        });
+    let executable = installed_cli_path(platform, installed);
     let output = runner.output(installed, &executable.to_string_lossy(), &["--version"])?;
     if !output.contains(version) {
         return Err(format!("installed version {output:?}: expected {version}"));
     }
     // The application owns this test: it must open the installed GUI and exercise C ABI add-ins.
+    let script = smoke_script_path(root, platform)?;
+    run_smoke_script(root, runner, platform, installed, &script)
+}
+
+fn installed_cli_path(platform: Platform, installed: &Path) -> PathBuf {
+    let is_app = installed.extension().is_some_and(|ext| ext == "app");
+    let dir = if is_app { "Contents/MacOS" } else { "bin" };
+    installed
+        .join(dir)
+        .join(binary_filename(CLI_BINARY, platform.target))
+}
+
+fn smoke_script_path(root: &Path, platform: Platform) -> BuildResult<PathBuf> {
     let script = root
         .join("packaging/smoke")
         .join(format!("{}.sh", platform.target));
@@ -207,7 +259,7 @@ pub(crate) fn smoke(
             script.display()
         ));
     }
-    run_smoke_script(root, runner, platform, installed, &script)
+    Ok(script)
 }
 
 fn run_smoke_script(

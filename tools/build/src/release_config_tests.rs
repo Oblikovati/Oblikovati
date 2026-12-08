@@ -33,6 +33,13 @@ fn fixture_pins_and_compatibility_fields_require_complete_values() {
     );
     config.product.reference_key = "OKRK-verified".into();
     config.product.c_abi = "verified".into();
+    assert!(
+        publication_ready(&config)
+            .unwrap_err()
+            .contains("linuxdeploy")
+    );
+    config.linuxdeploy.url = "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20250213-2/linuxdeploy-x86_64.AppImage".into();
+    config.linuxdeploy.sha256 = "a".repeat(64);
     assert!(publication_ready(&config).is_ok());
     assert!(!hex_digest(&"A".repeat(40), 40));
 }

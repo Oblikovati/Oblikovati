@@ -90,7 +90,7 @@ fn standalone_gui_and_cli_executables_are_both_signed() {
 fn windows_authenticode_signs_and_verifies_exe_and_dll_trees() {
     let tree = FixtureTree::new();
     tree.put("win/bin/oblikovati.exe", "gui");
-    tree.put("win/bin/oblikovati_thumbnail_provider.dll", "com");
+    tree.put("win/bin/oblikovati_thumbnailer.dll", "com");
     tree.put("win/share/readme.txt", "doc");
     let runner = FakeRunner::default();
     let creds = WindowsSigningCredentials {

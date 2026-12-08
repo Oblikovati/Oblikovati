@@ -8,6 +8,7 @@ mod tests;
 use crate::{
     channel::{Channel, ChannelIdentity},
     distribution::sha256,
+    executable_names::{CLI_BINARY, GUI_BINARY, THUMBNAILER_BINARY},
     packaging::{copy_file, copy_tree},
     platform::validate_version,
     process::{BuildResult, Runner},
@@ -19,6 +20,23 @@ use std::{
 };
 
 const ALL_MIME_TYPES: &str = "application/x-oblikovati-part;application/x-oblikovati-assembly;application/x-oblikovati-drawing;application/x-oblikovati-presentation;application/x-oblikovati-ifeature;application/x-oblikovati-legacy;";
+
+const RPM_SPEC_HEADER: &str = "\
+Summary: Parametric, feature-based mechanical CAD application
+License: GPL-2.0-only
+URL: https://github.com/Oblikovati/Oblikovati
+AutoReqProv: no
+Requires: glibc, vulkan-loader, libX11, libwayland-client, shared-mime-info, hicolor-icon-theme";
+
+const RPM_POST_HOOKS: &str = "\
+%post
+update-mime-database /usr/share/mime >/dev/null 2>&1 || :
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || :
+gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
+
+%postun
+update-mime-database /usr/share/mime >/dev/null 2>&1 || :
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || :";
 
 /// Resolved metadata for a Linux `.deb` or `.rpm` package build.
 #[derive(Clone, Debug)]
@@ -34,15 +52,7 @@ impl LinuxPackageMeta {
     /// Derive channel-aware `.deb`/`.rpm` package metadata from `target` and `version`.
     pub(crate) fn new(target: &str, version: &str, epoch: &str) -> BuildResult<Self> {
         validate_version(version)?;
-        let (deb_arch, rpm_arch) = match target {
-            "x86_64-unknown-linux-gnu" => ("amd64", "x86_64"),
-            "aarch64-unknown-linux-gnu" => ("arm64", "aarch64"),
-            other => {
-                return Err(format!(
-                    "Linux package target {other:?}: expected x86_64 or aarch64 linux-gnu"
-                ));
-            }
-        };
+        let (deb_arch, rpm_arch) = linux_arches(target)?;
         Ok(Self {
             identity: Channel::from_version(version).identity(),
             version: version.to_owned(),
@@ -54,7 +64,7 @@ impl LinuxPackageMeta {
 
     pub(crate) fn cli_bin_name(&self) -> String {
         if self.identity.channel == Channel::Stable {
-            "oblikovati-cli".into()
+            CLI_BINARY.into()
         } else {
             format!("{}-cli", self.identity.package_name)
         }
@@ -62,7 +72,7 @@ impl LinuxPackageMeta {
 
     pub(crate) fn thumb_bin_name(&self) -> String {
         if self.identity.channel == Channel::Stable {
-            "oblikovati-thumbnailer".into()
+            THUMBNAILER_BINARY.into()
         } else {
             format!("{}-thumbnailer", self.identity.package_name)
         }
@@ -84,6 +94,16 @@ impl LinuxPackageMeta {
             rpm_version(&self.version),
             self.rpm_arch
         )
+    }
+}
+
+fn linux_arches(target: &str) -> BuildResult<(&'static str, &'static str)> {
+    match target {
+        "x86_64-unknown-linux-gnu" => Ok(("amd64", "x86_64")),
+        "aarch64-unknown-linux-gnu" => Ok(("arm64", "aarch64")),
+        other => Err(format!(
+            "Linux package target {other:?}: expected x86_64 or aarch64 linux-gnu"
+        )),
     }
 }
 
@@ -113,8 +133,7 @@ pub(crate) fn build_deb(
     version: &str,
     dist_dir: &Path,
 ) -> BuildResult<PathBuf> {
-    let epoch = git_epoch(root, runner)?;
-    let meta = LinuxPackageMeta::new(target, version, &epoch)?;
+    let meta = LinuxPackageMeta::new(target, version, &git_epoch(root, runner)?)?;
     let pkg_root = root
         .join("target/linux-pkg/deb")
         .join(format!("{}-{}", meta.identity.package_name, meta.deb_arch));
@@ -122,19 +141,26 @@ pub(crate) fn build_deb(
     write_debian_control(&pkg_root, &meta)?;
     fs::create_dir_all(dist_dir).map_err(|e| format!("{}: {e}", dist_dir.display()))?;
     let out_deb = dist_dir.join(meta.deb_filename());
-    runner.output_env(
-        root,
-        "dpkg-deb",
-        &[
-            "--root-owner-group",
-            "--build",
-            &pkg_root.to_string_lossy(),
-            &out_deb.to_string_lossy(),
-        ],
-        &[("SOURCE_DATE_EPOCH", &meta.source_date_epoch)],
-    )?;
+    run_dpkg_deb(root, runner, &pkg_root, &out_deb, &meta.source_date_epoch)?;
     sha256(&out_deb)?;
     Ok(out_deb)
+}
+
+fn run_dpkg_deb(
+    root: &Path,
+    runner: &dyn Runner,
+    pkg_root: &Path,
+    out_deb: &Path,
+    epoch: &str,
+) -> BuildResult<()> {
+    let args = [
+        "--root-owner-group",
+        "--build",
+        &pkg_root.to_string_lossy(),
+        &out_deb.to_string_lossy(),
+    ];
+    runner.output_env(root, "dpkg-deb", &args, &[("SOURCE_DATE_EPOCH", epoch)])?;
+    Ok(())
 }
 
 /// Build a reproducible `.rpm` package under `dist_dir` using `rpmbuild`.
@@ -146,43 +172,72 @@ pub(crate) fn build_rpm(
     version: &str,
     dist_dir: &Path,
 ) -> BuildResult<PathBuf> {
-    let epoch = git_epoch(root, runner)?;
-    let meta = LinuxPackageMeta::new(target, version, &epoch)?;
-    let rpm_top = root
-        .join("target/linux-pkg/rpm")
-        .join(format!("{}-{}", meta.identity.package_name, meta.rpm_arch));
-    let payload_root = rpm_top.join("PAYLOAD");
-    stage_fhs_tree(root, stage, &meta, &payload_root)?;
-    let spec_path = rpm_top.join(format!("{}.spec", meta.identity.package_name));
-    write_text(&spec_path, &render_rpm_spec(&meta, &payload_root)?)?;
+    let meta = LinuxPackageMeta::new(target, version, &git_epoch(root, runner)?)?;
+    let dir = format!("{}-{}", meta.identity.package_name, meta.rpm_arch);
+    let rpm_top = root.join("target/linux-pkg/rpm").join(dir);
+    let spec = prepare_rpm_build(root, stage, &meta, &rpm_top)?;
     fs::create_dir_all(dist_dir).map_err(|e| format!("{}: {e}", dist_dir.display()))?;
-    let topdir_def = format!("_topdir {}", rpm_top.display());
-    runner.output_env(
-        root,
-        "rpmbuild",
-        &[
-            "-bb",
-            "--target",
-            meta.rpm_arch,
-            "--define",
-            &topdir_def,
-            &spec_path.to_string_lossy(),
-        ],
-        &[("SOURCE_DATE_EPOCH", &meta.source_date_epoch)],
+    run_rpmbuild(root, runner, &meta, &rpm_top, &spec)?;
+    copy_built_rpm(&rpm_top, &meta, dist_dir)
+}
+
+fn copy_built_rpm(
+    rpm_top: &Path,
+    meta: &LinuxPackageMeta,
+    dist_dir: &Path,
+) -> BuildResult<PathBuf> {
+    let name = meta.rpm_filename();
+    let out_rpm = dist_dir.join(&name);
+    copy_file(
+        &rpm_top.join("RPMS").join(meta.rpm_arch).join(name),
+        &out_rpm,
     )?;
-    let built = rpm_top
-        .join("RPMS")
-        .join(meta.rpm_arch)
-        .join(meta.rpm_filename());
-    let out_rpm = dist_dir.join(meta.rpm_filename());
-    copy_file(&built, &out_rpm)?;
     Ok(out_rpm)
+}
+
+fn prepare_rpm_build(
+    root: &Path,
+    stage: &Path,
+    meta: &LinuxPackageMeta,
+    rpm_top: &Path,
+) -> BuildResult<PathBuf> {
+    let payload_root = rpm_top.join("PAYLOAD");
+    stage_fhs_tree(root, stage, meta, &payload_root)?;
+    let spec_path = rpm_top.join(format!("{}.spec", meta.identity.package_name));
+    write_text(&spec_path, &render_rpm_spec(meta, &payload_root)?)?;
+    Ok(spec_path)
+}
+
+fn run_rpmbuild(
+    root: &Path,
+    runner: &dyn Runner,
+    meta: &LinuxPackageMeta,
+    rpm_top: &Path,
+    spec_path: &Path,
+) -> BuildResult<()> {
+    let topdir = format!("_topdir {}", rpm_top.display());
+    let spec = spec_path.to_string_lossy();
+    let args = ["-bb", "--target", meta.rpm_arch, "--define", &topdir, &spec];
+    let env = [("SOURCE_DATE_EPOCH", meta.source_date_epoch.as_str())];
+    runner.output_env(root, "rpmbuild", &args, &env).map(|_| ())
 }
 
 /// Render a deterministic RPM `.spec` file with explicit system requires and private `/usr/lib/<pkg>`.
 pub(crate) fn render_rpm_spec(meta: &LinuxPackageMeta, payload_root: &Path) -> BuildResult<String> {
     let pkg = meta.identity.package_name;
     let ver = rpm_version(&meta.version);
+    let ch = meta.identity.channel.as_str();
+    let files_list = collect_rpm_file_list(payload_root)?;
+    let payload = payload_root.display();
+    Ok(format!(
+        "Name: {pkg}\nVersion: {ver}\nRelease: 1\n{RPM_SPEC_HEADER}\n\n\
+         %description\nOblikovati parametric mechanical CAD ({ch} channel).\n\n\
+         %install\nmkdir -p %{{buildroot}}\ncp -a \"{payload}/.\" %{{buildroot}}/\n\n\
+         %files\n{files_list}\n{RPM_POST_HOOKS}\n"
+    ))
+}
+
+fn collect_rpm_file_list(payload_root: &Path) -> BuildResult<String> {
     let mut files_list = String::new();
     for file in all_files(payload_root)? {
         let rel = file
@@ -192,50 +247,35 @@ pub(crate) fn render_rpm_spec(meta: &LinuxPackageMeta, payload_root: &Path) -> B
             .replace('\\', "/");
         files_list.push_str(&format!("/{rel}\n"));
     }
-    Ok(format!(
-        "Name: {pkg}\n\
-         Version: {ver}\n\
-         Release: 1\n\
-         Summary: Parametric, feature-based mechanical CAD application\n\
-         License: GPL-2.0-only\n\
-         URL: https://github.com/Oblikovati/Oblikovati\n\
-         AutoReqProv: no\n\
-         Requires: glibc, vulkan-loader, libX11, libwayland-client, shared-mime-info, hicolor-icon-theme\n\n\
-         %description\n\
-         Oblikovati parametric mechanical CAD ({ch} channel).\n\n\
-         %install\n\
-         mkdir -p %{{buildroot}}\n\
-         cp -a \"{payload}/.\" %{{buildroot}}/\n\n\
-         %files\n\
-         {files_list}\n\
-         %post\n\
-         update-mime-database /usr/share/mime >/dev/null 2>&1 || :\n\
-         update-desktop-database /usr/share/applications >/dev/null 2>&1 || :\n\
-         gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || :\n\n\
-         %postun\n\
-         update-mime-database /usr/share/mime >/dev/null 2>&1 || :\n\
-         update-desktop-database /usr/share/applications >/dev/null 2>&1 || :\n",
-        ch = meta.identity.channel.as_str(),
-        payload = payload_root.display(),
-    ))
+    Ok(files_list)
 }
 
 fn stage_binaries(stage: &Path, meta: &LinuxPackageMeta, dest_root: &Path) -> BuildResult<()> {
-    let bin_dir = dest_root.join("usr/bin");
-    let src_bin = stage.join("bin");
-    let cli_src = src_bin.join("oblikovati-cli");
-    if cli_src.is_file() {
-        copy_file(&cli_src, &bin_dir.join(meta.cli_bin_name()))?;
+    let (bin_dir, src_bin) = (dest_root.join("usr/bin"), stage.join("bin"));
+    copy_if_present(
+        &src_bin.join(CLI_BINARY),
+        &bin_dir.join(meta.cli_bin_name()),
+    )?;
+    copy_if_present(
+        &src_bin.join(GUI_BINARY),
+        &bin_dir.join(meta.identity.package_name),
+    )?;
+    // Fail closed: stage_desktop_metadata registers /usr/share/thumbnailers/<pkg>.thumbnailer.
+    let thumb_src = src_bin.join(THUMBNAILER_BINARY);
+    if !thumb_src.is_file() {
+        return Err(format!(
+            "staged thumbnailer {}: required Linux thumbnailer binary is missing",
+            thumb_src.display()
+        ));
     }
-    let gui_src = src_bin.join("oblikovati");
-    if gui_src.is_file() {
-        copy_file(&gui_src, &bin_dir.join(meta.identity.package_name))?;
+    copy_file(&thumb_src, &bin_dir.join(meta.thumb_bin_name()))
+}
+
+fn copy_if_present(src: &Path, dst: &Path) -> BuildResult<()> {
+    if !src.is_file() {
+        return Ok(());
     }
-    let thumb_src = src_bin.join("oblikovati-thumbnailer");
-    if thumb_src.is_file() {
-        copy_file(&thumb_src, &bin_dir.join(meta.thumb_bin_name()))?;
-    }
-    Ok(())
+    copy_file(src, dst)
 }
 
 fn stage_private_libs(stage: &Path, meta: &LinuxPackageMeta, dest_root: &Path) -> BuildResult<()> {
@@ -254,21 +294,21 @@ fn stage_shared_resources(
     dest_root: &Path,
 ) -> BuildResult<()> {
     let share_pkg = dest_root.join("usr/share").join(meta.identity.package_name);
-    let src_share = stage.join("share/oblikovati-rust");
-    if src_share.is_dir() {
-        copy_tree(&src_share, &share_pkg)?;
-    }
+    copy_dir_if_present(&stage.join("share/oblikovati-rust"), &share_pkg)?;
     for meta_file in ["LICENSE", "release-manifest.json"] {
-        let candidate = stage.join(meta_file);
-        if candidate.is_file() {
-            copy_file(&candidate, &share_pkg.join(meta_file))?;
-        }
+        copy_if_present(&stage.join(meta_file), &share_pkg.join(meta_file))?;
     }
-    let hicolor = root.join("packaging/resources/icons/hicolor");
-    if hicolor.is_dir() {
-        copy_tree(&hicolor, &dest_root.join("usr/share/icons/hicolor"))?;
+    copy_dir_if_present(
+        &root.join("packaging/resources/icons/hicolor"),
+        &dest_root.join("usr/share/icons/hicolor"),
+    )
+}
+
+fn copy_dir_if_present(src: &Path, dst: &Path) -> BuildResult<()> {
+    if !src.is_dir() {
+        return Ok(());
     }
-    Ok(())
+    copy_tree(src, dst)
 }
 
 fn stage_desktop_metadata(
@@ -276,6 +316,18 @@ fn stage_desktop_metadata(
     meta: &LinuxPackageMeta,
     dest_root: &Path,
 ) -> BuildResult<()> {
+    write_desktop_entry(meta, dest_root)?;
+    let mime_src = root.join("packaging/resources/linux/org.oblikovati.xml");
+    let mime_dst = dest_root.join(format!(
+        "usr/share/mime/packages/{}.xml",
+        meta.identity.desktop_id
+    ));
+    copy_if_present(&mime_src, &mime_dst)?;
+    write_thumbnailer_entry(meta, dest_root)?;
+    stage_metainfo(root, meta, dest_root)
+}
+
+fn write_desktop_entry(meta: &LinuxPackageMeta, dest_root: &Path) -> BuildResult<()> {
     let id = meta.identity;
     let desktop = format!(
         "[Desktop Entry]\nType=Application\nVersion=1.5\nName={}\nExec={} %F\nIcon=oblikovati\nTerminal=false\nCategories=Graphics;3DGraphics;Engineering;\nMimeType={ALL_MIME_TYPES}\nStartupNotify=true\n",
@@ -284,14 +336,10 @@ fn stage_desktop_metadata(
     write_text(
         &dest_root.join(format!("usr/share/applications/{}.desktop", id.desktop_id)),
         &desktop,
-    )?;
-    let mime_src = root.join("packaging/resources/linux/org.oblikovati.xml");
-    if mime_src.is_file() {
-        copy_file(
-            &mime_src,
-            &dest_root.join(format!("usr/share/mime/packages/{}.xml", id.desktop_id)),
-        )?;
-    }
+    )
+}
+
+fn write_thumbnailer_entry(meta: &LinuxPackageMeta, dest_root: &Path) -> BuildResult<()> {
     let thumb = format!(
         "[Thumbnailer Entry]\nTryExec={0}\nExec={0} --size %s %i %o\nMimeType={ALL_MIME_TYPES}\n",
         meta.thumb_bin_name()
@@ -299,11 +347,10 @@ fn stage_desktop_metadata(
     write_text(
         &dest_root.join(format!(
             "usr/share/thumbnailers/{}.thumbnailer",
-            id.package_name
+            meta.identity.package_name
         )),
         &thumb,
-    )?;
-    stage_metainfo(root, meta, dest_root)
+    )
 }
 
 fn stage_metainfo(root: &Path, meta: &LinuxPackageMeta, dest_root: &Path) -> BuildResult<()> {
@@ -338,10 +385,15 @@ fn stage_completions(meta: &LinuxPackageMeta, dest_root: &Path) -> BuildResult<(
 }
 
 fn write_debian_control(pkg_root: &Path, meta: &LinuxPackageMeta) -> BuildResult<()> {
-    let deb_ver = meta.version.replace('-', "~");
-    let control = format!(
+    let debian = pkg_root.join("DEBIAN");
+    write_text(&debian.join("control"), &render_debian_control(meta))?;
+    write_debian_hooks(&debian)
+}
+
+fn render_debian_control(meta: &LinuxPackageMeta) -> String {
+    format!(
         "Package: {}\n\
-         Version: {deb_ver}\n\
+         Version: {}\n\
          Section: graphics\n\
          Priority: optional\n\
          Architecture: {}\n\
@@ -349,16 +401,20 @@ fn write_debian_control(pkg_root: &Path, meta: &LinuxPackageMeta) -> BuildResult
          Depends: libc6, libvulkan1, libx11-6, libwayland-client0, shared-mime-info, hicolor-icon-theme\n\
          Description: Parametric, feature-based mechanical CAD application ({} channel)\n",
         meta.identity.package_name,
+        meta.version.replace('-', "~"),
         meta.deb_arch,
         meta.identity.channel.as_str()
-    );
-    let debian = pkg_root.join("DEBIAN");
-    write_text(&debian.join("control"), &control)?;
+    )
+}
+
+fn write_debian_hooks(debian: &Path) -> BuildResult<()> {
     let hook = "#!/bin/sh\nset -e\nupdate-mime-database /usr/share/mime >/dev/null 2>&1 || true\nupdate-desktop-database /usr/share/applications >/dev/null 2>&1 || true\n";
-    write_text(&debian.join("postinst"), hook)?;
-    write_text(&debian.join("postrm"), hook)?;
-    set_exec_mode(&debian.join("postinst"))?;
-    set_exec_mode(&debian.join("postrm"))
+    for script in ["postinst", "postrm"] {
+        let path = debian.join(script);
+        write_text(&path, hook)?;
+        set_exec_mode(&path)?;
+    }
+    Ok(())
 }
 
 fn rpm_version(version: &str) -> String {

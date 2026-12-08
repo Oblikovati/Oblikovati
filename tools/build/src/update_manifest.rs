@@ -189,9 +189,20 @@ fn validate_artifacts(artifacts: &[UpdateArtifact]) -> BuildResult<()> {
     Ok(())
 }
 
+fn is_allowed_artifact_url(url: &str) -> bool {
+    url.starts_with("https://")
+        || url.starts_with("http://127.0.0.1:")
+        || url.starts_with("http://127.0.0.1/")
+        || url.starts_with("http://[::1]:")
+        || url.starts_with("http://[::1]/")
+}
+
 fn validate_artifact(art: &UpdateArtifact) -> BuildResult<()> {
-    if !art.url.starts_with("https://") && !art.url.starts_with("http://127.0.0.1") {
-        return Err(format!("artifact url {:?}: expected https:// URL", art.url));
+    if !is_allowed_artifact_url(&art.url) {
+        return Err(format!(
+            "artifact url {:?}: expected https:// or loopback http:// URL",
+            art.url
+        ));
     }
     if art.size_bytes == 0 {
         return Err(format!("artifact {:?}: expected size_bytes > 0", art.url));

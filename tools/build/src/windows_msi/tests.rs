@@ -9,21 +9,47 @@ use crate::{
 };
 
 #[test]
-fn wxs_declares_dual_scope_upgrade_codes_progids_and_com_thumbnailer() {
+fn wxs_declares_dual_scope_upgrade_codes_progids_icons_shortcuts_and_com_thumbnailer() {
+    let tree = FixtureTree::new();
+    tree.put("stage/bin/oblikovati-cli.exe", "cli");
+    tree.put("stage/bin/oblikovati.exe", "gui");
+    tree.put("stage/bin/oblikovati_thumbnailer.dll", "thumb");
+    tree.put("stage/bin/runtime_dep.dll", "dep");
+    tree.put("stage/share/oblikovati-rust/fonts/Inter.ttf", "font");
+    tree.put("stage/share/oblikovati-rust/NOTICES", "notices");
+    tree.put("stage/share/oblikovati-rust/icons/documents/opd.ico", "ico");
+
     let stable = wxs::render_wxs(
         "x86_64-pc-windows-msvc",
         "0.0016900.2.0",
-        Path::new("stage"),
-        Path::new("packaging/resources"),
+        &tree.root().join("stage"),
+        &tree.root().join("packaging/resources"),
     )
     .unwrap();
     assert!(stable.contains("ALLUSERS\" Value=\"2\""));
     assert!(stable.contains("MSIINSTALLPERUSER\" Value=\"1\""));
     assert!(stable.contains("{8A4F2C1E-6B3D-4E91-9A02-7D1F5B8C4E01}"));
     assert!(stable.contains("Oblikovati.Part.1"));
-    assert!(stable.contains("oblikovati_thumbnail_provider.dll"));
+    assert!(stable.contains("oblikovati_thumbnailer.dll"));
+    assert!(!stable.contains("oblikovati_thumbnail_provider.dll"));
+    assert!(stable.contains("oblikovati.exe"));
+    assert!(stable.contains("runtime_dep.dll"));
+    assert!(stable.contains("Inter.ttf"));
+    assert!(stable.contains("NOTICES"));
+    assert!(stable.contains("OblikovatiStartShortcut"));
+    assert!(stable.contains("Directory=\"AppMenuFolder\""));
     assert!(stable.contains("{e357fccd-a995-4576-b01f-234630154e96}"));
     assert!(stable.contains("Root=\"HKMU\""));
+    for ext in ["opd", "oad", "odd", "ord", "oif", "obk"] {
+        assert!(
+            stable.contains(&format!("DefaultIcon\" Value=\"[#DocIcon_{ext}],0\"")),
+            "missing DefaultIcon for .{ext}"
+        );
+        assert!(
+            stable.contains(&format!("icons\\documents\\{ext}.ico")),
+            "missing staged .ico file for .{ext}"
+        );
+    }
 
     let nightly = wxs::render_wxs(
         "aarch64-pc-windows-msvc",
@@ -33,6 +59,7 @@ fn wxs_declares_dual_scope_upgrade_codes_progids_and_com_thumbnailer() {
     )
     .unwrap();
     assert!(nightly.contains("{8A4F2C1E-6B3D-4E91-9A02-7D1F5B8C4E02}"));
+    assert!(nightly.contains("Oblikovati Preview"));
     assert_eq!(wxs::msi_version("0.0016900.2.3").unwrap(), "0.2.65535");
     assert!(
         wxs::render_wxs(

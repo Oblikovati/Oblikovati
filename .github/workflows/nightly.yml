@@ -56,3 +56,5 @@ jobs:
       revision: ${{ needs.prepare.outputs.revision }}
       version: ${{ needs.prepare.outputs.version }}
       channel: nightly
+    secrets:
+      OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
