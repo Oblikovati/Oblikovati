@@ -152,7 +152,7 @@ fn run_download(args: &[OsString], output: &mut dyn Write) -> Result<(), String>
         .ok_or("update download: missing --dest-file")?;
     let manifest = load_and_verify_manifest(&opts, &version)?;
     let artifact = select_host_artifact(&manifest, &opts)?;
-    let outcome = download_artifact(artifact, &dest, opts.artifact_file)?;
+    let outcome = download_artifact(&artifact, &dest, opts.artifact_file)?;
     writeln!(
         output,
         "Staged {} ({} bytes)",
@@ -162,22 +162,30 @@ fn run_download(args: &[OsString], output: &mut dyn Write) -> Result<(), String>
     .map_err(|e| e.to_string())
 }
 
-fn select_host_artifact<'a>(
-    manifest: &'a UpdateManifest,
+fn select_host_artifact(
+    manifest: &UpdateManifest,
     opts: &UpdateFlags,
-) -> Result<&'a UpdateArtifact, String> {
+) -> Result<UpdateArtifact, String> {
     let platform = opts.platform.as_deref().unwrap_or(std::env::consts::OS);
     let arch = opts.arch.as_deref().unwrap_or(std::env::consts::ARCH);
-    manifest
-        .artifacts
-        .iter()
-        .find(|a| {
-            a.platform == platform
-                && (a.arch == arch || (platform == "macos" && a.arch == "universal"))
-        })
-        .ok_or_else(|| {
-            format!("update download: no artifact matching host ({platform}, {arch}) in manifest")
-        })
+    let origin = if let Some(ov) = opts.origin_override {
+        ov
+    } else if opts.platform.is_some() {
+        default_origin_for_platform(platform)
+    } else {
+        resolve_origin(None, opts.channel, &OsCommandExecutor)
+    };
+    oblikovati_updater::select_artifact_for_origin(manifest, platform, arch, origin).ok_or_else(
+        || format!("update download: no artifact matching host ({platform}, {arch}) in manifest"),
+    )
+}
+
+fn default_origin_for_platform(platform: &str) -> InstallOrigin {
+    match platform {
+        "windows" => InstallOrigin::WindowsPortable,
+        "macos" => InstallOrigin::MacOsAppBundle,
+        _ => InstallOrigin::LinuxStandalone,
+    }
 }
 
 fn download_artifact(

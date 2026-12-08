@@ -11,26 +11,14 @@ pub(super) fn run_startup_with_automation(
     documents: &[PathBuf],
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
-    let profile = startup_libraries(window)
-        .and_then(|libraries| native_script_engine().map(|engine| (libraries, engine)))
-        .and_then(|(libraries, engine)| {
-            NativeAutomation::new(listen, window.wake.clone())
-                .map(|automation| (libraries, engine, automation))
-        });
-    let (libraries, engine, mut automation) = match profile {
+    let (libraries, engine, mut automation) = match prepare_startup_profile(window, listen) {
         Ok(profile) => profile,
         Err(cause) => return crate::frames::retire_head_run(Err(cause), &mut owner, window),
     };
     window.set_software_update_snapshot(automation.snapshot(false));
     automation.start_background_update_check();
     if libraries.is_empty() {
-        let mut scripts =
-            crate::DesktopScripts::new(owner, engine, oblikovati_script::ScriptLimits::gui());
-        let outcome =
-            crate::startup::open_startup_documents(&mut scripts, documents).and_then(|()| {
-                run_scripts_with_automation(window, options, &mut scripts, &mut automation)
-            });
-        return crate::frames::retire_head_run(outcome, &mut scripts, window);
+        return run_plain_scripts(window, owner, engine, options, documents, &mut automation);
     }
     let outcome = run_addin_frames(
         window,
@@ -42,6 +30,38 @@ pub(super) fn run_startup_with_automation(
         &mut automation,
     );
     crate::frames::retire_head_run(outcome, &mut owner, window)
+}
+
+fn prepare_startup_profile(
+    window: &mut NativeHeadWindow,
+    listen: Option<&str>,
+) -> Result<
+    (
+        Vec<PathBuf>,
+        oblikovati_script::IsolatedLuaEngine,
+        NativeAutomation,
+    ),
+    String,
+> {
+    let libraries = startup_libraries(window)?;
+    let engine = native_script_engine()?;
+    let automation = NativeAutomation::new(listen, window.wake.clone())?;
+    Ok((libraries, engine, automation))
+}
+
+fn run_plain_scripts(
+    window: &mut NativeHeadWindow,
+    owner: NativeDesktopOwner,
+    engine: oblikovati_script::IsolatedLuaEngine,
+    options: HeadOptions,
+    documents: &[PathBuf],
+    automation: &mut NativeAutomation,
+) -> Result<HeadSummary, String> {
+    let mut scripts =
+        crate::DesktopScripts::new(owner, engine, oblikovati_script::ScriptLimits::gui());
+    let outcome = crate::startup::open_startup_documents(&mut scripts, documents)
+        .and_then(|()| run_scripts_with_automation(window, options, &mut scripts, automation));
+    crate::frames::retire_head_run(outcome, &mut scripts, window)
 }
 
 fn run_scripts_with_automation<D: ScriptDocumentOwner>(
@@ -123,6 +143,12 @@ fn drain_macos_native_lifecycle<D: ScriptDocumentOwner>(
         if cmd == "Help.CheckForUpdates" {
             window.open_software_update_modal();
             changed = true;
+        } else {
+            changed |= crate::frames::dispatch_native_menu_command(
+                window,
+                scripts.document_owner_mut(),
+                &cmd,
+            )?;
         }
     }
     Ok(changed)

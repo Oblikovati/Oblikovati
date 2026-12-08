@@ -303,7 +303,7 @@ impl<'a> UpdateService<'a> {
     }
 
     fn build_available_update(&self, manifest: UpdateManifest) -> AvailableUpdate {
-        let artifact = select_artifact(
+        let artifact = select_artifact_for_origin(
             &manifest,
             &self.config.target_platform,
             &self.config.target_arch,
@@ -348,7 +348,8 @@ fn artifact_file_extension(install_kind: &str) -> &str {
     }
 }
 
-fn select_artifact(
+/// Select the best artifact for `(platform, arch, origin)` excluding CLI-only archives.
+pub fn select_artifact_for_origin(
     manifest: &UpdateManifest,
     platform: &str,
     arch: &str,
@@ -357,28 +358,53 @@ fn select_artifact(
     let matching: Vec<&UpdateArtifact> = manifest
         .artifacts
         .iter()
-        .filter(|a| a.platform == platform && arch_matches(platform, arch, &a.arch))
+        .filter(|a| {
+            a.platform == platform
+                && arch_matches(platform, arch, &a.arch)
+                && a.install_kind != "cli"
+        })
         .collect();
-    if origin == InstallOrigin::MacOsAppBundle {
-        return prefer_macos_bundle_artifact(&matching);
+    for kind in preferred_install_kinds(origin) {
+        if let Some(found) = matching.iter().find(|a| a.install_kind == *kind) {
+            return Some((*found).clone());
+        }
     }
-    matching.first().copied().cloned()
+    fallback_artifact(&matching, origin)
+}
+
+fn preferred_install_kinds(origin: InstallOrigin) -> &'static [&'static str] {
+    match origin {
+        InstallOrigin::LinuxAppImage => &["appimage"],
+        InstallOrigin::LinuxStandalone => &["standalone", "tar.gz", "tgz"],
+        InstallOrigin::LinuxDeb => &["deb"],
+        InstallOrigin::LinuxRpm => &["rpm"],
+        InstallOrigin::LinuxPacmanAur => &["standalone", "tar.gz", "tgz", "appimage"],
+        InstallOrigin::WindowsMsiPerUser | InstallOrigin::WindowsMsiPerMachine => &["msi"],
+        InstallOrigin::WindowsPortable => &["zip", "standalone"],
+        InstallOrigin::MacOsAppBundle | InstallOrigin::MacOsHomebrewCask => {
+            &["zip", "dmg", "tar.gz", "tgz"]
+        }
+    }
 }
 
 fn arch_matches(platform: &str, host_arch: &str, artifact_arch: &str) -> bool {
     artifact_arch == host_arch || (platform == "macos" && artifact_arch == "universal")
 }
 
-fn prefer_macos_bundle_artifact(candidates: &[&UpdateArtifact]) -> Option<UpdateArtifact> {
-    for kind in ["zip", "dmg", "tar.gz", "tgz"] {
-        if let Some(found) = candidates.iter().find(|a| a.install_kind == kind) {
-            return Some((*found).clone());
-        }
+fn fallback_artifact(
+    candidates: &[&UpdateArtifact],
+    origin: InstallOrigin,
+) -> Option<UpdateArtifact> {
+    if matches!(
+        origin,
+        InstallOrigin::MacOsAppBundle | InstallOrigin::MacOsHomebrewCask
+    ) {
+        return candidates
+            .iter()
+            .find(|a| a.install_kind != "pkg")
+            .or_else(|| candidates.first())
+            .copied()
+            .cloned();
     }
-    candidates
-        .iter()
-        .find(|a| a.install_kind != "pkg")
-        .or_else(|| candidates.first())
-        .copied()
-        .cloned()
+    candidates.first().copied().cloned()
 }

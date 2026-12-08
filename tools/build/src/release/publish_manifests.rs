@@ -82,6 +82,7 @@ fn collect_update_artifacts(
 ) -> BuildResult<Vec<UpdateArtifact>> {
     digests
         .iter()
+        .filter(|(name, _)| !name.starts_with("oblikovati-rust-cli-"))
         .map(|(name, digest)| build_update_artifact(out_dir, name, digest, url_base))
         .collect()
 }
@@ -132,6 +133,9 @@ fn artifact_install_kind(name: &str) -> &'static str {
         (".msi", "msi"),
         (".dmg", "dmg"),
         (".pkg", "pkg"),
+        (".zip", "zip"),
+        (".tar.gz", "tar.gz"),
+        (".tgz", "tar.gz"),
     ] {
         if name.ends_with(suffix) {
             return kind;
@@ -279,4 +283,42 @@ pub(super) fn refresh_checksums(out_dir: &Path) -> BuildResult<()> {
         .map(|(name, digest)| format!("{digest}  {name}\n"))
         .collect();
     write_text(&out_dir.join("checksums.txt"), &sums)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collect_update_artifacts_excludes_cli_and_classifies_archives() {
+        let dir = tempfile::tempdir().unwrap();
+        let names = [
+            "oblikovati-1.0_amd64.deb",
+            "oblikovati-rust-1.0-linux-amd64.AppImage",
+            "oblikovati-rust-1.0-linux-amd64.tar.gz",
+            "oblikovati-rust-1.0-macos-universal.zip",
+            "oblikovati-rust-1.0-windows-amd64.zip",
+            "oblikovati-rust-cli-1.0-linux-amd64.tar.gz",
+        ];
+        let mut digests = BTreeMap::new();
+        for name in names {
+            fs::write(dir.path().join(name), b"bin").unwrap();
+            digests.insert(name.to_owned(), "a".repeat(64));
+        }
+        let arts = collect_update_artifacts(dir.path(), &digests, "https://example.org").unwrap();
+        assert_eq!(arts.len(), 5);
+        assert!(arts.iter().all(|a| !a.url.contains("-cli-")));
+        let kind_of = |suffix: &str| {
+            arts.iter()
+                .find(|a| a.url.ends_with(suffix))
+                .unwrap()
+                .install_kind
+                .as_str()
+        };
+        assert_eq!(kind_of(".deb"), "deb");
+        assert_eq!(kind_of(".AppImage"), "appimage");
+        assert_eq!(kind_of("linux-amd64.tar.gz"), "tar.gz");
+        assert_eq!(kind_of("macos-universal.zip"), "zip");
+        assert_eq!(kind_of("windows-amd64.zip"), "zip");
+    }
 }

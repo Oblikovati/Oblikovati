@@ -9,6 +9,8 @@ pub enum HeadPresentation {
 pub use crate::arguments::HeadSummary;
 mod gui;
 mod wire_command;
+#[cfg(any(target_os = "macos", test))]
+pub(crate) use wire_command::dispatch_native_menu_command;
 pub(crate) use wire_command::{execute_command, flush_and_capture_png, sync_after_wire_rpc};
 mod ready_motion;
 pub(crate) mod resource_browser;

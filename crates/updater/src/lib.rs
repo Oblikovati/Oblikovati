@@ -44,4 +44,7 @@ pub use ports::{
     Clock, CommandExecutor, CommandOutput, FileSystem, HttpTransport, OsCommandExecutor,
     OsFileSystem, RangeChunk, SystemClock, SystemHttpTransport,
 };
-pub use service::{AvailableUpdate, UpdatePhase, UpdateService, UpdateServiceConfig, UpdateStatus};
+pub use service::{
+    AvailableUpdate, UpdatePhase, UpdateService, UpdateServiceConfig, UpdateStatus,
+    select_artifact_for_origin,
+};

@@ -146,3 +146,157 @@ fn update_service_stages_macos_universal_zip_and_dmg_bundles_and_rejects_pkg() {
     svc_pkg.check_for_updates().unwrap().unwrap();
     assert!(svc_pkg.download_available().is_err());
 }
+
+fn full_alphabetical_manifest() -> oblikovati_updater::UpdateManifest {
+    let mut m = common::sample_manifest("0.0017000.1.0", UpdateChannel::Stable, b"payload");
+    let entry =
+        |platform: &str, arch: &str, kind: &str, name: &str| oblikovati_updater::UpdateArtifact {
+            platform: platform.into(),
+            arch: arch.into(),
+            install_kind: kind.into(),
+            url: format!("https://downloads.oblikovati.org/{name}"),
+            size_bytes: 1024,
+            sha256: "a".repeat(64),
+        };
+    // Sorted alphabetically by filename just like `BTreeMap` in `release-manifest.json`.
+    m.artifacts = vec![
+        entry(
+            "linux",
+            "x86_64",
+            "deb",
+            "oblikovati-0.0017000.1.0_amd64.deb",
+        ),
+        entry(
+            "linux",
+            "x86_64",
+            "rpm",
+            "oblikovati-0.0017000.1.0-1.x86_64.rpm",
+        ),
+        entry(
+            "macos",
+            "universal",
+            "dmg",
+            "oblikovati-0.0017000.1.0-macos-universal.dmg",
+        ),
+        entry(
+            "macos",
+            "universal",
+            "pkg",
+            "oblikovati-0.0017000.1.0-macos-universal.pkg",
+        ),
+        entry(
+            "windows",
+            "x86_64",
+            "msi",
+            "oblikovati-0.0017000.1.0-windows-amd64.msi",
+        ),
+        entry(
+            "linux",
+            "x86_64",
+            "appimage",
+            "oblikovati-rust-0.0017000.1.0-linux-amd64.AppImage",
+        ),
+        entry(
+            "linux",
+            "x86_64",
+            "tar.gz",
+            "oblikovati-rust-0.0017000.1.0-linux-amd64.tar.gz",
+        ),
+        entry(
+            "macos",
+            "universal",
+            "zip",
+            "oblikovati-rust-0.0017000.1.0-macos-universal.zip",
+        ),
+        entry(
+            "windows",
+            "x86_64",
+            "zip",
+            "oblikovati-rust-0.0017000.1.0-windows-amd64.zip",
+        ),
+        entry(
+            "linux",
+            "x86_64",
+            "cli",
+            "oblikovati-rust-cli-0.0017000.1.0-linux-amd64.tar.gz",
+        ),
+    ];
+    m
+}
+
+#[test]
+fn select_artifact_matches_install_kind_for_every_install_origin() {
+    use oblikovati_updater::InstallOrigin;
+    let manifest = full_alphabetical_manifest();
+    let cases = [
+        ("linux", "x86_64", InstallOrigin::LinuxDeb, "deb", ".deb"),
+        ("linux", "x86_64", InstallOrigin::LinuxRpm, "rpm", ".rpm"),
+        (
+            "linux",
+            "x86_64",
+            InstallOrigin::LinuxAppImage,
+            "appimage",
+            ".AppImage",
+        ),
+        (
+            "linux",
+            "x86_64",
+            InstallOrigin::LinuxStandalone,
+            "tar.gz",
+            "linux-amd64.tar.gz",
+        ),
+        (
+            "linux",
+            "x86_64",
+            InstallOrigin::LinuxPacmanAur,
+            "tar.gz",
+            "linux-amd64.tar.gz",
+        ),
+        (
+            "windows",
+            "x86_64",
+            InstallOrigin::WindowsMsiPerUser,
+            "msi",
+            ".msi",
+        ),
+        (
+            "windows",
+            "x86_64",
+            InstallOrigin::WindowsMsiPerMachine,
+            "msi",
+            ".msi",
+        ),
+        (
+            "windows",
+            "x86_64",
+            InstallOrigin::WindowsPortable,
+            "zip",
+            "windows-amd64.zip",
+        ),
+        (
+            "macos",
+            "aarch64",
+            InstallOrigin::MacOsAppBundle,
+            "zip",
+            "macos-universal.zip",
+        ),
+        (
+            "macos",
+            "x86_64",
+            InstallOrigin::MacOsHomebrewCask,
+            "zip",
+            "macos-universal.zip",
+        ),
+    ];
+    for (platform, arch, origin, expected_kind, suffix) in cases {
+        let picked =
+            oblikovati_updater::select_artifact_for_origin(&manifest, platform, arch, origin)
+                .unwrap_or_else(|| panic!("expected artifact for {origin:?}"));
+        assert_eq!(picked.install_kind, expected_kind, "origin={origin:?}");
+        assert!(
+            picked.url.ends_with(suffix),
+            "origin={origin:?} url={}",
+            picked.url
+        );
+    }
+}

@@ -33,7 +33,7 @@ pub(crate) fn extract_macos_bundle(
     fs: &dyn FileSystem,
     cmd: &dyn CommandExecutor,
 ) -> Result<(), UpdaterError> {
-    match install_kind {
+    match effective_macos_kind(install_kind, downloaded) {
         "zip" => extract_macos_zip(downloaded, staged_app, fs, cmd),
         "dmg" => extract_macos_dmg(downloaded, staged_app, fs, cmd),
         "tar.gz" | "tgz" => extract_macos_tar(downloaded, staged_app, fs, cmd),
@@ -42,6 +42,27 @@ pub(crate) fn extract_macos_bundle(
                 .into(),
         )),
         _ => fs.rename(downloaded, staged_app),
+    }
+}
+
+fn effective_macos_kind<'a>(install_kind: &'a str, downloaded: &Path) -> &'a str {
+    if matches!(install_kind, "zip" | "dmg" | "tar.gz" | "tgz" | "pkg") {
+        return install_kind;
+    }
+    let name = downloaded
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    if name.ends_with(".zip") {
+        "zip"
+    } else if name.ends_with(".dmg") {
+        "dmg"
+    } else if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
+        "tar.gz"
+    } else if name.ends_with(".pkg") {
+        "pkg"
+    } else {
+        install_kind
     }
 }
 

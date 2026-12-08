@@ -65,3 +65,61 @@ pub(crate) fn flush_and_capture_png(
     let _ = window.present()?;
     window.capture_window_png_sync(path)
 }
+
+/// Dispatch a native menu command ID (`File.Save`, `Edit.Undo`, `Edit.Redo`, etc.) if enabled.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn dispatch_native_menu_command(
+    window: &mut dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+    id: &str,
+) -> Result<bool, String> {
+    let Some(action) = GuiShellAction::from_command_id(id) else {
+        return Ok(false);
+    };
+    if !action.dispatchable(&owner.gui_command_state()?) {
+        return Ok(false);
+    }
+    dispatch_action(window, owner, &action, |_, result| result)?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{HeadPresentation, work_idle::IdleHeadWork};
+    use oblikovati_viewport::ViewportEvent;
+    use std::time::Duration;
+
+    struct DummyWindow;
+    impl HeadWindow for DummyWindow {
+        fn events(&mut self, _: usize) -> Result<Vec<ViewportEvent>, String> {
+            Ok(Vec::new())
+        }
+        fn present(&mut self) -> Result<HeadPresentation, String> {
+            Ok(HeadPresentation::Completed)
+        }
+        fn wait(&mut self, _: Option<Duration>) -> Result<bool, String> {
+            Ok(false)
+        }
+        fn finish(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn native_menu_command_resolves_standard_macos_items_and_ignores_unknown() {
+        let mut window = DummyWindow;
+        let mut owner = IdleHeadWork;
+        for id in ["File.Save", "Edit.Undo", "Edit.Redo"] {
+            assert!(GuiShellAction::from_command_id(id).is_some(), "{id}");
+            assert!(
+                crate::frames::dispatch_native_menu_command(&mut window, &mut owner, id).is_ok(),
+                "{id}"
+            );
+        }
+        assert!(
+            !crate::frames::dispatch_native_menu_command(&mut window, &mut owner, "Unknown.Menu")
+                .unwrap()
+        );
+    }
+}
