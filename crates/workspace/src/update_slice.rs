@@ -161,31 +161,24 @@ impl InteractiveTool for CheckForUpdatesTool {
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
-        match token {
-            CommandToken::Keyword(word) if word.eq_ignore_ascii_case("Done") => self.on_enter(),
-            CommandToken::Keyword(word) if word.eq_ignore_ascii_case("Nightly") => {
-                self.channel = "nightly".into();
-                ToolStepOutcome::Continue {
-                    prompt: self.prompt().into(),
-                    message: Some("Switched update channel to nightly".into()),
-                }
-            }
-            CommandToken::Keyword(word) if word.eq_ignore_ascii_case("Stable") => {
-                self.channel = "stable".into();
-                ToolStepOutcome::Continue {
-                    prompt: self.prompt().into(),
-                    message: Some("Switched update channel to stable".into()),
-                }
-            }
-            CommandToken::Keyword(word) if word.eq_ignore_ascii_case("Check") => {
-                ToolStepOutcome::Committed {
-                    message: format!("Checked {} channel for updates", self.channel),
-                }
-            }
-            _ => ToolStepOutcome::Rejected {
-                reason: "expected Check, Stable, Nightly, or Done".into(),
-            },
+        let CommandToken::Keyword(word) = token else {
+            return invalid_update_token();
+        };
+        if word.eq_ignore_ascii_case("Done") {
+            return self.on_enter();
         }
+        if word.eq_ignore_ascii_case("Nightly") {
+            return self.switch_channel("nightly");
+        }
+        if word.eq_ignore_ascii_case("Stable") {
+            return self.switch_channel("stable");
+        }
+        if word.eq_ignore_ascii_case("Check") {
+            return ToolStepOutcome::Committed {
+                message: format!("Checked {} channel for updates", self.channel),
+            };
+        }
+        invalid_update_token()
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
@@ -198,5 +191,21 @@ impl InteractiveTool for CheckForUpdatesTool {
         ToolStepOutcome::Cancelled {
             message: "Closed Software Update".into(),
         }
+    }
+}
+
+impl CheckForUpdatesTool {
+    fn switch_channel(&mut self, next: &str) -> ToolStepOutcome {
+        self.channel = next.into();
+        ToolStepOutcome::Continue {
+            prompt: self.prompt().into(),
+            message: Some(format!("Switched update channel to {next}")),
+        }
+    }
+}
+
+fn invalid_update_token() -> ToolStepOutcome {
+    ToolStepOutcome::Rejected {
+        reason: "expected Check, Stable, Nightly, or Done".into(),
     }
 }

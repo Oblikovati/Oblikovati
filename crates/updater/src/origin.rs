@@ -147,31 +147,24 @@ impl InstallOrigin {
     pub fn package_manager_action(self, channel: UpdateChannel) -> Option<PackageManagerAction> {
         let pkg = channel.linux_package_name();
         let aur = channel.aur_package_name();
-        match self {
-            Self::LinuxDeb => Some(PackageManagerAction {
-                origin: self,
-                command: format!(
-                    "sudo apt-get update && sudo apt-get install --only-upgrade {pkg}"
-                ),
-                privileged_command: Some(format!("pkexec apt-get install -y --only-upgrade {pkg}")),
-            }),
-            Self::LinuxRpm => Some(PackageManagerAction {
-                origin: self,
-                command: format!("sudo dnf upgrade {pkg}"),
-                privileged_command: Some(format!("pkexec dnf upgrade -y {pkg}")),
-            }),
-            Self::LinuxPacmanAur => Some(PackageManagerAction {
-                origin: self,
-                command: format!("paru -Syu {aur}"),
-                privileged_command: None,
-            }),
-            Self::MacOsHomebrewCask => Some(PackageManagerAction {
-                origin: self,
-                command: format!("brew upgrade --cask {pkg}"),
-                privileged_command: None,
-            }),
-            _ => None,
-        }
+        let (command, privileged_command) = match self {
+            Self::LinuxDeb => (
+                format!("sudo apt-get update && sudo apt-get install --only-upgrade {pkg}"),
+                Some(format!("pkexec apt-get install -y --only-upgrade {pkg}")),
+            ),
+            Self::LinuxRpm => (
+                format!("sudo dnf upgrade {pkg}"),
+                Some(format!("pkexec dnf upgrade -y {pkg}")),
+            ),
+            Self::LinuxPacmanAur => (format!("paru -Syu {aur}"), None),
+            Self::MacOsHomebrewCask => (format!("brew upgrade --cask {pkg}"), None),
+            _ => return None,
+        };
+        Some(PackageManagerAction {
+            origin: self,
+            command,
+            privileged_command,
+        })
     }
 }
 

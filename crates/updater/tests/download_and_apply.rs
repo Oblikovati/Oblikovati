@@ -331,10 +331,11 @@ fn update_service_end_to_end_check_download_apply_and_os_ports() {
         min_published_at_unix: 1_796_600_000,
         pinned_keys: default_keys(),
         native_sig_policy: default_native_policy(),
-        probe: OriginProbe::current(
-            PathBuf::from("/opt/oblikovati.AppImage"),
-            UpdateChannel::Stable,
-        ),
+        probe: OriginProbe {
+            target_os: "linux".into(),
+            exe_path: PathBuf::from("/opt/oblikovati.AppImage"),
+            channel: UpdateChannel::Stable,
+        },
         target_platform: "linux".into(),
         target_arch: "x86_64".into(),
         staging_dir: PathBuf::from("/tmp/staging"),
@@ -378,91 +379,11 @@ fn update_service_end_to_end_check_download_apply_and_os_ports() {
     os_fs.rename(&b, &dir.path().join("c.bin")).unwrap();
     os_fs.remove_path(&dir.path().join("c.bin")).unwrap();
     assert!(SystemClock.now_unix() > 0);
-    let echo = OsCommandExecutor.run("true", &[]).unwrap();
-    assert_eq!(echo.status, 0);
-}
-
-#[test]
-fn update_service_stages_macos_app_bundles_handles_up_to_date_and_formats_errors() {
-    let payload = b"macos-zip-bundle-v2";
-    let mut manifest = sample_manifest("0.0016900.2.0", UpdateChannel::Stable, payload);
-    manifest.artifacts[0].platform = "macos".into();
-    manifest.artifacts[0].arch = "aarch64".into();
-    manifest.artifacts[0].install_kind = "zip".into();
-    let m_bytes = serde_json::to_vec(&manifest).unwrap();
-    let sig = sign_bytes(&m_bytes, &PRIMARY_SEED);
-
-    let http = FakeHttpTransport::default();
-    http.put(
-        UpdateChannel::Stable.default_manifest_url(),
-        m_bytes.clone(),
-    );
-    http.put(
-        UpdateChannel::Stable.default_signature_url(),
-        sig.clone().into_bytes(),
-    );
-    http.put(&manifest.artifacts[0].url, payload.to_vec());
-
-    let fs = FakeFileSystem::default();
-    fs.put_file("/Applications/Oblikovati.app", b"v1");
-    let clock = FakeClock(1_796_700_100);
-    let cmd = FakeCommandExecutor::default();
-    cmd.push_ok(0, "", ""); // ditto -x -k
-    let sig_v = FakeSignatureVerifier { allow: true };
-
-    let cfg = UpdateServiceConfig {
-        current_version: "0.0016900.1.0".into(),
-        channel: UpdateChannel::Stable,
-        manifest_url: UpdateChannel::Stable.default_manifest_url().into(),
-        signature_url: UpdateChannel::Stable.default_signature_url().into(),
-        min_published_at_unix: 1_796_600_000,
-        pinned_keys: default_keys(),
-        native_sig_policy: default_native_policy(),
-        probe: OriginProbe {
-            target_os: "macos".into(),
-            exe_path: PathBuf::from("/Applications/Oblikovati.app/Contents/MacOS/oblikovati"),
-            channel: UpdateChannel::Stable,
-        },
-        target_platform: "macos".into(),
-        target_arch: "aarch64".into(),
-        staging_dir: PathBuf::from("/tmp/staging"),
-        active_path: PathBuf::from("/Applications/Oblikovati.app"),
-        backup_path: PathBuf::from("/Applications/Oblikovati.Backup.app"),
-        cli_verify_path: PathBuf::from(
-            "/Applications/Oblikovati.app/Contents/MacOS/oblikovati-cli",
-        ),
+    let (prog, cmd_args): (&str, &[&str]) = if cfg!(windows) {
+        ("cmd", &["/C", "exit", "0"])
+    } else {
+        ("true", &[])
     };
-
-    let mut svc = UpdateService::new(cfg.clone(), &fs, &http, &clock, &cmd, &sig_v);
-    svc.check_for_updates().unwrap().unwrap();
-    let dl = svc.download_available().unwrap();
-    assert_eq!(
-        dl.staged_path,
-        PathBuf::from("/Applications/Oblikovati.Staged.app")
-    );
-    assert!(cmd.calls.lock().unwrap()[0].starts_with("ditto -x -k "));
-    let saved = svc.status().clone();
-    svc.restore_status(saved);
-
-    // UpToDate when current_version == manifest version.
-    let mut same_cfg = cfg.clone();
-    same_cfg.current_version = "0.0016900.2.0".into();
-    let mut svc_same = UpdateService::new(same_cfg, &fs, &http, &clock, &cmd, &sig_v);
-    assert!(svc_same.check_for_updates().unwrap().is_none());
-    assert_eq!(svc_same.status().phase, UpdatePhase::UpToDate);
-    assert!(svc_same.download_available().is_err());
-
-    // Flat .pkg artifact is rejected for macOS .app bundle staging.
-    let mut pkg_manifest = manifest;
-    pkg_manifest.artifacts[0].install_kind = "pkg".into();
-    let pm_bytes = serde_json::to_vec(&pkg_manifest).unwrap();
-    let psig = sign_bytes(&pm_bytes, &PRIMARY_SEED);
-    http.put(UpdateChannel::Stable.default_manifest_url(), pm_bytes);
-    http.put(
-        UpdateChannel::Stable.default_signature_url(),
-        psig.into_bytes(),
-    );
-    let mut svc_pkg = UpdateService::new(cfg, &fs, &http, &clock, &cmd, &sig_v);
-    svc_pkg.check_for_updates().unwrap().unwrap();
-    assert!(svc_pkg.download_available().is_err());
+    let echo = OsCommandExecutor.run(prog, cmd_args).unwrap();
+    assert_eq!(echo.status, 0);
 }

@@ -84,23 +84,17 @@ fn verify_staged_file(
 ) -> Result<(), UpdaterError> {
     let data = fs.read(part_path)?;
     if data.len() as u64 != artifact.size_bytes {
-        return reject_staged(
-            part_path,
-            fs,
-            format!(
-                "artifact size {}: expected {} bytes",
-                data.len(),
-                artifact.size_bytes
-            ),
+        let msg = format!(
+            "artifact size {}: expected {} bytes",
+            data.len(),
+            artifact.size_bytes
         );
+        return reject_staged(part_path, fs, msg);
     }
     let digest = format!("{:x}", Sha256::digest(&data));
     if digest != artifact.sha256 {
-        return reject_staged(
-            part_path,
-            fs,
-            format!("artifact sha256 {digest}: expected {}", artifact.sha256),
-        );
+        let msg = format!("artifact sha256 {digest}: expected {}", artifact.sha256);
+        return reject_staged(part_path, fs, msg);
     }
     Ok(())
 }

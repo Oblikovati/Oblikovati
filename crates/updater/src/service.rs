@@ -5,6 +5,7 @@ use crate::{
     apply::{ApplyOutcome, ApplyRequest, apply_staged_update, rollback_from_backup},
     download::{DownloadOutcome, download_verified_artifact},
     error::UpdaterError,
+    macos_bundle::{extract_macos_bundle, macos_sibling_bundle},
     manifest::{
         ManifestPolicy, PinnedKeys, UpdateArtifact, UpdateManifest, compare_versions,
         verify_signed_manifest,
@@ -306,6 +307,7 @@ impl<'a> UpdateService<'a> {
             &manifest,
             &self.config.target_platform,
             &self.config.target_arch,
+            self.status.origin,
         );
         AvailableUpdate {
             product_version: manifest.product_version,
@@ -346,62 +348,37 @@ fn artifact_file_extension(install_kind: &str) -> &str {
     }
 }
 
-fn macos_sibling_bundle(active_app: &Path, suffix: &str) -> Result<PathBuf, UpdaterError> {
-    let parent = active_app.parent().ok_or_else(|| {
-        UpdaterError::UpgradeFailed(format!(
-            "{} has no parent volume directory",
-            active_app.display()
-        ))
-    })?;
-    let stem = active_app
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Oblikovati");
-    Ok(parent.join(format!("{stem}.{suffix}.app")))
-}
-
-fn extract_macos_bundle(
-    downloaded: &Path,
-    install_kind: &str,
-    staged_app: &Path,
-    fs: &dyn FileSystem,
-    cmd: &dyn CommandExecutor,
-) -> Result<(), UpdaterError> {
-    let src = downloaded.to_string_lossy();
-    let dst = staged_app.to_string_lossy();
-    match install_kind {
-        "zip" => run_extract(cmd, "ditto", &["-x", "-k", &src, &dst]),
-        "tar.gz" | "tgz" => {
-            fs.create_dir_all(staged_app)?;
-            run_extract(cmd, "tar", &["-xzf", &src, "-C", &dst])
-        }
-        "pkg" => Err(UpdaterError::UpgradeFailed(
-            "flat macOS .pkg installer cannot be renamed onto .app; ship an extracted .app archive"
-                .into(),
-        )),
-        _ => fs.rename(downloaded, staged_app),
-    }
-}
-
-fn run_extract(cmd: &dyn CommandExecutor, prog: &str, args: &[&str]) -> Result<(), UpdaterError> {
-    let out = cmd.run(prog, args)?;
-    if out.status != 0 {
-        return Err(UpdaterError::UpgradeFailed(format!(
-            "{prog} extract exited {}: {}",
-            out.status, out.stderr
-        )));
-    }
-    Ok(())
-}
-
 fn select_artifact(
     manifest: &UpdateManifest,
     platform: &str,
     arch: &str,
+    origin: InstallOrigin,
 ) -> Option<UpdateArtifact> {
-    manifest
+    let matching: Vec<&UpdateArtifact> = manifest
         .artifacts
         .iter()
-        .find(|a| a.platform == platform && a.arch == arch)
+        .filter(|a| a.platform == platform && arch_matches(platform, arch, &a.arch))
+        .collect();
+    if origin == InstallOrigin::MacOsAppBundle {
+        return prefer_macos_bundle_artifact(&matching);
+    }
+    matching.first().copied().cloned()
+}
+
+fn arch_matches(platform: &str, host_arch: &str, artifact_arch: &str) -> bool {
+    artifact_arch == host_arch || (platform == "macos" && artifact_arch == "universal")
+}
+
+fn prefer_macos_bundle_artifact(candidates: &[&UpdateArtifact]) -> Option<UpdateArtifact> {
+    for kind in ["zip", "dmg", "tar.gz", "tgz"] {
+        if let Some(found) = candidates.iter().find(|a| a.install_kind == kind) {
+            return Some((*found).clone());
+        }
+    }
+    candidates
+        .iter()
+        .find(|a| a.install_kind != "pkg")
+        .or_else(|| candidates.first())
+        .copied()
         .cloned()
 }

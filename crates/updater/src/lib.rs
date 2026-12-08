@@ -19,6 +19,7 @@ mod error;
 mod http_transport;
 #[cfg(test)]
 mod http_transport_tests;
+mod macos_bundle;
 mod manifest;
 mod native_sig;
 #[cfg(windows)]

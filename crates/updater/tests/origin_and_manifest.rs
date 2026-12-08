@@ -201,18 +201,34 @@ fn verifies_native_windows_authenticode_and_macos_codesign() {
     let policy = default_native_policy();
 
     let win_cmd = FakeCommandExecutor::default();
-    win_cmd.push_ok(
-        0,
-        "Status=Valid\nSubject=CN=Oblikovati Project, O=Oblikovati\nTimestamp=True\n",
-        "",
-    );
-    OsSignatureVerifier::new(&win_cmd)
-        .verify(
-            InstallOrigin::WindowsMsiPerUser,
-            PathBuf::from("a.msi").as_path(),
-            &policy,
-        )
-        .unwrap();
+    #[cfg(not(windows))]
+    {
+        win_cmd.push_ok(
+            0,
+            "Status=Valid\nSubject=CN=Oblikovati Project, O=Oblikovati\nTimestamp=True\n",
+            "",
+        );
+        OsSignatureVerifier::new(&win_cmd)
+            .verify(
+                InstallOrigin::WindowsMsiPerUser,
+                PathBuf::from("a.msi").as_path(),
+                &policy,
+            )
+            .unwrap();
+    }
+    #[cfg(windows)]
+    {
+        // On Windows hosts, OsSignatureVerifier invokes native Win32 WinVerifyTrust directly.
+        assert!(
+            OsSignatureVerifier::new(&win_cmd)
+                .verify(
+                    InstallOrigin::WindowsMsiPerUser,
+                    PathBuf::from("nonexistent-unsigned.msi").as_path(),
+                    &policy,
+                )
+                .is_err()
+        );
+    }
 
     let bad_win = FakeCommandExecutor::default();
     bad_win.push_ok(

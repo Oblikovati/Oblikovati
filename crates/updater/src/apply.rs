@@ -116,12 +116,7 @@ fn apply_macos_app_bundle(
 
 fn validate_macos_bundle_paths(req: &ApplyRequest) -> Result<(), UpdaterError> {
     for path in [&req.active_path, &req.staged_path, &req.backup_path] {
-        if !has_app_extension(path) {
-            return Err(UpdaterError::UpgradeFailed(format!(
-                "macOS bundle path {}: expected extracted .app bundle (never a flat .pkg)",
-                path.display()
-            )));
-        }
+        require_app_extension(path)?;
     }
     if req.staged_path.parent() != req.active_path.parent()
         || req.backup_path.parent() != req.active_path.parent()
@@ -132,6 +127,16 @@ fn validate_macos_bundle_paths(req: &ApplyRequest) -> Result<(), UpdaterError> {
         )));
     }
     Ok(())
+}
+
+fn require_app_extension(path: &Path) -> Result<(), UpdaterError> {
+    if has_app_extension(path) {
+        return Ok(());
+    }
+    Err(UpdaterError::UpgradeFailed(format!(
+        "macOS bundle path {}: expected extracted .app bundle (never a flat .pkg)",
+        path.display()
+    )))
 }
 
 fn has_app_extension(path: &Path) -> bool {
@@ -146,16 +151,29 @@ fn apply_atomic_swap(
     cmd: &dyn CommandExecutor,
     pre_smoke_staged: bool,
 ) -> Result<ApplyOutcome, UpdaterError> {
-    if pre_smoke_staged {
-        fs.set_executable(&req.staged_path)?;
-        if let Err(reason) = smoke_version(&req.staged_path, &req.target_version, cmd) {
-            return Ok(ApplyOutcome::RolledBack {
-                reason: format!("pre-swap smoke check failed: {reason}"),
-            });
-        }
+    if let Some(rollback) = pre_swap_smoke(req, fs, cmd, pre_smoke_staged)? {
+        return Ok(rollback);
     }
     swap_paths(&req.active_path, &req.staged_path, &req.backup_path, fs)?;
     verify_or_rollback(req, fs, cmd)
+}
+
+fn pre_swap_smoke(
+    req: &ApplyRequest,
+    fs: &dyn FileSystem,
+    cmd: &dyn CommandExecutor,
+    enabled: bool,
+) -> Result<Option<ApplyOutcome>, UpdaterError> {
+    if !enabled {
+        return Ok(None);
+    }
+    fs.set_executable(&req.staged_path)?;
+    match smoke_version(&req.staged_path, &req.target_version, cmd) {
+        Ok(()) => Ok(None),
+        Err(reason) => Ok(Some(ApplyOutcome::RolledBack {
+            reason: format!("pre-swap smoke check failed: {reason}"),
+        })),
+    }
 }
 
 fn verify_or_rollback(
