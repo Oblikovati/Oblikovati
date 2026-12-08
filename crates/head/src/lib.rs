@@ -237,13 +237,19 @@ mod fixture_color;
 #[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
-#[cfg(all(
-    any(test, feature = "test-support"),
-    any(
-        target_os = "linux",
-        target_os = "windows",
-        target_os = "macos",
-        target_arch = "wasm32"
+#[cfg(any(
+    all(
+        test,
+        any(
+            target_os = "linux",
+            target_os = "windows",
+            target_os = "macos",
+            target_arch = "wasm32"
+        )
+    ),
+    all(
+        feature = "test-support",
+        any(target_os = "linux", target_os = "windows", target_arch = "wasm32")
     )
 ))]
 #[allow(dead_code)]
