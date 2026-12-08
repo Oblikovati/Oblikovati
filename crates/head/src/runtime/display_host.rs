@@ -31,6 +31,15 @@ pub trait DisplaySurface {
     fn push_event(&mut self, event: ViewportEvent);
     fn set_normal_debug(&mut self, on: bool);
     fn set_mesh_colors(&mut self, on: bool, per_triangle: bool);
+
+    /// Optional live updater dispatch for `application.*Update*` wire methods (`#4315`).
+    fn handle_updater_wire(
+        &mut self,
+        _method: &str,
+        _request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        None
+    }
 }
 
 /// Complete desktop wire host composing [`WorkspaceHost`] with viewport capture & input methods.
@@ -80,6 +89,9 @@ impl<'a, F: DocumentFiles, S: DisplaySurface> DisplayHost<'a, F, S> {
 
     fn try_display_method(&self, method: &str, bytes: &[u8]) -> Option<Result<Vec<u8>, Error>> {
         let mut surface = self.surface.borrow_mut();
+        if let Some(reply) = surface.handle_updater_wire(method, bytes) {
+            return Some(reply);
+        }
         let result = match method {
             METHOD_VIEWPORT_CAPTURE => capture(*surface, method, bytes),
             METHOD_VIEWPORT_CAPTURE_WINDOW => capture_window(*surface, method, bytes),

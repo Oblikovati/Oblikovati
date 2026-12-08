@@ -64,7 +64,9 @@ pub enum DeclarativeGuiEvent {
     CheckForUpdates,
     /// Download and stage the available verified update artifact.
     DownloadUpdate,
-    /// Save unsaved documents (if any) and hand off to updater on restart.
+    /// Run the system package manager upgrade via `pkexec` for package-managed Linux origins.
+    UpgradeViaPackageManager,
+    /// Verify all open documents are clean and hand off to updater on restart.
     ApplyUpdateAndRestart,
 }
 

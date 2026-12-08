@@ -283,15 +283,20 @@ fn help_check_for_updates_opens_declarative_software_update_dialog_and_respects_
     assert!(rt.auto_update_check());
     rt.set_auto_update_check(false);
     assert!(!rt.auto_update_check());
+    assert!(
+        !rt.run_startup_update_check_if_enabled(),
+        "startup update check must not run when auto_update_check is false"
+    );
 
     rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot {
         current_version: "0.0016900.1.0".into(),
         channel: "stable".into(),
         origin_badge: "Linux AppImage".into(),
         package_manager_command: None,
+        privileged_package_command: None,
         available_version: Some("0.0016900.2.0".into()),
         release_notes_summary: "M51 release".into(),
-        download_progress: None,
+        download_progress: Some(0.5),
         ready_to_apply: false,
         has_unsaved_documents: false,
         status_detail: "Update available".into(),
@@ -301,4 +306,191 @@ fn help_check_for_updates_opens_declarative_software_update_dialog_and_respects_
     assert!(rt.shell().software_update().is_open());
     let out = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(!out.draws.batches.is_empty());
+}
+
+#[test]
+fn runtime_updater_wires_real_service_blocks_dirty_restart_and_runs_pkexec() {
+    let _lease = crate::test_context::acquire();
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    rt.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+        false,
+        calls.clone(),
+    ));
+
+    // Startup auto-check runs real UpdateService when enabled.
+    rt.set_auto_update_check(true);
+    assert!(rt.run_startup_update_check_if_enabled());
+    assert!(!rt.run_startup_update_check_if_enabled());
+    assert_eq!(
+        rt.shell()
+            .software_update()
+            .snapshot()
+            .available_version
+            .as_deref(),
+        Some("0.0016900.2.0")
+    );
+
+    // DownloadUpdate runs real download + SHA-256 verification.
+    rt.handle_gui_event(&DeclarativeGuiEvent::DownloadUpdate);
+    assert!(rt.shell().software_update().snapshot().ready_to_apply);
+    assert_eq!(
+        rt.shell().software_update().snapshot().download_progress,
+        Some(1.0)
+    );
+
+    // Dirty document MUST block ApplyUpdateAndRestart without setting exit_requested.
+    author_extruded_part(&mut rt, "UnsavedPart", "10 mm");
+    assert!(rt.has_unsaved_documents());
+    rt.handle_gui_event(&DeclarativeGuiEvent::ApplyUpdateAndRestart);
+    assert!(
+        !rt.exit_requested(),
+        "dirty document must refuse upgrade restart"
+    );
+    assert!(rt.status_message().contains("save all modified documents"));
+    assert!(
+        rt.shell()
+            .software_update()
+            .snapshot()
+            .has_unsaved_documents
+    );
+
+    // Once all open documents are clean, ApplyUpdateAndRestart succeeds and requests exit.
+    let doc_id = rt.workspace().active_document_id().unwrap();
+    rt.workspace_mut().close_document(doc_id, true).unwrap();
+    assert!(!rt.has_unsaved_documents());
+    rt.handle_gui_event(&DeclarativeGuiEvent::ApplyUpdateAndRestart);
+    assert!(
+        rt.exit_requested(),
+        "clean workspace must complete apply and request exit"
+    );
+
+    // Package-managed APT origin executes pkexec on UpgradeViaPackageManager when clean.
+    drop(rt);
+    let pkg_calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut rt_pkg = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    rt_pkg.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+        true,
+        pkg_calls.clone(),
+    ));
+    rt_pkg.handle_gui_event(&DeclarativeGuiEvent::UpgradeViaPackageManager);
+    assert!(
+        pkg_calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|c| c == "pkexec apt-get install -y --only-upgrade oblikovati")
+    );
+}
+
+#[test]
+fn desktop_runtime_dispatches_all_five_v0170_updater_wire_endpoints() {
+    use oblikovati_api::{
+        types::{
+            UPDATE_CHANNEL_NIGHTLY, UPDATE_CHANNEL_STABLE, UPDATE_PHASE_IDLE,
+            UPDATE_PHASE_READY_TO_APPLY, UPDATE_PHASE_UPDATE_AVAILABLE, UpdateChannel as WireChan,
+        },
+        wire::{
+            ApplyUpdateArgs, METHOD_APPLICATION_APPLY_UPDATE, METHOD_APPLICATION_CHECK_UPDATES,
+            METHOD_APPLICATION_DOWNLOAD_UPDATE, METHOD_APPLICATION_SET_UPDATE_CHANNEL,
+            METHOD_APPLICATION_UPDATE_STATUS, SetUpdateChannelArgs, UpdateStatusResult,
+        },
+    };
+
+    let _lease = crate::test_context::acquire();
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    rt.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+        false, calls,
+    ));
+
+    let mut no_cap = || Err("unused".to_owned());
+    let raw = rt
+        .dispatch_wire(METHOD_APPLICATION_UPDATE_STATUS, b"{}", &mut no_cap)
+        .unwrap();
+    let st: UpdateStatusResult = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(st.status.phase, UPDATE_PHASE_IDLE);
+    assert_eq!(st.status.channel, UPDATE_CHANNEL_STABLE);
+
+    let set_req = serde_json::to_vec(&SetUpdateChannelArgs {
+        channel: UPDATE_CHANNEL_NIGHTLY,
+    })
+    .unwrap();
+    let raw = rt
+        .dispatch_wire(METHOD_APPLICATION_SET_UPDATE_CHANNEL, &set_req, &mut no_cap)
+        .unwrap();
+    let st: UpdateStatusResult = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(st.status.channel, UPDATE_CHANNEL_NIGHTLY);
+
+    let bad_req = serde_json::to_vec(&SetUpdateChannelArgs {
+        channel: WireChan("beta".into()),
+    })
+    .unwrap();
+    assert!(
+        rt.dispatch_wire(METHOD_APPLICATION_SET_UPDATE_CHANNEL, &bad_req, &mut no_cap)
+            .is_err()
+    );
+
+    let back_req = serde_json::to_vec(&SetUpdateChannelArgs {
+        channel: UPDATE_CHANNEL_STABLE,
+    })
+    .unwrap();
+    rt.dispatch_wire(
+        METHOD_APPLICATION_SET_UPDATE_CHANNEL,
+        &back_req,
+        &mut no_cap,
+    )
+    .unwrap();
+
+    let raw = rt
+        .dispatch_wire(METHOD_APPLICATION_CHECK_UPDATES, b"{}", &mut no_cap)
+        .unwrap();
+    let st: UpdateStatusResult = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(st.status.phase, UPDATE_PHASE_UPDATE_AVAILABLE);
+
+    let raw = rt
+        .dispatch_wire(METHOD_APPLICATION_DOWNLOAD_UPDATE, b"{}", &mut no_cap)
+        .unwrap();
+    let st: UpdateStatusResult = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(st.status.phase, UPDATE_PHASE_READY_TO_APPLY);
+    assert!(!st.status.staged_path.is_empty());
+
+    // Dirty open document prevents applyUpdate from setting exit_requested.
+    author_extruded_part(&mut rt, "UnsavedWirePart", "10 mm");
+    let apply_req = serde_json::to_vec(&ApplyUpdateArgs {
+        privileged_pkg: false,
+    })
+    .unwrap();
+    rt.dispatch_wire(METHOD_APPLICATION_APPLY_UPDATE, &apply_req, &mut no_cap)
+        .unwrap();
+    assert!(!rt.exit_requested());
+
+    let doc_id = rt.workspace().active_document_id().unwrap();
+    rt.workspace_mut().close_document(doc_id, true).unwrap();
+    rt.dispatch_wire(METHOD_APPLICATION_APPLY_UPDATE, &apply_req, &mut no_cap)
+        .unwrap();
+    assert!(rt.exit_requested());
+
+    // Package-managed origin invokes pkexec when privileged_pkg = true.
+    drop(rt);
+    let pkg_calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut rt_pkg = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    rt_pkg.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+        true,
+        pkg_calls.clone(),
+    ));
+    let priv_req = serde_json::to_vec(&ApplyUpdateArgs {
+        privileged_pkg: true,
+    })
+    .unwrap();
+    rt_pkg
+        .dispatch_wire(METHOD_APPLICATION_APPLY_UPDATE, &priv_req, &mut no_cap)
+        .unwrap();
+    assert!(
+        pkg_calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|c| c == "pkexec apt-get install -y --only-upgrade oblikovati")
+    );
 }

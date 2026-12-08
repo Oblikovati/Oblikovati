@@ -43,5 +43,6 @@ pub use project::{DesignProject, ResolvedReference};
 pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
 pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
+pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};

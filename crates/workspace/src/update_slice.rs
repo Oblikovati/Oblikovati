@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `CommandSlice` for `Help.CheckForUpdates` (`#4315`, `ADR-0048`).
 
-use oblikovati_api::types::{BASE_ENVIRONMENT, LARGE_ICON_BUTTON, ZERO_DOC_RIBBON};
+use oblikovati_api::{
+    types::{BASE_ENVIRONMENT, LARGE_ICON_BUTTON, ZERO_DOC_RIBBON},
+    wire::{
+        METHOD_APPLICATION_APPLY_UPDATE, METHOD_APPLICATION_CHECK_UPDATES,
+        METHOD_APPLICATION_DOWNLOAD_UPDATE, METHOD_APPLICATION_SET_UPDATE_CHANNEL,
+        METHOD_APPLICATION_UPDATE_STATUS,
+    },
+};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
     CommandSlice, CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue,
@@ -71,8 +78,13 @@ impl CommandSlice for CheckForUpdatesSlice {
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
-        // Upstream `Oblikovati.API v0.170.0` wire endpoints tracked in api-delta-m51-updater.md.
-        Surface::Provided(Vec::new())
+        Surface::Provided(vec![
+            WireEndpoint::host_command(METHOD_APPLICATION_UPDATE_STATUS, "Read updater status"),
+            WireEndpoint::host_command(METHOD_APPLICATION_CHECK_UPDATES, "Check for updates"),
+            WireEndpoint::host_command(METHOD_APPLICATION_DOWNLOAD_UPDATE, "Download update"),
+            WireEndpoint::host_command(METHOD_APPLICATION_APPLY_UPDATE, "Apply update"),
+            WireEndpoint::host_command(METHOD_APPLICATION_SET_UPDATE_CHANNEL, "Set update channel"),
+        ])
     }
 }
 

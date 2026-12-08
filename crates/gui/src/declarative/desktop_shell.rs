@@ -49,14 +49,7 @@ pub struct DeclarativeFrameOutput {
     pub popup_open: bool,
 }
 
-/// Complete declarative ImGui shell for `DesktopRuntime` (zero legacy `Gui*` dialog structs).
-pub struct DeclarativeDesktopShell {
-    context: Context,
-    dock_lifecycle: DockRegistry,
-    #[cfg(test)]
-    _test_context_lease: crate::test_context::TestContextLease,
-    atlas: GuiAtlas,
-    resources: GuiTextureResources,
+struct ShellWidgets {
     ribbon: DeclarativeRibbon,
     quick_access: DeclarativeQuickAccess,
     command_search: CatalogCommandSearch,
@@ -69,6 +62,92 @@ pub struct DeclarativeDesktopShell {
     show_key_tips: bool,
 }
 
+impl ShellWidgets {
+    fn new() -> Self {
+        Self {
+            ribbon: DeclarativeRibbon::default(),
+            quick_access: DeclarativeQuickAccess::with_commands([
+                "Create.Extrude",
+                "Modify.Fillet",
+                "Modify.Chamfer",
+            ]),
+            command_search: CatalogCommandSearch::default(),
+            command_window: DeclarativeCommandWindow::default(),
+            property_panel: GenericPropertyPanel::default(),
+            model_browser: DeclarativeModelBrowser::default(),
+            software_update: DeclarativeSoftwareUpdate::default(),
+            customize: DeclarativeCustomize::default(),
+            customize_open: false,
+            show_key_tips: false,
+        }
+    }
+
+    fn register_dockables(&self, registry: &mut DockRegistry) -> Result<(), String> {
+        self.command_window.register_dockable(registry)?;
+        self.property_panel.register_dockable(registry)?;
+        self.model_browser.register_dockable(registry)?;
+        self.software_update.register_dockable(registry)
+    }
+
+    fn draw_chrome(
+        &mut self,
+        ui: &imgui::Ui,
+        input: &DeclarativeFrameInput<'_>,
+        panel_events: &mut Vec<crate::declarative::PropertyPanelEvent>,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        let logical = ui.io().display_size;
+        draw_top_chrome(
+            ui,
+            logical[0],
+            input,
+            &self.quick_access,
+            self.show_key_tips,
+            &mut self.command_search,
+            &mut self.ribbon,
+            &mut self.customize_open,
+            events,
+        );
+        draw_dockspace(ui, logical);
+        self.draw_docked_windows(ui, input, panel_events, events);
+        let badge = self.software_update.snapshot().status_bar_badge();
+        draw_status_bar(ui, logical, input.status, badge.as_deref(), events);
+    }
+
+    fn draw_docked_windows(
+        &mut self,
+        ui: &imgui::Ui,
+        input: &DeclarativeFrameInput<'_>,
+        panel_events: &mut Vec<crate::declarative::PropertyPanelEvent>,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        self.model_browser
+            .draw(ui, input.document_title, input.browser_rows, events);
+        self.property_panel.draw(ui, None, panel_events);
+        self.command_window.draw(ui, input.repl, events);
+        self.software_update.draw(ui, events);
+        draw_customize_window(
+            ui,
+            input.router,
+            &self.quick_access,
+            &mut self.customize,
+            &mut self.customize_open,
+            events,
+        );
+    }
+}
+
+/// Complete declarative ImGui shell for `DesktopRuntime` (zero legacy `Gui*` dialog structs).
+pub struct DeclarativeDesktopShell {
+    context: Context,
+    dock_lifecycle: DockRegistry,
+    #[cfg(test)]
+    _test_context_lease: crate::test_context::TestContextLease,
+    atlas: GuiAtlas,
+    resources: GuiTextureResources,
+    widgets: ShellWidgets,
+}
+
 impl DeclarativeDesktopShell {
     /// Construct a fresh declarative ImGui shell with all dockable windows registered.
     pub fn new() -> Result<Self, String> {
@@ -78,19 +157,8 @@ impl DeclarativeDesktopShell {
         let atlas = configure_owner_context(&mut context)?;
         let resources = GuiTextureResources::new(atlas.clone(), [])?;
         let mut dock_lifecycle = DockRegistry::default();
-        let command_window = DeclarativeCommandWindow::default();
-        let property_panel = GenericPropertyPanel::default();
-        let model_browser = DeclarativeModelBrowser::default();
-        let software_update = DeclarativeSoftwareUpdate::default();
-        command_window.register_dockable(&mut dock_lifecycle)?;
-        property_panel.register_dockable(&mut dock_lifecycle)?;
-        model_browser.register_dockable(&mut dock_lifecycle)?;
-        software_update.register_dockable(&mut dock_lifecycle)?;
-        let quick_access = DeclarativeQuickAccess::with_commands([
-            "Create.Extrude",
-            "Modify.Fillet",
-            "Modify.Chamfer",
-        ]);
+        let widgets = ShellWidgets::new();
+        widgets.register_dockables(&mut dock_lifecycle)?;
         Ok(Self {
             context,
             dock_lifecycle,
@@ -98,16 +166,7 @@ impl DeclarativeDesktopShell {
             _test_context_lease: test_context_lease,
             atlas,
             resources,
-            ribbon: DeclarativeRibbon::default(),
-            quick_access,
-            command_search: CatalogCommandSearch::default(),
-            command_window,
-            property_panel,
-            model_browser,
-            software_update,
-            customize: DeclarativeCustomize::default(),
-            customize_open: false,
-            show_key_tips: false,
+            widgets,
         })
     }
 
@@ -120,84 +179,84 @@ impl DeclarativeDesktopShell {
     }
 
     pub fn open_property_panel(&mut self, spec: PropertyPanelSpec) {
-        self.property_panel.open(spec);
+        self.widgets.property_panel.open(spec);
     }
 
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
-        self.property_panel.update_spec(spec);
+        self.widgets.property_panel.update_spec(spec);
     }
 
     pub fn close_property_panel(&mut self) {
-        self.property_panel.close();
+        self.widgets.property_panel.close();
     }
 
     pub fn property_panel(&self) -> &GenericPropertyPanel {
-        &self.property_panel
+        &self.widgets.property_panel
     }
 
     pub fn property_panel_mut(&mut self) -> &mut GenericPropertyPanel {
-        &mut self.property_panel
+        &mut self.widgets.property_panel
     }
 
     pub fn command_window(&self) -> &DeclarativeCommandWindow {
-        &self.command_window
+        &self.widgets.command_window
     }
 
     pub fn command_window_mut(&mut self) -> &mut DeclarativeCommandWindow {
-        &mut self.command_window
+        &mut self.widgets.command_window
     }
 
     pub fn command_search(&self) -> &CatalogCommandSearch {
-        &self.command_search
+        &self.widgets.command_search
     }
 
     pub fn command_search_mut(&mut self) -> &mut CatalogCommandSearch {
-        &mut self.command_search
+        &mut self.widgets.command_search
     }
 
     pub fn quick_access(&self) -> &DeclarativeQuickAccess {
-        &self.quick_access
+        &self.widgets.quick_access
     }
 
     pub fn quick_access_mut(&mut self) -> &mut DeclarativeQuickAccess {
-        &mut self.quick_access
+        &mut self.widgets.quick_access
     }
 
     pub fn model_browser(&self) -> &DeclarativeModelBrowser {
-        &self.model_browser
+        &self.widgets.model_browser
     }
 
     pub fn model_browser_mut(&mut self) -> &mut DeclarativeModelBrowser {
-        &mut self.model_browser
+        &mut self.widgets.model_browser
     }
 
     pub fn software_update(&self) -> &DeclarativeSoftwareUpdate {
-        &self.software_update
+        &self.widgets.software_update
     }
 
     pub fn software_update_mut(&mut self) -> &mut DeclarativeSoftwareUpdate {
-        &mut self.software_update
+        &mut self.widgets.software_update
     }
 
     pub fn set_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
-        self.software_update.set_snapshot(snapshot);
+        self.widgets.software_update.set_snapshot(snapshot);
     }
 
     pub fn ribbon_mut(&mut self) -> &mut DeclarativeRibbon {
-        &mut self.ribbon
+        &mut self.widgets.ribbon
     }
 
     pub fn show_key_tips(&self) -> bool {
-        self.show_key_tips
+        self.widgets.show_key_tips
     }
 
     pub fn set_show_key_tips(&mut self, show: bool) {
-        self.show_key_tips = show;
+        self.widgets.show_key_tips = show;
     }
 
     /// Forward a `KeyboardRouter` decision (`BeginCommandTyping`) into the docked Command Window.
     pub fn apply_route_decision(&mut self, decision: &RouteDecision) -> bool {
-        self.command_window.apply_route_decision(decision)
+        self.widgets.command_window.apply_route_decision(decision)
     }
 
     /// Compile one declarative ImGui frame and return its owned `GuiFrame` packet and UI events.
@@ -227,52 +286,26 @@ impl DeclarativeDesktopShell {
         let mut panel_events = Vec::new();
         let ui = self.context.frame();
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
-        let logical = ui.io().display_size;
-        draw_top_chrome(
-            ui,
-            logical[0],
-            input,
-            &self.quick_access,
-            self.show_key_tips,
-            &mut self.command_search,
-            &mut self.ribbon,
-            &mut self.customize_open,
-            events,
-        );
-        draw_dockspace(ui, logical);
-        self.model_browser
-            .draw(ui, input.document_title, input.browser_rows, events);
-        self.property_panel.draw(ui, None, &mut panel_events);
-        self.command_window.draw(ui, input.repl, events);
-        self.software_update.draw(ui, events);
-        draw_customize_window(
-            ui,
-            input.router,
-            &self.quick_access,
-            &mut self.customize,
-            &mut self.customize_open,
-            events,
-        );
-        draw_status_bar(
-            ui,
-            logical,
-            input.status,
-            self.software_update
-                .snapshot()
-                .status_bar_badge()
-                .as_deref(),
-            events,
-        );
+        self.widgets
+            .draw_chrome(ui, input, &mut panel_events, events);
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
-        let popup = crate::widget_abi::any_popup_open(ui);
-        let want_text = ui.io().want_text_input;
-        let mut cap = input_capture(ui.io());
-        cap.popup = popup;
-        for pe in panel_events {
-            events.push(DeclarativeGuiEvent::PropertyPanel(pe));
-        }
-        Ok((cap, want_text, popup))
+        Ok(collect_frame_capture(ui, panel_events, events))
     }
+}
+
+fn collect_frame_capture(
+    ui: &imgui::Ui,
+    panel_events: Vec<crate::declarative::PropertyPanelEvent>,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) -> (GuiInputCapture, bool, bool) {
+    let popup = crate::widget_abi::any_popup_open(ui);
+    let want_text = ui.io().want_text_input;
+    let mut cap = input_capture(ui.io());
+    cap.popup = popup;
+    for pe in panel_events {
+        events.push(DeclarativeGuiEvent::PropertyPanel(pe));
+    }
+    (cap, want_text, popup)
 }
 
 fn prepare_frame_io(
@@ -296,6 +329,22 @@ fn prepare_frame_io(
     Ok(())
 }
 
+const CHROME_BAR_FLAGS: WindowFlags = WindowFlags::from_bits_truncate(
+    WindowFlags::NO_TITLE_BAR.bits()
+        | WindowFlags::NO_RESIZE.bits()
+        | WindowFlags::NO_MOVE.bits()
+        | WindowFlags::NO_SCROLLBAR.bits()
+        | WindowFlags::NO_COLLAPSE.bits()
+        | WindowFlags::NO_DOCKING.bits(),
+);
+
+const DOCKSPACE_FLAGS: WindowFlags = WindowFlags::from_bits_truncate(
+    CHROME_BAR_FLAGS.bits()
+        | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS.bits()
+        | WindowFlags::NO_NAV_FOCUS.bits()
+        | WindowFlags::NO_BACKGROUND.bits(),
+);
+
 #[allow(clippy::too_many_arguments)]
 fn draw_top_chrome(
     ui: &imgui::Ui,
@@ -309,14 +358,8 @@ fn draw_top_chrome(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     crate::widget_abi::window_geometry(ui, [0., 0.], [width, TOP_CHROME_HEIGHT], Condition::Always);
-    let flags = WindowFlags::NO_TITLE_BAR
-        | WindowFlags::NO_RESIZE
-        | WindowFlags::NO_MOVE
-        | WindowFlags::NO_SCROLLBAR
-        | WindowFlags::NO_COLLAPSE
-        | WindowFlags::NO_DOCKING;
     ui.window("##declarative-top-chrome")
-        .flags(flags)
+        .flags(CHROME_BAR_FLAGS)
         .build(|| {
             quick_access.draw(ui, input.catalog, show_key_tips, events);
             ui.same_line();
@@ -338,16 +381,8 @@ fn draw_dockspace(ui: &imgui::Ui, logical: [f32; 2]) {
         [logical[0], height],
         Condition::Always,
     );
-    let flags = WindowFlags::NO_TITLE_BAR
-        | WindowFlags::NO_COLLAPSE
-        | WindowFlags::NO_RESIZE
-        | WindowFlags::NO_MOVE
-        | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS
-        | WindowFlags::NO_NAV_FOCUS
-        | WindowFlags::NO_BACKGROUND
-        | WindowFlags::NO_DOCKING;
     ui.window("##declarative-workspace-host")
-        .flags(flags)
+        .flags(DOCKSPACE_FLAGS)
         .build(|| {
             let _ = crate::widget_abi::workspace_dockspace(ui, [logical[0], height]);
         });
@@ -369,9 +404,7 @@ fn draw_customize_window(
     ui.window("Customize Commands")
         .opened(&mut open)
         .collapsible(false)
-        .build(|| {
-            customize.draw(ui, router, quick_access, events);
-        });
+        .build(|| customize.draw(ui, router, quick_access, events));
     *customize_open = open;
 }
 
@@ -389,14 +422,8 @@ fn draw_status_bar(
         [logical[0], STATUS_BAR_HEIGHT],
         Condition::Always,
     );
-    let flags = WindowFlags::NO_TITLE_BAR
-        | WindowFlags::NO_RESIZE
-        | WindowFlags::NO_MOVE
-        | WindowFlags::NO_SCROLLBAR
-        | WindowFlags::NO_COLLAPSE
-        | WindowFlags::NO_DOCKING;
     ui.window("##declarative-status-bar")
-        .flags(flags)
+        .flags(CHROME_BAR_FLAGS)
         .build(|| {
             ui.text(status.unwrap_or("Ready"));
             if let Some(badge) = update_badge {

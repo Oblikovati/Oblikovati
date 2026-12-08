@@ -11,12 +11,17 @@ pub mod native_loop;
 pub mod scene_upload;
 #[cfg(test)]
 mod tests;
+pub mod updater_bridge;
+#[cfg(test)]
+pub(crate) mod updater_test_fakes;
+mod updater_wire;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod wire_server;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use native_loop::{run_desktop_documents, run_desktop_documents_with_automation};
+pub use updater_bridge::RuntimeUpdater;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use wire_server::run_wire_stdio;
 
@@ -83,6 +88,8 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     frames_rendered: u64,
     exit_requested: bool,
     auto_update_check: bool,
+    startup_update_checked: bool,
+    updater: RuntimeUpdater,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -90,11 +97,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
         let workspace = Workspace::new(files);
         let camera = scene_upload::build_viewport_camera(workspace.camera());
+        let version = version.into();
+        let updater = RuntimeUpdater::for_runtime(&version);
+        let mut shell = DeclarativeDesktopShell::new()?;
+        shell.set_update_snapshot(updater.snapshot(false));
         Ok(Self {
             workspace,
             guids: DesktopGuidSource::default(),
-            version: version.into(),
-            shell: DeclarativeDesktopShell::new()?,
+            version,
+            shell,
             last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
             current_camera: camera,
@@ -113,6 +124,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             auto_update_check: std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
                 .map(|v| v != "1")
                 .unwrap_or(true),
+            startup_update_checked: false,
+            updater,
         })
     }
 
@@ -174,6 +187,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub fn set_auto_update_check(&mut self, enabled: bool) {
         self.auto_update_check = enabled;
+    }
+
+    /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
+    pub fn set_updater(&mut self, updater: RuntimeUpdater) {
+        let dirty = self.has_unsaved_documents();
+        self.shell.set_update_snapshot(updater.snapshot(dirty));
+        self.updater = updater;
+    }
+
+    /// Returns `true` when any open workspace document has unsaved edits.
+    pub fn has_unsaved_documents(&self) -> bool {
+        self.workspace
+            .documents()
+            .values()
+            .any(|doc| doc.is_dirty())
+    }
+
+    /// Run a one-shot startup update check when `auto_update_check` is enabled.
+    pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
+        if !self.auto_update_check || self.startup_update_checked {
+            return false;
+        }
+        self.startup_update_checked = true;
+        self.perform_update_check();
+        true
     }
 
     /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
@@ -377,11 +415,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let has_unsaved = self.has_unsaved_documents();
         let mut adapter = RuntimeDisplayAdapter {
             capture,
             pending_events: &mut self.pending_events,
             normal_debug: &mut self.normal_debug,
             mesh_colors: &mut self.mesh_colors,
+            updater: &mut self.updater,
+            shell: &mut self.shell,
+            exit_requested: &mut self.exit_requested,
+            has_unsaved,
         };
         let host = DisplayHost::new(
             &mut self.workspace,
@@ -398,6 +441,10 @@ struct RuntimeDisplayAdapter<'a> {
     pending_events: &'a mut Vec<ViewportEvent>,
     normal_debug: &'a mut bool,
     mesh_colors: &'a mut (bool, bool),
+    updater: &'a mut RuntimeUpdater,
+    shell: &'a mut DeclarativeDesktopShell,
+    exit_requested: &'a mut bool,
+    has_unsaved: bool,
 }
 
 impl DisplaySurface for RuntimeDisplayAdapter<'_> {
@@ -415,6 +462,21 @@ impl DisplaySurface for RuntimeDisplayAdapter<'_> {
 
     fn set_mesh_colors(&mut self, on: bool, per_triangle: bool) {
         *self.mesh_colors = (on, per_triangle);
+    }
+
+    fn handle_updater_wire(
+        &mut self,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
+        updater_wire::dispatch_runtime_updater(
+            self.updater,
+            self.shell,
+            self.exit_requested,
+            self.has_unsaved,
+            method,
+            request,
+        )
     }
 }
 

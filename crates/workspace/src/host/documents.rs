@@ -40,6 +40,9 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     if method == METHOD_APPLICATION_API_VERSION {
         return Some(api_version());
     }
+    if let Some(reply) = super::updater::try_dispatch(&mut ws.state, version, method, request) {
+        return Some(reply);
+    }
     if method.starts_with("documents.") {
         return try_document(ws, guids, version, method, request);
     }

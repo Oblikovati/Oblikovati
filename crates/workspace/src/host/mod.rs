@@ -10,6 +10,7 @@ mod part_body;
 mod sketch;
 mod sketch_queries;
 mod transactions;
+mod updater;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -81,6 +82,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
         insert_all(&mut methods, documents::METHODS);
+        insert_all(&mut methods, updater::METHODS);
         insert_all(&mut methods, ParameterWireService::QUERY_METHODS);
         insert_all(&mut methods, params_assets::MUTATION_METHODS);
         insert_all(&mut methods, &AssetWireService::QUERY_METHODS);

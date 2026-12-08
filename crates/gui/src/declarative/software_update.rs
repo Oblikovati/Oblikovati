@@ -4,7 +4,7 @@
 use super::DeclarativeGuiEvent;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
-use imgui::{Condition, Ui};
+use imgui::{Condition, ProgressBar, Ui};
 
 /// Canonical docked title & stable identity for the declarative Software Update window.
 pub const DECLARATIVE_SOFTWARE_UPDATE_TITLE: &str = "Software Update###declarative-software-update";
@@ -16,6 +16,7 @@ pub struct SoftwareUpdateSnapshot {
     pub channel: String,
     pub origin_badge: String,
     pub package_manager_command: Option<String>,
+    pub privileged_package_command: Option<String>,
     pub available_version: Option<String>,
     pub release_notes_summary: String,
     pub download_progress: Option<f32>,
@@ -31,6 +32,7 @@ impl Default for SoftwareUpdateSnapshot {
             channel: "stable".into(),
             origin_badge: "Standalone".into(),
             package_manager_command: None,
+            privileged_package_command: None,
             available_version: None,
             release_notes_summary: String::new(),
             download_progress: None,
@@ -87,7 +89,7 @@ impl DeclarativeSoftwareUpdate {
             return;
         }
         let mut open = true;
-        crate::widget_abi::window_size(ui, [420., 300.], Condition::FirstUseEver);
+        crate::widget_abi::window_size(ui, [440., 320.], Condition::FirstUseEver);
         Self::dockable_window(ui, DECLARATIVE_SOFTWARE_UPDATE_TITLE, &mut open).build(|| {
             draw_header(ui, &self.snapshot);
             draw_availability(ui, &self.snapshot);
@@ -113,10 +115,7 @@ fn draw_availability(ui: &Ui, snap: &SoftwareUpdateSnapshot) {
         ui.text_wrapped(&snap.release_notes_summary);
     }
     if let Some(progress) = snap.download_progress {
-        ui.text(format!(
-            "Download Progress: {:.0}%",
-            progress.clamp(0.0, 1.0) * 100.0
-        ));
+        draw_download_progress(ui, progress);
     }
     if let Some(cmd) = &snap.package_manager_command {
         ui.separator();
@@ -125,21 +124,58 @@ fn draw_availability(ui: &Ui, snap: &SoftwareUpdateSnapshot) {
     }
 }
 
+fn draw_download_progress(ui: &Ui, raw: f32) {
+    let clamped = if raw.is_finite() {
+        raw.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let overlay = format!("{:.0}%", clamped * 100.0);
+    ProgressBar::new(clamped)
+        .size([380.0, 20.0])
+        .overlay_text(&overlay)
+        .build(ui);
+}
+
 fn draw_actions(ui: &Ui, snap: &SoftwareUpdateSnapshot, events: &mut Vec<DeclarativeGuiEvent>) {
     ui.separator();
     if ui.button("Check for Updates") {
         events.push(DeclarativeGuiEvent::CheckForUpdates);
     }
     if snap.package_manager_command.is_some() {
+        draw_package_manager_button(ui, snap, events);
         return;
     }
-    if snap.available_version.is_some() && !snap.ready_to_apply {
-        ui.same_line();
-        if ui.button("Download Update") {
-            events.push(DeclarativeGuiEvent::DownloadUpdate);
-        }
-    }
+    draw_download_button(ui, snap, events);
     draw_apply_button(ui, snap, events);
+}
+
+fn draw_package_manager_button(
+    ui: &Ui,
+    snap: &SoftwareUpdateSnapshot,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) {
+    if snap.privileged_package_command.is_none() {
+        return;
+    }
+    ui.same_line();
+    if ui.button("Upgrade via System Package Manager") {
+        events.push(DeclarativeGuiEvent::UpgradeViaPackageManager);
+    }
+}
+
+fn draw_download_button(
+    ui: &Ui,
+    snap: &SoftwareUpdateSnapshot,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) {
+    if snap.available_version.is_none() || snap.ready_to_apply {
+        return;
+    }
+    ui.same_line();
+    if ui.button("Download Update") {
+        events.push(DeclarativeGuiEvent::DownloadUpdate);
+    }
 }
 
 fn draw_apply_button(
@@ -151,10 +187,10 @@ fn draw_apply_button(
         return;
     }
     if snap.has_unsaved_documents {
-        ui.text_wrapped("Unsaved documents will be saved before restarting to upgrade.");
+        ui.text_wrapped("Save all modified documents before restarting to upgrade.");
     }
     let label = if snap.has_unsaved_documents {
-        "Save & Restart to Upgrade"
+        "Save Documents Before Restart"
     } else {
         "Restart to Upgrade"
     };
