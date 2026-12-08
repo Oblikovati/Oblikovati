@@ -16,7 +16,7 @@ impl ViewTarget {
     }
     pub fn window(&self) -> Handle<dyn AspectWindow> {
         match self {
-            #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+            #[cfg(any(target_os = "linux", target_os = "macos", target_arch = "wasm32"))]
             Self::Native(native) => native.window(),
             #[cfg(target_os = "windows")]
             Self::Native(native) => native.window.cast(),
@@ -25,7 +25,7 @@ impl ViewTarget {
     }
     pub fn extent(&self) -> [u32; 2] {
         let window = self.window();
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         if let Self::Native(native) = self {
             native.refresh_extent();
         }

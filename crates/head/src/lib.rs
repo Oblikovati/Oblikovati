@@ -4,7 +4,7 @@
 #[macro_use]
 #[path = "unit_tests/document_fixture_path.rs"]
 mod document_fixture_path;
-#[cfg(any(target_os = "linux", target_os = "windows", test))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 mod accessibility;
 #[cfg(any(
     target_os = "linux",
@@ -22,9 +22,12 @@ mod native_services;
 mod part_view_display;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod sketch_points_xlsx;
-#[cfg(all(
-    any(test, feature = "test-support"),
-    any(target_os = "linux", target_os = "windows")
+#[cfg(any(
+    all(
+        any(test, feature = "test-support"),
+        any(target_os = "linux", target_os = "windows")
+    ),
+    all(test, target_os = "macos")
 ))]
 pub(crate) use oblikovati_gui::test_context_lease as test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -36,7 +39,7 @@ mod addin_discovery;
 mod arguments;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub(crate) mod sketch_image_decode;
-pub use arguments::{HeadCommand, HeadOptions, parse_arguments};
+pub use arguments::{HeadCommand, HeadOptions, HeadSummary, parse_arguments};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod camera_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -62,7 +65,12 @@ pub use native::{run_native, run_native_documents};
 mod startup;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use startup::run_window_with_documents;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod capture_png;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod window_capture;
@@ -123,7 +131,12 @@ mod work_sketch_forwarding;
 mod work_status;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_theme;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub use capture_png::{NativeWindowCaptureFiles, WindowCaptureFiles};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use window_capture::{DesktopWindowCaptures, WindowCaptureJob};
@@ -149,7 +162,12 @@ pub use owner::surfacing_viewport::{
     SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR, SURFACING_HULL_COLOR,
     SURFACING_ISOPARM_COLOR,
 };
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub mod runtime;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[doc(hidden)]
@@ -157,9 +175,14 @@ pub mod runtime;
 pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use runtime::run_desktop_documents;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub use runtime::{DesktopRuntime, DisplayHost};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod observations;
@@ -212,19 +235,23 @@ fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> R
     }
     runtime::run_desktop_documents(options, documents).map(|_| ())
 }
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
-fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {
-    Err("desktop target: expected a Windows or Linux desktop".into())
+#[cfg(target_os = "macos")]
+fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> Result<(), String> {
+    runtime::run_desktop_documents(options, documents).map(|_| ())
 }
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {
+    Err("desktop target: expected a Linux, Windows, or macOS desktop".into())
+}
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn launch_wire_stdio(documents: &[std::path::PathBuf]) -> Result<(), String> {
     runtime::run_wire_stdio(documents)
 }
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_wire_stdio(_: &[std::path::PathBuf]) -> Result<(), String> {
-    Err("desktop target: expected a Windows or Linux desktop".into())
+    Err("desktop target: expected a Linux, Windows, or macOS desktop".into())
 }
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn launch_automation_window(
     options: HeadOptions,
     listen: &str,
@@ -232,13 +259,13 @@ fn launch_automation_window(
 ) -> Result<(), String> {
     runtime::run_desktop_documents_with_automation(options, documents, Some(listen)).map(|_| ())
 }
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_automation_window(
     _: HeadOptions,
     _: &str,
     _: &[std::path::PathBuf],
 ) -> Result<(), String> {
-    Err("desktop target: expected a Windows or Linux desktop".into())
+    Err("desktop target: expected a Linux, Windows, or macOS desktop".into())
 }
 fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
     writeln!(output, "{text}")

@@ -13,6 +13,7 @@ pub use clipboard::{NativeClipboardEndpoint, NativeClipboardHandoff, NativeClipb
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",
+    target_os = "macos",
     target_arch = "wasm32",
     test
 ))]
@@ -53,21 +54,55 @@ pub use web_input::{
 };
 mod web_clipboard;
 pub use web_clipboard::WebClipboard;
+mod macos_input;
+pub use macos_input::{
+    MACOS_FLAG_COMMAND, MACOS_FLAG_CONTROL, MACOS_FLAG_OPTION, MACOS_FLAG_SHIFT, ScrollAccumulator,
+    appkit_point_to_physical, is_supported_open_document, macos_keycode_to_physical,
+    macos_modifier_flags, macos_text_chars, physical_to_logical_size,
+};
 #[cfg(target_os = "linux")]
 mod linux;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod macos;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod renderer;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod runtime;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod scene;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod target;
 #[cfg(target_os = "linux")]
 mod wayland;
 #[cfg(target_os = "linux")]
 pub use wayland::clipboard::WaylandClipboard;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub mod web;
 #[cfg(target_os = "windows")]
 #[allow(unsafe_code)]
@@ -77,12 +112,23 @@ mod win32;
 mod x11;
 #[cfg(target_os = "linux")]
 use linux as native;
+#[cfg(target_os = "macos")]
+use macos as native;
+#[cfg(target_os = "macos")]
+pub use macos::{
+    MacosClipboard, drain_macos_menu_commands, drain_macos_open_documents,
+    take_macos_terminate_requested,
+};
 #[cfg(target_arch = "wasm32")]
 use web as native;
 #[cfg(target_os = "windows")]
 use win32 as native;
 #[cfg(target_os = "windows")]
 pub use win32::WindowsClipboard;
+#[cfg(target_os = "macos")]
+#[path = "macos/wake.rs"]
+#[allow(unsafe_code)]
+mod wake;
 #[cfg(target_os = "windows")]
 #[path = "win32/wake.rs"]
 #[allow(unsafe_code)]
@@ -90,12 +136,22 @@ mod wake;
 #[cfg(target_arch = "wasm32")]
 #[path = "web/wake.rs"]
 mod wake;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub use runtime::{Viewport, ViewportRuntime};
 
 #[cfg(target_os = "linux")]
 mod wake;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub use wake::{ViewportReady, ViewportWake};
 
 #[path = "gui/packet.rs"]
@@ -104,10 +160,20 @@ mod gui_packet;
 mod gui_resources;
 pub use gui_packet::{GuiAtlas, GuiBatch, GuiFrame, GuiVertex};
 pub use gui_resources::{GuiTextureKey, GuiTextureResources, GuiTextureSource};
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 #[path = "gui/render.rs"]
 mod gui_render;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub use gui_render::{GuiFrameCompiler, compile_gui_frame};
 
 mod sketch_preview;
@@ -115,10 +181,20 @@ pub use sketch_preview::ViewportSketchPreview;
 mod spatial_preview;
 pub use spatial_preview::ViewportSpatialPreview;
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod camera_transition;
 mod sketch_camera;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 pub use camera_transition::ViewportCameraTransition;
 
 mod sketch_display;

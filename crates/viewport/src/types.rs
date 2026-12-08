@@ -115,6 +115,7 @@ impl ViewportCamera {
     #[cfg(any(
         target_os = "linux",
         target_os = "windows",
+        target_os = "macos",
         target_arch = "wasm32",
         test
     ))]
@@ -214,6 +215,7 @@ pub enum ViewportEvent {
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",
+    target_os = "macos",
     target_arch = "wasm32",
     test
 ))]

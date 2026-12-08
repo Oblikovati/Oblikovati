@@ -143,7 +143,7 @@ fn wait_for_native_sources(
     })
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn wait_for_native_sources(
     main: &NativeWindow,
     additional: &[&NativeWindow],

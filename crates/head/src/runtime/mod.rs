@@ -6,7 +6,9 @@
 pub mod display_host;
 mod events;
 pub mod input_routing;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(target_os = "macos")]
+mod macos_accessibility;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
 #[cfg(test)]
@@ -15,17 +17,17 @@ pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use native_loop::{run_desktop_documents, run_desktop_documents_with_automation};
 pub use updater_bridge::RuntimeUpdater;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
-#[cfg(any(target_os = "linux", target_os = "windows", test))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 use crate::accessibility::frame::FrameSemantics;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
@@ -392,7 +394,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
-    #[cfg(any(target_os = "linux", target_os = "windows", test))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub(crate) fn frame_semantics(&self, extent: [u32; 2]) -> FrameSemantics {
         let width = f64::from(extent[0].max(1));
         FrameSemantics {
@@ -410,7 +412,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
-    #[cfg(any(target_os = "linux", target_os = "windows", test))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         self.frame_semantics(extent).tree()
     }

@@ -80,6 +80,7 @@ pub enum ViewportNavigation {
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",
+    target_os = "macos",
     target_arch = "wasm32",
     test
 ))]
@@ -116,6 +117,7 @@ impl ViewportNavigation {
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",
+    target_os = "macos",
     target_arch = "wasm32",
     test
 ))]

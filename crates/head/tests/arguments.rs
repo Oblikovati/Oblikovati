@@ -115,6 +115,14 @@ fn literal_separator_accepts_leading_dash_names_without_interpreting_flags() {
         HeadCommand::Window(HeadOptions::default())
     );
 }
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_launch_services_psn_argument_is_ignored() {
+    assert_eq!(
+        parse_arguments(&["-psn_0_123456".into()]).unwrap(),
+        HeadCommand::Window(HeadOptions::default())
+    );
+}
 #[cfg(unix)]
 #[test]
 fn duplicate_options_and_invalid_document_operands_are_refused_without_io() {

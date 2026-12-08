@@ -6,11 +6,7 @@ pub enum HeadPresentation {
     Completed,
     SurfaceChanged,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct HeadSummary {
-    pub attempts: u64,
-    pub completed: u64,
-}
+pub use crate::arguments::HeadSummary;
 mod gui;
 mod wire_command;
 pub(crate) use wire_command::execute_command;

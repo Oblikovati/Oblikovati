@@ -18,7 +18,7 @@ const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
 const EVENT_POLL_LIMIT: usize = 64;
 const IDLE_SLEEP_MS: u64 = 16;
 
-/// Launch the live `Workspace`-backed desktop application on Linux or Windows.
+/// Launch the live `Workspace`-backed desktop application on Linux, Windows, or macOS.
 pub fn run_desktop_documents(
     options: HeadOptions,
     documents: &[PathBuf],
@@ -102,7 +102,9 @@ fn step_desktop_iteration(
     state: &mut LoopState,
 ) -> Result<(), String> {
     drain_automation_rpc(desktop, view, automation);
-    pump_window_events(desktop, view)?;
+    pump_window_events(desktop, view, accessibility)?;
+    #[cfg(target_os = "macos")]
+    drain_macos_lifecycle(desktop);
     if desktop.exit_requested() {
         return Ok(());
     }
@@ -131,11 +133,29 @@ fn drain_automation_rpc(
 fn pump_window_events(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
+    #[allow(unused_variables)] accessibility: &mut PlatformAccessibility,
 ) -> Result<(), String> {
     for event in view.poll_events(EVENT_POLL_LIMIT)? {
+        #[cfg(target_os = "macos")]
+        if let oblikovati_viewport::ViewportEvent::Focus(focused) = event
+            && let Some(adapter) = accessibility.as_mut()
+        {
+            adapter.set_focus(focused);
+        }
         desktop.push_viewport_event(event);
     }
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn drain_macos_lifecycle(desktop: &mut DesktopRuntime<NativeDocumentFiles>) {
+    let opened = oblikovati_viewport::drain_macos_open_documents();
+    if !opened.is_empty() {
+        let _ = desktop.open_initial_paths(&opened);
+    }
+    for command_id in oblikovati_viewport::drain_macos_menu_commands() {
+        let _ = desktop.start_command(&command_id);
+    }
 }
 
 fn render_frame_step(
@@ -214,6 +234,9 @@ type PlatformAccessibility = crate::accessibility::unix::UnixFrameAccessibility;
 #[cfg(target_os = "windows")]
 type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameAccessibility>;
 
+#[cfg(target_os = "macos")]
+type PlatformAccessibility = Option<super::macos_accessibility::MacosFrameAccessibility>;
+
 #[cfg(target_os = "linux")]
 fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
     let options = ViewportOptions {
@@ -252,6 +275,25 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
     Ok((view, adapter, runtime))
 }
 
+#[cfg(target_os = "macos")]
+fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+    let options = ViewportOptions {
+        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
+            == Some(std::ffi::OsStr::new("1")),
+        ..ViewportOptions::default()
+    };
+    let runtime = ViewportRuntime::new(options)?;
+    let wake = ViewportWake::new()?;
+    let mut adapter = None;
+    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |view_ptr| {
+        let signal = wake.clone();
+        adapter = super::macos_accessibility::MacosFrameAccessibility::new(view_ptr, move || {
+            let _ = signal.wake();
+        });
+    })?;
+    Ok((view, adapter, runtime))
+}
+
 #[cfg(target_os = "linux")]
 fn update_accessibility(
     accessibility: &mut PlatformAccessibility,
@@ -270,7 +312,7 @@ fn update_accessibility(
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn update_accessibility(
     accessibility: &mut PlatformAccessibility,
     _view: &Viewport,
