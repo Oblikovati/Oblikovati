@@ -54,6 +54,44 @@ impl UpdateChannel {
             Self::Nightly => "{8A4F2C1E-6B3D-4E91-9A02-7D1F5B8C4E02}",
         }
     }
+
+    /// macOS `CFBundleIdentifier` for this channel (`ADR-0049`).
+    pub const fn macos_bundle_id(self) -> &'static str {
+        match self {
+            Self::Stable => "org.oblikovati.app",
+            Self::Nightly => "org.oblikovati.preview",
+        }
+    }
+
+    /// macOS `.app` bundle directory name for this channel (`ADR-0049`).
+    pub const fn macos_app_name(self) -> &'static str {
+        match self {
+            Self::Stable => "Oblikovati.app",
+            Self::Nightly => "Oblikovati Preview.app",
+        }
+    }
+
+    /// Default signed release manifest HTTPS URL for this channel.
+    pub const fn default_manifest_url(self) -> &'static str {
+        match self {
+            Self::Stable => "https://downloads.oblikovati.org/releases/stable/update-manifest.json",
+            Self::Nightly => {
+                "https://downloads.oblikovati.org/releases/nightly/update-manifest.json"
+            }
+        }
+    }
+
+    /// Default detached Ed25519 signature HTTPS URL for this channel.
+    pub const fn default_signature_url(self) -> &'static str {
+        match self {
+            Self::Stable => {
+                "https://downloads.oblikovati.org/releases/stable/update-manifest.json.sig"
+            }
+            Self::Nightly => {
+                "https://downloads.oblikovati.org/releases/nightly/update-manifest.json.sig"
+            }
+        }
+    }
 }
 
 /// Detected installation mechanism governing whether self-upgrade may mutate files.

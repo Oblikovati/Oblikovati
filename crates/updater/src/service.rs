@@ -16,7 +16,10 @@ use crate::{
     ports::{Clock, CommandExecutor, FileSystem, HttpTransport},
 };
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, path::PathBuf};
+use std::{
+    cmp::Ordering,
+    path::{Path, PathBuf},
+};
 
 /// Lifecycle phase reported to CLI and declarative `Software Update` UI.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -97,16 +100,7 @@ impl<'a> UpdateService<'a> {
         sig_verifier: &'a dyn NativeSignatureVerifier,
     ) -> Self {
         let origin = detect_install_origin(&config.probe, fs, cmd);
-        let status = UpdateStatus {
-            current_version: config.current_version.clone(),
-            channel: config.channel,
-            origin,
-            phase: UpdatePhase::Idle,
-            available: None,
-            staged_path: None,
-            last_checked_unix: None,
-            last_error: None,
-        };
+        let status = initial_status(&config, origin);
         Self {
             config,
             status,
@@ -121,6 +115,11 @@ impl<'a> UpdateService<'a> {
     /// Return the current updater status snapshot.
     pub fn status(&self) -> &UpdateStatus {
         &self.status
+    }
+
+    /// Restore a previously captured [`UpdateStatus`] across short-lived service calls.
+    pub fn restore_status(&mut self, status: UpdateStatus) {
+        self.status = status;
     }
 
     /// Switch the update channel (`stable` / `nightly`) and clear cached availability.
@@ -152,24 +151,14 @@ impl<'a> UpdateService<'a> {
 
     /// Download and SHA-256-verify the matched platform artifact into `staging_dir`.
     pub fn download_available(&mut self) -> Result<DownloadOutcome, UpdaterError> {
-        let artifact = self
-            .status
-            .available
-            .as_ref()
-            .and_then(|a| a.artifact.clone())
-            .ok_or_else(|| {
-                UpdaterError::PolicyViolation(
-                    "no downloadable artifact available for this platform".into(),
-                )
-            })?;
+        let (version, artifact) = self.require_downloadable_artifact()?;
         self.status.phase = UpdatePhase::Downloading;
-        let dest = self.config.staging_dir.join(format!(
-            "oblikovati-{}-{}-{}.pkg",
-            self.status.channel.as_str(),
-            artifact.platform,
-            artifact.arch
-        ));
-        let outcome = download_verified_artifact(&artifact, &dest, self.fs, self.http)?;
+        let dest = self.staged_download_dest(&artifact, &version);
+        let mut outcome = download_verified_artifact(&artifact, &dest, self.fs, self.http)?;
+        if self.status.origin == InstallOrigin::MacOsAppBundle {
+            outcome.staged_path =
+                self.prepare_macos_staged_bundle(&outcome.staged_path, &artifact)?;
+        }
         self.status.staged_path = Some(outcome.staged_path.clone());
         self.status.phase = UpdatePhase::ReadyToApply;
         Ok(outcome)
@@ -184,26 +173,8 @@ impl<'a> UpdateService<'a> {
         {
             return Ok(ApplyOutcome::ManagedByPackageManager(action));
         }
-        let staged =
-            self.status.staged_path.clone().ok_or_else(|| {
-                UpdaterError::UpgradeFailed("no staged update ready to apply".into())
-            })?;
-        let target_version = self
-            .status
-            .available
-            .as_ref()
-            .map(|a| a.product_version.clone())
-            .ok_or_else(|| UpdaterError::UpgradeFailed("no available update metadata".into()))?;
+        let req = self.build_apply_request()?;
         self.status.phase = UpdatePhase::Applying;
-        let req = ApplyRequest {
-            origin: self.status.origin,
-            channel: self.status.channel,
-            active_path: self.config.active_path.clone(),
-            staged_path: staged,
-            backup_path: self.config.backup_path.clone(),
-            target_version,
-            cli_verify_path: self.config.cli_verify_path.clone(),
-        };
         let outcome = apply_staged_update(
             &req,
             self.fs,
@@ -211,9 +182,7 @@ impl<'a> UpdateService<'a> {
             self.sig_verifier,
             &self.config.native_sig_policy,
         )?;
-        if matches!(outcome, ApplyOutcome::Upgraded { .. }) {
-            self.status.phase = UpdatePhase::UpToDate;
-        }
+        self.record_apply_outcome(&outcome);
         Ok(outcome)
     }
 
@@ -226,6 +195,79 @@ impl<'a> UpdateService<'a> {
             self.fs,
             self.cmd,
         )
+    }
+
+    fn require_downloadable_artifact(&self) -> Result<(String, UpdateArtifact), UpdaterError> {
+        let avail = self.status.available.as_ref().ok_or_else(|| {
+            UpdaterError::PolicyViolation("no update metadata available to download".into())
+        })?;
+        let art = avail.artifact.clone().ok_or_else(|| {
+            UpdaterError::PolicyViolation(
+                "no downloadable artifact available for this platform".into(),
+            )
+        })?;
+        Ok((avail.product_version.clone(), art))
+    }
+
+    fn staged_download_dest(&self, artifact: &UpdateArtifact, version: &str) -> PathBuf {
+        let ext = artifact_file_extension(&artifact.install_kind);
+        self.config.staging_dir.join(format!(
+            "oblikovati-{}-{version}-{}-{}.{ext}",
+            self.status.channel.as_str(),
+            artifact.platform,
+            artifact.arch
+        ))
+    }
+
+    fn prepare_macos_staged_bundle(
+        &self,
+        downloaded: &Path,
+        artifact: &UpdateArtifact,
+    ) -> Result<PathBuf, UpdaterError> {
+        let staged_app = macos_sibling_bundle(&self.config.active_path, "Staged")?;
+        if self.fs.exists(&staged_app) {
+            self.fs.remove_path(&staged_app)?;
+        }
+        extract_macos_bundle(
+            downloaded,
+            &artifact.install_kind,
+            &staged_app,
+            self.fs,
+            self.cmd,
+        )?;
+        Ok(staged_app)
+    }
+
+    fn build_apply_request(&self) -> Result<ApplyRequest, UpdaterError> {
+        let staged_path =
+            self.status.staged_path.clone().ok_or_else(|| {
+                UpdaterError::UpgradeFailed("no staged update ready to apply".into())
+            })?;
+        let target_version = self
+            .status
+            .available
+            .as_ref()
+            .map(|a| a.product_version.clone())
+            .ok_or_else(|| UpdaterError::UpgradeFailed("no available update metadata".into()))?;
+        Ok(ApplyRequest {
+            origin: self.status.origin,
+            channel: self.status.channel,
+            active_path: self.config.active_path.clone(),
+            staged_path,
+            backup_path: self.config.backup_path.clone(),
+            previous_msi_path: None,
+            target_version,
+            cli_verify_path: self.config.cli_verify_path.clone(),
+        })
+    }
+
+    fn record_apply_outcome(&mut self, outcome: &ApplyOutcome) {
+        if matches!(
+            outcome,
+            ApplyOutcome::Upgraded { .. } | ApplyOutcome::DeferredRestart { .. }
+        ) {
+            self.status.phase = UpdatePhase::UpToDate;
+        }
     }
 
     fn fetch_and_verify_manifest(&self) -> Result<UpdateManifest, UpdaterError> {
@@ -253,12 +295,19 @@ impl<'a> UpdateService<'a> {
             self.status.available = None;
             return Ok(None);
         }
+        let available = self.build_available_update(manifest);
+        self.status.phase = UpdatePhase::UpdateAvailable;
+        self.status.available = Some(available.clone());
+        Ok(Some(available))
+    }
+
+    fn build_available_update(&self, manifest: UpdateManifest) -> AvailableUpdate {
         let artifact = select_artifact(
             &manifest,
             &self.config.target_platform,
             &self.config.target_arch,
         );
-        let available = AvailableUpdate {
+        AvailableUpdate {
             product_version: manifest.product_version,
             channel: manifest.channel,
             published_at_unix: manifest.published_at_unix,
@@ -268,11 +317,81 @@ impl<'a> UpdateService<'a> {
                 .status
                 .origin
                 .package_manager_action(self.status.channel),
-        };
-        self.status.phase = UpdatePhase::UpdateAvailable;
-        self.status.available = Some(available.clone());
-        Ok(Some(available))
+        }
     }
+}
+
+fn initial_status(config: &UpdateServiceConfig, origin: InstallOrigin) -> UpdateStatus {
+    UpdateStatus {
+        current_version: config.current_version.clone(),
+        channel: config.channel,
+        origin,
+        phase: UpdatePhase::Idle,
+        available: None,
+        staged_path: None,
+        last_checked_unix: None,
+        last_error: None,
+    }
+}
+
+fn artifact_file_extension(install_kind: &str) -> &str {
+    match install_kind {
+        "appimage" => "AppImage",
+        "msi" => "msi",
+        "zip" => "zip",
+        "tar.gz" | "tgz" => "tar.gz",
+        "dmg" => "dmg",
+        "pkg" => "pkg",
+        _ => "bin",
+    }
+}
+
+fn macos_sibling_bundle(active_app: &Path, suffix: &str) -> Result<PathBuf, UpdaterError> {
+    let parent = active_app.parent().ok_or_else(|| {
+        UpdaterError::UpgradeFailed(format!(
+            "{} has no parent volume directory",
+            active_app.display()
+        ))
+    })?;
+    let stem = active_app
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Oblikovati");
+    Ok(parent.join(format!("{stem}.{suffix}.app")))
+}
+
+fn extract_macos_bundle(
+    downloaded: &Path,
+    install_kind: &str,
+    staged_app: &Path,
+    fs: &dyn FileSystem,
+    cmd: &dyn CommandExecutor,
+) -> Result<(), UpdaterError> {
+    let src = downloaded.to_string_lossy();
+    let dst = staged_app.to_string_lossy();
+    match install_kind {
+        "zip" => run_extract(cmd, "ditto", &["-x", "-k", &src, &dst]),
+        "tar.gz" | "tgz" => {
+            fs.create_dir_all(staged_app)?;
+            run_extract(cmd, "tar", &["-xzf", &src, "-C", &dst])
+        }
+        "pkg" => Err(UpdaterError::UpgradeFailed(
+            "flat macOS .pkg installer cannot be renamed onto .app; ship an extracted .app archive"
+                .into(),
+        )),
+        _ => fs.rename(downloaded, staged_app),
+    }
+}
+
+fn run_extract(cmd: &dyn CommandExecutor, prog: &str, args: &[&str]) -> Result<(), UpdaterError> {
+    let out = cmd.run(prog, args)?;
+    if out.status != 0 {
+        return Err(UpdaterError::UpgradeFailed(format!(
+            "{prog} extract exited {}: {}",
+            out.status, out.stderr
+        )));
+    }
+    Ok(())
 }
 
 fn select_artifact(

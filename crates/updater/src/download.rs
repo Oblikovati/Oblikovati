@@ -17,14 +17,14 @@ pub struct DownloadOutcome {
     pub resumed_from_offset: u64,
 }
 
-/// Download `artifact` into `dest_path` using a `.part` staging file with HTTP Range resume.
+/// Download `artifact` into `dest_path` using a digest-scoped `.part` file with HTTP Range resume.
 pub fn download_verified_artifact(
     artifact: &UpdateArtifact,
     dest_path: &Path,
     fs: &dyn FileSystem,
     http: &dyn HttpTransport,
 ) -> Result<DownloadOutcome, UpdaterError> {
-    let part_path = part_file_path(dest_path);
+    let part_path = staged_part_path(dest_path, &artifact.sha256);
     let offset = existing_resume_offset(&part_path, artifact.size_bytes, fs)?;
     let chunk = http.get_range(&artifact.url, offset)?;
     write_received_chunk(&part_path, offset, &chunk.bytes, chunk.resumed, fs)?;
@@ -38,8 +38,12 @@ pub fn download_verified_artifact(
     })
 }
 
-fn part_file_path(dest: &Path) -> PathBuf {
+/// Compute the digest-scoped `.part` path so leftover bytes from a prior release cannot corrupt resume.
+pub fn staged_part_path(dest: &Path, sha256: &str) -> PathBuf {
+    let tag_len = sha256.len().min(16);
     let mut os = dest.as_os_str().to_os_string();
+    os.push(".");
+    os.push(&sha256[..tag_len]);
     os.push(".part");
     PathBuf::from(os)
 }
@@ -79,21 +83,29 @@ fn verify_staged_file(
     fs: &dyn FileSystem,
 ) -> Result<(), UpdaterError> {
     let data = fs.read(part_path)?;
-    let actual_len = data.len() as u64;
-    if actual_len != artifact.size_bytes {
-        let _ = fs.remove_path(part_path);
-        return Err(UpdaterError::Integrity(format!(
-            "artifact size {actual_len}: expected {} bytes",
-            artifact.size_bytes
-        )));
+    if data.len() as u64 != artifact.size_bytes {
+        return reject_staged(
+            part_path,
+            fs,
+            format!(
+                "artifact size {}: expected {} bytes",
+                data.len(),
+                artifact.size_bytes
+            ),
+        );
     }
     let digest = format!("{:x}", Sha256::digest(&data));
     if digest != artifact.sha256 {
-        let _ = fs.remove_path(part_path);
-        return Err(UpdaterError::Integrity(format!(
-            "artifact sha256 {digest}: expected {}",
-            artifact.sha256
-        )));
+        return reject_staged(
+            part_path,
+            fs,
+            format!("artifact sha256 {digest}: expected {}", artifact.sha256),
+        );
     }
     Ok(())
+}
+
+fn reject_staged(part_path: &Path, fs: &dyn FileSystem, msg: String) -> Result<(), UpdaterError> {
+    let _ = fs.remove_path(part_path);
+    Err(UpdaterError::Integrity(msg))
 }

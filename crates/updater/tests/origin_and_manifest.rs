@@ -10,7 +10,8 @@ use common::{
 };
 use oblikovati_updater::{
     InstallOrigin, ManifestPolicy, NativeSignatureVerifier, OriginProbe, OsSignatureVerifier,
-    UpdateChannel, compare_versions, detect_install_origin, verify_signed_manifest,
+    UpdateChannel, compare_versions, detect_install_origin, is_allowed_update_url,
+    verify_signed_manifest,
 };
 use std::{cmp::Ordering, path::PathBuf};
 
@@ -264,4 +265,154 @@ fn verifies_native_windows_authenticode_and_macos_codesign() {
             &policy,
         )
         .unwrap();
+}
+
+#[test]
+fn rejects_url_prefix_bypass_and_allows_only_https_or_exact_loopback() {
+    assert!(!is_allowed_update_url(
+        "http://127.0.0.1.attacker.example/oblikovati.AppImage"
+    ));
+    assert!(!is_allowed_update_url(
+        "http://127.0.0.1@attacker.example/oblikovati.AppImage"
+    ));
+    assert!(!is_allowed_update_url(
+        "http://downloads.oblikovati.org/oblikovati.AppImage"
+    ));
+    assert!(!is_allowed_update_url("https://"));
+    assert!(is_allowed_update_url(
+        "https://downloads.oblikovati.org/releases/stable/update-manifest.json"
+    ));
+    assert!(is_allowed_update_url("http://127.0.0.1:8080/manifest.json"));
+    assert!(is_allowed_update_url("http://127.0.0.1/manifest.json"));
+    assert!(is_allowed_update_url("http://[::1]:8080/manifest.json"));
+    assert!(is_allowed_update_url("http://[::1]/manifest.json"));
+
+    let payload = b"payload";
+    let mut manifest = sample_manifest("0.0016900.2.0", UpdateChannel::Stable, payload);
+    manifest.artifacts[0].url = "http://127.0.0.1.attacker.example/evil.AppImage".into();
+    let bytes = serde_json::to_vec(&manifest).unwrap();
+    let sig = sign_bytes(&bytes, &PRIMARY_SEED);
+    let policy = ManifestPolicy {
+        expected_channel: UpdateChannel::Stable,
+        current_version: "0.0016900.1.0".into(),
+        min_published_at_unix: 1_796_600_000,
+        keys: default_keys(),
+    };
+    assert!(verify_signed_manifest(&bytes, &sig, &policy).is_err());
+}
+
+#[cfg(not(windows))]
+#[test]
+fn authenticode_rejects_cn_substring_spoofing_and_wrong_thumbprint() {
+    let mut policy = default_native_policy();
+    let spoof_suffix = FakeCommandExecutor::default();
+    spoof_suffix.push_ok(
+        0,
+        "Status=Valid\nSubject=CN=Oblikovati Project Evil, O=Evil\nTimestamp=True\n",
+        "",
+    );
+    assert!(
+        OsSignatureVerifier::new(&spoof_suffix)
+            .verify(
+                InstallOrigin::WindowsMsiPerUser,
+                PathBuf::from("a.msi").as_path(),
+                &policy,
+            )
+            .is_err()
+    );
+
+    let spoof_ou = FakeCommandExecutor::default();
+    spoof_ou.push_ok(
+        0,
+        "Status=Valid\nSubject=CN=Attacker, OU=CN=Oblikovati Project\nTimestamp=True\n",
+        "",
+    );
+    assert!(
+        OsSignatureVerifier::new(&spoof_ou)
+            .verify(
+                InstallOrigin::WindowsMsiPerUser,
+                PathBuf::from("a.msi").as_path(),
+                &policy,
+            )
+            .is_err()
+    );
+
+    let fp = "a".repeat(40);
+    policy.windows_cert_thumbprint = Some(fp.clone());
+    let ok_fp = FakeCommandExecutor::default();
+    ok_fp.push_ok(
+        0,
+        &format!(
+            "Status=Valid\nSubject=CN=Oblikovati Project, O=Oblikovati\nThumbprint={}\nTimestamp=True\n",
+            fp.to_uppercase()
+        ),
+        "",
+    );
+    OsSignatureVerifier::new(&ok_fp)
+        .verify(
+            InstallOrigin::WindowsMsiPerMachine,
+            PathBuf::from("a.msi").as_path(),
+            &policy,
+        )
+        .unwrap();
+
+    let bad_fp = FakeCommandExecutor::default();
+    bad_fp.push_ok(
+        0,
+        &format!(
+            "Status=Valid\nSubject=CN=Oblikovati Project\nThumbprint={}\nTimestamp=True\n",
+            "b".repeat(40)
+        ),
+        "",
+    );
+    assert!(
+        OsSignatureVerifier::new(&bad_fp)
+            .verify(
+                InstallOrigin::WindowsMsiPerMachine,
+                PathBuf::from("a.msi").as_path(),
+                &policy,
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn updater_error_display_and_channel_identity_methods_are_non_empty() {
+    use oblikovati_updater::UpdaterError;
+    for err in [
+        UpdaterError::InvalidManifest("m".into()),
+        UpdaterError::SignatureFailed("s".into()),
+        UpdaterError::PolicyViolation("p".into()),
+        UpdaterError::Network("n".into()),
+        UpdaterError::Integrity("i".into()),
+        UpdaterError::NativeSignature("ns".into()),
+        UpdaterError::Io("io".into()),
+        UpdaterError::UpgradeFailed("u".into()),
+        UpdaterError::RollbackFailed("r".into()),
+    ] {
+        assert!(!err.to_string().is_empty());
+    }
+    assert_eq!(
+        UpdateChannel::Stable.macos_bundle_id(),
+        "org.oblikovati.app"
+    );
+    assert_eq!(
+        UpdateChannel::Nightly.macos_bundle_id(),
+        "org.oblikovati.preview"
+    );
+    assert_eq!(UpdateChannel::Stable.macos_app_name(), "Oblikovati.app");
+    assert_eq!(
+        UpdateChannel::Nightly.macos_app_name(),
+        "Oblikovati Preview.app"
+    );
+    assert!(
+        UpdateChannel::Nightly
+            .default_manifest_url()
+            .contains("/nightly/")
+    );
+    assert!(
+        UpdateChannel::Nightly
+            .default_signature_url()
+            .contains("/nightly/")
+    );
 }

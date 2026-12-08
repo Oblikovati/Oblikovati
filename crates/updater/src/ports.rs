@@ -2,6 +2,7 @@
 //! Dependency-injection traits isolating filesystem, HTTP, clock, and command I/O.
 
 use crate::error::UpdaterError;
+pub use crate::http_transport::SystemHttpTransport;
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -38,6 +39,9 @@ pub trait FileSystem: Send + Sync {
     fn remove_path(&self, path: &Path) -> Result<(), UpdaterError>;
     fn create_dir_all(&self, path: &Path) -> Result<(), UpdaterError>;
     fn list_dir(&self, path: &Path) -> Result<Vec<PathBuf>, UpdaterError>;
+    fn set_executable(&self, _path: &Path) -> Result<(), UpdaterError> {
+        Ok(())
+    }
     fn env_var(&self, key: &str) -> Option<String>;
 }
 
@@ -149,6 +153,22 @@ impl FileSystem for OsFileSystem {
     fn env_var(&self, key: &str) -> Option<String> {
         std::env::var(key).ok().filter(|v| !v.is_empty())
     }
+
+    fn set_executable(&self, path: &Path) -> Result<(), UpdaterError> {
+        set_unix_executable(path)
+    }
+}
+
+#[cfg(unix)]
+fn set_unix_executable(path: &Path) -> Result<(), UpdaterError> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+        .map_err(|e| UpdaterError::Io(format!("chmod +x {}: {e}", path.display())))
+}
+
+#[cfg(not(unix))]
+fn set_unix_executable(_path: &Path) -> Result<(), UpdaterError> {
+    Ok(())
 }
 
 /// Default OS wall clock.

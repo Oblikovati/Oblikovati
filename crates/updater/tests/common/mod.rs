@@ -48,6 +48,7 @@ pub fn default_keys() -> PinnedKeys {
 pub fn default_native_policy() -> NativeSignaturePolicy {
     NativeSignaturePolicy {
         windows_publisher_subject: "CN=Oblikovati Project".into(),
+        windows_cert_thumbprint: None,
         macos_team_id: "OBKTEAM123".into(),
         macos_bundle_id: "org.oblikovati.app".into(),
     }

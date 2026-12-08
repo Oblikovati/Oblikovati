@@ -102,6 +102,19 @@ fn check_key(bytes: &[u8], sig: &Signature, hex: &str) -> Result<bool, UpdaterEr
     Ok(key.verify(bytes, sig).is_ok())
 }
 
+/// Check that an update URL uses `https://` or an exact loopback `http://` prefix.
+///
+/// Rejects look-alike hostnames such as `http://127.0.0.1.attacker.example/...`.
+pub fn is_allowed_update_url(url: &str) -> bool {
+    if let Some(rest) = url.strip_prefix("https://") {
+        return !rest.is_empty() && !rest.starts_with('/');
+    }
+    url.starts_with("http://127.0.0.1:")
+        || url.starts_with("http://127.0.0.1/")
+        || url.starts_with("http://[::1]:")
+        || url.starts_with("http://[::1]/")
+}
+
 fn validate_structure(manifest: &UpdateManifest) -> Result<(), UpdaterError> {
     if manifest.format != UPDATE_MANIFEST_FORMAT {
         return Err(UpdaterError::InvalidManifest(format!(
@@ -110,19 +123,18 @@ fn validate_structure(manifest: &UpdateManifest) -> Result<(), UpdaterError> {
         )));
     }
     parse_version(&manifest.product_version)?;
-    if !is_hex(&manifest.application_commit, 40) {
-        return Err(UpdaterError::InvalidManifest(format!(
-            "application_commit {:?}: expected 40-char lowercase hex",
-            manifest.application_commit
-        )));
-    }
-    if !is_hex(&manifest.release_notes_sha256, 64) {
-        return Err(UpdaterError::InvalidManifest(format!(
-            "release_notes_sha256 {:?}: expected 64-char lowercase hex",
-            manifest.release_notes_sha256
-        )));
-    }
+    require_hex(&manifest.application_commit, 40, "application_commit")?;
+    require_hex(&manifest.release_notes_sha256, 64, "release_notes_sha256")?;
     validate_artifacts(&manifest.artifacts)
+}
+
+fn require_hex(value: &str, len: usize, field: &str) -> Result<(), UpdaterError> {
+    if is_hex(value, len) {
+        return Ok(());
+    }
+    Err(UpdaterError::InvalidManifest(format!(
+        "{field} {value:?}: expected {len}-char lowercase hex"
+    )))
 }
 
 fn validate_artifacts(artifacts: &[UpdateArtifact]) -> Result<(), UpdaterError> {
@@ -132,18 +144,23 @@ fn validate_artifacts(artifacts: &[UpdateArtifact]) -> Result<(), UpdaterError> 
         ));
     }
     for art in artifacts {
-        if !art.url.starts_with("https://") && !art.url.starts_with("http://127.0.0.1") {
-            return Err(UpdaterError::InvalidManifest(format!(
-                "url {:?}: expected https://",
-                art.url
-            )));
-        }
-        if art.size_bytes == 0 || !is_hex(&art.sha256, 64) {
-            return Err(UpdaterError::InvalidManifest(format!(
-                "artifact {:?}: expected size > 0 and 64-char sha256",
-                art.url
-            )));
-        }
+        validate_artifact(art)?;
+    }
+    Ok(())
+}
+
+fn validate_artifact(art: &UpdateArtifact) -> Result<(), UpdaterError> {
+    if !is_allowed_update_url(&art.url) {
+        return Err(UpdaterError::InvalidManifest(format!(
+            "url {:?}: expected https:// or loopback http://",
+            art.url
+        )));
+    }
+    if art.size_bytes == 0 || !is_hex(&art.sha256, 64) {
+        return Err(UpdaterError::InvalidManifest(format!(
+            "artifact {:?}: expected size > 0 and 64-char sha256",
+            art.url
+        )));
     }
     Ok(())
 }

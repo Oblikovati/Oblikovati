@@ -6,6 +6,7 @@ use crate::{
     native_sig::{NativeSignaturePolicy, NativeSignatureVerifier},
     origin::{InstallOrigin, PackageManagerAction, UpdateChannel},
     ports::{CommandExecutor, FileSystem},
+    windows_msi::{apply_windows_msi, rollback_windows_msi},
 };
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,7 @@ pub struct ApplyRequest {
     pub active_path: PathBuf,
     pub staged_path: PathBuf,
     pub backup_path: PathBuf,
+    pub previous_msi_path: Option<PathBuf>,
     pub target_version: String,
     pub cli_verify_path: PathBuf,
 }
@@ -27,6 +29,11 @@ pub enum ApplyOutcome {
     Upgraded {
         version: String,
         backup_path: PathBuf,
+    },
+    DeferredRestart {
+        version: String,
+        backup_path: PathBuf,
+        trampoline_path: PathBuf,
     },
     RolledBack {
         reason: String,
@@ -46,14 +53,21 @@ pub fn apply_staged_update(
         return Ok(ApplyOutcome::ManagedByPackageManager(action));
     }
     sig_verifier.verify(req.origin, &req.staged_path, sig_policy)?;
+    dispatch_self_upgrade(req, fs, cmd)
+}
+
+fn dispatch_self_upgrade(
+    req: &ApplyRequest,
+    fs: &dyn FileSystem,
+    cmd: &dyn CommandExecutor,
+) -> Result<ApplyOutcome, UpdaterError> {
     match req.origin {
-        InstallOrigin::LinuxAppImage | InstallOrigin::LinuxStandalone => {
-            apply_atomic_swap(req, fs, cmd, true)
-        }
-        InstallOrigin::MacOsAppBundle => apply_atomic_swap(req, fs, cmd, false),
-        InstallOrigin::WindowsMsiPerUser => apply_windows_msi(req, cmd, true),
-        InstallOrigin::WindowsMsiPerMachine => apply_windows_msi(req, cmd, false),
-        InstallOrigin::WindowsPortable => apply_atomic_swap(req, fs, cmd, true),
+        InstallOrigin::LinuxAppImage
+        | InstallOrigin::LinuxStandalone
+        | InstallOrigin::WindowsPortable => apply_atomic_swap(req, fs, cmd, true),
+        InstallOrigin::MacOsAppBundle => apply_macos_app_bundle(req, fs, cmd),
+        InstallOrigin::WindowsMsiPerUser => apply_windows_msi(req, fs, cmd, true),
+        InstallOrigin::WindowsMsiPerMachine => apply_windows_msi(req, fs, cmd, false),
         _ => Err(UpdaterError::UpgradeFailed(
             "unexpected package-managed origin reached apply path".into(),
         )),
@@ -75,10 +89,55 @@ pub fn rollback_from_backup(
         )));
     }
     match origin {
-        InstallOrigin::WindowsMsiPerUser => reinstall_msi(backup_path, true, cmd),
-        InstallOrigin::WindowsMsiPerMachine => reinstall_msi(backup_path, false, cmd),
+        InstallOrigin::WindowsMsiPerUser => {
+            rollback_windows_msi(active_path, backup_path, true, cmd)
+        }
+        InstallOrigin::WindowsMsiPerMachine => {
+            rollback_windows_msi(active_path, backup_path, false, cmd)
+        }
         _ => restore_swapped_path(active_path, backup_path, fs),
     }
+}
+
+fn apply_macos_app_bundle(
+    req: &ApplyRequest,
+    fs: &dyn FileSystem,
+    cmd: &dyn CommandExecutor,
+) -> Result<ApplyOutcome, UpdaterError> {
+    validate_macos_bundle_paths(req)?;
+    if !fs.exists(&req.staged_path) {
+        return Err(UpdaterError::UpgradeFailed(format!(
+            "staged macOS app bundle {} does not exist",
+            req.staged_path.display()
+        )));
+    }
+    apply_atomic_swap(req, fs, cmd, false)
+}
+
+fn validate_macos_bundle_paths(req: &ApplyRequest) -> Result<(), UpdaterError> {
+    for path in [&req.active_path, &req.staged_path, &req.backup_path] {
+        if !has_app_extension(path) {
+            return Err(UpdaterError::UpgradeFailed(format!(
+                "macOS bundle path {}: expected extracted .app bundle (never a flat .pkg)",
+                path.display()
+            )));
+        }
+    }
+    if req.staged_path.parent() != req.active_path.parent()
+        || req.backup_path.parent() != req.active_path.parent()
+    {
+        return Err(UpdaterError::UpgradeFailed(format!(
+            "macOS staged/backup bundles must sit beside {} on the same volume",
+            req.active_path.display()
+        )));
+    }
+    Ok(())
+}
+
+fn has_app_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
 }
 
 fn apply_atomic_swap(
@@ -87,14 +146,23 @@ fn apply_atomic_swap(
     cmd: &dyn CommandExecutor,
     pre_smoke_staged: bool,
 ) -> Result<ApplyOutcome, UpdaterError> {
-    if pre_smoke_staged
-        && let Err(reason) = smoke_version(&req.staged_path, &req.target_version, cmd)
-    {
-        return Ok(ApplyOutcome::RolledBack {
-            reason: format!("pre-swap smoke check failed: {reason}"),
-        });
+    if pre_smoke_staged {
+        fs.set_executable(&req.staged_path)?;
+        if let Err(reason) = smoke_version(&req.staged_path, &req.target_version, cmd) {
+            return Ok(ApplyOutcome::RolledBack {
+                reason: format!("pre-swap smoke check failed: {reason}"),
+            });
+        }
     }
     swap_paths(&req.active_path, &req.staged_path, &req.backup_path, fs)?;
+    verify_or_rollback(req, fs, cmd)
+}
+
+fn verify_or_rollback(
+    req: &ApplyRequest,
+    fs: &dyn FileSystem,
+    cmd: &dyn CommandExecutor,
+) -> Result<ApplyOutcome, UpdaterError> {
     if let Err(reason) = smoke_version(&req.cli_verify_path, &req.target_version, cmd) {
         restore_swapped_path(&req.active_path, &req.backup_path, fs)?;
         return Ok(ApplyOutcome::RolledBack {
@@ -144,54 +212,6 @@ fn restore_swapped_path(
     }
     fs.rename(backup, active)
         .map_err(|e| UpdaterError::RollbackFailed(format!("restore failed: {e}")))
-}
-
-fn apply_windows_msi(
-    req: &ApplyRequest,
-    cmd: &dyn CommandExecutor,
-    per_user: bool,
-) -> Result<ApplyOutcome, UpdaterError> {
-    if let Err(reason) = run_msi_install(&req.staged_path, per_user, cmd) {
-        reinstall_msi(&req.backup_path, per_user, cmd)?;
-        return Ok(ApplyOutcome::RolledBack {
-            reason: format!("MSI upgrade failed: {reason}"),
-        });
-    }
-    if let Err(reason) = smoke_version(&req.cli_verify_path, &req.target_version, cmd) {
-        reinstall_msi(&req.backup_path, per_user, cmd)?;
-        return Ok(ApplyOutcome::RolledBack {
-            reason: format!("post-MSI version check failed: {reason}"),
-        });
-    }
-    Ok(ApplyOutcome::Upgraded {
-        version: req.target_version.clone(),
-        backup_path: req.backup_path.clone(),
-    })
-}
-
-fn run_msi_install(msi: &Path, per_user: bool, cmd: &dyn CommandExecutor) -> Result<(), String> {
-    let msi_str = msi.to_string_lossy();
-    let scope_arg = if per_user {
-        "MSIINSTALLPERUSER=1"
-    } else {
-        "ALLUSERS=1"
-    };
-    let out = cmd
-        .run("msiexec", &["/i", &msi_str, scope_arg, "/qb-"])
-        .map_err(|e| e.to_string())?;
-    if out.status != 0 {
-        return Err(format!("msiexec exit {}: {}", out.status, out.stderr));
-    }
-    Ok(())
-}
-
-fn reinstall_msi(
-    backup_msi: &Path,
-    per_user: bool,
-    cmd: &dyn CommandExecutor,
-) -> Result<(), UpdaterError> {
-    run_msi_install(backup_msi, per_user, cmd)
-        .map_err(|reason| UpdaterError::RollbackFailed(format!("cached MSI reinstall: {reason}")))
 }
 
 fn smoke_version(

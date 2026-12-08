@@ -16,18 +16,24 @@
 mod apply;
 mod download;
 mod error;
+mod http_transport;
+#[cfg(test)]
+mod http_transport_tests;
 mod manifest;
 mod native_sig;
+#[cfg(windows)]
+mod native_sig_win32;
 mod origin;
 mod ports;
 mod service;
+mod windows_msi;
 
 pub use apply::{ApplyOutcome, ApplyRequest, apply_staged_update, rollback_from_backup};
-pub use download::{DownloadOutcome, download_verified_artifact};
+pub use download::{DownloadOutcome, download_verified_artifact, staged_part_path};
 pub use error::UpdaterError;
 pub use manifest::{
     ManifestPolicy, PinnedDep, PinnedKeys, UPDATE_MANIFEST_FORMAT, UpdateArtifact, UpdateManifest,
-    compare_versions, verify_signed_manifest,
+    compare_versions, is_allowed_update_url, verify_signed_manifest,
 };
 pub use native_sig::{NativeSignaturePolicy, NativeSignatureVerifier, OsSignatureVerifier};
 pub use origin::{
@@ -35,6 +41,6 @@ pub use origin::{
 };
 pub use ports::{
     Clock, CommandExecutor, CommandOutput, FileSystem, HttpTransport, OsCommandExecutor,
-    OsFileSystem, RangeChunk, SystemClock,
+    OsFileSystem, RangeChunk, SystemClock, SystemHttpTransport,
 };
 pub use service::{AvailableUpdate, UpdatePhase, UpdateService, UpdateServiceConfig, UpdateStatus};
