@@ -1,16 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `oblikovati-cli update <status|check|download|apply|rollback>` subcommand (`#4315`).
 
-use crate::{BUILD_MANIFEST, BuildIdentity};
+use crate::{
+    BUILD_MANIFEST, BuildIdentity,
+    update_flags::{
+        UpdateFlags, parse_update_flags, resolve_feed_urls, resolve_native_sig_policy,
+        resolve_pinned_keys,
+    },
+};
 use oblikovati_updater::{
-    ApplyOutcome, ApplyRequest, FileSystem, HttpTransport, InstallOrigin, ManifestPolicy,
-    NativeSignaturePolicy, OriginProbe, OsCommandExecutor, OsFileSystem, OsSignatureVerifier,
-    PinnedKeys, RangeChunk, UpdateChannel, UpdaterError, apply_staged_update, compare_versions,
-    detect_install_origin, download_verified_artifact, rollback_from_backup,
-    verify_signed_manifest,
+    ApplyOutcome, ApplyRequest, CommandExecutor, FileSystem, HttpTransport, InstallOrigin,
+    ManifestPolicy, OriginProbe, OsCommandExecutor, OsFileSystem, OsSignatureVerifier,
+    PackageManagerAction, RangeChunk, SystemHttpTransport, UpdateArtifact, UpdateChannel,
+    UpdateManifest, UpdaterError, apply_staged_update, compare_versions, detect_install_origin,
+    download_verified_artifact, rollback_from_backup, verify_signed_manifest,
 };
 use serde::Serialize;
-use std::{cmp::Ordering, ffi::OsString, io::Write, path::PathBuf};
+use std::{
+    cmp::Ordering,
+    ffi::OsString,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 #[derive(Serialize)]
 struct CliUpdateStatus {
@@ -20,40 +31,77 @@ struct CliUpdateStatus {
     origin_badge: String,
     package_managed: bool,
     package_manager_command: Option<String>,
+    manifest_url: String,
 }
 
 /// Dispatch `oblikovati-cli update <status|check|download|apply|rollback> [...]`.
 pub(crate) fn run(operands: &[OsString], output: &mut dyn Write) -> Result<(), String> {
+    run_with_executor(operands, &OsCommandExecutor, output)
+}
+
+/// Dispatch `update` subcommands using an injectable `CommandExecutor` (for hermetic tests).
+pub fn run_with_executor(
+    operands: &[OsString],
+    cmd: &dyn CommandExecutor,
+    output: &mut dyn Write,
+) -> Result<(), String> {
     let Some((action, rest)) = operands.split_first() else {
         return Err("update: expected status, check, download, apply, or rollback".into());
     };
     match action.to_str() {
-        Some("status") => run_status(rest, output),
+        Some("status") => run_status(rest, cmd, output),
         Some("check") => run_check(rest, output),
         Some("download") => run_download(rest, output),
-        Some("apply") => run_apply(rest, output),
-        Some("rollback") => run_rollback(rest, output),
+        Some("apply") => run_apply(rest, cmd, output),
+        Some("rollback") => run_rollback(rest, cmd, output),
         _ => Err(format!(
             "update {action:?}: expected status, check, download, apply, or rollback"
         )),
     }
 }
 
-fn run_status(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
+fn run_status(
+    args: &[OsString],
+    cmd: &dyn CommandExecutor,
+    output: &mut dyn Write,
+) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
-    let origin = resolve_origin(opts.origin_override, opts.channel);
+    let origin = resolve_origin(opts.origin_override, opts.channel, cmd);
     let version = resolve_version(opts.current_version.as_deref())?;
-    let action = origin.package_manager_action(opts.channel);
-    let report = CliUpdateStatus {
-        current_version: version,
-        channel: opts.channel.as_str().into(),
+    let (manifest_url, _) = resolve_feed_urls(
+        opts.channel,
+        opts.manifest_url.as_deref(),
+        opts.sig_url.as_deref(),
+    );
+    let report = build_status_report(version, opts.channel, origin, manifest_url);
+    write_status_report(&report, opts.json, output)
+}
+
+fn build_status_report(
+    current_version: String,
+    channel: UpdateChannel,
+    origin: InstallOrigin,
+    manifest_url: String,
+) -> CliUpdateStatus {
+    let action = origin.package_manager_action(channel);
+    CliUpdateStatus {
+        current_version,
+        channel: channel.as_str().into(),
         origin: format!("{origin:?}"),
         origin_badge: origin.badge_label().into(),
         package_managed: origin.is_package_managed(),
         package_manager_command: action.map(|a| a.command),
-    };
-    if opts.json {
-        let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+        manifest_url,
+    }
+}
+
+fn write_status_report(
+    report: &CliUpdateStatus,
+    as_json: bool,
+    output: &mut dyn Write,
+) -> Result<(), String> {
+    if as_json {
+        let json = serde_json::to_string_pretty(report).map_err(|e| e.to_string())?;
         return writeln!(output, "{json}").map_err(|e| e.to_string());
     }
     writeln!(
@@ -67,31 +115,21 @@ fn run_status(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
 fn run_check(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
     let version = resolve_version(opts.current_version.as_deref())?;
-    let manifest_path = opts
-        .manifest_file
-        .ok_or("update check: pass --manifest-file <path> --sig-file <path> --pubkey <hex>")?;
-    let sig_path = opts.sig_file.ok_or("update check: missing --sig-file")?;
-    let pubkey = opts.pubkey.ok_or("update check: missing --pubkey")?;
-    let m_bytes = OsFileSystem
-        .read(&manifest_path)
-        .map_err(|e| e.to_string())?;
-    let sig_bytes = OsFileSystem.read(&sig_path).map_err(|e| e.to_string())?;
-    let sig_text = std::str::from_utf8(&sig_bytes).map_err(|e| e.to_string())?;
-    let policy = ManifestPolicy {
-        expected_channel: opts.channel,
-        current_version: version.clone(),
-        min_published_at_unix: opts.min_published_unix,
-        keys: PinnedKeys {
-            primary_hex: pubkey,
-            secondary_hex: opts.secondary_pubkey,
-        },
-    };
-    let manifest =
-        verify_signed_manifest(&m_bytes, sig_text, &policy).map_err(|e| e.to_string())?;
+    let manifest = load_and_verify_manifest(&opts, &version)?;
     let available = compare_versions(&manifest.product_version, &version)
         .map_err(|e| e.to_string())?
         == Ordering::Greater;
-    if opts.json {
+    write_check_result(&version, &manifest, available, opts.json, output)
+}
+
+fn write_check_result(
+    version: &str,
+    manifest: &UpdateManifest,
+    available: bool,
+    as_json: bool,
+    output: &mut dyn Write,
+) -> Result<(), String> {
+    if as_json {
         let val = serde_json::json!({
             "current_version": version,
             "latest_version": manifest.product_version,
@@ -107,42 +145,13 @@ fn run_check(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
 fn run_download(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
     let version = resolve_version(opts.current_version.as_deref())?;
-    let manifest_path = opts
-        .manifest_file
-        .ok_or("update download: missing --manifest-file")?;
-    let sig_path = opts.sig_file.ok_or("update download: missing --sig-file")?;
-    let pubkey = opts.pubkey.ok_or("update download: missing --pubkey")?;
-    let artifact_file = opts
-        .artifact_file
-        .ok_or("update download: missing --artifact-file")?;
     let dest = opts
         .dest_file
+        .clone()
         .ok_or("update download: missing --dest-file")?;
-    let m_bytes = OsFileSystem
-        .read(&manifest_path)
-        .map_err(|e| e.to_string())?;
-    let sig_bytes = OsFileSystem.read(&sig_path).map_err(|e| e.to_string())?;
-    let sig_text = std::str::from_utf8(&sig_bytes).map_err(|e| e.to_string())?;
-    let policy = ManifestPolicy {
-        expected_channel: opts.channel,
-        current_version: version,
-        min_published_at_unix: opts.min_published_unix,
-        keys: PinnedKeys {
-            primary_hex: pubkey,
-            secondary_hex: opts.secondary_pubkey,
-        },
-    };
-    let manifest =
-        verify_signed_manifest(&m_bytes, sig_text, &policy).map_err(|e| e.to_string())?;
-    let artifact = manifest
-        .artifacts
-        .first()
-        .ok_or("update download: manifest contains no artifacts")?;
-    let transport = LocalFileTransport {
-        source: artifact_file,
-    };
-    let outcome = download_verified_artifact(artifact, &dest, &OsFileSystem, &transport)
-        .map_err(|e| e.to_string())?;
+    let manifest = load_and_verify_manifest(&opts, &version)?;
+    let artifact = select_host_artifact(&manifest, &opts)?;
+    let outcome = download_artifact(artifact, &dest, opts.artifact_file)?;
     writeln!(
         output,
         "Staged {} ({} bytes)",
@@ -152,17 +161,102 @@ fn run_download(args: &[OsString], output: &mut dyn Write) -> Result<(), String>
     .map_err(|e| e.to_string())
 }
 
-fn run_apply(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
+fn select_host_artifact<'a>(
+    manifest: &'a UpdateManifest,
+    opts: &UpdateFlags,
+) -> Result<&'a UpdateArtifact, String> {
+    let platform = opts.platform.as_deref().unwrap_or(std::env::consts::OS);
+    let arch = opts.arch.as_deref().unwrap_or(std::env::consts::ARCH);
+    manifest
+        .artifacts
+        .iter()
+        .find(|a| a.platform == platform && a.arch == arch)
+        .ok_or_else(|| {
+            format!("update download: no artifact matching host ({platform}, {arch}) in manifest")
+        })
+}
+
+fn download_artifact(
+    artifact: &UpdateArtifact,
+    dest: &Path,
+    local_override: Option<PathBuf>,
+) -> Result<oblikovati_updater::DownloadOutcome, String> {
+    if let Some(source) = local_override {
+        let transport = LocalFileTransport { source };
+        return download_verified_artifact(artifact, dest, &OsFileSystem, &transport)
+            .map_err(|e| e.to_string());
+    }
+    download_verified_artifact(artifact, dest, &OsFileSystem, &SystemHttpTransport)
+        .map_err(|e| e.to_string())
+}
+
+fn load_and_verify_manifest(opts: &UpdateFlags, version: &str) -> Result<UpdateManifest, String> {
+    let (m_bytes, sig_bytes) = fetch_manifest_pair(opts)?;
+    let sig_text = std::str::from_utf8(&sig_bytes).map_err(|e| e.to_string())?;
+    let policy = ManifestPolicy {
+        expected_channel: opts.channel,
+        current_version: version.to_owned(),
+        min_published_at_unix: opts.min_published_unix,
+        keys: resolve_pinned_keys(opts.pubkey.as_deref(), opts.secondary_pubkey.as_deref()),
+    };
+    verify_signed_manifest(&m_bytes, sig_text, &policy).map_err(|e| e.to_string())
+}
+
+fn fetch_manifest_pair(opts: &UpdateFlags) -> Result<(Vec<u8>, Vec<u8>), String> {
+    if let Some(manifest_path) = &opts.manifest_file {
+        let sig_path = opts
+            .sig_file
+            .as_ref()
+            .ok_or("update: --manifest-file requires --sig-file")?;
+        let m_bytes = OsFileSystem
+            .read(manifest_path)
+            .map_err(|e| e.to_string())?;
+        let s_bytes = OsFileSystem.read(sig_path).map_err(|e| e.to_string())?;
+        return Ok((m_bytes, s_bytes));
+    }
+    let (manifest_url, sig_url) = resolve_feed_urls(
+        opts.channel,
+        opts.manifest_url.as_deref(),
+        opts.sig_url.as_deref(),
+    );
+    let m_bytes = SystemHttpTransport
+        .get_bytes(&manifest_url)
+        .map_err(|e| e.to_string())?;
+    let s_bytes = SystemHttpTransport
+        .get_bytes(&sig_url)
+        .map_err(|e| e.to_string())?;
+    Ok((m_bytes, s_bytes))
+}
+
+fn run_apply(
+    args: &[OsString],
+    cmd: &dyn CommandExecutor,
+    output: &mut dyn Write,
+) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
-    let origin = resolve_origin(opts.origin_override, opts.channel);
+    let origin = resolve_origin(opts.origin_override, opts.channel, cmd);
     if let Some(action) = origin.package_manager_action(opts.channel) {
-        if opts.privileged_pkg {
-            let cmd = action
-                .privileged_command
-                .unwrap_or_else(|| action.command.clone());
-            return writeln!(output, "Privileged package upgrade command: {cmd}")
-                .map_err(|e| e.to_string());
-        }
+        return handle_package_managed_apply(origin, &action, opts.privileged_pkg, cmd, output);
+    }
+    if !opts.yes {
+        return Err("update apply: pass --yes to confirm replacing the active installation".into());
+    }
+    let req = build_apply_request(origin, &opts)?;
+    let verifier = OsSignatureVerifier::new(cmd);
+    let policy = resolve_native_sig_policy(opts.channel);
+    let outcome = apply_staged_update(&req, &OsFileSystem, cmd, &verifier, &policy)
+        .map_err(|e| e.to_string())?;
+    format_apply_outcome(&outcome, output)
+}
+
+fn handle_package_managed_apply(
+    origin: InstallOrigin,
+    action: &PackageManagerAction,
+    privileged: bool,
+    cmd: &dyn CommandExecutor,
+    output: &mut dyn Write,
+) -> Result<(), String> {
+    if !privileged {
         return writeln!(
             output,
             "Managed by {}: run `{}`",
@@ -171,27 +265,50 @@ fn run_apply(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
         )
         .map_err(|e| e.to_string());
     }
-    if !opts.yes {
-        return Err("update apply: pass --yes to confirm replacing the active installation".into());
-    }
-    let req = build_apply_request(origin, &opts)?;
-    let verifier = OsSignatureVerifier::new(&OsCommandExecutor);
-    let policy = default_sig_policy();
-    let outcome = apply_staged_update(&req, &OsFileSystem, &OsCommandExecutor, &verifier, &policy)
-        .map_err(|e| e.to_string())?;
-    format_apply_outcome(&outcome, output)
+    let priv_cmd = action.privileged_command.as_deref().ok_or_else(|| {
+        format!(
+            "{}: privileged upgrade unsupported; run `{}`",
+            origin.badge_label(),
+            action.command
+        )
+    })?;
+    execute_privileged_pkg_command(priv_cmd, cmd, output)
 }
 
-fn run_rollback(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
+fn execute_privileged_pkg_command(
+    priv_cmd: &str,
+    cmd: &dyn CommandExecutor,
+    output: &mut dyn Write,
+) -> Result<(), String> {
+    let tokens: Vec<&str> = priv_cmd.split_whitespace().collect();
+    let Some((program, args)) = tokens.split_first() else {
+        return Err("privileged package command is empty".into());
+    };
+    let out = cmd.run(program, args).map_err(|e| e.to_string())?;
+    if out.status != 0 {
+        return Err(format!(
+            "{program} exited {}: {}",
+            out.status,
+            out.stderr.trim()
+        ));
+    }
+    writeln!(output, "Executed privileged package upgrade: {priv_cmd}").map_err(|e| e.to_string())
+}
+
+fn run_rollback(
+    args: &[OsString],
+    cmd: &dyn CommandExecutor,
+    output: &mut dyn Write,
+) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
-    let origin = resolve_origin(opts.origin_override, opts.channel);
+    let origin = resolve_origin(opts.origin_override, opts.channel, cmd);
     let active = opts
         .active_path
         .ok_or("update rollback: missing --active")?;
     let backup = opts
         .backup_path
         .ok_or("update rollback: missing --backup")?;
-    rollback_from_backup(origin, &active, &backup, &OsFileSystem, &OsCommandExecutor)
+    rollback_from_backup(origin, &active, &backup, &OsFileSystem, cmd)
         .map_err(|e| e.to_string())?;
     writeln!(
         output,
@@ -203,18 +320,9 @@ fn run_rollback(args: &[OsString], output: &mut dyn Write) -> Result<(), String>
 }
 
 fn build_apply_request(origin: InstallOrigin, opts: &UpdateFlags) -> Result<ApplyRequest, String> {
-    let active_path = opts
-        .active_path
-        .clone()
-        .ok_or("update apply: missing --active")?;
-    let staged_path = opts
-        .staged_path
-        .clone()
-        .ok_or("update apply: missing --staged")?;
-    let backup_path = opts
-        .backup_path
-        .clone()
-        .ok_or("update apply: missing --backup")?;
+    let active_path = req_path(&opts.active_path, "--active")?;
+    let staged_path = req_path(&opts.staged_path, "--staged")?;
+    let backup_path = req_path(&opts.backup_path, "--backup")?;
     let target_version = opts
         .target_version
         .clone()
@@ -229,9 +337,15 @@ fn build_apply_request(origin: InstallOrigin, opts: &UpdateFlags) -> Result<Appl
         active_path,
         staged_path,
         backup_path,
+        previous_msi_path: opts.previous_msi_path.clone(),
         target_version,
         cli_verify_path,
     })
+}
+
+fn req_path(slot: &Option<PathBuf>, flag: &str) -> Result<PathBuf, String> {
+    slot.clone()
+        .ok_or_else(|| format!("update apply: missing {flag}"))
 }
 
 fn format_apply_outcome(outcome: &ApplyOutcome, output: &mut dyn Write) -> Result<(), String> {
@@ -243,6 +357,16 @@ fn format_apply_outcome(outcome: &ApplyOutcome, output: &mut dyn Write) -> Resul
             output,
             "Upgraded to {version} (backup at {})",
             backup_path.display()
+        )
+        .map_err(|e| e.to_string()),
+        ApplyOutcome::DeferredRestart {
+            version,
+            trampoline_path,
+            ..
+        } => writeln!(
+            output,
+            "Scheduled post-exit upgrade to {version} via {}",
+            trampoline_path.display()
         )
         .map_err(|e| e.to_string()),
         ApplyOutcome::RolledBack { reason } => {
@@ -281,142 +405,16 @@ impl HttpTransport for LocalFileTransport {
     }
 }
 
-struct UpdateFlags {
-    json: bool,
-    yes: bool,
-    privileged_pkg: bool,
+fn resolve_origin(
+    override_origin: Option<InstallOrigin>,
     channel: UpdateChannel,
-    current_version: Option<String>,
-    manifest_file: Option<PathBuf>,
-    sig_file: Option<PathBuf>,
-    pubkey: Option<String>,
-    secondary_pubkey: Option<String>,
-    min_published_unix: u64,
-    artifact_file: Option<PathBuf>,
-    dest_file: Option<PathBuf>,
-    active_path: Option<PathBuf>,
-    staged_path: Option<PathBuf>,
-    backup_path: Option<PathBuf>,
-    target_version: Option<String>,
-    cli_verify_path: Option<PathBuf>,
-    origin_override: Option<InstallOrigin>,
-}
-
-impl Default for UpdateFlags {
-    fn default() -> Self {
-        Self {
-            json: false,
-            yes: false,
-            privileged_pkg: false,
-            channel: UpdateChannel::Stable,
-            current_version: None,
-            manifest_file: None,
-            sig_file: None,
-            pubkey: None,
-            secondary_pubkey: None,
-            min_published_unix: 0,
-            artifact_file: None,
-            dest_file: None,
-            active_path: None,
-            staged_path: None,
-            backup_path: None,
-            target_version: None,
-            cli_verify_path: None,
-            origin_override: None,
-        }
-    }
-}
-
-fn parse_update_flags(args: &[OsString]) -> Result<UpdateFlags, String> {
-    let mut flags = UpdateFlags::default();
-    let mut idx = 0;
-    while idx < args.len() {
-        idx = consume_update_flag(args, idx, &mut flags)?;
-    }
-    Ok(flags)
-}
-
-fn consume_update_flag(
-    args: &[OsString],
-    idx: usize,
-    flags: &mut UpdateFlags,
-) -> Result<usize, String> {
-    match args[idx].to_str() {
-        Some("--json") => {
-            flags.json = true;
-            return Ok(idx + 1);
-        }
-        Some("--yes") => {
-            flags.yes = true;
-            return Ok(idx + 1);
-        }
-        Some("--privileged-pkg") => {
-            flags.privileged_pkg = true;
-            return Ok(idx + 1);
-        }
-        _ => {}
-    }
-    let val = args
-        .get(idx + 1)
-        .and_then(|v| v.to_str())
-        .ok_or_else(|| format!("update {:?}: expected UTF-8 flag value", args[idx]))?;
-    apply_value_flag(args[idx].to_str().unwrap_or(""), val, flags)?;
-    Ok(idx + 2)
-}
-
-fn apply_value_flag(flag: &str, val: &str, flags: &mut UpdateFlags) -> Result<(), String> {
-    match flag {
-        "--channel" => {
-            flags.channel = UpdateChannel::parse(val)
-                .ok_or_else(|| format!("--channel {val:?}: expected stable or nightly"))?;
-        }
-        "--current-version" => flags.current_version = Some(val.to_owned()),
-        "--manifest-file" => flags.manifest_file = Some(PathBuf::from(val)),
-        "--sig-file" => flags.sig_file = Some(PathBuf::from(val)),
-        "--pubkey" => flags.pubkey = Some(val.to_owned()),
-        "--secondary-pubkey" => flags.secondary_pubkey = Some(val.to_owned()),
-        "--min-published-unix" => {
-            flags.min_published_unix = val.parse().map_err(|e| format!("{val:?}: {e}"))?;
-        }
-        "--artifact-file" => flags.artifact_file = Some(PathBuf::from(val)),
-        "--dest-file" => flags.dest_file = Some(PathBuf::from(val)),
-        "--active" => flags.active_path = Some(PathBuf::from(val)),
-        "--staged" => flags.staged_path = Some(PathBuf::from(val)),
-        "--backup" => flags.backup_path = Some(PathBuf::from(val)),
-        "--target-version" => flags.target_version = Some(val.to_owned()),
-        "--cli-verify" => flags.cli_verify_path = Some(PathBuf::from(val)),
-        "--origin" => flags.origin_override = Some(parse_origin(val)?),
-        other => return Err(format!("update {other:?}: unexpected flag")),
-    }
-    Ok(())
-}
-
-fn parse_origin(raw: &str) -> Result<InstallOrigin, String> {
-    match raw {
-        "linux_deb" => Ok(InstallOrigin::LinuxDeb),
-        "linux_rpm" => Ok(InstallOrigin::LinuxRpm),
-        "linux_aur" => Ok(InstallOrigin::LinuxPacmanAur),
-        "linux_appimage" => Ok(InstallOrigin::LinuxAppImage),
-        "linux_standalone" => Ok(InstallOrigin::LinuxStandalone),
-        "windows_msi_user" => Ok(InstallOrigin::WindowsMsiPerUser),
-        "windows_msi_machine" => Ok(InstallOrigin::WindowsMsiPerMachine),
-        "windows_portable" => Ok(InstallOrigin::WindowsPortable),
-        "macos_app" => Ok(InstallOrigin::MacOsAppBundle),
-        "macos_cask" => Ok(InstallOrigin::MacOsHomebrewCask),
-        other => Err(format!("--origin {other:?}: unknown install origin")),
-    }
-}
-
-fn resolve_origin(override_origin: Option<InstallOrigin>, channel: UpdateChannel) -> InstallOrigin {
+    cmd: &dyn CommandExecutor,
+) -> InstallOrigin {
     if let Some(origin) = override_origin {
         return origin;
     }
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("oblikovati-cli"));
-    detect_install_origin(
-        &OriginProbe::current(exe, channel),
-        &OsFileSystem,
-        &OsCommandExecutor,
-    )
+    detect_install_origin(&OriginProbe::current(exe, channel), &OsFileSystem, cmd)
 }
 
 fn resolve_version(explicit: Option<&str>) -> Result<String, String> {
@@ -425,12 +423,4 @@ fn resolve_version(explicit: Option<&str>) -> Result<String, String> {
     }
     let identity = BuildIdentity::parse(BUILD_MANIFEST)?;
     Ok(identity.version)
-}
-
-fn default_sig_policy() -> NativeSignaturePolicy {
-    NativeSignaturePolicy {
-        windows_publisher_subject: "CN=Oblikovati Project".into(),
-        macos_team_id: "OBKTEAM000".into(),
-        macos_bundle_id: "org.oblikovati.app".into(),
-    }
 }

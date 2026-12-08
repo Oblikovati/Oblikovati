@@ -9,11 +9,21 @@ mod info;
 mod paths;
 mod scripts;
 mod shell;
+#[cfg(windows)]
+mod shell_win32;
+pub mod shell_windows;
 mod update;
+mod update_flags;
 use oblikovati_foundation::GuidSource;
 use oblikovati_storage::{DocumentFiles, PackageFileReader};
+pub use oblikovati_updater as updater;
 pub use scripts::{NativeScriptSources, ScriptSources, run_script_with_files};
 use std::{ffi::OsString, io::Write};
+pub use update::run_with_executor as run_update_with_executor;
+pub use update_flags::{
+    DEFAULT_PRIMARY_PUBKEY_HEX, DEFAULT_SECONDARY_PUBKEY_HEX, DEFAULT_WINDOWS_PUBLISHER,
+    resolve_feed_urls, resolve_native_sig_policy, resolve_pinned_keys,
+};
 
 /// Complete packaged provenance, or an explicitly unstamped development identity.
 pub const BUILD_MANIFEST: &str = include_str!(concat!(env!("OUT_DIR"), "/build-manifest.json"));

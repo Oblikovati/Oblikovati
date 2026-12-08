@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! User-level OS shell, MIME, thumbnailer, and CLI PATH registration (`#4288`, `#4319`).
+//! User-level OS shell, MIME, `.desktop`, thumbnailer, Windows registry, and CLI PATH registration (`#4288`, `#4319`).
 
 use std::{
     ffi::OsString,
@@ -11,16 +11,82 @@ use std::{
 
 const MIME_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-oblikovati-part"><comment>Oblikovati Part</comment><sub-class-of type="application/yaml"/><glob pattern="*.opd"/></mime-type>
-  <mime-type type="application/x-oblikovati-assembly"><comment>Oblikovati Assembly</comment><sub-class-of type="application/yaml"/><glob pattern="*.oad"/></mime-type>
-  <mime-type type="application/x-oblikovati-drawing"><comment>Oblikovati Drawing</comment><sub-class-of type="application/yaml"/><glob pattern="*.odd"/></mime-type>
-  <mime-type type="application/x-oblikovati-presentation"><comment>Oblikovati Presentation</comment><sub-class-of type="application/yaml"/><glob pattern="*.ord"/></mime-type>
-  <mime-type type="application/x-oblikovati-ifeature"><comment>Oblikovati iFeature</comment><sub-class-of type="application/yaml"/><glob pattern="*.oif"/></mime-type>
-  <mime-type type="application/x-oblikovati-legacy"><comment>Oblikovati Legacy Package</comment><sub-class-of type="application/yaml"/><glob pattern="*.obk"/></mime-type>
+  <mime-type type="application/x-oblikovati-part">
+    <comment>Oblikovati Part Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-part"/>
+    <glob pattern="*.opd"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:">
+        <match type="string" offset="0:256" value="documentType: part"/>
+      </match>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-assembly">
+    <comment>Oblikovati Assembly Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-assembly"/>
+    <glob pattern="*.oad"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:">
+        <match type="string" offset="0:256" value="documentType: assembly"/>
+      </match>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-drawing">
+    <comment>Oblikovati Drawing Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-drawing"/>
+    <glob pattern="*.odd"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:">
+        <match type="string" offset="0:256" value="documentType: drawing"/>
+      </match>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-presentation">
+    <comment>Oblikovati Presentation Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-presentation"/>
+    <glob pattern="*.ord"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:">
+        <match type="string" offset="0:256" value="documentType: presentation"/>
+      </match>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-ifeature">
+    <comment>Oblikovati iFeature Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-ifeature"/>
+    <glob pattern="*.oif"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:">
+        <match type="string" offset="0:256" value="documentType: ifeature"/>
+      </match>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-legacy">
+    <comment>Oblikovati Legacy Package</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-legacy"/>
+    <glob pattern="*.obk"/>
+    <magic priority="55">
+      <match type="string" offset="0:64" value="schemaVersion:">
+        <match type="string" offset="0:256" value="documentType:"/>
+      </match>
+    </magic>
+  </mime-type>
 </mime-info>
 "#;
 
 const MIME_TYPES: &str = "application/x-oblikovati-part;application/x-oblikovati-assembly;application/x-oblikovati-drawing;application/x-oblikovati-presentation;application/x-oblikovati-ifeature;application/x-oblikovati-legacy;";
+
+const REGISTERED_FILES: [&str; 3] = [
+    "mime/packages/org.oblikovati.xml",
+    "thumbnailers/oblikovati.thumbnailer",
+    "applications/org.oblikovati.Oblikovati.desktop",
+];
 
 /// Dispatch `oblikovati-cli shell <register|unregister|install-path> [...]`.
 pub(crate) fn run(operands: &[OsString], output: &mut dyn Write) -> Result<(), String> {
@@ -39,40 +105,81 @@ pub(crate) fn run(operands: &[OsString], output: &mut dyn Write) -> Result<(), S
 
 fn register_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let (data_dir, bin_dir) = parse_shell_dirs(args)?;
-    let thumb_bin = bin_dir.join("oblikovati-thumbnailer");
-    let mime_dir = data_dir.join("mime/packages");
-    let thumb_dir = data_dir.join("thumbnailers");
-    fs::create_dir_all(&mime_dir).map_err(|e| format!("{}: {e}", mime_dir.display()))?;
-    fs::create_dir_all(&thumb_dir).map_err(|e| format!("{}: {e}", thumb_dir.display()))?;
-    let mime_file = mime_dir.join("org.oblikovati.xml");
-    let thumb_file = thumb_dir.join("oblikovati.thumbnailer");
-    fs::write(&mime_file, MIME_XML).map_err(|e| format!("{}: {e}", mime_file.display()))?;
-    let entry = format!(
-        "[Thumbnailer Entry]\nTryExec={0}\nExec={0} --size %s %i %o\nMimeType={MIME_TYPES}\n",
-        thumb_bin.display()
-    );
-    fs::write(&thumb_file, entry).map_err(|e| format!("{}: {e}", thumb_file.display()))?;
-    try_update_mime_db(&data_dir.join("mime"));
+    write_xdg_descriptors(&data_dir, &bin_dir)?;
+    #[cfg(windows)]
+    crate::shell_windows::register_windows_shell(&bin_dir, &oblikovati_updater::OsCommandExecutor)?;
     writeln!(
         output,
-        "Registered Oblikovati MIME and thumbnailer descriptors in {}",
+        "Registered Oblikovati MIME, desktop, and thumbnailer descriptors in {}",
         data_dir.display()
     )
     .map_err(|e| e.to_string())
 }
 
+fn write_xdg_descriptors(data_dir: &Path, bin_dir: &Path) -> Result<(), String> {
+    let mime_dir = data_dir.join("mime/packages");
+    let thumb_dir = data_dir.join("thumbnailers");
+    let apps_dir = data_dir.join("applications");
+    for dir in [&mime_dir, &thumb_dir, &apps_dir] {
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    write_text(&mime_dir.join("org.oblikovati.xml"), MIME_XML)?;
+    write_text(
+        &thumb_dir.join("oblikovati.thumbnailer"),
+        &render_thumbnailer_entry(bin_dir),
+    )?;
+    write_text(
+        &apps_dir.join("org.oblikovati.Oblikovati.desktop"),
+        &render_desktop_entry(bin_dir),
+    )?;
+    try_refresh_xdg_databases(data_dir);
+    Ok(())
+}
+
+fn render_thumbnailer_entry(bin_dir: &Path) -> String {
+    let thumb_bin = bin_dir.join("oblikovati-thumbnailer");
+    format!(
+        "[Thumbnailer Entry]\nTryExec={0}\nExec={0} --size %s %i %o\nMimeType={MIME_TYPES}\n",
+        thumb_bin.display()
+    )
+}
+
+fn render_desktop_entry(bin_dir: &Path) -> String {
+    let app_bin = bin_dir.join("oblikovati");
+    format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Version=1.5\n\
+         Name=Oblikovati\n\
+         GenericName=Parametric Mechanical CAD\n\
+         Comment=Parametric, feature-based mechanical CAD application\n\
+         Exec={} %F\n\
+         Icon=oblikovati\n\
+         Terminal=false\n\
+         Categories=Graphics;3DGraphics;Engineering;\n\
+         Keywords=CAD;3D;Mechanical;Parametric;Part;Assembly;Drawing;\n\
+         MimeType={MIME_TYPES}\n\
+         StartupNotify=true\n\
+         StartupWMClass=oblikovati\n",
+        app_bin.display()
+    )
+}
+
+fn write_text(path: &Path, contents: &str) -> Result<(), String> {
+    fs::write(path, contents).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 fn unregister_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let (data_dir, _) = parse_shell_dirs(args)?;
-    for rel in [
-        "mime/packages/org.oblikovati.xml",
-        "thumbnailers/oblikovati.thumbnailer",
-    ] {
+    for rel in REGISTERED_FILES {
         let path = data_dir.join(rel);
         if path.exists() {
             fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         }
     }
-    try_update_mime_db(&data_dir.join("mime"));
+    try_refresh_xdg_databases(&data_dir);
+    #[cfg(windows)]
+    crate::shell_windows::unregister_windows_shell(&oblikovati_updater::OsCommandExecutor)?;
     writeln!(
         output,
         "Unregistered Oblikovati user shell descriptors from {}",
@@ -118,10 +225,7 @@ fn parse_shell_dirs(args: &[OsString]) -> Result<(PathBuf, PathBuf), String> {
         Some(dir) => dir,
         None => default_xdg_data_dir()?,
     };
-    let resolved_bin = match bin_dir {
-        Some(dir) => dir,
-        None => default_bin_dir(),
-    };
+    let resolved_bin = bin_dir.unwrap_or_else(default_bin_dir);
     Ok((resolved_data, resolved_bin))
 }
 
@@ -171,9 +275,16 @@ fn default_bin_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/usr/bin"))
 }
 
-fn try_update_mime_db(mime_dir: &Path) {
+fn try_refresh_xdg_databases(data_dir: &Path) {
+    let mime_dir = data_dir.join("mime");
     if mime_dir.is_dir() {
-        let _ = Command::new("update-mime-database").arg(mime_dir).status();
+        let _ = Command::new("update-mime-database").arg(&mime_dir).status();
+    }
+    let apps_dir = data_dir.join("applications");
+    if apps_dir.is_dir() {
+        let _ = Command::new("update-desktop-database")
+            .arg(&apps_dir)
+            .status();
     }
 }
 
