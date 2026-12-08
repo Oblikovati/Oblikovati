@@ -4,7 +4,7 @@
 use oblikovati_updater::CommandExecutor;
 use std::path::Path;
 
-/// Stable COM CLSID for `oblikovati_thumbnail_provider.dll` (`ADR-0049`).
+/// Stable COM CLSID for `oblikovati_thumbnailer.dll` (`ADR-0049`).
 pub const THUMBNAIL_CLSID: &str = "{B7E2D4C1-4A9F-4C6B-9E12-8F3A2C5D6E01}";
 
 /// Windows Explorer `IThumbnailProvider` ShellEx GUID.
@@ -42,7 +42,7 @@ pub struct RegistryEntry {
 /// Build the complete list of `HKCU\Software\Classes` entries for ProgIDs, ShellEx, and CLSID.
 pub fn windows_register_entries(bin_dir: &Path) -> Vec<RegistryEntry> {
     let exe = bin_dir.join("oblikovati.exe");
-    let dll = bin_dir.join("oblikovati_thumbnail_provider.dll");
+    let dll = bin_dir.join("oblikovati_thumbnailer.dll");
     let mut entries = clsid_entries(&dll);
     for (ext, prog_id, label) in DOC_TYPES {
         push_doc_entries(&mut entries, ext, prog_id, label, &exe);
@@ -121,36 +121,8 @@ fn reg_default(key: String, data: impl Into<String>) -> RegistryEntry {
 }
 
 fn apply_reg_add(entry: &RegistryEntry, cmd: &dyn CommandExecutor) -> Result<(), String> {
-    let out = match &entry.value_name {
-        Some(name) => cmd.run(
-            "reg",
-            &[
-                "add",
-                &entry.key,
-                "/v",
-                name,
-                "/t",
-                "REG_SZ",
-                "/d",
-                &entry.data,
-                "/f",
-            ],
-        ),
-        None => cmd.run(
-            "reg",
-            &[
-                "add",
-                &entry.key,
-                "/ve",
-                "/t",
-                "REG_SZ",
-                "/d",
-                &entry.data,
-                "/f",
-            ],
-        ),
-    }
-    .map_err(|e| e.to_string())?;
+    let args = build_reg_add_args(entry);
+    let out = cmd.run("reg", &args).map_err(|e| e.to_string())?;
     if out.status != 0 {
         return Err(format!(
             "reg add {} failed: {}",
@@ -159,6 +131,16 @@ fn apply_reg_add(entry: &RegistryEntry, cmd: &dyn CommandExecutor) -> Result<(),
         ));
     }
     Ok(())
+}
+
+fn build_reg_add_args(entry: &RegistryEntry) -> Vec<&str> {
+    let mut args = vec!["add", entry.key.as_str()];
+    match entry.value_name.as_deref() {
+        Some(name) => args.extend(["/v", name]),
+        None => args.push("/ve"),
+    }
+    args.extend(["/t", "REG_SZ", "/d", entry.data.as_str(), "/f"]);
+    args
 }
 
 fn notify_shell_change() {

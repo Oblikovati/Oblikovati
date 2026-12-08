@@ -140,7 +140,7 @@ fn windows_shell_registry_registers_progids_shellex_and_clsid_and_unregisters() 
         e.key
             .ends_with(&format!(r"CLSID\{THUMBNAIL_CLSID}\InprocServer32"))
             && e.value_name.is_none()
-            && e.data.contains("oblikovati_thumbnail_provider.dll")
+            && e.data.contains("oblikovati_thumbnailer.dll")
     }));
     assert!(
         entries

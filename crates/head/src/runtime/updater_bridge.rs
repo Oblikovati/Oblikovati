@@ -11,7 +11,13 @@ use oblikovati_cli::{
     },
 };
 use oblikovati_gui::SoftwareUpdateSnapshot;
-use std::path::PathBuf;
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, TryRecvError},
+    },
+};
 
 /// Message returned when a user tries to restart/upgrade with dirty open documents.
 pub(crate) const UNSAVED_DOCS_REFUSAL: &str =
@@ -21,11 +27,12 @@ pub(crate) const UNSAVED_DOCS_REFUSAL: &str =
 pub struct RuntimeUpdater {
     config: UpdateServiceConfig,
     status: UpdateStatus,
-    fs: Box<dyn FileSystem>,
-    http: Box<dyn HttpTransport>,
-    clock: Box<dyn Clock>,
-    cmd: Box<dyn CommandExecutor>,
-    sig_verifier: Option<Box<dyn NativeSignatureVerifier>>,
+    fs: Arc<dyn FileSystem>,
+    http: Arc<dyn HttpTransport>,
+    clock: Arc<dyn Clock>,
+    cmd: Arc<dyn CommandExecutor>,
+    sig_verifier: Option<Arc<dyn NativeSignatureVerifier>>,
+    pending_check: Option<Receiver<(UpdateStatus, String)>>,
 }
 
 impl RuntimeUpdater {
@@ -51,6 +58,11 @@ impl RuntimeUpdater {
         cmd: Box<dyn CommandExecutor>,
         sig_verifier: Option<Box<dyn NativeSignatureVerifier>>,
     ) -> Self {
+        let fs: Arc<dyn FileSystem> = Arc::from(fs);
+        let http: Arc<dyn HttpTransport> = Arc::from(http);
+        let clock: Arc<dyn Clock> = Arc::from(clock);
+        let cmd: Arc<dyn CommandExecutor> = Arc::from(cmd);
+        let sig_verifier = sig_verifier.map(Arc::from);
         let default_sig = OsSignatureVerifier::new(cmd.as_ref());
         let verifier: &dyn NativeSignatureVerifier =
             sig_verifier.as_deref().unwrap_or(&default_sig);
@@ -71,6 +83,62 @@ impl RuntimeUpdater {
             clock,
             cmd,
             sig_verifier,
+            pending_check: None,
+        }
+    }
+
+    /// Launch a non-blocking update check on a background thread (zero startup delay).
+    pub fn spawn_background_check(&mut self) {
+        if self.pending_check.is_some() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let (cfg, initial) = (self.config.clone(), self.status.clone());
+        let (fs, http, clock, cmd, sig) = (
+            Arc::clone(&self.fs),
+            Arc::clone(&self.http),
+            Arc::clone(&self.clock),
+            Arc::clone(&self.cmd),
+            self.sig_verifier.clone(),
+        );
+        let _ = std::thread::Builder::new()
+            .name("obk-update-check".into())
+            .spawn(move || {
+                let default_sig = OsSignatureVerifier::new(cmd.as_ref());
+                let verifier = sig.as_deref().unwrap_or(&default_sig);
+                let mut svc = UpdateService::new(
+                    cfg,
+                    fs.as_ref(),
+                    http.as_ref(),
+                    clock.as_ref(),
+                    cmd.as_ref(),
+                    verifier,
+                );
+                svc.restore_status(initial);
+                let detail = format_check_outcome(svc.check_for_updates());
+                let _ = tx.send((svc.status().clone(), detail));
+            });
+        self.pending_check = Some(rx);
+    }
+
+    /// Non-blockingly harvest a completed background update check result, if ready.
+    pub fn poll_background_check(
+        &mut self,
+        has_unsaved_docs: bool,
+    ) -> Option<(SoftwareUpdateSnapshot, String)> {
+        let rx = self.pending_check.as_ref()?;
+        match rx.try_recv() {
+            Ok((status, detail)) => {
+                self.pending_check = None;
+                self.status = status;
+                let snap = project_snapshot(&self.status, has_unsaved_docs, Some(detail.clone()));
+                Some((snap, detail))
+            }
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => {
+                self.pending_check = None;
+                None
+            }
         }
     }
 
@@ -104,12 +172,7 @@ impl RuntimeUpdater {
         &mut self,
         has_unsaved_docs: bool,
     ) -> (SoftwareUpdateSnapshot, String) {
-        let outcome = self.with_service(|svc| svc.check_for_updates());
-        let detail = match outcome {
-            Ok(Some(avail)) => format!("Update {} available", avail.product_version),
-            Ok(None) => "Up to date".into(),
-            Err(err) => format!("Update check failed: {err}"),
-        };
+        let detail = format_check_outcome(self.with_service(|svc| svc.check_for_updates()));
         let snap = project_snapshot(&self.status, has_unsaved_docs, Some(detail.clone()));
         (snap, detail)
     }
@@ -235,6 +298,69 @@ fn resolve_runtime_version(version: &str) -> String {
     "0.0000000.0.0".to_owned()
 }
 
+fn format_check_outcome(
+    outcome: Result<
+        Option<oblikovati_cli::updater::AvailableUpdate>,
+        oblikovati_cli::updater::UpdaterError,
+    >,
+) -> String {
+    match outcome {
+        Ok(Some(avail)) => format!("Update {} available", avail.product_version),
+        Ok(None) => "Up to date".into(),
+        Err(err) => format!("Update check failed: {err}"),
+    }
+}
+
+/// Resolve `(active_path, backup_path, cli_verify_path)` for Linux, Windows, and macOS `.app` bundles.
+pub fn resolve_runtime_paths(exe: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let cli_name = if exe
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+    {
+        "oblikovati-cli.exe"
+    } else {
+        "oblikovati-cli"
+    };
+    let cli_verify_path = exe
+        .parent()
+        .map_or_else(|| PathBuf::from(cli_name), |dir| dir.join(cli_name));
+    if let Some(bundle) = macos_enclosing_app_bundle(exe) {
+        let backup = macos_backup_bundle(bundle);
+        return (bundle.to_path_buf(), backup, cli_verify_path);
+    }
+    (
+        exe.to_path_buf(),
+        exe.with_extension("bak"),
+        cli_verify_path,
+    )
+}
+
+fn macos_enclosing_app_bundle(exe: &Path) -> Option<&Path> {
+    let macos_dir = exe.parent()?;
+    if macos_dir.file_name().and_then(|n| n.to_str()) != Some("MacOS") {
+        return None;
+    }
+    let contents = macos_dir.parent()?;
+    if contents.file_name().and_then(|n| n.to_str()) != Some("Contents") {
+        return None;
+    }
+    let bundle = contents.parent()?;
+    bundle
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+        .then_some(bundle)
+}
+
+fn macos_backup_bundle(bundle: &Path) -> PathBuf {
+    let stem = bundle
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Oblikovati");
+    let parent = bundle.parent().unwrap_or_else(|| Path::new("/"));
+    parent.join(format!("{stem}.Backup.app"))
+}
+
 fn default_runtime_config(version: &str) -> UpdateServiceConfig {
     let current_version = resolve_runtime_version(version);
     let channel = if current_version.contains("-nightly.") {
@@ -244,7 +370,7 @@ fn default_runtime_config(version: &str) -> UpdateServiceConfig {
     };
     let (manifest_url, signature_url) = resolve_feed_urls(channel, None, None);
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("oblikovati"));
-    let backup = exe.with_extension("bak");
+    let (active_path, backup_path, cli_verify_path) = resolve_runtime_paths(&exe);
     let staging_dir = std::env::var_os("OBLIKOVATI_UPDATE_STAGING_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -257,13 +383,13 @@ fn default_runtime_config(version: &str) -> UpdateServiceConfig {
         min_published_at_unix: 0,
         pinned_keys: resolve_pinned_keys(None, None),
         native_sig_policy: resolve_native_sig_policy(channel),
-        probe: OriginProbe::current(exe.clone(), channel),
+        probe: OriginProbe::current(exe, channel),
         target_platform: std::env::consts::OS.to_owned(),
         target_arch: std::env::consts::ARCH.to_owned(),
         staging_dir,
-        active_path: exe.clone(),
-        backup_path: backup,
-        cli_verify_path: exe,
+        active_path,
+        backup_path,
+        cli_verify_path,
     }
 }
 

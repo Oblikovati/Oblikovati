@@ -78,6 +78,7 @@ pub(crate) struct UpdateFlags {
     pub(crate) json: bool,
     pub(crate) yes: bool,
     pub(crate) privileged_pkg: bool,
+    pub(crate) allow_unsigned: bool,
     pub(crate) channel: UpdateChannel,
     pub(crate) current_version: Option<String>,
     pub(crate) manifest_url: Option<String>,
@@ -106,6 +107,7 @@ impl Default for UpdateFlags {
             json: false,
             yes: false,
             privileged_pkg: false,
+            allow_unsigned: false,
             channel: UpdateChannel::Stable,
             current_version: None,
             manifest_url: None,
@@ -160,6 +162,7 @@ fn apply_bool_flag(flag: Option<&str>, flags: &mut UpdateFlags) -> bool {
         Some("--json") => flags.json = true,
         Some("--yes") => flags.yes = true,
         Some("--privileged-pkg") => flags.privileged_pkg = true,
+        Some("--allow-unsigned") => flags.allow_unsigned = true,
         _ => return false,
     }
     true

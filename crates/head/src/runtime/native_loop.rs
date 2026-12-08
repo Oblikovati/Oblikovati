@@ -35,6 +35,7 @@ pub fn run_desktop_documents_with_automation(
 ) -> Result<HeadSummary, String> {
     let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
     desktop.open_initial_paths(documents)?;
+    desktop.run_startup_update_check_if_enabled();
     let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
     let automation = bind_automation_server(listen)?;
     let compiler = GuiFrameCompiler::new(desktop.shell().atlas())?;

@@ -104,7 +104,21 @@ pub(crate) fn run(operands: &[OsString], output: &mut dyn Write) -> Result<(), S
 }
 
 fn register_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
-    let (data_dir, bin_dir) = parse_shell_dirs(args)?;
+    let (explicit_data, bin_dir) = parse_shell_flags(args)?;
+    #[cfg(windows)]
+    if explicit_data.is_none() {
+        crate::shell_windows::register_windows_shell(
+            &bin_dir,
+            &oblikovati_updater::OsCommandExecutor,
+        )?;
+        return writeln!(
+            output,
+            "Registered Oblikovati Windows shell entries for {}",
+            bin_dir.display()
+        )
+        .map_err(|e| e.to_string());
+    }
+    let data_dir = resolve_xdg_data_dir(explicit_data)?;
     write_xdg_descriptors(&data_dir, &bin_dir)?;
     #[cfg(windows)]
     crate::shell_windows::register_windows_shell(&bin_dir, &oblikovati_updater::OsCommandExecutor)?;
@@ -170,14 +184,15 @@ fn write_text(path: &Path, contents: &str) -> Result<(), String> {
 }
 
 fn unregister_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
-    let (data_dir, _) = parse_shell_dirs(args)?;
-    for rel in REGISTERED_FILES {
-        let path = data_dir.join(rel);
-        if path.exists() {
-            fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        }
+    let (explicit_data, _) = parse_shell_flags(args)?;
+    #[cfg(windows)]
+    if explicit_data.is_none() {
+        crate::shell_windows::unregister_windows_shell(&oblikovati_updater::OsCommandExecutor)?;
+        return writeln!(output, "Unregistered Oblikovati Windows shell entries")
+            .map_err(|e| e.to_string());
     }
-    try_refresh_xdg_databases(&data_dir);
+    let data_dir = resolve_xdg_data_dir(explicit_data)?;
+    remove_xdg_descriptors(&data_dir)?;
     #[cfg(windows)]
     crate::shell_windows::unregister_windows_shell(&oblikovati_updater::OsCommandExecutor)?;
     writeln!(
@@ -186,6 +201,17 @@ fn unregister_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<()
         data_dir.display()
     )
     .map_err(|e| e.to_string())
+}
+
+fn remove_xdg_descriptors(data_dir: &Path) -> Result<(), String> {
+    for rel in REGISTERED_FILES {
+        let path = data_dir.join(rel);
+        if path.exists() {
+            fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    try_refresh_xdg_databases(data_dir);
+    Ok(())
 }
 
 fn install_cli_path(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
@@ -210,7 +236,7 @@ fn install_cli_path(args: &[OsString], output: &mut dyn Write) -> Result<(), Str
     .map_err(|e| e.to_string())
 }
 
-fn parse_shell_dirs(args: &[OsString]) -> Result<(PathBuf, PathBuf), String> {
+fn parse_shell_flags(args: &[OsString]) -> Result<(Option<PathBuf>, PathBuf), String> {
     let (mut data_dir, mut bin_dir, mut idx) = (None, None, 0);
     while idx < args.len() {
         let val = args.get(idx + 1).ok_or("shell: missing flag value")?;
@@ -221,12 +247,14 @@ fn parse_shell_dirs(args: &[OsString]) -> Result<(PathBuf, PathBuf), String> {
         }
         idx += 2;
     }
-    let resolved_data = match data_dir {
-        Some(dir) => dir,
-        None => default_xdg_data_dir()?,
-    };
-    let resolved_bin = bin_dir.unwrap_or_else(default_bin_dir);
-    Ok((resolved_data, resolved_bin))
+    Ok((data_dir, bin_dir.unwrap_or_else(default_bin_dir)))
+}
+
+fn resolve_xdg_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
+    match explicit {
+        Some(dir) => Ok(dir),
+        None => default_xdg_data_dir(),
+    }
 }
 
 fn parse_install_path_args(args: &[OsString]) -> Result<(PathBuf, PathBuf), String> {
@@ -264,8 +292,22 @@ fn default_xdg_data_dir() -> Result<PathBuf, String> {
 }
 
 fn default_local_bin_dir() -> Result<PathBuf, String> {
-    let home = std::env::var("HOME").map_err(|_| "HOME: not set; pass --target-dir".to_string())?;
-    Ok(PathBuf::from(home).join(".local/bin"))
+    if let Ok(home) = std::env::var("HOME")
+        && !home.is_empty()
+    {
+        return Ok(PathBuf::from(home).join(".local/bin"));
+    }
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA")
+        && !local_app_data.is_empty()
+    {
+        return Ok(PathBuf::from(local_app_data).join("Programs/Oblikovati/bin"));
+    }
+    if let Ok(profile) = std::env::var("USERPROFILE")
+        && !profile.is_empty()
+    {
+        return Ok(PathBuf::from(profile).join(".local/bin"));
+    }
+    Err("HOME/LOCALAPPDATA/USERPROFILE: not set; pass --target-dir".to_string())
 }
 
 fn default_bin_dir() -> PathBuf {

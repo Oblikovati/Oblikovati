@@ -10,10 +10,11 @@ use crate::{
 };
 use oblikovati_updater::{
     ApplyOutcome, ApplyRequest, CommandExecutor, FileSystem, HttpTransport, InstallOrigin,
-    ManifestPolicy, OriginProbe, OsCommandExecutor, OsFileSystem, OsSignatureVerifier,
-    PackageManagerAction, RangeChunk, SystemHttpTransport, UpdateArtifact, UpdateChannel,
-    UpdateManifest, UpdaterError, apply_staged_update, compare_versions, detect_install_origin,
-    download_verified_artifact, rollback_from_backup, verify_signed_manifest,
+    ManifestPolicy, NativeSignaturePolicy, NativeSignatureVerifier, OriginProbe, OsCommandExecutor,
+    OsFileSystem, OsSignatureVerifier, PackageManagerAction, RangeChunk, SystemHttpTransport,
+    UpdateArtifact, UpdateChannel, UpdateManifest, UpdaterError, apply_staged_update,
+    compare_versions, detect_install_origin, download_verified_artifact, rollback_from_backup,
+    verify_signed_manifest,
 };
 use serde::Serialize;
 use std::{
@@ -242,11 +243,30 @@ fn run_apply(
         return Err("update apply: pass --yes to confirm replacing the active installation".into());
     }
     let req = build_apply_request(origin, &opts)?;
-    let verifier = OsSignatureVerifier::new(cmd);
     let policy = resolve_native_sig_policy(opts.channel);
-    let outcome = apply_staged_update(&req, &OsFileSystem, cmd, &verifier, &policy)
+    let os_verifier = OsSignatureVerifier::new(cmd);
+    let allow_unsigned = UnsignedRehearsalVerifier;
+    let verifier: &dyn NativeSignatureVerifier = if opts.allow_unsigned {
+        &allow_unsigned
+    } else {
+        &os_verifier
+    };
+    let outcome = apply_staged_update(&req, &OsFileSystem, cmd, verifier, &policy)
         .map_err(|e| e.to_string())?;
     format_apply_outcome(&outcome, output)
+}
+
+struct UnsignedRehearsalVerifier;
+
+impl NativeSignatureVerifier for UnsignedRehearsalVerifier {
+    fn verify(
+        &self,
+        _origin: InstallOrigin,
+        _artifact: &Path,
+        _policy: &NativeSignaturePolicy,
+    ) -> Result<(), UpdaterError> {
+        Ok(())
+    }
 }
 
 fn handle_package_managed_apply(

@@ -205,3 +205,73 @@ fn set_channel_wire(
     shell.set_update_snapshot(snap);
     Ok(())
 }
+
+/// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
+pub(crate) struct RuntimeDisplayAdapter<'a> {
+    capture: &'a mut dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String>,
+    pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
+    normal_debug: &'a mut bool,
+    mesh_colors: &'a mut (bool, bool),
+    updater: &'a mut super::RuntimeUpdater,
+    shell: &'a mut oblikovati_gui::DeclarativeDesktopShell,
+    exit_requested: &'a mut bool,
+    has_unsaved: bool,
+}
+
+impl<'a> RuntimeDisplayAdapter<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        capture: &'a mut dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String>,
+        pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
+        normal_debug: &'a mut bool,
+        mesh_colors: &'a mut (bool, bool),
+        updater: &'a mut super::RuntimeUpdater,
+        shell: &'a mut oblikovati_gui::DeclarativeDesktopShell,
+        exit_requested: &'a mut bool,
+        has_unsaved: bool,
+    ) -> Self {
+        Self {
+            capture,
+            pending_events,
+            normal_debug,
+            mesh_colors,
+            updater,
+            shell,
+            exit_requested,
+            has_unsaved,
+        }
+    }
+}
+
+impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
+    fn capture_framebuffer(&mut self) -> Result<oblikovati_viewport::ViewportCapture, String> {
+        (self.capture)()
+    }
+
+    fn push_event(&mut self, event: oblikovati_viewport::ViewportEvent) {
+        self.pending_events.push(event);
+    }
+
+    fn set_normal_debug(&mut self, on: bool) {
+        *self.normal_debug = on;
+    }
+
+    fn set_mesh_colors(&mut self, on: bool, per_triangle: bool) {
+        *self.mesh_colors = (on, per_triangle);
+    }
+
+    fn handle_updater_wire(
+        &mut self,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
+        dispatch_runtime_updater(
+            self.updater,
+            self.shell,
+            self.exit_requested,
+            self.has_unsaved,
+            method,
+            request,
+        )
+    }
+}
