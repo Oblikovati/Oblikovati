@@ -58,31 +58,16 @@ impl RuntimeUpdater {
         cmd: Box<dyn CommandExecutor>,
         sig_verifier: Option<Box<dyn NativeSignatureVerifier>>,
     ) -> Self {
-        let fs: Arc<dyn FileSystem> = Arc::from(fs);
-        let http: Arc<dyn HttpTransport> = Arc::from(http);
-        let clock: Arc<dyn Clock> = Arc::from(clock);
-        let cmd: Arc<dyn CommandExecutor> = Arc::from(cmd);
-        let sig_verifier = sig_verifier.map(Arc::from);
-        let default_sig = OsSignatureVerifier::new(cmd.as_ref());
-        let verifier: &dyn NativeSignatureVerifier =
-            sig_verifier.as_deref().unwrap_or(&default_sig);
-        let svc = UpdateService::new(
-            config.clone(),
-            fs.as_ref(),
-            http.as_ref(),
-            clock.as_ref(),
-            cmd.as_ref(),
-            verifier,
-        );
-        let status = svc.status().clone();
+        let ports = SharedPorts::from_boxed(fs, http, clock, cmd, sig_verifier);
+        let status = ports.initial_status(&config);
         Self {
             config,
             status,
-            fs,
-            http,
-            clock,
-            cmd,
-            sig_verifier,
+            fs: ports.fs,
+            http: ports.http,
+            clock: ports.clock,
+            cmd: ports.cmd,
+            sig_verifier: ports.sig_verifier,
             pending_check: None,
         }
     }
@@ -94,31 +79,21 @@ impl RuntimeUpdater {
         }
         let (tx, rx) = mpsc::channel();
         let (cfg, initial) = (self.config.clone(), self.status.clone());
-        let (fs, http, clock, cmd, sig) = (
-            Arc::clone(&self.fs),
-            Arc::clone(&self.http),
-            Arc::clone(&self.clock),
-            Arc::clone(&self.cmd),
-            self.sig_verifier.clone(),
-        );
+        let ports = self.shared_ports();
         let _ = std::thread::Builder::new()
             .name("obk-update-check".into())
-            .spawn(move || {
-                let default_sig = OsSignatureVerifier::new(cmd.as_ref());
-                let verifier = sig.as_deref().unwrap_or(&default_sig);
-                let mut svc = UpdateService::new(
-                    cfg,
-                    fs.as_ref(),
-                    http.as_ref(),
-                    clock.as_ref(),
-                    cmd.as_ref(),
-                    verifier,
-                );
-                svc.restore_status(initial);
-                let detail = format_check_outcome(svc.check_for_updates());
-                let _ = tx.send((svc.status().clone(), detail));
-            });
+            .spawn(move || ports.run_check_job(cfg, initial, tx));
         self.pending_check = Some(rx);
+    }
+
+    fn shared_ports(&self) -> SharedPorts {
+        SharedPorts {
+            fs: Arc::clone(&self.fs),
+            http: Arc::clone(&self.http),
+            clock: Arc::clone(&self.clock),
+            cmd: Arc::clone(&self.cmd),
+            sig_verifier: self.sig_verifier.clone(),
+        }
     }
 
     /// Non-blockingly harvest a completed background update check result, if ready.
@@ -361,20 +336,73 @@ fn macos_backup_bundle(bundle: &Path) -> PathBuf {
     parent.join(format!("{stem}.Backup.app"))
 }
 
+struct SharedPorts {
+    fs: Arc<dyn FileSystem>,
+    http: Arc<dyn HttpTransport>,
+    clock: Arc<dyn Clock>,
+    cmd: Arc<dyn CommandExecutor>,
+    sig_verifier: Option<Arc<dyn NativeSignatureVerifier>>,
+}
+
+impl SharedPorts {
+    fn from_boxed(
+        fs: Box<dyn FileSystem>,
+        http: Box<dyn HttpTransport>,
+        clock: Box<dyn Clock>,
+        cmd: Box<dyn CommandExecutor>,
+        sig_verifier: Option<Box<dyn NativeSignatureVerifier>>,
+    ) -> Self {
+        Self {
+            fs: Arc::from(fs),
+            http: Arc::from(http),
+            clock: Arc::from(clock),
+            cmd: Arc::from(cmd),
+            sig_verifier: sig_verifier.map(Arc::from),
+        }
+    }
+
+    fn initial_status(&self, config: &UpdateServiceConfig) -> UpdateStatus {
+        let default_sig = OsSignatureVerifier::new(self.cmd.as_ref());
+        let verifier = self.sig_verifier.as_deref().unwrap_or(&default_sig);
+        let svc = UpdateService::new(
+            config.clone(),
+            self.fs.as_ref(),
+            self.http.as_ref(),
+            self.clock.as_ref(),
+            self.cmd.as_ref(),
+            verifier,
+        );
+        svc.status().clone()
+    }
+
+    fn run_check_job(
+        self,
+        cfg: UpdateServiceConfig,
+        initial: UpdateStatus,
+        tx: mpsc::Sender<(UpdateStatus, String)>,
+    ) {
+        let default_sig = OsSignatureVerifier::new(self.cmd.as_ref());
+        let verifier = self.sig_verifier.as_deref().unwrap_or(&default_sig);
+        let mut svc = UpdateService::new(
+            cfg,
+            self.fs.as_ref(),
+            self.http.as_ref(),
+            self.clock.as_ref(),
+            self.cmd.as_ref(),
+            verifier,
+        );
+        svc.restore_status(initial);
+        let detail = format_check_outcome(svc.check_for_updates());
+        let _ = tx.send((svc.status().clone(), detail));
+    }
+}
+
 fn default_runtime_config(version: &str) -> UpdateServiceConfig {
     let current_version = resolve_runtime_version(version);
-    let channel = if current_version.contains("-nightly.") {
-        UpdateChannel::Nightly
-    } else {
-        UpdateChannel::Stable
-    };
+    let channel = channel_for_version(&current_version);
     let (manifest_url, signature_url) = resolve_feed_urls(channel, None, None);
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("oblikovati"));
     let (active_path, backup_path, cli_verify_path) = resolve_runtime_paths(&exe);
-    let staging_dir = std::env::var_os("OBLIKOVATI_UPDATE_STAGING_DIR")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("oblikovati-updates"));
     UpdateServiceConfig {
         current_version,
         channel,
@@ -386,11 +414,26 @@ fn default_runtime_config(version: &str) -> UpdateServiceConfig {
         probe: OriginProbe::current(exe, channel),
         target_platform: std::env::consts::OS.to_owned(),
         target_arch: std::env::consts::ARCH.to_owned(),
-        staging_dir,
+        staging_dir: resolve_staging_dir(),
         active_path,
         backup_path,
         cli_verify_path,
     }
+}
+
+fn channel_for_version(version: &str) -> UpdateChannel {
+    if version.contains("-nightly.") {
+        UpdateChannel::Nightly
+    } else {
+        UpdateChannel::Stable
+    }
+}
+
+fn resolve_staging_dir() -> PathBuf {
+    std::env::var_os("OBLIKOVATI_UPDATE_STAGING_DIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("oblikovati-updates"))
 }
 
 fn project_snapshot(

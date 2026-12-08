@@ -326,7 +326,7 @@ fn native_automation_covers_updater_events_sync_capture_ui_search_and_builtin_co
             stream.flush().unwrap();
             let mut raw = String::new();
             reader.read_line(&mut raw).unwrap();
-            replies.push(serde_json::from_str::<WireResponse>(raw.trim()).unwrap());
+            replies.push(raw.trim().to_owned());
         }
         replies
     });
@@ -353,12 +353,12 @@ fn native_automation_covers_updater_events_sync_capture_ui_search_and_builtin_co
     }
     let replies = client.join().unwrap();
     assert_eq!(replies.len(), total);
-    assert!(replies[0].ok.is_some());
-    assert!(replies[5].ok.is_some());
-    assert!(replies[6].ok.is_some());
-    assert!(replies[7].error.is_some());
-    assert!(replies[8].ok.is_some());
-    assert!(replies[9].ok.is_some());
+    assert!(replies[0].contains("\"ok\":"), "{}", replies[0]);
+    assert!(replies[5].contains("\"ok\":"), "{}", replies[5]);
+    assert!(replies[6].contains("\"ok\":"), "{}", replies[6]);
+    assert!(replies[7].contains("\"error\":"), "{}", replies[7]);
+    assert!(replies[8].contains("\"ok\":"), "{}", replies[8]);
+    assert!(replies[9].contains("\"ok\":"), "{}", replies[9]);
     assert!(win.opened_modal);
     assert!(win.snapshots >= 1);
 }

@@ -122,47 +122,88 @@ pub fn macos_keycode_to_physical(keycode: u16) -> Option<ViewportPhysicalKey> {
         .or_else(|| keypad_or_modifier_key(keycode))
 }
 
-fn letter_or_digit_key(keycode: u16) -> Option<ViewportPhysicalKey> {
+const LETTER_DIGIT_KEYS: &[(u16, ViewportPhysicalKey)] = {
     use ViewportPhysicalKey::*;
-    Some(match keycode {
-        0x00 => A,
-        0x01 => S,
-        0x02 => D,
-        0x03 => F,
-        0x04 => H,
-        0x05 => G,
-        0x06 => Z,
-        0x07 => X,
-        0x08 => C,
-        0x09 => V,
-        0x0B => B,
-        0x0C => Q,
-        0x0D => W,
-        0x0E => E,
-        0x0F => R,
-        0x10 => Y,
-        0x11 => T,
-        0x12 => Alpha1,
-        0x13 => Alpha2,
-        0x14 => Alpha3,
-        0x15 => Alpha4,
-        0x16 => Alpha6,
-        0x17 => Alpha5,
-        0x19 => Alpha9,
-        0x1A => Alpha7,
-        0x1C => Alpha8,
-        0x1D => Alpha0,
-        0x1F => O,
-        0x20 => U,
-        0x22 => I,
-        0x23 => P,
-        0x25 => L,
-        0x26 => J,
-        0x28 => K,
-        0x2D => N,
-        0x2E => M,
-        _ => return None,
-    })
+    &[
+        (0x00, A),
+        (0x01, S),
+        (0x02, D),
+        (0x03, F),
+        (0x04, H),
+        (0x05, G),
+        (0x06, Z),
+        (0x07, X),
+        (0x08, C),
+        (0x09, V),
+        (0x0B, B),
+        (0x0C, Q),
+        (0x0D, W),
+        (0x0E, E),
+        (0x0F, R),
+        (0x10, Y),
+        (0x11, T),
+        (0x12, Alpha1),
+        (0x13, Alpha2),
+        (0x14, Alpha3),
+        (0x15, Alpha4),
+        (0x16, Alpha6),
+        (0x17, Alpha5),
+        (0x19, Alpha9),
+        (0x1A, Alpha7),
+        (0x1C, Alpha8),
+        (0x1D, Alpha0),
+        (0x1F, O),
+        (0x20, U),
+        (0x22, I),
+        (0x23, P),
+        (0x25, L),
+        (0x26, J),
+        (0x28, K),
+        (0x2D, N),
+        (0x2E, M),
+    ]
+};
+
+const KEYPAD_MODIFIER_KEYS: &[(u16, ViewportPhysicalKey)] = {
+    use ViewportPhysicalKey::*;
+    &[
+        (0x36, RightSuper),
+        (0x37, LeftSuper),
+        (0x38, LeftShift),
+        (0x39, CapsLock),
+        (0x3A, LeftAlt),
+        (0x3B, LeftCtrl),
+        (0x3C, RightShift),
+        (0x3D, RightAlt),
+        (0x3E, RightCtrl),
+        (0x41, KeypadDecimal),
+        (0x43, KeypadMultiply),
+        (0x45, KeypadAdd),
+        (0x47, NumLock),
+        (0x4B, KeypadDivide),
+        (0x4C, KeypadEnter),
+        (0x4E, KeypadSubtract),
+        (0x52, Keypad0),
+        (0x53, Keypad1),
+        (0x54, Keypad2),
+        (0x55, Keypad3),
+        (0x56, Keypad4),
+        (0x57, Keypad5),
+        (0x58, Keypad6),
+        (0x59, Keypad7),
+        (0x5B, Keypad8),
+        (0x5C, Keypad9),
+    ]
+};
+
+fn lookup_key(table: &[(u16, ViewportPhysicalKey)], keycode: u16) -> Option<ViewportPhysicalKey> {
+    table
+        .iter()
+        .find_map(|&(code, key)| (code == keycode).then_some(key))
+}
+
+fn letter_or_digit_key(keycode: u16) -> Option<ViewportPhysicalKey> {
+    lookup_key(LETTER_DIGIT_KEYS, keycode)
 }
 
 fn punctuation_or_control_key(keycode: u16) -> Option<ViewportPhysicalKey> {
@@ -218,36 +259,7 @@ fn function_or_nav_key(keycode: u16) -> Option<ViewportPhysicalKey> {
 }
 
 fn keypad_or_modifier_key(keycode: u16) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey::*;
-    Some(match keycode {
-        0x36 => RightSuper,
-        0x37 => LeftSuper,
-        0x38 => LeftShift,
-        0x39 => CapsLock,
-        0x3A => LeftAlt,
-        0x3B => LeftCtrl,
-        0x3C => RightShift,
-        0x3D => RightAlt,
-        0x3E => RightCtrl,
-        0x41 => KeypadDecimal,
-        0x43 => KeypadMultiply,
-        0x45 => KeypadAdd,
-        0x47 => NumLock,
-        0x4B => KeypadDivide,
-        0x4C => KeypadEnter,
-        0x4E => KeypadSubtract,
-        0x52 => Keypad0,
-        0x53 => Keypad1,
-        0x54 => Keypad2,
-        0x55 => Keypad3,
-        0x56 => Keypad4,
-        0x57 => Keypad5,
-        0x58 => Keypad6,
-        0x59 => Keypad7,
-        0x5B => Keypad8,
-        0x5C => Keypad9,
-        _ => return None,
-    })
+    lookup_key(KEYPAD_MODIFIER_KEYS, keycode)
 }
 
 fn clamp_i32(value: f64) -> i32 {

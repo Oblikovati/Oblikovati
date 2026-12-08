@@ -86,17 +86,9 @@ fn wait_appkit_event(
     timeout: Option<Duration>,
 ) -> Result<ViewportReady, String> {
     let app = NSApplication::sharedApplication(mtm);
-    let until = timeout.map_or_else(NSDate::distantFuture, |d| {
-        NSDate::dateWithTimeIntervalSinceNow(d.as_secs_f64())
-    });
     // SAFETY: NSDefaultRunLoopMode is an immutable AppKit constant string.
     let mode = unsafe { NSDefaultRunLoopMode };
-    let event = app.nextEventMatchingMask_untilDate_inMode_dequeue(
-        NSEventMask::Any,
-        Some(&until),
-        mode,
-        false,
-    );
+    let event = peek_appkit_event(&app, mode, timeout);
     let worker_wake = signaled.swap(false, Ordering::SeqCst);
     let Some(event) = event else {
         return Ok(ViewportReady {
@@ -104,9 +96,32 @@ fn wait_appkit_event(
             worker_wake,
         });
     };
-    let is_wake_sentinel = event.r#type() == NSEventType::ApplicationDefined
+    let is_wake = consume_wake_sentinel(&app, mode, &event);
+    Ok(ViewportReady {
+        native_events: !is_wake,
+        worker_wake: worker_wake || is_wake,
+    })
+}
+
+fn peek_appkit_event(
+    app: &NSApplication,
+    mode: &objc2_foundation::NSRunLoopMode,
+    timeout: Option<Duration>,
+) -> Option<objc2::rc::Retained<NSEvent>> {
+    let until = timeout.map_or_else(NSDate::distantFuture, |d| {
+        NSDate::dateWithTimeIntervalSinceNow(d.as_secs_f64())
+    });
+    app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&until), mode, false)
+}
+
+fn consume_wake_sentinel(
+    app: &NSApplication,
+    mode: &objc2_foundation::NSRunLoopMode,
+    event: &NSEvent,
+) -> bool {
+    let is_wake = event.r#type() == NSEventType::ApplicationDefined
         && event.subtype().0 == WAKE_EVENT_SUBTYPE;
-    if is_wake_sentinel {
+    if is_wake {
         let _ = app.nextEventMatchingMask_untilDate_inMode_dequeue(
             NSEventMask::ApplicationDefined,
             Some(&NSDate::distantPast()),
@@ -114,8 +129,5 @@ fn wait_appkit_event(
             true,
         );
     }
-    Ok(ViewportReady {
-        native_events: !is_wake_sentinel,
-        worker_wake: worker_wake || is_wake_sentinel,
-    })
+    is_wake
 }

@@ -125,24 +125,32 @@ fn build_component_pkg(
     let comp_pkg = work.join(&comp_name);
     let pkg_ver = short_version(version)?;
     let pkg_id = format!("{}.pkg", channel.macos_bundle_id);
-    let (app_s, comp_s) = (app.to_string_lossy(), comp_pkg.to_string_lossy());
-    execute(
-        runner,
-        root,
-        &[
-            "pkgbuild",
-            "--component",
-            &app_s,
-            "--install-location",
-            "/Applications",
-            "--identifier",
-            &pkg_id,
-            "--version",
-            &pkg_ver,
-            &comp_s,
-        ],
-    )?;
+    run_pkgbuild(root, runner, app, &pkg_id, &pkg_ver, &comp_pkg)?;
     Ok(comp_name)
+}
+
+fn run_pkgbuild(
+    root: &Path,
+    runner: &dyn Runner,
+    app: &Path,
+    pkg_id: &str,
+    pkg_ver: &str,
+    comp_pkg: &Path,
+) -> BuildResult<()> {
+    let (app_s, comp_s) = (app.to_string_lossy(), comp_pkg.to_string_lossy());
+    let args = [
+        "pkgbuild",
+        "--component",
+        &app_s,
+        "--install-location",
+        "/Applications",
+        "--identifier",
+        pkg_id,
+        "--version",
+        pkg_ver,
+        &comp_s,
+    ];
+    execute(runner, root, &args)
 }
 
 fn finalize_pkg(
@@ -160,27 +168,34 @@ fn finalize_pkg(
     } else {
         final_pkg.clone()
     };
-    let (xml_s, work_s, out_s) = (
-        dist_xml.to_string_lossy(),
-        work.to_string_lossy(),
-        unsigned.to_string_lossy(),
-    );
-    execute(
-        runner,
-        root,
-        &[
-            "productbuild",
-            "--distribution",
-            &xml_s,
-            "--package-path",
-            &work_s,
-            &out_s,
-        ],
-    )?;
+    run_productbuild(root, runner, dist_xml, work, &unsigned)?;
     if let Some(id) = identity {
         signing::sign_and_notarize_pkg(root, runner, &unsigned, &final_pkg, id)?;
     }
     Ok(final_pkg)
+}
+
+fn run_productbuild(
+    root: &Path,
+    runner: &dyn Runner,
+    dist_xml: &Path,
+    work: &Path,
+    output: &Path,
+) -> BuildResult<()> {
+    let (xml_s, work_s, out_s) = (
+        dist_xml.to_string_lossy(),
+        work.to_string_lossy(),
+        output.to_string_lossy(),
+    );
+    let args = [
+        "productbuild",
+        "--distribution",
+        &xml_s,
+        "--package-path",
+        &work_s,
+        &out_s,
+    ];
+    execute(runner, root, &args)
 }
 
 fn distribution_xml(title: &str, bundle_id: &str, version: &str, component_pkg: &str) -> String {

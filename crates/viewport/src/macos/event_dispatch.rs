@@ -33,38 +33,44 @@ fn dispatch_pointer(
 ) -> bool {
     let position = event_pixel_position(window, view, event);
     let modifiers = modifiers_of(event);
-    match event_type {
-        NSEventType::MouseMoved
-        | NSEventType::LeftMouseDragged
-        | NSEventType::RightMouseDragged
-        | NSEventType::OtherMouseDragged => {
-            events.push(ViewportEvent::Input(ViewportInput::Motion {
-                position,
-                modifiers,
-            }));
-        }
-        NSEventType::LeftMouseDown => {
-            push_button(events, ViewportButton::Left, true, position, modifiers)
-        }
-        NSEventType::LeftMouseUp => {
-            push_button(events, ViewportButton::Left, false, position, modifiers)
-        }
-        NSEventType::RightMouseDown => {
-            push_button(events, ViewportButton::Right, true, position, modifiers)
-        }
-        NSEventType::RightMouseUp => {
-            push_button(events, ViewportButton::Right, false, position, modifiers)
-        }
-        NSEventType::OtherMouseDown => {
-            push_button(events, ViewportButton::Middle, true, position, modifiers)
-        }
-        NSEventType::OtherMouseUp => {
-            push_button(events, ViewportButton::Middle, false, position, modifiers)
-        }
-        NSEventType::ScrollWheel => push_scroll(events, event, position),
-        _ => return false,
+    if is_pointer_motion(event_type) {
+        events.push(ViewportEvent::Input(ViewportInput::Motion {
+            position,
+            modifiers,
+        }));
+        return true;
     }
-    true
+    if let Some((button, pressed)) = pointer_button(event_type) {
+        push_button(events, button, pressed, position, modifiers);
+        return true;
+    }
+    if event_type == NSEventType::ScrollWheel {
+        push_scroll(events, event, position);
+        return true;
+    }
+    false
+}
+
+fn is_pointer_motion(event_type: NSEventType) -> bool {
+    matches!(
+        event_type,
+        NSEventType::MouseMoved
+            | NSEventType::LeftMouseDragged
+            | NSEventType::RightMouseDragged
+            | NSEventType::OtherMouseDragged
+    )
+}
+
+fn pointer_button(event_type: NSEventType) -> Option<(ViewportButton, bool)> {
+    match event_type {
+        NSEventType::LeftMouseDown => Some((ViewportButton::Left, true)),
+        NSEventType::LeftMouseUp => Some((ViewportButton::Left, false)),
+        NSEventType::RightMouseDown => Some((ViewportButton::Right, true)),
+        NSEventType::RightMouseUp => Some((ViewportButton::Right, false)),
+        NSEventType::OtherMouseDown => Some((ViewportButton::Middle, true)),
+        NSEventType::OtherMouseUp => Some((ViewportButton::Middle, false)),
+        _ => None,
+    }
 }
 
 fn dispatch_keyboard(events: &WindowEvents, event: &NSEvent, event_type: NSEventType) -> bool {
