@@ -3,7 +3,7 @@
 mod limits;
 mod process;
 mod protocol;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod vm;
 mod worker;
 pub use limits::{ScriptLimits, ScriptProgram, ScriptReport};

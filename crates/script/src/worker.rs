@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::protocol::{ParentFrame, read_frame};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use crate::protocol::{WorkerFrame, write_frame};
 use std::io::{self, BufReader};
 #[cfg(target_os = "windows")]
@@ -16,12 +16,12 @@ pub fn worker_stdio() -> Result<(), String> {
     program.limits.validate(&program.source)?;
     execute_program(program, incoming)
 }
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn execute_program(
     program: crate::ScriptProgram,
     incoming: BufReader<io::Stdin>,
 ) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let containment = resource_limits(&program.limits);
     #[cfg(target_os = "windows")]
     let containment = windows_limits::contain_worker(&program.limits);
@@ -34,9 +34,9 @@ fn execute_program(
     write_frame(&mut io::stdout(), &WorkerFrame::Finished { outcome })
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn execute_program(_: crate::ScriptProgram, _: BufReader<io::Stdin>) -> Result<(), String> {
-    Err("Lua worker platform: expected Linux or Windows".into())
+    Err("Lua worker platform: expected Linux, macOS, or Windows".into())
 }
 #[cfg(target_os = "linux")]
 fn resource_limits(limits: &crate::ScriptLimits) -> Result<(), String> {
@@ -46,6 +46,19 @@ fn resource_limits(limits: &crate::ScriptLimits) -> Result<(), String> {
     for (resource, maximum) in [
         (Resource::Core, 0),
         (Resource::As, address),
+        (Resource::Stack, 8 << 20),
+        (Resource::Cpu, cpu),
+    ] {
+        apply_resource_limit(resource, maximum)?;
+    }
+    Ok(())
+}
+#[cfg(target_os = "macos")]
+fn resource_limits(limits: &crate::ScriptLimits) -> Result<(), String> {
+    use rustix::process::Resource;
+    let cpu = limits.wall_millis.div_ceil(1000).saturating_add(1);
+    for (resource, maximum) in [
+        (Resource::Core, 0),
         (Resource::Stack, 8 << 20),
         (Resource::Cpu, cpu),
     ] {
@@ -75,7 +88,7 @@ fn mapped_address_space_bytes() -> u64 {
         })
         .unwrap_or(0)
 }
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn apply_resource_limit(resource: rustix::process::Resource, maximum: u64) -> Result<(), String> {
     rustix::process::setrlimit(
         resource,

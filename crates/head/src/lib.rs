@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop window lifetime and document-owned frame dispatch. Native UI and model display remain open.
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+#[cfg(all(test, any(unix, windows)))]
 #[macro_use]
 #[path = "unit_tests/document_fixture_path.rs"]
 mod document_fixture_path;
@@ -233,10 +233,7 @@ fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
 #[path = "unit_tests/fixture_color.rs"]
 mod fixture_color;
 
-#[cfg(all(
-    any(test, feature = "test-support"),
-    any(target_os = "linux", target_os = "windows")
-))]
+#[cfg(all(any(test, feature = "test-support"), any(unix, windows)))]
 #[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
@@ -259,7 +256,7 @@ mod placement_input;
 #[cfg(test)]
 #[path = "unit_tests/placement_test_inputs.rs"]
 mod placement_test_inputs;
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+#[cfg(all(test, any(unix, windows)))]
 #[path = "unit_tests/placement_test_samples.rs"]
 mod placement_test_samples;
 
@@ -320,6 +317,6 @@ pub mod test_memory_files;
 #[doc(hidden)]
 pub mod legacy_bdd_bridge;
 
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+#[cfg(all(test, any(unix, windows)))]
 #[path = "unit_tests/isolation.rs"]
 pub(crate) mod test_isolation;
