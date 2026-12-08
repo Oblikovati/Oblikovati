@@ -177,6 +177,6 @@ fn application_lock_consumes_the_api_release_named_by_packaging() {
     let pin = crate::release_config::load(tree.root()).unwrap().api;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
     assert_eq!(names, ["oblikovati-api"]);
-    assert_eq!(pin.version, "0.169.0");
-    assert_eq!(pin.revision, "f4ad87af2b3fd98c090e10f4c8701fee3447cd32");
+    assert_eq!(pin.version, "0.170.0");
+    assert_eq!(pin.revision, "c65340fb2d89c5b4f9718b2573bbffb032cb802f");
 }

@@ -10,7 +10,7 @@ publish.workspace = true
 autotests = true
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_crate_dependencies = "deny"
 
 [lints.clippy]
@@ -18,10 +18,19 @@ all = "warn"
 
 [dependencies]
 base64 = "=0.22.1"
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = "3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Security_WinTrust",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+] }
 
 [dev-dependencies]
 tempfile = "=3.27.0"

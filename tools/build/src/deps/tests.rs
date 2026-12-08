@@ -32,9 +32,13 @@ fn check_workspace_pins_accepts_synced_tree_and_rejects_drift_and_inline_pins() 
     assert!(err.contains("oblikovati-api.workspace = true"), "{err}");
 
     seed_pin_tree(&tree);
+    let current_api_ver = crate::release_config::load(tree.root())
+        .unwrap()
+        .api
+        .version;
     let drifted_api = read_text(&tree.root().join("Cargo.toml"))
         .unwrap()
-        .replace("=0.169.0", "=0.168.0");
+        .replace(&format!("={current_api_ver}"), "=0.0.1");
     tree.put("Cargo.toml", &drifted_api);
     assert!(sync::check_workspace_pins(tree.root()).is_err());
 
