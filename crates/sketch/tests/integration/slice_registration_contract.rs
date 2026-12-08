@@ -435,3 +435,17 @@ fn verify_tool_real_evaluation(kind: SketchToolKind, fid: FeatureId, sheet: &Par
         );
     }
 }
+
+#[test]
+fn smooth_g2_label_is_discoverable_via_command_search() {
+    let (catalog, _, _) = setup_registry();
+    let found = catalog.search(&SearchCommandsArgs {
+        query: "Smooth (G2)".into(),
+    });
+    let hits = found.commands.unwrap_or_default();
+    assert!(
+        hits.iter()
+            .any(|item| item.id == "Sketch.Smooth" && item.display_name == "Smooth (G2)"),
+        "expected Sketch.Smooth with Smooth (G2) label, got {hits:?}"
+    );
+}

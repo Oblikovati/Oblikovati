@@ -231,3 +231,19 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         Err(CommandError::UnknownCommand { .. })
     ));
 }
+
+#[test]
+fn smooth_g2_commands_are_searchable_in_canonical_catalog() {
+    let catalog = CommandCatalog::with_canonical_defaults();
+    let found = catalog.search(&SearchCommandsArgs {
+        query: "Smooth (G2)".into(),
+    });
+    let ids: Vec<String> = found
+        .commands
+        .unwrap_or_default()
+        .into_iter()
+        .map(|item| item.id)
+        .collect();
+    assert!(ids.iter().any(|id| id == "Sketch.Smooth"), "got {ids:?}");
+    assert!(ids.iter().any(|id| id == "Sketch3D.Smooth"), "got {ids:?}");
+}

@@ -77,6 +77,9 @@ fn ribbon_for(ctx: CommandContext) -> RibbonKey {
 }
 
 fn display_name_for(spec: &CommandSpec) -> String {
+    if matches!(spec.action_id, "Sketch.Smooth" | "Sketch3D.Smooth") {
+        return "Smooth (G2)".to_owned();
+    }
     spec.action_id
         .rsplit('.')
         .next()
