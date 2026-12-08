@@ -3,6 +3,10 @@
 Last checked: 2026-12-07. Recheck the branch, issues, and scenario source before
 using this status; the live scenario directory can change.
 
+## M51 installers, repositories & self-upgrade (#4312)
+
+- Implemented `ADR-0049`, `packaging/resources/`, `oblikovati-updater`, `#4288` OS thumbnails, `oblikovati-cli update` + declarative Software Update UX (`api-delta-m51-updater.md`), Linux `.deb`/`.rpm`/APT/DNF/AUR, Windows WiX `.msi`/`winget`, macOS universal `.dmg`/`.pkg`/Homebrew Cask, Release Manifest v2 (17 artifacts), and `cargo xtask release verify-upgrade` (`#4313`–`#4320`). Publication stays gated (`publication-ready = false`) pending upstream `Oblikovati.API v0.170.0` pin, CI signing secrets, and live Windows/macOS R9 receipts.
+
 ## M50 architecture cutover (#4276)
 
 - Completed M50 Bounded-Context cutover (T01–T16 / `#4275`): isolated crates

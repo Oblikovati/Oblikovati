@@ -5,6 +5,7 @@ pub(crate) mod clean;
 pub(crate) mod lifecycle;
 pub(crate) mod manifest_cli;
 pub(crate) mod preflight;
+pub(crate) mod verify_upgrade;
 
 use crate::{
     driver,
@@ -41,8 +42,9 @@ fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> Bui
         ["aur", rest @ ..] => crate::linux_repo::run_aur_cli(root, rest),
         ["winget", rest @ ..] => crate::windows_msi::winget::run_winget_cli(root, rest),
         ["homebrew-cask", rest @ ..] => crate::macos_pkg::cask::run_cask_cli(root, rest),
+        ["verify-upgrade", rest @ ..] => verify_upgrade::run_verify_upgrade_cli(root, runner, rest),
         _ => Err(format!(
-            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|winget|homebrew-cask|clean"
+            "release {args:?}: expected preflight|request|rehearse|package|mac-bundle|collect|verify|publish|sign-manifest|verify-manifest|apt-repo|rpm-repo|aur|winget|homebrew-cask|verify-upgrade|clean"
         )),
     }
 }

@@ -51,7 +51,7 @@ pub(crate) fn new_manifest(
     }
     let toolchain = runner.output(root, "rustc", &["--version"])?;
     Ok(ReleaseManifest {
-        format: 1,
+        format: 2,
         version: version.into(),
         application_commit: commit.into(),
         toolchain: toolchain.trim().into(),
@@ -128,17 +128,18 @@ pub(crate) fn verify(output: &Path, version: &str, commit: &str) -> BuildResult<
     let manifest: ReleaseManifest =
         serde_json::from_str(&read_text(&output.join("release-manifest.json"))?)
             .map_err(|error| format!("release-manifest.json: {error}"))?;
-    if manifest.format != 1 || manifest.version != version || manifest.application_commit != commit
+    if manifest.format != 2 || manifest.version != version || manifest.application_commit != commit
     {
         return Err(format!(
-            "manifest version {:?} commit {:?}: expected format 1, {version} at {commit}",
+            "manifest version {:?} commit {:?}: expected format 2, {version} at {commit}",
             manifest.version, manifest.application_commit
         ));
     }
     let expected = artifact_names(version)?;
     if manifest.artifacts.keys().collect::<Vec<_>>() != expected.iter().collect::<Vec<_>>() {
         return Err(
-            "manifest artifacts: expected the complete nine-package platform matrix".into(),
+            "manifest artifacts: expected the complete M51 cross-platform installer and CLI matrix"
+                .into(),
         );
     }
     for (name, digest) in &manifest.artifacts {

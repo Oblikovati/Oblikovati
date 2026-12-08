@@ -23,3 +23,15 @@ smoke tests.
 
 Packaging fails by name via `tools/build/src/packaging.rs::resources()` when
 any required input is missing or empty.
+
+## Native installers & repository pipelines (`M51`)
+
+- **Linux (`.deb`, `.rpm`, `.AppImage`, APT, DNF, AUR):**
+  `tools/build/src/linux_pkg/` and `tools/build/src/linux_repo/` (`cargo xtask release apt-repo|rpm-repo|aur`).
+- **Windows (`.msi`, `winget`):** `tools/build/src/windows_msi/`
+  (`cargo xtask release winget`, per-user zero-UAC default + per-machine enterprise).
+- **macOS (`.dmg`, `.pkg`, Homebrew Cask):** `tools/build/src/macos.rs`,
+  `tools/build/src/macos_pkg/`, and `packaging/macos/ThumbnailExtension/`
+  (`cargo xtask release mac-bundle|homebrew-cask`).
+- **Update manifest & upgrade verification:**
+  `cargo xtask release sign-manifest|verify-manifest|verify-upgrade`.

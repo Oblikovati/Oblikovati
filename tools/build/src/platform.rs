@@ -111,7 +111,24 @@ pub(crate) fn validate_version(version: &str) -> BuildResult<()> {
 
 pub(crate) fn artifact_names(version: &str) -> BuildResult<Vec<String>> {
     validate_version(version)?;
-    let mut names = PLATFORMS
+    let pkg = crate::channel::Channel::from_version(version)
+        .identity()
+        .package_name;
+    let mut names = cli_artifact_names(version);
+    for suffix in [
+        "linux-amd64.AppImage",
+        "windows-amd64.zip",
+        "macos-universal.zip",
+    ] {
+        names.push(format!("oblikovati-rust-{version}-{suffix}"));
+    }
+    names.extend(native_installer_names(version, pkg)?);
+    names.sort();
+    Ok(names)
+}
+
+fn cli_artifact_names(version: &str) -> Vec<String> {
+    PLATFORMS
         .iter()
         .map(|platform| {
             let extension = if platform.target.contains("windows") {
@@ -124,15 +141,21 @@ pub(crate) fn artifact_names(version: &str) -> BuildResult<Vec<String>> {
                 platform.suffix, extension
             )
         })
-        .collect::<Vec<_>>();
-    for suffix in [
-        "linux-amd64.AppImage",
-        "windows-amd64.zip",
-        "macos-universal.zip",
-    ] {
-        names.push(format!("oblikovati-rust-{version}-{suffix}"));
+        .collect()
+}
+
+fn native_installer_names(version: &str, pkg: &str) -> BuildResult<Vec<String>> {
+    let mut names = Vec::new();
+    for target in ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"] {
+        let meta = crate::linux_pkg::LinuxPackageMeta::new(target, version, "0")?;
+        names.push(meta.deb_filename());
+        names.push(meta.rpm_filename());
     }
-    names.sort();
+    for suffix in ["windows-amd64", "windows-arm64"] {
+        names.push(format!("{pkg}-{version}-{suffix}.msi"));
+    }
+    names.push(crate::macos_pkg::dmg_filename(version));
+    names.push(crate::macos_pkg::pkg_filename(version));
     Ok(names)
 }
 

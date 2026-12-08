@@ -19,7 +19,8 @@ fn collection_requires_all_platforms_and_detects_tampering() {
     let output = tree.root().join("output");
     collect(&tree.root().join("input"), &output, manifest).unwrap();
     let receipt = verify(&output, version, &"a".repeat(40)).unwrap();
-    assert_eq!(receipt.artifacts.len(), 9);
+    assert_eq!(receipt.format, 2);
+    assert_eq!(receipt.artifacts.len(), 17);
     assert!(verify(&output, version, &"b".repeat(40)).is_err());
     tree.put(
         &format!("output/{}", receipt.artifacts.keys().next().unwrap()),
@@ -48,7 +49,7 @@ fn incomplete_duplicate_or_staging_artifacts_are_rejected() {
     tree.put("empty", "");
     assert!(sha256(&tree.root().join("empty")).is_err());
     let manifest = ReleaseManifest {
-        format: 1,
+        format: 2,
         version: "0.1.2.3".into(),
         application_commit: "a".repeat(40),
         toolchain: "test".into(),

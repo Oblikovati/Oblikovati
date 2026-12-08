@@ -5,16 +5,18 @@ use super::*;
 #[test]
 fn legacy_matrix_is_complete_and_rust_artifacts_are_isolated() {
     let names = artifact_names("0.000200.1.0-nightly.26101012").unwrap();
-    assert_eq!(names.len(), 9);
+    assert_eq!(names.len(), 17);
     assert_eq!(
         names.iter().filter(|name| name.contains("-cli-")).count(),
         6
     );
-    assert!(
-        names
-            .iter()
-            .all(|name| name.starts_with("oblikovati-rust-"))
-    );
+    assert!(names.iter().all(|name| name.starts_with("oblikovati")));
+    for ext in [".deb", ".rpm", ".AppImage", ".msi", ".dmg", ".pkg"] {
+        assert!(
+            names.iter().any(|name| name.ends_with(ext)),
+            "missing {ext} installer in {names:?}"
+        );
+    }
     assert!(
         names
             .iter()
