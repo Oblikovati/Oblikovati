@@ -323,6 +323,6 @@ pub mod test_memory_files;
 #[doc(hidden)]
 pub mod legacy_bdd_bridge;
 
-#[cfg(all(test, any(unix, windows)))]
+#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
 #[path = "unit_tests/isolation.rs"]
 pub(crate) mod test_isolation;
