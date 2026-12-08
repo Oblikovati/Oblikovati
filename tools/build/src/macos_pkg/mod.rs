@@ -39,21 +39,38 @@ pub(crate) fn build_dmg(
 ) -> BuildResult<PathBuf> {
     validate_version(version)?;
     let channel = Channel::from_version(version).identity();
+    let staging = stage_dmg_tree(root, runner, app, &channel)?;
+    let output = root.join("dist").join(dmg_filename(version));
+    ensure_parent(&output)?;
+    run_hdiutil_create(root, runner, channel.display_name, &staging, &output)?;
+    if let Some(id) = identity {
+        signing::sign_and_notarize_dmg(root, runner, &output, id)?;
+    }
+    Ok(output)
+}
+
+fn stage_dmg_tree(
+    root: &Path,
+    runner: &dyn Runner,
+    app: &Path,
+    channel: &crate::channel::ChannelIdentity,
+) -> BuildResult<PathBuf> {
     let staging = root.join("target/macos-dmg").join(channel.package_name);
     reset_dir(&staging)?;
     copy_tree(app, &staging.join(channel.macos_app_name))?;
-    execute(
-        runner,
-        root,
-        &[
-            "ln",
-            "-s",
-            "/Applications",
-            &staging.join("Applications").to_string_lossy(),
-        ],
-    )?;
-    let output = root.join("dist").join(dmg_filename(version));
-    ensure_parent(&output)?;
+    let link = staging.join("Applications").to_string_lossy().into_owned();
+    execute(runner, root, &["ln", "-s", "/Applications", &link])?;
+    Ok(staging)
+}
+
+fn run_hdiutil_create(
+    root: &Path,
+    runner: &dyn Runner,
+    volname: &str,
+    staging: &Path,
+    output: &Path,
+) -> BuildResult<()> {
+    let (src, dst) = (staging.to_string_lossy(), output.to_string_lossy());
     execute(
         runner,
         root,
@@ -61,19 +78,15 @@ pub(crate) fn build_dmg(
             "hdiutil",
             "create",
             "-volname",
-            channel.display_name,
+            volname,
             "-srcfolder",
-            &staging.to_string_lossy(),
+            &src,
             "-ov",
             "-format",
             "UDZO",
-            &output.to_string_lossy(),
+            &dst,
         ],
-    )?;
-    if let Some(id) = identity {
-        signing::sign_and_notarize_dmg(root, runner, &output, id)?;
-    }
-    Ok(output)
+    )
 }
 
 /// Build an enterprise MDM-ready universal `.pkg` using `pkgbuild` + `productbuild` (+ `productsign` when signed).
@@ -88,36 +101,48 @@ pub(crate) fn build_pkg(
     let channel = Channel::from_version(version).identity();
     let work = root.join("target/macos-pkg").join(channel.package_name);
     reset_dir(&work)?;
+    let comp_name = build_component_pkg(root, runner, app, &work, &channel, version)?;
+    let dist_xml = work.join("distribution.xml");
+    let xml = distribution_xml(
+        channel.display_name,
+        channel.macos_bundle_id,
+        version,
+        &comp_name,
+    );
+    write_text(&dist_xml, &xml)?;
+    finalize_pkg(root, runner, &work, &dist_xml, version, identity)
+}
+
+fn build_component_pkg(
+    root: &Path,
+    runner: &dyn Runner,
+    app: &Path,
+    work: &Path,
+    channel: &crate::channel::ChannelIdentity,
+    version: &str,
+) -> BuildResult<String> {
     let comp_name = format!("{}-component.pkg", channel.package_name);
     let comp_pkg = work.join(&comp_name);
     let pkg_ver = short_version(version)?;
+    let pkg_id = format!("{}.pkg", channel.macos_bundle_id);
+    let (app_s, comp_s) = (app.to_string_lossy(), comp_pkg.to_string_lossy());
     execute(
         runner,
         root,
         &[
             "pkgbuild",
             "--component",
-            &app.to_string_lossy(),
+            &app_s,
             "--install-location",
             "/Applications",
             "--identifier",
-            &format!("{}.pkg", channel.macos_bundle_id),
+            &pkg_id,
             "--version",
             &pkg_ver,
-            &comp_pkg.to_string_lossy(),
+            &comp_s,
         ],
     )?;
-    let dist_xml = work.join("distribution.xml");
-    write_text(
-        &dist_xml,
-        &distribution_xml(
-            channel.display_name,
-            channel.macos_bundle_id,
-            version,
-            &comp_name,
-        ),
-    )?;
-    finalize_pkg(root, runner, &work, &dist_xml, version, identity)
+    Ok(comp_name)
 }
 
 fn finalize_pkg(
@@ -135,16 +160,21 @@ fn finalize_pkg(
     } else {
         final_pkg.clone()
     };
+    let (xml_s, work_s, out_s) = (
+        dist_xml.to_string_lossy(),
+        work.to_string_lossy(),
+        unsigned.to_string_lossy(),
+    );
     execute(
         runner,
         root,
         &[
             "productbuild",
             "--distribution",
-            &dist_xml.to_string_lossy(),
+            &xml_s,
             "--package-path",
-            &work.to_string_lossy(),
-            &unsigned.to_string_lossy(),
+            &work_s,
+            &out_s,
         ],
     )?;
     if let Some(id) = identity {

@@ -78,74 +78,76 @@ pub(crate) fn write_aur_package(opts: &AurOptions) -> BuildResult<()> {
     write_text(&opts.out_dir.join(".SRCINFO"), &render_srcinfo(opts))
 }
 
+const PKGBUILD_TEMPLATE: &str = "\
+# Maintainer: Oblikovati Project <maintainers@oblikovati.org>
+pkgname={aur}
+pkgver={pkgver}
+pkgrel=1
+pkgdesc=\"Parametric, feature-based mechanical CAD application ({ch} channel)\"
+arch=('x86_64' 'aarch64')
+url=\"https://github.com/Oblikovati/Oblikovati\"
+license=('GPL-2.0-only')
+depends=('glibc' 'gcc-libs' 'vulkan-icd-loader' 'libx11' 'wayland' 'shared-mime-info' 'hicolor-icon-theme' 'desktop-file-utils')
+provides=('{pkg}')
+options=('!strip')
+source_x86_64=(\"{x86_url}\")
+source_aarch64=(\"{arm_url}\")
+sha256sums_x86_64=('{x86_sha}')
+sha256sums_aarch64=('{arm_sha}')
+
+package() {
+  bsdtar -xf \"${srcdir}/\"*.deb -C \"${srcdir}\"
+  bsdtar -xf \"${srcdir}/data.tar.\"* -C \"${pkgdir}\"
+}
+";
+
+const SRCINFO_TEMPLATE: &str = "\
+pkgbase = {aur}
+\tpkgdesc = Parametric, feature-based mechanical CAD application ({ch} channel)
+\tpkgver = {pkgver}
+\tpkgrel = 1
+\turl = https://github.com/Oblikovati/Oblikovati
+\tarch = x86_64
+\tarch = aarch64
+\tlicense = GPL-2.0-only
+\tdepends = glibc
+\tdepends = gcc-libs
+\tdepends = vulkan-icd-loader
+\tdepends = libx11
+\tdepends = wayland
+\tdepends = shared-mime-info
+\tdepends = hicolor-icon-theme
+\tdepends = desktop-file-utils
+\tprovides = {pkg}
+\toptions = !strip
+\tsource_x86_64 = {x86_url}
+\tsha256sums_x86_64 = {x86_sha}
+\tsource_aarch64 = {arm_url}
+\tsha256sums_aarch64 = {arm_sha}
+
+pkgname = {aur}
+";
+
 /// Render a deterministic Arch Linux `PKGBUILD` for `oblikovati-bin` or `oblikovati-nightly-bin`.
 pub(crate) fn render_pkgbuild(opts: &AurOptions) -> String {
-    let id = opts.channel.identity();
-    let pkgver = opts.version.replace('-', "_");
-    format!(
-        "# Maintainer: Oblikovati Project <maintainers@oblikovati.org>\n\
-         pkgname={aur}\n\
-         pkgver={pkgver}\n\
-         pkgrel=1\n\
-         pkgdesc=\"Parametric, feature-based mechanical CAD application ({ch} channel)\"\n\
-         arch=('x86_64' 'aarch64')\n\
-         url=\"https://github.com/Oblikovati/Oblikovati\"\n\
-         license=('GPL-2.0-only')\n\
-         depends=('glibc' 'gcc-libs' 'vulkan-icd-loader' 'libx11' 'wayland' 'shared-mime-info' 'hicolor-icon-theme' 'desktop-file-utils')\n\
-         provides=('{pkg}')\n\
-         options=('!strip')\n\
-         source_x86_64=(\"{x86_url}\")\n\
-         source_aarch64=(\"{arm_url}\")\n\
-         sha256sums_x86_64=('{x86_sha}')\n\
-         sha256sums_aarch64=('{arm_sha}')\n\n\
-         package() {{\n\
-           bsdtar -xf \"${{srcdir}}/\"*.deb -C \"${{srcdir}}\"\n\
-           bsdtar -xf \"${{srcdir}}/data.tar.\"* -C \"${{pkgdir}}\"\n\
-         }}\n",
-        aur = id.aur_package,
-        ch = opts.channel.as_str(),
-        pkg = id.package_name,
-        x86_url = opts.x86_64_url,
-        arm_url = opts.aarch64_url,
-        x86_sha = opts.x86_64_sha256,
-        arm_sha = opts.aarch64_sha256,
-    )
+    apply_aur_template(PKGBUILD_TEMPLATE, opts)
 }
 
 /// Render matching `.SRCINFO` metadata in exact parity with `render_pkgbuild`.
 pub(crate) fn render_srcinfo(opts: &AurOptions) -> String {
+    apply_aur_template(SRCINFO_TEMPLATE, opts)
+}
+
+fn apply_aur_template(template: &str, opts: &AurOptions) -> String {
     let id = opts.channel.identity();
     let pkgver = opts.version.replace('-', "_");
-    format!(
-        "pkgbase = {aur}\n\
-         \tpkgdesc = Parametric, feature-based mechanical CAD application ({ch} channel)\n\
-         \tpkgver = {pkgver}\n\
-         \tpkgrel = 1\n\
-         \turl = https://github.com/Oblikovati/Oblikovati\n\
-         \tarch = x86_64\n\
-         \tarch = aarch64\n\
-         \tlicense = GPL-2.0-only\n\
-         \tdepends = glibc\n\
-         \tdepends = gcc-libs\n\
-         \tdepends = vulkan-icd-loader\n\
-         \tdepends = libx11\n\
-         \tdepends = wayland\n\
-         \tdepends = shared-mime-info\n\
-         \tdepends = hicolor-icon-theme\n\
-         \tdepends = desktop-file-utils\n\
-         \tprovides = {pkg}\n\
-         \toptions = !strip\n\
-         \tsource_x86_64 = {x86_url}\n\
-         \tsha256sums_x86_64 = {x86_sha}\n\
-         \tsource_aarch64 = {arm_url}\n\
-         \tsha256sums_aarch64 = {arm_sha}\n\n\
-         pkgname = {aur}\n",
-        aur = id.aur_package,
-        ch = opts.channel.as_str(),
-        pkg = id.package_name,
-        x86_url = opts.x86_64_url,
-        x86_sha = opts.x86_64_sha256,
-        arm_url = opts.aarch64_url,
-        arm_sha = opts.aarch64_sha256,
-    )
+    template
+        .replace("{aur}", id.aur_package)
+        .replace("{pkgver}", &pkgver)
+        .replace("{ch}", opts.channel.as_str())
+        .replace("{pkg}", id.package_name)
+        .replace("{x86_url}", &opts.x86_64_url)
+        .replace("{arm_url}", &opts.aarch64_url)
+        .replace("{x86_sha}", &opts.x86_64_sha256)
+        .replace("{arm_sha}", &opts.aarch64_sha256)
 }

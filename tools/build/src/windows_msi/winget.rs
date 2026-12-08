@@ -79,16 +79,32 @@ fn finalize_winget(channel: Channel, draft: WingetDraft) -> BuildResult<WingetOp
 /// Emit version, installer, and default-locale `winget` YAML manifests.
 pub(crate) fn write_winget_manifests(opts: &WingetOptions) -> BuildResult<()> {
     let pkg_id = winget_package_id(opts.channel);
-    let version_yaml = format!(
+    write_text(
+        &opts.out_dir.join(format!("{pkg_id}.yaml")),
+        &render_version_yaml(pkg_id, &opts.version),
+    )?;
+    write_text(
+        &opts.out_dir.join(format!("{pkg_id}.installer.yaml")),
+        &render_installer_yaml(pkg_id, opts),
+    )?;
+    write_text(
+        &opts.out_dir.join(format!("{pkg_id}.locale.en-US.yaml")),
+        &render_locale_yaml(pkg_id, opts),
+    )
+}
+
+fn render_version_yaml(pkg_id: &str, version: &str) -> String {
+    format!(
         "PackageIdentifier: {pkg_id}\n\
-         PackageVersion: {}\n\
+         PackageVersion: {version}\n\
          DefaultLocale: en-US\n\
          ManifestType: version\n\
-         ManifestVersion: 1.6.0\n",
-        opts.version
-    );
-    let installer_yaml = render_installer_yaml(pkg_id, opts);
-    let locale_yaml = format!(
+         ManifestVersion: 1.6.0\n"
+    )
+}
+
+fn render_locale_yaml(pkg_id: &str, opts: &WingetOptions) -> String {
+    format!(
         "PackageIdentifier: {pkg_id}\n\
          PackageVersion: {}\n\
          PackageLocale: en-US\n\
@@ -100,15 +116,6 @@ pub(crate) fn write_winget_manifests(opts: &WingetOptions) -> BuildResult<()> {
          ManifestVersion: 1.6.0\n",
         opts.version,
         opts.channel.identity().display_name
-    );
-    write_text(&opts.out_dir.join(format!("{pkg_id}.yaml")), &version_yaml)?;
-    write_text(
-        &opts.out_dir.join(format!("{pkg_id}.installer.yaml")),
-        &installer_yaml,
-    )?;
-    write_text(
-        &opts.out_dir.join(format!("{pkg_id}.locale.en-US.yaml")),
-        &locale_yaml,
     )
 }
 

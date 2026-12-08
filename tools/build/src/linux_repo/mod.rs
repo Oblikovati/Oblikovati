@@ -60,22 +60,46 @@ fn parse_repo_args(cmd: &str, root: &Path, args: &[&str]) -> BuildResult<RepoOpt
         ));
     };
     let channel = Channel::parse(ch)?;
+    let draft = collect_repo_flags(cmd, root, rest)?;
+    finalize_repo_options(cmd, channel, draft)
+}
+
+fn collect_repo_flags(cmd: &str, root: &Path, rest: &[&str]) -> BuildResult<RepoDraft> {
     let (mut draft, mut idx) = (RepoDraft::default(), 0);
     while idx < rest.len() {
         let val = rest
             .get(idx + 1)
             .ok_or_else(|| format!("{cmd}: missing flag value"))?;
-        match rest[idx] {
-            "--input" => draft.input_dir = Some(resolve(root, val)),
-            "--out" => draft.out_dir = Some(resolve(root, val)),
-            "--base-url" => draft.base_url = Some((*val).to_owned()),
-            "--gpg-key" => draft.gpg_key = Some((*val).to_owned()),
-            "--keyring-pub" => draft.keyring_pub = Some(resolve(root, val)),
-            "--version" => draft.version = Some((*val).to_owned()),
-            flag => return Err(format!("{cmd} {flag:?}: unexpected flag")),
-        }
+        apply_repo_flag(cmd, root, rest[idx], val, &mut draft)?;
         idx += 2;
     }
+    Ok(draft)
+}
+
+fn apply_repo_flag(
+    cmd: &str,
+    root: &Path,
+    flag: &str,
+    val: &str,
+    draft: &mut RepoDraft,
+) -> BuildResult<()> {
+    match flag {
+        "--input" => draft.input_dir = Some(resolve(root, val)),
+        "--out" => draft.out_dir = Some(resolve(root, val)),
+        "--base-url" => draft.base_url = Some(val.to_owned()),
+        "--gpg-key" => draft.gpg_key = Some(val.to_owned()),
+        "--keyring-pub" => draft.keyring_pub = Some(resolve(root, val)),
+        "--version" => draft.version = Some(val.to_owned()),
+        other => return Err(format!("{cmd} {other:?}: unexpected flag")),
+    }
+    Ok(())
+}
+
+fn finalize_repo_options(
+    cmd: &str,
+    channel: Channel,
+    draft: RepoDraft,
+) -> BuildResult<RepoOptions> {
     Ok(RepoOptions {
         channel,
         input_dir: draft

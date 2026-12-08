@@ -38,9 +38,9 @@ pub(super) fn emit_signed_update_manifest(
     let m_path = out_dir.join("update-manifest.json");
     let json = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
     write_text(&m_path, &(json + "\n"))?;
-    let Some(seed) = load_signing_seed(root, opts)? else {
-        return Ok(());
-    };
+    let seed = load_signing_seed(root, opts)?.ok_or_else(|| {
+        "release publish: missing Ed25519 signing key (set OBLIKOVATI_UPDATE_SIGNING_KEY or pass --signing-key-file)".to_owned()
+    })?;
     sign_manifest_file(&m_path, &seed, &out_dir.join("update-manifest.json.sig"))
 }
 

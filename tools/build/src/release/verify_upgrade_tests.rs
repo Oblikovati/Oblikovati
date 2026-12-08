@@ -157,6 +157,15 @@ fn verify_upgrade_windows_and_macos_exercise_platform_lifecycle_commands() {
     let tree = FixtureTree::new();
     seed_prebuilt_tools(&tree, ".exe");
     seed_prebuilt_tools(&tree, "");
+    tree.put(
+        "win-dist/oblikovati-0.0016900.1.0-windows-amd64.msi",
+        "msi-x64",
+    );
+    tree.put(
+        "win-dist/oblikovati-0.0016900.1.0-windows-arm64.msi",
+        "msi-arm64",
+    );
+    tree.put("win-dist/oblikovati_thumbnailer.dll", "dll");
     let win_runner = VerifyUpgradeFakeRunner::new(false);
     run_verify_upgrade_cli(
         tree.root(),
@@ -168,6 +177,8 @@ fn verify_upgrade_windows_and_macos_exercise_platform_lifecycle_commands() {
             V_TO,
             "--platform",
             "windows",
+            "--dist",
+            "win-dist",
             "--bin-dir",
             "bin",
             "--work-dir",
@@ -176,11 +187,21 @@ fn verify_upgrade_windows_and_macos_exercise_platform_lifecycle_commands() {
     )
     .unwrap();
     let wcalls = win_runner.calls.borrow();
-    assert!(
-        wcalls
-            .iter()
-            .any(|c| c[0] == "msiexec" && c.contains(&"MSIINSTALLPERUSER=1".into()))
-    );
+    let expected_msi_arch = if std::env::consts::ARCH == "aarch64" {
+        "windows-arm64.msi"
+    } else {
+        "windows-amd64.msi"
+    };
+    assert!(wcalls.iter().any(|c| {
+        c[0] == "msiexec"
+            && c.contains(&"MSIINSTALLPERUSER=1".into())
+            && c.iter().any(|a| a.ends_with(expected_msi_arch))
+    }));
+    assert!(wcalls.iter().any(|c| {
+        c[0].contains("oblikovati-cli")
+            && c.contains(&"windows_portable".into())
+            && c.contains(&"--allow-unsigned".into())
+    }));
     assert!(
         wcalls
             .iter()

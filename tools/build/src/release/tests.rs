@@ -229,6 +229,25 @@ fn release_mac_bundle_extracts_stage_archives_and_publish_runs_draft_to_immutabl
         publish::release_tag("stable", VERSION, &rev).unwrap(),
         format!("rust-v{VERSION}")
     );
+    assert!(
+        run(
+            root,
+            &fixture,
+            &[
+                "publish",
+                "--channel",
+                "nightly",
+                "--version",
+                VERSION,
+                "--artifacts",
+                "artifacts",
+                "--output",
+                "published-unsigned",
+            ],
+        )
+        .is_err(),
+        "release publish must fail closed without an Ed25519 signing key"
+    );
 }
 
 #[test]

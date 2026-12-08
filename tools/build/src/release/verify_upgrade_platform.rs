@@ -143,6 +143,9 @@ fn verify_windows_lifecycle(
     runner: &dyn Runner,
     opts: &VerifyUpgradeOptions,
 ) -> BuildResult<()> {
+    if let Some(dist) = &opts.dist_dir {
+        verify_windows_dist_thumbnailer(dist)?;
+    }
     let (msi_from, msi_to) = resolve_windows_msis(opts)?;
     let (from_s, to_s) = (msi_from.to_string_lossy(), msi_to.to_string_lossy());
     execute(
@@ -158,22 +161,63 @@ fn verify_windows_lifecycle(
     execute(runner, root, &["msiexec", "/x", &to_s, "/qn"])
 }
 
+fn verify_windows_dist_thumbnailer(dist: &Path) -> BuildResult<()> {
+    let files = all_files(dist)?;
+    let has_dll = files.iter().any(|f| {
+        f.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.eq_ignore_ascii_case("oblikovati_thumbnailer.dll"))
+    });
+    let has_pkg = files.iter().any(|f| has_ext(f, "msi") || has_ext(f, "zip"));
+    if !has_dll && !has_pkg {
+        return Err(format!(
+            "verify-upgrade --dist {}: expected Windows MSI/zip or oblikovati_thumbnailer.dll",
+            dist.display()
+        ));
+    }
+    Ok(())
+}
+
 fn resolve_windows_msis(opts: &VerifyUpgradeOptions) -> BuildResult<(PathBuf, PathBuf)> {
-    if let Some(dist) = &opts.dist_dir
-        && let Some(found) = all_files(dist)?.into_iter().find(|f| has_ext(f, "msi"))
-    {
-        return Ok((found.clone(), found));
+    let arch_suffix = host_windows_msi_suffix();
+    if let Some(dist) = &opts.dist_dir {
+        let msis: Vec<PathBuf> = all_files(dist)?
+            .into_iter()
+            .filter(|f| has_ext(f, "msi"))
+            .collect();
+        if let Some(found) = select_host_msi(&msis, arch_suffix) {
+            return Ok((found.clone(), found));
+        }
     }
     let pkg = Channel::from_version(&opts.from_version)
         .identity()
         .package_name;
     let from = opts
         .work_dir
-        .join(format!("{pkg}-{}-windows-amd64.msi", opts.from_version));
+        .join(format!("{pkg}-{}-{arch_suffix}", opts.from_version));
     let to = opts
         .work_dir
-        .join(format!("{pkg}-{}-windows-amd64.msi", opts.to_version));
+        .join(format!("{pkg}-{}-{arch_suffix}", opts.to_version));
     Ok((from, to))
+}
+
+fn host_windows_msi_suffix() -> &'static str {
+    if std::env::consts::ARCH == "aarch64" {
+        "windows-arm64.msi"
+    } else {
+        "windows-amd64.msi"
+    }
+}
+
+fn select_host_msi(msis: &[PathBuf], arch_suffix: &str) -> Option<PathBuf> {
+    msis.iter()
+        .find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.ends_with(arch_suffix))
+        })
+        .or_else(|| (msis.len() == 1).then(|| &msis[0]))
+        .cloned()
 }
 
 fn verify_macos_lifecycle(
@@ -202,10 +246,29 @@ fn verify_macos_dist_bundles(
             execute(runner, root, &["hdiutil", "verify", &p])?;
         }
         if has_ext(&file, "pkg") {
-            let expanded = work_dir.join("pkg-expanded");
-            let (p, e) = (file.to_string_lossy(), expanded.to_string_lossy());
-            execute(runner, root, &["pkgutil", "--expand", &p, &e])?;
+            verify_macos_pkg_extension(root, runner, &file, work_dir)?;
         }
+    }
+    Ok(())
+}
+
+fn verify_macos_pkg_extension(
+    root: &Path,
+    runner: &dyn Runner,
+    pkg: &Path,
+    work_dir: &Path,
+) -> BuildResult<()> {
+    let expanded = work_dir.join("pkg-expanded");
+    let (p, e) = (pkg.to_string_lossy(), expanded.to_string_lossy());
+    execute(runner, root, &["pkgutil", "--expand", &p, &e])?;
+    let payload_list = runner
+        .output(root, "pkgutil", &["--payload-files", &p])
+        .unwrap_or_default();
+    if !payload_list.is_empty() && !payload_list.contains("OblikovatiThumbnailExtension.appex") {
+        return Err(format!(
+            "verify-upgrade {}: missing OblikovatiThumbnailExtension.appex in .pkg payload",
+            pkg.display()
+        ));
     }
     Ok(())
 }

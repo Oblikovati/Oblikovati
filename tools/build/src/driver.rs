@@ -49,6 +49,19 @@ pub(crate) fn mac_bundle(
     version: &str,
     signed: bool,
 ) -> BuildResult<()> {
+    let app = assemble_universal_app(root, runner, version)?;
+    let identity = resolve_signing_identity(signed)?;
+    archive_macos_app(root, runner, &app, version, identity.as_ref())?;
+    crate::macos_pkg::build_dmg(root, runner, &app, version, identity.as_ref())?;
+    crate::macos_pkg::build_pkg(root, runner, &app, version, identity.as_ref())?;
+    Ok(())
+}
+
+fn assemble_universal_app(
+    root: &Path,
+    runner: &dyn Runner,
+    version: &str,
+) -> BuildResult<std::path::PathBuf> {
     let stage = root.join("target/macos-universal");
     macos::merge(
         root,
@@ -58,40 +71,37 @@ pub(crate) fn mac_bundle(
         &stage,
     )?;
     let app = macos::assemble(root, runner, &stage, version)?;
-    packaging::smoke(
-        root,
-        runner,
-        crate::platform::platform("aarch64-apple-darwin")?,
-        &app,
-        version,
-    )?;
+    let target = crate::platform::platform("aarch64-apple-darwin")?;
+    packaging::smoke(root, runner, target, &app, version)?;
+    Ok(app)
+}
+
+fn resolve_signing_identity(signed: bool) -> BuildResult<Option<crate::signing::SigningIdentity>> {
+    if signed {
+        return crate::signing::credentials().map(Some);
+    }
+    Ok(None)
+}
+
+fn archive_macos_app(
+    root: &Path,
+    runner: &dyn Runner,
+    app: &Path,
+    version: &str,
+    identity: Option<&crate::signing::SigningIdentity>,
+) -> BuildResult<()> {
     let output = root
         .join("dist")
         .join(format!("oblikovati-rust-{version}-macos-universal.zip"));
-    let identity = if signed {
-        Some(crate::signing::credentials()?)
-    } else {
-        None
-    };
-    if let Some(ref id) = identity {
-        crate::signing::sign_app(root, runner, &app, &output, id)?;
-    } else {
-        execute(
-            runner,
-            root,
-            &[
-                "ditto",
-                "-c",
-                "-k",
-                "--keepParent",
-                &app.to_string_lossy(),
-                &output.to_string_lossy(),
-            ],
-        )?;
+    if let Some(id) = identity {
+        return crate::signing::sign_app(root, runner, app, &output, id);
     }
-    crate::macos_pkg::build_dmg(root, runner, &app, version, identity.as_ref())?;
-    crate::macos_pkg::build_pkg(root, runner, &app, version, identity.as_ref())?;
-    Ok(())
+    let (app_s, out_s) = (app.to_string_lossy(), output.to_string_lossy());
+    execute(
+        runner,
+        root,
+        &["ditto", "-c", "-k", "--keepParent", &app_s, &out_s],
+    )
 }
 
 pub(crate) fn collect(

@@ -281,6 +281,13 @@ pub(super) fn verify_updater_download_swap_rollback(
 }
 
 fn swap_paths(opts: &VerifyUpgradeOptions) -> SwapPaths {
+    if opts.platform == UpgradePlatform::Macos {
+        return SwapPaths {
+            active: opts.work_dir.join("install/Oblikovati.app"),
+            staged: opts.work_dir.join("install/Oblikovati.Staged.app"),
+            backup: opts.work_dir.join("install/Oblikovati.Backup.app"),
+        };
+    }
     let ext = opts.platform.exe_suffix();
     SwapPaths {
         active: opts
@@ -299,9 +306,6 @@ fn swap_paths(opts: &VerifyUpgradeOptions) -> SwapPaths {
 }
 
 fn standalone_updater_origin(opts: &VerifyUpgradeOptions) -> &'static str {
-    if !opts.signed {
-        return "linux_standalone";
-    }
     match opts.platform {
         UpgradePlatform::Linux => "linux_standalone",
         UpgradePlatform::Windows => "windows_portable",
@@ -360,7 +364,7 @@ fn run_cli_update_apply(
         &[&cli_s, "update", "status", "--json", "--origin", origin],
     )?;
     let swap_ver = detect_built_cli_version(root, runner, &cli_s, &opts.to_version);
-    let args = build_apply_args(&cli_s, origin, paths, &swap_ver);
+    let args = build_apply_args(&cli_s, origin, paths, &swap_ver, opts.signed);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     execute(runner, root, &refs)
 }
@@ -376,8 +380,17 @@ fn detect_built_cli_version(root: &Path, runner: &dyn Runner, cli: &str, fallbac
         .to_owned()
 }
 
-fn build_apply_args(cli: &str, origin: &str, paths: &SwapPaths, to_ver: &str) -> Vec<String> {
+fn build_apply_args(
+    cli: &str,
+    origin: &str,
+    paths: &SwapPaths,
+    to_ver: &str,
+    signed: bool,
+) -> Vec<String> {
     let mut args = vec![cli.into(), "update".into(), "apply".into(), "--yes".into()];
+    if !signed {
+        args.push("--allow-unsigned".into());
+    }
     for (flag, val) in [
         ("--origin", origin.to_owned()),
         ("--active", paths.active.to_string_lossy().into_owned()),

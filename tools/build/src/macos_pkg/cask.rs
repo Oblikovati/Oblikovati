@@ -27,52 +27,50 @@ pub(crate) fn run_cask_cli(root: &Path, args: &[&str]) -> BuildResult<()> {
     Ok(())
 }
 
-fn parse_cask_args(root: &Path, args: &[&str]) -> BuildResult<CaskOptions> {
-    let (mut version, mut dmg, mut out, mut url_base, mut channel) =
-        (None, None, None, None, None::<Channel>);
-    let mut i = 0;
-    while i < args.len() {
-        match args[i] {
-            "--version" => {
-                i += 1;
-                version = Some(take_arg(args, i, "--version")?.to_owned());
-            }
-            "--dmg" => {
-                i += 1;
-                dmg = Some(resolve(root, take_arg(args, i, "--dmg")?));
-            }
-            "--out" => {
-                i += 1;
-                out = Some(resolve(root, take_arg(args, i, "--out")?));
-            }
-            "--url-base" => {
-                i += 1;
-                url_base = Some(take_arg(args, i, "--url-base")?.to_owned());
-            }
-            "--channel" => {
-                i += 1;
-                channel = Some(Channel::parse(take_arg(args, i, "--channel")?)?);
-            }
-            other => return Err(format!("homebrew-cask: unexpected argument {other:?}")),
-        }
-        i += 1;
-    }
-    build_cask_options(version, dmg, out, url_base, channel)
-}
-
-fn build_cask_options(
+#[derive(Default)]
+struct CaskDraft {
     version: Option<String>,
     dmg: Option<PathBuf>,
     out: Option<PathBuf>,
     url_base: Option<String>,
     channel: Option<Channel>,
-) -> BuildResult<CaskOptions> {
-    let version = version.ok_or("homebrew-cask: missing --version <version>")?;
+}
+
+fn parse_cask_args(root: &Path, args: &[&str]) -> BuildResult<CaskOptions> {
+    let (mut draft, mut idx) = (CaskDraft::default(), 0);
+    while idx < args.len() {
+        let val = take_arg(args, idx + 1, args[idx])?;
+        apply_cask_flag(root, args[idx], val, &mut draft)?;
+        idx += 2;
+    }
+    build_cask_options(draft)
+}
+
+fn apply_cask_flag(root: &Path, flag: &str, val: &str, draft: &mut CaskDraft) -> BuildResult<()> {
+    match flag {
+        "--version" => draft.version = Some(val.to_owned()),
+        "--dmg" => draft.dmg = Some(resolve(root, val)),
+        "--out" => draft.out = Some(resolve(root, val)),
+        "--url-base" => draft.url_base = Some(val.to_owned()),
+        "--channel" => draft.channel = Some(Channel::parse(val)?),
+        other => return Err(format!("homebrew-cask: unexpected argument {other:?}")),
+    }
+    Ok(())
+}
+
+fn build_cask_options(draft: CaskDraft) -> BuildResult<CaskOptions> {
+    let version = draft
+        .version
+        .ok_or("homebrew-cask: missing --version <version>")?;
     validate_version(&version)?;
-    let dmg_path = dmg.ok_or("homebrew-cask: missing --dmg <path>")?;
-    let output_dir = out.ok_or("homebrew-cask: missing --out <dir>")?;
-    let channel = channel.unwrap_or_else(|| Channel::from_version(&version));
-    let url_base = url_base.unwrap_or_else(|| format!("{DEFAULT_URL_BASE}/rust-v{version}"));
+    let dmg_path = draft.dmg.ok_or("homebrew-cask: missing --dmg <path>")?;
+    let output_dir = draft.out.ok_or("homebrew-cask: missing --out <dir>")?;
+    let channel = draft
+        .channel
+        .unwrap_or_else(|| Channel::from_version(&version));
+    let url_base = draft
+        .url_base
+        .unwrap_or_else(|| format!("{DEFAULT_URL_BASE}/rust-v{version}"));
     Ok(CaskOptions {
         version,
         channel,
@@ -108,6 +106,29 @@ pub(crate) fn generate_cask(opts: &CaskOptions) -> BuildResult<PathBuf> {
     Ok(out_path)
 }
 
+const CASK_TEMPLATE: &str = "\
+cask \"{token}\" do
+  version \"{version}\"
+  sha256 \"{digest}\"
+
+  url \"{url}\"
+  name \"{display}\"
+  desc \"Parametric, feature-based mechanical CAD application\"
+  homepage \"https://github.com/Oblikovati/Oblikovati\"
+
+  depends_on macos: \">= :big_sur\"
+
+  app \"{app_name}\"
+  binary \"#{appdir}/{app_name}/Contents/MacOS/oblikovati-cli\"
+
+  zap trash: [
+    \"~/Library/Application Support/{config_dir}\",
+    \"~/Library/Caches/{bundle_id}\",
+    \"~/Library/Preferences/{bundle_id}.plist\",
+  ]
+end
+";
+
 /// Render a deterministic Homebrew Cask Ruby definition.
 pub(crate) fn render_cask(opts: &CaskOptions, digest: &str) -> String {
     let id = opts.channel.identity();
@@ -115,42 +136,31 @@ pub(crate) fn render_cask(opts: &CaskOptions, digest: &str) -> String {
         .dmg_path
         .file_name()
         .and_then(|n| n.to_str())
-        .map(str::to_owned)
-        .unwrap_or_else(|| dmg_filename(&opts.version));
+        .map_or_else(|| dmg_filename(&opts.version), str::to_owned);
     let url = format!("{}/{dmg_name}", opts.url_base.trim_end_matches('/'));
-    format!(
-        "cask \"{token}\" do\n\
-  version \"{version}\"\n\
-  sha256 \"{digest}\"\n\
-\n\
-  url \"{url}\"\n\
-  name \"{display}\"\n\
-  desc \"Parametric, feature-based mechanical CAD application\"\n\
-  homepage \"https://github.com/Oblikovati/Oblikovati\"\n\
-\n\
-  depends_on macos: \">= :big_sur\"\n\
-\n\
-  app \"{app_name}\"\n\
-  binary \"#{{appdir}}/{app_name}/Contents/MacOS/oblikovati-cli\"\n\
-\n\
-  zap trash: [\n\
-    \"~/Library/Application Support/{config_dir}\",\n\
-    \"~/Library/Caches/{bundle_id}\",\n\
-    \"~/Library/Preferences/{bundle_id}.plist\",\n\
-  ]\n\
-end\n",
-        token = id.package_name,
-        version = opts.version,
-        display = id.display_name,
-        app_name = id.macos_app_name,
-        config_dir = id.config_dir,
-        bundle_id = id.macos_bundle_id,
-    )
+    CASK_TEMPLATE
+        .replace("{token}", id.package_name)
+        .replace("{version}", &opts.version)
+        .replace("{digest}", digest)
+        .replace("{url}", &url)
+        .replace("{display}", id.display_name)
+        .replace("{app_name}", id.macos_app_name)
+        .replace("{config_dir}", id.config_dir)
+        .replace("{bundle_id}", id.macos_bundle_id)
 }
 
 /// Deterministic structural lint for generated Homebrew Cask Ruby files.
 pub(crate) fn lint_cask(content: &str) -> BuildResult<()> {
-    let required = [
+    check_required_cask_stanzas(content)?;
+    let trimmed = content.trim();
+    if !trimmed.starts_with("cask \"") || !trimmed.ends_with("end") {
+        return Err("homebrew-cask lint: expected top-level `cask ... do ... end` block".into());
+    }
+    lint_cask_sha256(content)
+}
+
+fn check_required_cask_stanzas(content: &str) -> BuildResult<()> {
+    const REQUIRED: [&str; 7] = [
         "cask \"",
         "version \"",
         "sha256 \"",
@@ -159,17 +169,17 @@ pub(crate) fn lint_cask(content: &str) -> BuildResult<()> {
         "binary \"#{appdir}/",
         "zap trash: [",
     ];
-    for needle in required {
+    for needle in REQUIRED {
         if !content.contains(needle) {
             return Err(format!(
                 "homebrew-cask lint: missing required stanza {needle:?}"
             ));
         }
     }
-    let trimmed = content.trim();
-    if !trimmed.starts_with("cask \"") || !trimmed.ends_with("end") {
-        return Err("homebrew-cask lint: expected top-level `cask ... do ... end` block".into());
-    }
+    Ok(())
+}
+
+fn lint_cask_sha256(content: &str) -> BuildResult<()> {
     let sha_line = content
         .lines()
         .find(|line| line.trim_start().starts_with("sha256 \""))
