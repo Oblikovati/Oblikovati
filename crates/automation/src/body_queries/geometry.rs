@@ -6,16 +6,16 @@ use super::brep_wire::{
     brep_body_to_wire, brep_curve_to_wire, brep_loop_to_wire, brep_surface_to_wire,
 };
 use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
+pub use oblikovati_api::wire::{
+    METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BREP_TO_DEFINITION,
+};
 use oblikovati_api::{
     Error,
     wire::{
         BodyEdgeEvaluateResult, BodyEdgeGeometryResult, BodyFaceGeometryResult, BodyRangeBoxArgs,
         BrepToDefinitionResult, EDGE_EVAL_POINT, METHOD_BODY_RANGE_BOX,
     },
-};
-pub use oblikovati_api::wire::{
-    METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FACE_GEOMETRY,
-    METHOD_BREP_TO_DEFINITION,
 };
 use oblikovati_martensite::NamedSolid;
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
@@ -173,14 +173,23 @@ pub(super) fn handle_range_box<O: TransactionObserver, W: WorkspaceObserver, F: 
                 return Ok(hit);
             }
             let computed = body.body_range_box(history, guid, args.precise, args.oriented)?;
-            super::lock_cache().insert_range_box(key, args.precise, args.oriented, computed.clone());
+            super::lock_cache().insert_range_box(
+                key,
+                args.precise,
+                args.oriented,
+                computed.clone(),
+            );
             Ok(computed)
         },
     )?;
     encode(&reply)
 }
 
-pub(super) fn handle_edge_geometry<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn handle_edge_geometry<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &mut FileWorkspace<O, W, F>,
     part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
@@ -206,7 +215,11 @@ pub(super) fn handle_edge_geometry<O: TransactionObserver, W: WorkspaceObserver,
     })
 }
 
-pub(super) fn handle_face_geometry<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn handle_face_geometry<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &mut FileWorkspace<O, W, F>,
     part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
@@ -225,9 +238,9 @@ pub(super) fn handle_face_geometry<O: TransactionObserver, W: WorkspaceObserver,
         },
     )?;
     let surface = brep_surface_to_wire(&reply.surface);
-    let loops = reply.loops.and_then(|list| {
-        (!list.is_empty()).then(|| list.iter().map(brep_loop_to_wire).collect())
-    });
+    let loops = reply
+        .loops
+        .and_then(|list| (!list.is_empty()).then(|| list.iter().map(brep_loop_to_wire).collect()));
     encode(&BodyFaceGeometryResult {
         surface,
         trimmed: reply.trimmed,
@@ -235,7 +248,11 @@ pub(super) fn handle_face_geometry<O: TransactionObserver, W: WorkspaceObserver,
     })
 }
 
-pub(super) fn handle_edge_evaluate<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn handle_edge_evaluate<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &mut FileWorkspace<O, W, F>,
     part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,

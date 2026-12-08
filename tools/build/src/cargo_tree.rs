@@ -38,6 +38,8 @@ pub(crate) struct Dependency {
     pub(crate) name: String,
     pub(crate) source: Option<String>,
     pub(crate) path: Option<PathBuf>,
+    #[serde(default)]
+    pub(crate) kind: Option<String>,
 }
 
 pub(crate) fn inventory(root: &Path, runner: &dyn Runner) -> BuildResult<Vec<Metadata>> {
@@ -76,7 +78,7 @@ pub(crate) fn inventory(root: &Path, runner: &dyn Runner) -> BuildResult<Vec<Met
 }
 
 fn validate_workspace(root: &Path, workspace: &Metadata) -> BuildResult<()> {
-    if !workspace.workspace_root.starts_with(root) {
+    if !path_within(&workspace.workspace_root, root) {
         return Err(format!(
             "workspace {}: expected a workspace inside {}",
             workspace.workspace_root.display(),
@@ -112,7 +114,7 @@ fn validate_package(root: &Path, package: &Package) -> BuildResult<()> {
         if dependency
             .path
             .as_ref()
-            .is_some_and(|path| !path.starts_with(root))
+            .is_some_and(|path| !path_within(path, root))
         {
             return Err(format!(
                 "{} dependency {}: expected a released dependency, found sibling path {:?}",
@@ -124,6 +126,16 @@ fn validate_package(root: &Path, package: &Package) -> BuildResult<()> {
     Ok(())
 }
 
+fn path_within(path: &Path, root: &Path) -> bool {
+    if path.starts_with(root) {
+        return true;
+    }
+    match (std::fs::canonicalize(path), std::fs::canonicalize(root)) {
+        (Ok(resolved_path), Ok(resolved_root)) => resolved_path.starts_with(resolved_root),
+        _ => false,
+    }
+}
+
 fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResult<()> {
     if dependency.name.starts_with("rustycad-") {
         return Err(format!(
@@ -132,10 +144,19 @@ fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResul
         ));
     }
     let kernel = dependency.name.starts_with("martensite-");
-    if kernel && !["oblikovati-martensite", "oblikovati-viewport"].contains(&package.name.as_str())
+    if kernel
+        && ![
+            "oblikovati-martensite",
+            "oblikovati-viewport",
+            "oblikovati-sketch",
+            "oblikovati-part",
+            "oblikovati-assembly",
+            "oblikovati-drawing",
+        ]
+        .contains(&package.name.as_str())
     {
         return Err(format!(
-            "{} imports {}: expected a Martensite adapter or viewport boundary",
+            "{} imports {}: expected a Martensite Shared Kernel consumer or viewport boundary",
             package.name, dependency.name
         ));
     }
@@ -162,5 +183,5 @@ pub(crate) fn requires_display(package: &Package) -> BuildResult<bool> {
 }
 
 #[cfg(test)]
-#[path = "../tests/cargo_tree.rs"]
+#[path = "cargo_tree_tests.rs"]
 pub(crate) mod tests;

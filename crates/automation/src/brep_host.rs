@@ -85,17 +85,17 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             encode(&reply)
         }
         METHOD_BREP_CREATE_FROM_DEFINITION => {
-            let model_def = if let Ok(args) = decode::<BrepCreateFromDefinitionArgs>(method, encoded)
-            {
-                crate::body_queries::brep_wire::brep_body_from_wire(&args.definition)
-            } else {
-                #[derive(Default, serde::Deserialize)]
-                struct WireCreateFromDefinitionArgs {
-                    definition: oblikovati_model::feature::non_parametric_base::BrepBodyModel,
-                }
-                let args: WireCreateFromDefinitionArgs = decode(method, encoded)?;
-                args.definition
-            };
+            let model_def =
+                if let Ok(args) = decode::<BrepCreateFromDefinitionArgs>(method, encoded) {
+                    crate::body_queries::brep_wire::brep_body_from_wire(&args.definition)
+                } else {
+                    #[derive(Default, serde::Deserialize)]
+                    struct WireCreateFromDefinitionArgs {
+                        definition: oblikovati_model::feature::non_parametric_base::BrepBodyModel,
+                    }
+                    let args: WireCreateFromDefinitionArgs = decode(method, encoded)?;
+                    args.definition
+                };
             let reply = store
                 .as_mut()
                 .create_from_model_definition(&model_def)

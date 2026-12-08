@@ -4,7 +4,7 @@ use oblikovati_api::{
     contract::AddInRegistry,
     types::{AddInLoadBehavior, LOAD_ON_STARTUP},
 };
-use oblikovati_automation::{decode_wire_arguments, encode_wire_reply};
+use oblikovati_workspace::{decode_wire_arguments, encode_wire_reply};
 /// A completed catalog snapshot over an injected model caller; it contains no native exports.
 pub struct NativeCatalogCaller<C> {
     catalog: Vec<AddInInfo>,
@@ -107,5 +107,4 @@ impl<W: DispatchWakeup + 'static> AddInRegistry for NativeAddInRuntime<W> {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/runtime/catalog.rs"]
 mod tests;

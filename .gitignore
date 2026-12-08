@@ -8,6 +8,7 @@
 /stage/
 /stage-archives/
 /.tools/
+/.slim/
 /web/pkg/
 
 # Installed development tools and local test/coverage output.

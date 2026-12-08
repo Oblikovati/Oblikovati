@@ -43,5 +43,5 @@ fn visibility_value(request: &SetSketchPropertyArgs) -> Result<bool, Error> {
             request.value
         )));
     }
-    crate::parameter_value::boolean_literal(&request.value)
+    oblikovati_parameters::ParameterWireService::boolean_literal(&request.value)
 }

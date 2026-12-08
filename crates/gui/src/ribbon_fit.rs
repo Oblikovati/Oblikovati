@@ -73,5 +73,5 @@ pub(crate) fn clamp_panel_flyout_x(anchor: f32, width: f32, viewport: f32) -> f3
 }
 
 #[cfg(test)]
-#[path = "../tests/ribbon/fit.rs"]
+#[path = "ribbon_fit/tests.rs"]
 mod tests;

@@ -152,9 +152,9 @@ fn draw_symmetric_modeling_dialog(
     let dismissed = actions.iter().any(|a| {
         matches!(
             a,
-            GuiShellAction::AdvancedSurfacing(
-                GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(false)
-            )
+            GuiShellAction::AdvancedSurfacing(GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(
+                false
+            ))
         )
     });
     if !state.advanced_surfacing.symmetry_options_open || dismissed {
@@ -394,7 +394,7 @@ mod tests {
             anchor[1]
         );
         assert_eq!(anchor[0], 1280.0 - CONTROL_PANEL_RIGHT_MARGIN);
-        assert!(CONTROL_PANEL_DEFAULT_SIZE[1] >= 520.0);
+        const { assert!(CONTROL_PANEL_DEFAULT_SIZE[1] >= 520.0) };
     }
 
     #[test]

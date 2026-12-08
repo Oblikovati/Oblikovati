@@ -4,7 +4,9 @@
 use super::collections::CollectionsStore;
 use crate::{
     PartTopologyAccess, PartUpdateAccess,
-    feature_lifecycle::surfacing_detail::{FeatureDetailContext, build_rich_detail, collect_outputs},
+    feature_lifecycle::surfacing_detail::{
+        FeatureDetailContext, build_rich_detail, collect_outputs,
+    },
 };
 use oblikovati_api::{
     Error,
@@ -64,13 +66,25 @@ pub(super) fn resolve_plane<O: TransactionObserver, W: WorkspaceObserver, F: Doc
 ) -> Result<([f64; 3], [f64; 3], MirrorPlaneRef), Error> {
     match plane_ref.to_ascii_lowercase().as_str() {
         "origin/plane/xz" | "xz" | "xz plane" => {
-            return Ok(([0.0; 3], [0.0, 1.0, 0.0], MirrorPlaneRef::Origin(MirrorOriginPlane::Xz)));
+            return Ok((
+                [0.0; 3],
+                [0.0, 1.0, 0.0],
+                MirrorPlaneRef::Origin(MirrorOriginPlane::Xz),
+            ));
         }
         "origin/plane/yz" | "yz" | "yz plane" => {
-            return Ok(([0.0; 3], [1.0, 0.0, 0.0], MirrorPlaneRef::Origin(MirrorOriginPlane::Yz)));
+            return Ok((
+                [0.0; 3],
+                [1.0, 0.0, 0.0],
+                MirrorPlaneRef::Origin(MirrorOriginPlane::Yz),
+            ));
         }
         "origin/plane/xy" | "xy" | "xy plane" => {
-            return Ok(([0.0; 3], [0.0, 0.0, 1.0], MirrorPlaneRef::Origin(MirrorOriginPlane::Xy)));
+            return Ok((
+                [0.0; 3],
+                [0.0, 0.0, 1.0],
+                MirrorPlaneRef::Origin(MirrorOriginPlane::Xy),
+            ));
         }
         _ => {}
     }
@@ -90,11 +104,14 @@ pub(super) fn resolve_plane<O: TransactionObserver, W: WorkspaceObserver, F: Doc
             "symmetry workPlaneRef {plane_ref:?}: expected a part replay owner to evaluate work plane"
         )));
     };
-    let (_, plane) = evaluated.planes().find(|(id, _)| *id == fid).ok_or_else(|| {
-        Error(format!(
-            "symmetry workPlaneRef {plane_ref:?}: work plane not evaluated"
-        ))
-    })?;
+    let (_, plane) = evaluated
+        .planes()
+        .find(|(id, _)| *id == fid)
+        .ok_or_else(|| {
+            Error(format!(
+                "symmetry workPlaneRef {plane_ref:?}: work plane not evaluated"
+            ))
+        })?;
     Ok((
         plane.recipe().origin,
         plane.normal(),
@@ -131,7 +148,12 @@ fn find_work_plane_id(snapshot: &DocumentSnapshot, plane_ref: &str) -> Result<Fe
     )))
 }
 
-pub(super) fn require_part_owner<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn require_part_owner<
+    'a,
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     part_update: &'a mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
     part_topology: &'a mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     doc_id: u64,
@@ -149,7 +171,12 @@ pub(super) fn require_part_owner<'a, O: TransactionObserver, W: WorkspaceObserve
     }
 }
 
-pub(super) fn commit_part_edit<R, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn commit_part_edit<
+    R,
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &mut FileWorkspace<O, W, F>,
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     doc_id: u64,
@@ -203,7 +230,11 @@ pub(super) struct MirrorTargets {
     pub(super) source_surfaces: Vec<Vec<u8>>,
 }
 
-pub(super) fn select_mirror_targets<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn select_mirror_targets<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &FileWorkspace<O, W, F>,
     owner: &mut dyn PartUpdateAccess<O, W, F>,
     doc_id: u64,
@@ -258,7 +289,11 @@ pub(super) fn select_mirror_targets<O: TransactionObserver, W: WorkspaceObserver
     })
 }
 
-pub(super) fn feature_body_raw_keys<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn feature_body_raw_keys<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &FileWorkspace<O, W, F>,
     owner: &mut dyn PartUpdateAccess<O, W, F>,
     doc_id: u64,
@@ -307,7 +342,11 @@ pub(super) fn resolve_stitch_tolerance_mm<
     let q = snapshot
         .parameters
         .evaluate_expression(trimmed)
-        .map_err(|cause| Error(format!("symmetry.realize stitchTolerance {trimmed:?}: {cause}")))?;
+        .map_err(|cause| {
+            Error(format!(
+                "symmetry.realize stitchTolerance {trimmed:?}: {cause}"
+            ))
+        })?;
     let mm = q.value * 10.0;
     if !mm.is_finite() || mm <= 0.0 {
         return Err(Error(format!(
@@ -317,7 +356,11 @@ pub(super) fn resolve_stitch_tolerance_mm<
     Ok(mm)
 }
 
-pub(super) fn build_feature_detail<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn build_feature_detail<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &FileWorkspace<O, W, F>,
     owner: &dyn PartUpdateAccess<O, W, F>,
     doc_id: u64,
@@ -353,7 +396,11 @@ pub(super) fn build_feature_detail<O: TransactionObserver, W: WorkspaceObserver,
     Ok(build_rich_detail(feature, index as i64, &[], &ctx, scalars))
 }
 
-pub(super) fn build_feature_outputs<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(super) fn build_feature_outputs<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
     files: &FileWorkspace<O, W, F>,
     owner: &dyn PartUpdateAccess<O, W, F>,
     doc_id: u64,

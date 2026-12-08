@@ -11,13 +11,13 @@ thread_local! {
 }
 
 /// Hold the test-only process-wide context lease, allowing nested checks on one thread.
-pub(crate) struct TestContextLease {
+pub struct TestContextLease {
     _thread_bound: std::marker::PhantomData<Rc<()>>,
 }
 
 /// Acquire the test context lease before observing or creating the native context.
 /// Example: `let _lease = crate::test_context::acquire();`.
-pub(crate) fn acquire() -> TestContextLease {
+pub fn acquire() -> TestContextLease {
     DEPTH.with(|depth| {
         if depth.get() == 0 {
             let guard = CONTEXT_LOCK

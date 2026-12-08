@@ -2,7 +2,7 @@
 [package]
 name = "oblikovati-cli"
 description = "Headless document tools for Oblikovati"
-autotests = false
+autotests = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,14 +13,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-oblikovati-martensite = { path = "../martensite" }
-oblikovati-drawing = { path = "../drawing" }
+oblikovati-api.workspace = true
+oblikovati-foundation = { path = "../foundation" }
 oblikovati-script = { path = "../script" }
-oblikovati-automation = { path = "../automation" }
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
-oblikovati-model = { path = "../model" }
-oblikovati-session = { path = "../session" }
-oblikovati-persistence = { path = "../persistence" }
+oblikovati-storage = { path = "../storage" }
+oblikovati-workspace = { path = "../workspace" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 
@@ -29,8 +26,12 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
+oblikovati-assembly = { path = "../assembly" }
+oblikovati-assets = { path = "../assets" }
+oblikovati-drawing = { path = "../drawing" }
+oblikovati-parameters = { path = "../parameters" }
+oblikovati-part = { path = "../part" }
+oblikovati-sketch = { path = "../sketch" }
+serde_yaml_ng = "=0.10.0"
 tempfile = "=3.27.0"
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"

@@ -27,5 +27,4 @@ impl TitlePublication {
 }
 
 #[cfg(test)]
-#[path = "../../tests/x11_title_publication.rs"]
 mod tests;

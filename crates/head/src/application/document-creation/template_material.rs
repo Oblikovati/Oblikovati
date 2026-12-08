@@ -3,7 +3,7 @@
 use super::{GuiDocumentTemplate, GuiTemplateKind, template_request};
 use oblikovati_api::contract::Material;
 use oblikovati_gui::{GuiTemplateMaterial, GuiTemplateMaterialEntry, GuiTemplateUnits};
-use oblikovati_model::assets::{AssetCollection, DocumentAssets, MaterialAsset, ScopedAssets};
+use oblikovati_model::assets::{BuiltinAssetCatalog, DocumentAssets, ProjectAssetLibrary};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_persistence::package::DocumentPackage;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -80,16 +80,18 @@ fn workspace_material<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
     let Some(id) = assets.assignments.part_material_id() else {
         return GuiTemplateMaterial::Unassigned;
     };
-    let empty = AssetCollection::default();
+    let empty = ProjectAssetLibrary::default();
     let project = files
         .active_project()
-        .map_or(&empty, |project| project.assets.materials());
-    let local = recipe_material(assets, project, &empty);
-    if !matches!(local, GuiTemplateMaterial::Unresolved { .. }) {
-        return local;
+        .map_or(&empty, |project| &project.assets);
+    if let Some(asset) = assets.resolve_local_material(project, id) {
+        return GuiTemplateMaterial::Assigned {
+            id: id.into(),
+            name: asset.display_name(),
+        };
     }
     match files.builtin_catalog() {
-        Ok(catalog) => recipe_material(assets, project, catalog.materials()),
+        Ok(catalog) => recipe_material(assets, project, Some(catalog)),
         Err(cause) => GuiTemplateMaterial::Unavailable {
             cause: format!("material {id:?}: {cause}"),
         },
@@ -97,25 +99,23 @@ fn workspace_material<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
 }
 fn recipe_material(
     assets: &DocumentAssets,
-    project: &AssetCollection<MaterialAsset>,
-    builtin: &AssetCollection<MaterialAsset>,
+    project: &ProjectAssetLibrary,
+    catalog: Option<&BuiltinAssetCatalog>,
 ) -> GuiTemplateMaterial {
     let Some(id) = assets.assignments.part_material_id() else {
         return GuiTemplateMaterial::Unassigned;
     };
-    let scopes = ScopedAssets {
-        document: assets.materials(),
-        project,
-        builtin,
+    let resolved = match catalog {
+        Some(catalog) => assets.resolve_material(project, catalog, id).ok(),
+        None => assets.resolve_local_material(project, id),
     };
-    match scopes.resolve(id) {
-        Ok(asset) => GuiTemplateMaterial::Assigned {
+    match resolved {
+        Some(asset) => GuiTemplateMaterial::Assigned {
             id: id.into(),
             name: asset.display_name(),
         },
-        Err(_) => GuiTemplateMaterial::Unresolved { id: id.into() },
+        None => GuiTemplateMaterial::Unresolved { id: id.into() },
     }
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/template_material.rs"]
 mod tests;

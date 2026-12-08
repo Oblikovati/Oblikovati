@@ -3,9 +3,7 @@
 //! surfaces via non-destructive `CvSculpt` with Undo/Redo), and Curve Endpoint Snapping
 //! (Wave 5; #4249, #4250, #4255, #4261).
 
-use super::curve_cv_edit::{
-    build_edited_curve_definition, find_curve3d_edit_target,
-};
+use super::curve_cv_edit::{build_edited_curve_definition, find_curve3d_edit_target};
 use super::session_ops::find_cv_sculpt_target_ref;
 use super::tools::{SurfacingToolSession, next_surfacing_feature_name};
 use crate::owner::surfacing_viewport::{
@@ -70,7 +68,12 @@ pub(in crate::owner) fn resolve_selected_cv_triad(
     if let Some(surf_ref) = picked_surface
         && let Ok(patch) = resolve_surface_ref(snapshot, surf_ref)
     {
-        return Some(surface_cv_triad(&patch, u_index, v_index, local_axes_active));
+        return Some(surface_cv_triad(
+            &patch,
+            u_index,
+            v_index,
+            local_axes_active,
+        ));
     }
 
     let fallback_surf = find_cv_sculpt_target_ref(snapshot, selected);
@@ -86,7 +89,12 @@ pub(in crate::owner) fn resolve_selected_cv_triad(
     if let Some(surf_ref) = fallback_surf
         && let Ok(patch) = resolve_surface_ref(snapshot, &surf_ref)
     {
-        return Some(surface_cv_triad(&patch, u_index, v_index, local_axes_active));
+        return Some(surface_cv_triad(
+            &patch,
+            u_index,
+            v_index,
+            local_axes_active,
+        ));
     }
     None
 }
@@ -166,7 +174,7 @@ pub(in crate::owner) fn snap_point_to_existing_endpoint(
         .ok();
     let resolver = wg_eval
         .as_ref()
-        .map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        .map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
     for sketch in snapshot.sketches.sketches() {
         let Ok(plane) = sketch.plane(resolver) else {
             continue;
@@ -230,11 +238,11 @@ fn surface_cv_triad(
     v_index: usize,
     local_axes_active: bool,
 ) -> CvTriadFrame {
-    let iu = u_index.min(patch.poles_u().saturating_sub(1));
-    let iv = v_index.min(patch.poles_v().saturating_sub(1));
-    let origin = patch.cv_grid[iu][iv];
+    let u_clamped = u_index.min(patch.poles_u().saturating_sub(1));
+    let v_clamped = v_index.min(patch.poles_v().saturating_sub(1));
+    let origin = patch.cv_grid[u_clamped][v_clamped];
     let axes = if local_axes_active {
-        let (eu, ev, en) = local_cv_uvn_frame(patch, iu, iv);
+        let (eu, ev, en) = local_cv_uvn_frame(patch, u_clamped, v_clamped);
         [eu, ev, en]
     } else {
         WORLD_AXES
@@ -373,10 +381,12 @@ impl_desktop_owner! {
                     .or(fallback_surface)
                     .ok_or_else(|| "drag selected CV: no target surface feature".to_string())?;
                 let base_surface = resolve_surface_ref(snapshot, &target_ref)?;
-                let iu = u_index.min(base_surface.poles_u().saturating_sub(1));
-                let iv = v_index.min(base_surface.poles_v().saturating_sub(1));
-                let delta_uvn =
-                    world_delta_to_uvn(effective_world, local_cv_uvn_frame(&base_surface, iu, iv));
+                let u_clamped = u_index.min(base_surface.poles_u().saturating_sub(1));
+                let v_clamped = v_index.min(base_surface.poles_v().saturating_sub(1));
+                let delta_uvn = world_delta_to_uvn(
+                    effective_world,
+                    local_cv_uvn_frame(&base_surface, u_clamped, v_clamped),
+                );
                 let mut refs = SurfacingInputRefs {
                     body_refs: vec![target_ref],
                     ..Default::default()
@@ -384,11 +394,15 @@ impl_desktop_owner! {
                 refs.bind_ids(snapshot);
                 let op = SurfacingOperation::CvSculpt {
                     base_surface,
-                    offsets: vec![CvSculptOffset { u_index: iu, v_index: iv, delta_uvn }],
+                    offsets: vec![CvSculptOffset {
+                        u_index: u_clamped,
+                        v_index: v_clamped,
+                        delta_uvn,
+                    }],
                 };
                 let def = SurfacingFeatureDefinition::new_with_refs(op, refs)?;
                 let name = next_surfacing_feature_name(snapshot, "CvSculpt");
-                DragPlan::Surface(name, iu, iv, def)
+                DragPlan::Surface(name, u_clamped, v_clamped, def)
             }
         };
 

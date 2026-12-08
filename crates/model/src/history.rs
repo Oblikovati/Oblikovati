@@ -14,7 +14,8 @@ mod evaluation;
 mod import_create;
 mod rib_create;
 pub use evaluation::{
-    EvaluationScope, EvaluationTransition, HistoryEvaluationSnapshot, PartCandidateGuard,
+    EvaluationScope, EvaluationTransition, HasEvaluationScope, HistoryEvaluationSnapshot,
+    PartCandidateGuard, transition_matches_part_candidate,
 };
 mod datum_delete;
 mod datum_metadata;
@@ -96,6 +97,8 @@ mod error;
 mod navigation;
 mod navigation_capture;
 mod part_design_view_ids;
+mod part_eval_bridge;
+pub use part_eval_bridge::{PartEvalSnapshot, SketchSolveLimits};
 mod part_view_display;
 pub use part_view_display::{PartViewDisplayState, PartViewDisplayTransition};
 mod sketch_edit_history;
@@ -167,7 +170,6 @@ impl RecipeReservations<'_> {
         self.ids.allocate()
     }
 }
-
 /// A monotonically assigned transaction handle, valid only while it is the active top frame.
 #[must_use]
 #[derive(Clone, Debug)]
@@ -181,7 +183,6 @@ impl PartialEq for TransactionToken {
     }
 }
 impl Eq for TransactionToken {}
-
 #[derive(Debug)]
 struct OpenTransaction {
     token: TransactionToken,
@@ -200,7 +201,6 @@ struct HistoryStep {
     sketch_edit: Option<SketchEditTransition>,
     part_view_display: Option<PartViewDisplayTransition>,
 }
-
 /// Owns current recipe state, permanent ID reservations, and nested edit history.
 #[derive(Debug)]
 pub struct DocumentEditHistory {
@@ -220,7 +220,6 @@ pub struct DocumentEditHistory {
     next_token: u64,
     generation: Arc<AtomicU64>,
 }
-
 impl DocumentEditHistory {
     /// Take ownership of loaded state and its allocator; example: `DocumentEditHistory::new(snapshot, ids)?`.
     pub fn new(snapshot: DocumentSnapshot, ids: RecipeIdAllocator) -> Result<Self, HistoryError> {
@@ -282,22 +281,18 @@ impl DocumentEditHistory {
             generation: Arc::new(AtomicU64::new(0)),
         })
     }
-
     /// Inspect committed or preview state without bypassing edits; example: `history.snapshot()`.
     pub fn snapshot(&self) -> &DocumentSnapshot {
         &self.current
     }
-
     /// Read the generation used to reject stale evaluation results; example: `history.generation()`.
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::Acquire)
     }
-
     /// Inspect permanent ID reservations; example: `history.high_water()` after undo.
     pub fn high_water(&self) -> u64 {
         self.ids.high_water()
     }
-
     /// Begin an isolated nested undo unit; example: `let token = history.begin("Edit width")?;`.
     pub fn begin(&mut self, label: &str) -> Result<TransactionToken, HistoryError> {
         let next = self

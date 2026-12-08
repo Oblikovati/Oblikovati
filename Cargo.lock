@@ -2534,11 +2534,11 @@ name = "oblikovati-addin-host"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "oblikovati-addin-host",
  "oblikovati-api",
- "oblikovati-automation",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-session",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "oblikovati-workspace",
  "serde",
  "serde_json",
  "tempfile",
@@ -2557,18 +2557,94 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-assembly"
+version = "0.1.0"
+dependencies = [
+ "martensite-tkmath",
+ "oblikovati-api",
+ "oblikovati-assets",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
+name = "oblikovati-assets"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-automation"
 version = "0.1.0"
 dependencies = [
  "oblikovati-api",
+ "oblikovati-assets",
+ "oblikovati-drawing",
+ "oblikovati-martensite",
+ "oblikovati-model",
+ "oblikovati-parameters",
+ "oblikovati-persistence",
+ "oblikovati-session",
+ "oblikovati-solve",
+ "oblikovati-workspace",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "oblikovati-bdd"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "futures",
+ "oblikovati-api",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "x11rb",
+]
+
+[[package]]
+name = "oblikovati-bdd-legacy"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "futures",
+ "imgui",
+ "oblikovati-api",
+ "oblikovati-automation",
+ "oblikovati-drawing",
+ "oblikovati-gui",
+ "oblikovati-head",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-persistence",
  "oblikovati-session",
  "oblikovati-solve",
- "quick-xml 0.42.0",
+ "oblikovati-viewport",
+ "png 0.17.16",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
+ "x11-dl",
+ "x11rb",
+ "xml",
 ]
 
 [[package]]
@@ -2579,10 +2655,12 @@ dependencies = [
  "flate2",
  "gherkin",
  "oblikovati-script",
+ "proc-macro2",
  "regex",
  "serde",
  "serde_json",
  "sha2",
+ "syn 2.0.119",
  "tar",
  "tempfile",
  "toml",
@@ -2597,27 +2675,60 @@ name = "oblikovati-cli"
 version = "0.1.0"
 dependencies = [
  "oblikovati-api",
- "oblikovati-automation",
+ "oblikovati-assembly",
+ "oblikovati-assets",
  "oblikovati-drawing",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-part",
  "oblikovati-script",
- "oblikovati-session",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "oblikovati-workspace",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "tempfile",
+]
+
+[[package]]
+name = "oblikovati-command-core"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-foundation",
+ "serde",
 ]
 
 [[package]]
 name = "oblikovati-drawing"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "oblikovati-api",
- "oblikovati-automation",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
+ "oblikovati-assembly",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
+name = "oblikovati-foundation"
+version = "0.1.0"
+dependencies = [
+ "getrandom",
+ "maryada",
+ "num-rational",
+ "oblikovati-api",
+ "serde",
+ "serde_json",
+ "sha2",
+ "uuid",
 ]
 
 [[package]]
@@ -2629,6 +2740,9 @@ dependencies = [
  "imgui",
  "imgui-sys",
  "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-gui",
  "oblikovati-model",
  "oblikovati-viewport",
  "resvg",
@@ -2647,16 +2761,16 @@ dependencies = [
  "accesskit",
  "accesskit_unix",
  "accesskit_windows",
- "cucumber",
  "flate2",
- "futures",
- "imgui",
  "oblikovati-addin-host",
  "oblikovati-api",
  "oblikovati-automation",
  "oblikovati-cli",
+ "oblikovati-command-core",
  "oblikovati-drawing",
+ "oblikovati-foundation",
  "oblikovati-gui",
+ "oblikovati-head",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-persistence",
@@ -2664,15 +2778,13 @@ dependencies = [
  "oblikovati-session",
  "oblikovati-solve",
  "oblikovati-viewport",
+ "oblikovati-workspace",
  "png 0.17.16",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "web-time",
- "x11-dl",
- "x11rb",
- "xml",
 ]
 
 [[package]]
@@ -2701,8 +2813,10 @@ dependencies = [
  "martensite-tkxsbase",
  "oblikovati-api",
  "oblikovati-model",
+ "oblikovati-part",
  "oblikovati-persistence",
  "oblikovati-session",
+ "oblikovati-sketch",
  "oblikovati-solve",
  "serde",
  "serde_json",
@@ -2717,6 +2831,15 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "oblikovati-api",
+ "oblikovati-assembly",
+ "oblikovati-assets",
+ "oblikovati-command-core",
+ "oblikovati-drawing",
+ "oblikovati-foundation",
+ "oblikovati-model",
+ "oblikovati-parameters",
+ "oblikovati-part",
+ "oblikovati-sketch",
  "oblikovati-solve",
  "serde",
  "serde_json",
@@ -2726,13 +2849,68 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-persistence"
+name = "oblikovati-parameters"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-storage",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
+name = "oblikovati-part"
 version = "0.1.0"
 dependencies = [
  "base64",
  "corliss",
+ "martensite-tkbo",
+ "martensite-tkbrep",
+ "martensite-tkdestep",
+ "martensite-tkdestl",
+ "martensite-tkernel",
+ "martensite-tkfillet",
+ "martensite-tkg2d",
+ "martensite-tkg3d",
+ "martensite-tkgeomalgo",
+ "martensite-tkgeombase",
+ "martensite-tkhlr",
+ "martensite-tkmath",
+ "martensite-tkmesh",
+ "martensite-tkoffset",
+ "martensite-tkprim",
+ "martensite-tksketch",
+ "martensite-tktopalgo",
+ "martensite-tkxsbase",
  "oblikovati-api",
+ "oblikovati-assets",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
+name = "oblikovati-persistence"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "oblikovati-api",
+ "oblikovati-assets",
+ "oblikovati-drawing",
  "oblikovati-model",
+ "oblikovati-parameters",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
  "serde",
  "serde_yaml_ng",
  "tempfile",
@@ -2766,11 +2944,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblikovati-sketch"
+version = "0.1.0"
+dependencies = [
+ "martensite-tkbo",
+ "martensite-tkbrep",
+ "martensite-tkernel",
+ "martensite-tkg2d",
+ "martensite-tkg3d",
+ "martensite-tkgeomalgo",
+ "martensite-tkgeombase",
+ "martensite-tkmath",
+ "martensite-tkmesh",
+ "martensite-tkservice",
+ "martensite-tktopalgo",
+ "martensite-tkv3d",
+ "num-bigint",
+ "num-rational",
+ "oblikovati-api",
+ "oblikovati-command-core",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-solve",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "oblikovati-solve"
 version = "0.1.0"
 dependencies = [
  "num-rational",
  "num-traits",
+]
+
+[[package]]
+name = "oblikovati-storage"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "corliss",
+ "oblikovati-api",
+ "oblikovati-foundation",
+ "serde",
+ "serde_yaml_ng",
+ "tempfile",
 ]
 
 [[package]]
@@ -2789,6 +3009,7 @@ dependencies = [
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-solve",
+ "oblikovati-viewport",
  "rustix",
  "smithay-client-toolkit",
  "wayland-client",
@@ -2805,6 +3026,7 @@ dependencies = [
  "js-sys",
  "oblikovati-api",
  "oblikovati-automation",
+ "oblikovati-command-core",
  "oblikovati-drawing",
  "oblikovati-head",
  "oblikovati-martensite",
@@ -2817,6 +3039,25 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "oblikovati-workspace"
+version = "0.1.0"
+dependencies = [
+ "oblikovati-api",
+ "oblikovati-assembly",
+ "oblikovati-assets",
+ "oblikovati-command-core",
+ "oblikovati-drawing",
+ "oblikovati-foundation",
+ "oblikovati-parameters",
+ "oblikovati-part",
+ "oblikovati-sketch",
+ "oblikovati-storage",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

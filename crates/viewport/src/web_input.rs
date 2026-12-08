@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Portable browser DOM event translation into Oblikovati viewport events.
-use crate::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportModifiers,
-    ViewportPhysicalKey,
-};
+use crate::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 
 /// Browser pointer event kind translated from W3C Pointer Events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -261,11 +258,10 @@ pub fn translate_web_key(event: &WebKeyEvent) -> Vec<ViewportEvent> {
     let modifiers = event.modifiers.into_viewport();
     let mut output = Vec::new();
     if let Some(physical) = translate_dom_code(&event.code) {
-        let command = shortcut_command(physical, modifiers);
         output.push(ViewportEvent::Input(ViewportInput::PhysicalKey {
             key: physical,
             layout_key: physical,
-            command,
+            command: None,
             pressed: event.pressed,
             modifiers,
         }));
@@ -304,24 +300,6 @@ pub fn translate_web_resize(event: WebResizeEvent) -> Result<[u32; 2], String> {
         ));
     }
     Ok([width as u32, height as u32])
-}
-
-fn shortcut_command(key: ViewportPhysicalKey, mods: ViewportModifiers) -> Option<ViewportKey> {
-    let primary = mods.control || mods.super_key;
-    match (key, primary, mods.shift) {
-        (ViewportPhysicalKey::Escape, false, false) => Some(ViewportKey::Cancel),
-        (ViewportPhysicalKey::Home, false, false) => Some(ViewportKey::Home),
-        (ViewportPhysicalKey::F2, false, false) => Some(ViewportKey::Pan),
-        (ViewportPhysicalKey::F3, false, false) => Some(ViewportKey::Zoom),
-        (ViewportPhysicalKey::F4, false, false) => Some(ViewportKey::Orbit),
-        (ViewportPhysicalKey::F5, false, false) => Some(ViewportKey::Previous),
-        (ViewportPhysicalKey::S, true, false) => Some(ViewportKey::Save),
-        (ViewportPhysicalKey::Z, true, false) => Some(ViewportKey::Undo),
-        (ViewportPhysicalKey::Z, true, true) | (ViewportPhysicalKey::Y, true, false) => {
-            Some(ViewportKey::Redo)
-        }
-        _ => None,
-    }
 }
 
 fn valid_dpr(dpr: f64) -> f64 {

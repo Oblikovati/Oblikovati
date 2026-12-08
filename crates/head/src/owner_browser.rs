@@ -20,7 +20,6 @@ impl_desktop_owner! {
     pub(super) fn gui_browser_snapshot(&self, document: u64) -> Result<GuiModelBrowser, String> {
         self.browser_snapshot(document, None)
     }
-
     fn browser_snapshot(
         &self,
         document: u64,
@@ -192,7 +191,9 @@ fn populate_browser(
         .map(|feature| GuiBrowserFeature {
             id: feature.id(),
             name: feature.name().into(),
-            suppressed: snapshot.feature_suppressed(feature.id()).unwrap_or(feature.suppressed()),
+            suppressed: snapshot
+                .feature_suppressed(feature.id())
+                .unwrap_or(feature.suppressed()),
             extended: extended_feature_name(snapshot, feature),
             kind: feature_kind_name(feature.definition()),
             perf_summary: None,
@@ -336,7 +337,6 @@ fn prism_taper_expression(
         },
     )
 }
-
 fn prism_distance_expression(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
     feature: &oblikovati_model::feature::AuthoredFeature<

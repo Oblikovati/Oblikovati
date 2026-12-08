@@ -8,9 +8,11 @@ use crate::{GuiAppearanceChange, GuiAssetChoice, GuiCommandState, GuiShellAction
 use imgui::{Condition, Ui};
 use oblikovati_api::types::{AnisotropicElastic, Mechanical, Thermal};
 use oblikovati_model::assets::MaterialMetadata;
-
+#[path = "material_editor/appearance.rs"]
 mod appearance;
+#[path = "material_editor/identity.rs"]
 mod identity;
+#[path = "material_editor/physical.rs"]
 mod physical;
 
 /// One committed edit to a document material and optionally its linked document appearance.

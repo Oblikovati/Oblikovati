@@ -98,5 +98,5 @@ pub(crate) fn activation(state: &GuiCommandState, tab: &TabRow<'_>) -> Option<Gu
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/document-tabs/windows.rs"]
+#[path = "windows/tests.rs"]
 mod tests;

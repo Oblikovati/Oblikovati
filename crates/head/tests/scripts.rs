@@ -187,8 +187,7 @@ fn direct_ui_host_access_remains_available_around_console_execution() {
 fn real_script_console_reads_the_native_catalog_and_model_owner() {
     let mut owner = desktop().into_document_owner();
     let directory = tempfile::tempdir().unwrap();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../addin-host/tests/typed_workflow");
-    let compiler = workflow_compiler::WorkflowCompiler::from_fixture_root(&root);
+    let compiler = workflow_compiler::WorkflowCompiler::new();
     let library = compiler.rust_workflow(&directory.path().join("script-catalog.opd"), true);
     let mut services = oblikovati_head::NativeAddInDesktop::new(
         &mut owner,

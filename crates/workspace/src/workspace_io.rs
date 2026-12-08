@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Atomic document load, save, identity stamping, and drawing-view persistence helpers.
+
+use crate::{
+    session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning},
+    workspace::WorkspaceError,
+};
+use oblikovati_assembly::AssemblyCodec;
+use oblikovati_drawing::{
+    DrawingCodec, DrawingDocument, DrawingProjectionService, SavedDrawingView, SavedDrawingViews,
+};
+use oblikovati_foundation::{
+    Document, DocumentId, DocumentKind, FileIdentity, FileIdentityRecord, GuidSource, RecipeDigest,
+};
+use oblikovati_part::{EvaluatedPart, PartCodec, PartEvaluationService};
+use oblikovati_storage::{DocumentFiles, DocumentPackageCodec, RawDocumentPackage, replace_file};
+use serde_yaml_ng::Value;
+use std::path::{Path, PathBuf};
+
+/// Decode a raw package into a typed [`OpenDocument`] and restore its [`FileIdentity`].
+pub(crate) fn decode_document(
+    id: DocumentId,
+    bytes: &[u8],
+    path: PathBuf,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    undo_depth: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let pkg = decode_raw_or_ipt(bytes)?;
+    let kind = pkg.manifest().document_kind().map_err(|_| {
+        WorkspaceError::Invalid(format!(
+            "document type {}: expected Part (1), Assembly (2), Drawing (3), or Presentation (4)",
+            pkg.manifest().document_type
+        ))
+    })?;
+    reject_legacy_unported_features(kind, &pkg)?;
+    build_open_session(id, kind, bytes, &pkg, path, version, guids, undo_depth)
+}
+
+fn reject_legacy_unported_features(
+    kind: DocumentKind,
+    pkg: &RawDocumentPackage,
+) -> Result<(), WorkspaceError> {
+    if kind != DocumentKind::Part {
+        return Ok(());
+    }
+    let Some(model) = pkg.root().get("model").and_then(Value::as_mapping) else {
+        return Ok(());
+    };
+    let legacy = model
+        .get("features")
+        .is_some_and(|v| !v.is_null() && !v.as_sequence().is_some_and(Vec::is_empty));
+    let planes = model.get("workPlanes").is_some_and(|v| !v.is_null());
+    if legacy && !planes {
+        let msg = "legacy feature import required before Rust work-plane restore";
+        return Err(WorkspaceError::Codec(msg.into()));
+    }
+    Ok(())
+}
+
+fn decode_raw_or_ipt(bytes: &[u8]) -> Result<RawDocumentPackage, WorkspaceError> {
+    if oblikovati_storage::is_ole_compound_file(bytes) {
+        let part = PartCodec::load_opd(bytes).map_err(codec_err)?;
+        return part.encode_package().map_err(codec_err);
+    }
+    RawDocumentPackage::decode(bytes).map_err(codec_err)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_open_session(
+    id: DocumentId,
+    kind: DocumentKind,
+    bytes: &[u8],
+    pkg: &RawDocumentPackage,
+    path: PathBuf,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    undo_depth: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    match kind {
+        DocumentKind::Part => open_part(bytes, pkg, path, version, guids, undo_depth),
+        DocumentKind::Assembly => open_assembly(id, pkg, path, version, guids, undo_depth),
+        DocumentKind::Drawing => open_drawing(id, pkg, path, version, guids, undo_depth),
+        DocumentKind::Presentation => open_presentation(id, pkg, path, version, guids, undo_depth),
+    }
+}
+
+fn open_part(
+    bytes: &[u8],
+    pkg: &RawDocumentPackage,
+    path: PathBuf,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let mut doc = PartCodec::load_opd(bytes).map_err(codec_err)?;
+    let id = restore_identity(pkg, version, guids)?;
+    doc.base_mut().set_guid(id.internal_name);
+    let _ = doc.on_parameters_changed(&[]);
+    doc.base_mut().mark_clean();
+    Ok(OpenDocument::Part(Box::new(DocumentSession::new(
+        doc,
+        Some(path),
+        id,
+        undo,
+        true,
+    ))))
+}
+
+fn open_assembly(
+    id: DocumentId,
+    pkg: &RawDocumentPackage,
+    path: PathBuf,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let doc = AssemblyCodec::decode(id, pkg).map_err(codec_err)?;
+    let identity = restore_identity(pkg, version, guids)?;
+    Ok(OpenDocument::Assembly(Box::new(DocumentSession::new(
+        doc,
+        Some(path),
+        identity,
+        undo,
+        true,
+    ))))
+}
+
+fn open_drawing(
+    id: DocumentId,
+    pkg: &RawDocumentPackage,
+    path: PathBuf,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let doc = DrawingCodec::decode(id, pkg).map_err(codec_err)?;
+    let identity = restore_identity(pkg, version, guids)?;
+    Ok(OpenDocument::Drawing(Box::new(DocumentSession::new(
+        doc,
+        Some(path),
+        identity,
+        undo,
+        true,
+    ))))
+}
+
+fn open_presentation(
+    id: DocumentId,
+    pkg: &RawDocumentPackage,
+    path: PathBuf,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let doc = PresentationDocument::from_package(id, pkg.clone());
+    let identity = restore_identity(pkg, version, guids)?;
+    Ok(OpenDocument::Presentation(Box::new(DocumentSession::new(
+        doc,
+        Some(path),
+        identity,
+        undo,
+        true,
+    ))))
+}
+
+/// Encode `doc` into a stamped [`RawDocumentPackage`], returning the next [`FileIdentity`] and bytes.
+pub(crate) fn encode_for_save<F: DocumentFiles>(
+    doc: &OpenDocument,
+    destination: &Path,
+    display_name_override: Option<&str>,
+    version: &str,
+    guids: &mut dyn GuidSource,
+    files: &mut F,
+    cached_part: Option<&EvaluatedPart>,
+) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
+    let (mut pkg, warnings) = encode_domain_package(doc, destination, files, cached_part)?;
+    apply_display_name(&mut pkg, doc, display_name_override);
+    let digest = recipe_digest(&pkg)?;
+    let next = doc
+        .identity()
+        .prepare_save(Some(digest), version, guids)
+        .map_err(id_err)?;
+    stamp_identity(&mut pkg, &next)?;
+    Ok((next, pkg.encode().map_err(codec_err)?, warnings))
+}
+
+fn encode_domain_package<F: DocumentFiles>(
+    doc: &OpenDocument,
+    destination: &Path,
+    files: &mut F,
+    cached_part: Option<&EvaluatedPart>,
+) -> Result<(RawDocumentPackage, Vec<SaveWarning>), WorkspaceError> {
+    let pkg = match doc {
+        OpenDocument::Part(s) => s.document().encode_package().map_err(codec_err)?,
+        OpenDocument::Assembly(s) => AssemblyCodec::encode(s.document()).map_err(codec_err)?,
+        OpenDocument::Drawing(s) => encode_drawing_pkg(s, destination, files, cached_part)?,
+        OpenDocument::Presentation(s) => encode_presentation_pkg(s),
+    };
+    Ok((pkg, Vec::new()))
+}
+
+fn encode_drawing_pkg<F: DocumentFiles>(
+    s: &DocumentSession<DrawingDocument>,
+    destination: &Path,
+    files: &mut F,
+    cached_part: Option<&EvaluatedPart>,
+) -> Result<RawDocumentPackage, WorkspaceError> {
+    let views = capture_drawing_views(s.document(), s.path(), destination, files, cached_part)?;
+    DrawingCodec::encode(s.document(), views.as_ref()).map_err(codec_err)
+}
+
+fn encode_presentation_pkg(s: &DocumentSession<PresentationDocument>) -> RawDocumentPackage {
+    s.document()
+        .preserved_package()
+        .cloned()
+        .unwrap_or_else(|| RawDocumentPackage::empty(DocumentKind::Presentation, s.display_name()))
+}
+
+fn capture_drawing_views<F: DocumentFiles>(
+    drawing: &DrawingDocument,
+    source_path: Option<&Path>,
+    destination: &Path,
+    files: &mut F,
+    cached_part: Option<&EvaluatedPart>,
+) -> Result<Option<SavedDrawingViews>, WorkspaceError> {
+    let model_ref = drawing.model_reference().trim();
+    if model_ref.is_empty() {
+        return Ok(None);
+    }
+    let evaluated = resolve_drawing_part(model_ref, source_path, destination, files, cached_part)?;
+    let views = project_all_sheets(drawing, &evaluated)?;
+    Ok(Some(SavedDrawingViews {
+        version: SavedDrawingViews::VERSION,
+        drawing_recipe: drawing.recipe().clone(),
+        views,
+    }))
+}
+
+fn resolve_drawing_part<F: DocumentFiles>(
+    model_ref: &str,
+    source_path: Option<&Path>,
+    destination: &Path,
+    files: &mut F,
+    cached_part: Option<&EvaluatedPart>,
+) -> Result<EvaluatedPart, WorkspaceError> {
+    if let Some(part) = cached_part {
+        return Ok(part.clone());
+    }
+    let ref_path = resolve_referenced_model_path(model_ref, source_path, destination);
+    let bytes = files
+        .read(&ref_path)
+        .map_err(|e| WorkspaceError::Io(format!("referenced model {model_ref:?}: {e}")))?;
+    let mut part = PartCodec::load_opd(&bytes).map_err(codec_err)?;
+    let mut svc = PartEvaluationService::with_policy(oblikovati_drawing::modelling_policy());
+    svc.evaluate(&mut part)
+        .map_err(|e| WorkspaceError::Domain(e.to_string()))
+}
+
+fn resolve_referenced_model_path(
+    model_ref: &str,
+    source_path: Option<&Path>,
+    destination: &Path,
+) -> PathBuf {
+    let raw = Path::new(model_ref);
+    if raw.is_absolute() {
+        return raw.to_path_buf();
+    }
+    source_path
+        .and_then(Path::parent)
+        .or_else(|| destination.parent())
+        .map_or_else(|| raw.to_path_buf(), |dir| dir.join(raw))
+}
+
+fn project_all_sheets(
+    drawing: &DrawingDocument,
+    part: &EvaluatedPart,
+) -> Result<Vec<SavedDrawingView>, WorkspaceError> {
+    let mut saved = Vec::new();
+    for sheet in drawing.sheets() {
+        for view in &sheet.views {
+            let projected = DrawingProjectionService::project_part(view, part)
+                .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
+            saved.push(SavedDrawingView {
+                sheet: sheet.name.clone(),
+                view: view.name.clone(),
+                lines: projected.lines,
+            });
+        }
+    }
+    Ok(saved)
+}
+
+/// Atomically persist encoded package bytes to `destination`.
+pub(crate) fn commit_bytes<F: DocumentFiles>(
+    files: &mut F,
+    destination: &Path,
+    bytes: &[u8],
+) -> Result<PathBuf, WorkspaceError> {
+    let resolved = files
+        .save_path(destination)
+        .map_err(|e| WorkspaceError::Io(e.to_string()))?;
+    replace_file(&resolved, bytes, files).map_err(|e| WorkspaceError::Io(e.to_string()))?;
+    Ok(resolved)
+}
+
+fn apply_display_name(
+    pkg: &mut RawDocumentPackage,
+    doc: &OpenDocument,
+    name_override: Option<&str>,
+) {
+    let name = name_override.unwrap_or_else(|| doc.display_name());
+    pkg.manifest_mut().display_name = name.to_owned();
+    if name.is_empty() {
+        pkg.root_mut().remove("displayName");
+    } else {
+        pkg.root_mut().insert("displayName".into(), name.into());
+    }
+}
+
+fn restore_identity(
+    pkg: &RawDocumentPackage,
+    version: &str,
+    guids: &mut dyn GuidSource,
+) -> Result<FileIdentity, WorkspaceError> {
+    let Some(section) = pkg.section("identity") else {
+        return FileIdentity::new(version, guids).map_err(id_err);
+    };
+    let record: FileIdentityRecord = serde_yaml_ng::from_value(section.clone())
+        .map_err(|e| WorkspaceError::Identity(format!("identity record: {e}")))?;
+    let base = if !record.internal_name.is_empty() {
+        placeholder_identity(version)
+    } else {
+        FileIdentity::new(version, guids).map_err(id_err)?
+    };
+    record.restore(&base).map_err(id_err)
+}
+
+fn placeholder_identity(version: &str) -> FileIdentity {
+    FileIdentity {
+        internal_name: "00000000-0000-4000-8000-000000000000"
+            .parse()
+            .expect("static placeholder guid"),
+        revision_id: None,
+        database_revision_id: None,
+        save_counter: 0,
+        version_created: version.to_owned(),
+        version_saved: String::new(),
+        model_digest: None,
+    }
+}
+
+fn stamp_identity(
+    pkg: &mut RawDocumentPackage,
+    identity: &FileIdentity,
+) -> Result<(), WorkspaceError> {
+    let record = FileIdentityRecord::from(identity);
+    let value = serde_yaml_ng::to_value(&record)
+        .map_err(|e| WorkspaceError::Identity(format!("serialize identity: {e}")))?;
+    pkg.root_mut().insert("identity".into(), value);
+    Ok(())
+}
+
+fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceError> {
+    let mut normalized = pkg.clone();
+    normalized.root_mut().remove("identity");
+    normalized.root_mut().remove("displayName");
+    let canonical = normalized.without_caches().map_err(codec_err)?.0;
+    let encoded =
+        serde_yaml_ng::to_string(&Value::Mapping(canonical.root().clone())).map_err(codec_err)?;
+    Ok(RecipeDigest::of_recipe(encoded.as_bytes()))
+}
+
+fn codec_err(e: impl std::fmt::Display) -> WorkspaceError {
+    WorkspaceError::Codec(e.to_string())
+}
+
+fn id_err(e: impl std::fmt::Display) -> WorkspaceError {
+    WorkspaceError::Identity(e.to_string())
+}

@@ -110,5 +110,5 @@ fn next_pixel(pixels: &mut impl Iterator<Item = Pixel>) -> Pixel {
 }
 
 #[cfg(test)]
-#[path = "../../tests/gui_dimension_projection.rs"]
+#[path = "gui_dimension_projection/tests.rs"]
 mod tests;

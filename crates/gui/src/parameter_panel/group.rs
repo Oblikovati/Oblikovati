@@ -74,5 +74,5 @@ impl ParameterGroupEditor {
     }
 }
 #[cfg(test)]
-#[path = "../../tests/parameters/group.rs"]
+#[path = "group/tests.rs"]
 mod tests;

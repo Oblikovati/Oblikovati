@@ -108,8 +108,13 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 
 ## Repository layout
 
-- `crates/`: model, solver, persistence, session, automation, add-in host,
-  CLI, GUI, desktop host, viewport, drawing, script, and Martensite adapter.
+- `crates/`: Bounded-Context and core crates (`foundation`, `storage`,
+  `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
+  `drawing`, `workspace`, `solve`, `script`, `addin-host`, `cli`, `viewport`,
+  `web`, declarative `gui/src/declarative/`, thin `head/src/runtime/`, and
+  black-box `bdd`), plus frozen `#4298` legacy strangler surfaces
+  (`model`, `session`, `automation`, `persistence`, `martensite`, legacy
+  `gui`/`head`, and `bdd-legacy`).
 - `architecture/rust-port/`: the port plan, milestones, status, feature
   evidence, BDD workflow, and receipts.
 - `architecture/decisions/`: architecture decisions and the legacy map.
@@ -117,6 +122,29 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   benchmark, and inventory tooling.
 - `test-utilities/`: reusable fixtures and the bundled scenario subset.
 - `.github/workflows/`: CI, build, nightly, and release workflows.
+
+## M50 architecture and testing
+
+- **Bounded Contexts & `#4298` freeze:** Add new domain logic only to the
+  owning Bounded-Context crate (`foundation`, `storage`, `command-core`,
+  `parameters`, `assets`, `sketch`, `part`, `assembly`, `drawing`, `workspace`),
+  new UI to `crates/gui/src/declarative/`, and new host orchestration to
+  `crates/head/src/runtime/`. Never add production `.rs` files to frozen
+  `#4298` legacy strangler surfaces (`archguard` enforces non-increasing file
+  ceilings and zero `#[path]`/`include!` escapes).
+- **Vertical slices (`FeatureSlice` / `CommandSlice`):** Implement every new
+  CAD feature or command as a self-contained vertical slice registering its
+  recipe, evaluation, preview, declarative `PropertyPanelSpec`, and wire
+  contract; verify with `cargo xtask slice-audit`.
+- **Global Keyboard Router:** Route all shortcuts through
+  `oblikovati-command-core::KeyboardRouter` with explicit `ModifierState`
+  bindings; never hardcode bare-letter chord shortcuts in panels or handlers.
+- **3-tier testing & fail-closed coverage:** Tier 1 in-crate unit tests,
+  Tier 2 crate `tests/` integration suites (both proving strictly `>80%`
+  production line coverage on every M50/core crate plus
+  `crates/gui/src/declarative/` and `crates/head/src/runtime/`, without
+  `crates/bdd` or `crates/bdd-legacy`), and Tier 3 live black-box UI
+  acceptance in `crates/bdd`.
 
 ## Work and verification
 
@@ -129,6 +157,18 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   validated kernel gaps in `Oblikovati/Martensite` issues for the kernel agent.
 - Follow the milestone queue. Treat a binding, a unit test, and a passed native
   scenario as separate evidence. Keep test sources and receipts revisioned.
+- Use `cargo xtask` / `make` exclusively for builds, tests, linting, coverage,
+  duplication, docs, worktrees, and git checks instead of invoking raw `cargo`,
+  `cargo llvm-cov`, `jscpd`, or `markdownlint-cli2` commands directly:
+  `cargo xtask doctor`, `cargo xtask tools`, `cargo xtask worktree new|list|clean`,
+  `cargo xtask affected [--json]`, `cargo xtask check|build|test|lint|cov|dup|verify`
+  with `-p <crate>` or `--affected` (`make verify`), `cargo xtask docs [--changed]`,
+  `cargo xtask slice-audit`, `cargo xtask git-check`, 4-stage fail-fast
+  `cargo xtask gate [--software-vulkan]` (`make gate`),
+  `cargo xtask pr-ready [--base <ref>]` (`make pr-ready`, emitting
+  `target/quality/gate-receipt.json`),
+  `cargo xtask app [--headless-display] [--mcp-bridge] [--open <path>]` (`make app`),
+  and `cargo xtask bdd queue|backlog|report|check|progress|sync|steps|run|capture`.
 
 ## Integration workflow
 

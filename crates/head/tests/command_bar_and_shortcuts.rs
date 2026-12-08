@@ -47,10 +47,7 @@ fn new_part_owner() -> TestOwner {
     owner
 }
 
-fn press_key(
-    key: ViewportPhysicalKey,
-    modifiers: ViewportModifiers,
-) -> ViewportEvent {
+fn press_key(key: ViewportPhysicalKey, modifiers: ViewportModifiers) -> ViewportEvent {
     ViewportEvent::Input(ViewportInput::PhysicalKey {
         key,
         layout_key: key,
@@ -101,14 +98,23 @@ fn command_bar_repl_handles_help_status_history_clear_and_unknown_words() {
         None
     );
     let state = owner.gui_command_state().unwrap();
-    assert!(state.command_bar.lines.iter().any(|l| {
-        l.severity == CommandSeverity::Error && l.text.contains("Unknown command")
-    }));
+    assert!(
+        state.command_bar.lines.iter().any(|l| {
+            l.severity == CommandSeverity::Error && l.text.contains("Unknown command")
+        })
+    );
 
     owner
         .command_bar_action_from_gui(&GuiCommandBarAction::Clear)
         .unwrap();
-    assert!(owner.gui_command_state().unwrap().command_bar.lines.is_empty());
+    assert!(
+        owner
+            .gui_command_state()
+            .unwrap()
+            .command_bar
+            .lines
+            .is_empty()
+    );
 }
 
 #[test]
@@ -119,9 +125,7 @@ fn command_bar_inline_line_creates_real_sketch_geometry_and_supports_repeat() {
         .unwrap();
     assert_eq!(
         owner
-            .command_bar_action_from_gui(&GuiCommandBarAction::Submit(
-                "LINE 0,0 10,0 @0,5".into()
-            ))
+            .command_bar_action_from_gui(&GuiCommandBarAction::Submit("LINE 0,0 10,0 @0,5".into()))
             .unwrap(),
         None
     );
@@ -235,7 +239,11 @@ fn curated_shortcuts_echo_canonical_words_and_toggle_command_bar() {
     let prev_toggle = state.command_bar.toggle_request_seq;
     owner.resolve_shortcut(press_key(ViewportPhysicalKey::Alpha9, ctrl));
     assert_eq!(
-        owner.gui_command_state().unwrap().command_bar.toggle_request_seq,
+        owner
+            .gui_command_state()
+            .unwrap()
+            .command_bar
+            .toggle_request_seq,
         prev_toggle + 1
     );
 
@@ -265,7 +273,11 @@ fn typing_funnel_seeds_command_bar_and_matches_multikey_chords() {
     assert_eq!(action, None);
     let state = owner.gui_command_state().unwrap();
     assert_eq!(
-        state.command_bar.type_seed.as_ref().map(|(_, s)| s.as_str()),
+        state
+            .command_bar
+            .type_seed
+            .as_ref()
+            .map(|(_, s)| s.as_str()),
         Some("w")
     );
 
@@ -273,13 +285,21 @@ fn typing_funnel_seeds_command_bar_and_matches_multikey_chords() {
     let (c1, a1) = owner.funnel_command_typing(ViewportEvent::Input(ViewportInput::Text('e')));
     assert!(c1 && a1.is_none());
     assert_eq!(
-        owner.gui_command_state().unwrap().command_bar.active_chord_prefix,
+        owner
+            .gui_command_state()
+            .unwrap()
+            .command_bar
+            .active_chord_prefix,
         "E"
     );
     let (c2, a2) = owner.funnel_command_typing(ViewportEvent::Input(ViewportInput::Text('x')));
     assert!(c2 && a2.is_none());
     assert_eq!(
-        owner.gui_command_state().unwrap().command_bar.active_chord_prefix,
+        owner
+            .gui_command_state()
+            .unwrap()
+            .command_bar
+            .active_chord_prefix,
         "EX"
     );
     let (c3, a3) = owner.funnel_command_typing(ViewportEvent::Input(ViewportInput::Text('t')));

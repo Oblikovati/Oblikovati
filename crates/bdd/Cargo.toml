@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-bdd"
+description = "Dedicated black-box Tier-3 BDD runner for Oblikovati"
+autotests = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.oblikovati]
+requires-display = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
+futures = "=0.3.32"
+oblikovati-api.workspace = true
+png = "=0.17.16"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "=3.27.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "=0.14.0", features = ["xtest", "xfixes"] }

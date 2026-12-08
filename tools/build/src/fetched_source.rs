@@ -48,5 +48,5 @@ fn unique_source_package(output: &str, name: &str) -> BuildResult<FetchedPackage
 }
 
 #[cfg(test)]
-#[path = "../tests/fetched_source.rs"]
+#[path = "fetched_source_tests.rs"]
 mod tests;

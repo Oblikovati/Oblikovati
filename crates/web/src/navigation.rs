@@ -90,7 +90,16 @@ impl WebNavigationController {
                     anchor: Some(position),
                 })
             }
-            ViewportInput::PhysicalKey {
+            ViewportInput::Key {
+                key: ViewportKey::Home,
+                pressed: true,
+            }
+            | ViewportInput::PhysicalKey {
+                key: oblikovati_viewport::ViewportPhysicalKey::Home,
+                pressed: true,
+                ..
+            }
+            | ViewportInput::PhysicalKey {
                 command: Some(ViewportKey::Home),
                 pressed: true,
                 ..

@@ -48,14 +48,11 @@ pub struct CapturedPartCheckpointCandidate<Body, Failure> {
 impl super::request::PartEvaluationRequest {
     /// Solve sketches and capture matching checkpoints in a single ordered replay.
     /// Example: `request.recompute_sketches_with_checkpoints(&mut backend, options)?`.
-    pub fn recompute_sketches_with_checkpoints<B: PartFeatureEvaluator>(
+    pub fn recompute_sketches_with_checkpoints(
         self,
-        backend: &mut B,
+        backend: &mut PartKernelEvaluator<'_>,
         options: oblikovati_solve::nonlinear::SolveOptions,
-    ) -> Result<CompletedPartSketchCheckpoints<B::Body, B::Failure>, PartEvaluationError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
+    ) -> Result<CompletedPartSketchCheckpoints<NamedSolid, EvaluationFailure>, PartEvaluationError>
     {
         let scope = self.snapshot.scope().clone();
         let (checkpoints, sketches) = self
@@ -83,14 +80,10 @@ impl super::request::PartEvaluationRequest {
     }
     /// Evaluate a generation and seal all feature boundaries to its owner.
     /// Example: `session.prepare_part_evaluation().evaluate_checkpoints(&mut backend)?`.
-    pub fn evaluate_checkpoints<B: PartFeatureEvaluator>(
+    pub fn evaluate_checkpoints(
         self,
-        backend: &mut B,
-    ) -> Result<CompletedPartCheckpoints<B::Body, B::Failure>, PartEvaluationError>
-    where
-        B::Body: Clone,
-        B::Failure: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<CompletedPartCheckpoints<NamedSolid, EvaluationFailure>, PartEvaluationError> {
         let scope = self.snapshot.scope().clone();
         let checkpoints = self
             .snapshot
@@ -234,24 +227,22 @@ impl<Body, Failure> PartCheckpointPrefix<Body, Failure> {
         Ok(())
     }
 }
-impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
+impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
     /// Replay an edited tail and retain all resulting boundaries before commit.
     /// Example: `prefix.prepare_checkpoints(history, candidate, &mut backend)?`.
-    pub fn prepare_checkpoints<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn prepare_checkpoints(
         &self,
         history: &DocumentEditHistory,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-    ) -> Result<Option<PartCheckpointCandidate<Body, Failure>>, String>
-    where
-        Body: Clone,
-    {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<Option<PartCheckpointCandidate<NamedSolid, EvaluationFailure>>, String> {
         self.validate_history(history)?;
+        let part_candidate = candidate.part_eval_snapshot();
         if self
             .published
             .checkpoints
             .result()
-            .replay_change(candidate)
+            .replay_change(&part_candidate)
             .is_none()
         {
             return Ok(None);
@@ -259,7 +250,7 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         let checkpoints =
             self.published
                 .checkpoints
-                .replay_with_checkpoints(candidate, backend, || {
+                .replay_with_checkpoints(&part_candidate, backend, || {
                     !self.published.is_active() || self.published.scope.is_superseded()
                 })?;
         if !self.published.is_active() || !self.published.scope.is_current(history) {
@@ -275,20 +266,21 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
     }
     /// Replay the earliest dirty tail while the source history is still current.
     /// Example: `prefix.prepare_candidate(history, candidate, &mut backend)?`.
-    pub fn prepare_candidate<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+    pub fn prepare_candidate<'a>(
         &'a self,
         history: &DocumentEditHistory,
         candidate: &DocumentSnapshot,
-        backend: &mut B,
-    ) -> Result<Option<PartCandidateResult<'a, Body, Failure>>, String> {
+        backend: &mut PartKernelEvaluator<'_>,
+    ) -> Result<Option<PartCandidateResult<'a, NamedSolid, EvaluationFailure>>, String> {
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected the current owning history".into());
         }
+        let part_candidate = candidate.part_eval_snapshot();
         if self
             .published
             .checkpoints
             .result()
-            .replay_change(candidate)
+            .replay_change(&part_candidate)
             .is_none()
         {
             return Ok(None);
@@ -296,7 +288,7 @@ impl<Body, Failure: Clone> PartCheckpointPrefix<Body, Failure> {
         let replay = self
             .published
             .checkpoints
-            .replay_candidate_tail(candidate, backend)?;
+            .replay_candidate_tail(&part_candidate, backend)?;
         if !self.published.is_active() || !self.published.scope.is_current(history) {
             return Err("part checkpoints: expected an unchanged owner after replay".into());
         }
@@ -348,7 +340,7 @@ impl<Body, Failure: Clone> PartCheckpointCandidate<Body, Failure> {
             transfer: oblikovati_model::feature::part::CapturedPartTransfer::capture_checkpoints(
                 self.document,
                 &self.source,
-                &self.candidate,
+                &self.candidate.part_eval_snapshot(),
                 checkpoints,
                 history,
             )?,

@@ -102,8 +102,9 @@ impl_desktop_owner! {
     }
 
     /// Insert a nonuniform edge loop at normalized `location` on the first Box body of the active form.
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn insert_freeform_edge_at_location(&mut self, location: f64) -> Result<(), String> {
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn insert_freeform_edge_at_location(&mut self, location: f64) -> Result<(), String> {
         let Some((document, form_id)) = self.create_features.freeform.active_form else {
             return Err("insert_freeform_edge_at_location: expected an active freeform".into());
         };

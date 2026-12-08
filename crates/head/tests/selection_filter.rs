@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "selection_filter_surfacing.rs"]
 mod surfacing_dialogs;
-#[path = "selection_filter_surfacing_picks.rs"]
-mod surfacing_picks;
 #[path = "selection_filter_surfacing_m49_a1.rs"]
 mod surfacing_m49_a1;
+#[path = "selection_filter_surfacing_picks.rs"]
+mod surfacing_picks;
 #[path = "selection_filter_surfacing_viewport.rs"]
 mod surfacing_viewport;
 

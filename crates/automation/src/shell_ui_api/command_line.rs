@@ -186,7 +186,10 @@ fn newly_added_lines(window: &CommandWindowState, before: usize) -> Vec<String> 
     if before >= lines.len() {
         return Vec::new();
     }
-    lines[before..].iter().map(|line| line.text.clone()).collect()
+    lines[before..]
+        .iter()
+        .map(|line| line.text.clone())
+        .collect()
 }
 
 #[cfg(test)]
@@ -203,7 +206,11 @@ mod tests {
 
     struct NoopObserver;
     impl TransactionObserver for NoopObserver {
-        fn before(&mut self, _: &TransactionEventPayload, _: &DocumentSnapshot) -> Result<(), String> {
+        fn before(
+            &mut self,
+            _: &TransactionEventPayload,
+            _: &DocumentSnapshot,
+        ) -> Result<(), String> {
             Ok(())
         }
         fn after(&mut self, _: &TransactionEventPayload, _: &DocumentSnapshot) {}

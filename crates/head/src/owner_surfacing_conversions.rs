@@ -3,12 +3,9 @@
 //! for `DesktopOwner` Advanced Surfacing (#4248, #4251, #4261).
 
 use oblikovati_gui::{
-    GuiAdvancedSurfacingAction, GuiDiagnosticShaderMode, GuiSurfacePickFilter,
-    GuiSurfacingToolKind,
+    GuiAdvancedSurfacingAction, GuiDiagnosticShaderMode, GuiSurfacePickFilter, GuiSurfacingToolKind,
 };
-use oblikovati_model::{
-    history::DocumentSnapshot, surfacing::diagnostics::DiagnosticShaderMode,
-};
+use oblikovati_model::{history::DocumentSnapshot, surfacing::diagnostics::DiagnosticShaderMode};
 
 /// Map any tool-staging `GuiAdvancedSurfacingAction` to its `GuiSurfacingToolKind`.
 pub(crate) fn tool_kind_for_action(

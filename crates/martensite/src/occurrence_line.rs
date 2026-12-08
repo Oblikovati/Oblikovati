@@ -82,5 +82,4 @@ fn length(value: [f64; 3]) -> f64 {
 }
 
 #[cfg(test)]
-#[path = "../tests/occurrence_line.rs"]
 mod tests;

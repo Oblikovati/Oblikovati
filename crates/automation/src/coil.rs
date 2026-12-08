@@ -125,7 +125,7 @@ pub fn build_coil_definition(
     })
     .map_err(Error)?;
     definition
-        .resolve_with_datums(snapshot, datums)
+        .resolve_with_datums(&snapshot.part_eval_snapshot(), datums)
         .map_err(Error)?;
     Ok(definition)
 }

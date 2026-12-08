@@ -194,5 +194,4 @@ fn incremental_lower_bound(header: &GetPropertyReply) -> Result<usize, String> {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/clipboard/receive.rs"]
 mod tests;

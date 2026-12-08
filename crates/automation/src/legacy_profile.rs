@@ -8,7 +8,7 @@ use oblikovati_model::{
     history::DocumentSnapshot,
 };
 use oblikovati_persistence::package::{
-    LegacyCapStageVerifier, LegacyProfileResolver, LegacySketchCandidate,
+    LegacyCapStageVerifier, LegacyProfileResolver, LegacySketchCandidate, LegacySketchCandidateExt,
 };
 
 /// Supply independently established source boundaries for a Go profile index.
@@ -55,11 +55,15 @@ impl LegacyProfileResolver for WitnessedLegacyProfileResolver<'_> {
         index: usize,
     ) -> Result<SketchPrismSelection, String> {
         let snapshot = candidate
-            .prepare_qualified_profile(self.base, sketch, self.qualifier)
+            .prepare_qualified_profile(&self.base.part_eval_snapshot(), sketch, self.qualifier)
             .map_err(|e| e.to_string())?;
         let expected = self.witness.boundary(candidate, sketch, index)?;
-        let regions = certified_sketch_regions_with_policy(&snapshot, sketch, self.policy)
-            .map_err(|e| e.to_string())?;
+        let regions = certified_sketch_regions_with_policy(
+            &oblikovati_model::history::DocumentSnapshot::from_part_eval_snapshot(&snapshot),
+            sketch,
+            self.policy,
+        )
+        .map_err(|e| e.to_string())?;
         let geometry = snapshot
             .sketches
             .get(sketch)

@@ -103,5 +103,4 @@ fn matching_capture_extent(
 }
 
 #[cfg(test)]
-#[path = "../../tests/native_window_capture.rs"]
 mod tests;

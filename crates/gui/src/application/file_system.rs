@@ -146,5 +146,5 @@ fn civil_date(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 #[cfg(test)]
-#[path = "../../tests/application/file_system.rs"]
+#[path = "file_system/tests.rs"]
 mod tests;

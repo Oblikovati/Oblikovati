@@ -127,5 +127,4 @@ fn valid_zoom_anchor(anchor: Option<[i32; 2]>, extent: [u32; 2]) -> bool {
     })
 }
 #[cfg(test)]
-#[path = "../tests/navigation_validation.rs"]
 mod tests;

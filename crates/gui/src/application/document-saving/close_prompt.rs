@@ -492,5 +492,5 @@ fn document_name(state: &GuiCommandState, id: u64) -> &str {
     document(state, id).map_or("this document", |row| row.name.as_str())
 }
 #[cfg(test)]
-#[path = "../../../tests/application/document-saving/close_prompt.rs"]
+#[path = "close_prompt/tests.rs"]
 mod tests;

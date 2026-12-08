@@ -343,7 +343,12 @@ mod tests {
         ) -> Result<(), String> {
             Ok(())
         }
-        fn after(&mut self, _: &oblikovati_api::wire::TransactionEventPayload, _: &DocumentSnapshot) {}
+        fn after(
+            &mut self,
+            _: &oblikovati_api::wire::TransactionEventPayload,
+            _: &DocumentSnapshot,
+        ) {
+        }
         fn changed(&mut self, _: u64, _: u64) {}
     }
     impl WorkspaceObserver for SilentObserver {
@@ -412,7 +417,7 @@ mod tests {
             })
             .expect("add skin");
         let mut scenes = DesktopPartScenes::default();
-        let _ = scenes.ensure_current(&mut files, doc).expect("evaluate");
+        scenes.ensure_current(&mut files, doc).expect("evaluate");
         let infos = scenes.body_infos(&files, doc).expect("body_infos");
         assert_eq!(infos.len(), 1, "surface body must not be filtered out");
         assert_eq!(infos[0].index, 0);

@@ -131,12 +131,8 @@ fn toggle_chip(
     action: GuiAdvancedSurfacingAction,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let lit = active.then(|| {
-        ui.push_style_color(
-            StyleColor::Button,
-            ui.style_color(StyleColor::ButtonActive),
-        )
-    });
+    let lit = active
+        .then(|| ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::ButtonActive)));
     let btn_label = format!("[{label}]##vp-bar-{label}");
     if ui.small_button(&btn_label) {
         actions.push(GuiShellAction::AdvancedSurfacing(action));

@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Authored Part Surface Stitch feature recipe, validation, and resolution (#3918).
+use super::{FeatureId, FeatureReadFootprint, FeatureReadKey, fillet::reference_identity};
+use std::collections::BTreeSet;
+
+fn default_maintain_as_surface() -> bool {
+    true
+}
+
+/// Persisted Part Surface Stitch recipe (Part program version 74, source version 64).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StitchRecipe {
+    pub version: u32,
+    /// Selected surface body keys in authored order (at least two distinct surfaces).
+    pub surfaces: Vec<Vec<u8>>,
+    /// Keep the stitched shell as a surface body even when watertight.
+    #[serde(default = "default_maintain_as_surface")]
+    pub maintain_as_surface: bool,
+    /// Maximum stitching gap tolerance in millimeters (e.g. `0.01`, `0.5`).
+    pub maximum_tolerance_mm: f64,
+    /// Analyze tab option: colorize free and stitched edge conditions.
+    #[serde(default)]
+    pub show_edge_conditions: bool,
+    /// Analyze tab option: highlight near-tangent stitched boundaries.
+    #[serde(default)]
+    pub show_near_tangent: bool,
+}
+
+/// Validated authored Stitch definition.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StitchDefinition {
+    recipe: StitchRecipe,
+    surface_sources: Vec<FeatureId>,
+}
+
+/// Resolved Stitch inputs ready for Martensite sewing evaluation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResolvedStitch {
+    pub maintain_as_surface: bool,
+    /// Maximum stitching tolerance converted to model units (cm).
+    pub maximum_tolerance_cm: f64,
+    /// Maximum stitching tolerance in millimeters for diagnostics.
+    pub maximum_tolerance_mm: f64,
+    pub show_edge_conditions: bool,
+    pub show_near_tangent: bool,
+}
+
+impl StitchDefinition {
+    /// Validate and construct a Stitch definition from its serialized recipe.
+    /// Example: `StitchDefinition::from_recipe(recipe)?`.
+    pub fn from_recipe(recipe: StitchRecipe) -> Result<Self, String> {
+        if recipe.version != 1 {
+            return Err(format!(
+                "stitch recipe version {}: expected 1",
+                recipe.version
+            ));
+        }
+        if recipe.surfaces.len() < 2 {
+            return Err(format!(
+                "stitch surfaces count {}: expected at least two selected surfaces",
+                recipe.surfaces.len()
+            ));
+        }
+        let mut expected_doc = None;
+        let mut seen = BTreeSet::new();
+        let mut surface_sources = Vec::with_capacity(recipe.surfaces.len());
+        for surface in &recipe.surfaces {
+            let (doc, source) = reference_identity(surface, 4, "stitch surface")?;
+            if let Some(first_doc) = expected_doc {
+                if doc != first_doc {
+                    return Err(format!(
+                        "stitch surface document {doc:?}: expected document {first_doc:?}"
+                    ));
+                }
+            } else {
+                expected_doc = Some(doc);
+            }
+            if !seen.insert(surface.as_slice()) {
+                return Err(format!(
+                    "stitch surface {surface:?}: expected distinct selected surfaces"
+                ));
+            }
+            surface_sources.push(source);
+        }
+        if !recipe.maximum_tolerance_mm.is_finite() || recipe.maximum_tolerance_mm <= 0.0 {
+            return Err(format!(
+                "stitch maximum_tolerance_mm {}: expected a finite positive tolerance in mm",
+                recipe.maximum_tolerance_mm
+            ));
+        }
+        Ok(Self {
+            recipe,
+            surface_sources,
+        })
+    }
+
+    /// Copy the serializable recipe; example: `definition.recipe()`.
+    pub fn recipe(&self) -> StitchRecipe {
+        self.recipe.clone()
+    }
+
+    /// Selected surface body keys in authored order; example: `definition.surfaces()`.
+    pub fn surfaces(&self) -> &[Vec<u8>] {
+        &self.recipe.surfaces
+    }
+
+    /// Producer feature IDs of the selected surface bodies; example: `definition.surface_sources()`.
+    pub fn surface_sources(&self) -> &[FeatureId] {
+        &self.surface_sources
+    }
+
+    /// Whether the result must remain a surface body even if closed.
+    pub fn maintain_as_surface(&self) -> bool {
+        self.recipe.maintain_as_surface
+    }
+
+    /// Maximum stitching tolerance in millimeters.
+    pub fn maximum_tolerance_mm(&self) -> f64 {
+        self.recipe.maximum_tolerance_mm
+    }
+
+    /// Whether Show Edge Conditions is enabled on the Analyze tab.
+    pub fn show_edge_conditions(&self) -> bool {
+        self.recipe.show_edge_conditions
+    }
+
+    /// Whether Show Near Tangent is enabled on the Analyze tab.
+    pub fn show_near_tangent(&self) -> bool {
+        self.recipe.show_near_tangent
+    }
+
+    /// Attribute all read dependencies; example: `definition.reads()`.
+    pub fn reads(&self) -> FeatureReadFootprint {
+        let keys: BTreeSet<FeatureReadKey> = self
+            .surface_sources
+            .iter()
+            .copied()
+            .map(FeatureReadKey::Feature)
+            .collect();
+        FeatureReadFootprint::new(keys, false)
+    }
+
+    /// Resolve authored fields for kernel sewing evaluation; example: `definition.resolve()`.
+    pub fn resolve(&self) -> ResolvedStitch {
+        ResolvedStitch {
+            maintain_as_surface: self.recipe.maintain_as_surface,
+            maximum_tolerance_cm: self.recipe.maximum_tolerance_mm * 0.1,
+            maximum_tolerance_mm: self.recipe.maximum_tolerance_mm,
+            show_edge_conditions: self.recipe.show_edge_conditions,
+            show_near_tangent: self.recipe.show_near_tangent,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "stitch_tests.rs"]
+mod tests;

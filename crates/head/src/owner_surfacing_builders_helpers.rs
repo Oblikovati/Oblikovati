@@ -108,10 +108,10 @@ pub(in super::super) fn tessellate_patch_to_mesh(
     let p00 = patch.eval(u0, v0);
     let p10 = patch.eval(u1, v0);
     let p01 = patch.eval(u0, v1);
-    let u_len = ((p10[0] - p00[0]).powi(2) + (p10[1] - p00[1]).powi(2) + (p10[2] - p00[2]).powi(2))
-        .sqrt();
-    let v_len = ((p01[0] - p00[0]).powi(2) + (p01[1] - p00[1]).powi(2) + (p01[2] - p00[2]).powi(2))
-        .sqrt();
+    let u_len =
+        ((p10[0] - p00[0]).powi(2) + (p10[1] - p00[1]).powi(2) + (p10[2] - p00[2]).powi(2)).sqrt();
+    let v_len =
+        ((p01[0] - p00[0]).powi(2) + (p01[1] - p00[1]).powi(2) + (p01[2] - p00[2]).powi(2)).sqrt();
     let nu = resolution
         .max(((u_len / max_edge_length).ceil() as usize) + 1)
         .clamp(3, 65);
@@ -159,11 +159,7 @@ pub(super) fn sample_grid_mesh(
             } else {
                 0.25 * (std::f64::consts::PI * u).sin() * (std::f64::consts::PI * v).sin()
             };
-            vertices.push([
-                origin[0] + u * size,
-                origin[1] + v * size,
-                origin[2] + bump,
-            ]);
+            vertices.push([origin[0] + u * size, origin[1] + v * size, origin[2] + bump]);
         }
     }
     let mut triangles = Vec::new();

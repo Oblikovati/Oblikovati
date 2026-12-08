@@ -194,7 +194,7 @@ impl_desktop_owner! {
         let session = self.workspace_session(document)?;
         let eval = self.part_scenes.current(session).ok();
         let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            eval.map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
         let snapshot = session.snapshot();
         let tool_active = self.create_features.spatial_sketch.line.tool_active();
         let show_constraints = self.create_features.spatial_sketch.line.show_constraints;

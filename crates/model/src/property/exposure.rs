@@ -1,19 +1,43 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::*;
-use crate::parameter::{ParameterCollection, ParameterValue};
+use crate::parameter::{CollectionSettings, ParameterCollection, ParameterValue};
+use oblikovati_api::types::VariantValue;
+use std::{collections::BTreeSet, fmt};
 
-impl DocumentProperties {
+/// Parameter-backed property exposure operations on [`DocumentProperties`].
+pub trait DocumentPropertyExposure {
     /// Copy a parameter's typed value into its user-defined property.
-    /// The host calls this again after an exposed parameter changes.
     /// Example: `properties.expose_parameter(&parameters, width_id)?;`.
-    pub fn expose_parameter<Id: Copy + Ord + fmt::Debug>(
+    fn expose_parameter<Id: Copy + Ord + fmt::Debug>(
+        &mut self,
+        parameters: &ParameterCollection<Id>,
+        id: Id,
+    ) -> Result<(), PropertyError>;
+
+    /// Refresh exported parameters and remove obsolete owned projections atomically.
+    /// Example: `properties.sync_exposed_parameters(&parameters)?;`.
+    fn sync_exposed_parameters<Id: Copy + Ord + fmt::Debug>(
+        &mut self,
+        parameters: &ParameterCollection<Id>,
+    ) -> Result<(), PropertyError>;
+
+    /// Synchronize exported standard-tolerance custom text properties (`PartLinTol*`, `PartAngTol*`).
+    /// Example: `properties.sync_standard_tolerance_properties(parameters.settings())?;`.
+    fn sync_standard_tolerance_properties(
+        &mut self,
+        settings: &CollectionSettings,
+    ) -> Result<(), PropertyError>;
+}
+
+impl DocumentPropertyExposure for DocumentProperties {
+    fn expose_parameter<Id: Copy + Ord + fmt::Debug>(
         &mut self,
         parameters: &ParameterCollection<Id>,
         id: Id,
     ) -> Result<(), PropertyError> {
         let parameter = parameters.get(id).ok_or_else(|| {
-            PropertyError(format!("parameter {id:?}: expected an existing parameter"))
+            PropertyError::new(format!("parameter {id:?}: expected an existing parameter"))
         })?;
         let value = match parameter.current() {
             Some(ParameterValue::Text(value)) => VariantValue::String(value.clone()),
@@ -23,25 +47,19 @@ impl DocumentProperties {
                 .format_numeric(
                     parameters
                         .model_value(id)
-                        .map_err(|error| PropertyError(error.to_string()))?,
+                        .map_err(|error| PropertyError::new(error.to_string()))?,
                     parameters.units(),
                 )
                 .map_err(|error| {
-                    PropertyError(format!("parameter {:?}: {error}", parameter.name))
+                    PropertyError::new(format!("parameter {:?}: {error}", parameter.name))
                 })?,
         };
         self.put(USER_DEFINED, &parameter.name, value)?;
-        self.find_mut(USER_DEFINED, &parameter.name)
-            .expect("inserted property")
-            .from_parameter = parameter.name.clone();
+        let _ = self.set_from_parameter(USER_DEFINED, &parameter.name, parameter.name.clone());
         Ok(())
     }
-}
 
-impl DocumentProperties {
-    /// Refresh exported parameters and remove obsolete owned projections atomically.
-    /// Example: `properties.sync_exposed_parameters(&parameters)?;`.
-    pub fn sync_exposed_parameters<Id: Copy + Ord + fmt::Debug>(
+    fn sync_exposed_parameters<Id: Copy + Ord + fmt::Debug>(
         &mut self,
         parameters: &ParameterCollection<Id>,
     ) -> Result<(), PropertyError> {
@@ -57,7 +75,7 @@ impl DocumentProperties {
                     .exposed_as_property
             })
             .collect();
-        let names: std::collections::BTreeSet<&str> = selected
+        let names: BTreeSet<&str> = selected
             .iter()
             .map(|id| {
                 parameters
@@ -68,12 +86,7 @@ impl DocumentProperties {
             })
             .collect();
         let mut candidate = self.clone();
-        for set in &mut candidate.sets {
-            set.properties.retain(|property| {
-                property.from_parameter.is_empty()
-                    || names.contains(property.from_parameter.as_str())
-            });
-        }
+        candidate.retain_parameter_properties(&names);
         for id in selected {
             let parameter = parameters.get(id).expect("selected parameter");
             if parameter.current().is_none() {
@@ -87,22 +100,14 @@ impl DocumentProperties {
         Ok(())
     }
 
-    /// Synchronize exported standard-tolerance custom text properties (`PartLinTol*`, `PartAngTol*`).
-    /// Example: `properties.sync_standard_tolerance_properties(parameters.settings())?;`.
-    pub fn sync_standard_tolerance_properties(
+    fn sync_standard_tolerance_properties(
         &mut self,
-        settings: &crate::parameter::CollectionSettings,
+        settings: &CollectionSettings,
     ) -> Result<(), PropertyError> {
         let mut candidate = self.clone();
-        if let Some(set) = candidate
-            .sets
-            .iter_mut()
-            .find(|set| set.name == USER_DEFINED)
-        {
-            set.properties.retain(|property| {
-                !property.name.starts_with("PartLinTol") && !property.name.starts_with("PartAngTol")
-            });
-        }
+        candidate.retain_in_set(USER_DEFINED, |property| {
+            !property.name.starts_with("PartLinTol") && !property.name.starts_with("PartAngTol")
+        });
         if settings.export_standard_tolerances {
             for row in
                 crate::parameter::parse_standard_tolerance_rows(&settings.linear_standard_tolerance)

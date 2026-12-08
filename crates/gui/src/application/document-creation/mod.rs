@@ -453,5 +453,4 @@ impl DetailsLayout {
 }
 const DISPLAY_MENU: &str = "##template-display";
 #[cfg(test)]
-#[path = "../../../tests/application/document-creation/templates.rs"]
 mod tests;

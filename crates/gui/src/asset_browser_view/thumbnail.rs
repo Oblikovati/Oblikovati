@@ -2,11 +2,13 @@
 //! Draw visible appearance cards from their authored base color and finish.
 use super::{AssetRows, GuiAssetChoice};
 use imgui::{DrawListMut, StyleColor, Ui};
-use oblikovati_model::assets::AppearanceReflectivity;
-
+#[path = "thumbnail/concrete_shading.rs"]
 mod concrete_shading;
+#[path = "thumbnail/cube.rs"]
 mod cube;
+#[path = "thumbnail/height_shading.rs"]
 mod height_shading;
+#[path = "thumbnail/sampled_surface.rs"]
 mod sampled_surface;
 pub(crate) use cube::paint_cube_preview;
 
@@ -176,11 +178,11 @@ fn surface_color(
     base: [f32; 3],
     shade: f32,
     facing: f32,
-    reflectivity: Option<AppearanceReflectivity>,
+    reflectivity: Option<(u8, u8)>,
 ) -> [f32; 3] {
-    let reflection = reflectivity.map_or(0., |effect| {
-        let direct = f32::from(effect.direct) / 100.;
-        let oblique = f32::from(effect.oblique) / 100.;
+    let reflection = reflectivity.map_or(0., |(direct, oblique)| {
+        let direct = f32::from(direct) / 100.;
+        let oblique = f32::from(oblique) / 100.;
         0.50 * direct * facing + 0.75 * oblique * (1. - facing).powi(5)
     });
     std::array::from_fn(|index| {

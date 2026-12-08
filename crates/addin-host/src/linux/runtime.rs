@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{AddInState, HostBufferCounts, HostCallbackBinding, NativeAddInRegistry};
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_automation::dispatch::{
-    DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch,
-};
+use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
 use std::{
     path::Path,
     sync::{

@@ -184,5 +184,4 @@ fn append_triangle(
 }
 
 #[cfg(test)]
-#[path = "../tests/scene_batching.rs"]
 mod tests;

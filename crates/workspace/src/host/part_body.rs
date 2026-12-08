@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Part feature, datum, B-Rep, work-surface, and body wire routing for [`crate::WorkspaceHost`].
+
+use super::{decode_wire_arguments, encode_wire_reply};
+use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use oblikovati_api::{Error, contract::Material, wire::*};
+use oblikovati_foundation::DocumentId;
+use oblikovati_part::{AnalyticBodyProperties, PartFeatureKind, PartFeatureSlice};
+
+pub(super) const METHODS: &[&str] = &[
+    METHOD_FEATURES_LIST,
+    METHOD_FEATURES_ADD,
+    METHOD_FEATURES_GET,
+    METHOD_FEATURES_EDIT,
+    METHOD_WORK_PLANES_CREATE,
+    METHOD_WORK_PLANES_REDEFINE,
+    METHOD_WORK_PLANES_LIST,
+    METHOD_WORK_AXES_CREATE,
+    METHOD_WORK_AXES_LIST,
+    METHOD_WORK_POINTS_CREATE,
+    METHOD_WORK_POINTS_LIST,
+    METHOD_BODY_LIST,
+    METHOD_BODY_DELETE,
+    METHOD_BODY_PHYSICAL_PROPS,
+    METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BREP_LIST,
+    METHOD_BREP_CREATE_PRIMITIVE,
+    METHOD_BREP_CREATE_FROM_DEFINITION,
+    METHOD_BREP_DESCRIBE,
+    METHOD_BREP_DELETE,
+    METHOD_WORK_SURFACES_LIST,
+    METHOD_MODEL_REFERENCE_KEYS,
+    METHOD_SKETCH_PROJECT_CUT_EDGES,
+];
+
+pub(super) fn try_dispatch(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    if method == METHOD_FEATURES_LIST {
+        return Some(features_list());
+    }
+    if method == METHOD_BODY_PHYSICAL_PROPS {
+        return Some(body_properties(ws, request));
+    }
+    if method == METHOD_BODY_FACE_GEOMETRY {
+        return Some(body_face_geometry(ws, request));
+    }
+    if METHODS.contains(&method) {
+        return Some(dispatch_part_slice(ws, method, request));
+    }
+    None
+}
+
+fn features_list() -> Result<Vec<u8>, Error> {
+    let kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
+        .iter()
+        .map(|k| FeatureKindInfo {
+            kind: k.label().to_ascii_lowercase(),
+            summary: k.label().to_owned(),
+            ..FeatureKindInfo::default()
+        })
+        .collect();
+    encode_wire_reply(&ListFeatureKindsResult { kinds: Some(kinds) })
+}
+
+fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: BodyPhysicalPropertiesArgs =
+        decode_wire_arguments(METHOD_BODY_PHYSICAL_PROPS, request)?;
+    let id = active_part_id(ws)?;
+    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
+    let index = usize::try_from(args.body_index).map_err(|_| {
+        Error(format!(
+            "body index {}: expected non-negative solid body index",
+            args.body_index
+        ))
+    })?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let props = evaluated
+        .solid_body_properties(index)
+        .map_err(|e| Error(e.to_string()))?;
+    let result = convert_mass_properties(&props, density)?;
+    encode_wire_reply(&result)
+}
+
+fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: BodyFaceGeometryArgs = decode_wire_arguments(METHOD_BODY_FACE_GEOMETRY, request)?;
+    let id = active_part_id(ws)?;
+    let index = usize::try_from(args.body_index).map_err(|_| {
+        Error(format!(
+            "body index {}: expected non-negative solid body index",
+            args.body_index
+        ))
+    })?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let reply = evaluated
+        .solid_face_geometry(index, &args.face_key, args.as_nurbs)
+        .map_err(|e| Error(e.to_string()))?;
+    encode_wire_reply(&reply)
+}
+
+fn resolve_density(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    mut density: f64,
+    accuracy: &str,
+) -> Result<f64, Error> {
+    if !["", "low", "medium", "high"].contains(&accuracy) {
+        return Err(Error(format!(
+            "property accuracy {accuracy:?}: expected low, medium, high, or empty"
+        )));
+    }
+    if !density.is_finite() {
+        return Err(Error(format!("density {density}: expected finite g/cm³")));
+    }
+    if density == 0.0 {
+        density = active_part_material_density(ws, id)?;
+    }
+    Ok(if density <= 0.0 { 1.0 } else { density })
+}
+
+fn active_part_material_density(ws: &WorkspaceState, id: DocumentId) -> Result<f64, Error> {
+    let assets = ws
+        .document(id)
+        .and_then(OpenDocument::as_part)
+        .ok_or_else(|| Error("part: active document must be a Part".into()))?
+        .document()
+        .assets();
+    let Some(mat_id) = assets.assignments.part_material_id() else {
+        return Ok(1.0);
+    };
+    let prefs = ws.preferences();
+    let mat = assets
+        .resolve_material(&prefs.project_assets, &prefs.builtin_assets, mat_id)
+        .map_err(Error)?;
+    Ok(mat.density())
+}
+
+fn convert_mass_properties(
+    props: &AnalyticBodyProperties,
+    density: f64,
+) -> Result<MassPropertiesResult, Error> {
+    // Working lengths are cm; the canonical wire contract reports mm, grams, and g·mm².
+    let [cx, cy, cz] = props.geometry.centroid.map(|c| c * 10.0);
+    let tensor = props.inertia.map(|row| row.map(|v| v * density * 100.0));
+    let result = MassPropertiesResult {
+        volume_mm3: props.geometry.volume * 1000.0,
+        surface_area_mm2: props.area * 100.0,
+        mass_g: props.geometry.volume * density,
+        density_g_cm3: density,
+        centroid_x_mm: cx,
+        centroid_y_mm: cy,
+        centroid_z_mm: cz,
+        inertia_xx_gmm2: tensor[0][0],
+        inertia_yy_gmm2: tensor[1][1],
+        inertia_zz_gmm2: tensor[2][2],
+        inertia_xy_gmm2: tensor[0][1],
+        inertia_yz_gmm2: tensor[1][2],
+        inertia_zx_gmm2: tensor[2][0],
+        principal_moments_gmm2: props.principal_moments.map(|v| v * density * 100.0),
+        principal_axes: props.principal_axes,
+    };
+    verify_finite_mass_properties(&result)?;
+    Ok(result)
+}
+
+fn verify_finite_mass_properties(result: &MassPropertiesResult) -> Result<(), Error> {
+    let scalars = [
+        result.volume_mm3,
+        result.surface_area_mm2,
+        result.mass_g,
+        result.density_g_cm3,
+        result.centroid_x_mm,
+        result.centroid_y_mm,
+        result.centroid_z_mm,
+        result.inertia_xx_gmm2,
+        result.inertia_yy_gmm2,
+        result.inertia_zz_gmm2,
+        result.inertia_xy_gmm2,
+        result.inertia_yz_gmm2,
+        result.inertia_zx_gmm2,
+    ];
+    if scalars
+        .into_iter()
+        .chain(result.principal_moments_gmm2)
+        .any(|v| !v.is_finite())
+    {
+        return Err(Error(format!(
+            "converted body properties {result:?}: expected finite API units"
+        )));
+    }
+    Ok(())
+}
+
+fn dispatch_part_slice(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let id = active_part_id(ws)?;
+    let json = request_str(request)?;
+    let mut candidate = clone_active_part(ws, id)?;
+    let svc = ws.part_service_mut(id);
+    let reply = PartFeatureSlice::dispatch_wire(&mut candidate, svc, method, json)
+        .map_err(|e| Error(e.to_string()))?;
+    if is_mutating_part_method(method) {
+        commit_part_candidate(ws, id, method, candidate)?;
+    }
+    Ok(reply.into_bytes())
+}
+
+fn clone_active_part(
+    ws: &WorkspaceState,
+    id: DocumentId,
+) -> Result<oblikovati_part::PartDocument, Error> {
+    ws.document(id)
+        .and_then(OpenDocument::as_part)
+        .map(|s| s.document().clone())
+        .ok_or_else(|| Error("part: active document must be a Part".into()))
+}
+
+fn commit_part_candidate(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    candidate: oblikovati_part::PartDocument,
+) -> Result<(), Error> {
+    ws.edit_part(id, method, |doc| {
+        *doc = candidate;
+        Ok(())
+    })
+    .map_err(|e| Error(e.to_string()))?;
+    Ok(())
+}
+
+fn is_mutating_part_method(method: &str) -> bool {
+    matches!(
+        method,
+        METHOD_FEATURES_ADD
+            | METHOD_FEATURES_EDIT
+            | METHOD_BODY_DELETE
+            | METHOD_WORK_PLANES_CREATE
+            | METHOD_WORK_PLANES_REDEFINE
+            | METHOD_WORK_AXES_CREATE
+            | METHOD_WORK_POINTS_CREATE
+            | METHOD_SKETCH_PROJECT_CUT_EDGES
+    )
+}
+
+fn active_part_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
+    let id = ws
+        .active_document_id()
+        .ok_or_else(|| Error("part: no active document".into()))?;
+    if ws.document(id).and_then(OpenDocument::as_part).is_none() {
+        return Err(Error("part: active document must be a Part".into()));
+    }
+    Ok(id)
+}
+
+fn request_str(request: &[u8]) -> Result<&str, Error> {
+    if request.is_empty() {
+        return Ok("{}");
+    }
+    std::str::from_utf8(request).map_err(|e| Error(format!("invalid UTF-8 wire JSON: {e}")))
+}

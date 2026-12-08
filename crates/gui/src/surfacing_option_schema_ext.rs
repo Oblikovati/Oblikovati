@@ -8,7 +8,9 @@ use super::{
 };
 use crate::GuiSurfacingToolKind;
 
-pub(super) fn ext_tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [SurfacingOptionField] {
+pub(super) fn ext_tool_option_schema(
+    kind: GuiSurfacingToolKind,
+) -> &'static [SurfacingOptionField] {
     macro_rules! fields {
         ($($item:expr),* $(,)?) => {
             const { &[$($item),*] }
@@ -31,9 +33,22 @@ pub(super) fn ext_tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [Su
             float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
         ],
         K::BlendCurve => fields![
-            dropdown("start_continuity", "Start Continuity", 1.0, ALIGN_CONTINUITY),
+            dropdown(
+                "start_continuity",
+                "Start Continuity",
+                1.0,
+                ALIGN_CONTINUITY
+            ),
             dropdown("end_continuity", "End Continuity", 1.0, ALIGN_CONTINUITY),
-            float("start_scale", "Start Scale", 1.0, 0.1, Some(0.01), None, false),
+            float(
+                "start_scale",
+                "Start Scale",
+                1.0,
+                0.1,
+                Some(0.01),
+                None,
+                false
+            ),
             float("end_scale", "End Scale", 1.0, 0.1, Some(0.01), None, false),
             checkbox("flip_start", "Flip Start", 0.0),
             checkbox("flip_end", "Flip End", 0.0),
@@ -59,7 +74,15 @@ pub(super) fn ext_tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [Su
             float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
         ],
         K::FairCurve => fields![
-            float("smoothing_factor", "Smoothing Factor", 0.5, 0.05, Some(0.01), Some(1.0), false),
+            float(
+                "smoothing_factor",
+                "Smoothing Factor",
+                0.5,
+                0.05,
+                Some(0.01),
+                Some(1.0),
+                false
+            ),
             integer("iterations", "Iterations", 6.0, 1, 100, false),
             float("length", "Length", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 1.0, 0.25, Some(0.001), None, true),
@@ -82,8 +105,24 @@ pub(super) fn ext_tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [Su
         K::LatticeFfd => fields![
             float("displacement", "Displacement", 0.8, 0.1, None, None, false),
             dropdown("axis", "Axis", 0.0, DEFORM_AXES),
-            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
-            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
+            float(
+                "range_min",
+                "Range Min",
+                0.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
+            float(
+                "range_max",
+                "Range Max",
+                1.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
             integer("lattice_u", "Lattice U", 3.0, 2, 8, false),
             integer("lattice_v", "Lattice V", 3.0, 2, 8, false),
             integer("lattice_w", "Lattice W", 2.0, 2, 8, false),
@@ -93,38 +132,110 @@ pub(super) fn ext_tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [Su
         K::BendDeform => fields![
             float("angle_deg", "Angle Deg", 20.0, 5.0, None, None, false),
             dropdown("axis", "Axis", 0.0, DEFORM_AXES),
-            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
-            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
+            float(
+                "range_min",
+                "Range Min",
+                0.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
+            float(
+                "range_max",
+                "Range Max",
+                1.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::TwistDeform => fields![
             float("rate_deg", "Rate Deg", 15.0, 5.0, None, None, false),
             dropdown("axis", "Axis", 0.0, DEFORM_AXES),
-            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
-            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
+            float(
+                "range_min",
+                "Range Min",
+                0.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
+            float(
+                "range_max",
+                "Range Max",
+                1.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::TaperDeform => fields![
             float("factor", "Factor", 0.15, 0.05, None, None, false),
             dropdown("axis", "Axis", 0.0, DEFORM_AXES),
-            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
-            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
+            float(
+                "range_min",
+                "Range Min",
+                0.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
+            float(
+                "range_max",
+                "Range Max",
+                1.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::StretchDeform => fields![
             float("scale", "Scale", 1.5, 0.1, Some(0.01), None, false),
             dropdown("axis", "Axis", 0.0, DEFORM_AXES),
-            float("range_min", "Range Min", 0.0, 0.1, Some(0.0), Some(1.0), false),
-            float("range_max", "Range Max", 1.0, 0.1, Some(0.0), Some(1.0), false),
+            float(
+                "range_min",
+                "Range Min",
+                0.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
+            float(
+                "range_max",
+                "Range Max",
+                1.0,
+                0.1,
+                Some(0.0),
+                Some(1.0),
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
             float("height", "Height", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::NurbsToMesh => fields![
             integer("resolution", "Resolution", 8.0, 2, 64, false),
-            float("max_edge_length", "Max Edge Length", 1.0, 0.25, Some(0.05), Some(100.0), false),
+            float(
+                "max_edge_length",
+                "Max Edge Length",
+                1.0,
+                0.25,
+                Some(0.05),
+                Some(100.0),
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::MeshSmooth => fields![
@@ -132,12 +243,26 @@ pub(super) fn ext_tool_option_schema(kind: GuiSurfacingToolKind) -> &'static [Su
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::MeshReduce => fields![
-            integer("target_triangles", "Target Triangles", 12.0, 4, 100_000, false),
+            integer(
+                "target_triangles",
+                "Target Triangles",
+                12.0,
+                4,
+                100_000,
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::MeshHoleFill => fields![
             dropdown("fill_mode", "Fill Mode", 0.0, MESH_HOLE_FILL_MODES),
-            integer("max_boundary_edges", "Max Boundary Edges", 64.0, 3, 1000, false),
+            integer(
+                "max_boundary_edges",
+                "Max Boundary Edges",
+                64.0,
+                3,
+                1000,
+                false
+            ),
             float("width", "Width", 4.0, 0.5, Some(0.001), None, true),
         ],
         K::MeshOffset => fields![

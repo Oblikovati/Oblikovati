@@ -2,7 +2,9 @@
 //! Extended SubD option-window, palette, and direct-start specs (#4257, #4261).
 
 use super::SurfacingOptionWindowSpec;
-use crate::{GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS};
+use crate::{
+    GuiAdvancedSurfacingAction as Act, GuiSurfacingToolKind as Kind, SURFACING_OPTION_BUTTONS,
+};
 
 const RESET_ONLY: [&str; 1] = ["Reset"];
 
@@ -18,8 +20,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Align: Control Cage", "Approximation: Degree 2", "Projection Type: Closest",
-            "Create History on", "Button: Reset",
+            "Align: Control Cage",
+            "Approximation: Degree 2",
+            "Projection Type: Closest",
+            "Create History on",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -33,8 +38,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Align: Control Cage", "Approximation: Degree 3", "Projection direction: Closest",
-            "Create History on", "Button: Reset",
+            "Align: Control Cage",
+            "Approximation: Degree 3",
+            "Projection direction: Closest",
+            "Create History on",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -49,7 +57,9 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         enabled_before_rig: &[],
         controls: &[
             "Offset mode: Relative / Distance (default Distance)",
-            "Distance 0.5000; Divisions 1; Crown 1.0000 (greyed)", "Edge Loop off", "Button: Reset",
+            "Distance 0.5000; Divisions 1; Crown 1.0000 (greyed)",
+            "Edge Loop off",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -63,8 +73,12 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Objects: Picked / Visible (default Visible)", "Star Points off", "Triangles on",
-            "Overlapping CVs off", "Short Edges off", "Button: Reset",
+            "Objects: Picked / Visible (default Visible)",
+            "Star Points off",
+            "Triangles on",
+            "Overlapping CVs off",
+            "Short Edges off",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -77,7 +91,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: Some("Pick edges to crease/uncrease. Drag edges to change sharpness."),
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
-        controls: &["Initial Sharpness 1.00", "Show Hotkey Help on", "Button: Reset"],
+        controls: &[
+            "Initial Sharpness 1.00",
+            "Show Hotkey Help on",
+            "Button: Reset",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Subdiv Cut",
@@ -114,7 +132,8 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Fill Hole mode: Multiple Faces / Single Face (default Multiple Faces)", "Button: Reset",
+            "Fill Hole mode: Multiple Faces / Single Face (default Multiple Faces)",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -129,8 +148,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         enabled_before_rig: &[],
         controls: &[
             "Insert mode: Perpendicular / Parallel Edges (default Parallel Edges)",
-            "Pick Edge Loop on; Edge Flow off", "Parameter 0.0000",
-            "Sides mode: Single / Both (default Single)", "Button: Reset",
+            "Pick Edge Loop on; Edge Flow off",
+            "Parameter 0.0000",
+            "Sides mode: Single / Both (default Single)",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -144,8 +165,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Plane Type: View Based", "Projection Type: Adaptive / Closest (default Closest)",
-            "Pick Edge Loop off; Lock Ends on", "Button: Reset",
+            "Plane Type: View Based",
+            "Projection Type: Adaptive / Closest (default Closest)",
+            "Pick Edge Loop off; Lock Ends on",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -159,8 +182,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &["Reset", "Undo All"],
         enabled_before_rig: &[],
         controls: &[
-            "Input Mesh: Any / Car Exterior (default Any)", "Target Face Number 50",
-            "Subdivisions 1; Curvature Bias 1", "Buttons: Reset, Undo All",
+            "Input Mesh: Any / Car Exterior (default Any)",
+            "Target Face Number 50",
+            "Subdivisions 1; Curvature Bias 1",
+            "Buttons: Reset, Undo All",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -174,8 +199,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Mode: Region / Quads (default Region)", "Snap Distance 10.0",
-            "Relaxation Strength 0.1000", "Button: Reset",
+            "Mode: Region / Quads (default Region)",
+            "Snap Distance 10.0",
+            "Relaxation Strength 0.1000",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -189,8 +216,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Sweep start 0.0000; Sweep end 360.0000", "Radial Segments 8; Profile Segments 6",
-            "Mode Uniform; Curvature Bias 0.0000", "Button: Reset",
+            "Sweep start 0.0000; Sweep end 360.0000",
+            "Radial Segments 8; Profile Segments 6",
+            "Mode Uniform; Curvature Bias 0.0000",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -216,8 +245,10 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &RESET_ONLY,
         enabled_before_rig: &[],
         controls: &[
-            "Sweep Mode: Parallel", "Profile: Divisions 5; Mode Uniform; Curvature Bias 0.0000",
-            "Rail: Divisions 5; Mode Uniform; Curvature Bias 0.0000", "Chain Select off",
+            "Sweep Mode: Parallel",
+            "Profile: Divisions 5; Mode Uniform; Curvature Bias 0.0000",
+            "Rail: Divisions 5; Mode Uniform; Curvature Bias 0.0000",
+            "Chain Select off",
             "Button: Reset",
         ],
     },
@@ -257,7 +288,8 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         enabled_before_rig: &[],
         controls: &[
             "Weld Type: To Target / To Midpoint / To Tolerance (default To Target)",
-            "Weld Tolerance 1.0000", "Button: Reset",
+            "Weld Tolerance 1.0000",
+            "Button: Reset",
         ],
     },
     SurfacingOptionWindowSpec {
@@ -270,7 +302,11 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         prompt: None,
         buttons: &[],
         enabled_before_rig: &[],
-        controls: &["Creases flyout", "Crease Subdiv Edge", "Uncrease Subdiv Edge"],
+        controls: &[
+            "Creases flyout",
+            "Crease Subdiv Edge",
+            "Uncrease Subdiv Edge",
+        ],
     },
     SurfacingOptionWindowSpec {
         tool_name: "Subdiv Control Cage Visibility",
@@ -283,7 +319,8 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &[],
         enabled_before_rig: &[],
         controls: &[
-            "Subdiv Controls Visible", "Subdiv Controls Invisible",
+            "Subdiv Controls Visible",
+            "Subdiv Controls Invisible",
             "Subdiv Controls Toggle Visibility",
         ],
     },

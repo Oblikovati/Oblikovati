@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
+//! Transitional Strangler-Fig delegation to `oblikovati-part`.
+use super::{DocumentPackage, PackageCodecError};
+
 impl DocumentPackage {
-    /// Read preserved body names and legacy style intent; example: `package.body_display_metadata(key)?`.
     pub fn body_display_metadata(
         &self,
         key: &str,
     ) -> Result<(Option<&str>, Option<&str>), PackageCodecError> {
+        let root = self.root();
         Ok((
-            body_text(&self.root, "bodyNames", key)?,
-            body_text(&self.root, "bodyColorStyles", key)?,
+            body_text(root, "bodyNames", key)?,
+            body_text(root, "bodyColorStyles", key)?,
         ))
     }
 }
-pub(super) fn body_text<'a>(
-    root: &'a Mapping,
+
+fn body_text<'a>(
+    root: &'a serde_yaml_ng::Mapping,
     section: &str,
     key: &str,
 ) -> Result<Option<&'a str>, PackageCodecError> {

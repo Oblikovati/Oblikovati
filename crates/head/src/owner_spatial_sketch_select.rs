@@ -5,8 +5,10 @@ use super::pick::{point_distance_to_segment, ray_distance_to_point};
 use super::spline::ray_hits_spline;
 use oblikovati_gui::GuiSpatialPlanarSelectionKind;
 use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::work_plane::WorkPlaneResolver,
-    history::DocumentSnapshot, sketch::SketchEntityId, spatial_sketch::SpatialSketch,
+    document_sketch::{DocumentSketchId, SketchPlaneResolver},
+    history::DocumentSnapshot,
+    sketch::SketchEntityId,
+    spatial_sketch::SpatialSketch,
 };
 
 type OtherSketchHit = (DocumentSketchId, SketchEntityId, bool, [f64; 3], String);
@@ -37,7 +39,7 @@ struct ReadyRayHits {
 
 fn collect_ready_hits(
     snapshot: &DocumentSnapshot,
-    planes: Option<&dyn WorkPlaneResolver>,
+    planes: Option<&dyn SketchPlaneResolver>,
     spatial: &SpatialSketch,
     handles: &[super::spline::ActiveSpatialSplineHandle],
     show_constraints: bool,
@@ -260,7 +262,7 @@ impl_desktop_owner! {
         let session = self.workspace_session(document)?;
         let eval = self.part_scenes.current(session).ok();
         let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            eval.map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
         let snapshot = session.snapshot();
         let Some(spatial) = snapshot.sketches.spatial(sketch_id) else {
             return Ok(None);

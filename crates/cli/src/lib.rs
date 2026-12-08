@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 //! Headless commands with injected file input and user-facing output.
-#[path = "../build_identity.rs"]
 mod build_identity;
 pub use build_identity::BuildIdentity;
 mod create;
 mod documents;
 mod info;
-mod observations;
-mod owned_host;
 mod paths;
 mod scripts;
-use oblikovati_persistence::load::PackageFileReader;
+use oblikovati_foundation::GuidSource;
+use oblikovati_storage::{DocumentFiles, PackageFileReader};
 pub use scripts::{NativeScriptSources, ScriptSources, run_script_with_files};
 use std::{ffi::OsString, io::Write};
 
@@ -35,15 +33,22 @@ pub fn run(
         Some("info") => info::inspect(operands, reader, output),
         Some("version" | "--version") => version(operands, output),
         Some("help" | "-h" | "--help") => write_line(output, USAGE),
-        Some("import" | "export" | "export-flat" | "generate-assembly" | "check-updates") => {
-            Err(format!(
-                "oblikovati-cli: command {command:?} is not yet ported; available commands: new, open, save-as, script, info, version, help"
-            ))
-        }
-        _ => Err(format!(
-            "oblikovati-cli: unknown command {command:?}; expected new, open, save-as, script, info, version, or help"
-        )),
+        _ => reject_command(command),
     }
+}
+
+fn reject_command(command: &OsString) -> Result<(), String> {
+    if matches!(
+        command.to_str(),
+        Some("import" | "export" | "export-flat" | "generate-assembly" | "check-updates")
+    ) {
+        return Err(format!(
+            "oblikovati-cli: command {command:?} is not yet ported; available commands: new, open, save-as, script, info, version, help"
+        ));
+    }
+    Err(format!(
+        "oblikovati-cli: unknown command {command:?}; expected new, open, save-as, script, info, version, or help"
+    ))
 }
 
 fn owned_access_required(command: &OsString) -> Result<(), String> {
@@ -70,11 +75,11 @@ fn write_line(output: &mut dyn Write, text: &str) -> Result<(), String> {
 }
 
 /// Execute native-path commands with injected storage and identity generation.
-/// Example: `run_with_files(&args, files, &mut guids, output)?` creates and saves through the document owner.
-pub fn run_with_files<F: oblikovati_persistence::file_access::DocumentFiles>(
+/// Example: `run_with_files(&args, files, &mut guids, output)?` creates and saves through the workspace owner.
+pub fn run_with_files<F: DocumentFiles>(
     arguments: &[OsString],
     mut files: F,
-    source: &mut dyn oblikovati_model::identity::GuidSource,
+    source: &mut dyn GuidSource,
     output: &mut dyn Write,
 ) -> Result<(), String> {
     if let Some((command, operands)) = arguments.split_first() {

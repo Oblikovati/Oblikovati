@@ -16,12 +16,14 @@ impl DocumentSnapshot {
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
         let id = ids.allocate_feature().map_err(HistoryError::Identity)?;
-        let reads = definition.reads(self).map_err(|cause| {
-            HistoryError::PartProgram(PartFeatureProgramError::Sweep {
-                feature: id,
-                cause: Box::new(cause),
-            })
-        })?;
+        let reads = definition
+            .reads(&self.part_eval_snapshot())
+            .map_err(|cause| {
+                HistoryError::PartProgram(PartFeatureProgramError::Sweep {
+                    feature: id,
+                    cause: Box::new(cause),
+                })
+            })?;
         let sources = [
             definition.recipe().profile_sketch,
             definition.recipe().path_sketch,

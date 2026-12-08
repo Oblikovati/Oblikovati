@@ -95,5 +95,4 @@ impl DesktopWindowCaptures {
 }
 
 #[cfg(test)]
-#[path = "../tests/window_capture.rs"]
 mod tests;

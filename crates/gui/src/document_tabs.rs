@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "document_tabs/strip_render.rs"]
 mod strip_render;
+#[path = "document_tabs/tab_order.rs"]
 mod tab_order;
+#[path = "document_tabs/tab_overflow.rs"]
 mod tab_overflow;
 
 use crate::application::document_tabs::windows::{TabRow, activation, is_active_window, tab_rows};

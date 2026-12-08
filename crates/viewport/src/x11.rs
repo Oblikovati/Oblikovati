@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{ViewportEvent, types::valid_extent};
 mod dpi;
-#[path = "x11/input.rs"]
 pub(crate) mod input;
 mod keyboard;
 mod keyboard_map;
@@ -389,13 +388,10 @@ pub(crate) fn validate_title(title: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/native_pixels.rs"]
 mod capture_tests;
 #[cfg(test)]
-#[path = "../../../test-utilities/private_x11.rs"]
-pub(crate) mod private_server;
+pub(crate) use crate::test_private_x11 as private_server;
 #[cfg(test)]
-#[path = "../tests/x11_events.rs"]
 mod tests;
 
 impl NativeWindow {

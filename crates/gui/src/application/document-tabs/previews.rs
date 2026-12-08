@@ -412,8 +412,8 @@ fn cropped_picture(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/document-tabs/previews_lazy.rs"]
+#[path = "previews/lazy_tests.rs"]
 mod lazy_tests;
 #[cfg(test)]
-#[path = "../../../tests/application/document-tabs/previews.rs"]
+#[path = "previews/tests.rs"]
 mod tests;

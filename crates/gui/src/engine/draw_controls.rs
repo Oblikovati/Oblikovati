@@ -1,31 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{frame_inputs::sketch_activation, *};
 #[path = "feature_actions.rs"]
-mod feature_actions;
+pub(super) mod feature_actions;
 impl GuiFrameEngine {
     pub(super) fn draw_controls(
         &mut self,
         request: &GuiFrameRequest,
     ) -> Result<GuiFrameOutput, String> {
-        self.parameter_editor
-            .synchronize_document(request.commands.document)?;
+        let doc = request.commands.document;
+        self.parameter_editor.synchronize_document(doc)?;
         let seed_asset_dock = self.prepare_workspace_frame(&request.commands);
         let keys = self.prepare_control_inputs(request);
         self.sync_tool_visibility();
         let mut selected = Vec::new();
         self.prepare_dock_owners(&request.commands, &mut selected);
-        crate::widget_abi::prepare_dock_hit_test(workspace_layout::workspace_pointer(
-            &self.context,
-            request,
-        ));
+        let ptr = workspace_layout::workspace_pointer(&self.context, request);
+        crate::widget_abi::prepare_dock_hit_test(ptr);
         let ui = self.context.frame();
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
-        self.workspace
-            .sync_origin_document(request.commands.document);
+        self.workspace.sync_origin_document(doc);
         crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
         crate::repair_bodies_dialog::overlay::draw_repair_normal_arrow(ui, request);
+        let view = &mut self.workspace.view;
         self.create_dialogs
-            .draw_viewport_overlays(ui, request, &mut self.workspace.view);
+            .draw_viewport_overlays(ui, request, view);
         self.workspace.draw_selected_origin(ui, request);
         crate::application::view_visibility::draw_cog_triad(ui, request);
         crate::ucs_tool::draw_ucs_triads(ui, request, &mut selected);
@@ -161,11 +159,19 @@ impl GuiFrameEngine {
             open_inference_scope,
         );
         self.metadata.panel(ui, &request.commands, &mut selected);
-        self.clear_appearance.panel(ui, &request.commands, &mut selected);
-        self.selection_filter.draw(ui, &request.commands, &mut selected);
-        self.history_browser.draw(ui, &request.commands, &mut selected);
+        self.clear_appearance
+            .panel(ui, &request.commands, &mut selected);
+        self.selection_filter
+            .draw(ui, &request.commands, &mut selected);
+        self.history_browser
+            .draw(ui, &request.commands, &mut selected);
         self.command_bar.draw(ui, &request.commands, &mut selected);
-        self.ribbon.draw_aux_docks(ui, request, (band_height, (!self.home.active).then_some(area)), &mut selected);
+        self.ribbon.draw_aux_docks(
+            ui,
+            request,
+            (band_height, (!self.home.active).then_some(area)),
+            &mut selected,
+        );
         let parameter_actions = self.parameter_editor.panel(ui);
         self.workspace
             .panels
@@ -326,8 +332,10 @@ impl GuiFrameEngine {
         if let Some(path) = apply_home_requests(&mut self.home, &mut self.document_files) {
             self.document_tabs.menu.properties.request_file(&path);
         }
-        self.document_files.panel(ui, commands, &mut selected, icons);
-        self.preferences.panel(ui, commands, &mut selected, self.home.active, icons);
+        self.document_files
+            .panel(ui, commands, &mut selected, icons);
+        self.preferences
+            .panel(ui, commands, &mut selected, self.home.active, icons);
         Self::draw_asset_docks(
             (&mut self.material_browser, &mut self.appearance_browser),
             ui,
@@ -409,36 +417,33 @@ impl GuiFrameEngine {
         self.workspace
             .switcher
             .panel(ui, &request.commands, &mut selected);
-        if self.document_files.take_options_request() {
-            self.preferences.request();
-        }
-        if self.document_files.take_properties_request()
-            && let Some(id) = request.commands.document
-        {
-            self.document_tabs
-                .menu
-                .properties
-                .request(&request.commands, id);
-        }
-        self.document_tabs
-            .menu
-            .properties
-            .panel(ui, &request.commands)?;
-        self.document_files
-            .closing_panel(ui, &request.commands, &mut selected);
-        super::dock_tab_actions::draw(
-            ui,
-            request.commands.browser.is_some(),
-            (!self.home.active).then_some(area),
-            super::dock_tab_actions::DockTabOwners {
-                workspace: &mut self.workspace,
-                material: &mut self.material_browser,
-                appearance: &mut self.appearance_browser,
-                parameters: &mut self.parameter_editor,
-                selection: &mut self.selection_filter,
-                history: &mut self.history_browser,
-            },
+        let (files, preferences, tabs) = (
+            &mut self.document_files,
+            &mut self.preferences,
+            &mut self.document_tabs,
         );
+        let panels = super::dock_tab_actions::DocumentPanels {
+            home_active: self.home.active,
+            files,
+            preferences,
+            tabs,
+        };
+        let owners = super::dock_tab_actions::DockTabOwners {
+            workspace: &mut self.workspace,
+            material: &mut self.material_browser,
+            appearance: &mut self.appearance_browser,
+            parameters: &mut self.parameter_editor,
+            selection: &mut self.selection_filter,
+            history: &mut self.history_browser,
+        };
+        super::dock_tab_actions::draw_document_properties_and_dock_tabs(
+            ui,
+            request,
+            area,
+            panels,
+            owners,
+            &mut selected,
+        )?;
         let close_prompt = super::close_prompt_scale::scale_optional(
             self.document_files.close_prompt_semantics(),
             request.layout_scale(),
@@ -459,26 +464,19 @@ impl GuiFrameEngine {
         self.external_docks.observe_actions(&selected);
         let dock_lifecycle_changed = self.dock_lifecycle.reconcile_native_tabs(ui)?;
         let snapshot = self.capture_controls(request.extent)?;
-        let mut activity = frame_activity()?;
-        let mut capture = input_capture(self.context.io());
-        let kb = [keys.tool_keyboard, popup_open, activity.pending_navigation];
-        self.update_keyboard_capture(&mut capture, request, kb);
-        feature_actions::finish_frame_capture(
-            &mut capture,
-            &self.ribbon,
-            &request.events,
-            (popup_open, self.dock_editor_consumed_escape()),
-            (
-                self.dimension_value_editor.over_label,
-                over_fields,
-                over_extrude_measurement,
-            ),
+        let extra_layout = cancelled_pick || self.workspace_needs_frame(home_was_active);
+        let flags = [
+            keys.tool_keyboard,
+            popup_open,
+            dock_lifecycle_changed,
+            extra_layout,
+        ];
+        let over = (
+            self.dimension_value_editor.over_label,
+            over_fields,
+            over_extrude_measurement,
         );
-        activity.pending_layout |= dock_lifecycle_changed
-            || cancelled_pick
-            || self.plane_selection.active
-            || self.create_dialogs.is_opening()
-            || self.workspace_needs_frame(home_was_active);
+        let (capture, activity) = self.finalize_frame_activity(request, flags, over)?;
         Ok(GuiFrameOutput {
             window_action,
             window_controls,

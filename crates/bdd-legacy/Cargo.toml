@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Frozen white-box legacy BDD strangler crate holding pre-M50 Cucumber step suites.
+# Tracked for area-by-area migration into `crates/bdd` and deletion in issue #4298.
+[package]
+name = "oblikovati-bdd-legacy"
+description = "Frozen legacy white-box BDD strangler suites pending migration to oblikovati-bdd (#4298)"
+autotests = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.oblikovati]
+requires-display = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dev-dependencies]
+cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
+futures = "=0.3.32"
+imgui = { version = "=0.12.0", features = ["docking"] }
+oblikovati-api.workspace = true
+oblikovati-automation = { path = "../automation" }
+oblikovati-drawing = { path = "../drawing" }
+oblikovati-gui = { path = "../gui", features = ["test-support"] }
+oblikovati-head = { path = "../head", features = ["test-support"] }
+oblikovati-martensite = { path = "../martensite" }
+oblikovati-model = { path = "../model", features = ["test-support"] }
+oblikovati-persistence = { path = "../persistence" }
+oblikovati-session = { path = "../session" }
+oblikovati-solve = { path = "../solve" }
+oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
+png = "=0.17.16"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "=0.10.9"
+tempfile = "=3.27.0"
+xml = "=1.4.0"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x11-dl = "=2.21.0"
+x11rb = { version = "=0.14.0", features = ["xtest", "xfixes"] }
+
+[[test]]
+name = "legacy_bdd"
+path = "tests/legacy_bdd.rs"
+
+[[test]]
+name = "advanced_surfacing_suite"
+path = "tests/advanced_surfacing_suite.rs"

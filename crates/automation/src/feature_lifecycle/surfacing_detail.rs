@@ -16,9 +16,7 @@ use oblikovati_model::{
     feature::{
         AuthoredFeature, FeatureId,
         part::{PartFeatureDefinition, PartFeatureEvaluation},
-        surfacing_feature::{
-            SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation,
-        },
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation},
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, ReferenceEnvelope},

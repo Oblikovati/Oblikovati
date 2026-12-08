@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Declarative headless `PropertyPanelSpec` rendered by `oblikovati-gui` and driven by tools/tests.
+
+use oblikovati_foundation::{Defect, Diagnostic, Dimension, Quantity, Severity};
+
+/// Registration key for a specialized custom panel editor (for example Rich Text).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CustomViewId(pub String);
+
+/// Entity class accepted by a selector control inside a property panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectorKind {
+    Profile,
+    Axis,
+    Face,
+    Edge,
+    Vertex,
+    Body,
+    SketchEntity,
+    WorkPlane,
+    AnyEntity,
+}
+
+/// Typed value written into a property panel control by the UI, tool, or headless test.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PanelValue {
+    Selection(Vec<String>),
+    Expression(String),
+    Quantity(Quantity),
+    Choice(String),
+    Toggle(bool),
+    Text(String),
+}
+
+/// One typed control inside a [`PanelSection`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum PanelControlSpec {
+    Selector {
+        id: String,
+        label: String,
+        kind: SelectorKind,
+        min_count: usize,
+        max_count: Option<usize>,
+        selected_count: usize,
+    },
+    QuantityInput {
+        id: String,
+        label: String,
+        dimension: Dimension,
+        expression: String,
+        parameter_menu: bool,
+    },
+    EnumChoice {
+        id: String,
+        label: String,
+        options: Vec<String>,
+        selected: String,
+        radio: bool,
+    },
+    Toggle {
+        id: String,
+        label: String,
+        checked: bool,
+    },
+    TextInput {
+        id: String,
+        label: String,
+        value: String,
+        required: bool,
+    },
+    CustomView {
+        id: String,
+        label: String,
+        view_id: CustomViewId,
+    },
+}
+
+/// Named grouping of controls within a [`PropertyPanelSpec`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanelSection {
+    pub id: String,
+    pub title: String,
+    pub collapsed: bool,
+    pub controls: Vec<PanelControlSpec>,
+}
+
+/// Saved preset values applicable to a property panel.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanelPreset {
+    pub name: String,
+    pub values: Vec<(String, PanelValue)>,
+}
+
+/// Lifecycle action availability (`Apply`, `OK`, `Cancel`) on a property panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PanelLifecycleActions {
+    pub can_apply: bool,
+    pub can_ok: bool,
+    pub can_cancel: bool,
+}
+
+impl Default for PanelLifecycleActions {
+    fn default() -> Self {
+        Self {
+            can_apply: true,
+            can_ok: true,
+            can_cancel: true,
+        }
+    }
+}
+
+/// Pure headless specification for a command's Property Panel (zero ImGui dependency).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PropertyPanelSpec {
+    pub command_id: String,
+    pub title: String,
+    pub sections: Vec<PanelSection>,
+    pub presets: Vec<PanelPreset>,
+    pub actions: PanelLifecycleActions,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl PropertyPanelSpec {
+    /// Construct an empty property panel specification for one command.
+    pub fn new(command_id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self {
+            command_id: command_id.into(),
+            title: title.into(),
+            sections: Vec::new(),
+            presets: Vec::new(),
+            actions: PanelLifecycleActions::default(),
+            diagnostics: Vec::new(),
+        }
+    }
+
+    /// Validate selector counts, required text fields, and selected enum variants.
+    pub fn validate(&self) -> Vec<Diagnostic> {
+        let mut out = self.diagnostics.clone();
+        for section in &self.sections {
+            for control in &section.controls {
+                validate_control(control, &mut out);
+            }
+        }
+        out
+    }
+
+    /// Report whether panel validation succeeds without any `Severity::Error` diagnostics.
+    pub fn is_valid(&self) -> bool {
+        !self
+            .validate()
+            .iter()
+            .any(|diag| diag.severity == Severity::Error)
+    }
+}
+
+fn validate_control(control: &PanelControlSpec, out: &mut Vec<Diagnostic>) {
+    match control {
+        PanelControlSpec::Selector {
+            id,
+            min_count,
+            max_count,
+            selected_count,
+            ..
+        } => validate_selector(id, *min_count, *max_count, *selected_count, out),
+        PanelControlSpec::QuantityInput { id, expression, .. } => {
+            require_non_empty("P003", id, expression, "non-empty quantity expression", out);
+        }
+        other => validate_choice_or_text(other, out),
+    }
+}
+
+fn validate_choice_or_text(control: &PanelControlSpec, out: &mut Vec<Diagnostic>) {
+    match control {
+        PanelControlSpec::EnumChoice {
+            id,
+            options,
+            selected,
+            ..
+        } => validate_choice(id, options, selected, out),
+        PanelControlSpec::TextInput {
+            id,
+            value,
+            required: true,
+            ..
+        } => require_non_empty("P005", id, value, "non-empty text", out),
+        _ => {}
+    }
+}
+
+fn require_non_empty(code: &str, id: &str, val: &str, expected: &str, out: &mut Vec<Diagnostic>) {
+    if val.trim().is_empty() {
+        out.push(panel_error(code, id, val, expected));
+    }
+}
+
+fn validate_choice(id: &str, options: &[String], selected: &String, out: &mut Vec<Diagnostic>) {
+    if !options.contains(selected) {
+        out.push(panel_error("P004", id, selected, "one of declared options"));
+    }
+}
+
+fn validate_selector(
+    id: &str,
+    min_count: usize,
+    max_count: Option<usize>,
+    selected: usize,
+    out: &mut Vec<Diagnostic>,
+) {
+    let actual = selected.to_string();
+    if selected < min_count {
+        let exp = format!("at least {min_count} selection(s)");
+        out.push(panel_error("P001", id, &actual, &exp));
+    }
+    if let Some(max) = max_count
+        && selected > max
+    {
+        let exp = format!("at most {max} selection(s)");
+        out.push(panel_error("P002", id, &actual, &exp));
+    }
+}
+
+fn panel_error(code: &str, entity: &str, offending: &str, expected: &str) -> Diagnostic {
+    Diagnostic::new(
+        Severity::Error,
+        code,
+        format!("{entity}: expected {expected} (got {offending:?})"),
+    )
+    .with_defect(Defect::new(code, entity, offending, expected))
+}

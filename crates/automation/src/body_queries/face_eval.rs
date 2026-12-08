@@ -70,13 +70,8 @@ pub(super) fn evaluate_face(
         .unwrap_or(FACE_EVAL_POINT_AT_PARAM);
     let inputs = resolve_inputs(args);
     if matches!(mode, FACE_EVAL_CURVATURE | FACE_EVAL_SECOND_DERIVATIVES) {
-        let diff = body.body_face_evaluate_differential(
-            history,
-            guid,
-            &resolved_key,
-            mode,
-            &inputs,
-        )?;
+        let diff =
+            body.body_face_evaluate_differential(history, guid, &resolved_key, mode, &inputs)?;
         let point = diff
             .points
             .as_deref()

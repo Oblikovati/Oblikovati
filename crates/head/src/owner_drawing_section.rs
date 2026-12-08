@@ -3,7 +3,7 @@
 use oblikovati_api::types::{
     FROM_BASE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
 };
-use oblikovati_drawing::{project_evaluated_part, project_section_view};
+use oblikovati_automation::drawing_projection::{project_evaluated_part, project_section_view};
 use oblikovati_gui::{
     GuiDrawingLine, GuiDrawingProjection, GuiDrawingSectionAction,
     GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest, GuiDrawingShadedTriangle,

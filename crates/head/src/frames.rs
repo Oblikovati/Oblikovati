@@ -371,7 +371,6 @@ fn checked_summary(
     Ok(summary)
 }
 #[cfg(test)]
-#[path = "../tests/frames.rs"]
 mod tests;
 
 fn report_authoring_result(
@@ -458,7 +457,8 @@ fn earliest_wake(
     left.into_iter().chain(right).min()
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+#[allow(dead_code)]
 pub(crate) fn advance_gui_for_native_test(
     window: &mut dyn HeadWindow,
     owner: &mut dyn HeadWork,

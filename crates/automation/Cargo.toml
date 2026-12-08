@@ -7,22 +7,25 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-autotests = false
+autotests = true
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
+oblikovati-workspace = { path = "../workspace" }
+oblikovati-assets = { path = "../assets" }
+oblikovati-drawing = { path = "../drawing" }
+oblikovati-parameters = { path = "../parameters" }
 oblikovati-solve = { path = "../solve" }
 oblikovati-persistence = { path = "../persistence" }
 oblikovati-model = { path = "../model" }
 oblikovati-martensite = { path = "../martensite" }
 oblikovati-session = { path = "../session" }
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+oblikovati-api.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
-quick-xml = { version = "=0.42.0", features = ["serialize"] }
+
+[dev-dependencies]
+oblikovati-model = { path = "../model", features = ["test-support"] }

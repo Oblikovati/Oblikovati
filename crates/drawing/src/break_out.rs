@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sheet-space boundary polyline generation for drawing Break Out operations.
 use crate::crop_view::build_crop_boundary_polyline;
-use oblikovati_model::drawing::DrawingBreakOutSpec;
+use crate::model::DrawingBreakOutSpec;
 
 /// Sheet-space closed polyline describing an authored Break Out boundary on a drawing view.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,32 +25,5 @@ pub fn build_break_out_boundaries(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use oblikovati_model::drawing::{DrawingBreakOutDepthMode, DrawingCropBoundary};
-
-    #[test]
-    fn builds_closed_circular_break_out_boundary() {
-        let spec = DrawingBreakOutSpec {
-            name: "Break Out1".into(),
-            boundary: DrawingCropBoundary::Circular {
-                center_mm: [2.0, -3.0],
-                radius_mm: 10.0,
-            },
-            source_sketch: "Sketch1".into(),
-            depth_mode: DrawingBreakOutDepthMode::ThroughPart,
-            depth_mm: 0.0,
-            depth_point_mm: None,
-            target_part: Some("VIEW1".into()),
-            section_all_parts: false,
-            components_within_section_cut: false,
-        };
-        let boundaries = build_break_out_boundaries([100.0, 120.0], &[spec]);
-        assert_eq!(boundaries.len(), 1);
-        assert_eq!(boundaries[0].break_out_name, "Break Out1");
-        assert!(boundaries[0].polyline.len() >= 32);
-        let first = boundaries[0].polyline[0];
-        let last = *boundaries[0].polyline.last().unwrap();
-        assert!((first[0] - last[0]).abs() < 1e-6 && (first[1] - last[1]).abs() < 1e-6);
-    }
-}
+#[path = "break_out_tests.rs"]
+mod tests;

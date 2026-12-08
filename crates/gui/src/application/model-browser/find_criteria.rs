@@ -190,5 +190,5 @@ pub(crate) fn add_grouped(criteria: &mut Vec<FindCriterion>, mut added: FindCrit
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/model-browser/find_criteria.rs"]
+#[path = "find_criteria/tests.rs"]
 mod tests;

@@ -13,7 +13,7 @@ impl DocumentSnapshot {
         definition: SurfacingFeatureDefinition,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
-        let definition = definition.with_bound_ids(self);
+        let definition = definition.with_bound_ids(&self.part_eval_snapshot());
         let reads = definition.reads();
         self.create_body_feature(
             name,
@@ -29,7 +29,7 @@ impl DocumentSnapshot {
         id: FeatureId,
         definition: SurfacingFeatureDefinition,
     ) -> Result<(), HistoryError> {
-        let definition = definition.with_bound_ids(self);
+        let definition = definition.with_bound_ids(&self.part_eval_snapshot());
         let reads = definition.reads();
         self.replace_part_feature(
             id,

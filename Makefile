@@ -6,7 +6,7 @@ BUILD_CACHE ?= kache
 KACHE_CONFIG ?= $(CURDIR)/.kache.toml
 KACHE_GIT_DIR := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 KACHE_CACHE_DIR ?= $(if $(KACHE_GIT_DIR),$(KACHE_GIT_DIR)/oblikovati-kache,$(CURDIR)/.cache/kache)
-CACHED_TARGETS := gate build test lint docs-lint package release-check script-docs cache-stats
+CACHED_TARGETS := gate gate-xvfb pr-ready app deps-check build test lint verify docs-lint doctor affected slice-audit git-check package release-check release-rehearse script-docs cache-stats
 ifeq ($(BUILD_CACHE),kache)
 $(CACHED_TARGETS): export RUSTC_WRAPPER ?= kache
 $(CACHED_TARGETS): export KACHE_CONFIG := $(KACHE_CONFIG)
@@ -17,17 +17,33 @@ else
 $(error BUILD_CACHE=$(BUILD_CACHE): expected kache or off)
 endif
 
-.PHONY: tools gate gate-xvfb build test lint docs-lint package release-check wasm-check wasm-build
+.PHONY: tools doctor affected verify gate gate-xvfb pr-ready app deps-check build test lint docs-lint slice-audit git-check package release-check release-rehearse release-clean wasm-tools wasm-check wasm-build script-docs cache-stats cache-tools
 tools:
-	npm ci
-	"$(CARGO)" install cargo-llvm-cov --locked --version 0.9.1
 	"$(CARGO)" xtask tools
+
+doctor:
+	"$(CARGO)" xtask doctor
+
+affected:
+	"$(CARGO)" xtask affected
+
+verify:
+	"$(CARGO)" xtask verify --affected
 
 gate:
 	"$(CARGO)" xtask gate
 
 gate-xvfb:
-	./tools/with-xvfb.sh --window-manager --slots 4 $(MAKE) gate
+	"$(CARGO)" xtask gate
+
+pr-ready:
+	"$(CARGO)" xtask pr-ready
+
+app:
+	"$(CARGO)" xtask app
+
+deps-check:
+	"$(CARGO)" xtask deps check
 
 build:
 	"$(CARGO)" xtask build
@@ -39,26 +55,37 @@ lint:
 	"$(CARGO)" xtask lint
 
 docs-lint:
-	npm exec --offline -- markdownlint-cli2
 	"$(CARGO)" xtask docs
 
+slice-audit:
+	"$(CARGO)" xtask slice-audit
+
+git-check:
+	"$(CARGO)" xtask git-check
+
 package:
-	"$(CARGO)" xtask package "$(TARGET)" "$(VERSION)"
+	"$(CARGO)" xtask release package "$(TARGET)" "$(VERSION)"
 
 release-check:
-	"$(CARGO)" xtask preflight publish
+	"$(CARGO)" xtask release preflight stable
 
-.PHONY: script-docs
+release-rehearse:
+	"$(CARGO)" xtask release rehearse
+
+release-clean:
+	"$(CARGO)" xtask release clean
+
 script-docs:
-	"$(CARGO)" run --locked -p oblikovati-build -- script-docs
+	"$(CARGO)" xtask script-docs
 
-.PHONY: cache-stats
 cache-stats:
 	kache stats --json
 
-.PHONY: cache-tools
 cache-tools:
 	"$(CARGO)" xtask cache-tools
+
+wasm-tools:
+	"$(CARGO)" xtask wasm-tools
 
 wasm-check:
 	"$(CARGO)" xtask wasm-check

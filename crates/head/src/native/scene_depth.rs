@@ -40,15 +40,16 @@ impl super::NativeHeadWindow {
     /// Cache display-only bounds when scene geometry changes, not on each GUI frame.
     pub(super) fn refresh_presentation_bounds(&mut self) -> Result<(), String> {
         self.presentation_bounds = self.view.visible_presentation_bounds()?;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         {
             self.presentation_bounds_refreshes += 1;
         }
         Ok(())
     }
 
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn presentation_bounds_refresh_count(&self) -> usize {
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn presentation_bounds_refresh_count(&self) -> usize {
         self.presentation_bounds_refreshes
     }
 
@@ -196,5 +197,4 @@ fn point_depth(point: [f32; 3], eye: [f64; 3], axis: [f64; 3]) -> f64 {
 }
 
 #[cfg(test)]
-#[path = "../../tests/native_scene/depth_unit.rs"]
 mod tests;

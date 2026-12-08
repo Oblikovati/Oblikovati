@@ -157,11 +157,9 @@ impl SurfacingToolSession {
                     &[C::Surface]
                 }
             }
-            K::LatticeFfd
-            | K::BendDeform
-            | K::TwistDeform
-            | K::TaperDeform
-            | K::StretchDeform => &[C::Surface, C::Curve],
+            K::LatticeFfd | K::BendDeform | K::TwistDeform | K::TaperDeform | K::StretchDeform => {
+                &[C::Surface, C::Curve]
+            }
             K::MeshSmooth
             | K::MeshReduce
             | K::MeshHoleFill

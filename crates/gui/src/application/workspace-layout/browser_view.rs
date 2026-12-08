@@ -468,5 +468,5 @@ pub(crate) use search::search_results;
 use search::{matching_branches, matching_rows};
 
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/browser_view.rs"]
+#[path = "browser_view/tests.rs"]
 mod tests;

@@ -238,7 +238,7 @@ fn validate_parameter_choices(row: &GuiParameterRow) -> Result<(), String> {
     Ok(())
 }
 #[cfg(test)]
-#[path = "../tests/parameters/snapshot.rs"]
+#[path = "parameter_snapshot/tests.rs"]
 mod tests;
 
 fn validate_linked_tables(

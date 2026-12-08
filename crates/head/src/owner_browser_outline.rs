@@ -2,8 +2,9 @@
 //! Cache and compute the visible outline for the selected browser row.
 use super::*;
 impl_desktop_owner! {
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn face_mesh_builds(&self) -> usize {
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn face_mesh_builds(&self) -> usize {
         self.part_scenes.face_mesh_builds()
     }
 

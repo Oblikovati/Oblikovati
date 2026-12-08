@@ -137,8 +137,9 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
 fn entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     action(id).map(crate::marking_menu::MarkingEntry::command)
 }
-pub(crate) const COMMANDS: [(&str, &str); 25] = [
+pub(crate) const COMMANDS: [(&str, &str); 33] = [
     ("Sketch.Line", "Line"),
+    ("Sketch.MidpointLine", "Midpoint Line"),
     ("Sketch.Spline.Interpolation", "Spline Interpolation"),
     ("Sketch.Circle", "Circle"),
     ("Sketch.Rectangle", "Rectangle"),
@@ -150,6 +151,13 @@ pub(crate) const COMMANDS: [(&str, &str); 25] = [
     ("Sketch.Point", "Point"),
     ("Sketch.Ellipse", "Ellipse"),
     ("Sketch.Polygon", "Polygon"),
+    ("Sketch.Slot", "Slot"),
+    ("Sketch.Fillet", "Fillet"),
+    ("Sketch.Chamfer", "Chamfer"),
+    ("Sketch.Text", "Text"),
+    ("Sketch.Offset", "Offset"),
+    ("Sketch.Split", "Split"),
+    ("Sketch.ProjectGeometry", "Project Geometry"),
     ("Sketch.Horizontal", "Horizontal"),
     ("Sketch.Vertical", "Vertical"),
     ("Sketch.Coincident", "Coincident"),
@@ -167,6 +175,10 @@ pub(crate) const COMMANDS: [(&str, &str); 25] = [
 pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
     Some(match id {
         "Sketch.Line" => ("Line", GuiShellAction::PlaceSketchTool(GuiSketchTool::Line)),
+        "Sketch.MidpointLine" => (
+            "Midpoint Line",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::MidpointLine),
+        ),
         "Sketch.Spline.Interpolation" => (
             "Spline Interpolation",
             GuiShellAction::PlaceSketchTool(GuiSketchTool::SplineInterpolation),
@@ -210,6 +222,31 @@ pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
         "Sketch.Polygon" => (
             "Polygon",
             GuiShellAction::PlaceSketchTool(GuiSketchTool::Polygon),
+        ),
+        "Sketch.Slot" => (
+            "Slot",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::SlotCenterToCenter),
+        ),
+        "Sketch.Fillet" => (
+            "Fillet",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::Fillet),
+        ),
+        "Sketch.Chamfer" => (
+            "Chamfer",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::Chamfer),
+        ),
+        "Sketch.Text" => ("Text", GuiShellAction::PlaceSketchTool(GuiSketchTool::Text)),
+        "Sketch.Offset" => (
+            "Offset",
+            GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
+        ),
+        "Sketch.Split" => (
+            "Split",
+            GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start),
+        ),
+        "Sketch.ProjectGeometry" => (
+            "Project Geometry",
+            GuiShellAction::SketchProjectGeometry(crate::GuiSketchProjectGeometryAction::Start),
         ),
         "Sketch.Horizontal" => (
             "Horizontal",

@@ -15,13 +15,12 @@ fn build_request(
 ) -> Result<CreationRequest, String> {
     let (kind, kind_name) = document_kind(kind)?;
     if seed && kind == DOCUMENT_PART {
-        return Err(
-            "new: --seed requires Martensite extrusion; seeded part creation is not yet ported"
-                .into(),
-        );
+        let msg =
+            "new: --seed requires Martensite extrusion; seeded part creation is not yet ported";
+        return Err(msg.into());
     }
     let path = paths::with_extension(requested, paths::kind_extension(kind)?);
-    let name = oblikovati_session::files::derive_document_title(&path);
+    let name = derive_document_title(&path);
     Ok(CreationRequest {
         kind,
         kind_name,
@@ -61,4 +60,13 @@ fn document_kind(name: &OsString) -> Result<(DocumentType, &'static str), String
             "new: type {name:?}: expected part, assembly, drawing, or presentation"
         )),
     }
+}
+
+fn derive_document_title(path: &std::path::Path) -> String {
+    let raw = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .or_else(|| path.file_name().and_then(|s| s.to_str()))
+        .unwrap_or("Untitled");
+    raw.to_owned()
 }

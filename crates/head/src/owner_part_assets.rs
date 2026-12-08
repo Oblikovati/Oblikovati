@@ -10,7 +10,7 @@ use oblikovati_gui::{
 };
 use oblikovati_model::assets::{
     AppearanceAsset, AppearanceMetadata, CeramicAppearance, ConcreteAppearance, DocumentAssets,
-    MaterialAsset, MetalAppearance, ScopedAssets,
+    MaterialAsset, MetalAppearance, ProjectAssetLibrary,
 };
 
 #[path = "owner_part_material_edit.rs"]
@@ -113,18 +113,14 @@ impl_desktop_owner! {
         let Some(id) = document.assignments.part_material_id() else {
             return Ok(None);
         };
-        let empty = Default::default();
+        let empty = ProjectAssetLibrary::default();
         let catalog = self.files.builtin_catalog()?;
-        let scopes = ScopedAssets {
-            document: document.materials(),
-            project: self
-                .files
-                .active_project()
-                .map_or(&empty, |project| project.assets.materials()),
-            builtin: catalog.materials(),
-        };
-        Ok(scopes
-            .resolve(id)
+        let project = self
+            .files
+            .active_project()
+            .map_or(&empty, |project| &project.assets);
+        Ok(document
+            .resolve_material(project, catalog, id)
             .ok()
             .map(Material::appearance_id)
             .filter(|id| !id.is_empty()))

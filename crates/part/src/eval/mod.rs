@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Single authoritative checkpointed `PartEvaluationService` backed by the concrete
+//! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
+
+mod evaluated;
+#[cfg(test)]
+mod evaluated_tests;
+mod face_wire;
+
+pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
+
+use crate::{
+    document::PartDocument,
+    eval_source::{PartEvalSnapshot, SketchSolveLimits},
+    feature::part::PartReplayCheckpoints,
+    kernel::{
+        EvaluationFailure, NamedSolid, PartKernelEvaluator, PrismResolution, PrismResolutionPolicy,
+    },
+};
+use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
+
+/// Single authoritative Part evaluation service owning per-feature checkpoints and replay counts.
+pub struct PartEvaluationService {
+    policy: PrismResolutionPolicy,
+    scope_owner: Arc<AtomicU64>,
+    scope_epoch: u64,
+    document_guid: Option<DocumentGuid>,
+    checkpoints: Option<PartReplayCheckpoints<NamedSolid, EvaluationFailure>>,
+    published_generation: Option<u64>,
+    published_result: Option<EvaluatedPart>,
+    total_feature_evaluations: u64,
+    transient_brep: crate::kernel::TransientBrepRegistry,
+}
+
+impl Default for PartEvaluationService {
+    fn default() -> Self {
+        let reference = PrismResolution {
+            version: 1,
+            weld: crate::tolerances::COARSE_SOLVER_TOL,
+            sew: crate::tolerances::COARSE_SOLVER_TOL,
+            angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+            display_chordal: 1.0e-2,
+            display_angular: 0.25,
+            maximum_tolerance: 1.0e-2,
+        };
+        Self::with_policy(PrismResolutionPolicy::ModelRelative {
+            reference,
+            reference_size: 10.0,
+            minimum_size: 1.0e-2,
+        })
+    }
+}
+
+impl PartEvaluationService {
+    /// Construct a service with the default certified Martensite resolution policy.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Construct a service with an explicit Martensite resolution policy.
+    pub fn with_policy(policy: PrismResolutionPolicy) -> Self {
+        Self {
+            policy,
+            scope_owner: Arc::new(AtomicU64::new(1)),
+            scope_epoch: 1,
+            document_guid: None,
+            checkpoints: None,
+            published_generation: None,
+            published_result: None,
+            total_feature_evaluations: 0,
+            transient_brep: crate::kernel::TransientBrepRegistry::new(),
+        }
+    }
+
+    /// Cumulative count of kernel feature evaluations executed by this service.
+    pub const fn total_feature_evaluations(&self) -> u64 {
+        self.total_feature_evaluations
+    }
+
+    /// Number of retained per-feature prefix checkpoints currently cached.
+    pub fn checkpoint_count(&self) -> usize {
+        self.checkpoints
+            .as_ref()
+            .map_or(0, PartReplayCheckpoints::len)
+    }
+
+    /// Return the latest published evaluation if it still matches `generation`.
+    pub fn cached_for_generation(&self, generation: u64) -> Option<&EvaluatedPart> {
+        (self.published_generation == Some(generation))
+            .then_some(self.published_result.as_ref())
+            .flatten()
+    }
+
+    /// Borrow the session-scoped transient B-Rep handle registry owned by this evaluation service.
+    pub(crate) fn transient_brep(&self) -> &crate::kernel::TransientBrepRegistry {
+        &self.transient_brep
+    }
+
+    /// Mutably borrow the session-scoped transient B-Rep handle registry.
+    pub(crate) fn transient_brep_mut(&mut self) -> &mut crate::kernel::TransientBrepRegistry {
+        &mut self.transient_brep
+    }
+
+    /// Clear all cached checkpoints and published results.
+    pub fn clear(&mut self) {
+        self.scope_epoch = self.scope_epoch.saturating_add(1);
+        self.scope_owner.store(self.scope_epoch, Ordering::Release);
+        self.document_guid = None;
+        self.checkpoints = None;
+        self.published_generation = None;
+        self.published_result = None;
+    }
+
+    /// Evaluate `doc` incrementally, solving dirty parameterized sketches first so
+    /// checkpoint digests are never stale, and updating the published cache.
+    pub fn evaluate(&mut self, doc: &mut PartDocument) -> Result<EvaluatedPart, DomainError> {
+        doc.solve_dirty_sketches()?;
+        if self.is_exact_cache_hit(doc)
+            && let Some(cached) = &self.published_result
+        {
+            return Ok(self.cache_hit_result(doc, cached));
+        }
+        self.reset_if_foreign_document(doc.guid());
+        let snapshot = doc.to_eval_snapshot();
+        let (checkpoints, solved_sketches, kernel_evals, evaluated_features) =
+            self.run_incremental(doc.guid(), doc.derived_sources(), &snapshot)?;
+        doc.adopt_solved_sketches(solved_sketches);
+        self.total_feature_evaluations += kernel_evals;
+        let result = self.build_result(doc, &checkpoints, evaluated_features);
+        self.checkpoints = Some(checkpoints);
+        self.published_generation = Some(doc.generation());
+        self.published_result = Some(result.clone());
+        Ok(result)
+    }
+
+    /// Preview a candidate edit by reusing clean prefix checkpoints WITHOUT mutating the
+    /// committed checkpoint cache (cancelled previews leave zero cache corruption).
+    pub fn preview_edit(
+        &mut self,
+        candidate: &mut PartDocument,
+    ) -> Result<EvaluatedPart, DomainError> {
+        candidate.solve_dirty_sketches()?;
+        let snapshot = candidate.to_eval_snapshot();
+        let (checkpoints, _, kernel_evals, evaluated_features) =
+            self.run_incremental(candidate.guid(), candidate.derived_sources(), &snapshot)?;
+        self.total_feature_evaluations += kernel_evals;
+        Ok(self.build_result(candidate, &checkpoints, evaluated_features))
+    }
+
+    fn is_exact_cache_hit(&self, doc: &PartDocument) -> bool {
+        self.document_guid == Some(doc.guid())
+            && self.published_generation == Some(doc.generation())
+            && self.checkpoints.is_some()
+    }
+
+    fn cache_hit_result(&self, doc: &PartDocument, cached: &EvaluatedPart) -> EvaluatedPart {
+        let total_features = doc.features().effective_end();
+        cached.with_stats(EvaluationStats {
+            evaluated_features: 0,
+            reused_prefix_features: total_features,
+            cache_hit: true,
+            total_service_evaluations: self.total_feature_evaluations,
+        })
+    }
+
+    fn reset_if_foreign_document(&mut self, guid: DocumentGuid) {
+        if self.document_guid.is_some_and(|current| current != guid) {
+            self.clear();
+        }
+        self.document_guid = Some(guid);
+    }
+
+    fn current_scope(&self) -> EvaluationScope {
+        EvaluationScope::new(&self.scope_owner, self.scope_epoch)
+    }
+
+    fn run_incremental(
+        &self,
+        guid: DocumentGuid,
+        derived: &std::collections::BTreeMap<String, PartEvalSnapshot>,
+        snapshot: &PartEvalSnapshot,
+    ) -> Result<ReplayOutput, DomainError> {
+        let scope = self.current_scope();
+        let mut kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
+        if !derived.is_empty() {
+            kernel = kernel.with_derived_sources(derived);
+        }
+        if let Some(prev) = self
+            .checkpoints
+            .as_ref()
+            .filter(|_| self.document_guid == Some(guid))
+        {
+            return replay_from_checkpoints(prev, snapshot, &mut kernel);
+        }
+        replay_full(snapshot, &mut kernel)
+    }
+
+    fn build_result(
+        &self,
+        doc: &PartDocument,
+        checkpoints: &PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+        evaluated_features: usize,
+    ) -> EvaluatedPart {
+        let stats = self.make_stats(checkpoints.result().health().len(), evaluated_features);
+        EvaluatedPart::new(
+            doc.generation(),
+            doc.guid(),
+            Arc::clone(&self.scope_owner),
+            self.current_scope(),
+            checkpoints.result().clone(),
+            stats,
+        )
+    }
+
+    fn make_stats(&self, total: usize, evaluated_features: usize) -> EvaluationStats {
+        EvaluationStats {
+            evaluated_features,
+            reused_prefix_features: total.saturating_sub(evaluated_features),
+            cache_hit: evaluated_features == 0,
+            total_service_evaluations: self.total_feature_evaluations,
+        }
+    }
+}
+
+type ReplayOutput = (
+    PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+    oblikovati_sketch::DocumentSketches,
+    u64,
+    usize,
+);
+
+fn replay_from_checkpoints(
+    prev: &PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+    snapshot: &PartEvalSnapshot,
+    kernel: &mut PartKernelEvaluator<'_>,
+) -> Result<ReplayOutput, DomainError> {
+    let inc = prev
+        .replay_incremental(snapshot, kernel, Some(SketchSolveLimits::default()), || {
+            false
+        })
+        .map_err(|e| replay_err("incremental part replay", e))?;
+    Ok((
+        inc.checkpoints,
+        inc.sketches,
+        kernel.eval_counts().total as u64,
+        inc.evaluated_features,
+    ))
+}
+
+fn replay_full(
+    snapshot: &PartEvalSnapshot,
+    kernel: &mut PartKernelEvaluator<'_>,
+) -> Result<ReplayOutput, DomainError> {
+    let limits = SketchSolveLimits::default();
+    let (checkpoints, sketches) = snapshot
+        .recompute_part_with_checkpoints_cancellable(kernel, limits, || false)
+        .map_err(|e| replay_err("part replay", e))?;
+    let evaluated = checkpoints.result().health().len();
+    Ok((
+        checkpoints,
+        sketches,
+        kernel.eval_counts().total as u64,
+        evaluated,
+    ))
+}
+
+fn replay_err(subject: &str, err: impl std::fmt::Display) -> DomainError {
+    DomainError::Validation {
+        subject: subject.into(),
+        expected: err.to_string(),
+    }
+}

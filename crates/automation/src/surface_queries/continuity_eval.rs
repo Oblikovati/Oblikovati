@@ -189,8 +189,14 @@ fn pick_endpoints(
     if pts_a.len() < 6 || pts_b.len() < 6 {
         return Ok((range_a[1], true, range_b[0], true));
     }
-    let a_ends = [[pts_a[0], pts_a[1], pts_a[2]], [pts_a[3], pts_a[4], pts_a[5]]];
-    let b_ends = [[pts_b[0], pts_b[1], pts_b[2]], [pts_b[3], pts_b[4], pts_b[5]]];
+    let a_ends = [
+        [pts_a[0], pts_a[1], pts_a[2]],
+        [pts_a[3], pts_a[4], pts_a[5]],
+    ];
+    let b_ends = [
+        [pts_b[0], pts_b[1], pts_b[2]],
+        [pts_b[3], pts_b[4], pts_b[5]],
+    ];
     let mut best = (range_a[1], true, range_b[0], true, f64::INFINITY);
     for (ia, &pa_pt) in a_ends.iter().enumerate() {
         if explicit_a.is_some_and(|want_end| want_end != (ia == 1)) {
@@ -286,11 +292,23 @@ fn surface_curvature_rate(
     }
     let du = ((pr[2] - pr[0]).abs() * 1e-3).max(1e-6);
     let dv = ((pr[3] - pr[1]).abs() * 1e-3).max(1e-6);
-    let u2 = if u + du <= pr[2] { u + du } else { (u - du).max(pr[0]) };
-    let v2 = if v + dv <= pr[3] { v + dv } else { (v - dv).max(pr[1]) };
-    let Ok(d2) =
-        body.body_face_evaluate_differential(history, guid, face_key, FACE_EVAL_CURVATURE, &[u2, v2])
-    else {
+    let u2 = if u + du <= pr[2] {
+        u + du
+    } else {
+        (u - du).max(pr[0])
+    };
+    let v2 = if v + dv <= pr[3] {
+        v + dv
+    } else {
+        (v - dv).max(pr[1])
+    };
+    let Ok(d2) = body.body_face_evaluate_differential(
+        history,
+        guid,
+        face_key,
+        FACE_EVAL_CURVATURE,
+        &[u2, v2],
+    ) else {
         return 0.0;
     };
     let (Ok(p2), Some(c2)) = (
@@ -328,8 +346,7 @@ fn curve_curvature_rate(
     else {
         return 0.0;
     };
-    let Ok(ev1) =
-        body.body_edge_evaluate(history, guid, edge_key, EDGE_EVAL_CURVATURE, &[t_next])
+    let Ok(ev1) = body.body_edge_evaluate(history, guid, edge_key, EDGE_EVAL_CURVATURE, &[t_next])
     else {
         return 0.0;
     };

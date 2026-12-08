@@ -68,5 +68,4 @@ pub trait UiScalePreferenceAccess {
 }
 
 #[cfg(test)]
-#[path = "../tests/ui_scale/model.rs"]
 mod tests;

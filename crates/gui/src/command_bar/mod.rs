@@ -125,7 +125,10 @@ impl CommandBarPanel {
         crate::widget_abi::window_size(ui, [width, height], imgui::Condition::FirstUseEver);
         crate::widget_abi::window_position(
             ui,
-            [(display[0] - width) * 0.5, (display[1] - height - 30.).max(40.)],
+            [
+                (display[0] - width) * 0.5,
+                (display[1] - height - 30.).max(40.),
+            ],
             imgui::Condition::FirstUseEver,
         );
         Self::dockable_window(ui, COMMAND_BAR_TITLE, &mut open)
@@ -410,7 +413,9 @@ impl CommandBarPanel {
         self.completion_index = 0;
         self.history_cursor = None;
         self.focus_input_next = true;
-        actions.push(GuiShellAction::CommandBar(GuiCommandBarAction::Submit(line)));
+        actions.push(GuiShellAction::CommandBar(GuiCommandBarAction::Submit(
+            line,
+        )));
     }
 }
 

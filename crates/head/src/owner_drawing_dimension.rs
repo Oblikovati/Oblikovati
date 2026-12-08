@@ -3,7 +3,7 @@
 use oblikovati_gui::GuiDrawingDimensionAction;
 
 impl_desktop_owner! {
-    pub(crate) fn drawing_dimension_action(
+    pub fn drawing_dimension_action(
         &mut self,
         action: &GuiDrawingDimensionAction,
     ) -> Result<bool, String> {

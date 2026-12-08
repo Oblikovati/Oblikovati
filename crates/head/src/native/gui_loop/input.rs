@@ -137,5 +137,4 @@ fn positioned(position: [i32; 2], modifiers: ViewportModifiers) -> Vec<GuiInputE
 }
 
 #[cfg(test)]
-#[path = "../../../tests/gui_loop_input.rs"]
 mod tests;

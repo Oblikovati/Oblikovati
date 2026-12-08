@@ -40,6 +40,8 @@ mod browser_selection;
 mod browser_visibility;
 #[path = "owner_clear_appearance.rs"]
 mod clear_appearance;
+#[path = "owner_command_line.rs"]
+pub(crate) mod command_line;
 #[path = "owner_dimension_annotations.rs"]
 mod dimension_annotations;
 #[path = "owner_dimension_query.rs"]
@@ -114,8 +116,6 @@ mod sketch_relation_delete;
 mod surfacing_studio;
 #[path = "owner_surfacing_viewport.rs"]
 pub(crate) mod surfacing_viewport;
-#[path = "owner_command_line.rs"]
-pub(crate) mod command_line;
 #[path = "owner_windows.rs"]
 mod windows;
 #[path = "owner_work.rs"]
@@ -188,7 +188,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     refused_close: Vec<u64>,
     part_scenes: crate::part_scene::DesktopPartScenes,
     drawing_projections: std::cell::RefCell<drawing_projection::DrawingProjectionCache>,
-    drawing_projection_access: oblikovati_drawing::DrawingProjectionService,
+    drawing_projection_access: oblikovati_automation::drawing_projection::DrawingProjectionService,
     drawing_view_preview: Option<drawing_projection::DrawingViewPreview>,
     extrusion_access: Option<crate::part_scene::extrusion::CertifiedExtrudeAccess>,
     fillet_access: Option<oblikovati_automation::CertifiedFilletAccess>,
@@ -332,7 +332,8 @@ impl<
             model_state_table_cache: Default::default(),
             model_state_table_ack: None,
             model_state_verification: None,
-            drawing_projection_access: oblikovati_drawing::DrawingProjectionService,
+            drawing_projection_access:
+                oblikovati_automation::drawing_projection::DrawingProjectionService,
             drawing_view_preview: None,
             extrusion_access: None,
             fillet_access: None,
@@ -462,7 +463,6 @@ mod point_preview;
 #[path = "owner_sketch_edit.rs"]
 mod sketch_environment;
 #[cfg(test)]
-#[path = "../tests/owner.rs"]
 pub(crate) mod tests;
 #[path = "owner_ui_scale.rs"]
 mod ui_scale;

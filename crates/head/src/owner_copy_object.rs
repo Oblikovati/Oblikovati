@@ -241,8 +241,9 @@ impl_desktop_owner! {
         Ok(())
     }
 
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn create_zero_offset_surfaces_for_first_body(
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn create_zero_offset_surfaces_for_first_body(
         &mut self,
         document: u64,
     ) -> Result<(), String> {

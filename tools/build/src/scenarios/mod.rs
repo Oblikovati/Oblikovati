@@ -109,5 +109,5 @@ fn describe(
     })
 }
 #[cfg(test)]
-#[path = "../../tests/scenarios/inventory.rs"]
+#[path = "inventory_tests.rs"]
 mod tests;

@@ -11,8 +11,9 @@ use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 pub(super) type DatumBoundsCache = (u64, u64, Option<[[f64; 3]; 2]>);
 
 impl_desktop_owner! {
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn datum_planes_for_view_test(
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn datum_planes_for_view_test(
         &mut self,
     ) -> Result<crate::HeadDatumPlaneUpdate, String> {
         self.datum_planes_for_view()
@@ -126,7 +127,7 @@ impl_desktop_owner! {
             .part_scenes
             .current(session)
             .ok()
-            .map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            .map(|e| e as &dyn oblikovati_model::document_sketch::SketchPlaneResolver);
         super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
             &mut update.axes,
             &mut update.planes,

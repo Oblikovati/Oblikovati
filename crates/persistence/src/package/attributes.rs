@@ -8,7 +8,7 @@ impl DocumentPackage {
     /// Reconstruct add-in attributes without binding their reference keys to geometry.
     /// Example: `let attributes = package.restore_attributes()?;`.
     pub fn restore_attributes(&self) -> Result<DocumentAttributes, PackageCodecError> {
-        let bytes: Vec<u8> = match self.root.get("attributes") {
+        let bytes: Vec<u8> = match self.root().get("attributes") {
             None | Some(Value::Null) => Vec::new(),
             Some(section) => serde_yaml_ng::from_value(section.clone()).map_err(codec_error)?,
         };
@@ -26,10 +26,10 @@ impl DocumentPackage {
     ) -> Result<Self, PackageCodecError> {
         self.restore_attributes()?;
         let mut candidate = self.clone();
-        candidate.root.remove("attributes");
+        candidate.root_mut().remove("attributes");
         if !attributes.anchors().is_empty() {
             let bytes = encode_attributes(attributes).map_err(attribute_error)?;
-            candidate.root.insert(
+            candidate.root_mut().insert(
                 "attributes".into(),
                 serde_yaml_ng::to_value(bytes).map_err(codec_error)?,
             );

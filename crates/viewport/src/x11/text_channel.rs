@@ -59,5 +59,4 @@ impl NativeTextChannel {
     }
 }
 #[cfg(test)]
-#[path = "../../tests/x11_text_channel.rs"]
 mod tests;

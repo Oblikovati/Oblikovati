@@ -299,7 +299,7 @@ fn draw_parameter_tolerance(ui: &Ui, row: &GuiParameterRow) {
     ui.text(&row.tolerance_text);
 }
 #[cfg(test)]
-#[path = "../../tests/parameters/cells.rs"]
+#[path = "rows/tests.rs"]
 mod tests;
 
 fn draw_parameter_row_menu(

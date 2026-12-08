@@ -3,6 +3,7 @@
 
 use crate::{
     cargo_tree::inventory,
+    coverage::has_bdd_package,
     dependencies, nextest,
     process::{BuildResult, Runner},
     quality,
@@ -64,7 +65,12 @@ pub(crate) fn gate_shard(root: &Path, runner: &dyn Runner, output: &Path) -> Bui
             output.with_file_name(format!("{stem}-{index}.lcov"))
         };
         write_text(&target, "")?;
-        nextest::run_gate_coverage_lcov(runner, &workspace.workspace_root, &target)?;
+        nextest::run_gate_coverage_lcov(
+            runner,
+            &workspace.workspace_root,
+            &target,
+            has_bdd_package(workspace),
+        )?;
     }
     Ok(())
 }
@@ -74,6 +80,11 @@ pub(crate) fn gate_merge(root: &Path, runner: &dyn Runner, shards_dir: &Path) ->
     let workspaces = inventory(root, runner)?;
     quality::gate_tool_versions(root, runner)?;
     let mut failures = Vec::new();
+    quality::record_gate_failure(
+        &mut failures,
+        "Archguard",
+        quality::gate_archguard(root, runner),
+    );
     quality::record_gate_failure(
         &mut failures,
         "BDD ledger",

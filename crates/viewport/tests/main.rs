@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[cfg(target_os = "linux")]
-use oblikovati_viewport::{
-    GuiAtlas, GuiBatch, GuiFrame, GuiTextureKey, GuiTextureResources, GuiVertex,
-};
-#[cfg(target_os = "linux")]
 #[allow(dead_code)]
-mod gui_fixture;
+use oblikovati_viewport::test_gui_fixture as gui_fixture;
 
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]

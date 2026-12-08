@@ -77,7 +77,7 @@ class NativeCargoRun:
 
     def _stream_native(self, source: Path, environment: dict[str, str], output: TextIO) -> int:
         with self.launch(
-            native_command(self.area),
+            native_command(self.area, source),
             cwd=source,
             env=environment,
             stdout=subprocess.PIPE,
@@ -92,7 +92,7 @@ class NativeCargoRun:
             return child.wait()
 
 
-def native_command(area: str) -> list[str]:
+def native_command(area: str, source: Path | None = None) -> list[str]:
     """Choose the runner for the selected area; example: native_command('sketch')."""
     if area not in ("application", "sketch", "solid-model"):
         raise ValueError(
@@ -103,7 +103,11 @@ def native_command(area: str) -> list[str]:
         if area == "sketch"
         else "application_scenarios_use_the_native_window"
     )
-    command = ["cargo", "test", "--locked", "-p", "oblikovati-head", "--lib"]
+    use_bdd = source is not None and (source / "crates/bdd/Cargo.toml").is_file()
+    package, target = (
+        ("oblikovati-bdd", "--tests") if use_bdd else ("oblikovati-head", "--lib")
+    )
+    command = ["cargo", "test", "--locked", "-p", package, target]
     return command + [runner, "--", "--nocapture"]
 
 

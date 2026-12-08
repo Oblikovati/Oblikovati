@@ -133,5 +133,4 @@ impl ViewportSketchSelection {
 }
 
 #[cfg(test)]
-#[path = "../tests/sketch_selection.rs"]
 mod tests;

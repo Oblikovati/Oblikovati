@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-foundation"
+description = "Typed IDs, topology keys, quantities, diagnostics, and Document base contracts for Oblikovati"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+getrandom = "=0.4.3"
+maryada = "=0.2.0"
+oblikovati-api.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "=0.10.9"
+uuid = { version = "=1.27.0", features = ["v5"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "=0.4.3", features = ["wasm_js"] }
+
+[dev-dependencies]
+num-rational = "=0.4.2"
+serde_json = { version = "1", features = ["float_roundtrip"] }

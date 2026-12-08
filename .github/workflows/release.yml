@@ -23,13 +23,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ENABLED: ${{ vars.RUST_STABLE_ENABLED }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/rust || { echo 'Expected the rust branch'; exit 1; }
-          test "$ENABLED" = true || { echo 'Rust stable publication is disabled until R9'; exit 1; }
-          cargo xtask release-request stable
-          echo "revision=$(jq -r .commit target/release-request.json)" >> "$GITHUB_OUTPUT"
-          echo "version=$(jq -r .version target/release-request.json)" >> "$GITHUB_OUTPUT"
+        run: cargo xtask release request stable --require-branch refs/heads/rust --require-enabled "$ENABLED" --github-output "$GITHUB_OUTPUT"
   build:
     needs: prepare
     uses: ./.github/workflows/build.yml

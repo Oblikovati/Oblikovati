@@ -263,7 +263,10 @@ fn detail<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let workspace = files.workspace();
     let session = workspace.session(document).map_err(api_error)?;
-    let guid = workspace.identity(document).map_err(api_error)?.internal_name;
+    let guid = workspace
+        .identity(document)
+        .map_err(api_error)?
+        .internal_name;
     let snapshot = session.snapshot();
     let (feature, index) = locate(&snapshot.work_geometry, id)?;
     let base_scalars = feature_scalars(feature, snapshot)?;

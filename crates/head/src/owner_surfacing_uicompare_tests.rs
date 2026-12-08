@@ -162,14 +162,20 @@ fn ui_compare_sec1_and_sec4_typed_abs_rel_undo_and_chord_edit_point_curve() {
         })
         .unwrap();
     assert_eq!(
-        owner.gui_advanced_surfacing_state().active_tool_picked_labels.len(),
+        owner
+            .gui_advanced_surfacing_state()
+            .active_tool_picked_labels
+            .len(),
         3
     );
     owner
         .advanced_surfacing_action(Act::UndoLastCurvePoint)
         .unwrap();
     assert_eq!(
-        owner.gui_advanced_surfacing_state().active_tool_picked_labels.len(),
+        owner
+            .gui_advanced_surfacing_state()
+            .active_tool_picked_labels
+            .len(),
         2
     );
     owner
@@ -252,7 +258,9 @@ fn ui_compare_sec2_visible_curve_cv_handles_and_direct_single_cv_move_with_undo_
 
     let orig_knots = {
         let s = owner.files.workspace().session(doc).unwrap();
-        let PartFeatureDefinition::Surfacing(def) = s.snapshot().work_geometry.features()[0].definition() else {
+        let PartFeatureDefinition::Surfacing(def) =
+            s.snapshot().work_geometry.features()[0].definition()
+        else {
             panic!("expected CvCurve1");
         };
         let SurfacingOperation::Curve3D { curve, .. } = def.operation() else {
@@ -265,13 +273,24 @@ fn ui_compare_sec2_visible_curve_cv_handles_and_direct_single_cv_move_with_undo_
     owner.advanced_surfacing_action(Act::StartEditCvs).unwrap();
     let mut scene = empty_scene();
     owner.append_surfacing_viewport_overlays(&mut scene);
-    assert!(scene.triangles.iter().any(|t| t.color == SURFACING_CURVE_COLOR));
     assert!(
-        scene.triangles.iter().any(|t| t.color == SURFACING_CV_COLOR),
+        scene
+            .triangles
+            .iter()
+            .any(|t| t.color == SURFACING_CURVE_COLOR)
+    );
+    assert!(
+        scene
+            .triangles
+            .iter()
+            .any(|t| t.color == SURFACING_CV_COLOR),
         "Edit CVs must draw visible CV handle markers on curves"
     );
     assert!(
-        scene.triangles.iter().any(|t| t.color == SURFACING_HULL_COLOR),
+        scene
+            .triangles
+            .iter()
+            .any(|t| t.color == SURFACING_HULL_COLOR),
         "Edit CVs must draw visible control polygon hulls on curves"
     );
 
@@ -312,7 +331,9 @@ fn ui_compare_sec2_visible_curve_cv_handles_and_direct_single_cv_move_with_undo_
     let check_curve = |owner: &TestOwner| {
         let s = owner.files.workspace().session(doc).unwrap();
         assert_eq!(s.snapshot().work_geometry.features().len(), 1);
-        let PartFeatureDefinition::Surfacing(def) = s.snapshot().work_geometry.features()[0].definition() else {
+        let PartFeatureDefinition::Surfacing(def) =
+            s.snapshot().work_geometry.features()[0].definition()
+        else {
             panic!("expected CvCurve1");
         };
         let SurfacingOperation::Curve3D { curve, .. } = def.operation() else {
@@ -350,24 +371,25 @@ fn ui_compare_sec3_skin_accepts_three_sections_and_full_crown_controls() {
     for (&y, &zp) in y_vals.iter().zip(z_peaks.iter()) {
         add_cv_curve(
             &mut owner,
-            &[
-                [0.0, y, 0.0],
-                [3.0, y, zp],
-                [7.0, y, zp],
-                [10.0, y, 0.0],
-            ],
+            &[[0.0, y, 0.0], [3.0, y, zp], [7.0, y, zp], [10.0, y, 0.0]],
         );
     }
 
     owner.advanced_surfacing_action(Act::CreateSkin).unwrap();
-    assert_eq!(owner.gui_advanced_surfacing_state().active_tool_max_picks, None);
+    assert_eq!(
+        owner.gui_advanced_surfacing_state().active_tool_max_picks,
+        None
+    );
     for key in ["curve:CvCurve1", "curve:CvCurve2", "curve:CvCurve3"] {
         owner
             .advanced_surfacing_action(Act::AddSurfacingPickCandidate(key.into()))
             .unwrap();
     }
     let state = owner.gui_advanced_surfacing_state();
-    assert_eq!(state.active_surfacing_tool, Some(GuiSurfacingToolKind::Skin));
+    assert_eq!(
+        state.active_surfacing_tool,
+        Some(GuiSurfacingToolKind::Skin)
+    );
     assert_eq!(state.active_tool_picked_labels.len(), 3);
     assert!(state.active_tool_can_accept);
     owner
@@ -466,6 +488,12 @@ fn ui_compare_sec5_blend_curve_closest_endpoints_and_per_side_g1_g2_continuity()
     let tol = ClassAContinuityTolerances::default();
     let ja = measure_curve_junction_continuity(&c1, CurveEnd::End, &blend, CurveEnd::Start);
     let jb = measure_curve_junction_continuity(&blend, CurveEnd::End, &c2, CurveEnd::End);
-    assert!(ja.satisfies(ContinuityOrder::G1Tangent, tol), "start G1: {ja:?}");
-    assert!(jb.satisfies(ContinuityOrder::G2Curvature, tol), "end G2: {jb:?}");
+    assert!(
+        ja.satisfies(ContinuityOrder::G1Tangent, tol),
+        "start G1: {ja:?}"
+    );
+    assert!(
+        jb.satisfies(ContinuityOrder::G2Curvature, tol),
+        "end G2: {jb:?}"
+    );
 }

@@ -36,14 +36,65 @@
 - Reference issue numbers / commit SHAs when a line exists because
   of a specific bug or upstream constraint.
 
+## M50 architecture rules
+
+- **Bounded-Context encapsulation:** Place all new domain, UI, and desktop
+  runtime code in the owning Bounded-Context crate (`foundation`, `storage`,
+  `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
+  `drawing`, `workspace`), `crates/gui/src/declarative/`, or
+  `crates/head/src/runtime/`. `cargo xtask archguard` enforces the DAG, facade
+  discipline, `unused_crate_dependencies = "deny"`, zero `#[path]`/`include!`
+  escapes workspace-wide, and non-increasing production `.rs` file ceilings on
+  frozen `#4298` legacy strangler surfaces (`model`, `session`, `automation`,
+  legacy `gui`, legacy `head`, `bdd-legacy`).
+- **`FeatureSlice` and `CommandSlice` workflow:** Implement new CAD features
+  and interactive tools as vertical slices exporting recipe, kernel evaluation,
+  declarative `PropertyPanelSpec`, and wire contract from one module, audited
+  by `cargo xtask slice-audit`.
+- **Global Keyboard Router:** Route all keyboard shortcuts, chords, and command
+  bar focus handoffs through `oblikovati-command-core::KeyboardRouter`. Bare
+  letter chords without explicit modifier state are rejected by
+  `cargo xtask slice-audit`.
+- **3-tier isolated testing and coverage:** Keep Tier 1 unit tests alongside
+  production modules (`*_tests.rs` / `tests/`), Tier 2 public-API integration
+  tests in each crate's `tests/`, and Tier 3 live black-box desktop acceptance
+  in `crates/bdd`. `cargo xtask gate` enforces strictly `>80%` isolated
+  production line coverage (excluding `crates/bdd` and `crates/bdd-legacy`) on
+  every M50/core crate plus `crates/gui/src/declarative/` and
+  `crates/head/src/runtime/`, with explicit `#4298` non-decreasing floors on
+  frozen legacy strangler crates until deleted.
+
 ## Testing instructions
 
-- Tests run with a single command: `cargo test`. `make gate` runs the full
-  gate over all discovered workspaces; run it before the first push and before each PR and batch.
-- On headless Linux, `make gate-xvfb` starts Xvfb and Openbox. Install Xvfb,
-  xauth, Openbox, and xprop before running the gate. Native frame resize and
-  maximize scenarios require the window manager to handle the application's
-  window requests.
+- Use `cargo xtask` / `make` exclusively for builds, tests, lint, coverage,
+  duplication, docs, and git verification — do not improvise raw `cargo`,
+  `cargo llvm-cov`, `jscpd`, or `markdownlint-cli2` commands directly.
+- Inner-loop TDD commands: `cargo xtask doctor` (environment diagnostics),
+  `cargo xtask tools` (idempotent pinned tools + `.githooks`),
+  `cargo xtask worktree new|list|clean` (isolated target dir + shared `kache`),
+  `cargo xtask affected [--base <ref>] [--json]` (reverse Cargo DAG impact),
+  `cargo xtask check|build|test|lint|cov|dup|verify` with `-p <crate>` or
+  `--affected` (`make verify` runs `cargo xtask verify --affected`),
+  `cargo xtask docs [--changed] [paths...]`, `cargo xtask slice-audit`, and
+  `cargo xtask git-check [--base <ref>]`.
+- Headless crates run in parallel via `nextest` without `$DISPLAY` or `Xvfb`;
+  display isolation is required/provisioned only for crates declaring
+  `requires-display = true` (plus `oblikovati-head`).
+- `make gate` (`cargo xtask gate [--software-vulkan]`) runs the 4-stage
+  fail-fast gate over all discovered workspaces: Stage 0 instant static &
+  contract guards (`deps`, `git-check`, `archguard`, `slice-audit`, `docs`,
+  `actionlint`, `jscpd`, `fmt`, `clippy`, `wasm-check`), Stage 1 parallel
+  headless coverage across all CPU cores plus parallel doctests, Stage 2
+  auto-managed hardware-GPU / Xvfb+Openbox display-crate coverage
+  (`oblikovati-viewport`, `oblikovati-head`), and Stage 3 pinned native UI BDD
+  and ledger checks. `make gate-xvfb` remains a compatibility alias.
+- `make pr-ready` (`cargo xtask pr-ready [--base origin/rust-work]`) fetches
+  upstream, verifies a clean working tree and merged/rebased base ancestry,
+  runs `git-check` and the 4-stage gate, and emits a deterministic commit-bound
+  `target/quality/gate-receipt.json` before pushing.
+- On headless Linux, `make gate` auto-provisions managed Xvfb and Openbox slots
+  scaled to host CPU/RAM (install Xvfb, xauth, Openbox, and xprop). Hardware
+  Vulkan GPU is preferred locally; pass `--software-vulkan` to force Lavapipe.
 - Every new function gets a test. Bug fixes get a regression test.
 - Mock external I/O (API, DB, filesystem) with named fake classes,
   not inline stubs.

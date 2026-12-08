@@ -2,35 +2,12 @@
 
 use crate::{
     cargo_tree::{Metadata, inventory, requires_display},
-    dependencies, docs, nextest,
+    docs, nextest,
     process::{BuildResult, Runner, execute},
-    tree::{read_text, write_text},
 };
-use serde::Deserialize;
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
-#[derive(Deserialize)]
-struct CoverageReport {
-    data: Vec<CoverageUnit>,
-}
-#[derive(Deserialize)]
-struct CoverageUnit {
-    files: Vec<CoverageFile>,
-}
-#[derive(Deserialize)]
-struct CoverageFile {
-    filename: String,
-    summary: CoverageSummary,
-}
-#[derive(Deserialize)]
-struct CoverageSummary {
-    lines: LineCount,
-}
-#[derive(Deserialize)]
-struct LineCount {
-    count: u64,
-    covered: u64,
-}
+pub(crate) use crate::coverage::check_coverage;
 
 pub(crate) fn gui(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     execute(
@@ -144,7 +121,7 @@ fn stream_tests(
 }
 
 pub(crate) fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
-    execute_tests(
+    stream_command(
         runner,
         workspace,
         &[
@@ -155,6 +132,7 @@ pub(crate) fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()>
             "--all-features",
             "--doc",
         ],
+        &[],
     )
 }
 
@@ -171,7 +149,7 @@ fn stream_command(
 fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
     let mut names = Vec::new();
     for package in &workspace.packages {
-        if requires_display(package)? || package.name == "oblikovati-gui" {
+        if requires_display(package)? {
             names.push(package.name.clone());
         }
     }
@@ -179,63 +157,120 @@ fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
 }
 
 fn workspace_tests(runner: &dyn Runner, workspace: &Metadata) -> BuildResult<()> {
+    workspace_tests_with_options(runner, workspace, false)
+}
+
+fn workspace_tests_with_options(
+    runner: &dyn Runner,
+    workspace: &Metadata,
+    ci_mode: bool,
+) -> BuildResult<()> {
     let root = &workspace.workspace_root;
     if nextest::available(runner, root) {
-        nextest::run_workspace(runner, root)?;
+        if ci_mode {
+            nextest::run_workspace_ci(runner, root)?;
+        } else {
+            nextest::run_workspace(runner, root)?;
+        }
         if nextest::is_secondary_partition(nextest::configured_partition().as_deref()) {
             return Ok(());
         }
         return doctests(runner, root);
     }
-    let serial = serial_packages(workspace)?;
+    run_cargo_workspace_tests(runner, workspace, ci_mode)
+}
+
+fn run_cargo_workspace_tests(
+    runner: &dyn Runner,
+    workspace: &Metadata,
+    ci_mode: bool,
+) -> BuildResult<()> {
+    let root = &workspace.workspace_root;
+    let env: &[(&str, &str)] = if ci_mode {
+        &[("OBK_BDD_REQUIRE_PINNED", "1")]
+    } else {
+        &[]
+    };
+    let exclude_legacy = ci_mode && root.join("crates/bdd-legacy/Cargo.toml").is_file();
+    let serial: Vec<String> = serial_packages(workspace)?
+        .into_iter()
+        .filter(|name| !(exclude_legacy && name == "oblikovati-bdd-legacy"))
+        .collect();
     if serial.is_empty() {
         stream_command(
             runner,
             root,
-            &[
-                "cargo",
-                "test",
-                "--locked",
-                "--workspace",
-                "--all-targets",
-                "--all-features",
-            ],
-            &[],
+            &cargo_workspace_test_base(exclude_legacy),
+            env,
         )?;
         return doctests(runner, root);
     }
     if serial.len() < workspace.packages.len() {
-        let mut parallel = vec![
-            "cargo",
-            "test",
-            "--locked",
-            "--workspace",
-            "--all-targets",
-            "--all-features",
-        ];
-        for name in &serial {
-            parallel.extend(["--exclude", name.as_str()]);
-        }
-        stream_command(runner, root, &parallel, &[])?;
-        let mut display = vec![
-            "cargo",
-            "test",
-            "--locked",
-            "--all-targets",
-            "--all-features",
-        ];
-        for name in &serial {
-            display.extend(["--package", name.as_str()]);
-        }
-        execute_tests(runner, root, &display)?;
+        run_split_cargo_tests(runner, root, &serial, exclude_legacy, env)?;
         return doctests(runner, root);
     }
-    workspace_command(runner, root, "test")
+    stream_tests(
+        runner,
+        root,
+        &cargo_workspace_test_base(exclude_legacy),
+        env,
+    )?;
+    doctests(runner, root)
+}
+
+fn run_split_cargo_tests(
+    runner: &dyn Runner,
+    root: &Path,
+    serial: &[String],
+    exclude_legacy: bool,
+    env: &[(&str, &str)],
+) -> BuildResult<()> {
+    let mut parallel = cargo_workspace_test_base(exclude_legacy);
+    for name in serial {
+        parallel.extend(["--exclude", name.as_str()]);
+    }
+    stream_command(runner, root, &parallel, env)?;
+    let mut display = vec![
+        "cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "--all-features",
+    ];
+    for name in serial {
+        display.extend(["--package", name.as_str()]);
+    }
+    stream_tests(runner, root, &display, env)
+}
+
+fn cargo_workspace_test_base(exclude_legacy: bool) -> Vec<&'static str> {
+    let mut cmd = vec![
+        "cargo",
+        "test",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--all-features",
+    ];
+    if exclude_legacy {
+        cmd.extend(["--exclude", "oblikovati-bdd-legacy"]);
+    }
+    cmd
+}
+
+pub(crate) fn run_ci_tests(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let workspaces = inventory(root, runner)?;
+    check_display_env(&workspaces)?;
+    for workspace in &workspaces {
+        workspace_tests_with_options(runner, workspace, true)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<()> {
     if task == "lint" {
         docs::check_rust_sources(root)?;
+        gate_archguard(root, runner)?;
     }
     let workspaces = inventory(root, runner)?;
     if task == "test" {
@@ -252,11 +287,12 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<(
 }
 
 pub(crate) fn check_display_env(workspaces: &[Metadata]) -> BuildResult<()> {
-    check_display(
-        workspaces,
-        cfg!(target_os = "linux"),
-        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
-    )
+    let present = non_empty_env("DISPLAY") || non_empty_env("WAYLAND_DISPLAY");
+    check_display(workspaces, cfg!(target_os = "linux"), present)
+}
+
+fn non_empty_env(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
 }
 
 fn check_display(workspaces: &[Metadata], linux: bool, present: bool) -> BuildResult<()> {
@@ -271,61 +307,6 @@ fn check_display(workspaces: &[Metadata], linux: bool, present: bool) -> BuildRe
     Ok(())
 }
 
-pub(crate) fn gate(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    dependencies::check_pins(root)?;
-    let workspaces = inventory(root, runner)?;
-    check_display_env(&workspaces)?;
-    gate_tool_versions(root, runner)?;
-    run_gate_checks(root, runner, &workspaces)?;
-    println!(
-        "Gate passed for {} discovered Cargo workspace(s). Runtime evidence covers only the crates present in this tree.",
-        workspaces.len()
-    );
-    Ok(())
-}
-
-fn run_gate_checks(root: &Path, runner: &dyn Runner, workspaces: &[Metadata]) -> BuildResult<()> {
-    let mut failures = Vec::new();
-    // An incomplete baseline must not hide failures in independent checks (#3860).
-    record_gate_failure(
-        &mut failures,
-        "BDD ledger",
-        gate_behavior_ledger(root, runner),
-    );
-    for (index, workspace) in workspaces.iter().enumerate() {
-        run_workspace_checks(root, runner, workspace, index, &mut failures);
-    }
-    record_gate_failure(
-        &mut failures,
-        "Repository checks",
-        gate_repository_checks(root, runner),
-    );
-    if failures.is_empty() {
-        return Ok(());
-    }
-    Err(format!("Gate failed in: {}", failures.join(", ")))
-}
-
-fn run_workspace_checks(
-    root: &Path,
-    runner: &dyn Runner,
-    workspace: &Metadata,
-    index: usize,
-    failures: &mut Vec<String>,
-) {
-    let directory = &workspace.workspace_root;
-    record_gate_failure(
-        failures,
-        &format!("Cargo workspace {}", directory.display()),
-        gate_workspace(root, runner, workspace, index),
-    );
-    record_gate_failure(
-        failures,
-        &format!("Doctests {}", directory.display()),
-        doctests(runner, directory),
-    );
-}
-
 pub(crate) fn record_gate_failure(
     failures: &mut Vec<String>,
     stage: &str,
@@ -335,6 +316,15 @@ pub(crate) fn record_gate_failure(
         eprintln!("Gate stage {stage} failed:\n{error}");
         failures.push(stage.to_owned());
     }
+}
+
+pub(crate) fn gate_archguard(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let tool = std::env::current_exe()
+        .map_err(|error| format!("archguard tool: expected current executable: {error}"))?;
+    let executable = tool
+        .to_str()
+        .ok_or_else(|| format!("archguard tool {tool:?}: expected UTF-8 executable path"))?;
+    execute(runner, root, &[executable, "archguard"])
 }
 
 pub(crate) fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
@@ -403,7 +393,7 @@ pub(crate) fn gate_repository_checks(root: &Path, runner: &dyn Runner) -> BuildR
     Ok(())
 }
 
-fn gate_duplication_check(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+pub(crate) fn gate_duplication_check(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     execute(
         runner,
         root,
@@ -434,62 +424,6 @@ fn require_tool(
     Ok(())
 }
 
-fn gate_workspace(
-    root: &Path,
-    runner: &dyn Runner,
-    workspace: &Metadata,
-    index: usize,
-) -> BuildResult<()> {
-    let directory = &workspace.workspace_root;
-    workspace_command(runner, directory, "lint")?;
-    workspace_command(runner, directory, "build")?;
-    let report = root.join(format!("target/quality/coverage-{index}.json"));
-    write_text(&report, "")?;
-    nextest::run_gate_coverage(runner, directory, &report)?;
-    check_coverage(&read_text(&report)?, workspace)
-}
-
-pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()> {
-    let report: CoverageReport =
-        serde_json::from_str(json).map_err(|error| format!("coverage JSON: {error}"))?;
-    let mut totals = BTreeMap::<String, (u64, u64)>::new();
-    for file in report.data.iter().flat_map(|unit| &unit.files) {
-        add_coverage(file, workspace, &mut totals);
-    }
-    for package in &workspace.packages {
-        let (covered, count) = totals.get(&package.name).copied().unwrap_or_default();
-        if count == 0 || (covered as f64 / count as f64) <= 0.80 {
-            return Err(format!(
-                "{} line coverage {covered}/{count}: expected strictly greater than 80%",
-                package.name
-            ));
-        }
-        println!(
-            "{} line coverage: {:.2}% ({covered}/{count})",
-            package.name,
-            100.0 * covered as f64 / count as f64
-        );
-    }
-    Ok(())
-}
-
-fn add_coverage(
-    file: &CoverageFile,
-    workspace: &Metadata,
-    totals: &mut BTreeMap<String, (u64, u64)>,
-) {
-    for package in &workspace.packages {
-        let directory = package.manifest_path.parent().unwrap_or(Path::new("."));
-        let path = Path::new(&file.filename);
-        if !path.starts_with(directory) || path.starts_with(directory.join("tests")) {
-            continue;
-        }
-        let total = totals.entry(package.name.clone()).or_default();
-        total.0 += file.summary.lines.covered;
-        total.1 += file.summary.lines.count;
-    }
-}
-
 #[cfg(test)]
-#[path = "../tests/quality.rs"]
+#[path = "quality_tests.rs"]
 mod tests;

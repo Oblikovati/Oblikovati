@@ -125,5 +125,4 @@ fn decode_latin1(bytes: &[u8], limit: usize) -> Result<String, String> {
     Ok(bytes.iter().map(|byte| char::from(*byte)).collect())
 }
 #[cfg(test)]
-#[path = "../../../tests/clipboard/text.rs"]
 mod tests;

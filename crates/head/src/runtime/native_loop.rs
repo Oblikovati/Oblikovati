@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Thin native OS window + Vulkan + ImGui + AccessKit loop driving [`DesktopRuntime`]
+//! as the live entry point for `crates/head/src/main.rs` (`oblikovati` binary).
+
+use super::{
+    DesktopRuntime,
+    wire_server::{AutomationTcpServer, dispatch_wire_request},
+};
+use crate::{HeadOptions, HeadSummary};
+use oblikovati_viewport::{
+    GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportOptions, ViewportPresentation,
+    ViewportRuntime, ViewportWake,
+};
+use oblikovati_workspace::NativeDocumentFiles;
+use std::{io::Write, path::PathBuf, time::Instant};
+
+const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
+const EVENT_POLL_LIMIT: usize = 64;
+const IDLE_SLEEP_MS: u64 = 16;
+
+/// Launch the live `Workspace`-backed desktop application on Linux or Windows.
+pub fn run_desktop_documents(
+    options: HeadOptions,
+    documents: &[PathBuf],
+) -> Result<HeadSummary, String> {
+    run_desktop_documents_with_automation(options, documents, None)
+}
+
+/// Launch the live `Workspace`-backed desktop application with an optional loopback JSON-line
+/// wire automation server (`--automation-listen HOST:PORT`).
+pub fn run_desktop_documents_with_automation(
+    options: HeadOptions,
+    documents: &[PathBuf],
+    listen: Option<&str>,
+) -> Result<HeadSummary, String> {
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
+    desktop.open_initial_paths(documents)?;
+    let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
+    let automation = bind_automation_server(listen)?;
+    let compiler = GuiFrameCompiler::new(desktop.shell().atlas())?;
+    let mut state = LoopState::new();
+    while should_continue(&desktop, options, state.summary) {
+        step_desktop_iteration(
+            &mut desktop,
+            &mut view,
+            &mut accessibility,
+            automation.as_ref(),
+            &compiler,
+            options,
+            &mut state,
+        )?;
+    }
+    view.close();
+    Ok(state.summary)
+}
+
+struct LoopState {
+    last_title: String,
+    last_tick: Instant,
+    summary: HeadSummary,
+}
+
+impl LoopState {
+    fn new() -> Self {
+        Self {
+            last_title: String::new(),
+            last_tick: Instant::now(),
+            summary: HeadSummary::default(),
+        }
+    }
+
+    fn elapsed_dt(&mut self) -> f32 {
+        let dt = self
+            .last_tick
+            .elapsed()
+            .as_secs_f32()
+            .clamp(1.0 / 240.0, 0.25);
+        self.last_tick = Instant::now();
+        dt
+    }
+}
+
+fn bind_automation_server(listen: Option<&str>) -> Result<Option<AutomationTcpServer>, String> {
+    let Some(addr) = listen else {
+        return Ok(None);
+    };
+    let server = AutomationTcpServer::bind(addr)?;
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
+    let _ = stdout.flush();
+    Ok(Some(server))
+}
+
+fn step_desktop_iteration(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    accessibility: &mut PlatformAccessibility,
+    automation: Option<&AutomationTcpServer>,
+    compiler: &GuiFrameCompiler,
+    options: HeadOptions,
+    state: &mut LoopState,
+) -> Result<(), String> {
+    drain_automation_rpc(desktop, view, automation);
+    pump_window_events(desktop, view)?;
+    if desktop.exit_requested() {
+        return Ok(());
+    }
+    render_frame_step(desktop, view, accessibility, compiler, state)?;
+    if options.frames.is_none() {
+        std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
+    }
+    Ok(())
+}
+
+fn drain_automation_rpc(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    automation: Option<&AutomationTcpServer>,
+) {
+    let Some(server) = automation else {
+        return;
+    };
+    for pending in server.drain_pending() {
+        let mut capture = || view.capture();
+        let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
+        pending.respond(reply);
+    }
+}
+
+fn pump_window_events(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+) -> Result<(), String> {
+    for event in view.poll_events(EVENT_POLL_LIMIT)? {
+        desktop.push_viewport_event(event);
+    }
+    Ok(())
+}
+
+fn render_frame_step(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    accessibility: &mut PlatformAccessibility,
+    compiler: &GuiFrameCompiler,
+    state: &mut LoopState,
+) -> Result<(), String> {
+    let extent = view.drawable_extent()?;
+    let scale = [view.backing_scale(), view.backing_scale()];
+    let gui_output = desktop.step_frame(extent, scale, state.elapsed_dt())?;
+    upload_viewport_state(view, desktop, &mut state.last_title)?;
+    update_accessibility(accessibility, view, desktop, extent)?;
+    state.summary.attempts = state.summary.attempts.saturating_add(1);
+    if submit_and_present(view, compiler, &gui_output.draws)? {
+        state.summary.completed = state.summary.completed.saturating_add(1);
+    }
+    Ok(())
+}
+
+fn should_continue(
+    desktop: &DesktopRuntime<NativeDocumentFiles>,
+    options: HeadOptions,
+    summary: HeadSummary,
+) -> bool {
+    if desktop.exit_requested() {
+        return false;
+    }
+    options.frames.is_none_or(|limit| summary.attempts < limit)
+}
+
+fn upload_viewport_state(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    last_title: &mut String,
+) -> Result<(), String> {
+    if desktop.take_scene_dirty() {
+        view.submit(desktop.current_scene())?;
+    }
+    if desktop.take_camera_dirty() {
+        view.set_camera(desktop.current_camera())?;
+    }
+    let title = desktop.window_title();
+    if title != last_title.as_str() {
+        view.set_title(title)?;
+        last_title.clear();
+        last_title.push_str(title);
+    }
+    Ok(())
+}
+
+fn submit_and_present(
+    view: &mut Viewport,
+    compiler: &GuiFrameCompiler,
+    frame: &oblikovati_viewport::GuiFrame,
+) -> Result<bool, String> {
+    match view.submit_gui_frame_checked(compiler, frame)? {
+        ViewportGuiSubmission::SurfaceChanged(_) => Ok(false),
+        ViewportGuiSubmission::Accepted => match view.present()? {
+            ViewportPresentation::Completed(_) => Ok(true),
+            ViewportPresentation::SurfaceChanged(_) => Ok(false),
+        },
+    }
+}
+
+fn build_version_string() -> String {
+    oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
+        .map(|id| id.version)
+        .unwrap_or_else(|_| "0.1.0".into())
+}
+
+#[cfg(target_os = "linux")]
+type PlatformAccessibility = crate::accessibility::unix::UnixFrameAccessibility;
+
+#[cfg(target_os = "windows")]
+type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameAccessibility>;
+
+#[cfg(target_os = "linux")]
+fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+    let options = ViewportOptions {
+        validation: cfg!(debug_assertions)
+            && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
+                != Some(std::ffi::OsStr::new("0")),
+        ..ViewportOptions::default()
+    };
+    let runtime = ViewportRuntime::new(options)?;
+    let wake = ViewportWake::new()?;
+    let view = runtime.open_window("Oblikovati", DEFAULT_WINDOW_EXTENT)?;
+    let accessibility = crate::accessibility::unix::UnixFrameAccessibility::new(move || {
+        let _ = wake.wake();
+    });
+    Ok((view, accessibility, runtime))
+}
+
+#[cfg(target_os = "windows")]
+fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+    let options = ViewportOptions {
+        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
+            == Some(std::ffi::OsStr::new("1")),
+        ..ViewportOptions::default()
+    };
+    let runtime = ViewportRuntime::new(options)?;
+    let wake = ViewportWake::new()?;
+    let mut adapter = None;
+    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |hwnd| {
+        let signal = wake.clone();
+        adapter = Some(
+            crate::accessibility::windows::WindowsFrameAccessibility::new(hwnd, move || {
+                let _ = signal.wake();
+            }),
+        );
+    })?;
+    Ok((view, adapter, runtime))
+}
+
+#[cfg(target_os = "linux")]
+fn update_accessibility(
+    accessibility: &mut PlatformAccessibility,
+    view: &Viewport,
+    desktop: &DesktopRuntime<NativeDocumentFiles>,
+    extent: [u32; 2],
+) -> Result<(), String> {
+    let bounds = view.window_screen_bounds()?;
+    let rect = accesskit::Rect::new(
+        f64::from(bounds[0]),
+        f64::from(bounds[1]),
+        f64::from(bounds[0] + bounds[2]),
+        f64::from(bounds[1] + bounds[3]),
+    );
+    accessibility.update(desktop.frame_semantics(extent), rect, true);
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn update_accessibility(
+    accessibility: &mut PlatformAccessibility,
+    _view: &Viewport,
+    desktop: &DesktopRuntime<NativeDocumentFiles>,
+    extent: [u32; 2],
+) -> Result<(), String> {
+    if let Some(adapter) = accessibility.as_mut() {
+        adapter.update(desktop.frame_semantics(extent));
+    }
+    Ok(())
+}

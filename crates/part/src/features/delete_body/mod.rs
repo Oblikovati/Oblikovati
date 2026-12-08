@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Modify.DeleteBody` (alias `"DB"`).
+
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::part::{DeleteBodyDefinition, PartFeatureDefinition},
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            panel_map, sel_val,
+        },
+        wire_helpers::{json_u64, resolve_body_key, scalar_int, wire_err},
+    },
+};
+use oblikovati_api::{
+    types::SMALL_ICON_BUTTON,
+    wire::{
+        EditFeatureArgs, FeatureScalar, METHOD_BODY_DELETE, METHOD_FEATURES_ADD,
+        METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
+    },
+};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
+
+const WIRE: &[WireEndpoint] = &[
+    WireEndpoint::host_command(METHOD_BODY_DELETE, "Delete a solid body"),
+    WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Delete Body feature"),
+    WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Delete Body feature"),
+    WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Delete Body feature"),
+];
+
+const FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::Selector {
+        id: "bodies",
+        label: "Body",
+        kind: SelectorKind::Body,
+        min_count: 1,
+        max_count: Some(1),
+    },
+    FieldBlueprint::Choice {
+        id: "scope",
+        label: "Scope",
+        options: &["SingleBody", "KeepConsumed"],
+        default_selected: "SingleBody",
+        radio: false,
+    },
+];
+
+const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "delete_body",
+    title: "Delete Body",
+    collapsed: false,
+    fields: FIELDS,
+}];
+
+pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
+    meta: PartSliceMeta {
+        command_id: "Modify.DeleteBody",
+        label: "Delete Body",
+        tab: "3D Model",
+        category: "Modify",
+        alias: "DB",
+        primary_word: "DELETEBODY",
+        aliases: &["DELBODY"],
+        syntax: "DELETEBODY (body) [SingleBody|KeepConsumed]",
+        prompt: "Select solid body to delete",
+        options: &["SingleBody", "KeepConsumed"],
+        default_chord: None,
+        button_style: SMALL_ICON_BUTTON,
+        min_picks: 1,
+        supports_dim_input: false,
+        wire_endpoints: WIRE,
+    },
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit,
+    scalars,
+    apply_edit,
+};
+
+pub(crate) fn wire_delete(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    body_index: i64,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let slots = evaluated.live_body_slots();
+    let idx = usize::try_from(body_index)
+        .map_err(|_| wire_err("delete body index", "non-negative body index"))?;
+    let slot = slots
+        .get(idx)
+        .ok_or_else(|| wire_err("delete body index", "live body index"))?;
+    let key = evaluated.body_reference_key(slot.0)?;
+    let def = DeleteBodyDefinition::new(key).map_err(|e| wire_err("delete body", e))?;
+    Ok(PartFeatureDefinition::DeleteBody(def))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::DeleteBody(d) = def else {
+        return InitialPanelValues::new();
+    };
+    panel_map([("bodies", sel_val(vec![format!("body:{}", d.source().0)]))])
+}
+
+fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::DeleteBody(d) = def else {
+        return Vec::new();
+    };
+    vec![scalar_int(0, "Target Feature", d.source().0 as f64)]
+}
+
+fn apply_edit(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let args = req
+        .args
+        .0
+        .as_ref()
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex or bodyKey"))?;
+    if let Some(idx) = json_u64(args, "bodyIndex") {
+        return wire_delete(doc, eval, idx as i64);
+    }
+    let key = resolve_body_key(doc, eval, args)?;
+    let updated = DeleteBodyDefinition::new(key).map_err(|e| wire_err("edit deleteBody", e))?;
+    Ok(PartFeatureDefinition::DeleteBody(updated))
+}

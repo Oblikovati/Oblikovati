@@ -34,6 +34,7 @@ pub struct WebSession {
     runtime: ViewportRuntime,
     viewport: Viewport,
     navigation: WebNavigationController,
+    keyboard_router: oblikovati_command_core::KeyboardRouter,
     theme: WebTheme,
     normal_debug: bool,
     current_scene: Option<ViewportScene>,
@@ -77,6 +78,7 @@ impl WebSession {
             runtime,
             viewport,
             navigation: WebNavigationController::default(),
+            keyboard_router: oblikovati_command_core::KeyboardRouter::with_canonical_defaults(),
             theme,
             normal_debug: false,
             current_scene: None,
@@ -312,29 +314,57 @@ impl WebSession {
         self.apply_viewport_event(translated)
     }
 
-    /// Handle a browser keyboard event (Undo, Redo, Home); returns true if state changed.
+    /// Handle a browser keyboard event routed through `oblikovati-command-core::KeyboardRouter`.
     /// Example: `let dirty = session.handle_key(&event)?;`.
     pub fn handle_key(&mut self, event: &WebKeyEvent) -> Result<bool, String> {
+        let ctx = oblikovati_command_core::RouterContext::default();
         let mut changed = false;
         for translated in translate_web_key(event) {
             if let ViewportEvent::Input(ViewportInput::PhysicalKey {
-                command: Some(command),
+                layout_key,
+                modifiers,
                 pressed: true,
                 ..
             }) = translated
             {
-                match command {
-                    ViewportKey::Undo => {
-                        let _ = self.apply_undo();
-                        changed = true;
-                        continue;
+                let key_event = oblikovati_command_core::KeyInputEvent {
+                    key: layout_key,
+                    modifiers: oblikovati_command_core::KeyModifiers {
+                        shift: modifiers.shift,
+                        ctrl: modifiers.control,
+                        alt: modifiers.alt,
+                        super_key: modifiers.super_key,
+                    },
+                    text: None,
+                    pressed: true,
+                    repeat: false,
+                };
+                if let oblikovati_command_core::RouteDecision::InvokeOperation {
+                    command_id, ..
+                } = self.keyboard_router.route(&key_event, &ctx)
+                {
+                    match command_id.as_str() {
+                        "Edit.Undo" => {
+                            let _ = self.apply_undo();
+                            changed = true;
+                            continue;
+                        }
+                        "Edit.Redo" => {
+                            let _ = self.apply_redo();
+                            changed = true;
+                            continue;
+                        }
+                        "View.Home" => {
+                            changed |= self.apply_viewport_event(ViewportEvent::Input(
+                                ViewportInput::Key {
+                                    key: ViewportKey::Home,
+                                    pressed: true,
+                                },
+                            ))?;
+                            continue;
+                        }
+                        _ => {}
                     }
-                    ViewportKey::Redo => {
-                        let _ = self.apply_redo();
-                        changed = true;
-                        continue;
-                    }
-                    _ => {}
                 }
             }
             changed |= self.apply_viewport_event(translated)?;

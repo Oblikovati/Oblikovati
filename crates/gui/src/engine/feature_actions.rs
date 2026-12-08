@@ -137,7 +137,7 @@ pub(super) fn resolve_menu_extrude(commands: &GuiCommandState, actions: &mut [Gu
     }
 }
 
-pub(super) fn finish_frame_capture(
+pub(in crate::engine) fn finish_frame_capture(
     capture: &mut crate::GuiInputCapture,
     ribbon: &crate::ribbon::DocumentRibbon,
     events: &[crate::GuiInputEvent],

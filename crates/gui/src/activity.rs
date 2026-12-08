@@ -19,5 +19,5 @@ impl GuiFrameActivity {
     }
 }
 #[cfg(test)]
-#[path = "../tests/activity/unit.rs"]
+#[path = "activity/tests.rs"]
 mod tests;

@@ -4,6 +4,7 @@ use oblikovati_model::document_sketch::{
     DocumentSketchId, DocumentSketchRecompute, DocumentSketchSolveOutcome,
 };
 use oblikovati_model::history::{DocumentSnapshot, RecipeReservations};
+use oblikovati_model::property::DocumentPropertyExposure;
 use oblikovati_model::sketch::SketchError;
 use oblikovati_solve::diagnostics::ConstraintStructure;
 use oblikovati_solve::nonlinear::SolveOptions;

@@ -234,7 +234,9 @@ pub fn prepare_sweep_for_target(
         }
         (_, _) => definition,
     };
-    definition.resolve(snapshot, datums).map_err(api_error)?;
+    definition
+        .resolve(&snapshot.part_eval_snapshot(), datums)
+        .map_err(api_error)?;
     Ok(PreparedSweep {
         name: crate::fillet::next_name(snapshot, "Sweep")?,
         definition,

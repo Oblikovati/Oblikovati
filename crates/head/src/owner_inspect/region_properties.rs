@@ -96,7 +96,7 @@ impl_desktop_owner! {
         })
     }
 
-    pub(crate) fn region_highlight_triangles(&self) -> &[ViewportTriangle] {
+    pub fn region_highlight_triangles(&self) -> &[ViewportTriangle] {
         let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_ref() else {
             return &[];
         };

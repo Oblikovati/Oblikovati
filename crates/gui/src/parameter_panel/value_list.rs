@@ -113,5 +113,5 @@ fn edited_choices(text: &str, allow_custom: bool) -> ExpressionListInfo {
     }
 }
 #[cfg(test)]
-#[path = "../../tests/parameters/value_list.rs"]
+#[path = "value_list/tests.rs"]
 mod tests;

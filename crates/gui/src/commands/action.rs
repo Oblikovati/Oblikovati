@@ -435,9 +435,7 @@ pub enum GuiShellAction {
     LookAtSelection,
     PreviewFillet(Option<GuiFilletRequest>),
     PreviewChamfer(Option<GuiFilletRequest>),
-    /// Commit a fillet after validating its selected edges and radius.
     CreateFillet(GuiFilletRequest),
-    /// Commit a chamfer after validating its selected edges and distance.
     CreateChamfer(GuiFilletRequest),
     /// Reopen an existing extrusion's distance draft.
     OpenExtrudeEdit(oblikovati_model::feature::FeatureId),
@@ -474,9 +472,18 @@ pub enum GuiShellAction {
     SetSelectionMode(GuiSelectionMode),
     OpenSelectionFilter,
     OpenHistoryBrowser,
-    JumpHistoryTo { document: u64, position: i64 },
-    SetSelectionEnabled { kind: crate::GuiSelectionKind, enabled: bool },
-    MoveSelectionKind { from: usize, to: usize },
+    JumpHistoryTo {
+        document: u64,
+        position: i64,
+    },
+    SetSelectionEnabled {
+        kind: crate::GuiSelectionKind,
+        enabled: bool,
+    },
+    MoveSelectionKind {
+        from: usize,
+        to: usize,
+    },
     ResetSelectionFilter,
     Undo,
     Redo,

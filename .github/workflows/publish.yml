@@ -30,31 +30,10 @@ jobs:
         with:
           pattern: package-*
           path: artifacts
-      - name: Require every artifact and produce the release manifest
+      - name: Collect, verify, and publish immutable Rust release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          REVISION: ${{ inputs.revision }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$REVISION"
-          git merge-base --is-ancestor HEAD origin/rust
-          cargo xtask collect "$VERSION" artifacts dist
-          cargo xtask verify-release "$VERSION" dist
-      - name: Publish an immutable Rust release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          REVISION: ${{ inputs.revision }}
           CHANNEL: ${{ inputs.channel }}
-        run: |
-          set -euo pipefail
-          case "$CHANNEL" in
-            nightly) tag="rust-nightly-${VERSION}-${REVISION:0:12}"; flags=(--prerelease) ;;
-            stable) tag="rust-v${VERSION}"; flags=() ;;
-            *) echo "Expected nightly or stable, got: $CHANNEL"; exit 1 ;;
-          esac
-          # Never move a Go tag, overwrite an earlier preview, or select this as Go's latest stable.
-          gh release create "$tag" dist/* --draft --latest=false "${flags[@]}" \
-            --target "$REVISION" --title "Oblikovati Rust $VERSION" --generate-notes
-          gh release edit "$tag" --draft=false --latest=false
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ inputs.revision }}
+        run: cargo xtask release publish "$CHANNEL" --version "$VERSION" --revision "$REVISION" --input artifacts --output dist

@@ -6,15 +6,23 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiAssetChoice, GuiCommandState, GuiShellAction, widget_abi};
 use imgui::{Condition, Ui};
 use oblikovati_model::assets::AppearanceMetadata;
-
+#[path = "appearance_editor/ceramic.rs"]
 mod ceramic;
+#[path = "appearance_editor/concrete.rs"]
 mod concrete;
+#[path = "appearance_editor/creation.rs"]
 mod creation;
+#[path = "appearance_editor/image_chooser.rs"]
 mod image_chooser;
+#[path = "appearance_editor/metal.rs"]
 mod metal;
+#[path = "appearance_editor/optional_effects.rs"]
 mod optional_effects;
+#[path = "appearance_editor/preview_options.rs"]
 mod preview_options;
+#[path = "appearance_editor/texture.rs"]
 mod texture;
+#[path = "appearance_editor/transparency.rs"]
 mod transparency;
 pub(crate) use preview_options::PreviewOptions;
 pub(crate) use texture::CheckerSampler;

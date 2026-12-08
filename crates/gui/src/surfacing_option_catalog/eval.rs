@@ -3,7 +3,6 @@
 
 use super::SurfacingOptionWindowSpec;
 use crate::SURFACING_OPTION_BUTTONS;
-
 pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
     // --- Eval Ext 1 ---
     SurfacingOptionWindowSpec {
@@ -311,8 +310,14 @@ pub(super) const SPECS: &[SurfacingOptionWindowSpec] = &[
         buttons: &[],
         enabled_before_rig: &[],
         controls: &[
-            "Pencil", "Pen", "Brush", "Air Brush", "Soft Eraser", "Hard Eraser",
-            "Text Markup", "Drawing Brush Options",
+            "Pencil",
+            "Pen",
+            "Brush",
+            "Air Brush",
+            "Soft Eraser",
+            "Hard Eraser",
+            "Text Markup",
+            "Drawing Brush Options",
         ],
     },
     SurfacingOptionWindowSpec {

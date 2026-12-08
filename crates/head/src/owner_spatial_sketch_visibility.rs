@@ -340,8 +340,9 @@ impl_desktop_owner! {
             })
     }
 
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) fn add_spatial_on_face_constraint_for_test(
+    #[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+    #[allow(dead_code)]
+    pub fn add_spatial_on_face_constraint_for_test(
         &mut self,
         document: u64,
         point_id: SketchEntityId,

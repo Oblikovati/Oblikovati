@@ -18,7 +18,12 @@ use oblikovati_model::{
 impl SurfacingToolSession {
     pub(super) fn skin_options(&self) -> Option<SkinOptions> {
         let crown_val = self.param("crown").unwrap_or(0.0);
-        let crown_mode = self.params.get("crown_mode").copied().unwrap_or(0.0).round() as usize;
+        let crown_mode = self
+            .params
+            .get("crown_mode")
+            .copied()
+            .unwrap_or(0.0)
+            .round() as usize;
         let crown = if crown_val.abs() > 1e-9 {
             match crown_mode {
                 1 => SkinCrownMode::Absolute(crown_val),
@@ -60,7 +65,12 @@ impl SurfacingToolSession {
             .copied()
             .unwrap_or(0.5)
             .clamp(0.05, 0.95);
-        let min_span = self.params.get("min_span").copied().unwrap_or(0.01).max(1e-4);
+        let min_span = self
+            .params
+            .get("min_span")
+            .copied()
+            .unwrap_or(0.01)
+            .max(1e-4);
         let has_custom = !matches!(crown, SkinCrownMode::Off)
             || crown_flip
             || crown_shape.abs() > 1e-6

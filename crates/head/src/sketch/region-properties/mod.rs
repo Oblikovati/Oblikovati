@@ -152,5 +152,4 @@ pub(crate) fn region_report_sections(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/sketch/region-properties/rows.rs"]
 mod tests;

@@ -96,8 +96,11 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
         METHOD_FREEFORM_GET_CAGE => {
             let args: FreeformGetCageArgs = crate::decode(method, request)?;
             let def = resolve_freeform_def(files, doc_id, args.id, method)?;
-            let result =
-                super::freeform_cage::build_get_cage_result(args.id, &def, cages.get(&(doc_id, args.id)));
+            let result = super::freeform_cage::build_get_cage_result(
+                args.id,
+                &def,
+                cages.get(&(doc_id, args.id)),
+            );
             crate::encode(&result)
         }
         METHOD_FREEFORM_CONVERT_TO_NURBS => {

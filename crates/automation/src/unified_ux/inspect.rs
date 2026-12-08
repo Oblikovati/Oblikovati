@@ -143,7 +143,9 @@ impl InspectStore {
         let evaluation = owner.current_part(files, doc_id).map_err(Error)?;
         let bodies: Vec<&NamedSolid> = evaluation.ordered_bodies().collect();
         if bodies.is_empty() {
-            return Err(Error("inspect.deviationMap: active part has no bodies".into()));
+            return Err(Error(
+                "inspect.deviationMap: active part has no bodies".into(),
+            ));
         }
 
         let (src_body, src_faces) = resolve_body_and_faces(

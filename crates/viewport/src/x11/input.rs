@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::{ViewportButton, ViewportInput, ViewportKey, ViewportModifiers};
+use crate::{ViewportButton, ViewportInput, ViewportModifiers};
 pub(super) fn copied_modifiers(state: u32) -> ViewportModifiers {
     ViewportModifiers {
         shift: state & xlib::ShiftMask != 0,
@@ -54,30 +54,4 @@ fn button_input(pointer: xlib::XButtonEvent) -> Option<ViewportInput> {
     })
 }
 #[cfg(test)]
-#[path = "../../tests/x11_input.rs"]
 mod tests;
-
-pub(super) fn copied_key(symbol: u32, state: u32) -> Option<ViewportKey> {
-    xkb_command(symbol, copied_modifiers(state))
-}
-
-/// Match shortcuts from a decoded XKB symbol, including on a Wayland seat.
-pub(crate) fn xkb_command(symbol: u32, modifiers: ViewportModifiers) -> Option<ViewportKey> {
-    use x11_dl::keysym;
-    let control = modifiers.control && !modifiers.alt && !modifiers.super_key;
-    let control_only = control && !modifiers.shift;
-    let key = match symbol {
-        keysym::XK_s | keysym::XK_S if control_only => ViewportKey::Save,
-        keysym::XK_z | keysym::XK_Z if control_only => ViewportKey::Undo,
-        keysym::XK_y | keysym::XK_Y if control_only => ViewportKey::Redo,
-        keysym::XK_z | keysym::XK_Z if control && modifiers.shift => ViewportKey::Redo,
-        keysym::XK_F2 => ViewportKey::Pan,
-        keysym::XK_F3 => ViewportKey::Zoom,
-        keysym::XK_F4 => ViewportKey::Orbit,
-        keysym::XK_F6 => ViewportKey::Home,
-        keysym::XK_F5 => ViewportKey::Previous,
-        keysym::XK_Escape => ViewportKey::Cancel,
-        _ => return None,
-    };
-    Some(key)
-}

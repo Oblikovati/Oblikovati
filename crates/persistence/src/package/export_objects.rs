@@ -7,7 +7,7 @@ impl DocumentPackage {
     /// Example: `let states = package.restore_export_objects()?;`.
     pub fn restore_export_objects(&self) -> Result<BTreeMap<String, bool>, PackageCodecError> {
         let mut states = BTreeMap::new();
-        let Some(value) = self.root.get("exportObjects") else {
+        let Some(value) = self.root().get("exportObjects") else {
             return Ok(states);
         };
         if value.is_null() {
@@ -51,7 +51,7 @@ impl DocumentPackage {
         }
         let mut candidate = self.clone();
         if states.is_empty() {
-            candidate.root.remove("exportObjects");
+            candidate.root_mut().remove("exportObjects");
             return Ok(candidate);
         }
         let mut section = Mapping::new();
@@ -64,7 +64,7 @@ impl DocumentPackage {
             section.insert(key.as_str().into(), Value::Bool(*exported));
         }
         candidate
-            .root
+            .root_mut()
             .insert("exportObjects".into(), Value::Mapping(section));
         Ok(candidate)
     }

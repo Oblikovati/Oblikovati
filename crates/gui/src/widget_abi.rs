@@ -20,8 +20,12 @@ pub(crate) fn fill_joined_quads(_: &Ui, quads: &[[[f32; 2]; 4]], color: [f32; 4]
 }
 #[path = "widget_dockspace.rs"]
 mod dockspace;
-pub(crate) use dockspace::exchange_model_dock_tab;
-pub(crate) use dockspace::{outer_dockspace, prepare_dock_hit_test, workspace_dockspace};
+pub(crate) use dockspace::{
+    close_dock_tab, dock_tab_is_selected, dock_window_identity, exchange_model_dock_tab,
+    outer_dockspace, prepare_dock_hit_test, workspace_dockspace,
+};
+#[cfg(test)]
+pub(crate) use dockspace::{dock_selected_tab_id, select_dock_tab};
 #[path = "widget_text_projection.rs"]
 mod text_projection;
 pub(crate) use text_projection::{projected_background_text, projected_text};
@@ -46,7 +50,7 @@ pub(crate) use control::{
     input_text_multiline_always, selectable_sized,
 };
 #[cfg(test)]
-#[path = "widget_text_line_advance_tests.rs"]
+#[path = "widget_abi/text_line_advance_tests.rs"]
 mod text_line_advance_tests;
 unsafe extern "C" {
     fn oblikovati_gui_gallery_selectable(
@@ -90,7 +94,6 @@ unsafe extern "C" {
     );
     fn oblikovati_gui_dummy(width: f32, height: f32);
     fn oblikovati_gui_window_is_docked() -> bool;
-    fn oblikovati_gui_close_dock_tab(title: *const std::ffi::c_char);
     fn oblikovati_gui_window_has_dock(title: *const u8) -> bool;
     fn oblikovati_gui_fit_viewport_properties(
         title: *const u8,
@@ -344,7 +347,7 @@ fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, ba
 }
 
 #[cfg(test)]
-#[path = "../tests/widget_abi/native.rs"]
+#[path = "widget_abi/tests.rs"]
 mod tests;
 
 /// Reserve layout space through scalar ABI; example: `dummy(ui, [364.,0.])` keeps the Create grid's width.
@@ -472,19 +475,6 @@ pub(crate) fn icon_button(_: &Ui, label: &str, presentation: IconButtonPresentat
             presentation.show_caption,
         )
     }
-}
-
-/// Compute the exact ImGui window identity, including `###` semantics (#4073).
-/// Example: `dock_window_identity(c"Find###tool")` identifies the stable suffix.
-pub(crate) fn dock_window_identity(title: &std::ffi::CStr) -> u32 {
-    unsafe { imgui::sys::igImHashStr(title.as_ptr(), 0, 0) }
-}
-
-/// Notify ImGui of a validated programmatic dock tab closure (#4073).
-/// Example: `close_dock_tab(ui, c"Tool")` after the owner closes.
-pub(crate) fn close_dock_tab(_ui: &Ui, title: &std::ffi::CStr) {
-    // The live Ui owns the context, and C++ checks the window and tab bar's readiness.
-    unsafe { oblikovati_gui_close_dock_tab(title.as_ptr()) };
 }
 
 /// Find the active draw-list clip bottom; example: align a label within the window clip.

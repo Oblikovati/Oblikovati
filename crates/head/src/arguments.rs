@@ -16,6 +16,14 @@ pub enum HeadCommand {
         options: HeadOptions,
         documents: Vec<PathBuf>,
     },
+    WireStdio {
+        documents: Vec<PathBuf>,
+    },
+    AutomationWindow {
+        options: HeadOptions,
+        listen: String,
+        documents: Vec<PathBuf>,
+    },
 }
 #[derive(Default)]
 struct LaunchArguments {
@@ -23,6 +31,8 @@ struct LaunchArguments {
     documents: Vec<PathBuf>,
     literal_paths: bool,
     frames_seen: bool,
+    wire_stdio: bool,
+    automation_listen: Option<String>,
 }
 /// Validate before opening a native window; example: `parse_arguments(&["--frames".into(), "3".into(), "part.opd".into()])?`.
 pub fn parse_arguments(arguments: &[OsString]) -> Result<HeadCommand, String> {
@@ -53,13 +63,24 @@ impl LaunchArguments {
             self.documents.push(argument.into());
             return Ok(());
         }
+        self.consume_option(argument, text, remaining)
+    }
+    fn consume_option(
+        &mut self,
+        argument: &OsStr,
+        text: &str,
+        remaining: &mut std::slice::Iter<'_, OsString>,
+    ) -> Result<(), String> {
         match text {
             "--" => self.literal_paths = true,
-            "--frames" | "-frames" => self.set_frames(
-                remaining
-                    .next()
-                    .ok_or_else(|| format!("head option {argument:?}: expected --frames N"))?,
-            )?,
+            "--wire-stdio" => self.set_wire_stdio()?,
+            "--automation-listen" => {
+                let addr = require_next_arg(remaining, argument, "--automation-listen HOST:PORT")?;
+                self.set_automation_listen(addr)?;
+            }
+            "--frames" | "-frames" => {
+                self.set_frames(require_next_arg(remaining, argument, "--frames N")?)?;
+            }
             _ => self.named_or_path(argument, text)?,
         }
         Ok(())
@@ -71,12 +92,40 @@ impl LaunchArguments {
         {
             return self.set_frames(OsStr::new(count));
         }
+        if let Some(addr) = text.strip_prefix("--automation-listen=") {
+            return self.set_automation_listen(OsStr::new(addr));
+        }
         if text.starts_with('-') {
             return Err(format!(
-                "head option {argument:?}: expected --frames N or -- before a document path"
+                "head option {argument:?}: expected --frames N, --wire-stdio, --automation-listen ADDR, or -- before a document path"
             ));
         }
         self.documents.push(argument.into());
+        Ok(())
+    }
+    fn set_wire_stdio(&mut self) -> Result<(), String> {
+        if self.wire_stdio {
+            return Err("head option --wire-stdio: expected at most once".into());
+        }
+        if self.automation_listen.is_some() {
+            return Err(
+                "head option --wire-stdio: cannot be combined with --automation-listen".into(),
+            );
+        }
+        self.wire_stdio = true;
+        Ok(())
+    }
+    fn set_automation_listen(&mut self, addr: &OsStr) -> Result<(), String> {
+        if self.automation_listen.is_some() {
+            return Err("head option --automation-listen: expected at most once".into());
+        }
+        if self.wire_stdio {
+            return Err(
+                "head option --automation-listen: cannot be combined with --wire-stdio".into(),
+            );
+        }
+        let text = checked_operand(addr)?;
+        self.automation_listen = Some(text.to_owned());
         Ok(())
     }
     fn set_frames(&mut self, count: &OsStr) -> Result<(), String> {
@@ -90,6 +139,18 @@ impl LaunchArguments {
         Ok(())
     }
     fn into_command(self) -> HeadCommand {
+        if self.wire_stdio {
+            return HeadCommand::WireStdio {
+                documents: self.documents,
+            };
+        }
+        if let Some(listen) = self.automation_listen {
+            return HeadCommand::AutomationWindow {
+                options: self.options,
+                listen,
+                documents: self.documents,
+            };
+        }
         if self.documents.is_empty() {
             return HeadCommand::Window(self.options);
         }
@@ -99,6 +160,17 @@ impl LaunchArguments {
         }
     }
 }
+fn require_next_arg<'a>(
+    remaining: &mut std::slice::Iter<'a, OsString>,
+    argument: &OsStr,
+    expected: &str,
+) -> Result<&'a OsStr, String> {
+    remaining
+        .next()
+        .map(OsString::as_os_str)
+        .ok_or_else(|| format!("head option {argument:?}: expected {expected}"))
+}
+
 fn checked_operand(argument: &OsStr) -> Result<&str, String> {
     argument
         .to_str()

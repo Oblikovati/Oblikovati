@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Decomposed Cucumber `BddWorld` replacing the monolithic 50+ field `ApplicationWorld`.
+
+use crate::{
+    driver::{AppProcess, LaunchMode, WireCaller},
+    input::{InputChannelProvenance, InputProvenanceLedger, OsWindowInfo},
+};
+use oblikovati_api::client::Client;
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
+
+/// Shell & OS window state tracked across black-box application lifecycle steps.
+#[derive(Clone, Debug, Default)]
+pub struct ShellBddState {
+    pub active_document_id: Option<u64>,
+    pub active_document_name: Option<String>,
+    pub open_documents: Vec<(String, u64)>,
+    pub last_search_hits: Vec<String>,
+    pub last_capture_path: Option<PathBuf>,
+    pub os_window: Option<OsWindowInfo>,
+    pub accessibility_bus_available: bool,
+    pub body_properties_requested: bool,
+    pub body_properties_open: bool,
+}
+
+/// 2D and 3D sketch authoring state tracked across sketch BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct SketchBddState {
+    pub active_sketch_index: Option<i64>,
+    pub entity_count: usize,
+    pub last_dof: Option<i64>,
+    pub active_sketch3d_id: Option<i64>,
+    pub dof_indicators_visible: bool,
+}
+
+/// Solid-modeling / part feature state tracked across solid-model BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct PartBddState {
+    pub last_feature_id: Option<i64>,
+    pub last_volume_cm3: Option<f64>,
+    pub last_area_cm2: Option<f64>,
+    pub last_face_count: Option<i64>,
+    pub verified_planar_faces: usize,
+    pub reference_key_count: usize,
+}
+
+/// Assembly occurrence & grounding state tracked across assembly BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct AssemblyBddState {
+    pub occurrence_names: Vec<String>,
+    pub grounded_occurrences: Vec<String>,
+}
+
+/// Drawing sheet & view state tracked across drawing BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct DrawingBddState {
+    pub sheet_names: Vec<String>,
+    pub active_sheet: Option<String>,
+    pub view_names: Vec<String>,
+}
+
+/// Strictly black-box Cucumber world decomposed by bounded context.
+#[derive(cucumber::World)]
+#[world(init = Self::new)]
+pub struct BddWorld {
+    pub process: Option<AppProcess>,
+    pub checkout_root: PathBuf,
+    pub scratch_dir: Option<tempfile::TempDir>,
+    pub provenance: InputProvenanceLedger,
+    pub shell: ShellBddState,
+    pub sketch: SketchBddState,
+    pub part: PartBddState,
+    pub assembly: AssemblyBddState,
+    pub drawing: DrawingBddState,
+}
+
+impl fmt::Debug for BddWorld {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BddWorld")
+            .field("running", &self.process.is_some())
+            .field("checkout_root", &self.checkout_root)
+            .field("shell", &self.shell)
+            .field("sketch", &self.sketch)
+            .field("part", &self.part)
+            .field("assembly", &self.assembly)
+            .field("drawing", &self.drawing)
+            .finish()
+    }
+}
+
+impl BddWorld {
+    /// Construct a fresh world with default live-window acceptance provenance.
+    pub fn new() -> Self {
+        let checkout_root = crate::snapshot::resolve_verified_root()
+            .unwrap_or_else(|e| panic!("pinned MCAD-Scenarios snapshot: {e}"));
+        Self {
+            process: None,
+            checkout_root,
+            scratch_dir: None,
+            provenance: InputProvenanceLedger::from_env(),
+            shell: ShellBddState::default(),
+            sketch: SketchBddState::default(),
+            part: PartBddState::default(),
+            assembly: AssemblyBddState::default(),
+            drawing: DrawingBddState::default(),
+        }
+    }
+
+    /// Launch a fresh live native `oblikovati` process and verify its OS window mapped.
+    pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
+        self.shutdown_app();
+        let mode = LaunchMode::from_env();
+        let proc = AppProcess::spawn(mode, documents)?;
+        #[cfg(target_os = "linux")]
+        if mode == LaunchMode::LiveWindowTcp {
+            let win = proc.wait_for_os_window(150)?;
+            self.shell.os_window = Some(win);
+            self.shell.accessibility_bus_available =
+                crate::input::NativeOsInput::probe_accessibility_bus();
+        }
+        self.process = Some(proc);
+        Ok(())
+    }
+
+    /// Resolve a pinned fixture path inside the verified `MCAD-Scenarios` checkout.
+    pub fn pinned_fixture(&self, relative: &str) -> Result<PathBuf, String> {
+        crate::snapshot::pinned_fixture_path(&self.checkout_root, relative)
+    }
+
+    /// Copy a pinned fixture into a disposable per-scenario temporary directory.
+    pub fn copy_pinned_fixture(&mut self, relative: &str) -> Result<PathBuf, String> {
+        let source = self.pinned_fixture(relative)?;
+        let dir = self.ensure_scratch_dir()?;
+        let name = source
+            .file_name()
+            .ok_or_else(|| format!("fixture {relative:?}: missing filename"))?;
+        let dest = dir.join(name);
+        std::fs::copy(&source, &dest).map_err(|e| {
+            format!(
+                "copy fixture {} -> {}: {e}",
+                source.display(),
+                dest.display()
+            )
+        })?;
+        Ok(dest)
+    }
+
+    /// Obtain a typed [`oblikovati_api::client::Client`] bound to the live process.
+    pub fn client(&self) -> Result<Client<&WireCaller>, String> {
+        self.app().map(AppProcess::client)
+    }
+
+    /// Borrow the active black-box [`AppProcess`].
+    pub fn app(&self) -> Result<&AppProcess, String> {
+        self.process
+            .as_ref()
+            .ok_or_else(|| "no active oblikovati process; start the application first".into())
+    }
+
+    /// Record an input action into the scenario provenance ledger.
+    pub fn record_input(
+        &mut self,
+        action: impl Into<String>,
+        provenance: InputChannelProvenance,
+    ) -> Result<(), String> {
+        self.provenance.record(action, provenance)
+    }
+
+    /// Verify acceptance provenance and gracefully shut down the child process.
+    pub fn shutdown_app(&mut self) {
+        if let Some(mut proc) = self.process.take() {
+            proc.shutdown();
+        }
+    }
+
+    fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
+        if self.scratch_dir.is_none() {
+            self.scratch_dir =
+                Some(tempfile::tempdir().map_err(|e| format!("create scenario scratch dir: {e}"))?);
+        }
+        Ok(self
+            .scratch_dir
+            .as_ref()
+            .expect("scratch dir initialized")
+            .path())
+    }
+}
+
+impl Default for BddWorld {
+    fn default() -> Self {
+        Self::new()
+    }
+}

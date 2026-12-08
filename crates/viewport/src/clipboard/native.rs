@@ -305,7 +305,6 @@ fn create_hidden_window(
 }
 
 #[cfg(test)]
-#[path = "../../tests/clipboard/native.rs"]
 mod tests;
 
 impl super::ViewportClipboard for NativeClipboardEndpoint {

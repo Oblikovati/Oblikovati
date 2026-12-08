@@ -15,7 +15,8 @@ impl NativeHeadWindow {
     ) -> Result<Self, String> {
         let wake = ViewportWake::new()?;
         view.submit(&ViewportScene {
-            background: [0.; 3],
+            // Go Dark's empty-document chrome clear `#1f1f24` (sRGB [31, 31, 36]) in linear RGB.
+            background: [0.0137, 0.0137, 0.0176],
             triangles: Vec::new(),
         })?;
         let clipboard =
@@ -131,7 +132,7 @@ impl NativeHeadWindow {
         extent: [u32; 2],
         capture_files: Box<dyn crate::WindowCaptureFiles>,
     ) -> Result<Self, String> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         let context_lease = crate::test_context::acquire();
         validate_window_extent(extent)?;
         let options = ViewportOptions {
@@ -165,7 +166,8 @@ impl NativeHeadWindow {
             (view, adapter)
         };
         view.submit(&ViewportScene {
-            background: [0.; 3],
+            // Go Dark's empty-document chrome clear `#1f1f24` (sRGB [31, 31, 36]) in linear RGB.
+            background: [0.0137, 0.0137, 0.0176],
             triangles: Vec::new(),
         })?;
         #[cfg(target_os = "linux")]
@@ -197,7 +199,7 @@ impl NativeHeadWindow {
             current_scene: None,
             scene_depth_bounds: None,
             presentation_bounds: None,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             presentation_bounds_refreshes: 0,
             preview_background: None,
             sketch_scene: None,
@@ -226,7 +228,7 @@ impl NativeHeadWindow {
             gui_epoch: crate::clock::Instant::now(),
             input_batch_now: None,
             clipboard,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             _context_lease: context_lease,
         })
     }

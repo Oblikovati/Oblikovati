@@ -4,7 +4,9 @@
 use super::{freeform_api::FreeformCageState, freeform_cage::build_get_cage_result};
 use crate::{
     PartTopologyAccess, PartUpdateAccess,
-    feature_lifecycle::surfacing_detail::{FeatureDetailContext, build_rich_detail, collect_outputs},
+    feature_lifecycle::surfacing_detail::{
+        FeatureDetailContext, build_rich_detail, collect_outputs,
+    },
 };
 use oblikovati_api::{
     Error,
@@ -44,7 +46,12 @@ pub(super) fn convert_to_nurbs<O: TransactionObserver, W: WorkspaceObserver, F: 
         let feat = snapshot
             .work_geometry
             .get(FeatureId(args.id))
-            .map_err(|_| Error(format!("freeform.convertToNurbs: no feature with id {}", args.id)))?;
+            .map_err(|_| {
+                Error(format!(
+                    "freeform.convertToNurbs: no feature with id {}",
+                    args.id
+                ))
+            })?;
         let PartFeatureDefinition::Freeform(def) = feat.definition() else {
             return Err(Error(format!(
                 "freeform.convertToNurbs: feature {} is a {}, not a freeform body",
@@ -71,9 +78,8 @@ pub(super) fn convert_to_nurbs<O: TransactionObserver, W: WorkspaceObserver, F: 
         let existing = evaluation
             .ordered_body_outputs()
             .find(|(fid, _)| *fid == FeatureId(args.id));
-        let superseded = existing.and_then(|(_, body)| {
-            body.body_reference_key(history, guid).map(hex_encode).ok()
-        });
+        let superseded = existing
+            .and_then(|(_, body)| body.body_reference_key(history, guid).map(hex_encode).ok());
         let cage_state = cages.get(&(doc_id, args.id));
         let has_cage_edits = cage_state.is_some_and(|st| {
             !st.vertex_offsets.is_empty() || !st.edge_creases.is_empty() || st.level > 0
@@ -86,8 +92,7 @@ pub(super) fn convert_to_nurbs<O: TransactionObserver, W: WorkspaceObserver, F: 
                 oblikovati_martensite::TransientBrepRegistry::new()
                     .create_from_model_definition(&exported)
                     .is_ok()
-            }
-        {
+            } {
             exported
         } else {
             cage_to_nurbs_body(&freeform_def, cage_state)
@@ -97,11 +102,9 @@ pub(super) fn convert_to_nurbs<O: TransactionObserver, W: WorkspaceObserver, F: 
 
     let mut surface_model = body_model;
     surface_model.solid = false;
-    let base_def = NonParametricBaseDefinition::new(
-        surface_model,
-        NonParametricBaseOutputType::Surface,
-    )
-    .map_err(Error)?;
+    let base_def =
+        NonParametricBaseDefinition::new(surface_model, NonParametricBaseOutputType::Surface)
+            .map_err(Error)?;
     let requested_name = args.name.trim().to_string();
     let replace = args.replace;
     let source_fid = FeatureId(args.id);
@@ -160,7 +163,12 @@ pub(super) fn convert_to_nurbs<O: TransactionObserver, W: WorkspaceObserver, F: 
         .features()
         .iter()
         .position(|f| f.id() == new_fid)
-        .ok_or_else(|| Error(format!("freeform.convertToNurbs: feature {} missing", new_fid.0)))?;
+        .ok_or_else(|| {
+            Error(format!(
+                "freeform.convertToNurbs: feature {} missing",
+                new_fid.0
+            ))
+        })?;
     let feat = snapshot
         .work_geometry
         .get(new_fid)
@@ -262,10 +270,26 @@ fn cage_to_nurbs_body(
             poles_u: 2,
             poles_v: 2,
             poles: vec![
-                BsplinePoint3 { x: p0[0], y: p0[1], z: p0[2] },
-                BsplinePoint3 { x: p3[0], y: p3[1], z: p3[2] },
-                BsplinePoint3 { x: p1[0], y: p1[1], z: p1[2] },
-                BsplinePoint3 { x: p2[0], y: p2[1], z: p2[2] },
+                BsplinePoint3 {
+                    x: p0[0],
+                    y: p0[1],
+                    z: p0[2],
+                },
+                BsplinePoint3 {
+                    x: p3[0],
+                    y: p3[1],
+                    z: p3[2],
+                },
+                BsplinePoint3 {
+                    x: p1[0],
+                    y: p1[1],
+                    z: p1[2],
+                },
+                BsplinePoint3 {
+                    x: p2[0],
+                    y: p2[1],
+                    z: p2[2],
+                },
             ],
             weights: None,
             knots_u: vec![0.0, 0.0, 1.0, 1.0],
@@ -292,7 +316,9 @@ fn cage_to_nurbs_body(
         edges: Vec::new(),
         faces: model_faces,
         lumps: vec![BrepLumpModel {
-            shells: vec![BrepShellModel { faces: face_indices }],
+            shells: vec![BrepShellModel {
+                faces: face_indices,
+            }],
             wires: Vec::new(),
         }],
     }

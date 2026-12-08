@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shared declarative specification, slice callbacks, panel builder, and real `RecipeCodec`
+//! used by all vertical Part `FeatureSlice` modules.
+
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{part::PartFeatureDefinition, work_plane::WorkPlaneRecipe},
+};
+use oblikovati_api::{
+    types::{BASE_ENVIRONMENT, ButtonStyle, PART_RIBBON},
+    wire::{EditFeatureArgs, FeatureScalar},
+};
+use oblikovati_command_core::{
+    BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
+    PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, RecipeCodec, SelectorKind,
+    ShortcutChord, ToolLaunchMode, TriggerMode, WireEndpoint,
+};
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
+use std::collections::BTreeMap;
+
+/// Static metadata owned by one vertical Part feature slice.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PartSliceMeta {
+    pub(crate) command_id: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) tab: &'static str,
+    pub(crate) category: &'static str,
+    pub(crate) alias: &'static str,
+    pub(crate) primary_word: &'static str,
+    pub(crate) aliases: &'static [&'static str],
+    pub(crate) syntax: &'static str,
+    pub(crate) prompt: &'static str,
+    pub(crate) options: &'static [&'static str],
+    pub(crate) default_chord: Option<&'static str>,
+    pub(crate) button_style: ButtonStyle,
+    pub(crate) min_picks: usize,
+    pub(crate) supports_dim_input: bool,
+    pub(crate) wire_endpoints: &'static [WireEndpoint],
+}
+
+/// Declarative control blueprint owned by a feature slice's `PropertyPanelSpec`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum FieldBlueprint {
+    Selector {
+        id: &'static str,
+        label: &'static str,
+        kind: SelectorKind,
+        min_count: usize,
+        max_count: Option<usize>,
+    },
+    Quantity {
+        id: &'static str,
+        label: &'static str,
+        dimension: Dimension,
+        default_expr: &'static str,
+    },
+    Choice {
+        id: &'static str,
+        label: &'static str,
+        options: &'static [&'static str],
+        default_selected: &'static str,
+        radio: bool,
+    },
+    Toggle {
+        id: &'static str,
+        label: &'static str,
+        default_checked: bool,
+    },
+}
+
+/// Declarative section grouping controls in a feature's `PropertyPanelSpec`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SectionBlueprint {
+    pub(crate) id: &'static str,
+    pub(crate) title: &'static str,
+    pub(crate) collapsed: bool,
+    pub(crate) fields: &'static [FieldBlueprint],
+}
+
+/// Slice-owned Browser Edit hydration callback.
+pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &ParameterSheet) -> InitialPanelValues;
+
+/// Slice-owned `METHOD_FEATURES_GET` scalar extraction callback.
+pub(crate) type FeatureScalarsFn =
+    fn(&PartFeatureDefinition, &ParameterSheet) -> Vec<FeatureScalar>;
+
+/// Slice-owned `METHOD_FEATURES_EDIT` non-destructive mutation callback.
+pub(crate) type ApplyEditFn = fn(
+    &mut PartDocument,
+    &mut PartEvaluationService,
+    &PartFeatureDefinition,
+    &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError>;
+
+/// Complete declarative contract and vertical callbacks for one `PartFeatureKind` slice.
+#[derive(Clone, Copy)]
+pub(crate) struct PartSliceSpec {
+    pub(crate) meta: PartSliceMeta,
+    pub(crate) sections: &'static [SectionBlueprint],
+    pub(crate) primary_quantity_id: Option<&'static str>,
+    pub(crate) require_positive_primary: bool,
+    pub(crate) hydrate_edit: HydrateEditFn,
+    pub(crate) scalars: FeatureScalarsFn,
+    pub(crate) apply_edit: ApplyEditFn,
+}
+
+/// Hydrated panel values used when opening a slice in `ToolLaunchMode::Edit`.
+pub(crate) type InitialPanelValues = BTreeMap<String, PanelValue>;
+
+/// Build an [`InitialPanelValues`] map from `(id, value)` pairs.
+pub(crate) fn panel_map<const N: usize>(pairs: [(&str, PanelValue); N]) -> InitialPanelValues {
+    pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()
+}
+
+/// Format a numeric scalar as a `PanelValue::Expression` with `unit`.
+pub(crate) fn expr_val(value: f64, unit: &str) -> PanelValue {
+    PanelValue::Expression(format!("{value:.4} {unit}"))
+}
+
+/// Wrap one or more selection tags as a `PanelValue::Selection`.
+pub(crate) fn sel_val(items: Vec<String>) -> PanelValue {
+    PanelValue::Selection(items)
+}
+
+/// Build the canonical [`CommandDescriptor`] for one Part slice.
+pub(crate) fn build_descriptor(spec: &PartSliceSpec) -> CommandDescriptor {
+    let m = &spec.meta;
+    let mut desc = CommandDescriptor::builtin(m.command_id, m.label);
+    desc.ribbon = PART_RIBBON;
+    desc.tab = m.tab.into();
+    desc.category = m.category.into();
+    desc.environment = BASE_ENVIRONMENT;
+    desc.availability = CommandAvailability::RequiresActiveDocument;
+    desc.alias = m.alias.into();
+    desc.button_style = m.button_style;
+    desc.tooltip_title = m.label.into();
+    desc.tooltip_expanded = m.syntax.into();
+    desc.keywords = build_keywords(m);
+    desc
+}
+
+fn build_keywords(m: &PartSliceMeta) -> Vec<String> {
+    let mut words = vec![
+        "part".into(),
+        m.label.to_ascii_lowercase(),
+        m.primary_word.to_ascii_lowercase(),
+        m.alias.to_ascii_lowercase(),
+    ];
+    words.extend(m.aliases.iter().map(|a| a.to_ascii_lowercase()));
+    words
+}
+
+/// Build the canonical [`BindableOperation`] list (enforcing ADR-0048 modifier chords).
+pub(crate) fn build_bindings(spec: &PartSliceSpec) -> Vec<BindableOperation> {
+    let m = &spec.meta;
+    let chord = m
+        .default_chord
+        .map(|raw| ShortcutChord::parse(raw).expect("Part slice default chord obeys ADR-0048"));
+    vec![BindableOperation {
+        operation_id: m.command_id.into(),
+        command_id: m.command_id.into(),
+        display_name: m.label.into(),
+        scope: BindingScope::Environment(BASE_ENVIRONMENT),
+        trigger: TriggerMode::PressOnce,
+        default_chord: chord,
+    }]
+}
+
+/// Build the canonical [`CommandBarGrammar`] for one Part slice.
+pub(crate) fn build_grammar(spec: &PartSliceSpec) -> CommandBarGrammar {
+    let m = &spec.meta;
+    let mut aliases = Vec::with_capacity(1 + m.aliases.len());
+    push_unique_alias(&mut aliases, m.alias, m.primary_word);
+    for alias in m.aliases {
+        push_unique_alias(&mut aliases, alias, m.primary_word);
+    }
+    CommandBarGrammar {
+        primary_word: m.primary_word.into(),
+        aliases,
+        syntax: m.syntax.into(),
+        prompt_options: m.options.iter().map(|s| (*s).into()).collect(),
+    }
+}
+
+fn push_unique_alias(out: &mut Vec<String>, candidate: &str, primary: &str) {
+    if candidate.is_empty() || candidate.eq_ignore_ascii_case(primary) {
+        return;
+    }
+    if !out.iter().any(|item| item.eq_ignore_ascii_case(candidate)) {
+        out.push(candidate.into());
+    }
+}
+
+/// Build a [`PropertyPanelSpec`] from static blueprints plus live field overrides.
+pub(crate) fn build_panel(
+    spec: &PartSliceSpec,
+    mode: ToolLaunchMode,
+    values: &BTreeMap<String, PanelValue>,
+) -> PropertyPanelSpec {
+    let title = match mode {
+        ToolLaunchMode::Create => spec.meta.label.to_owned(),
+        ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
+    };
+    let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
+    panel.sections = spec
+        .sections
+        .iter()
+        .map(|sec| build_section(sec, values))
+        .collect();
+    panel
+}
+
+fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelSection {
+    let controls = sec
+        .fields
+        .iter()
+        .map(|field| build_control(*field, values))
+        .collect();
+    PanelSection {
+        id: sec.id.into(),
+        title: sec.title.into(),
+        collapsed: sec.collapsed,
+        controls,
+    }
+}
+
+fn build_control(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+    match field {
+        FieldBlueprint::Selector { .. } => build_selector_field(field, values),
+        FieldBlueprint::Quantity { .. } => build_quantity_field(field, values),
+        FieldBlueprint::Choice { .. } => build_choice_field(field, values),
+        FieldBlueprint::Toggle { .. } => build_toggle_field(field, values),
+    }
+}
+
+fn build_selector_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Selector {
+        id,
+        label,
+        kind,
+        min_count,
+        max_count,
+    } = field
+    else {
+        unreachable!()
+    };
+    selector_control(id, label, kind, (min_count, max_count), values)
+}
+
+fn build_quantity_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Quantity {
+        id,
+        label,
+        dimension,
+        default_expr,
+    } = field
+    else {
+        unreachable!()
+    };
+    quantity_control(id, label, dimension, default_expr, values)
+}
+
+fn build_choice_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Choice {
+        id,
+        label,
+        options,
+        default_selected,
+        radio,
+    } = field
+    else {
+        unreachable!()
+    };
+    choice_control(id, label, options, default_selected, radio, values)
+}
+
+fn build_toggle_field(
+    field: FieldBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let FieldBlueprint::Toggle {
+        id,
+        label,
+        default_checked,
+    } = field
+    else {
+        unreachable!()
+    };
+    toggle_control(id, label, default_checked, values)
+}
+
+fn selector_control(
+    id: &str,
+    label: &str,
+    kind: SelectorKind,
+    bounds: (usize, Option<usize>),
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let selected_count = match values.get(id) {
+        Some(PanelValue::Selection(items)) => items.len(),
+        _ => 0,
+    };
+    PanelControlSpec::Selector {
+        id: id.into(),
+        label: label.into(),
+        kind,
+        min_count: bounds.0,
+        max_count: bounds.1,
+        selected_count,
+    }
+}
+
+fn quantity_control(
+    id: &str,
+    label: &str,
+    dimension: Dimension,
+    default_expr: &str,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let expression = match values.get(id) {
+        Some(PanelValue::Expression(expr)) => expr.clone(),
+        _ => default_expr.into(),
+    };
+    PanelControlSpec::QuantityInput {
+        id: id.into(),
+        label: label.into(),
+        dimension,
+        expression,
+        parameter_menu: true,
+    }
+}
+
+fn choice_control(
+    id: &str,
+    label: &str,
+    options: &[&str],
+    default_selected: &str,
+    radio: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let selected = match values.get(id) {
+        Some(PanelValue::Choice(choice)) => choice.clone(),
+        _ => default_selected.into(),
+    };
+    PanelControlSpec::EnumChoice {
+        id: id.into(),
+        label: label.into(),
+        options: options.iter().map(|s| (*s).into()).collect(),
+        selected,
+        radio,
+    }
+}
+
+fn toggle_control(
+    id: &str,
+    label: &str,
+    default_checked: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let checked = match values.get(id) {
+        Some(PanelValue::Toggle(flag)) => *flag,
+        _ => default_checked,
+    };
+    PanelControlSpec::Toggle {
+        id: id.into(),
+        label: label.into(),
+        checked,
+    }
+}
+
+/// Real `RecipeCodec<PartFeatureDefinition>` delegating to the versioned `WorkPlaneRecipe`.
+pub(crate) fn part_recipe_codec() -> RecipeCodec<PartFeatureDefinition> {
+    RecipeCodec {
+        section: "partFeature",
+        schema_version: 1,
+        encode: encode_part_definition,
+        decode: decode_part_definition,
+    }
+}
+
+fn encode_part_definition(def: &PartFeatureDefinition) -> Result<Vec<u8>, DomainError> {
+    serde_json::to_vec(&def.recipe()).map_err(|err| DomainError::Validation {
+        subject: "partFeature.encode".into(),
+        expected: err.to_string(),
+    })
+}
+
+fn decode_part_definition(bytes: &[u8]) -> Result<PartFeatureDefinition, DomainError> {
+    let recipe: WorkPlaneRecipe =
+        serde_json::from_slice(bytes).map_err(|err| DomainError::Validation {
+            subject: "partFeature.decode".into(),
+            expected: err.to_string(),
+        })?;
+    PartFeatureDefinition::from_recipe(recipe).map_err(|err| DomainError::Validation {
+        subject: "partFeature.from_recipe".into(),
+        expected: err.to_string(),
+    })
+}

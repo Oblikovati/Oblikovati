@@ -2,7 +2,7 @@
 //! Desktop window lifetime and document-owned frame dispatch. Native UI and model display remain open.
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
 #[macro_use]
-#[path = "../tests/document_fixture_path.rs"]
+#[path = "unit_tests/document_fixture_path.rs"]
 mod document_fixture_path;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
 mod accessibility;
@@ -22,12 +22,11 @@ mod native_services;
 mod part_view_display;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod sketch_points_xlsx;
-#[cfg(all(test, target_os = "linux"))]
-#[path = "../../gui/src/test_context.rs"]
-mod test_context;
-#[cfg(all(test, target_os = "windows"))]
-#[path = "../../gui/src/test_context_lease.rs"]
-mod test_context;
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows")
+))]
+pub(crate) use oblikovati_gui::test_context_lease as test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -147,12 +146,21 @@ pub use selection_preferences::SelectionPreferenceAccess;
 mod part_scene;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use owner::surfacing_viewport::{
-    SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR,
-    SURFACING_HULL_COLOR, SURFACING_ISOPARM_COLOR,
+    SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR, SURFACING_HULL_COLOR,
+    SURFACING_ISOPARM_COLOR,
 };
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub mod runtime;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[doc(hidden)]
+// Legacy T11/T12 quarantine: retained strictly for white-box head/tests harnesses.
 pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub use runtime::run_desktop_documents;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub use runtime::{DesktopRuntime, DisplayHost};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod observations;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -181,14 +189,55 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
         }
         HeadCommand::Window(options) => launch_documents(options, &[]),
         HeadCommand::OpenDocuments { options, documents } => launch_documents(options, &documents),
+        HeadCommand::WireStdio { documents } => launch_wire_stdio(&documents),
+        HeadCommand::AutomationWindow {
+            options,
+            listen,
+            documents,
+        } => launch_automation_window(options, &listen, &documents),
     }
 }
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> Result<(), String> {
-    run_native_documents(options, documents).map(|_| ())
+    let dir = addin_discovery::addin_directory(
+        std::env::var_os("OBK_ADDINS_DIR").as_deref(),
+        std::env::current_exe(),
+    );
+    let has_native_addins =
+        addin_discovery::discover_addins(&addin_discovery::NativeAddInDirectoryReader, &dir)
+            .is_ok_and(|libs| !libs.is_empty());
+    if has_native_addins {
+        // Temporary bridge until #4298 migrates native C-ABI add-in startup onto DesktopRuntime.
+        return native::run_native_documents(options, documents).map(|_| ());
+    }
+    runtime::run_desktop_documents(options, documents).map(|_| ())
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {
+    Err("desktop target: expected a Windows or Linux desktop".into())
+}
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn launch_wire_stdio(documents: &[std::path::PathBuf]) -> Result<(), String> {
+    runtime::run_wire_stdio(documents)
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn launch_wire_stdio(_: &[std::path::PathBuf]) -> Result<(), String> {
+    Err("desktop target: expected a Windows or Linux desktop".into())
+}
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn launch_automation_window(
+    options: HeadOptions,
+    listen: &str,
+    documents: &[std::path::PathBuf],
+) -> Result<(), String> {
+    runtime::run_desktop_documents_with_automation(options, documents, Some(listen)).map(|_| ())
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn launch_automation_window(
+    _: HeadOptions,
+    _: &str,
+    _: &[std::path::PathBuf],
+) -> Result<(), String> {
     Err("desktop target: expected a Windows or Linux desktop".into())
 }
 fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
@@ -197,17 +246,22 @@ fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/fixture_color.rs"]
+#[path = "unit_tests/fixture_color.rs"]
 mod fixture_color;
 
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
-#[path = "../tests/drawing_fixture_replay.rs"]
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows")
+))]
+#[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
-#[cfg(test)]
+#[cfg(all(
+    any(test, feature = "test-support"),
+    any(target_os = "linux", target_os = "windows", target_arch = "wasm32")
+))]
 #[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod scene_fixture;
+use oblikovati_model::test_sketch_prism as scene_fixture;
 
 #[cfg(any(
     target_os = "linux",
@@ -219,10 +273,10 @@ mod scene_fixture;
 mod placement_input;
 
 #[cfg(test)]
-#[path = "../tests/placement_inputs.rs"]
+#[path = "unit_tests/placement_test_inputs.rs"]
 mod placement_test_inputs;
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
-#[path = "../tests/placement_samples.rs"]
+#[path = "unit_tests/placement_test_samples.rs"]
 mod placement_test_samples;
 
 mod sketch_edit;
@@ -263,6 +317,25 @@ mod dimension_annotations;
 pub use dimension_annotations::{HeadDimensionAnnotation, HeadDimensionAnnotations};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use owner::owner_precise_input::HeadConstraintMark;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod owner_rules;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_command_bar;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_rules;
+
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+#[allow(dead_code)]
+pub mod test_memory_files;
+
+#[cfg(all(
+    feature = "test-support",
+    any(target_os = "linux", target_os = "windows", target_arch = "wasm32")
+))]
+#[doc(hidden)]
+pub mod legacy_bdd_bridge;
+
+#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+#[path = "unit_tests/isolation.rs"]
+pub(crate) mod test_isolation;

@@ -7,7 +7,8 @@ use std::path::Path;
 const DEFAULT_PPM: f64 = 2835.0;
 
 #[derive(Clone, Debug)]
-pub(crate) struct DecodedSketchImage {
+#[doc(hidden)]
+pub struct DecodedSketchImage {
     pub width: u32,
     pub height: u32,
     /// Physical `[width, height]` in model centimeters.
@@ -152,7 +153,8 @@ fn decode_png(bytes: &[u8]) -> Option<DecodedSketchImage> {
 }
 
 /// Produce oriented RGBA8 pixels with optional chroma-key transparency masking.
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(any(test, feature = "test-support"), target_os = "linux"))]
+#[allow(dead_code)]
 pub(crate) fn render_oriented_rgba(
     img: &DecodedSketchImage,
     orientation: SketchImageOrientation,

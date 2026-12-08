@@ -22,4 +22,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         }
         Ok(())
     }
+
+    pub(super) fn sync_after_tx(&mut self, prefix: &str) -> Result<(), Error> {
+        self.synchronize_drawing_references();
+        self.synchronize_assembly_references()
+            .map_err(|e| Error(format!("{prefix}; reference synchronization failed: {e}")))
+    }
 }

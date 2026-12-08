@@ -15,18 +15,6 @@ struct StoredResource {
     value: String,
 }
 
-pub(super) fn decode_streams(
-    root: &Mapping,
-) -> Result<BTreeMap<String, Vec<u8>>, PackageCodecError> {
-    let encoded: BTreeMap<String, String> = section_entries(root, "data")?;
-    encoded
-        .into_iter()
-        .map(|(name, value)| {
-            decode_base64(&format!("data stream {name:?}"), &value).map(|bytes| (name, bytes))
-        })
-        .collect()
-}
-
 pub(super) fn decode_resources(
     root: &Mapping,
 ) -> Result<BTreeMap<String, PackageResource>, PackageCodecError> {

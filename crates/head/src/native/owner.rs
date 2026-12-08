@@ -3,13 +3,15 @@
 use super::{ViewportWake, preferences};
 
 #[derive(Clone)]
-pub(super) struct NativeOwnerWake(pub(super) ViewportWake);
+#[doc(hidden)]
+pub struct NativeOwnerWake(pub ViewportWake);
 impl oblikovati_automation::dispatch::DispatchWakeup for NativeOwnerWake {
     fn wake(&self) -> Result<(), String> {
         self.0.wake()
     }
 }
-pub(super) type NativeDesktopOwner = crate::DesktopOwner<
+#[doc(hidden)]
+pub type NativeDesktopOwner = crate::DesktopOwner<
     crate::DesktopObservations,
     crate::DesktopObservations,
     oblikovati_persistence::file_access::NativeDocumentFiles,
@@ -17,11 +19,11 @@ pub(super) type NativeDesktopOwner = crate::DesktopOwner<
     crate::DesktopObservations,
     NativeOwnerWake,
 >;
-#[cfg(test)]
-pub(super) fn native_owner(wake: ViewportWake) -> Result<NativeDesktopOwner, String> {
+#[cfg(any(test, feature = "test-support"))]
+pub fn native_owner(wake: ViewportWake) -> Result<NativeDesktopOwner, String> {
     native_owner_at(wake, &preferences::native_config_directory()?)
 }
-pub(super) fn native_owner_at(
+pub fn native_owner_at(
     wake: ViewportWake,
     directory: &std::path::Path,
 ) -> Result<NativeDesktopOwner, String> {
@@ -71,10 +73,11 @@ pub(super) fn native_owner_at(
         u64::from(std::process::id()),
     )))
 }
-#[cfg(test)]
-pub(super) type NativeScriptDesktop = crate::DesktopScripts<NativeDesktopOwner>;
-#[cfg(test)]
-pub(super) fn native_script_owner(wake: ViewportWake) -> Result<NativeScriptDesktop, String> {
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub type NativeScriptDesktop = crate::DesktopScripts<NativeDesktopOwner>;
+#[cfg(any(test, feature = "test-support"))]
+pub fn native_script_owner(wake: ViewportWake) -> Result<NativeScriptDesktop, String> {
     let owner = native_owner(wake)?;
     Ok(crate::DesktopScripts::new(
         owner,
@@ -82,7 +85,7 @@ pub(super) fn native_script_owner(wake: ViewportWake) -> Result<NativeScriptDesk
         oblikovati_script::ScriptLimits::gui(),
     ))
 }
-pub(super) fn native_script_engine() -> Result<oblikovati_script::IsolatedLuaEngine, String> {
+pub fn native_script_engine() -> Result<oblikovati_script::IsolatedLuaEngine, String> {
     let executable = std::env::current_exe()
         .map_err(|cause| format!("desktop script worker: expected current executable: {cause}"))?;
     Ok(oblikovati_script::IsolatedLuaEngine::new(

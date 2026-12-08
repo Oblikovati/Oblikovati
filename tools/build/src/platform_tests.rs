@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+use super::*;
+
+#[test]
+fn legacy_matrix_is_complete_and_rust_artifacts_are_isolated() {
+    let names = artifact_names("0.000200.1.0-nightly.26101012").unwrap();
+    assert_eq!(names.len(), 9);
+    assert_eq!(
+        names.iter().filter(|name| name.contains("-cli-")).count(),
+        6
+    );
+    assert!(
+        names
+            .iter()
+            .all(|name| name.starts_with("oblikovati-rust-"))
+    );
+    assert!(
+        names
+            .iter()
+            .any(|name| name.ends_with("macos-universal.zip"))
+    );
+    for entry in PLATFORMS {
+        assert_eq!(platform(entry.target).unwrap().suffix, entry.suffix);
+    }
+    assert!(platform("unknown").is_err());
+    for version in ["../../escape", "$(id)", "1.2.3", "1.2.3.4\n", "1.2.3.4-rc"] {
+        assert!(artifact_names(version).is_err());
+    }
+}
+
+#[test]
+fn macos_platforms_decline_the_retired_sonoma_runner() {
+    for entry in PLATFORMS
+        .iter()
+        .filter(|entry| entry.target.ends_with("apple-darwin"))
+    {
+        assert_ne!(
+            entry.runner, "macos-14",
+            "macOS platform {:?}: expected a supported GitHub runner after 2026-11-02",
+            entry
+        );
+    }
+}
+#[test]
+fn universal_package_declines_the_retired_sonoma_runner() {
+    let workflow = include_str!("../../../.github/workflows/build.yml");
+    assert!(
+        !workflow.contains("runs-on: macos-14"),
+        "universal package workflow: expected a supported GitHub runner after 2026-11-02"
+    );
+}
+
+#[test]
+fn rust_ci_runs_for_the_working_branch() {
+    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    assert!(workflow.contains("branches: [rust, rust-work]"));
+    assert!(workflow.contains("cargo xtask ci-native"));
+    assert!(workflow.contains("cargo xtask wasm-tools --check-only"));
+    assert!(workflow.contains("cargo xtask wasm-check"));
+    assert!(workflow.contains("cargo xtask gate-shard"));
+    assert!(workflow.contains("cargo xtask gate-merge"));
+    assert!(workflow.contains("cargo xtask ci-matrix"));
+    let entries = ci_matrix();
+    assert_eq!(entries.len(), PLATFORMS.len() - 1 + LINUX_NATIVE_SHARDS);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry.target == "x86_64-unknown-linux-gnu")
+            .count(),
+        LINUX_NATIVE_SHARDS
+    );
+}
+
+#[test]
+fn rust_ci_only_supersedes_runs_for_the_same_branch_or_pull_request() {
+    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    assert!(
+        workflow
+            .contains("group: rust-ci-${{ inputs.revision != '' && github.run_id || github.ref }}")
+    );
+    assert!(workflow.contains("cancel-in-progress: ${{ inputs.revision == '' }}"));
+    let package = include_str!("../../../.github/workflows/build.yml");
+    assert!(package.contains("revision: ${{ inputs.revision }}"));
+}
+
+#[test]
+fn linux_validation_uses_the_compatible_ubuntu_release() {
+    for entry in PLATFORMS
+        .iter()
+        .filter(|entry| entry.target.contains("linux"))
+    {
+        assert!(entry.runner.starts_with("ubuntu-24.04"));
+    }
+    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    assert!(workflow.contains("runs-on: ubuntu-24.04"));
+}
+
+#[test]
+fn development_package_accepts_the_working_branch() {
+    let workflow = include_str!("../../../.github/workflows/build.yml");
+    assert!(workflow.contains("cargo xtask release preflight \"$MODE\" --revision \"$REVISION\""));
+    assert!(workflow.contains("cargo xtask release package \"$TARGET\" \"$VERSION\""));
+    assert!(workflow.contains("cargo xtask release mac-bundle \"$VERSION\""));
+    assert!(!workflow.contains("xvfb-run"));
+}

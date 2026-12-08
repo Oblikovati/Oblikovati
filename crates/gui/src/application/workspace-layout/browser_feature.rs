@@ -7,16 +7,13 @@ use crate::{
     GuiShellAction,
 };
 use imgui::{Condition, MouseButton, TreeNodeFlags, Ui};
-
+#[path = "browser_feature_edit.rs"]
+pub(crate) mod edit;
 #[path = "face_toolbar_placement.rs"]
 mod face_toolbar_placement;
 #[path = "browser_feature_states.rs"]
 mod states;
-
-#[path = "browser_feature_edit.rs"]
-pub(crate) mod edit;
 use edit::feature_edit_action;
-
 const FEATURE_MENU: &str = "##feature-menu";
 const BODIES_MENU: &str = "##bodies-menu";
 const BODY_MENU: &str = "##body-menu";
@@ -93,8 +90,20 @@ pub(crate) fn feature_row<'ui>(
     view.note_feature_hover(row_hovered, feature);
     let row_left = ui.item_rect_min()[0];
     let indicator_hovered = states::model_state_indicator(ui, browser, feature);
-    crate::browser::browser_import::feature_perf_tooltip(ui, feature, row_hovered && !indicator_hovered);
-    choose_on_press(ui, state, (browser, feature), view, actions, row_hovered && !indicator_hovered, row_left);
+    crate::browser::browser_import::feature_perf_tooltip(
+        ui,
+        feature,
+        row_hovered && !indicator_hovered,
+    );
+    choose_on_press(
+        ui,
+        state,
+        (browser, feature),
+        view,
+        actions,
+        row_hovered && !indicator_hovered,
+        row_left,
+    );
     feature_menu(ui, state, browser, feature, view, actions);
     token
 }
@@ -481,11 +490,9 @@ fn segment_distance_squared(point: [f32; 2], segment: [[i32; 2]; 2]) -> f32 {
     };
     (w[0] - ratio * v[0]).powi(2) + (w[1] - ratio * v[1]).powi(2)
 }
-
 #[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/browser_feature_unit.rs"]
-mod tests;
-
-#[cfg(test)]
-#[path = "../../../tests/application/workspace-layout/browser_feature_click.rs"]
+#[path = "browser_feature/click_tests.rs"]
 mod click_tests;
+#[cfg(test)]
+#[path = "browser_feature/tests.rs"]
+mod tests;

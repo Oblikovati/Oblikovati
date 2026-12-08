@@ -1,25 +1,30 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [package]
 name = "oblikovati-addin-host"
-autotests = false
+autotests = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+[features]
+test-support = ["dep:serde", "dep:tempfile"]
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
 serde_json = "1"
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32", version = "=0.169.0" }
+tempfile = { version = "=3.27.0", optional = true }
+oblikovati-api.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-oblikovati-automation = { path = "../automation" }
+oblikovati-workspace = { path = "../workspace" }
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_System_LibraryLoader"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "=0.2.190"
 [dev-dependencies]
-oblikovati-model = { path = "../model" }
-oblikovati-session = { path = "../session" }
-oblikovati-persistence = { path = "../persistence" }
+oblikovati-addin-host = { path = ".", features = ["test-support"] }
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-storage = { path = "../storage" }
+oblikovati-workspace = { path = "../workspace" }
 serde = { version = "1", features = ["derive"] }
 tempfile = "=3.27.0"
 [lints.rust]
@@ -27,6 +32,3 @@ unsafe_code = "deny"
 [lints.clippy]
 all = "warn"
 
-[[test]]
-name = "integration"
-path = "tests/main.rs"

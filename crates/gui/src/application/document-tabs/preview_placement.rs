@@ -51,5 +51,5 @@ fn vertical_placement(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/application/document-tabs/preview_placement.rs"]
+#[path = "preview_placement/tests.rs"]
 mod tests;

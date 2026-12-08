@@ -354,5 +354,4 @@ fn input_locale_environment() -> String {
         .join(", ")
 }
 #[cfg(test)]
-#[path = "../../tests/x11_text.rs"]
 mod tests;

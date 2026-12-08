@@ -136,5 +136,5 @@ pub(crate) fn input_capture(io: &Io) -> GuiInputCapture {
     }
 }
 #[cfg(test)]
-#[path = "../tests/input/unit.rs"]
+#[path = "input/tests/mod.rs"]
 mod tests;

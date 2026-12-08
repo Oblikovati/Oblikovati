@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-parameters"
+description = "Parameters, expressions, ISO fits, units codec, and Manage.Parameters vertical slice for Oblikovati"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oblikovati-api.workspace = true
+oblikovati-foundation = { path = "../foundation" }
+oblikovati-storage = { path = "../storage" }
+oblikovati-command-core = { path = "../command-core" }
+quick-xml = { version = "=0.42.0", features = ["serialize"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "=0.10.0"

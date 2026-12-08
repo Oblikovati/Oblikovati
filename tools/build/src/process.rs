@@ -41,22 +41,15 @@ impl Runner for SystemRunner {
         arguments: &[&str],
         environment: &[(&str, &str)],
     ) -> BuildResult<String> {
-        let output = Command::new(program)
+        let resolved = crate::env::command_env(root, environment)?;
+        let executable = crate::env::resolve_program(program, &resolved);
+        let output = Command::new(&executable)
             .args(arguments)
-            .envs(environment.iter().copied())
+            .envs(resolved.iter().map(|(k, v)| (k.as_str(), v.as_str())))
             .current_dir(root)
             .output()
             .map_err(|error| format!("required command {program:?}: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "{program} {arguments:?} failed ({}):\n{}\n{}",
-                output.status,
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            ));
-        }
-        String::from_utf8(output.stdout)
-            .map_err(|error| format!("{program}: expected UTF-8 output: {error}"))
+        decode_output(program, arguments, output)
     }
 
     fn stream_env(
@@ -66,9 +59,11 @@ impl Runner for SystemRunner {
         arguments: &[&str],
         environment: &[(&str, &str)],
     ) -> BuildResult<()> {
-        let status = Command::new(program)
+        let resolved_env = crate::env::command_env(root, environment)?;
+        let executable = crate::env::resolve_program(program, &resolved_env);
+        let status = Command::new(&executable)
             .args(arguments)
-            .envs(environment.iter().copied())
+            .envs(resolved_env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
             .current_dir(root)
             .status()
             .map_err(|error| format!("required command {program:?}: {error}"))?;
@@ -79,6 +74,23 @@ impl Runner for SystemRunner {
     }
 }
 
+fn decode_output(
+    program: &str,
+    arguments: &[&str],
+    output: std::process::Output,
+) -> BuildResult<String> {
+    if !output.status.success() {
+        return Err(format!(
+            "{program} {arguments:?} failed ({}):\n{}\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    String::from_utf8(output.stdout)
+        .map_err(|error| format!("{program}: expected UTF-8 output: {error}"))
+}
+
 pub(crate) fn execute(runner: &dyn Runner, root: &Path, command: &[&str]) -> BuildResult<()> {
     println!("+ {}", command.join(" "));
     print!("{}", runner.output(root, command[0], &command[1..])?);
@@ -86,5 +98,5 @@ pub(crate) fn execute(runner: &dyn Runner, root: &Path, command: &[&str]) -> Bui
 }
 
 #[cfg(test)]
-#[path = "../tests/process.rs"]
+#[path = "process_tests.rs"]
 pub(crate) mod tests;

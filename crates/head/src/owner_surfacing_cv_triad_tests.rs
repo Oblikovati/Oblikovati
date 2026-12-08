@@ -202,11 +202,26 @@ fn cv_micro_triad_emits_on_curve_and_drag_updates_in_place_with_axis_lock_and_un
     assert!((after_ray[1] - 2.5).abs() < 1e-9);
 
     // Clean Undo / Redo.
-    owner.files.commands(doc).expect("cmds").undo().expect("undo ray");
+    owner
+        .files
+        .commands(doc)
+        .expect("cmds")
+        .undo()
+        .expect("undo ray");
     assert!((read_cv1(&owner)[0] - 2.0).abs() < 1e-9);
-    owner.files.commands(doc).expect("cmds").undo().expect("undo axis");
+    owner
+        .files
+        .commands(doc)
+        .expect("cmds")
+        .undo()
+        .expect("undo axis");
     assert!((read_cv1(&owner)[1] - 1.0).abs() < 1e-9);
-    owner.files.commands(doc).expect("cmds").redo().expect("redo axis");
+    owner
+        .files
+        .commands(doc)
+        .expect("cmds")
+        .redo()
+        .expect("redo axis");
     assert!((read_cv1(&owner)[1] - 2.5).abs() < 1e-9);
 }
 
@@ -258,7 +273,11 @@ fn cv_micro_triad_and_drag_sculpt_surface_in_local_uvn_with_undo_redo() {
     {
         let s = owner.files.workspace().session(doc).expect("session");
         let feats = s.snapshot().work_geometry.features();
-        assert_eq!(feats.len(), 2, "expected committed non-destructive CvSculpt");
+        assert_eq!(
+            feats.len(),
+            2,
+            "expected committed non-destructive CvSculpt"
+        );
         let PartFeatureDefinition::Surfacing(def) = feats[1].definition() else {
             panic!("expected CvSculpt feature");
         };
@@ -270,7 +289,12 @@ fn cv_micro_triad_and_drag_sculpt_surface_in_local_uvn_with_undo_redo() {
         assert!((offsets[0].delta_uvn[2].abs() - 0.8).abs() < 1e-6);
     }
 
-    owner.files.commands(doc).expect("cmds").undo().expect("undo sculpt");
+    owner
+        .files
+        .commands(doc)
+        .expect("cmds")
+        .undo()
+        .expect("undo sculpt");
     assert_eq!(
         owner
             .files
@@ -283,7 +307,12 @@ fn cv_micro_triad_and_drag_sculpt_surface_in_local_uvn_with_undo_redo() {
             .len(),
         1
     );
-    owner.files.commands(doc).expect("cmds").redo().expect("redo sculpt");
+    owner
+        .files
+        .commands(doc)
+        .expect("cmds")
+        .redo()
+        .expect("redo sculpt");
     assert_eq!(
         owner
             .files
@@ -359,7 +388,10 @@ fn curve_endpoint_snapping_snaps_near_curve_and_sketch_endpoints_with_feedback()
         })
         .expect("add near sketch endpoint");
     assert_eq!(
-        owner.gui_advanced_surfacing_state().last_snap_label.as_deref(),
+        owner
+            .gui_advanced_surfacing_state()
+            .last_snap_label
+            .as_deref(),
         Some("Sketch1 Pt1")
     );
 

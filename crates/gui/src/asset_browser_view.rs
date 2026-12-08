@@ -2,8 +2,9 @@
 //! Independent document and library browsing for both Part asset windows.
 use crate::{GuiAssetChoice, GuiAssetLibrary};
 use imgui::Ui;
-
+#[path = "asset_browser_view/row.rs"]
 mod row;
+#[path = "asset_browser_view/thumbnail.rs"]
 mod thumbnail;
 pub(crate) use thumbnail::{
     PreviewLight, paint_cube_preview, paint_preview as paint_appearance_preview,

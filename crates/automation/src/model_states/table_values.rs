@@ -116,7 +116,10 @@ pub(super) fn evaluations(
             .set_expressions(&changes)
             .map_err(|cause| Error(cause.to_string()))?;
         for base in members.parameter_table().bases() {
-            let info = crate::parameters::information(&parameters, base.parameter)?;
+            let info = oblikovati_parameters::ParameterWireService::information(
+                &parameters,
+                base.parameter,
+            )?;
             result.push(ModelStateTableEvaluation {
                 parameter_id: base.parameter,
                 row: super::table_view::row_ref(member.id),

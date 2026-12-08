@@ -446,9 +446,9 @@ fn picker_extent(
 }
 
 #[cfg(test)]
-#[path = "../../tests/constraint_glyph_projection.rs"]
+#[path = "gui_dimension_labels/tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../../tests/origin_projection_tests.rs"]
+#[path = "gui_dimension_labels/origin_tests.rs"]
 mod origin_tests;

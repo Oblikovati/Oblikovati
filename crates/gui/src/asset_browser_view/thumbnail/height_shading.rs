@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Modulate local preview lighting using procedural or embedded height differences.
-use oblikovati_model::assets::{
-    AppearanceBump, AppearanceHeightMap, CeramicAppearance, GenericAppearanceEffects,
-};
+use oblikovati_model::assets::{AppearanceHeightMap, CeramicAppearance, GenericAppearanceEffects};
 
 #[derive(Default)]
 pub(super) struct HeightShading<'a> {
@@ -18,9 +16,9 @@ impl<'a> HeightShading<'a> {
     ) -> Self {
         if let Some(ceramic) = ceramic {
             return Self::for_surface(
-                ceramic.finish_bumps,
+                (ceramic.finish_bumps.enabled, ceramic.finish_bumps.amount),
                 ceramic.custom_bump.as_ref(),
-                ceramic.relief,
+                (ceramic.relief.enabled, ceramic.relief.amount),
                 ceramic.relief_image.as_ref(),
             );
         }
@@ -28,9 +26,9 @@ impl<'a> HeightShading<'a> {
             .and_then(|effects| {
                 let surface = effects.rough_surface.as_ref()?;
                 Some(Self::for_surface(
-                    effects.bump,
+                    (effects.bump.enabled, effects.bump.amount),
                     surface.bump_image.as_ref(),
-                    surface.relief,
+                    (surface.relief.enabled, surface.relief.amount),
                     surface.relief_image.as_ref(),
                 ))
             })
@@ -38,27 +36,24 @@ impl<'a> HeightShading<'a> {
     }
 
     fn for_surface(
-        bump: AppearanceBump,
+        (bump_enabled, bump_amount): (bool, u8),
         bump_image: Option<&'a AppearanceHeightMap>,
-        relief: AppearanceBump,
+        relief: (bool, u8),
         relief_image: Option<&'a AppearanceHeightMap>,
     ) -> Self {
-        let wavy = if bump.enabled && bump_image.is_none() {
-            f32::from(bump.amount) / 100.
+        let wavy = if bump_enabled && bump_image.is_none() {
+            f32::from(bump_amount) / 100.
         } else {
             0.
         };
         Self {
             wavy,
-            bump: image_effect(bump_image, bump),
+            bump: image_effect(bump_image, (bump_enabled, bump_amount)),
             relief: image_effect(relief_image, relief),
         }
     }
 
-    pub(super) fn metal_relief(
-        image: Option<&'a AppearanceHeightMap>,
-        effect: AppearanceBump,
-    ) -> Self {
+    pub(super) fn metal_relief(image: Option<&'a AppearanceHeightMap>, effect: (bool, u8)) -> Self {
         Self {
             relief: image_effect(image, effect),
             ..Default::default()
@@ -87,10 +82,10 @@ impl<'a> HeightShading<'a> {
 
 fn image_effect(
     map: Option<&AppearanceHeightMap>,
-    effect: AppearanceBump,
+    (enabled, amount): (bool, u8),
 ) -> Option<(&AppearanceHeightMap, f32)> {
-    map.filter(|_| effect.enabled && effect.amount > 0)
-        .map(|map| (map, f32::from(effect.amount) / 100.))
+    map.filter(|_| enabled && amount > 0)
+        .map(|map| (map, f32::from(amount) / 100.))
 }
 
 pub(super) fn slope(map: &AppearanceHeightMap, at: [f32; 2]) -> f32 {
