@@ -11,8 +11,8 @@ use cucumber::{given, then, when};
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, AddSketchEntityArgs, BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs,
-        CreateSketchArgs,
+        AddConstraintArgs, AddFeatureArgs, AddSketchEntityArgs, BodyFaceGeometryArgs,
+        BodyPhysicalPropertiesArgs, CreateSketchArgs,
     },
 };
 use serde_json::{Value, json};
@@ -52,8 +52,25 @@ fn when_draw_closed_rectangular_profile(world: &mut BddWorld) {
         ([10.0, 10.0], [0.0, 10.0]),
         ([0.0, 10.0], [0.0, 0.0]),
     ];
-    for (p0, p1) in segs {
-        add_sketch_line(world, sid, p0, p1);
+    let pts: Vec<[u64; 2]> = segs
+        .into_iter()
+        .map(|(p0, p1)| add_sketch_line(world, sid, p0, p1))
+        .collect();
+    for i in 0..pts.len() {
+        let next = (i + 1) % pts.len();
+        if pts[i][1] != 0 && pts[next][0] != 0 && pts[i][1] != pts[next][0] {
+            world
+                .client()
+                .expect("wire client")
+                .constrain()
+                .add(&AddConstraintArgs {
+                    sketch_index: sid,
+                    kind: "coincident".into(),
+                    entities: Some(vec![pts[i][1], pts[next][0]]),
+                    ..Default::default()
+                })
+                .expect("coincident rectangle corner");
+        }
     }
     world.sketch.entity_count = 4;
 }
@@ -68,7 +85,7 @@ fn when_accept_extrude_distance(world: &mut BddWorld, distance_mm: i64) {
             InputChannelProvenance::PublicWireApi,
         )
         .expect("record provenance");
-    let args = JsonValue::parse(&json!({"sketch": sid, "distance": dist}).to_string())
+    let args = JsonValue::parse(&json!({"sketchIndex": sid, "distance": dist}).to_string())
         .expect("extrude args");
     let reply = world
         .client()
@@ -90,8 +107,8 @@ fn then_solid1_available_with_analytic_faces(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "solid-model-extrude");
 }
 
-fn add_sketch_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) {
-    world
+fn add_sketch_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> [u64; 2] {
+    let reply = world
         .client()
         .expect("wire client")
         .sketch()
@@ -102,6 +119,11 @@ fn add_sketch_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) {
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");
+    let pts = reply.point_i_ds.as_deref().unwrap_or(&[]);
+    [
+        pts.first().copied().unwrap_or(0),
+        pts.get(1).copied().unwrap_or(0),
+    ]
 }
 
 fn verify_prism_physical_properties(world: &mut BddWorld, expected_vol: f64, expected_area: f64) {

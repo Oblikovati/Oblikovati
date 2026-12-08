@@ -56,8 +56,8 @@ fn then_status_remains_ready_with_dof(world: &mut BddWorld, expected_dof: i64) {
 /// Author a closed rectangle in a fresh sketch and assert DOF drops `2 -> 0` when fully constrained.
 fn verify_fully_constrained_sketch_reaches_zero_dof(world: &mut BddWorld) {
     let sid = create_xy_sketch(world);
-    let (lines, opp_corner) = draw_unit_square_lines(world, sid);
-    constrain_rect_orientation(world, sid, lines);
+    let (lines, pts, opp_corner) = draw_unit_square_lines(world, sid);
+    constrain_rect_orientation(world, sid, lines, pts);
     assert_eq!(
         query_sketch_dof(world, sid),
         2,
@@ -97,15 +97,15 @@ fn create_xy_sketch(world: &mut BddWorld) -> i64 {
         .sketch_index
 }
 
-fn draw_unit_square_lines(world: &mut BddWorld, sid: i64) -> ([u64; 4], u64) {
-    let (l0, _) = add_line(world, sid, [0.0, 0.0], [10.0, 0.0]);
-    let (l1, opp_corner) = add_line(world, sid, [10.0, 0.0], [10.0, 10.0]);
-    let (l2, _) = add_line(world, sid, [10.0, 10.0], [0.0, 10.0]);
-    let (l3, _) = add_line(world, sid, [0.0, 10.0], [0.0, 0.0]);
-    ([l0, l1, l2, l3], opp_corner)
+fn draw_unit_square_lines(world: &mut BddWorld, sid: i64) -> ([u64; 4], [[u64; 2]; 4], u64) {
+    let (l0, p0) = add_line(world, sid, [0.0, 0.0], [10.0, 0.0]);
+    let (l1, p1) = add_line(world, sid, [10.0, 0.0], [10.0, 10.0]);
+    let (l2, p2) = add_line(world, sid, [10.0, 10.0], [0.0, 10.0]);
+    let (l3, p3) = add_line(world, sid, [0.0, 10.0], [0.0, 0.0]);
+    ([l0, l1, l2, l3], [p0, p1, p2, p3], p1[1])
 }
 
-fn add_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> (u64, u64) {
+fn add_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> (u64, [u64; 2]) {
     let reply = world
         .client()
         .expect("wire client")
@@ -117,15 +117,22 @@ fn add_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> (u64,
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");
-    let end_pt = reply
-        .point_i_ds
-        .as_deref()
-        .and_then(|pts| pts.get(1).copied())
-        .unwrap_or(0);
-    (reply.entity_id, end_pt)
+    let pts = reply.point_i_ds.as_deref().unwrap_or(&[]);
+    let start_pt = pts.first().copied().unwrap_or(0);
+    let end_pt = pts.get(1).copied().unwrap_or(0);
+    (reply.entity_id, [start_pt, end_pt])
 }
 
-fn constrain_rect_orientation(world: &mut BddWorld, sid: i64, ids: [u64; 4]) {
+fn constrain_rect_orientation(world: &mut BddWorld, sid: i64, ids: [u64; 4], pts: [[u64; 2]; 4]) {
+    for i in 0..4 {
+        let next = (i + 1) % 4;
+        if pts[i][1] != 0 && pts[next][0] != 0 && pts[i][1] != pts[next][0] {
+            add_constraint(world, sid, "coincident", vec![pts[i][1], pts[next][0]]);
+        }
+    }
+    if pts[0][0] != 0 {
+        add_constraint(world, sid, "ground", vec![pts[0][0]]);
+    }
     add_constraint(world, sid, "horizontal", vec![ids[0]]);
     add_constraint(world, sid, "vertical", vec![ids[1]]);
     add_constraint(world, sid, "horizontal", vec![ids[2]]);
