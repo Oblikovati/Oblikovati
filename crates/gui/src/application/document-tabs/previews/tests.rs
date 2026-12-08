@@ -62,7 +62,11 @@ fn a_picture_comes_only_from_the_given_area() {
         Some(image.clone())
     );
     assert!(image.rgb.iter().all(|cell| *cell == [0, 0, 200]));
-    assert_eq!(image.rgb.len(), (CELLS[0] * CELLS[1]) as usize);
+    assert!(image.extent[0].max(image.extent[1]) >= 256);
+    assert_eq!(
+        image.rgb.len(),
+        (SAVED_PREVIEW_EXTENT[0] * SAVED_PREVIEW_EXTENT[1]) as usize
+    );
 }
 #[test]
 fn an_empty_area_or_a_short_frame_gives_no_picture() {

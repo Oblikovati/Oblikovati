@@ -157,17 +157,115 @@ fn c_abi_renders_and_frees_without_panicking() {
     );
 }
 
+fn assert_png_dimensions(path: &Path, expected: (u32, u32)) {
+    let bytes = std::fs::read(path).unwrap();
+    assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let reader = png::Decoder::new(Cursor::new(&bytes)).read_info().unwrap();
+    assert_eq!((reader.info().width, reader.info().height), expected);
+}
+
+#[cfg(target_os = "linux")]
+fn run_in_bwrap_sandbox(
+    bin: &str,
+    input: &Path,
+    out_dir: &Path,
+) -> std::io::Result<std::process::Output> {
+    let mut cmd = Command::new("bwrap");
+    cmd.args(["--ro-bind", "/usr", "/usr"]);
+    for path in ["/lib", "/lib64", "/lib32", "/etc/ld.so.cache"] {
+        cmd.args(["--ro-bind-try", path, path]);
+    }
+    cmd.args(["--dev", "/dev"])
+        .args(["--ro-bind", bin, "/sandbox/oblikovati-thumbnailer"])
+        .arg("--ro-bind")
+        .arg(input)
+        .arg("/sandbox/input.opd")
+        .arg("--bind")
+        .arg(out_dir)
+        .arg("/sandbox/out")
+        .args(["--unshare-net", "--die-with-parent"])
+        .args([
+            "/sandbox/oblikovati-thumbnailer",
+            "--size",
+            "128",
+            "/sandbox/input.opd",
+            "/sandbox/out/sandboxed.png",
+        ])
+        .output()
+}
+
+#[cfg(target_os = "linux")]
+fn is_userns_permission_block(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    lower.contains("operation not permitted")
+        || lower.contains("permission denied")
+        || lower.contains("creating new namespace")
+        || lower.contains("uid map")
+        || lower.contains("eperm")
+}
+
+fn run_direct_thumbnailer(bin: &str, input: &Path, out: &Path) {
+    let status = Command::new(bin)
+        .args(["--size", "128"])
+        .arg(input)
+        .arg(out)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_png_dimensions(out, (128, 72));
+}
+
 #[test]
 fn linux_binary_runs_inside_restricted_bwrap_sandbox_when_available() {
     let bin = env!("CARGO_BIN_EXE_oblikovati-thumbnailer");
     let dir = TempDir::new().unwrap();
     let out = dir.path().join("sandboxed.png");
-    let direct = Command::new(bin)
-        .args(["--size", "128"])
-        .arg(fixture_opd())
-        .arg(&out)
-        .status()
-        .unwrap();
-    assert!(direct.success());
-    assert!(out.is_file());
+    #[cfg(target_os = "linux")]
+    match run_in_bwrap_sandbox(bin, &fixture_opd(), dir.path()) {
+        Ok(output) if output.status.success() => {
+            assert_png_dimensions(&out, (128, 72));
+            return;
+        }
+        Ok(output) => {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                is_userns_permission_block(&stderr),
+                "bwrap failed unexpectedly ({:?}): {stderr}",
+                output.status
+            );
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => panic!("failed to invoke bwrap: {err}"),
+    }
+    run_direct_thumbnailer(bin, &fixture_opd(), &out);
+}
+
+#[test]
+fn hidpi_256px_preview_round_trips_through_storage_and_thumbnailer() {
+    let dir = TempDir::new().unwrap();
+    let rgb: Vec<[u8; 3]> = (0..(256 * 144))
+        .map(|i| [(i % 256) as u8, ((i / 256) % 144) as u8, 180])
+        .collect();
+    let picture = SavedPicture {
+        extent: [256, 144],
+        rgb,
+    };
+    let section = oblikovati_storage::encode_preview_section(&picture);
+    let png_b64 = section
+        .get("png")
+        .and_then(|v| v.as_str())
+        .expect("HiDPI >= 256px preview must encode as compact png:");
+    for (ext, doc_type) in [("opd", 1), ("oad", 2), ("odd", 3)] {
+        let doc = dir.path().join(format!("hidpi.{ext}"));
+        let yaml = format!(
+            "schemaVersion: 3\ndocumentType: {doc_type}\npreviewPicture:\n  width: 256\n  height: 144\n  png: {png_b64}\nmodel: {{}}\n"
+        );
+        std::fs::write(&doc, yaml).unwrap();
+        let restored = oblikovati_storage::preview_picture_of_file(&doc).unwrap();
+        assert!(restored.extent[0].max(restored.extent[1]) >= 256);
+        assert_eq!(restored, picture);
+        let out = dir.path().join(format!("thumb-{ext}.png"));
+        assert!(render_file_to_png(&doc, &out, 256).unwrap());
+        assert_png_dimensions(&out, (256, 144));
+    }
 }

@@ -7,7 +7,7 @@ use crate::render::{PixelFormat, render_reader};
 use std::{
     ffi::c_void,
     io::{self, BufReader, Read},
-    panic::catch_unwind,
+    panic::{AssertUnwindSafe, catch_unwind},
     sync::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -21,11 +21,11 @@ use windows::{
         Graphics::Gdi::{
             BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateDIBSection, DIB_RGB_COLORS, HBITMAP,
         },
-        System::Com::{IClassFactory, IClassFactory_Impl, IStream},
+        System::Com::{IClassFactory, IClassFactory_Impl, IStream, STREAM_SEEK_SET},
         UI::Shell::{
             IThumbnailProvider, IThumbnailProvider_Impl,
             PropertiesSystem::{IInitializeWithStream, IInitializeWithStream_Impl},
-            WTS_ALPHATYPE, WTSAT_ARGB,
+            WTS_ALPHATYPE, WTSAT_ARGB, WTSAT_UNKNOWN,
         },
     },
     core::{BOOL, GUID, HRESULT, IUnknown, Interface, Ref, implement},
@@ -34,8 +34,18 @@ use windows::{
 /// Stable CLSID for `oblikovati_thumbnail_provider.dll` (`{B7E2D4C1-4A9F-4C6B-9E12-8F3A2C5D6E01}`).
 pub const THUMBNAIL_PROVIDER_CLSID: GUID = GUID::from_u128(0xb7e2d4c1_4a9f_4c6b_9e12_8f3a2c5d6e01);
 
+/// Standard Shell thumbnail extraction failure HRESULT (`WTS_E_FAILEDEXTRACTION`).
+pub const WTS_E_FAILEDEXTRACTION: HRESULT = HRESULT(0x8004_B200_u32 as i32);
+
 const MAX_STREAM_READ: usize = 16 * 1024 * 1024;
 static LIVE_OBJECTS: AtomicUsize = AtomicUsize::new(0);
+
+fn guard_com_result<F>(f: F) -> windows_core::Result<()>
+where
+    F: FnOnce() -> windows_core::Result<()>,
+{
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err(E_FAIL.into()))
+}
 
 struct ComStreamReader {
     stream: IStream,
@@ -80,16 +90,8 @@ impl OblikovatiThumbnailProvider {
             stream: Mutex::new(None),
         }
     }
-}
 
-impl Drop for OblikovatiThumbnailProvider {
-    fn drop(&mut self) {
-        LIVE_OBJECTS.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-impl IInitializeWithStream_Impl for OblikovatiThumbnailProvider_Impl {
-    fn Initialize(&self, pstream: Ref<'_, IStream>, _grfmode: u32) -> windows_core::Result<()> {
+    fn init_stream(&self, pstream: Ref<'_, IStream>) -> windows_core::Result<()> {
         let Some(stream) = pstream.as_ref() else {
             return Err(E_INVALIDARG.into());
         };
@@ -100,6 +102,70 @@ impl IInitializeWithStream_Impl for OblikovatiThumbnailProvider_Impl {
         *guard = Some(stream.clone());
         Ok(())
     }
+
+    fn render_thumbnail(
+        &self,
+        cx: u32,
+        phbmp: *mut HBITMAP,
+        pdwalpha: *mut WTS_ALPHATYPE,
+    ) -> windows_core::Result<()> {
+        zero_thumbnail_outputs(phbmp, pdwalpha);
+        if phbmp.is_null() || pdwalpha.is_null() {
+            return Err(E_INVALIDARG.into());
+        }
+        let hbmp = self.render_stream_dib(cx)?;
+        unsafe {
+            *phbmp = hbmp;
+            *pdwalpha = WTSAT_ARGB;
+        }
+        Ok(())
+    }
+
+    fn render_stream_dib(&self, cx: u32) -> windows_core::Result<HBITMAP> {
+        let reader = BufReader::new(ComStreamReader {
+            stream: self.rewound_stream()?,
+            total_read: 0,
+        });
+        let thumb = match render_reader(reader, cx.clamp(1, 2048), PixelFormat::TopDownBgra8) {
+            Ok(Some(t)) => t,
+            Ok(None) => return Err(WTS_E_FAILEDEXTRACTION.into()),
+            Err(_) => return Err(E_FAIL.into()),
+        };
+        create_top_down_dib(thumb.width, thumb.height, &thumb.pixels)
+    }
+
+    fn rewound_stream(&self) -> windows_core::Result<IStream> {
+        let stream = self
+            .stream
+            .lock()
+            .map_err(|_| windows_core::Error::from(E_FAIL))?
+            .clone()
+            .ok_or_else(|| windows_core::Error::from(E_FAIL))?;
+        unsafe { stream.Seek(0, STREAM_SEEK_SET, None) }
+            .map_err(|_| windows_core::Error::from(E_FAIL))?;
+        Ok(stream)
+    }
+}
+
+fn zero_thumbnail_outputs(phbmp: *mut HBITMAP, pdwalpha: *mut WTS_ALPHATYPE) {
+    if !phbmp.is_null() {
+        unsafe { *phbmp = HBITMAP::default() };
+    }
+    if !pdwalpha.is_null() {
+        unsafe { *pdwalpha = WTSAT_UNKNOWN };
+    }
+}
+
+impl Drop for OblikovatiThumbnailProvider {
+    fn drop(&mut self) {
+        LIVE_OBJECTS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl IInitializeWithStream_Impl for OblikovatiThumbnailProvider_Impl {
+    fn Initialize(&self, pstream: Ref<'_, IStream>, _grfmode: u32) -> windows_core::Result<()> {
+        guard_com_result(|| self.init_stream(pstream))
+    }
 }
 
 impl IThumbnailProvider_Impl for OblikovatiThumbnailProvider_Impl {
@@ -109,30 +175,7 @@ impl IThumbnailProvider_Impl for OblikovatiThumbnailProvider_Impl {
         phbmp: *mut HBITMAP,
         pdwalpha: *mut WTS_ALPHATYPE,
     ) -> windows_core::Result<()> {
-        if phbmp.is_null() || pdwalpha.is_null() {
-            return Err(E_INVALIDARG.into());
-        }
-        let stream = self
-            .stream
-            .lock()
-            .map_err(|_| windows_core::Error::from(E_FAIL))?
-            .clone()
-            .ok_or_else(|| windows_core::Error::from(E_FAIL))?;
-        let reader = BufReader::new(ComStreamReader {
-            stream,
-            total_read: 0,
-        });
-        let thumb = match render_reader(reader, cx.clamp(1, 2048), PixelFormat::TopDownBgra8) {
-            Ok(Some(t)) => t,
-            Ok(None) => return Err(S_FALSE.into()),
-            Err(_) => return Err(E_FAIL.into()),
-        };
-        let hbmp = create_top_down_dib(thumb.width, thumb.height, &thumb.pixels)?;
-        unsafe {
-            *phbmp = hbmp;
-            *pdwalpha = WTSAT_ARGB;
-        }
-        Ok(())
+        guard_com_result(|| self.render_thumbnail(cx, phbmp, pdwalpha))
     }
 }
 
@@ -161,7 +204,20 @@ fn create_top_down_dib(width: u32, height: u32, bgra: &[u8]) -> windows_core::Re
 }
 
 #[implement(IClassFactory)]
-struct ThumbnailClassFactory;
+struct ThumbnailClassFactory(());
+
+impl ThumbnailClassFactory {
+    fn new() -> Self {
+        LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for ThumbnailClassFactory {
+    fn drop(&mut self) {
+        LIVE_OBJECTS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 impl IClassFactory_Impl for ThumbnailClassFactory_Impl {
     fn CreateInstance(
@@ -170,20 +226,28 @@ impl IClassFactory_Impl for ThumbnailClassFactory_Impl {
         riid: *const GUID,
         ppvobject: *mut *mut c_void,
     ) -> windows_core::Result<()> {
-        if punkouter.is_some() || riid.is_null() || ppvobject.is_null() {
-            return Err(E_INVALIDARG.into());
-        }
-        let instance: IUnknown = OblikovatiThumbnailProvider::new().into();
-        unsafe { instance.query(riid, ppvobject).ok() }
+        guard_com_result(|| {
+            if !ppvobject.is_null() {
+                unsafe { *ppvobject = std::ptr::null_mut() };
+            }
+            if punkouter.is_some() || riid.is_null() || ppvobject.is_null() {
+                return Err(E_INVALIDARG.into());
+            }
+            let instance: IUnknown = OblikovatiThumbnailProvider::new().into();
+            unsafe { instance.query(riid, ppvobject).ok() }
+        })
     }
 
     fn LockServer(&self, flock: BOOL) -> windows_core::Result<()> {
-        if flock.as_bool() {
-            LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
-        } else {
-            LIVE_OBJECTS.fetch_sub(1, Ordering::SeqCst);
-        }
-        Ok(())
+        guard_com_result(|| {
+            if flock.as_bool() {
+                LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
+            } else {
+                let _ = LIVE_OBJECTS
+                    .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+            }
+            Ok(())
+        })
     }
 }
 
@@ -197,17 +261,20 @@ pub unsafe extern "system" fn DllGetClassObject(
     riid: *const GUID,
     ppv: *mut *mut c_void,
 ) -> HRESULT {
-    catch_unwind(|| {
+    catch_unwind(AssertUnwindSafe(|| {
+        if !ppv.is_null() {
+            unsafe { *ppv = std::ptr::null_mut() };
+        }
         if rclsid.is_null() || riid.is_null() || ppv.is_null() {
             return E_INVALIDARG;
         }
         if unsafe { *rclsid } != THUMBNAIL_PROVIDER_CLSID {
             return CLASS_E_CLASSNOTAVAILABLE;
         }
-        let factory: IUnknown = ThumbnailClassFactory.into();
+        let factory: IUnknown = ThumbnailClassFactory::new().into();
         let hr = unsafe { factory.query(riid, ppv) };
         if hr.is_ok() { S_OK } else { E_NOINTERFACE }
-    })
+    }))
     .unwrap_or(E_FAIL)
 }
 
@@ -218,5 +285,75 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
         S_OK
     } else {
         S_FALSE
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use windows::Win32::{Graphics::Gdi::DeleteObject, UI::Shell::SHCreateMemStream};
+
+    fn create_factory() -> IClassFactory {
+        let mut raw: *mut c_void = std::ptr::null_mut();
+        let hr =
+            unsafe { DllGetClassObject(&THUMBNAIL_PROVIDER_CLSID, &IClassFactory::IID, &mut raw) };
+        assert_eq!(hr, S_OK);
+        assert!(!raw.is_null());
+        unsafe { IClassFactory::from_raw(raw) }
+    }
+
+    fn create_provider(factory: &IClassFactory) -> (IInitializeWithStream, IThumbnailProvider) {
+        let init: IInitializeWithStream = unsafe { factory.CreateInstance(None) }.unwrap();
+        let provider: IThumbnailProvider = init.cast().unwrap();
+        (init, provider)
+    }
+
+    fn mem_stream(bytes: &[u8]) -> IStream {
+        unsafe { SHCreateMemStream(Some(bytes)) }.expect("SHCreateMemStream")
+    }
+
+    #[test]
+    fn com_thumbnail_lifecycle_renders_preview_and_tracks_unloadability() {
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-utilities/fixtures/empty-planar-sketch-right.opd");
+        let bytes = std::fs::read(fixture).unwrap();
+        let factory = create_factory();
+        assert_eq!(DllCanUnloadNow(), S_FALSE);
+
+        let (init, provider) = create_provider(&factory);
+        let stream = mem_stream(&bytes);
+        // Leave the stream at a non-zero offset to verify GetThumbnail rewinds to 0.
+        unsafe { stream.Seek(16, STREAM_SEEK_SET, None) }.unwrap();
+        unsafe { init.Initialize(&stream, 0) }.unwrap();
+
+        let mut hbmp = HBITMAP::default();
+        let mut alpha = WTSAT_UNKNOWN;
+        unsafe { provider.GetThumbnail(256, &mut hbmp, &mut alpha) }.unwrap();
+        assert!(!hbmp.is_invalid());
+        assert_eq!(alpha, WTSAT_ARGB);
+        assert!(unsafe { DeleteObject(hbmp.into()) }.as_bool());
+
+        drop((init, provider));
+        assert_eq!(DllCanUnloadNow(), S_FALSE);
+        drop(factory);
+        assert_eq!(DllCanUnloadNow(), S_OK);
+    }
+
+    #[test]
+    fn com_provider_returns_failed_extraction_and_zeroed_outputs_without_preview() {
+        let factory = create_factory();
+        let (init, provider) = create_provider(&factory);
+        let stream = mem_stream(b"schemaVersion: 3\ndocumentType: 1\nmodel: {}\n");
+        unsafe { init.Initialize(&stream, 0) }.unwrap();
+
+        let mut hbmp = HBITMAP(std::ptr::dangling_mut::<c_void>());
+        let mut alpha = WTSAT_ARGB;
+        let err = unsafe { provider.GetThumbnail(128, &mut hbmp, &mut alpha) }.unwrap_err();
+        assert_eq!(err.code(), WTS_E_FAILEDEXTRACTION);
+        assert_eq!(hbmp, HBITMAP::default());
+        assert_eq!(alpha, WTSAT_UNKNOWN);
+
+        drop((init, provider, factory));
+        assert_eq!(DllCanUnloadNow(), S_OK);
     }
 }

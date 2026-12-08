@@ -11,10 +11,10 @@ use tempfile::TempDir;
 
 #[test]
 fn streams_rgb_and_png_previews_while_skipping_multi_megabyte_model_sections() {
-    // 1. HiDPI PNG preview (>= 128px uses compact PNG automatically)
+    // 1. HiDPI PNG preview (>= 256px max-edge uses compact PNG automatically)
     let hidpi = SavedPicture {
-        extent: [128, 64],
-        rgb: vec![[37, 99, 235]; 128 * 64],
+        extent: [256, 144],
+        rgb: vec![[37, 99, 235]; 256 * 144],
     };
     let section = encode_preview_section(&hidpi);
     assert!(section.get("png").is_some());
@@ -22,7 +22,7 @@ fn streams_rgb_and_png_previews_while_skipping_multi_megabyte_model_sections() {
 
     // Build a document with a 4 MiB trailing `model:` block containing invalid YAML tokens
     let yaml_header = format!(
-        "schemaVersion: 3\ndocumentType: 1\npreviewPicture:\n  width: 128\n  height: 64\n  png: {}\nmodel:\n",
+        "schemaVersion: 3\ndocumentType: 1\npreviewPicture:\n  width: 256\n  height: 144\n  png: {}\nmodel:\n",
         section.get("png").unwrap().as_str().unwrap()
     );
     let mut big_doc = yaml_header;
