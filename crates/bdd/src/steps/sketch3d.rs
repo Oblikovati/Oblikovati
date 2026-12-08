@@ -63,8 +63,8 @@ fn when_type_command_search(world: &mut BddWorld, query: String) {
 #[then(expr = "the matching results appear under the {string} heading")]
 fn then_results_appear_under_heading(world: &mut BddWorld, _heading: String) {
     assert!(
-        !world.shell.last_search_hits.is_empty() || world.shell.os_window.is_some(),
-        "expected command search response from live desktop"
+        !world.shell.last_search_hits.is_empty(),
+        "expected command search hits from live desktop"
     );
 }
 

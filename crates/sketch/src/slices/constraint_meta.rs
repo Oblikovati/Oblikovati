@@ -118,7 +118,7 @@ const CONSTRAINT_META: [ConstraintMeta; 13] = [
     },
     ConstraintMeta {
         command_id: "Sketch.Smooth",
-        label: "Smooth Constraint",
+        label: "Smooth (G2)",
         primary_word: "GCSMOOTH",
         aliases: &["SM"],
         default_chord: None,
