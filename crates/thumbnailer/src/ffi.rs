@@ -9,6 +9,7 @@ use std::{
     io::BufReader,
     panic::catch_unwind,
     path::Path,
+    ptr::NonNull,
 };
 
 /// Return status: thumbnail rendered successfully into `out`.
@@ -38,11 +39,23 @@ pub unsafe extern "C" fn obk_thumbnail_render_path(
     max_size: u32,
     out: *mut ObkThumbnailBuffer,
 ) -> i32 {
-    if path_utf8.is_null() || out.is_null() {
+    let Some(path_nn) = NonNull::new(path_utf8.cast_mut()) else {
         return OBK_THUMB_ERR;
+    };
+    let Some(out_nn) = NonNull::new(out) else {
+        return OBK_THUMB_ERR;
+    };
+    // SAFETY: Caller guarantees `path_nn` is a valid NUL-terminated C string.
+    let path_cstr = unsafe { CStr::from_ptr(path_nn.as_ptr().cast_const()) };
+    match catch_unwind(|| render_path_inner(path_cstr, max_size)) {
+        Ok(Ok(Some(buf))) => {
+            // SAFETY: Caller guarantees `out_nn` is a valid aligned writable pointer.
+            unsafe { out_nn.as_ptr().write(buf) };
+            OBK_THUMB_OK
+        }
+        Ok(Ok(None)) => OBK_THUMB_NONE,
+        Ok(Err(())) | Err(_) => OBK_THUMB_ERR,
     }
-    let result = catch_unwind(|| render_path_inner(path_utf8, max_size, out));
-    result.unwrap_or(OBK_THUMB_ERR)
 }
 
 /// Release a buffer allocated by `obk_thumbnail_render_path`.
@@ -61,35 +74,26 @@ pub unsafe extern "C" fn obk_thumbnail_free(buf: ObkThumbnailBuffer) {
     });
 }
 
-fn render_path_inner(path_utf8: *const c_char, max_size: u32, out: *mut ObkThumbnailBuffer) -> i32 {
-    // SAFETY: Caller guarantees `path_utf8` is a valid NUL-terminated C string.
-    let Ok(path_str) = unsafe { CStr::from_ptr(path_utf8) }.to_str() else {
-        return OBK_THUMB_ERR;
-    };
-    let Ok(file) = File::open(Path::new(path_str)) else {
-        return OBK_THUMB_ERR;
-    };
-    let Ok(maybe) = render_reader(
+fn render_path_inner(path: &CStr, max_size: u32) -> Result<Option<ObkThumbnailBuffer>, ()> {
+    let path_str = path.to_str().map_err(|_| ())?;
+    let file = File::open(Path::new(path_str)).map_err(|_| ())?;
+    let maybe = render_reader(
         BufReader::new(file),
         max_size,
         PixelFormat::PremultipliedRgba8,
-    ) else {
-        return OBK_THUMB_ERR;
-    };
-    let Some(thumb) = maybe else {
-        return OBK_THUMB_NONE;
-    };
+    )
+    .map_err(|_| ())?;
+    Ok(maybe.map(into_ffi_buffer))
+}
+
+fn into_ffi_buffer(thumb: crate::render::RenderedThumbnail) -> ObkThumbnailBuffer {
     let boxed: Box<[u8]> = thumb.pixels.into_boxed_slice();
     let len = boxed.len();
     let data = Box::into_raw(boxed) as *mut u8;
-    // SAFETY: Caller guarantees `out` is a valid writable `ObkThumbnailBuffer` pointer.
-    unsafe {
-        *out = ObkThumbnailBuffer {
-            width: thumb.width,
-            height: thumb.height,
-            data,
-            len,
-        };
+    ObkThumbnailBuffer {
+        width: thumb.width,
+        height: thumb.height,
+        data,
+        len,
     }
-    OBK_THUMB_OK
 }

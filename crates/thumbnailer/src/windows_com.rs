@@ -240,15 +240,18 @@ impl IClassFactory_Impl for ThumbnailClassFactory_Impl {
 
     fn LockServer(&self, flock: BOOL) -> windows_core::Result<()> {
         guard_com_result(|| {
-            if flock.as_bool() {
-                LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
-            } else {
-                let _ = LIVE_OBJECTS
-                    .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
-            }
+            update_server_lock(flock.as_bool());
             Ok(())
         })
     }
+}
+
+fn update_server_lock(lock: bool) {
+    if lock {
+        LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
+        return;
+    }
+    let _ = LIVE_OBJECTS.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
 }
 
 /// Standard COM DLL class object entrypoint.
