@@ -9,7 +9,7 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
-pub mod desktop_shell;
+pub mod engine_host;
 pub mod model_browser;
 pub mod property_panel;
 pub mod software_update;
@@ -23,7 +23,7 @@ pub use command_window::DeclarativeCommandWindow;
 pub use customize::{
     CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, MarkingSectorEntry,
 };
-pub use desktop_shell::{DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput};
+pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use software_update::{
@@ -71,12 +71,19 @@ pub enum DeclarativeGuiEvent {
 }
 
 /// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.
-#[derive(Default)]
 pub(crate) struct EngineDeclarativeDocks {
     pub(crate) property_panel: GenericPropertyPanel,
     pub(crate) command_window: DeclarativeCommandWindow,
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
+    pub(crate) command_search: CatalogCommandSearch,
+    pub(crate) quick_access: DeclarativeQuickAccess,
+    pub(crate) ribbon: DeclarativeRibbon,
+    pub(crate) customize: DeclarativeCustomize,
+    pub(crate) show_key_tips: bool,
+    pub(crate) customize_open: bool,
+    pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
+    pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }
 
 impl EngineDeclarativeDocks {

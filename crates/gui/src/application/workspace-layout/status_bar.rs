@@ -17,7 +17,9 @@ pub(crate) fn status_bar(
     home: bool,
     alias: Option<&str>,
     tool_prompt: Option<&str>,
-) {
+    update_badge: Option<&str>,
+) -> bool {
+    let mut badge_clicked = false;
     let [width, height] = ui.io().display_size;
     let _colors = request.commands.theme.as_ref().map(|theme| {
         let palette = theme.palette();
@@ -38,50 +40,58 @@ pub(crate) fn status_bar(
         [width, STATUS_BAR_HEIGHT],
         imgui::Condition::Always,
     );
-    ui.window("##status-bar").flags(flags()).build(|| {
-        let copy_prompt = request
-            .commands
-            .copy_components
-            .as_ref()
-            .filter(|copy| copy.stage == crate::GuiCopyComponentsStage::Placing)
-            .map(|_| "Place components");
-        let spatial_prompt = request
-            .commands
-            .spatial_line
-            .as_ref()
-            .and_then(|line| line.status_prompt.as_deref())
-            .or_else(|| request.commands.active_spatial_sketch.map(|_| "Ready"));
-        let prompt = if home {
-            command_status(request.status.as_deref(), None)
-        } else {
-            command_status(
-                copy_prompt
-                    .or(spatial_prompt)
-                    .or(tool_prompt)
-                    .or(request.commands.work_axis_prompt.as_deref())
-                    .or(request.status.as_deref()),
-                alias,
-            )
-        };
-        let origin = ui.window_pos();
-        let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
-        crate::widget_abi::filled_circle(
-            ui,
-            [
-                origin[0] + STATUS_LEFT_INSET + DOT_RADIUS,
-                origin[1] + STATUS_BAR_HEIGHT / 2.,
-            ],
-            DOT_RADIUS,
-            ui.style_color(StyleColor::NavHighlight),
-        );
-        let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
-        crate::widget_abi::cursor_position(ui, [prompt_x, y]);
-        ui.text(&prompt);
-        let prompt_right = prompt_x + ui.calc_text_size(&prompt)[0] + CELL_GAP;
-        if !home {
-            telemetry(ui, &request.commands, width, prompt_right);
-        }
-    });
+    ui.window("##status-bar")
+        .flags(status_flags(update_badge.is_some()))
+        .build(|| {
+            let copy_prompt = request
+                .commands
+                .copy_components
+                .as_ref()
+                .filter(|copy| copy.stage == crate::GuiCopyComponentsStage::Placing)
+                .map(|_| "Place components");
+            let spatial_prompt = request
+                .commands
+                .spatial_line
+                .as_ref()
+                .and_then(|line| line.status_prompt.as_deref())
+                .or_else(|| request.commands.active_spatial_sketch.map(|_| "Ready"));
+            let prompt = if home {
+                command_status(request.status.as_deref(), None)
+            } else {
+                command_status(
+                    copy_prompt
+                        .or(spatial_prompt)
+                        .or(tool_prompt)
+                        .or(request.commands.work_axis_prompt.as_deref())
+                        .or(request.status.as_deref()),
+                    alias,
+                )
+            };
+            let origin = ui.window_pos();
+            let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
+            crate::widget_abi::filled_circle(
+                ui,
+                [
+                    origin[0] + STATUS_LEFT_INSET + DOT_RADIUS,
+                    origin[1] + STATUS_BAR_HEIGHT / 2.,
+                ],
+                DOT_RADIUS,
+                ui.style_color(StyleColor::NavHighlight),
+            );
+            let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
+            crate::widget_abi::cursor_position(ui, [prompt_x, y]);
+            ui.text(&prompt);
+            let mut prompt_right = prompt_x + ui.calc_text_size(&prompt)[0] + CELL_GAP;
+            if let Some(badge) = update_badge {
+                crate::widget_abi::cursor_position(ui, [prompt_right, 2.]);
+                badge_clicked = ui.small_button(format!("{badge}##status-update-badge"));
+                prompt_right += ui.calc_text_size(badge)[0] + 18. + CELL_GAP;
+            }
+            if !home {
+                telemetry(ui, &request.commands, width, prompt_right);
+            }
+        });
+    badge_clicked
 }
 fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_right: f32) {
     let _numeric = crate::ui_scale::mono_micro_font(ui);
@@ -242,16 +252,20 @@ fn command_status<'a>(prompt: Option<&'a str>, alias: Option<&str>) -> std::borr
         None => prompt.unwrap_or("Ready").into(),
     }
 }
-fn flags() -> WindowFlags {
-    WindowFlags::NO_DECORATION
+fn status_flags(interactive: bool) -> WindowFlags {
+    let base = WindowFlags::NO_DECORATION
         | WindowFlags::NO_MOVE
         | WindowFlags::NO_DOCKING
         | WindowFlags::NO_SAVED_SETTINGS
         | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS
         | WindowFlags::NO_FOCUS_ON_APPEARING
-        | WindowFlags::NO_NAV
+        | WindowFlags::NO_NAV;
+    if interactive {
+        base
+    } else {
         // It only reads: the pointer passes through to the view beneath its edge.
-        | WindowFlags::NO_INPUTS
+        base | WindowFlags::NO_INPUTS
+    }
 }
 /// A count of free directions reads as the dimensions it would take to remove them.
 pub(crate) fn dimensions_needed_text(needed: usize) -> String {

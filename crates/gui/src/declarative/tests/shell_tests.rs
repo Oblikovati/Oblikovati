@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for `DeclarativeCommandWindow`, `DeclarativeModelBrowser`, and `DeclarativeDesktopShell`.
+//! Unit tests for `DeclarativeCommandWindow`, `DeclarativeModelBrowser`, and embedded
+//! M50/M51 declarative surfaces hosted inside the single canonical `GuiFrameEngine` (`#4326`).
 
 use super::{StubTool, full_test_panel_spec, sample_catalog_and_router, *};
-use crate::GuiInputEvent;
+use crate::{GuiFrameEngine, GuiInputEvent};
 use oblikovati_api::{types::PART_RIBBON, wire::SubmitCommandLineArgs};
 use oblikovati_command_core::{CommandRepl, RouteDecision};
 use oblikovati_foundation::FeatureId;
 
 #[test]
-fn command_window_model_browser_and_desktop_shell_run_full_declarative_frame() {
+fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame() {
     let (catalog, router) = sample_catalog_and_router();
     let mut repl = CommandRepl::new(catalog.clone());
     repl.register_tool_factory("Create.Extrude", || Box::new(StubTool));
@@ -69,55 +70,63 @@ fn command_window_model_browser_and_desktop_shell_run_full_declarative_frame() {
     assert_eq!(browser.selected(), Some(feat_id));
     assert_eq!(evs, [DeclarativeGuiEvent::EditFeature(feat_id)]);
 
-    // DeclarativeDesktopShell default QAT entries resolve all 3 canonical commands in catalog.
-    let mut shell = DeclarativeDesktopShell::new().unwrap();
-    assert_eq!(shell.quick_access().entries(&catalog).len(), 3);
-    assert!(!shell.show_key_tips());
-    shell.set_show_key_tips(true);
-    assert!(shell.show_key_tips());
+    // GuiFrameEngine is the single canonical desktop shell: zero-doc HomeWorkspace active after
+    // first frame, no floating declarative Command/Model windows on clean startup, full QAT/docks.
+    let mut engine = GuiFrameEngine::new().unwrap();
+    assert!(!engine.command_window().is_open());
+    assert!(!engine.model_browser_declarative().is_open());
+    assert_eq!(engine.quick_access_declarative().entries(&catalog).len(), 3);
+    assert!(!engine.show_key_tips());
+    engine.set_show_key_tips(true);
+    assert!(engine.show_key_tips());
 
-    shell.open_property_panel(full_test_panel_spec());
-    shell.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('f') });
+    engine.open_property_panel(full_test_panel_spec());
+    assert!(engine.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('f') }));
+    assert!(engine.command_window().is_open());
+    engine.model_browser_declarative_mut().set_open(true);
     let rows = vec![editable_row];
-    let out = shell
-        .draw_frame(DeclarativeFrameInput {
-            extent: [1280, 720],
-            framebuffer_scale: [1.0, 1.0],
-            delta_seconds: 1.0 / 60.0,
-            events: &[GuiInputEvent::PointerMoved([200.0, 120.0])],
-            document_title: "Part1",
-            ribbon_key: &PART_RIBBON,
-            catalog: &catalog,
-            repl: &repl,
-            router: &router,
-            browser_rows: &rows,
-            status: Some("Editing Extrusion1"),
-        })
+    let out = engine
+        .frame_with_declarative(
+            [1280, 720],
+            [1.0, 1.0],
+            1.0 / 60.0,
+            &[GuiInputEvent::PointerMoved([200.0, 120.0])],
+            Some("Editing Extrusion1"),
+            &DeclarativeFrameContext {
+                document_title: "Part1",
+                ribbon_key: &PART_RIBBON,
+                catalog: &catalog,
+                repl: &repl,
+                router: &router,
+                browser_rows: &rows,
+            },
+        )
         .unwrap();
+    assert!(engine.home_in_front());
     assert_eq!(out.draws.extent, [1280, 720]);
     assert!(!out.draws.batches.is_empty());
 
-    assert!(shell.atlas().extent[0] > 0);
+    assert!(engine.atlas().extent[0] > 0);
     assert!(
-        shell
+        engine
             .resources()
             .binding(crate::GuiTextureKey::FONT.raw())
             .is_ok()
     );
-    shell.update_property_panel(full_test_panel_spec());
-    shell.close_property_panel();
-    assert!(!shell.property_panel().is_open());
-    shell.command_window_mut().set_open(false);
-    assert!(!shell.command_window().is_open());
-    shell.command_window_mut().set_open(true);
-    shell.model_browser_mut().set_open(false);
-    assert!(!shell.model_browser().is_open());
-    shell.model_browser_mut().set_open(true);
-    shell.ribbon_mut().select_tab("Tools");
-    assert_eq!(shell.ribbon_mut().active_tab(), Some("Tools"));
-    shell.command_search_mut().open();
-    assert_eq!(shell.command_search().query(), "");
-    shell.quick_access_mut().pin("Custom.Widget");
+    engine.update_property_panel(full_test_panel_spec());
+    engine.close_property_panel();
+    assert!(!engine.property_panel().is_open());
+    engine.command_window_mut().set_open(false);
+    assert!(!engine.command_window().is_open());
+    engine.command_window_mut().set_open(true);
+    engine.model_browser_declarative_mut().set_open(false);
+    assert!(!engine.model_browser_declarative().is_open());
+    engine.model_browser_declarative_mut().set_open(true);
+    engine.ribbon_declarative_mut().select_tab("Tools");
+    assert_eq!(engine.ribbon_declarative_mut().active_tab(), Some("Tools"));
+    engine.command_search_declarative_mut().open();
+    assert_eq!(engine.command_search_declarative().query(), "");
+    engine.quick_access_declarative_mut().pin("Custom.Widget");
 
     let mixed_rows = vec![
         BrowserFeatureRow {
@@ -139,38 +148,40 @@ fn command_window_model_browser_and_desktop_shell_run_full_declarative_frame() {
             health_summary: "zero thickness".into(),
         },
     ];
-    let _ = shell
-        .draw_frame(DeclarativeFrameInput {
-            extent: [1280, 720],
-            framebuffer_scale: [0.0, -1.0],
-            delta_seconds: 1.0 / 60.0,
-            events: &[],
-            document_title: "Part1",
-            ribbon_key: &PART_RIBBON,
-            catalog: &catalog,
-            repl: &repl,
-            router: &router,
-            browser_rows: &mixed_rows,
-            status: None,
-        })
+    let _ = engine
+        .frame_with_declarative(
+            [1280, 720],
+            [0.0, -1.0],
+            1.0 / 60.0,
+            &[],
+            None,
+            &DeclarativeFrameContext {
+                document_title: "Part1",
+                ribbon_key: &PART_RIBBON,
+                catalog: &catalog,
+                repl: &repl,
+                router: &router,
+                browser_rows: &mixed_rows,
+            },
+        )
         .unwrap();
 }
 
 #[test]
-fn software_update_dialog_and_status_bar_badge_render_for_standalone_and_package_managed() {
-    let mut shell = DeclarativeDesktopShell::new().unwrap();
+fn software_update_dialog_and_status_bar_badge_render_inside_gui_frame_engine() {
+    let mut engine = GuiFrameEngine::new().unwrap();
     let catalog = CommandCatalog::new();
     let repl = CommandRepl::new(CommandCatalog::new());
     let router = KeyboardRouter::with_canonical_defaults();
 
     // 1. Standalone ready-to-apply with unsaved documents + progress bar + badge
     let snap = crate::declarative::SoftwareUpdateSnapshot {
-        current_version: "0.0016900.1.0".into(),
+        current_version: "0.0017000.1.0".into(),
         channel: "stable".into(),
         origin_badge: "Windows Per-User Setup".into(),
         package_manager_command: None,
         privileged_package_command: None,
-        available_version: Some("0.0016900.2.0".into()),
+        available_version: Some("0.0017000.2.0".into()),
         release_notes_summary: "Native installers and verified rollback.".into(),
         download_progress: Some(0.75),
         ready_to_apply: true,
@@ -179,32 +190,35 @@ fn software_update_dialog_and_status_bar_badge_render_for_standalone_and_package
     };
     assert_eq!(
         snap.status_bar_badge().as_deref(),
-        Some("Update v0.0016900.2.0 available")
+        Some("Update v0.0017000.2.0 available")
     );
-    shell.set_update_snapshot(snap);
-    shell.software_update_mut().set_open(true);
-    assert!(shell.software_update().is_open());
+    engine.set_update_snapshot(snap);
+    engine.open_software_update();
+    assert!(engine.software_update().is_open());
 
-    let out = shell
-        .draw_frame(DeclarativeFrameInput {
-            extent: [1280, 720],
-            framebuffer_scale: [1.0, 1.0],
-            delta_seconds: 1.0 / 60.0,
-            events: &[],
-            document_title: "Part1",
-            ribbon_key: &PART_RIBBON,
-            catalog: &catalog,
-            repl: &repl,
-            router: &router,
-            browser_rows: &[],
-            status: Some("Ready"),
-        })
+    let ctx = DeclarativeFrameContext {
+        document_title: "Part1",
+        ribbon_key: &PART_RIBBON,
+        catalog: &catalog,
+        repl: &repl,
+        router: &router,
+        browser_rows: &[],
+    };
+    let out = engine
+        .frame_with_declarative(
+            [1280, 720],
+            [1.0, 1.0],
+            1.0 / 60.0,
+            &[],
+            Some("Ready"),
+            &ctx,
+        )
         .unwrap();
     assert!(!out.draws.batches.is_empty());
 
     // 2. Package-managed APT install displays exact apt command + pkexec upgrade button
-    shell.set_update_snapshot(crate::declarative::SoftwareUpdateSnapshot {
-        current_version: "0.0016900.1.0".into(),
+    engine.set_update_snapshot(crate::declarative::SoftwareUpdateSnapshot {
+        current_version: "0.0017000.1.0".into(),
         channel: "stable".into(),
         origin_badge: "APT (.deb) Package".into(),
         package_manager_command: Some(
@@ -213,58 +227,48 @@ fn software_update_dialog_and_status_bar_badge_render_for_standalone_and_package
         privileged_package_command: Some(
             "pkexec apt-get install -y --only-upgrade oblikovati".into(),
         ),
-        available_version: Some("0.0016900.2.0".into()),
+        available_version: Some("0.0017000.2.0".into()),
         release_notes_summary: String::new(),
         download_progress: None,
         ready_to_apply: false,
         has_unsaved_documents: false,
         status_detail: "Update available via APT".into(),
     });
-    let out2 = shell
-        .draw_frame(DeclarativeFrameInput {
-            extent: [1280, 720],
-            framebuffer_scale: [1.0, 1.0],
-            delta_seconds: 1.0 / 60.0,
-            events: &[],
-            document_title: "Part1",
-            ribbon_key: &PART_RIBBON,
-            catalog: &catalog,
-            repl: &repl,
-            router: &router,
-            browser_rows: &[],
-            status: Some("Ready"),
-        })
+    let out2 = engine
+        .frame_with_declarative(
+            [1280, 720],
+            [1.0, 1.0],
+            1.0 / 60.0,
+            &[],
+            Some("Ready"),
+            &ctx,
+        )
         .unwrap();
     assert!(!out2.draws.batches.is_empty());
 
     // 3. Downloading state renders progress bar and hides Restart button until ready_to_apply
-    shell.set_update_snapshot(crate::declarative::SoftwareUpdateSnapshot {
-        current_version: "0.0016900.1.0".into(),
+    engine.set_update_snapshot(crate::declarative::SoftwareUpdateSnapshot {
+        current_version: "0.0017000.1.0".into(),
         channel: "stable".into(),
         origin_badge: "Linux AppImage".into(),
         package_manager_command: None,
         privileged_package_command: None,
-        available_version: Some("0.0016900.2.0".into()),
+        available_version: Some("0.0017000.2.0".into()),
         release_notes_summary: String::new(),
         download_progress: Some(0.42),
         ready_to_apply: false,
         has_unsaved_documents: false,
         status_detail: "Downloading verified update...".into(),
     });
-    let out3 = shell
-        .draw_frame(DeclarativeFrameInput {
-            extent: [1280, 720],
-            framebuffer_scale: [1.0, 1.0],
-            delta_seconds: 1.0 / 60.0,
-            events: &[],
-            document_title: "Part1",
-            ribbon_key: &PART_RIBBON,
-            catalog: &catalog,
-            repl: &repl,
-            router: &router,
-            browser_rows: &[],
-            status: Some("Ready"),
-        })
+    let out3 = engine
+        .frame_with_declarative(
+            [1280, 720],
+            [1.0, 1.0],
+            1.0 / 60.0,
+            &[],
+            Some("Ready"),
+            &ctx,
+        )
         .unwrap();
     assert!(!out3.draws.batches.is_empty());
 }

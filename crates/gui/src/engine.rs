@@ -120,7 +120,7 @@ pub struct GuiFrameEngine {
     /// Modifier state across frames: a modifier and Tab can arrive in different frames.
     modifiers_held: crate::GuiModifiers,
     theme_editor: crate::theme_editor::GuiThemeEditor,
-    declarative: crate::declarative::EngineDeclarativeDocks,
+    pub(crate) declarative: crate::declarative::EngineDeclarativeDocks,
 }
 impl GuiFrameEngine {
     /// Read the drawings for which the desktop owns secondary windows.
@@ -219,7 +219,7 @@ impl GuiFrameEngine {
             workspaces: Default::default(),
             modifiers_held: Default::default(),
             theme_editor: Default::default(),
-            declarative: Default::default(),
+            declarative: crate::declarative::EngineDeclarativeDocks::for_engine(),
         };
         dock_registration::register(&mut engine)?;
         Ok(engine)
@@ -304,6 +304,13 @@ impl GuiFrameEngine {
     /// Build controls and copy every draw before returning to the owner.
     /// Example: `engine.frame(&request)?` returns draws, actions, and channel capture requests.
     pub fn frame(&mut self, request: &GuiFrameRequest) -> Result<GuiFrameOutput, String> {
+        self.frame_with_context(request, None)
+    }
+    pub(crate) fn frame_with_context(
+        &mut self,
+        request: &GuiFrameRequest,
+        declarative_ctx: Option<&crate::DeclarativeFrameContext<'_>>,
+    ) -> Result<GuiFrameOutput, String> {
         validate_request(request)?;
         self.document_files.validate()?;
         self.refresh_font_scale(request)?;
@@ -313,7 +320,7 @@ impl GuiFrameEngine {
         self.resources = self.icons.resources.clone();
         let restyled = self.refresh_chrome(request);
         self.external_docks.synchronize(&request.commands);
-        let mut frame = self.draw_controls(request)?;
+        let mut frame = self.draw_controls(request, declarative_ctx)?;
         frame.activity.pending_layout |= restyled || self.create_dialogs.sweep.needs_frame();
         Ok(frame)
     }

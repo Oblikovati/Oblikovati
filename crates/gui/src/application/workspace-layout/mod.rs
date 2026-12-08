@@ -184,9 +184,12 @@ impl WorkspaceLayout {
         request: &crate::GuiFrameRequest,
         home: bool,
         (alias, distance): (Option<&str>, Option<&str>),
-    ) {
+        update_badge: Option<&str>,
+    ) -> bool {
         if self.status_bar_visible {
-            status_bar::status_bar(ui, request, home, alias, distance);
+            status_bar::status_bar(ui, request, home, alias, distance, update_badge)
+        } else {
+            false
         }
     }
     pub(crate) fn browser_consumed_arrow(&self) -> bool {

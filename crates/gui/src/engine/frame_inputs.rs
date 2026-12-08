@@ -2,6 +2,125 @@
 //! Inspect frame navigation input without changing keyboard capture.
 use super::*;
 
+pub(super) fn draw_status_and_update_triggers(
+    ui: &imgui::Ui,
+    request: &GuiFrameRequest,
+    home_was_active: bool,
+    status_args: (Option<&str>, Option<&str>),
+    workspace: &crate::application::workspace_layout::WorkspaceLayout,
+    declarative: &mut crate::declarative::EngineDeclarativeDocks,
+    files: &mut crate::files::GuiDocumentFiles,
+) {
+    let update_badge = declarative.status_bar_update_badge();
+    let badge_clicked = workspace.draw_status(
+        ui,
+        request,
+        home_was_active,
+        status_args,
+        update_badge.as_deref(),
+    );
+    declarative.handle_update_triggers(ui, files.take_check_updates_request(), badge_clicked);
+}
+pub(super) fn draw_utility_panels(
+    ui: &imgui::Ui,
+    commands: &GuiCommandState,
+    panels: (
+        &mut crate::clear_appearance::ClearAppearance,
+        &mut crate::application::document_metadata::MetadataEditor,
+        &mut crate::history_browser::HistoryBrowser,
+        &mut crate::selection_filter::SelectionFilterPanel,
+        &mut crate::command_bar::CommandBarPanel,
+        &mut crate::sketch::inference_scope::InferenceScopeDialog,
+    ),
+    selected: &mut Vec<GuiShellAction>,
+) {
+    let (clear_appearance, metadata, history_browser, selection_filter, command_bar, inference) =
+        panels;
+    let open_inference_scope = super::model_click::take_utility_panel_actions(
+        (
+            clear_appearance,
+            metadata,
+            history_browser,
+            selection_filter,
+        ),
+        commands,
+        selected,
+    );
+    super::inference_dialog::draw(inference, ui, commands, selected, open_inference_scope);
+    metadata.panel(ui, commands, selected);
+    clear_appearance.panel(ui, commands, selected);
+    selection_filter.draw(ui, commands, selected);
+    history_browser.draw(ui, commands, selected);
+    command_bar.draw(ui, commands, selected);
+}
+pub(super) fn draw_document_panels(
+    ui: &imgui::Ui,
+    request: &GuiFrameRequest,
+    area: crate::application::document_creation::workspaces::WorkspaceArea,
+    home_active: bool,
+    panels: (
+        &mut crate::files::GuiDocumentFiles,
+        &mut crate::ui_scale::GuiScalePreferences,
+        &mut crate::document_tabs::DocumentTabs,
+    ),
+    owners: (
+        &mut crate::application::workspace_layout::WorkspaceLayout,
+        &mut crate::material_browser::MaterialBrowser,
+        &mut crate::material_browser::MaterialBrowser,
+        &mut crate::parameters::GuiParameterEditor,
+        &mut crate::selection_filter::SelectionFilterPanel,
+        &mut crate::history_browser::HistoryBrowser,
+    ),
+    selected: &mut Vec<GuiShellAction>,
+) -> Result<(), String> {
+    let (files, preferences, tabs) = panels;
+    let (workspace, material, appearance, parameters, selection, history) = owners;
+    super::dock_tab_actions::draw_document_properties_and_dock_tabs(
+        ui,
+        request,
+        area,
+        super::dock_tab_actions::DocumentPanels {
+            home_active,
+            files,
+            preferences,
+            tabs,
+        },
+        super::dock_tab_actions::DockTabOwners {
+            workspace,
+            material,
+            appearance,
+            parameters,
+            selection,
+            history,
+        },
+        selected,
+    )
+}
+pub(super) fn status_prompt<'a>(
+    request: &'a GuiFrameRequest,
+    feature: (
+        &'a crate::extrude_dialog::ExtrudeDialog,
+        &'a super::create_dialogs::CreateFeatureDialogs,
+        &'a crate::offset_plane::OffsetPlaneDialog,
+        &'a crate::direct_edit_dialog::DirectEditDialog,
+        &'a crate::blend_dialog::BlendDialog,
+    ),
+    workspace: (
+        &'a crate::application::document_creation::workspaces::DocumentWorkspaces,
+        &'a crate::parameters::GuiParameterEditor,
+    ),
+) -> Option<&'a str> {
+    let (extrude, create, offset_plane, direct_edit, blend) = feature;
+    let (workspaces, params) = workspace;
+    extrude
+        .status_prompt(&request.commands)
+        .or_else(|| create.status_prompt(&request.commands))
+        .or_else(|| offset_plane.status_prompt())
+        .or_else(|| direct_edit.status_prompt())
+        .or_else(|| blend.status_prompt())
+        .or_else(|| workspaces.status_prompt())
+        .or_else(|| params.status_prompt())
+}
 impl GuiFrameEngine {
     pub(super) fn prepare_control_inputs(
         &mut self,
