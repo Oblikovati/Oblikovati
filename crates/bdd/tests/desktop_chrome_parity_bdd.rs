@@ -62,6 +62,15 @@ fn capture_window_png(proc: &AppProcess, out_dir: &Path, name: &str) -> (PathBuf
     )
 }
 
+fn sample_rgba(img: &DecodedPng, x: u32, y: u32) -> [u8; 4] {
+    let cx = x.min(img.width.saturating_sub(1));
+    let cy = y.min(img.height.saturating_sub(1));
+    let idx = ((cy * img.width + cx) * 4) as usize;
+    img.rgba
+        .get(idx..idx + 4)
+        .map_or([0; 4], |s| [s[0], s[1], s[2], s[3]])
+}
+
 fn unique_colors_in_rect(img: &DecodedPng, x0: u32, y0: u32, x1: u32, y1: u32) -> usize {
     let mut colors = HashSet::new();
     let max_x = x1.min(img.width);
@@ -166,13 +175,20 @@ fn canonical_gui_frame_engine_renders_home_part_sketch_assembly_drawing_and_upda
         home_img.width * 7 / 8,
         home_img.height.saturating_sub(40),
     );
+    let full_home_colors = unique_colors_in_rect(&home_img, 0, 0, home_img.width, home_img.height);
+    let top_sample = sample_rgba(&home_img, home_img.width / 2, 60);
+    let center_sample = sample_rgba(&home_img, home_img.width / 2, home_img.height / 2);
     assert!(
         top_chrome_colors >= 16,
-        "expected populated GuiFrameEngine ribbon + QAT icon chrome, got only {top_chrome_colors} unique colors"
+        "expected populated GuiFrameEngine ribbon + QAT icon chrome, got only {top_chrome_colors} unique colors (extent={}x{}, center_colors={center_home_colors}, full_colors={full_home_colors}, top_px={top_sample:?}, center_px={center_sample:?})",
+        home_img.width,
+        home_img.height,
     );
     assert!(
         center_home_colors >= 12,
-        "expected populated HomeWorkspace cards/content, got only {center_home_colors} unique colors"
+        "expected populated HomeWorkspace cards/content, got only {center_home_colors} unique colors (extent={}x{}, full_colors={full_home_colors}, center_px={center_sample:?})",
+        home_img.width,
+        home_img.height,
     );
 
     // Unified command search exposes M50 catalog commands alongside native commands.

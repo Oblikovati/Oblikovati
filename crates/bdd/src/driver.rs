@@ -325,6 +325,11 @@ impl AppProcess {
                 .args(["-TERM", &self.child.id().to_string()])
                 .status();
         }
+        #[cfg(target_os = "windows")]
+        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
+        {
+            let _ = self.child.kill();
+        }
     }
 }
 
