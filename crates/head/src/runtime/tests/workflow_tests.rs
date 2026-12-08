@@ -194,7 +194,10 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
 
     // Default QAT carries three valid catalog commands including Modify.Fillet & Modify.Chamfer.
-    let qat_entries = rt.shell().quick_access().entries(rt.workspace().catalog());
+    let qat_entries = rt
+        .shell()
+        .quick_access_declarative()
+        .entries(rt.workspace().catalog());
     assert_eq!(qat_entries.len(), 3);
     assert_eq!(qat_entries[0].command_id, "Create.Extrude");
     assert_eq!(qat_entries[1].command_id, "Modify.Fillet");
@@ -206,7 +209,10 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
 
     // Opening a Part enables document commands and environment updates propagate to CatalogState.
     author_extruded_part(&mut rt, "PartA", "10 mm");
-    let qat_active = rt.shell().quick_access().entries(rt.workspace().catalog());
+    let qat_active = rt
+        .shell()
+        .quick_access_declarative()
+        .entries(rt.workspace().catalog());
     assert!(qat_active[0].enabled);
 
     rt.workspace_mut()

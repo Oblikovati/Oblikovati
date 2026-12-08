@@ -36,7 +36,7 @@ pub struct WireResponse {
 }
 
 impl WireResponse {
-    fn ok(id: u64, value: Value) -> Self {
+    pub(super) fn ok(id: u64, value: Value) -> Self {
         Self {
             id,
             ok: Some(value),
@@ -44,7 +44,7 @@ impl WireResponse {
         }
     }
 
-    fn err(id: u64, error: impl Into<String>) -> Self {
+    pub(super) fn err(id: u64, error: impl Into<String>) -> Self {
         Self {
             id,
             ok: None,
@@ -78,6 +78,14 @@ pub struct AutomationTcpServer {
 impl AutomationTcpServer {
     /// Bind a loopback-only TCP listener on `addr` and spawn a lightweight accept thread.
     pub fn bind(addr: &str) -> Result<Self, String> {
+        Self::bind_with_wake(addr, None)
+    }
+
+    /// Bind a loopback-only TCP listener that wakes `wake` whenever a client submits an RPC.
+    pub fn bind_with_wake(
+        addr: &str,
+        wake: Option<oblikovati_viewport::ViewportWake>,
+    ) -> Result<Self, String> {
         let listener = TcpListener::bind(addr)
             .map_err(|e| format!("automation listen {addr:?}: bind failed: {e}"))?;
         let local_addr = listener
@@ -89,7 +97,7 @@ impl AutomationTcpServer {
             ));
         }
         let (tx, rx) = mpsc::channel();
-        spawn_accept_thread(listener, tx)?;
+        spawn_accept_thread(listener, tx, wake)?;
         Ok(Self { local_addr, rx })
     }
 
@@ -107,24 +115,37 @@ impl AutomationTcpServer {
     }
 }
 
-fn spawn_accept_thread(listener: TcpListener, tx: Sender<PendingRpc>) -> Result<(), String> {
+fn spawn_accept_thread(
+    listener: TcpListener,
+    tx: Sender<PendingRpc>,
+    wake: Option<oblikovati_viewport::ViewportWake>,
+) -> Result<(), String> {
     thread::Builder::new()
         .name("obk-wire-accept".into())
-        .spawn(move || accept_loop(listener, tx))
+        .spawn(move || accept_loop(listener, tx, wake))
         .map_err(|e| format!("automation listen: spawn accept thread: {e}"))?;
     Ok(())
 }
 
-fn accept_loop(listener: TcpListener, tx: Sender<PendingRpc>) {
+fn accept_loop(
+    listener: TcpListener,
+    tx: Sender<PendingRpc>,
+    wake: Option<oblikovati_viewport::ViewportWake>,
+) {
     for stream in listener.incoming().flatten() {
         let client_tx = tx.clone();
+        let client_wake = wake.clone();
         let _ = thread::Builder::new()
             .name("obk-wire-client".into())
-            .spawn(move || serve_tcp_client(stream, client_tx));
+            .spawn(move || serve_tcp_client(stream, client_tx, client_wake));
     }
 }
 
-fn serve_tcp_client(stream: TcpStream, tx: Sender<PendingRpc>) {
+fn serve_tcp_client(
+    stream: TcpStream,
+    tx: Sender<PendingRpc>,
+    wake: Option<oblikovati_viewport::ViewportWake>,
+) {
     let Ok(mut writer) = stream.try_clone() else {
         return;
     };
@@ -133,21 +154,29 @@ fn serve_tcp_client(stream: TcpStream, tx: Sender<PendingRpc>) {
         if trimmed.is_empty() {
             continue;
         }
-        let response = decode_and_forward(trimmed, &tx);
+        let response = decode_and_forward(trimmed, &tx, wake.as_ref());
         if write_response_line(&mut writer, &response).is_err() {
             break;
         }
     }
 }
 
-fn decode_and_forward(trimmed: &str, tx: &Sender<PendingRpc>) -> WireResponse {
+fn decode_and_forward(
+    trimmed: &str,
+    tx: &Sender<PendingRpc>,
+    wake: Option<&oblikovati_viewport::ViewportWake>,
+) -> WireResponse {
     match serde_json::from_str::<WireRequest>(trimmed) {
-        Ok(request) => forward_to_ui(request, tx),
+        Ok(request) => forward_to_ui(request, tx, wake),
         Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
     }
 }
 
-fn forward_to_ui(request: WireRequest, tx: &Sender<PendingRpc>) -> WireResponse {
+fn forward_to_ui(
+    request: WireRequest,
+    tx: &Sender<PendingRpc>,
+    wake: Option<&oblikovati_viewport::ViewportWake>,
+) -> WireResponse {
     let id = request.id;
     let (reply_tx, reply_rx) = mpsc::channel();
     let pending = PendingRpc {
@@ -156,6 +185,9 @@ fn forward_to_ui(request: WireRequest, tx: &Sender<PendingRpc>) -> WireResponse 
     };
     if tx.send(pending).is_err() {
         return WireResponse::err(id, "desktop runtime closed");
+    }
+    if let Some(signal) = wake {
+        let _ = signal.wake();
     }
     reply_rx
         .recv()

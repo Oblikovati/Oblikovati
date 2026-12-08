@@ -104,97 +104,97 @@ fn phase_to_wire(phase: UpdatePhase) -> WirePhase {
     }
 }
 
+/// Result of dispatching one live `application.*Update*` wire request.
+pub(crate) struct UpdaterWireOutcome {
+    pub reply: Vec<u8>,
+    pub snapshot: Option<oblikovati_gui::SoftwareUpdateSnapshot>,
+    pub should_exit: bool,
+}
+
 /// Dispatch live `application.*Update*` wire calls directly through [`super::RuntimeUpdater`].
 pub(crate) fn dispatch_runtime_updater(
     updater: &mut super::RuntimeUpdater,
-    shell: &mut oblikovati_gui::DeclarativeDesktopShell,
+    engine: &mut oblikovati_gui::GuiFrameEngine,
     exit_requested: &mut bool,
     has_unsaved: bool,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
-    let result = dispatch_method(updater, shell, exit_requested, has_unsaved, method, request)?;
-    Some(result.and_then(|()| {
-        oblikovati_workspace::encode_wire_reply(&oblikovati_api::wire::UpdateStatusResult {
-            status: updater.wire_status(),
+    let outcome = dispatch_updater_method(updater, has_unsaved, method, request)?;
+    Some(outcome.map(|out| {
+        if let Some(snap) = out.snapshot {
+            engine.set_update_snapshot(snap);
+        }
+        *exit_requested |= out.should_exit;
+        out.reply
+    }))
+}
+
+/// Dispatch live `application.*Update*` wire calls without requiring a `GuiFrameEngine` borrow.
+pub(crate) fn dispatch_updater_method(
+    updater: &mut super::RuntimeUpdater,
+    has_unsaved: bool,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<UpdaterWireOutcome, oblikovati_api::Error>> {
+    let outcome = run_updater_method(updater, has_unsaved, method, request)?;
+    Some(outcome.and_then(|(snapshot, should_exit)| {
+        let reply =
+            oblikovati_workspace::encode_wire_reply(&oblikovati_api::wire::UpdateStatusResult {
+                status: updater.wire_status(),
+            })?;
+        Ok(UpdaterWireOutcome {
+            reply,
+            snapshot,
+            should_exit,
         })
     }))
 }
 
-fn dispatch_method(
+fn run_updater_method(
     updater: &mut super::RuntimeUpdater,
-    shell: &mut oblikovati_gui::DeclarativeDesktopShell,
-    exit_requested: &mut bool,
     has_unsaved: bool,
     method: &str,
     request: &[u8],
-) -> Option<Result<(), oblikovati_api::Error>> {
+) -> Option<Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error>> {
     use oblikovati_api::wire::*;
     match method {
-        METHOD_APPLICATION_UPDATE_STATUS => Some(Ok(())),
-        METHOD_APPLICATION_CHECK_UPDATES => Some(run_check_wire(updater, shell, has_unsaved)),
-        METHOD_APPLICATION_DOWNLOAD_UPDATE => Some(run_download_wire(updater, shell, has_unsaved)),
-        METHOD_APPLICATION_APPLY_UPDATE => Some(apply_updater_wire(
-            updater,
-            shell,
-            exit_requested,
-            has_unsaved,
-            request,
-        )),
+        METHOD_APPLICATION_UPDATE_STATUS => Some(Ok((None, false))),
+        METHOD_APPLICATION_CHECK_UPDATES => {
+            Some(Ok((Some(updater.check_for_updates(has_unsaved).0), false)))
+        }
+        METHOD_APPLICATION_DOWNLOAD_UPDATE => {
+            Some(Ok((Some(updater.download_update(has_unsaved).0), false)))
+        }
+        METHOD_APPLICATION_APPLY_UPDATE => Some(apply_updater_wire(updater, has_unsaved, request)),
         METHOD_APPLICATION_SET_UPDATE_CHANNEL => {
-            Some(set_channel_wire(updater, shell, has_unsaved, request))
+            Some(set_channel_wire(updater, has_unsaved, request))
         }
         _ => None,
     }
 }
 
-fn run_check_wire(
-    updater: &mut super::RuntimeUpdater,
-    shell: &mut oblikovati_gui::DeclarativeDesktopShell,
-    has_unsaved: bool,
-) -> Result<(), oblikovati_api::Error> {
-    let (snap, _) = updater.check_for_updates(has_unsaved);
-    shell.set_update_snapshot(snap);
-    Ok(())
-}
-
-fn run_download_wire(
-    updater: &mut super::RuntimeUpdater,
-    shell: &mut oblikovati_gui::DeclarativeDesktopShell,
-    has_unsaved: bool,
-) -> Result<(), oblikovati_api::Error> {
-    let (snap, _) = updater.download_update(has_unsaved);
-    shell.set_update_snapshot(snap);
-    Ok(())
-}
-
 fn apply_updater_wire(
     updater: &mut super::RuntimeUpdater,
-    shell: &mut oblikovati_gui::DeclarativeDesktopShell,
-    exit_requested: &mut bool,
     has_unsaved: bool,
     request: &[u8],
-) -> Result<(), oblikovati_api::Error> {
+) -> Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error> {
     use oblikovati_api::wire::{ApplyUpdateArgs, METHOD_APPLICATION_APPLY_UPDATE};
     let args: ApplyUpdateArgs =
         oblikovati_workspace::decode_wire_arguments(METHOD_APPLICATION_APPLY_UPDATE, request)?;
     if args.privileged_pkg {
         let (snap, _) = updater.upgrade_via_package_manager(has_unsaved);
-        shell.set_update_snapshot(snap);
-        return Ok(());
+        return Ok((Some(snap), false));
     }
     let (snap, _, should_exit) = updater.apply_staged(has_unsaved);
-    shell.set_update_snapshot(snap);
-    *exit_requested |= should_exit;
-    Ok(())
+    Ok((Some(snap), should_exit))
 }
 
 fn set_channel_wire(
     updater: &mut super::RuntimeUpdater,
-    shell: &mut oblikovati_gui::DeclarativeDesktopShell,
     has_unsaved: bool,
     request: &[u8],
-) -> Result<(), oblikovati_api::Error> {
+) -> Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error> {
     let args: oblikovati_api::wire::SetUpdateChannelArgs =
         oblikovati_workspace::decode_wire_arguments(
             oblikovati_api::wire::METHOD_APPLICATION_SET_UPDATE_CHANNEL,
@@ -202,8 +202,7 @@ fn set_channel_wire(
         )?;
     let channel = wire_to_channel(&args.channel).map_err(oblikovati_api::Error)?;
     let snap = updater.set_channel(channel, has_unsaved);
-    shell.set_update_snapshot(snap);
-    Ok(())
+    Ok((Some(snap), false))
 }
 
 /// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
@@ -213,7 +212,7 @@ pub(crate) struct RuntimeDisplayAdapter<'a> {
     normal_debug: &'a mut bool,
     mesh_colors: &'a mut (bool, bool),
     updater: &'a mut super::RuntimeUpdater,
-    shell: &'a mut oblikovati_gui::DeclarativeDesktopShell,
+    engine: &'a mut oblikovati_gui::GuiFrameEngine,
     exit_requested: &'a mut bool,
     has_unsaved: bool,
 }
@@ -226,7 +225,7 @@ impl<'a> RuntimeDisplayAdapter<'a> {
         normal_debug: &'a mut bool,
         mesh_colors: &'a mut (bool, bool),
         updater: &'a mut super::RuntimeUpdater,
-        shell: &'a mut oblikovati_gui::DeclarativeDesktopShell,
+        engine: &'a mut oblikovati_gui::GuiFrameEngine,
         exit_requested: &'a mut bool,
         has_unsaved: bool,
     ) -> Self {
@@ -236,7 +235,7 @@ impl<'a> RuntimeDisplayAdapter<'a> {
             normal_debug,
             mesh_colors,
             updater,
-            shell,
+            engine,
             exit_requested,
             has_unsaved,
         }
@@ -267,7 +266,7 @@ impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
     ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
         dispatch_runtime_updater(
             self.updater,
-            self.shell,
+            self.engine,
             self.exit_requested,
             self.has_unsaved,
             method,

@@ -197,6 +197,7 @@ fn command_letter_key(value: &str) -> Option<ViewportPhysicalKey> {
     match value {
         "A" | "a" => Some(ViewportPhysicalKey::A),
         "S" | "s" | "Ctrl+S" => Some(ViewportPhysicalKey::S),
+        "U" | "u" => Some(ViewportPhysicalKey::U),
         "Y" | "y" | "Ctrl+Y" => Some(ViewportPhysicalKey::Y),
         "Z" | "z" | "Ctrl+Z" => Some(ViewportPhysicalKey::Z),
         _ => None,

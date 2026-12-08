@@ -9,7 +9,7 @@ pub enum HeadPresentation {
 pub use crate::arguments::HeadSummary;
 mod gui;
 mod wire_command;
-pub(crate) use wire_command::execute_command;
+pub(crate) use wire_command::{execute_command, flush_and_capture_png, sync_after_wire_rpc};
 mod ready_motion;
 pub(crate) mod resource_browser;
 pub use gui::HeadGuiUpdate;
@@ -136,6 +136,23 @@ pub(crate) fn run_frames(
 ) -> Result<HeadSummary, String> {
     let mut control = FrameControl::new(options);
     while !control.stopped() {
+        let activity = run_owner_frame(window, owner, &mut control)?;
+        if control.should_wait() && !activity.pending {
+            control.pending |= window.wait(activity.wake_after)?;
+        }
+    }
+    checked_summary(control.summary, options, control.closed)
+}
+
+pub(crate) fn run_frames_with_hook<D: HeadWork>(
+    window: &mut dyn HeadWindow,
+    options: HeadOptions,
+    owner: &mut D,
+    mut on_frame: impl FnMut(&mut dyn HeadWindow, &mut D) -> Result<bool, String>,
+) -> Result<HeadSummary, String> {
+    let mut control = FrameControl::new(options);
+    while !control.stopped() {
+        control.pending |= on_frame(window, owner)?;
         let activity = run_owner_frame(window, owner, &mut control)?;
         if control.should_wait() && !activity.pending {
             control.pending |= window.wait(activity.wake_after)?;

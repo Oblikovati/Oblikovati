@@ -11,6 +11,15 @@ pub fn run_native_documents(
     options: HeadOptions,
     documents: &[std::path::PathBuf],
 ) -> Result<HeadSummary, String> {
+    run_native_documents_with_automation(options, documents, None)
+}
+/// Load projects/documents on the canonical `NativeHeadWindow` + `GuiFrameEngine` shell with an
+/// optional loopback `--automation-listen HOST:PORT` wire bridge (`#4326`).
+pub fn run_native_documents_with_automation(
+    options: HeadOptions,
+    documents: &[std::path::PathBuf],
+    listen: Option<&str>,
+) -> Result<HeadSummary, String> {
     let directory = preferences::native_config_directory()?;
     let mut window = NativeHeadWindow::open()?;
     window.ribbon_settings_directory = Some(directory.clone());
@@ -27,7 +36,7 @@ pub fn run_native_documents(
             return crate::frames::retire_head_run(Err(cause), &mut owner, &mut window);
         }
     }
-    addin_launch::run_startup(&mut window, owner, options, &documents)
+    addin_launch::run_startup_with_automation(&mut window, owner, options, &documents, listen)
 }
 
 fn is_native_project_path(path: &std::path::Path) -> bool {

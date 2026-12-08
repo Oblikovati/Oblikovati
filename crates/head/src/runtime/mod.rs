@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `DeclarativeDesktopShell`,
+//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `GuiFrameEngine`,
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
@@ -7,7 +7,9 @@ pub mod display_host;
 mod events;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
-mod macos_accessibility;
+pub(crate) mod macos_accessibility;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
@@ -38,7 +40,7 @@ use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
 };
 use oblikovati_gui::{
-    BrowserFeatureRow, DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput,
+    BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput,
     SoftwareUpdateSnapshot,
 };
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
@@ -73,7 +75,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     workspace: Workspace<F>,
     guids: DesktopGuidSource,
     version: String,
-    shell: DeclarativeDesktopShell,
+    shell: GuiFrameEngine,
     last_scene_stamp: Option<(DocumentId, u64)>,
     current_scene: ViewportScene,
     current_camera: ViewportCamera,
@@ -101,7 +103,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let camera = scene_upload::build_viewport_camera(workspace.camera());
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);
-        let mut shell = DeclarativeDesktopShell::new()?;
+        let mut shell = GuiFrameEngine::new()?;
         shell.set_update_snapshot(updater.snapshot(false));
         Ok(Self {
             workspace,
@@ -139,11 +141,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self.workspace
     }
 
-    pub fn shell(&self) -> &DeclarativeDesktopShell {
+    pub fn shell(&self) -> &GuiFrameEngine {
         &self.shell
     }
 
-    pub fn shell_mut(&mut self) -> &mut DeclarativeDesktopShell {
+    pub fn shell_mut(&mut self) -> &mut GuiFrameEngine {
         &mut self.shell
     }
 
@@ -347,13 +349,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// Execute one complete desktop frame step (input routing -> workspace sync -> declarative GUI -> events).
+    /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
     pub fn step_frame(
         &mut self,
         extent: [u32; 2],
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
-    ) -> Result<DeclarativeFrameOutput, String> {
+    ) -> Result<GuiFrameOutput, String> {
         let raw_events = std::mem::take(&mut self.pending_events);
         if let Some((snap, detail)) = self
             .updater
@@ -371,23 +373,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document()
             .map(|d| d.display_name().to_owned())
             .unwrap_or_else(|| "Home".into());
-        let output = self.shell.draw_frame(DeclarativeFrameInput {
+        let output = self.shell.frame_with_declarative(
             extent,
             framebuffer_scale,
             delta_seconds,
-            events: &gui_events,
-            document_title: &doc_title,
-            ribbon_key: &ribbon_key,
-            catalog: self.workspace.catalog(),
-            repl: self.workspace.repl(),
-            router: self.workspace.router(),
-            browser_rows: &self.browser_rows,
-            status: Some(&self.status_message),
-        })?;
-        self.want_text_input = output.want_text_input;
-        self.popup_open = output.popup_open;
+            &gui_events,
+            Some(&self.status_message),
+            &DeclarativeFrameContext {
+                document_title: &doc_title,
+                ribbon_key: &ribbon_key,
+                catalog: self.workspace.catalog(),
+                repl: self.workspace.repl(),
+                router: self.workspace.router(),
+                browser_rows: &self.browser_rows,
+            },
+        )?;
+        self.want_text_input = output.capture.text;
+        self.popup_open = output.capture.popup;
         self.frames_rendered = self.frames_rendered.saturating_add(1);
-        for event in &output.events {
+        for event in &output.declarative_events {
             self.handle_gui_event(event);
         }
         Ok(output)

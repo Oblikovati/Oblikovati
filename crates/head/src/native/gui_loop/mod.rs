@@ -282,6 +282,7 @@ impl NativeGui {
             consumed_input: self.pointer.consumed(event, output.capture),
             sketch_double_click: output.sketch_double_click,
             actions: output.actions,
+            declarative_events: output.declarative_events,
             parameter_actions: output.parameter_actions,
             constraint_hover: Some(output.constraint_hover),
             wake_after: self.wake_after(now),
@@ -343,6 +344,10 @@ impl NativeGui {
         let mut final_frame = self.engine.frame(&wheeled)?;
         first.actions.append(&mut final_frame.actions);
         final_frame.actions = first.actions;
+        first
+            .declarative_events
+            .append(&mut final_frame.declarative_events);
+        final_frame.declarative_events = first.declarative_events;
         first
             .parameter_actions
             .append(&mut final_frame.parameter_actions);
@@ -429,6 +434,9 @@ impl NativeHeadWindow {
         {
             gui.request_save_path(*document)?;
             self.command_notice = None;
+        }
+        if let Some(snapshot) = self.pending_update_snapshot.take() {
+            gui.set_update_snapshot(snapshot);
         }
         self.gui = Some(gui);
         self.view.set_status_text("")?;

@@ -87,10 +87,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
             DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
             DeclarativeGuiEvent::PinToQuickAccess(id) => {
-                self.shell.quick_access_mut().pin(id.clone());
+                self.shell.quick_access_declarative_mut().pin(id.clone());
             }
             DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
-                self.shell.quick_access_mut().unpin(id);
+                self.shell.quick_access_declarative_mut().unpin(id);
             }
             DeclarativeGuiEvent::RebindOperation {
                 operation_id,

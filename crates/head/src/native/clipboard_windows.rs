@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_viewport::{ViewportClipboard, WindowsClipboard};
+#[cfg(target_os = "macos")]
+use oblikovati_viewport::MacosClipboard as PlatformClipboard;
+use oblikovati_viewport::ViewportClipboard;
+#[cfg(target_os = "windows")]
+use oblikovati_viewport::WindowsClipboard as PlatformClipboard;
 use std::{cell::RefCell, rc::Rc};
 
 pub(super) const CLIPBOARD_BYTES: usize = 1024 * 1024;
 
 pub struct NativeClipboardChannel {
-    clipboard: WindowsClipboard,
+    clipboard: PlatformClipboard,
     issue: RefCell<Option<String>>,
 }
 
 impl NativeClipboardChannel {
-    pub(super) fn open(clipboard: WindowsClipboard) -> Rc<Self> {
+    pub(super) fn open(clipboard: PlatformClipboard) -> Rc<Self> {
         Rc::new(Self {
             clipboard,
             issue: RefCell::default(),

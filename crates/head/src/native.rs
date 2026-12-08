@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use crate::{HeadOptions, HeadSummary};
 use crate::{HeadPresentation, HeadWindow};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[allow(unsafe_code)]
 #[path = "native/addin_launch.rs"]
 mod addin_launch;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[path = "native_preferences.rs"]
 pub(crate) mod preferences;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use oblikovati_viewport::ViewportPresentation;
 use oblikovati_viewport::{Viewport, ViewportEvent, ViewportRuntime, ViewportScene, ViewportWake};
 mod saved_view;
@@ -74,10 +74,14 @@ pub struct NativeHeadWindow {
     accessibility: crate::accessibility::unix::UnixFrameAccessibility,
     #[cfg(target_os = "windows")]
     accessibility: Option<crate::accessibility::windows::WindowsFrameAccessibility>,
+    #[cfg(target_os = "macos")]
+    accessibility: Option<crate::runtime::macos_accessibility::MacosFrameAccessibility>,
     #[cfg(target_os = "linux")]
     accessibility_bounds: [i32; 4],
     accessibility_title: String,
     injected_events: std::collections::VecDeque<ViewportEvent>,
+    pending_declarative_events: Vec<oblikovati_gui::DeclarativeGuiEvent>,
+    pending_update_snapshot: Option<oblikovati_gui::SoftwareUpdateSnapshot>,
     #[doc(hidden)]
     pub ribbon_settings_directory: Option<std::path::PathBuf>,
     gui_epoch: crate::clock::Instant,
@@ -95,7 +99,7 @@ mod scene_status;
 #[macro_use]
 #[path = "native/view_inputs.rs"]
 mod view_inputs;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use view_inputs::validate_window_extent;
 mod head_window;
 mod status_telemetry;
@@ -104,22 +108,25 @@ mod wire_camera;
 mod capture;
 #[cfg(target_os = "linux")]
 mod clipboard;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 #[path = "native/clipboard_windows.rs"]
 mod clipboard;
 #[cfg(target_arch = "wasm32")]
 #[path = "native/clipboard_web.rs"]
 mod clipboard;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub(crate) mod owner;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use owner::{NativeDesktopOwner, NativeOwnerWake, native_owner_at, native_script_engine};
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+#[cfg(all(
+    test,
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
+))]
 use owner::{NativeScriptDesktop, native_owner, native_script_owner};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod run;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-pub use run::{run_native, run_native_documents};
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+pub use run::{run_native, run_native_documents, run_native_documents_with_automation};
 #[cfg(test)]
 mod navigation_tests;
 #[cfg(test)]

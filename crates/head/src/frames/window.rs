@@ -76,20 +76,22 @@ pub trait HeadWindow {
     fn capture_window(&self) -> Result<oblikovati_viewport::ViewportCapture, String> {
         Err("window capture: expected a native capture-capable window".into())
     }
-
+    fn capture_window_png_sync(&mut self, _: &std::path::Path) -> Result<[u32; 2], String> {
+        Err("window capture sync: expected a native capture-capable window".into())
+    }
+    fn set_software_update_snapshot(&mut self, _: oblikovati_gui::SoftwareUpdateSnapshot) {}
+    fn open_software_update_modal(&mut self) {}
+    fn take_declarative_events(&mut self) -> Vec<oblikovati_gui::DeclarativeGuiEvent> {
+        Vec::new()
+    }
     /// Queue a capture after the next presented frame; example: `window.queue_window_capture(path)?`.
     fn queue_window_capture(&mut self, _: &std::path::Path) -> Result<[u32; 2], String> {
         Err("window capture: expected a native capture-capable window".into())
     }
-
     /// Inject one viewport event through the same path as native input; example: `window.inject_viewport_input(event)?`.
-    fn inject_viewport_input(
-        &mut self,
-        _: oblikovati_viewport::ViewportEvent,
-    ) -> Result<(), String> {
+    fn inject_viewport_input(&mut self, _: ViewportEvent) -> Result<(), String> {
         Err("viewport input: expected a native input-capable window".into())
     }
-
     /// Request owner metadata only while visible; example: `window.gui_parameters_open()`.
     fn gui_parameters_open(&self) -> bool {
         false
@@ -115,7 +117,6 @@ pub trait HeadWindow {
     ) -> Result<(), String> {
         Ok(())
     }
-
     /// Report a unit update result; example: `window.acknowledge_gui_document_units(1, Ok(()))?`.
     fn acknowledge_gui_document_units(
         &mut self,
@@ -427,7 +428,6 @@ pub trait HeadWindow {
         ))
     }
     /// Return the drawable extent and unobstructed document rectangle for a selection-centered fit.
-    /// Example: `window.orientation_fit_frame()?` after a GUI frame.
     fn orientation_fit_frame(&mut self) -> Result<HeadOrientationFitFrame, String> {
         Err("selection fit area: expected an active native document viewport".into())
     }
@@ -449,8 +449,7 @@ pub trait HeadWindow {
     }
     /// Keep the view to this projection; example: from the orientation control's menu.
     fn set_view_projection(&mut self, _: oblikovati_gui::GuiViewProjection) {}
-    /// Cached visible-scene bounds for presentation only; example: size an origin-plane overlay.
-    /// These bounds must never be used for modelling or topology decisions.
+    /// Cached visible-scene bounds for presentation only (never for modelling/topology decisions).
     fn presentation_bounds(&self) -> Option<[[f64; 3]; 2]> {
         None
     }
@@ -460,14 +459,12 @@ pub trait HeadWindow {
             "model position {point:?}: expected a window with a projection"
         ))
     }
-
     /// Show an owner command result without terminating the window; example: `window.show_command_notice(notice)?`.
     fn show_command_notice(&mut self, notice: crate::DesktopCommandNotice) -> Result<(), String> {
         Err(format!(
             "head command {notice:?}: expected a window with command feedback"
         ))
     }
-
     /// Replace work-plane overlays; example: `window.set_datum_planes(&planes)?`.
     fn set_datum_planes(&mut self, update: &crate::HeadDatumPlaneUpdate) -> Result<bool, String> {
         if update.planes.is_empty() && update.declines.is_empty() {
@@ -478,7 +475,6 @@ pub trait HeadWindow {
             update.planes.len()
         ))
     }
-
     /// Replace the current scene before presenting; example: `window.submit_scene(update)?`.
     fn submit_scene(&mut self, update: crate::HeadSceneUpdate) -> Result<(), String> {
         Err(format!(
@@ -486,13 +482,11 @@ pub trait HeadWindow {
             update.status.source
         ))
     }
-
     /// Poll bounded lifecycle inputs; example: `window.events(64)?`.
     fn events(&mut self, limit: usize) -> Result<Vec<ViewportEvent>, String>;
     /// Present once without returning a stale image; example: `window.present()?`.
     fn present(&mut self) -> Result<HeadPresentation, String>;
     /// Wait for native input or a worker wake; return true for a requested redraw.
-    /// Example: `let requested = window.wait(activity.wake_after)?;` while idle.
     fn wait(&mut self, timeout: Option<std::time::Duration>) -> Result<bool, String>;
     /// Retire the view and check renderer diagnostics; example: `window.finish()?` before process exit.
     fn finish(&mut self) -> Result<(), String>;

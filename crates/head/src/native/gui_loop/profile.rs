@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::NativeGui;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use crate::native::preferences::{
     NativeRibbonSettings, NativeSweepPresets, NativeTemplateSelection, NativeWorkspaceLayout,
 };
 use std::path::Path;
 
 impl NativeGui {
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub(in crate::native) fn load_profile(&mut self, directory: &Path) -> Result<(), String> {
         self.engine
             .set_ribbon_settings_store(Box::new(NativeRibbonSettings::new(directory)))?;
@@ -27,7 +27,7 @@ impl NativeGui {
         Ok(())
     }
 
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub(in crate::native) fn save_profile(&mut self, directory: &Path) -> Result<(), String> {
         let arrangement = self
             .save_workspace_layout()

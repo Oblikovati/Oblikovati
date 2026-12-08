@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Synchronize the native AT-SPI tree with the actual application bar.
 use super::NativeHeadWindow;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use crate::accessibility::{
     actions::FrameRequest,
     frame::{FrameControl, FrameSemantics},
 };
 use oblikovati_viewport::ViewportEvent;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod requests;
 
 impl NativeHeadWindow {
@@ -22,7 +22,7 @@ impl NativeHeadWindow {
         Ok(())
     }
 
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub(super) fn update_accessibility(
         &mut self,
         event: Option<&ViewportEvent>,
@@ -38,10 +38,14 @@ impl NativeHeadWindow {
         else {
             return Ok(());
         };
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         let Some(accessibility) = self.accessibility.as_mut() else {
             return Ok(());
         };
+        #[cfg(target_os = "macos")]
+        if let Some(ViewportEvent::Focus(is_focused)) = event {
+            accessibility.set_focus(*is_focused);
+        }
         #[cfg(target_os = "linux")]
         let accessibility = &mut self.accessibility;
         let mut context = requests::RequestContext {
@@ -70,7 +74,7 @@ impl NativeHeadWindow {
             let [x1, y1, x2, y2] = self.accessibility_bounds.map(f64::from);
             accessibility.update(semantics, accesskit::Rect::new(x1, y1, x2, y2), focused);
         }
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         {
             let _ = (event, focused);
             accessibility.update(semantics);
@@ -78,7 +82,7 @@ impl NativeHeadWindow {
         Ok(())
     }
 }
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn focus_target(control: FrameControl) -> oblikovati_gui::GuiAccessibleFocus {
     match control {
         FrameControl::Minimize => oblikovati_gui::GuiAccessibleFocus::Frame(0),
@@ -87,7 +91,7 @@ fn focus_target(control: FrameControl) -> oblikovati_gui::GuiAccessibleFocus {
         FrameControl::Answer(choice) => oblikovati_gui::GuiAccessibleFocus::ClosePrompt(choice),
     }
 }
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn frame_control(index: usize) -> Option<FrameControl> {
     match index {
         0 => Some(FrameControl::Minimize),
@@ -96,7 +100,7 @@ fn frame_control(index: usize) -> Option<FrameControl> {
         _ => None,
     }
 }
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn dispatch_control(control: FrameControl, update: &mut crate::HeadGuiUpdate) {
     match control {
         FrameControl::Minimize => {

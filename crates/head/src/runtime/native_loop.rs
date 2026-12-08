@@ -38,7 +38,7 @@ pub fn run_desktop_documents_with_automation(
     desktop.run_startup_update_check_if_enabled();
     let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
     let automation = bind_automation_server(listen)?;
-    let compiler = GuiFrameCompiler::new(desktop.shell().atlas())?;
+    let compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
     let mut state = LoopState::new();
     while should_continue(&desktop, options, state.summary) {
         step_desktop_iteration(
