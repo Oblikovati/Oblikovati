@@ -269,3 +269,54 @@ fn viewport_profile_pick_selects_and_toggles_single_and_multi_region_sketches() 
     dialog.operation = Some(PrismBoolean::Cut);
     assert!(dialog.profile_pick_target(&state).is_some());
 }
+
+#[test]
+fn fresh_draft_prefers_visible_unconsumed_sketch_and_switches_sketch_on_viewport_pick() {
+    let mut state = part();
+    state.document_generation = Some(9);
+    let browser = state.browser.as_mut().unwrap();
+    browser.sketches[0].visible = false;
+    browser.sketches[0].consumed_by = Some(oblikovati_model::feature::FeatureId(1));
+    browser.sketches.push(GuiBrowserSketch {
+        id: DocumentSketchId(5),
+        inspection: Ok(Default::default()),
+        name: "Sketch2".into(),
+        visible: true,
+        consumed_by: None,
+        line_style: Default::default(),
+        dimensions_shown: false,
+    });
+    browser.sketches.push(GuiBrowserSketch {
+        id: DocumentSketchId(6),
+        inspection: Ok(Default::default()),
+        name: "Sketch3".into(),
+        visible: true,
+        consumed_by: None,
+        line_style: Default::default(),
+        dimensions_shown: false,
+    });
+    let mut dialog = ExtrudeDialog {
+        requested: true,
+        ..Default::default()
+    };
+    dialog.synchronize(&state);
+    assert_eq!(dialog.sketch, Some(DocumentSketchId(6)));
+    let target = dialog
+        .profile_pick_target(&state)
+        .expect("visible sketch pick target");
+    assert_eq!(target.sketch, DocumentSketchId(6));
+
+    // Clicking a profile in another visible sketch switches the draft to that sketch.
+    state.extrude_profile_pick = Some(crate::GuiExtrudeProfileHit {
+        pick: crate::GuiExtrudeProfilePick {
+            sketch: DocumentSketchId(5),
+            ..target
+        },
+        regions: vec![2],
+        toggle: false,
+    });
+    dialog.observe_profile_pick(&state);
+    assert_eq!(dialog.sketch, Some(DocumentSketchId(5)));
+    assert_eq!(dialog.profile, 2);
+    assert!(dialog.additional_profiles.is_empty());
+}

@@ -86,17 +86,25 @@ impl ExtrudeDialog {
         state: &GuiCommandState,
     ) -> Option<GuiExtrudeProfilePick> {
         let document = self.document?;
-        if self.edit_feature.is_some() || self.source_edit || self.reference.awaits_pick() {
+        if self.edit_feature.is_some()
+            || self.source_edit
+            || self.reference.awaits_pick()
+            || state.document != Some(document)
+        {
             return None;
         }
-        let sketch = self.profile_pick_sketch.or(self.sketch)?;
-        let visible = state
-            .browser
-            .as_ref()?
-            .sketches
-            .iter()
-            .any(|row| row.id == sketch && row.visible);
-        (state.document == Some(document) && visible).then_some(GuiExtrudeProfilePick {
+        let browser = state.browser.as_ref()?;
+        let sketch = self
+            .profile_pick_sketch
+            .or(self.sketch)
+            .filter(|&id| {
+                browser
+                    .sketches
+                    .iter()
+                    .any(|row| row.id == id && row.visible)
+            })
+            .or_else(|| preferred_visible_sketch(browser))?;
+        Some(GuiExtrudeProfilePick {
             request: self.profile_pick_request,
             document,
             generation: state.document_generation?,
@@ -137,10 +145,11 @@ impl ExtrudeDialog {
         let Some(hover) = active_hover(state, target) else {
             return;
         };
-        let has_unselected = hover
-            .regions
-            .iter()
-            .any(|&region| !self.has_selected_region(region));
+        let has_unselected = self.sketch != Some(hover.sketch)
+            || hover
+                .regions
+                .iter()
+                .any(|&region| !self.has_selected_region(region));
         if !has_unselected || scale[0] <= 0. || scale[1] <= 0. {
             return;
         }
@@ -180,7 +189,10 @@ impl ExtrudeDialog {
         let Some(hit) = state.extrude_profile_pick.as_ref() else {
             return;
         };
-        if self.profile_pick_target(state) != Some(hit.pick) || hit.regions.is_empty() {
+        let Some(target) = self.profile_pick_target(state) else {
+            return;
+        };
+        if !same_pick_request(target, hit.pick) || hit.regions.is_empty() {
             return;
         }
         // A hit is a single response, including a click on an already selected region.
@@ -207,9 +219,10 @@ impl ExtrudeDialog {
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         region: i32,
     ) {
-        if self.sketch.is_none() {
+        if self.sketch != Some(sketch) {
             self.sketch = Some(sketch);
             self.profile = region;
+            self.additional_profiles.clear();
             self.profile_pick_sketch = None;
         } else if self.profile != region && !self.additional_profiles.contains(&i64::from(region)) {
             self.additional_profiles.push(i64::from(region));
@@ -221,7 +234,7 @@ impl ExtrudeDialog {
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         region: i32,
     ) {
-        if !self.has_selected_region(region) {
+        if self.sketch != Some(sketch) || !self.has_selected_region(region) {
             self.add_region(sketch, region);
             return;
         }
@@ -241,6 +254,42 @@ impl ExtrudeDialog {
     }
 }
 
+pub(super) fn preferred_initial_sketch(
+    browser: &crate::GuiModelBrowser,
+) -> Option<oblikovati_model::document_sketch::DocumentSketchId> {
+    browser
+        .selected_sketches
+        .iter()
+        .copied()
+        .find(|&id| {
+            browser
+                .sketches
+                .iter()
+                .any(|row| row.id == id && row.visible)
+        })
+        .or_else(|| preferred_visible_sketch(browser))
+        .or_else(|| browser.selected_sketches.first().copied())
+        .or_else(|| browser.sketches.first().map(|row| row.id))
+}
+
+fn preferred_visible_sketch(
+    browser: &crate::GuiModelBrowser,
+) -> Option<oblikovati_model::document_sketch::DocumentSketchId> {
+    browser
+        .sketches
+        .iter()
+        .rev()
+        .find(|row| row.visible && row.consumed_by.is_none())
+        .or_else(|| browser.sketches.iter().rev().find(|row| row.visible))
+        .map(|row| row.id)
+}
+
+fn same_pick_request(target: GuiExtrudeProfilePick, hit: GuiExtrudeProfilePick) -> bool {
+    target.request == hit.request
+        && target.document == hit.document
+        && target.generation == hit.generation
+}
+
 fn active_hover(
     state: &GuiCommandState,
     target: GuiExtrudeProfilePick,
@@ -248,7 +297,6 @@ fn active_hover(
     state.extrude_profile_hover.as_ref().filter(|hover| {
         hover.document == target.document
             && hover.generation == target.generation
-            && hover.sketch == target.sketch
             && !hover.regions.is_empty()
     })
 }
