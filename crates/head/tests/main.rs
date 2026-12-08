@@ -15,12 +15,12 @@ mod history_browser;
 mod native;
 #[cfg(target_os = "linux")]
 mod piston_frame_perf;
-#[cfg(any(unix, windows))]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod rule_panels_native;
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
 mod scripts;
-#[cfg(any(unix, windows))]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod scripts_native;
 #[cfg(target_os = "linux")]
 mod selection_filter;

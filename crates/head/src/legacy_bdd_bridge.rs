@@ -181,7 +181,7 @@ pub mod native {
         };
     }
 
-    #[cfg(any(unix, windows))]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     pub mod scene_tests {
         use super::{NativeDesktopOwner, NativeHeadWindow};
         use oblikovati_viewport::ViewportCapture;

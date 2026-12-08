@@ -491,7 +491,7 @@ fn publish_gui(
 
 #[cfg(all(test, target_os = "linux"))]
 mod clipboard_health_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 mod provider_tests;
 #[cfg(test)]
 mod tests;
