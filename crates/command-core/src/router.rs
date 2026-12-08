@@ -49,7 +49,7 @@ pub struct KeyModifiers {
 
 impl KeyModifiers {
     pub const fn any_shortcut_modifier(self) -> bool {
-        self.ctrl || self.alt || self.shift
+        self.ctrl || self.alt || self.shift || self.super_key
     }
 }
 
