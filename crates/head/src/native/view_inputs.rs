@@ -141,8 +141,5 @@ macro_rules! native_view_inputs {
         fn has_gui_frame(&self) -> bool {
             self.gui.as_ref().is_some_and(|gui| gui.has_frame())
         }
-        fn capture_diag_summary(&self) -> String {
-            NativeHeadWindow::capture_diag_summary(self)
-        }
     };
 }

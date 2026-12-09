@@ -136,22 +136,6 @@ fn draw_closed_rectangle(proc: &AppProcess, sketch_index: i64) {
     }
 }
 
-fn diagnose_blank_chrome(out_dir: &Path) -> String {
-    let env = [
-        ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
-        ("OBK_CAPTURE_DIAG", "1"),
-        ("MVK_CONFIG_LOG_LEVEL", "3"),
-    ];
-    let Ok(probe) = AppProcess::spawn_with_env(LaunchMode::from_env(), &[], &env) else {
-        return ", diag_probe=spawn_failed".into();
-    };
-    let (_, img) = capture_window_png(&probe, out_dir, "01_home_diag");
-    let full = unique_colors_in_rect(&img, 0, 0, img.width, img.height);
-    let top = sample_rgba(&img, img.width / 2, 60);
-    let center = sample_rgba(&img, img.width / 2, img.height / 2);
-    format!(", diag_full_colors={full}, diag_top_px={top:?}, diag_center_px={center:?}")
-}
-
 fn parity_output_dir() -> (Option<TempDir>, PathBuf) {
     if let Ok(explicit) = std::env::var("OBK_CAPTURE_PARITY_DIR")
         && !explicit.trim().is_empty()
@@ -194,13 +178,12 @@ fn canonical_gui_frame_engine_renders_home_part_sketch_assembly_drawing_and_upda
     let full_home_colors = unique_colors_in_rect(&home_img, 0, 0, home_img.width, home_img.height);
     let top_sample = sample_rgba(&home_img, home_img.width / 2, 60);
     let center_sample = sample_rgba(&home_img, home_img.width / 2, home_img.height / 2);
-    if top_chrome_colors < 16 {
-        let probe_detail = diagnose_blank_chrome(&out_dir);
-        panic!(
-            "expected populated GuiFrameEngine ribbon + QAT icon chrome, got only {top_chrome_colors} unique colors (extent={}x{}, center_colors={center_home_colors}, full_colors={full_home_colors}, top_px={top_sample:?}, center_px={center_sample:?}{probe_detail})",
-            home_img.width, home_img.height,
-        );
-    }
+    assert!(
+        top_chrome_colors >= 16,
+        "expected populated GuiFrameEngine ribbon + QAT icon chrome, got only {top_chrome_colors} unique colors (extent={}x{}, center_colors={center_home_colors}, full_colors={full_home_colors}, top_px={top_sample:?}, center_px={center_sample:?})",
+        home_img.width,
+        home_img.height,
+    );
     assert!(
         center_home_colors >= 12,
         "expected populated HomeWorkspace cards/content, got only {center_home_colors} unique colors (extent={}x{}, full_colors={full_home_colors}, center_px={center_sample:?})",
