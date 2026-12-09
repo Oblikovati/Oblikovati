@@ -54,9 +54,11 @@ fn inspect_deb_packages(root: &Path, runner: &dyn Runner, files: &[PathBuf]) -> 
         let p = file.to_string_lossy();
         execute(runner, root, &["dpkg-deb", "--info", &p])?;
         let contents = runner.output(root, "dpkg-deb", &["--contents", &p])?;
-        if !contents.is_empty() && !contents.contains(THUMBNAILER_BINARY) {
+        let has_thumb = contents.contains(THUMBNAILER_BINARY)
+            || contents.contains("oblikovati-nightly-thumbnailer");
+        if !contents.is_empty() && !has_thumb {
             return Err(format!(
-                "verify-upgrade {}: missing {THUMBNAILER_BINARY} in .deb contents",
+                "verify-upgrade {}: missing thumbnailer binary in .deb contents",
                 file.display()
             ));
         }
@@ -86,35 +88,71 @@ fn run_optional_container_checks(
     let Some(runtime) = detect_container_runtime(root, runner) else {
         return Ok(false);
     };
-    let mut ran = false;
-    for (present, image, script) in container_check_plan(files) {
-        if present {
-            run_container_cmd(root, runner, runtime, dist, image, script)?;
-            ran = true;
-        }
+    let plan = container_check_plan(dist, files);
+    for (image, script) in &plan {
+        run_container_cmd(root, runner, runtime, dist, image, script)?;
     }
-    Ok(ran)
+    Ok(!plan.is_empty())
 }
 
-fn container_check_plan(files: &[PathBuf]) -> [(bool, &'static str, &'static str); 3] {
-    let has_deb = files.iter().any(|f| has_ext(f, "deb"));
-    let has_rpm = files.iter().any(|f| has_ext(f, "rpm"));
-    let has_aur = files
-        .iter()
-        .any(|f| f.file_name().is_some_and(|n| n == "PKGBUILD"));
-    [
-        (
-            has_deb,
-            "debian:bookworm-slim",
-            "apt-get update && apt-get install -y /dist/*.deb",
-        ),
-        (has_rpm, "fedora:41", "dnf install -y /dist/*.rpm"),
-        (
-            has_aur,
+fn container_check_plan(dist: &Path, files: &[PathBuf]) -> Vec<(&'static str, String)> {
+    let mut plan = Vec::new();
+    let (deb_suf, rpm_suf) = host_linux_pkg_suffixes();
+    if let Some(rel) = select_rel_linux_pkg(dist, files, "deb", deb_suf) {
+        plan.push((
+            "ubuntu:24.04",
+            format!("apt-get update && apt-get install -y \"/dist/{rel}\""),
+        ));
+    }
+    if let Some(rel) = select_rel_linux_pkg(dist, files, "rpm", rpm_suf) {
+        plan.push(("fedora:41", format!("dnf install -y \"/dist/{rel}\"")));
+    }
+    if let Some(aur_dir) = find_rel_pkgbuild_dir(dist, files) {
+        plan.push((
             "archlinux:latest",
-            "cd /dist && makepkg --printsrcinfo >/dev/null",
-        ),
-    ]
+            format!("cd \"/dist/{aur_dir}\" && makepkg --printsrcinfo >/dev/null"),
+        ));
+    }
+    plan
+}
+
+fn host_linux_pkg_suffixes() -> (&'static str, &'static str) {
+    if std::env::consts::ARCH == "aarch64" {
+        ("_arm64.deb", ".aarch64.rpm")
+    } else {
+        ("_amd64.deb", ".x86_64.rpm")
+    }
+}
+
+fn select_rel_linux_pkg(
+    dist: &Path,
+    files: &[PathBuf],
+    ext: &str,
+    arch_suffix: &str,
+) -> Option<String> {
+    let pkgs: Vec<&PathBuf> = files.iter().filter(|f| has_ext(f, ext)).collect();
+    let chosen = pkgs
+        .iter()
+        .copied()
+        .find(|p| p.to_string_lossy().ends_with(arch_suffix))
+        .or_else(|| (pkgs.len() == 1).then(|| pkgs[0]))?;
+    rel_slash_path(dist, chosen)
+}
+
+fn find_rel_pkgbuild_dir(dist: &Path, files: &[PathBuf]) -> Option<String> {
+    let pkgbuild = files
+        .iter()
+        .find(|f| f.file_name().is_some_and(|n| n == "PKGBUILD"))?;
+    let parent = pkgbuild.parent()?;
+    if parent == dist {
+        return Some(".".into());
+    }
+    rel_slash_path(dist, parent)
+}
+
+fn rel_slash_path(base: &Path, target: &Path) -> Option<String> {
+    let rel = target.strip_prefix(base).ok()?;
+    Some(rel.to_string_lossy().replace('\\', "/"))
 }
 
 fn detect_container_runtime(root: &Path, runner: &dyn Runner) -> Option<&'static str> {
@@ -280,6 +318,7 @@ fn verify_macos_signature(
 ) -> BuildResult<()> {
     let id = Channel::from_version(&opts.from_version).identity();
     let app = opts.work_dir.join(id.macos_app_name);
+    unpack_macos_dist_zip_if_present(root, runner, opts, &app)?;
     let app_s = app.to_string_lossy();
     execute(
         runner,
@@ -291,6 +330,28 @@ fn verify_macos_signature(
         root,
         &["spctl", "--assess", "--type", "exec", &app_s],
     )
+}
+
+fn unpack_macos_dist_zip_if_present(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &VerifyUpgradeOptions,
+    app: &Path,
+) -> BuildResult<()> {
+    let Some(dist) = &opts.dist_dir else {
+        return Ok(());
+    };
+    if app.exists() {
+        return Ok(());
+    }
+    let Some(zip) = all_files(dist)?
+        .into_iter()
+        .find(|p| p.to_string_lossy().ends_with("macos-universal.zip"))
+    else {
+        return Ok(());
+    };
+    let (z, w) = (zip.to_string_lossy(), opts.work_dir.to_string_lossy());
+    execute(runner, root, &["ditto", "-x", "-k", &z, &w])
 }
 
 fn has_ext(path: &Path, ext: &str) -> bool {

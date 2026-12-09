@@ -46,7 +46,9 @@ impl Runner for VerifyUpgradeFakeRunner {
             return Err("SHA-256 mismatch on tampered artifact".into());
         }
         if program == "dpkg-deb" && arguments.first() == Some(&"--contents") {
-            return Ok("./usr/bin/oblikovati\n./usr/bin/oblikovati-thumbnailer\n".into());
+            return Ok(
+                "./usr/bin/oblikovati-nightly\n./usr/bin/oblikovati-nightly-thumbnailer\n".into(),
+            );
         }
         if matches!(program, "docker" | "podman") && arguments == ["--version"] {
             return if self.with_containers && program == "docker" {
@@ -91,8 +93,22 @@ fn next_patch_version_increments_stable_and_nightly_versions() {
 fn verify_upgrade_linux_executes_real_cli_thumbnailer_updater_and_container_checks() {
     let tree = FixtureTree::new();
     seed_prebuilt_tools(&tree, "");
-    tree.put("dist/oblikovati_0.0016900.1.0_amd64.deb", "fixture deb");
-    tree.put("dist/oblikovati-0.0016900.1.0-1.x86_64.rpm", "fixture rpm");
+    tree.put(
+        "dist/package-linux-amd64/oblikovati-nightly_0.0016900.1.0_amd64.deb",
+        "fixture deb amd64",
+    );
+    tree.put(
+        "dist/package-linux-arm64/oblikovati-nightly_0.0016900.1.0_arm64.deb",
+        "fixture deb arm64",
+    );
+    tree.put(
+        "dist/package-linux-amd64/oblikovati-nightly-0.0016900.1.0-1.x86_64.rpm",
+        "fixture rpm x86_64",
+    );
+    tree.put(
+        "dist/package-linux-arm64/oblikovati-nightly-0.0016900.1.0-1.aarch64.rpm",
+        "fixture rpm aarch64",
+    );
     let runner = VerifyUpgradeFakeRunner::new(true);
     run_verify_upgrade_cli(
         tree.root(),

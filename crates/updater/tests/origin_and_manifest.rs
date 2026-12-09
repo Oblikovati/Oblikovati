@@ -281,6 +281,21 @@ fn verifies_native_windows_authenticode_and_macos_codesign() {
             &policy,
         )
         .unwrap();
+
+    let unsigned_preview_policy = oblikovati_updater::NativeSignaturePolicy {
+        windows_publisher_subject: String::new(),
+        windows_cert_thumbprint: None,
+        macos_team_id: String::new(),
+        macos_bundle_id: "org.oblikovati.preview".into(),
+    };
+    let no_cmd = FakeCommandExecutor::default();
+    OsSignatureVerifier::new(&no_cmd)
+        .verify(
+            InstallOrigin::WindowsMsiPerUser,
+            PathBuf::from("preview.msi").as_path(),
+            &unsigned_preview_policy,
+        )
+        .unwrap();
 }
 
 #[test]

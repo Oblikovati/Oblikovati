@@ -163,13 +163,16 @@ fn finalize_pkg(
 ) -> BuildResult<PathBuf> {
     let final_pkg = root.join("dist").join(pkg_filename(version));
     ensure_parent(&final_pkg)?;
-    let unsigned = if identity.is_some() {
+    let sign_installer = identity
+        .and_then(|id| id.installer_id.as_deref())
+        .is_some_and(|s| !s.is_empty());
+    let unsigned = if sign_installer {
         work.join("unsigned-product.pkg")
     } else {
         final_pkg.clone()
     };
     run_productbuild(root, runner, dist_xml, work, &unsigned)?;
-    if let Some(id) = identity {
+    if sign_installer && let Some(id) = identity {
         signing::sign_and_notarize_pkg(root, runner, &unsigned, &final_pkg, id)?;
     }
     Ok(final_pkg)

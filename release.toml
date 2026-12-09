@@ -3,10 +3,11 @@
 [product]
 major = 0
 resources = "packaging/resources"
+preview-ready = true
 publication-ready = false
 document-schema = "3"
-reference-key = "pending"
-c-abi = "pending"
+reference-key = "OKRK-v1-preview"
+c-abi = "obk-cabi-v0.170"
 
 [api]
 repository = "Oblikovati/Oblikovati.API"
@@ -19,7 +20,7 @@ version = "0.18.3"
 revision = "64cec68a78f527c718f6318a1af44cf2aaa09950"
 
 # Pin an immutable HTTPS linuxdeploy-x86_64.AppImage release asset and its verified
-# 64-character lowercase SHA-256 before enabling `publication-ready = true`.
+# 64-character lowercase SHA-256 before enabling preview or stable publication.
 [linuxdeploy]
-url = ""
-sha256 = ""
+url = "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
+sha256 = "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d"

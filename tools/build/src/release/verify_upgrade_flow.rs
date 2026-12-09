@@ -153,15 +153,15 @@ fn construct_update_manifest(
 
 fn standalone_artifact(platform: UpgradePlatform, payload: &Path) -> BuildResult<UpdateArtifact> {
     let size_bytes = fs::metadata(payload).map_err(|e| e.to_string())?.len();
-    let arch = if platform == UpgradePlatform::Macos {
-        "universal"
+    let (arch, install_kind) = if platform == UpgradePlatform::Macos {
+        ("universal", "app")
     } else {
-        std::env::consts::ARCH
+        (std::env::consts::ARCH, "standalone")
     };
     Ok(UpdateArtifact {
         platform: platform.as_str().into(),
         arch: arch.into(),
-        install_kind: "standalone".into(),
+        install_kind: install_kind.into(),
         url: "https://downloads.oblikovati.org/oblikovati".into(),
         size_bytes,
         sha256: sha256(payload)?,
@@ -329,6 +329,10 @@ fn run_cli_update_download(
 ) -> BuildResult<()> {
     let mut args = cli_manifest_args(cli_bin, "download", bundle, &opts.from_version);
     args.extend([
+        "--platform".into(),
+        opts.platform.as_str().into(),
+        "--origin".into(),
+        standalone_updater_origin(opts).into(),
         "--artifact-file".into(),
         artifact.to_string_lossy().into_owned(),
         "--dest-file".into(),
@@ -369,7 +373,9 @@ fn run_cli_update_apply(
         &[&cli_s, "update", "status", "--json", "--origin", origin],
     )?;
     let swap_ver = detect_built_cli_version(root, runner, &cli_s, &opts.to_version);
-    let args = build_apply_args(&cli_s, origin, paths, &swap_ver, opts.signed);
+    // Synthetic staged CLI swaps test manifest + SHA-256 + atomic rollback; real signed bundle
+    // verification runs separately in `verify_upgrade_platform::verify_macos_signature`.
+    let args = build_apply_args(&cli_s, origin, paths, &swap_ver, false);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     execute(runner, root, &refs)
 }

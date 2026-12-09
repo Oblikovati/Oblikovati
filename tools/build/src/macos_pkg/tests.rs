@@ -107,22 +107,27 @@ fn build_pkg_runs_pkgbuild_productbuild_and_productsign_with_notarization() {
     );
     drop(calls);
 
+    let app_only_runner = FakeRunner::default();
     let missing_installer = SigningIdentity {
         developer_id: "Developer ID Application: Oblikovati".into(),
         installer_id: None,
         keychain: "ci.keychain".into(),
     };
-    assert!(
-        build_pkg(
-            tree.root(),
-            &signed_runner,
-            &app,
-            NIGHTLY_VER,
-            Some(&missing_installer)
-        )
-        .unwrap_err()
-        .contains("DEVELOPER_ID_INSTALLER")
+    let app_only_pkg = build_pkg(
+        tree.root(),
+        &app_only_runner,
+        &app,
+        NIGHTLY_VER,
+        Some(&missing_installer),
+    )
+    .unwrap();
+    assert_eq!(
+        app_only_pkg.file_name().unwrap(),
+        pkg_filename(NIGHTLY_VER).as_str()
     );
+    let acalls = app_only_runner.calls.borrow();
+    assert!(acalls.iter().any(|c| c[0] == "productbuild"));
+    assert!(!acalls.iter().any(|c| c[0] == "productsign"));
 }
 
 #[test]

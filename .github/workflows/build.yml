@@ -64,7 +64,7 @@ jobs:
         env:
           REVISION: ${{ inputs.revision }}
           GH_TOKEN: ${{ github.token }}
-          MODE: ${{ inputs.signed && 'stable' || 'build' }}
+          MODE: ${{ inputs.signed && (contains(inputs.version, '-nightly.') && 'nightly' || 'stable') || 'build' }}
         run: cargo xtask release preflight "$MODE" --revision "$REVISION"
       - id: matrix
         run: echo "platforms=$(cargo xtask matrix)" >> "$GITHUB_OUTPUT"
@@ -94,12 +94,14 @@ jobs:
           apple-id: ${{ secrets.MACOS_AC_APPLE_ID }}
           apple-password: ${{ secrets.MACOS_AC_PASSWORD }}
           team-id: ${{ secrets.MACOS_AC_TEAM_ID }}
+          installer-identity: ${{ secrets.DEVELOPER_ID_INSTALLER }}
       - name: Build, stage, test, and package
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
           VERSION: ${{ inputs.version }}
           SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+          OBLIKOVATI_MACOS_TEAM_ID: ${{ secrets.MACOS_AC_TEAM_ID }}
           WINDOWS_CERT_PFX_PATH: ${{ secrets.WINDOWS_CERT_PFX_PATH }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
           WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
@@ -141,11 +143,11 @@ jobs:
           apple-id: ${{ secrets.MACOS_AC_APPLE_ID }}
           apple-password: ${{ secrets.MACOS_AC_PASSWORD }}
           team-id: ${{ secrets.MACOS_AC_TEAM_ID }}
+          installer-identity: ${{ secrets.DEVELOPER_ID_INSTALLER }}
       - name: Merge architectures and package the app
         env:
           VERSION: ${{ inputs.version }}
           SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
-          DEVELOPER_ID_INSTALLER: ${{ secrets.DEVELOPER_ID_INSTALLER }}
         run: cargo xtask release mac-bundle "$VERSION" --stage-archives stage-archives ${SIGNED_FLAG:+"$SIGNED_FLAG"}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

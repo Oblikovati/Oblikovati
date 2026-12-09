@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Scoped deployer identity for `.github/workflows/web-deploy.yml` (KUBECONFIG_HETZNER secret).
-# Apply once on the Hetzner K3s cluster as cluster-admin, then export the token into a kubeconfig.
+# Scoped deployer identity for `.github/workflows/web-deploy.yml` and `.github/workflows/publish.yml`
+# (`KUBECONFIG_HETZNER` secret). Apply once on the Hetzner K3s cluster as cluster-admin.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -25,15 +25,15 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: [services]
-    resourceNames: [app]
+    resourceNames: [app, distribution-nightly, distribution-stable]
     verbs: [get, patch]
   - apiGroups: [networking.k8s.io]
     resources: [ingresses]
-    resourceNames: [app]
+    resourceNames: [app, downloads, packages]
     verbs: [get, patch]
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [app]
+    resourceNames: [app, distribution-nightly, distribution-stable]
     verbs: [get, patch]
   - apiGroups: [apps]
     resources: [deployments, replicasets]
