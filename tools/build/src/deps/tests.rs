@@ -45,11 +45,11 @@ fn check_workspace_pins_accepts_synced_tree_and_rejects_drift_and_inline_pins() 
     seed_pin_tree(&tree);
     let drifted_kernel = read_text(&tree.root().join("Cargo.toml"))
         .unwrap()
-        .replace("version = \"=0.9.1\"", "version = \"=0.9.0\"");
+        .replace("version = \"=0.9.2\"", "version = \"=0.9.0\"");
     tree.put("Cargo.toml", &drifted_kernel);
     let err_k = sync::check_workspace_pins(tree.root()).unwrap_err();
     assert!(
-        err_k.contains("martensite-vulkan") && err_k.contains("=0.9.1"),
+        err_k.contains("martensite-vulkan") && err_k.contains("=0.9.2"),
         "{err_k}"
     );
 }
