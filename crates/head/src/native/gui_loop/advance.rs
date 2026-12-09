@@ -16,6 +16,9 @@ impl NativeGui {
         self.parameter_changed = true;
         self.deadline = Some(Duration::ZERO);
     }
+    pub(in crate::native) fn diag_draws(&self) -> Option<(&GuiFrameCompiler, &GuiFrame)> {
+        self.draws.as_ref().map(|frame| (&self.compiler, frame))
+    }
     pub(in crate::native) fn clear_document_area(&mut self) {
         self.document_area = None;
     }

@@ -76,12 +76,13 @@ fn log_capture_diag(
     extent: [u32; 2],
 ) {
     let has_gui = window.has_gui_frame();
+    let diag = window.capture_diag_summary();
     let bg = owner
         .gui_command_state()
         .ok()
         .and_then(|s| s.color_scheme.map(|c| c.background()));
     eprintln!(
-        "OBK_CAPTURE_DIAG: path={} extent={extent:?} has_gui={has_gui} bg={bg:?}",
+        "OBK_CAPTURE_DIAG: path={} extent={extent:?} has_gui={has_gui} bg={bg:?} {diag}",
         path.display()
     );
 }

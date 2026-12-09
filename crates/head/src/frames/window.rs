@@ -332,6 +332,9 @@ pub trait HeadWindow {
     fn has_gui_frame(&self) -> bool {
         false
     }
+    fn capture_diag_summary(&self) -> String {
+        String::new()
+    }
     /// Permit batching GUI input when the viewport owns a camera drag.
     fn batches_navigation_motion(&self) -> bool {
         false

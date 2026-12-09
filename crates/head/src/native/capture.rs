@@ -11,6 +11,64 @@ impl NativeHeadWindow {
         self.capture_files.write_capture(path, &capture)?;
         Ok(capture)
     }
+    pub(super) fn capture_diag_summary(&self) -> String {
+        let gens = self.view.completed_generations();
+        let Some((compiler, frame)) = self.gui.as_ref().and_then(|gui| gui.diag_draws()) else {
+            return format!("draws=none gens={gens:?}");
+        };
+        let indices: usize = frame.batches.iter().map(|b| b.indices.len()).sum();
+        #[cfg(not(target_arch = "wasm32"))]
+        let off = probe_offscreen_gui(&self.runtime, compiler, frame, self.preview_background);
+        #[cfg(target_arch = "wasm32")]
+        let off = {
+            let _ = compiler;
+            "wasm".to_owned()
+        };
+        format!(
+            "draws=({:?},batches={},idx={indices}) gens={gens:?} off={off}",
+            frame.extent,
+            frame.batches.len()
+        )
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn probe_offscreen_gui(
+    runtime: &ViewportRuntime,
+    compiler: &oblikovati_viewport::GuiFrameCompiler,
+    frame: &oblikovati_viewport::GuiFrame,
+    bg: Option<oblikovati_viewport::ViewportBackground>,
+) -> String {
+    let Ok(mut view) = runtime.open_offscreen(frame.extent) else {
+        return "open_err".into();
+    };
+    let empty = ViewportScene {
+        background: [0.0137, 0.0137, 0.0176],
+        triangles: Vec::new(),
+    };
+    let _ = view.submit(&empty);
+    let _ = bg.map(|bg| view.set_background(bg));
+    if let Err(err) = view.submit_gui_frame(compiler, frame) {
+        return format!("submit_err({err})");
+    }
+    view.redraw().map_or_else(
+        |e| format!("redraw_err({e})"),
+        |c| summarize_probe_pixels(&c.rgba),
+    )
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn summarize_probe_pixels(rgba: &[u8]) -> String {
+    let first = rgba.get(0..4).unwrap_or(&[]);
+    let mid = rgba.get(rgba.len() / 2..rgba.len() / 2 + 4).unwrap_or(&[]);
+    let distinct = rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .step_by(37)
+        .filter(|px| **px != [31, 31, 36, 255])
+        .count();
+    format!("non_clear={distinct} first={first:?} mid={mid:?}")
 }
 impl NativeHeadWindow {
     pub(super) fn present_native_frame(&mut self) -> Result<HeadPresentation, String> {
