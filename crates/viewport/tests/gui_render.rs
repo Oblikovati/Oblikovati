@@ -48,11 +48,12 @@ fn gpu_clipping_and_srgb_conversion_reproduce_the_expected_pixels() {
     assert_eq!(captured.pixel(24, 16).unwrap(), [0, 0, 0, 255]);
     assert_eq!(captured.pixel(16, 7).unwrap(), [0, 0, 0, 255]);
     assert_eq!(captured.pixel(16, 28).unwrap(), [0, 0, 0, 255]);
+    let device = renderer.device_name();
     let pixel = captured.pixel(16, 16).unwrap();
     for (actual, expected) in pixel.into_iter().zip([20, 80, 160, 255]) {
         assert!(
             actual.abs_diff(expected) <= 1,
-            "{actual}: expected {expected}"
+            "{actual}: expected {expected} (device={device:?}, pixel={pixel:?})"
         );
     }
     assert!(renderer.validation_errors().is_err());
@@ -79,11 +80,12 @@ fn gpu_alpha_blending_keeps_gui_submission_order() {
     let capture = renderer
         .render(&compile_gui_frame(&snapshot, &atlas()).unwrap())
         .unwrap();
+    let device = renderer.device_name();
     let actual = capture.pixel(16, 16).unwrap();
     for (observed, expected) in actual.into_iter().zip([188_u8, 0, 187, 255]) {
         assert!(
             observed.abs_diff(expected) <= 1,
-            "{observed}: expected {expected}"
+            "{observed}: expected {expected} (device={device:?}, pixel={actual:?})"
         );
     }
     assert!(renderer.validation_errors().is_err());
