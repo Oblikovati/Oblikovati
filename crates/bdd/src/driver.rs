@@ -420,6 +420,11 @@ pub fn resolve_oblikovati_binary() -> Result<PathBuf, String> {
             .then_some(path)
             .ok_or_else(|| "OBK_BDD_BIN: file does not exist".to_owned());
     }
+    if std::env::var_os("CI").is_some()
+        && let Some(existing) = find_built_binary()
+    {
+        return Ok(existing);
+    }
     build_binary_once()?;
     find_built_binary().ok_or_else(|| {
         "oblikovati binary not found after building oblikovati-head --bin oblikovati".into()
