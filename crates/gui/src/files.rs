@@ -44,6 +44,7 @@ pub(crate) struct GuiDocumentFiles {
     first_saves: FirstSaves,
     menu_requested: bool,
     options_requested: bool,
+    check_updates_requested: bool,
     properties_requested: bool,
     /// Home covers the active document, so commands about that document have nothing to act on.
     pub home_in_front: bool,
@@ -116,6 +117,10 @@ impl GuiDocumentFiles {
             ui.separator();
             menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
                 self.options_requested |= ui.menu_item(menu_art::label("Options..."));
+            });
+            menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
+                self.check_updates_requested |=
+                    ui.menu_item(menu_art::label("Check for Updates..."));
             });
             menu_art::command(ui, icons, IconGlyph::WindowClose, true, || {
                 if ui.menu_item(menu_art::label("Exit")) {
@@ -204,6 +209,10 @@ impl GuiDocumentFiles {
     /// Consume the File menu's request; example: `files.take_options_request()`.
     pub(crate) fn take_options_request(&mut self) -> bool {
         std::mem::take(&mut self.options_requested)
+    }
+    /// Consume the File menu's software update request.
+    pub(crate) fn take_check_updates_request(&mut self) -> bool {
+        std::mem::take(&mut self.check_updates_requested)
     }
     /// Consume the File menu's request; example: `files.take_properties_request()`.
     pub(crate) fn take_properties_request(&mut self) -> bool {

@@ -147,6 +147,21 @@ fn base_view_projects_fillet_cube() {
     assert!(counts[0] > 0, "fillet cube must project visible curves");
 }
 
+fn fillet_surface_area(
+    part: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    history: &oblikovati_model::history::DocumentEditHistory,
+    guid: oblikovati_model::identity::DocumentGuid,
+) -> Result<f64, String> {
+    let body = part.body(FeatureId(2)).unwrap();
+    body.face_reference_keys(history, guid)?
+        .iter()
+        .map(|key| body.face_area(history, guid, key))
+        .sum::<Result<f64, _>>()
+}
+
 #[test]
 fn drawing_projection_reuses_current_result_and_rejects_stale_replay() {
     let (mut owner, document) = fillet_owner();
@@ -154,15 +169,26 @@ fn drawing_projection_reuses_current_result_and_rejects_stale_replay() {
         .part_scenes
         .current_part(&owner.files, document)
         .unwrap() as *const _;
-    let retained = owner
-        .with_drawing_part(document, |part, _, _| Ok(std::ptr::eq(part, cached)))
+    let (retained, initial_area) = owner
+        .with_drawing_part(document, |part, history, guid| {
+            Ok((
+                std::ptr::eq(part, cached),
+                fillet_surface_area(part, history, guid)?,
+            ))
+        })
         .unwrap();
     assert!(retained);
     set_parameter(&mut owner, "width", "60 mm");
-    let retained = owner
-        .with_drawing_part(document, |part, _, _| Ok(std::ptr::eq(part, cached)))
+    assert!(
+        owner
+            .part_scenes
+            .current_part(&owner.files, document)
+            .is_err()
+    );
+    let updated_area = owner
+        .with_drawing_part(document, fillet_surface_area)
         .unwrap();
-    assert!(!retained);
+    assert!(updated_area > initial_area);
 }
 
 #[test]

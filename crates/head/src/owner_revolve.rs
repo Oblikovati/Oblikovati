@@ -207,16 +207,51 @@ impl_desktop_owner! {
         let Some(sketch_id) = self.revolve_source_sketch(&request)? else {
             return Ok(Some(false));
         };
-        let Some(line_id) = self.hit_sketch_line(document, sketch_id, ray, tolerance)? else {
-            return Ok(Some(false));
-        };
         if request.profile_cleared {
+            if !self.hit_revolve_profile(document, sketch_id, ray, tolerance)? {
+                return Ok(Some(false));
+            }
             request.profile_cleared = false;
         } else {
+            let Some(line_id) = self.hit_sketch_line(document, sketch_id, ray, tolerance)? else {
+                return Ok(Some(false));
+            };
             request.axis = Some(line_id);
         }
         self.revolve_command(GuiRevolveAction::Preview(request))
             .map(Some)
+    }
+
+    fn hit_revolve_profile(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tolerance: f64,
+    ) -> Result<bool, String> {
+        if let Some(policy) =
+            <crate::part_scene::DesktopPartScenes as PartUpdateAccess<O, W, F>>::resolution_policy(
+                &self.part_scenes,
+            )
+        {
+            let datums = self
+                .part_scenes
+                .datum_evaluation(&mut self.files, document)?;
+            let snapshot = self.workspace_snapshot(document)?;
+            if let Ok(source) =
+                snapshot.require_converged_resolved_sketch_with_datums(sketch_id, &datums)
+                && source.sketch.visible()
+                && !source.sketch.geometry().profile_curve_ids().is_empty()
+                && oblikovati_martensite::pick_sketch_profile(source, policy, ray, tolerance)
+                    .map_err(|cause| cause.to_string())?
+                    .is_some()
+            {
+                return Ok(true);
+            }
+        }
+        Ok(self
+            .hit_sketch_line(document, sketch_id, ray, tolerance)?
+            .is_some())
     }
 
     fn hit_sketch_line(

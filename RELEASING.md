@@ -153,26 +153,56 @@ Git errors fail version calculation; they cannot silently return a fresh version
 | `release.yml` | Manual stable release from `rust`; requires `RUST_STABLE_ENABLED=true`. |
 | `publish.yml` | Internal reusable publisher. Verifies all nine packages and checksums before it makes a draft public. |
 
-| Target | Native runner | CLI archive | GUI package |
+| Target | Native runner | CLI archive | Native installers & desktop packages |
 | --- | --- | --- | --- |
-| Linux x86-64 | Ubuntu 26.04 | tar.gz | AppImage |
-| Linux arm64 | Ubuntu 26.04 arm64 | tar.gz | Not in the legacy shipping matrix |
-| Windows x86-64 MSVC | Windows 2025 | zip | zip |
-| Windows arm64 MSVC | Windows 11 arm64 | zip | Not in the legacy shipping matrix |
-| macOS x86-64 | macOS 26 Intel | tar.gz | Universal app, combined with arm64 |
-| macOS arm64 | macOS 26 | tar.gz | Universal app, combined with x86-64 |
+| Linux x86-64 | Ubuntu 24.04 | tar.gz | `.deb`, `.rpm`, `.AppImage` |
+| Linux arm64 | Ubuntu 24.04 arm64 | tar.gz | `.deb`, `.rpm` |
+| Windows x86-64 MSVC | Windows 2025 | zip | `.msi` (per-user default + per-machine), `.zip` |
+| Windows arm64 MSVC | Windows 11 arm64 | zip | `.msi` (per-user default + per-machine) |
+| macOS x86-64 | macOS 26 Intel | tar.gz | Universal `.dmg`, `.pkg`, `.zip` (combined with arm64) |
+| macOS arm64 | macOS 26 | tar.gz | Universal `.dmg`, `.pkg`, `.zip` (combined with x86-64) |
 
-CLI packages now include resources, native libraries, licenses, and metadata;
-they are not assumed to be standalone, pure-Go executables. Linux packages use
-the build ABI of their runner above and the host glibc/GPU driver. Windows
-packages use MSVC, not the former MinGW Go toolchain. These choices need the R9
-native installation checks before distribution is enabled.
+Release Manifest v2 (`distribution.rs`) requires all 17 cross-platform packages
+and `checksums.txt`. Channel identities (`tools/build/src/channel.rs`,
+[ADR-0049](architecture/decisions/ADR-0049-cross-platform-installers-repositories-and-self-upgrade.md))
+isolate `stable` (`oblikovati`, `Oblikovati.app`, `org.oblikovati.app`) from
+`nightly` (`oblikovati-nightly`, `Oblikovati Preview.app`,
+`org.oblikovati.preview`) side by side across package names, desktop IDs,
+Windows `UpgradeCode`s, and user configuration directories.
 
-All names start with `oblikovati-rust-`. macOS uses `Oblikovati Rust.app` and
-`org.oblikovati.rust`. The product label is a separate plist field; Apple's build
-number is encoded from the source commit's UTC minute within its numeric limits.
-The application must also isolate preview configuration and open copies of Go
-projects, as required by ADR-0013. Package names alone do not prove that behavior.
+## Native installers, package repositories, and self-upgrade
+
+Users install Oblikovati through their platform's native channel:
+
+- **Debian / Ubuntu (APT):** install `oblikovati-archive-keyring` + DEB822
+  `Signed-By:` source, then `sudo apt update && sudo apt install oblikovati`.
+- **Fedora / RHEL / openSUSE (DNF):** add the GPG-signed `oblikovati.repo`,
+  then `sudo dnf install oblikovati`.
+- **Arch Linux (AUR):** `yay -S oblikovati-bin` (or `oblikovati-nightly-bin`).
+- **Windows (`winget` / `.msi`):** `winget install Oblikovati.Oblikovati` or
+  run `oblikovati-<version>-windows-amd64.msi` (zero-UAC per-user default;
+  `msiexec /i ... ALLUSERS=1` for per-machine enterprise installs).
+- **macOS (Homebrew / `.dmg` / `.pkg`):** `brew install --cask oblikovati`,
+  drag `Oblikovati.app` from the universal `.dmg`, or deploy the universal
+  `.pkg` via MDM. Run `oblikovati-cli shell install-path` to link the CLI.
+- **In-app / CLI updates:** `oblikovati-cli update status|check|download|apply|rollback`
+  or `Help > Check for Updates` (`Ctrl+Shift+U`) respects package-manager
+  ownership and uses Ed25519-signed `update-manifest.json` + OS signature checks
+  with atomic rollback.
+
+Release operators drive repository generation, signing, and upgrade checks via
+`cargo xtask release`:
+
+```sh
+cargo xtask release sign-manifest update-manifest.json --key-file release.key --out update-manifest.json.sig
+cargo xtask release verify-manifest update-manifest.json --sig update-manifest.json.sig --pubkey release.pub --channel stable
+cargo xtask release apt-repo stable --in dist --out repo/apt --gpg-key "$GPG_KEY_ID"
+cargo xtask release rpm-repo stable --in dist --out repo/rpm --gpg-key "$GPG_KEY_ID"
+cargo xtask release aur stable --version "$VERSION" --out repo/aur --x86-url ... --x86-sha256 ... --arm-url ... --arm-sha256 ...
+cargo xtask release winget stable --version "$VERSION" --out repo/winget --x64-url ... --x64-sha256 ... --arm64-url ... --arm64-sha256 ...
+cargo xtask release homebrew-cask --version "$VERSION" --dmg "dist/oblikovati-${VERSION}-macos-universal.dmg" --out repo/homebrew
+cargo xtask release verify-upgrade --from "$VERSION" --platform linux --dist dist
+```
 
 ## Application integration contract
 
@@ -224,10 +254,15 @@ dependency receipt. No package has native application acceptance yet.
    `RUST_STABLE_ENABLED` only when stable Rust distribution is accepted.
 
 Required macOS secrets are `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`,
-`MACOS_AC_APPLE_ID`, `MACOS_AC_PASSWORD`, and `MACOS_AC_TEAM_ID`. Publication
-fails if any required credential or platform is absent. Development builds do
-not require signing. Signing uses a temporary keychain, signs nested code,
-submits notarization, and staples the app before the final archive is created.
+`MACOS_AC_APPLE_ID`, `MACOS_AC_PASSWORD`, `MACOS_AC_TEAM_ID`, and
+`DEVELOPER_ID_INSTALLER` (for `.pkg`). Required Windows Authenticode secrets are
+`WINDOWS_CERT_PFX_PATH`, `WINDOWS_CERT_PASSWORD`, and optional
+`WINDOWS_TIMESTAMP_URL`. Signed Linux repositories and `update-manifest.json`
+additionally require the repository GPG key and offline Ed25519 release key.
+Publication fails if any required credential or platform is absent. Development
+builds do not require signing. Signing uses a temporary keychain on macOS, signs
+inside-out (dylibs, sandboxed `.appex`, CLI/GUI binaries, `.app`, `.dmg`, `.pkg`),
+submits notarization, staples, and verifies with Gatekeeper `spctl`.
 
 Previews use immutable `rust-nightly-VERSION-COMMIT` tags. Stable Rust releases
 use `rust-vVERSION`. Neither replaces `nightly`, a Go `v…` tag, or GitHub's Go

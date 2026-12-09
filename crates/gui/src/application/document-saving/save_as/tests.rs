@@ -168,3 +168,9 @@ fn the_close_after_a_save_is_never_forced() {
         })
     );
 }
+#[test]
+fn preview_draw_grid_bounds_hidpi_images_for_imgui_vertices() {
+    assert_eq!(preview_draw_grid(64, 36), [64, 36]);
+    assert_eq!(preview_draw_grid(256, 144), [64, 36]);
+    assert_eq!(preview_draw_grid(2048, 2048), [64, 64]);
+}

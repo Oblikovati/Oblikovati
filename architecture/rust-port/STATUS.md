@@ -1,7 +1,11 @@
 # Rust port status
 
-Last checked: 2026-12-07. Recheck the branch, issues, and scenario source before
+Last checked: 2026-12-08. Recheck the branch, issues, and scenario source before
 using this status; the live scenario directory can change.
+
+## M51 installers, repositories & self-upgrade (#4312)
+
+- Implemented `ADR-0049`, `packaging/resources/`, `oblikovati-updater`, `#4288` OS thumbnails (with HiDPI `>=256px` save capture, Linux `bwrap` sandbox test, Windows COM `WTS_E_FAILEDEXTRACTION` + unwind safety, and macOS Swift `.appex` compilation), `oblikovati-cli update` + declarative Software Update UX embedded inside the single canonical `NativeHeadWindow` + `GuiFrameEngine` shell across Linux, Windows, and macOS (eliminating `DeclarativeDesktopShell` and restoring 100% pre-M50 desktop chrome parity with live `desktop_chrome_parity_bdd` and `updater_wire_bdd` verification, `#4325`, `#4326`), all five `Oblikovati.API v0.170.0` `application.*Update*` wire endpoints, Linux `.deb`/`.rpm`/APT/DNF/AUR, Windows WiX `.msi`/`winget`, macOS universal `.dmg`/`.pkg`/Homebrew Cask, Release Manifest v2 (17 artifacts), `cargo xtask release publish`, and `cargo xtask release verify-upgrade` (`#4313`–`#4320`). Publication stays gated (`publication-ready = false`) pending CI signing secrets and live Windows/macOS R9 receipts.
 
 ## M50 architecture cutover (#4276)
 
@@ -23,7 +27,7 @@ using this status; the live scenario directory can change.
 - Preserve the user's modified `README.md` and the untracked review file.
 - Integrate completed work into `rust-work` and push; remove merged task branches,
   worktrees, and task-owned caches after checking them.
-- Use the Go application as the reference and BDD scenarios as acceptance. The released host contract is [Oblikovati.API v0.169.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.169.0) at `f4ad87a`.
+- Use the Go application as the reference and BDD scenarios as acceptance. The released host contract is [Oblikovati.API v0.170.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.170.0) at `c65340f`.
   Do not change Martensite; report kernel defects to its agent.
 
 ## Current evidence
@@ -374,103 +378,24 @@ using this status; the live scenario directory can change.
 - Fillet drawing, suppression-health, and extrusion-preview regressions pass
   using the complete named-solid evaluator (#4074). The evaluator requires
   explicit blend and named-face operations.
-- Fillet and Chamfer creation reuse a current matching prefix. Tests count zero
-  full body lookup, validation, and publication replays with a warm prefix;
-  without it they count one of each. This does not measure frame rate (#4079).
-- Feature-boundary checkpoints retain bodies, lineage, datums, and health.
-  Session guards reject stale or foreign histories and restore exact names only
-  for the accepted edit. Real-kernel tests compare named face areas with a full
-  replay, including a Fillet consumed by a later Chamfer (#4079).
-- Each document session owns up to four policy-scoped part results and their
-  checkpoints. Hosts share a matching result; publishing a fifth policy retires
-  the least recently published one. An edit invalidates all old generations,
-  and closing the document drops all results (#4079).
-- The document session runs and publishes normal full and ordered-sketch
-  recomputes and creates feature checkpoints. The file workspace supplies the
-  document identity and validates the policy; tests cover separate documents,
-  stale generations, and checkpoint reuse (#4079).
-- Checkpoint candidate replay and restoration now use a session-issued
-  capability. The workspace rejects a foreign, wrong-policy, or stale prefix;
-  tests also reject stale candidate histories (#4079).
-- Certified Fillet and Chamfer edits use that capability for checkpoint replay.
-  They require a current descendant and preserve injected validator refusals;
-  tests cover foreign identities and a Fillet consumed by a Chamfer (#4079).
-- Fillet and Chamfer creation now use a session-issued whole-part capability
-  for append replay. Tests retain the replay counts and reject foreign or stale
-  histories and validator refusals (#4079).
-- Extrude creation also uses that capability, including the first empty-part
-  replay. Tests cover policy and identity mismatches, an injected refusal, and
-  named faces after a second extrusion (#4079).
-- Captured append results are sealed to their document and policy. The file
-  workspace restores and publishes them only for the accepted transition;
-  tests reject foreign documents, wrong policies, and stale history (#4079).
-- Feature-edit previews now replay through the document session, under its
-  identity and policy. A private preview does not publish a result or change
-  the document generation; the Fillet test compares full and checkpoint
-  previews and checks cancellation and history (#4079).
-- Extrude creation previews also use the session. A current append prefix is
-  inspected under its generation guard without copying all bodies; tests compare
-  named face areas with a full replay and cover policy isolation (#4079).
-- Face-based datum previews use the same session preview service and current
-  checkpoints. Tests check the offset geometry, unchanged document generation,
-  and the face-plane command through history and reopening (#4079).
-- Sketch inspection reads a retained part result when identity, resolution,
-  solver options, and generation match. It recomputes for a stale or unmatched
-  result; tests check face-sketch placement after a depth edit (#4079).
-- Sketch continuity resolves all live watches in one batch per history refresh.
-  Tests count one resolver call, preserve individual failures, and reject a
-  malformed result count; the 60 fps target is not yet established (#4079).
-- Fixed and origin-plane sketch continuity avoids a part replay when orientation
-  has no feature-axis dependency. A mixed or feature-oriented batch still uses
-  ordered replay; real-kernel tests count both paths (#4079).
-- The scripted native Extrude preview test now opens Parameters from its
-  Quick Access icon. Its former text lookup clicked the browser node; the test
-  checks preview updates, stale requests, and cancellation (#4078).
-- The native Fillet edit test now targets the radius input using its visible
-  label. The previous click hit the edge count; the corrected scripted test
-  checks preview, cancel, commit, undo, redo, and save/reopen (#4078).
-- A cold checkpoint request for a part without associative sketch recompute
-  publishes its result and boundaries from one replay instead of two. Ownership
-  tests cover repeat requests and isolation between documents (#4079).
-- A cold checkpoint request with a settled face sketch also publishes from one
-  ordered replay. When sketch state changes, a second replay publishes the
-  updated state; the native-owner test checks both paths (#4079).
-- Certified Extrude creation publishes its validated document replay before
-  display when a current prefix is available. Repeated previews reuse that
-  prefix and cancel without an edit. Tests check two-extrusion names, policy
-  isolation, and rejection by injected validators (#4079).
-- Parameter Set and Update reuse a current document checkpoint for a proven
-  clean prefix. A typed API test edits a Fillet parameter twice, checks named
-  faces against a full replay, and exercises undo, redo, save, and reopen (#4079).
-- End-of-Part edits use matching retained checkpoints for a proven clean prefix.
-  Tests check rollback, restore, names, undo/redo, save/reopen, and full replay
-  for transactions and mismatched policies (#4079).
-- Feature deletion uses the same owner-checked replay path. Tests check later
-  and first-feature deletion, replay counts, names, undo/redo, and reopen (#4079).
-- Feature reorder reuses the unchanged prefix before the first moved feature.
-  Tests cover replay counts, names, rejected moves, undo/redo, and reopen (#4079).
-- Prism distance edits use the same checkpoint path. Tests compare every named
-  face area with full replay and cover invalid inputs, history, and reopen (#4079).
-- Drawing creation, live display, previews, and saved views obtain a current
-  document-owned part, including when the injected owner uses another policy
-  or is absent. Tests cover source edits, undo, retained results, and refusing
-  to save an unhealthy source (#4079).
-- On isolated Xvfb, 8 of 9 native drawing-opening tests passed. The remaining
-  test could not select the clipped `layout` tab; it failed the same way on
-  clean parent `01c398155` (related clipped-tab investigation #4082).
-- The desktop replay owner creates checkpoints on demand for blend edit
-  previews. Successive previews and accepted edits reuse matching checkpoints.
-  Associative sketches use ordered recompute. Some preview and feature-specific
-  orchestration still lives outside the session, so the complete evaluation
-  service remains unfinished (#4079).
-- A newly appended feature may add parameters without dirtying an unchanged
-  prefix when no earlier feature reads them. Other parameter changes remain
-  conservative (#4079).
-- Standalone Projects passed [pointer docking, close, and saved-layout restart](receipts/2026-11-25-projects-docking-4073/README.md).
-  [File Properties docks, closes, and reopens in the same tab group](receipts/2026-11-26-file-properties-dock-4073/README.md) on Wayland and X11.
-  [Restored Projects accepts Done and Escape and returns to the selected template](receipts/2026-11-26-template-projects-dock-4073/README.md) on Wayland and X11.
-- The 60 fps sketch target remains unproven (recorded 1440 × 900 probe:
-  20.738 ms median, 24.861 ms p95; see `receipts/2026-11-16-sketch-frame-baseline-4031/` and #4032).
+- Document-session checkpoint and replay engine (#4079): each session owns up to
+  four policy-scoped part results with feature-boundary checkpoints (bodies,
+  lineage, datums, health) guarded by session-issued capabilities and generation
+  checks. Certified Fillet, Chamfer, Extrude, Prism distance, Parameter Set/Update,
+  End-of-Part rollback/restore, feature delete/reorder, face-based datum previews,
+  drawing views, and associative sketch inspection/continuity reuse clean prefixes
+  and isolate private previews from published generations. Some desktop preview
+  orchestration remains outside the session, and the 60 fps sketch target remains
+  unproven (1440 × 900 probe: 20.738 ms median, 24.861 ms p95; see
+  `receipts/2026-11-16-sketch-frame-baseline-4031/` and #4032).
+- Scripted native Extrude preview (#4078) opens Parameters from Quick Access, and
+  native Fillet edit targets the radius input by visible label; both verify
+  preview, cancel, commit, undo/redo, and reopen.
+- On isolated Xvfb, 8 of 9 native drawing-opening tests passed; the remaining test
+  hit the clipped `layout` tab (#4082).
+- Standalone Projects passed [pointer docking, close, and saved-layout restart](receipts/2026-11-25-projects-docking-4073/README.md),
+  [File Properties](receipts/2026-11-26-file-properties-dock-4073/README.md), and
+  [Restored Projects](receipts/2026-11-26-template-projects-dock-4073/README.md) on Wayland and X11.
 - Full 4-stage `cargo xtask gate` is green on `rust-work` with commit-bound
   `target/quality/gate-receipt.json` provenance (#4275, #4285); legacy
   strangler retirement and BDD scenario migration continue under #4298.

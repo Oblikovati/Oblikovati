@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified vertical-slice registration into `CommandCatalog`, `CommandRepl`, and `KeyboardRouter`.
 
+use crate::update_slice::CheckForUpdatesSlice;
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_assets::AssetCommandSlice;
 use oblikovati_command_core::{
@@ -48,6 +49,9 @@ fn start_assembly_or_drawing_tool(
     command_id: &str,
     mode: ToolLaunchMode,
 ) -> Option<Box<dyn InteractiveTool>> {
+    if matches_slice(&CheckForUpdatesSlice, command_id) {
+        return CheckForUpdatesSlice.start_tool(mode).into_option();
+    }
     for slice in AssemblyCommandSlice::all() {
         if matches_slice(&slice, command_id) {
             return slice.start_tool(mode).into_option();
@@ -70,6 +74,7 @@ fn matches_slice<S: CommandSlice>(slice: &S, command_id: &str) -> bool {
 
 fn register_all_slices(catalog: &mut CommandCatalog, router: &mut KeyboardRouter) {
     register_one(catalog, router, &ManageParametersSlice);
+    register_one(catalog, router, &CheckForUpdatesSlice);
     for slice in AssetCommandSlice::all() {
         register_one(catalog, router, &slice);
     }
@@ -102,6 +107,7 @@ fn register_one<S: CommandSlice>(
 }
 
 fn register_all_tool_factories(repl: &mut CommandRepl) {
+    register_slice_factory(repl, CheckForUpdatesSlice);
     SketchToolSlice::register_tool_factories(repl);
     PartFeatureSlice::register_tool_factories(repl);
     for slice in AssemblyCommandSlice::all() {

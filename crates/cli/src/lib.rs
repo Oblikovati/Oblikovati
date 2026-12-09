@@ -8,15 +8,27 @@ mod documents;
 mod info;
 mod paths;
 mod scripts;
+mod shell;
+#[cfg(windows)]
+mod shell_win32;
+pub mod shell_windows;
+mod update;
+mod update_flags;
 use oblikovati_foundation::GuidSource;
 use oblikovati_storage::{DocumentFiles, PackageFileReader};
+pub use oblikovati_updater as updater;
 pub use scripts::{NativeScriptSources, ScriptSources, run_script_with_files};
 use std::{ffi::OsString, io::Write};
+pub use update::run_with_executor as run_update_with_executor;
+pub use update_flags::{
+    DEFAULT_PRIMARY_PUBKEY_HEX, DEFAULT_SECONDARY_PUBKEY_HEX, DEFAULT_WINDOWS_PUBLISHER,
+    resolve_feed_urls, resolve_native_sig_policy, resolve_pinned_keys,
+};
 
 /// Complete packaged provenance, or an explicitly unstamped development identity.
 pub const BUILD_MANIFEST: &str = include_str!(concat!(env!("OUT_DIR"), "/build-manifest.json"));
 
-const USAGE: &str = "oblikovati-cli — headless document tool\n\nusage:\n  oblikovati-cli new <type> <path> [--seed]\n  oblikovati-cli info <path> [--json]\n  oblikovati-cli open <path>\n  oblikovati-cli save-as <src> <dst>\n  oblikovati-cli script run <file.lua> [--doc <path>] [--save <path>]\n  oblikovati-cli version\n  oblikovati-cli help\n\nRust port: info reads the package manifest only. Unseeded creation and recipe open/save-as are available. Kernel geometry replay and import/export are not yet available.";
+const USAGE: &str = "oblikovati-cli — headless document tool\n\nusage:\n  oblikovati-cli new <type> <path> [--seed]\n  oblikovati-cli info <path> [--json]\n  oblikovati-cli open <path>\n  oblikovati-cli save-as <src> <dst>\n  oblikovati-cli script run <file.lua> [--doc <path>] [--save <path>]\n  oblikovati-cli shell <register|unregister|install-path> [...]\n  oblikovati-cli update <status|check|download|apply|rollback> [...]\n  oblikovati-cli version\n  oblikovati-cli help\n\nRust port: info reads the package manifest only. Unseeded creation and recipe open/save-as are available. Kernel geometry replay and import/export are not yet available.";
 
 /// Execute one command without exiting the process; native paths stay as OS strings.
 /// Example: `run(&["info".into(), path.into()], reader, output)?;`.
@@ -31,6 +43,8 @@ pub fn run(
     match command.to_str() {
         Some("new" | "open" | "save-as" | "script") => owned_access_required(command),
         Some("info") => info::inspect(operands, reader, output),
+        Some("shell") => shell::run(operands, output),
+        Some("update") => update::run(operands, output),
         Some("version" | "--version") => version(operands, output),
         Some("help" | "-h" | "--help") => write_line(output, USAGE),
         _ => reject_command(command),

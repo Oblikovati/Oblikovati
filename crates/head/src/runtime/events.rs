@@ -77,32 +77,99 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn handle_gui_event(&mut self, event: &DeclarativeGuiEvent) {
+        if self.handle_update_gui_event(event) {
+            return;
+        }
         match event {
             DeclarativeGuiEvent::ExecuteCommand(id) => self.run_command_or_status(id),
             DeclarativeGuiEvent::SubmitCommandLine(line) => self.submit_repl_line(line),
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
-            DeclarativeGuiEvent::PropertyPanel(panel_event) => {
-                self.handle_property_panel_event(panel_event);
-            }
-            DeclarativeGuiEvent::EditFeature(feature_id) => {
-                if let Err(err) = self.open_feature_edit(*feature_id) {
-                    self.status_message = err;
-                }
-            }
+            DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
+            DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
             DeclarativeGuiEvent::PinToQuickAccess(id) => {
-                self.shell.quick_access_mut().pin(id.clone());
+                self.shell.quick_access_declarative_mut().pin(id.clone());
             }
             DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
-                self.shell.quick_access_mut().unpin(id);
+                self.shell.quick_access_declarative_mut().unpin(id);
             }
             DeclarativeGuiEvent::RebindOperation {
                 operation_id,
                 chord,
-            } => {
-                if let Err(err) = self.workspace.router_mut().rebind(operation_id, *chord) {
-                    self.status_message = err.to_string();
-                }
+            } => self.rebind_or_status(operation_id, *chord),
+            _ => {}
+        }
+    }
+
+    fn handle_update_gui_event(&mut self, event: &DeclarativeGuiEvent) -> bool {
+        match event {
+            DeclarativeGuiEvent::OpenSoftwareUpdate => {
+                let dirty = self.has_unsaved_documents();
+                self.shell.set_update_snapshot(self.updater.snapshot(dirty));
+                self.shell.software_update_mut().set_open(true);
             }
+            DeclarativeGuiEvent::CheckForUpdates => self.perform_update_check(),
+            DeclarativeGuiEvent::DownloadUpdate => self.perform_update_download(),
+            DeclarativeGuiEvent::UpgradeViaPackageManager => {
+                self.perform_package_manager_upgrade();
+            }
+            DeclarativeGuiEvent::ApplyUpdateAndRestart => {
+                self.perform_apply_update_and_restart();
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub(super) fn perform_update_check(&mut self) {
+        let dirty = self.has_unsaved_documents();
+        let (snap, msg) = self.updater.check_for_updates(dirty);
+        self.shell.set_update_snapshot(snap);
+        self.status_message = msg;
+    }
+
+    fn perform_update_download(&mut self) {
+        let dirty = self.has_unsaved_documents();
+        let (snap, msg) = self.updater.download_update(dirty);
+        self.shell.set_update_snapshot(snap);
+        self.status_message = msg;
+    }
+
+    fn perform_package_manager_upgrade(&mut self) {
+        let dirty = self.has_unsaved_documents();
+        let (snap, msg) = self.updater.upgrade_via_package_manager(dirty);
+        self.shell.set_update_snapshot(snap);
+        self.status_message = msg;
+    }
+
+    fn perform_apply_update_and_restart(&mut self) {
+        let dirty = self.has_unsaved_documents();
+        if dirty {
+            let (snap, msg, _) = self.updater.apply_staged(true);
+            self.shell.set_update_snapshot(snap);
+            self.status_message = msg;
+            return;
+        }
+        let (snap, msg, should_exit) = self.updater.apply_staged(false);
+        self.shell.set_update_snapshot(snap);
+        self.status_message = msg;
+        if should_exit {
+            self.exit_requested = true;
+        }
+    }
+
+    fn open_feature_or_status(&mut self, feature_id: oblikovati_foundation::FeatureId) {
+        if let Err(err) = self.open_feature_edit(feature_id) {
+            self.status_message = err;
+        }
+    }
+
+    fn rebind_or_status(
+        &mut self,
+        operation_id: &str,
+        chord: Option<oblikovati_command_core::ShortcutChord>,
+    ) {
+        if let Err(err) = self.workspace.router_mut().rebind(operation_id, chord) {
+            self.status_message = err.to_string();
         }
     }
 
@@ -232,6 +299,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         command_id: &str,
     ) -> Result<bool, String> {
+        if command_id == "Help.CheckForUpdates" {
+            self.shell.software_update_mut().set_open(true);
+            self.status_message = "Software Update".into();
+            return Ok(true);
+        }
         let Some(active) = self.workspace.active_document_id() else {
             return Ok(false);
         };

@@ -1,26 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_model::sketch::CircumcircleOptions;
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_arch = "wasm32",
-    test
-))]
+#[cfg(any(unix, windows, target_arch = "wasm32", test))]
 use oblikovati_model::sketch::{SketchCircleConstruction, SketchPlacementRecipe};
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_arch = "wasm32",
-    test
-))]
+#[cfg(any(unix, windows, target_arch = "wasm32", test))]
 #[path = "circular_recipes.rs"]
 mod circular_recipes;
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_arch = "wasm32",
-    test
-))]
+#[cfg(any(unix, windows, target_arch = "wasm32", test))]
 #[path = "ellipse_recipe.rs"]
 mod ellipse_recipe;
 /// A recipe choice in the shared mouse placement pipeline; dimensions are in working units.
@@ -68,12 +53,7 @@ pub enum SketchPlacementTool {
     SplineInterpolation,
     SplineControlVertex,
 }
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_arch = "wasm32",
-    test
-))]
+#[cfg(any(unix, windows, target_arch = "wasm32", test))]
 impl SketchPlacementTool {
     pub(crate) fn validate(self) -> Result<(), String> {
         if let Self::StraightSlot { width }
@@ -334,7 +314,7 @@ impl SketchPlacementTool {
         !matches!(self, Self::Rectangle | Self::CenterRectangle)
     }
     /// Slot tools whose preview may fail transiently while hovering or typing an out-of-range width.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn allows_invalid_width_preview(self) -> bool {
         matches!(
             self,

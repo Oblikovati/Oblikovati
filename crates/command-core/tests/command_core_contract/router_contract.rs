@@ -349,3 +349,42 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         RouteDecision::Unhandled
     );
 }
+
+#[test]
+fn macos_command_super_modifier_routes_primary_shortcut_chords() {
+    let router = KeyboardRouter::with_canonical_defaults();
+    let idle = RouterContext::default();
+    let cmd = KeyModifiers {
+        super_key: true,
+        ..KeyModifiers::default()
+    };
+    let cmd_shift = KeyModifiers {
+        super_key: true,
+        shift: true,
+        ..KeyModifiers::default()
+    };
+    assert!(matches!(
+        router.route(&press(PhysicalKey::S, None, cmd), &idle),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            pressed: true,
+            ..
+        } if command_id == "File.Save"
+    ));
+    assert!(matches!(
+        router.route(&press(PhysicalKey::Z, None, cmd), &idle),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            pressed: true,
+            ..
+        } if command_id == "Edit.Undo"
+    ));
+    assert!(matches!(
+        router.route(&press(PhysicalKey::Z, None, cmd_shift), &idle),
+        RouteDecision::InvokeOperation {
+            ref command_id,
+            pressed: true,
+            ..
+        } if command_id == "Edit.Redo"
+    ));
+}

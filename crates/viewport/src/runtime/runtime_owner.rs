@@ -12,7 +12,7 @@ impl ViewportRuntime {
     }
 
     /// Initialize the owner-thread Vulkan runtime; example: `ViewportRuntime::new(ViewportOptions::default())?`.
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub fn new(options: ViewportOptions) -> Result<Self, String> {
         #[cfg(target_os = "linux")]
         let linux = NativeLinux::open()?;
@@ -22,7 +22,7 @@ impl ViewportRuntime {
                 driver,
                 #[cfg(target_os = "linux")]
                 linux: Some(linux),
-                #[cfg(target_os = "windows")]
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: true,
                 next_view: Cell::new(1),
             }),
@@ -37,7 +37,7 @@ impl ViewportRuntime {
                 driver,
                 #[cfg(target_os = "linux")]
                 linux: None,
-                #[cfg(target_os = "windows")]
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
             }),
@@ -53,7 +53,7 @@ impl ViewportRuntime {
                 driver,
                 #[cfg(target_os = "linux")]
                 linux: None,
-                #[cfg(target_os = "windows")]
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
             }),
@@ -81,10 +81,10 @@ impl ViewportRuntime {
             .as_ref()
             .ok_or("viewport runtime: expected a native Linux window backend")?
             .create(title, extent, system_frame)?;
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         let window = {
             if !self.state.native_windows {
-                return Err("viewport runtime: expected a native Windows window backend".into());
+                return Err("viewport runtime: expected a native desktop window backend".into());
             }
             NativeWindow::create(title, extent, system_frame)?
         };
@@ -117,6 +117,21 @@ impl ViewportRuntime {
         device_pixel_ratio: f64,
     ) -> Result<Viewport, String> {
         let window = NativeWindow::from_html_canvas(canvas_id, canvas, device_pixel_ratio)?;
+        self.create(ViewTarget::Native(Box::new(window)))
+    }
+    /// Set up a native macOS NSView (e.g. AccessKit) before the window becomes visible.
+    /// Example: `runtime.open_window_with_setup("Oblikovati", [640, 480], |_| {})?`.
+    #[cfg(target_os = "macos")]
+    pub fn open_window_with_setup(
+        &self,
+        title: &str,
+        extent: [u32; 2],
+        setup: impl FnOnce(usize),
+    ) -> Result<Viewport, String> {
+        if !self.state.native_windows {
+            return Err("viewport runtime: expected a native macOS window backend".into());
+        }
+        let window = NativeWindow::create_with_setup(title, extent, setup)?;
         self.create(ViewTarget::Native(Box::new(window)))
     }
     /// Set up a native Windows window before it becomes visible.

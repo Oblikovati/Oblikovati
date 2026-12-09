@@ -50,7 +50,7 @@ pub(crate) struct MeasureContext<'a> {
     pub units: &'a UnitsOfMeasure,
 }
 /// Seed Measure from up to two selected sketch entities.
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 pub(crate) fn picks_from_selection(
     sketch: &Sketch2D,
     selected: &[oblikovati_session::selection::SketchPick],

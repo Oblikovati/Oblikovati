@@ -7,6 +7,11 @@ use std::{
 pub struct HeadOptions {
     pub frames: Option<u64>,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HeadSummary {
+    pub attempts: u64,
+    pub completed: u64,
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HeadCommand {
     Help,
@@ -94,6 +99,10 @@ impl LaunchArguments {
         }
         if let Some(addr) = text.strip_prefix("--automation-listen=") {
             return self.set_automation_listen(OsStr::new(addr));
+        }
+        // macOS LaunchServices (Finder / Dock / Spotlight) passes `-psn_*` to GUI bundles.
+        if cfg!(target_os = "macos") && text.starts_with("-psn_") {
+            return Ok(());
         }
         if text.starts_with('-') {
             return Err(format!(

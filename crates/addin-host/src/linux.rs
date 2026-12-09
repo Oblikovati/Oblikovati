@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_api::{API_MAJOR, API_MINOR, ffi};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::os::unix::ffi::OsStrExt;
 use std::{
     ffi::{CStr, CString, c_void},
@@ -23,7 +23,7 @@ struct ResidentLibrary {
     handle: NonNull<c_void>,
 }
 impl ResidentLibrary {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     unsafe fn open(path: &Path) -> Result<Self, Error> {
         let name = CString::new(path.as_os_str().as_bytes()).map_err(|error| {
             Error(format!(
@@ -41,7 +41,7 @@ impl ResidentLibrary {
                 ))
             })
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     unsafe fn symbol<T: Copy>(&self, name: &CStr) -> Result<Option<T>, Error> {
         // SAFETY: the mapping remains resident; names are static C strings and T is a canonical ffi function pointer.
         unsafe {
@@ -68,7 +68,7 @@ impl ResidentLibrary {
 #[path = "linux/windows_loader.rs"]
 mod windows_loader;
 // No unload: even a Go library's load-time constructors can start runtime threads.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn last_loader_error() -> String {
     // SAFETY: dlerror returns null or a loader-owned NUL string, copied before another loader operation.
     let error = unsafe { libc::dlerror() };

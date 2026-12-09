@@ -12,7 +12,7 @@ pub mod capture_png {
     pub use crate::capture_png::{NativeWindowCaptureFiles, WindowCaptureFiles};
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(unix, windows))]
 pub mod drawing_fixture_replay {
     pub fn evaluate(
         history: &oblikovati_model::history::DocumentEditHistory,
@@ -162,7 +162,7 @@ pub mod work_sketch {
 
 pub mod native {
     pub use crate::native::NativeHeadWindow;
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(unix, windows))]
     pub use crate::native::owner::{
         NativeDesktopOwner, NativeOwnerWake, NativeScriptDesktop, native_owner, native_owner_at,
         native_script_engine, native_script_owner,
@@ -174,7 +174,7 @@ pub mod native {
         Viewport, ViewportEvent, ViewportPresentation, ViewportRuntime, ViewportScene, ViewportWake,
     };
 
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(unix, windows))]
     pub mod preferences {
         pub use crate::native::preferences::{
             NativeWorkspaceLayout, load_native_application_options,

@@ -14,7 +14,7 @@ use crate::{
 };
 use oblikovati_api::types::{
     BASE_ENVIRONMENT, DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
-    SHADED_WITH_EDGES_RENDERING,
+    SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
 };
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
@@ -43,6 +43,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) camera_projection: ProjectionTypeEnum,
     pub(crate) display_mode: DisplayModeEnum,
     pub(crate) active_environment: Environment,
+    pub(crate) update_channel: UpdateChannel,
 }
 
 impl WorkspaceState {
@@ -63,6 +64,7 @@ impl WorkspaceState {
             camera_projection: ORTHOGRAPHIC_PROJECTION,
             display_mode: SHADED_WITH_EDGES_RENDERING,
             active_environment: BASE_ENVIRONMENT,
+            update_channel: UPDATE_CHANNEL_STABLE,
         };
         state.sync_catalog_state();
         state

@@ -3,6 +3,19 @@
 use super::*;
 
 impl NativeGui {
+    pub(in crate::native) fn set_update_snapshot(
+        &mut self,
+        snapshot: oblikovati_gui::SoftwareUpdateSnapshot,
+    ) {
+        self.engine.set_update_snapshot(snapshot);
+        self.parameter_changed = true;
+        self.deadline = Some(Duration::ZERO);
+    }
+    pub(in crate::native) fn open_software_update(&mut self) {
+        self.engine.open_software_update();
+        self.parameter_changed = true;
+        self.deadline = Some(Duration::ZERO);
+    }
     pub(in crate::native) fn clear_document_area(&mut self) {
         self.document_area = None;
     }
@@ -71,6 +84,49 @@ impl NativeGui {
 }
 
 impl NativeHeadWindow {
+    pub(in crate::native) fn apply_update_snapshot(
+        &mut self,
+        snapshot: oblikovati_gui::SoftwareUpdateSnapshot,
+    ) {
+        if let Some(gui) = self.gui.as_mut() {
+            gui.set_update_snapshot(snapshot);
+        } else {
+            self.pending_update_snapshot = Some(snapshot);
+        }
+    }
+    pub(in crate::native) fn wait_native_events(
+        &mut self,
+        timeout: Option<Duration>,
+    ) -> Result<bool, String> {
+        #[cfg(target_arch = "wasm32")]
+        return {
+            let _ = timeout;
+            self.wake.consume()
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let windows = self.drawing_windows.targets();
+            #[cfg(target_os = "linux")]
+            let ready = match self.clipboard.endpoint() {
+                Some(cb) => self
+                    .view
+                    .wait_events_for_windows_with_clipboard(&windows, &self.wake, cb, timeout),
+                None => self
+                    .view
+                    .wait_events_for_windows(&windows, &self.wake, timeout),
+            }?;
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            let ready = self
+                .view
+                .wait_events_for_windows(&windows, &self.wake, timeout)?;
+            Ok(ready.worker_wake)
+        }
+    }
+    pub(in crate::native) fn show_software_update_modal(&mut self) {
+        if let Some(gui) = self.gui.as_mut() {
+            gui.open_software_update();
+        }
+    }
     pub(in crate::native) fn finish_native_window(&mut self) -> Result<(), String> {
         let profile_error = match (&mut self.gui, &self.ribbon_settings_directory) {
             (Some(gui), Some(directory)) => gui.save_profile(directory).err(),
@@ -78,7 +134,7 @@ impl NativeHeadWindow {
         };
         self.drawing_windows.close();
         self.gui.take();
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         self.accessibility.take();
         self.capture_requests.clear();
         #[cfg(target_os = "linux")]
@@ -161,6 +217,8 @@ impl NativeHeadWindow {
             update.wake_after = Some(Duration::ZERO);
         }
         update.actions.extend(drawing.actions);
+        self.pending_declarative_events
+            .append(&mut update.declarative_events);
         update.wake_after = update
             .wake_after
             .into_iter()

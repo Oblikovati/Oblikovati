@@ -133,13 +133,38 @@ fn release_mac_bundle_extracts_stage_archives_and_publish_runs_draft_to_immutabl
     )
     .unwrap();
     assert!(
-        root.join("dist/Oblikovati Rust.app/Contents/Info.plist")
+        root.join("dist/Oblikovati.app/Contents/Info.plist")
             .is_file()
     );
+    assert!(
+        root.join(format!("dist/oblikovati-{VERSION}-macos-universal.dmg"))
+            .is_file()
+    );
+    assert!(
+        root.join(format!("dist/oblikovati-{VERSION}-macos-universal.pkg"))
+            .is_file()
+    );
+    run(
+        root,
+        &fixture,
+        &[
+            "homebrew-cask",
+            "--version",
+            VERSION,
+            "--dmg",
+            &format!("dist/oblikovati-{VERSION}-macos-universal.dmg"),
+            "--out",
+            "dist/homebrew",
+        ],
+    )
+    .unwrap();
+    assert!(root.join("dist/homebrew/Casks/oblikovati.rb").is_file());
 
     for name in artifact_names(VERSION).unwrap() {
         fixture.tree.put(&format!("artifacts/{name}"), "pkg bytes");
     }
+    let sign_seed = "1111111111111111111111111111111111111111111111111111111111111111";
+    fixture.tree.put("update-signing.key", sign_seed);
     let rev = "c".repeat(40);
     run(
         root,
@@ -155,24 +180,73 @@ fn release_mac_bundle_extracts_stage_archives_and_publish_runs_draft_to_immutabl
             "artifacts",
             "--output",
             "published",
+            "--manifests-out",
+            "pkg-manifests",
+            "--signing-key-file",
+            "update-signing.key",
         ],
     )
     .unwrap();
+    assert!(root.join("published/update-manifest.json").is_file());
+    assert!(root.join("published/update-manifest.json.sig").is_file());
+    assert!(root.join("pkg-manifests/aur/PKGBUILD").is_file());
+    assert!(root.join("pkg-manifests/aur/.SRCINFO").is_file());
+    assert!(
+        root.join("pkg-manifests/winget/Oblikovati.Oblikovati.yaml")
+            .is_file()
+    );
+    assert!(
+        root.join("pkg-manifests/homebrew/Casks/oblikovati.rb")
+            .is_file()
+    );
+    let sums = read_text(&root.join("published/checksums.txt")).unwrap();
+    assert!(sums.contains("update-manifest.json"));
+    assert!(sums.contains("update-manifest.json.sig"));
     let calls = fixture.calls.borrow();
-    assert!(calls.iter().any(|c| {
-        c.contains("gh release create rust-nightly-")
-            && c.contains("--draft")
-            && c.contains("--latest=false")
-            && c.contains("--prerelease")
-    }));
-    assert!(calls.iter().any(|c| {
-        c.contains("gh release edit rust-nightly-")
-            && c.contains("--draft=false")
-            && c.contains("--latest=false")
-    }));
+    let create_idx = calls
+        .iter()
+        .position(|c| {
+            c.contains("gh release create rust-nightly-")
+                && c.contains("--draft")
+                && c.contains("--latest=false")
+                && c.contains("--prerelease")
+                && c.contains("update-manifest.json")
+        })
+        .expect("expected draft gh release create with update-manifest.json");
+    let edit_idx = calls
+        .iter()
+        .position(|c| {
+            c.contains("gh release edit rust-nightly-")
+                && c.contains("--draft=false")
+                && c.contains("--latest=false")
+        })
+        .expect("expected gh release edit --draft=false");
+    assert!(
+        create_idx < edit_idx,
+        "draft release creation must happen before --draft=false finalization"
+    );
     assert_eq!(
-        lifecycle::release_tag("stable", VERSION, &rev).unwrap(),
+        publish::release_tag("stable", VERSION, &rev).unwrap(),
         format!("rust-v{VERSION}")
+    );
+    assert!(
+        run(
+            root,
+            &fixture,
+            &[
+                "publish",
+                "--channel",
+                "nightly",
+                "--version",
+                VERSION,
+                "--artifacts",
+                "artifacts",
+                "--output",
+                "published-unsigned",
+            ],
+        )
+        .is_err(),
+        "release publish must fail closed without an Ed25519 signing key"
     );
 }
 
@@ -261,4 +335,73 @@ fn release_rehearse_and_clean_verify_archives_and_reclaim_storage() {
             .any(|c| c.iter().any(|a| a.contains("release-unmerged")))
     );
     assert!(calls.iter().any(|c| c == &["git", "worktree", "prune"]));
+}
+
+#[test]
+fn release_sign_and_verify_manifest_cli_round_trips_and_rejects_bad_flags() {
+    let tree = FixtureTree::new();
+    let seed = "1111111111111111111111111111111111111111111111111111111111111111";
+    let secondary_seed = "2222222222222222222222222222222222222222222222222222222222222222";
+    let pubkey = crate::update_manifest::public_key_hex(seed).unwrap();
+    let sec_pub = crate::update_manifest::public_key_hex(secondary_seed).unwrap();
+    tree.put("signing.key", seed);
+    tree.put("pub.hex", &pubkey);
+    let manifest_json = serde_json::json!({
+        "format": 1,
+        "channel": "stable",
+        "product_version": VERSION,
+        "published_at_unix": 1796680000u64,
+        "application_commit": "a".repeat(40),
+        "minimum_from_version": "0.0015400.0.1",
+        "api": {"repository": "Oblikovati/Oblikovati.API", "version": "0.154.0", "revision": "b".repeat(40)},
+        "kernel": {"repository": "Oblikovati/Martensite", "version": "0.18.2", "revision": "c".repeat(40)},
+        "release_notes_sha256": "d".repeat(64),
+        "artifacts": [{
+            "platform": "linux",
+            "arch": "x86_64",
+            "install_kind": "deb",
+            "url": "https://downloads.oblikovati.org/oblikovati.deb",
+            "size_bytes": 1024,
+            "sha256": "e".repeat(64)
+        }]
+    })
+    .to_string();
+    tree.put("update-manifest.json", &manifest_json);
+    let runner = FakeRunner::default();
+    run(
+        tree.root(),
+        &runner,
+        &[
+            "sign-manifest",
+            "update-manifest.json",
+            "--key-file",
+            "signing.key",
+            "--out",
+            "update-manifest.json.sig",
+        ],
+    )
+    .unwrap();
+    run(
+        tree.root(),
+        &runner,
+        &[
+            "verify-manifest",
+            "update-manifest.json",
+            "--sig",
+            "update-manifest.json.sig",
+            "--pubkey",
+            "pub.hex",
+            "--secondary-pubkey",
+            &sec_pub,
+            "--channel",
+            "stable",
+            "--current-version",
+            "0.0015400.0.5",
+            "--min-published-unix",
+            "1796600000",
+        ],
+    )
+    .unwrap();
+    assert!(run(tree.root(), &runner, &["sign-manifest"]).is_err());
+    assert!(run(tree.root(), &runner, &["verify-manifest"]).is_err());
 }

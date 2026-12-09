@@ -10,14 +10,16 @@ c-abi = "pending"
 
 [api]
 repository = "Oblikovati/Oblikovati.API"
-version = "0.169.0"
-revision = "f4ad87af2b3fd98c090e10f4c8701fee3447cd32"
+version = "0.170.0"
+revision = "c65340fb2d89c5b4f9718b2573bbffb032cb802f"
 
 [kernel]
 repository = "Oblikovati/Martensite"
-version = "0.18.2"
-revision = "41069b3048d21bd7b475658d15d41b259b849725"
+version = "0.18.3"
+revision = "64cec68a78f527c718f6318a1af44cf2aaa09950"
 
+# Pin an immutable HTTPS linuxdeploy-x86_64.AppImage release asset and its verified
+# 64-character lowercase SHA-256 before enabling `publication-ready = true`.
 [linuxdeploy]
 url = ""
 sha256 = ""

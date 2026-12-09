@@ -16,7 +16,7 @@ Keep the original records in the Go repository, with references to the fixed
 
 The new sequence starts at `ADR-0001`. Use filenames such as
 `ADR-0001-<decision-title>.md`; assign numbers when records are created.
-The next unused number is `ADR-0049`.
+The next unused number is `ADR-0050`.
 Qualify old references with the repository, commit, and legacy ADR number so
 they cannot be confused with a new Rust ADR that has the same number.
 
@@ -144,6 +144,7 @@ Each record states its decision date. No application runtime acceptance is claim
 | [ADR-0046](ADR-0046-workspace-and-part-evaluation.md) | Workspace orchestration and part evaluation; supersedes ADR-0004 | M50; #4276 |
 | [ADR-0047](ADR-0047-martensite-shared-kernel.md) | Martensite as a direct shared kernel; supersedes ADR-0007 | M50; #4264, #4276 |
 | [ADR-0048](ADR-0048-vertical-slice-command-and-ui.md) | Vertical-slice command registration and UI separation; supersedes ADR-0009 | M50; #4264, #4276 |
+| [ADR-0049](ADR-0049-cross-platform-installers-repositories-and-self-upgrade.md) | Cross-platform native installers, package repositories, thumbnails, and self-upgrade | M51; #4312, #4313, #4288 |
 
 Use the [domain glossary](../../CONTEXT.md) for shared model terms. The
 [port plan](../rust-port/plan.md#architecture-decisions-and-implementation-evidence)

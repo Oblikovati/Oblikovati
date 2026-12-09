@@ -129,10 +129,19 @@ impl BddWorld {
         crate::snapshot::pinned_fixture_path(&self.checkout_root, relative)
     }
 
-    /// Copy a pinned fixture into a disposable per-scenario temporary directory.
+    /// Copy a pinned fixture (preserving sibling fixture tree for assembly references) into a
+    /// disposable per-scenario temporary directory.
     pub fn copy_pinned_fixture(&mut self, relative: &str) -> Result<PathBuf, String> {
         let source = self.pinned_fixture(relative)?;
+        let fixtures_root = self.checkout_root.join("fixtures");
         let dir = self.ensure_scratch_dir()?;
+        if let Ok(rel_under_fixtures) = source.strip_prefix(&fixtures_root) {
+            let dest_fixtures = dir.join("fixtures");
+            if !dest_fixtures.exists() {
+                copy_dir_recursive(&fixtures_root, &dest_fixtures)?;
+            }
+            return Ok(dest_fixtures.join(rel_under_fixtures));
+        }
         let name = source
             .file_name()
             .ok_or_else(|| format!("fixture {relative:?}: missing filename"))?;
@@ -192,4 +201,25 @@ impl Default for BddWorld {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|e| format!("create dir {}: {e}", dst.display()))?;
+    let entries = std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("dir entry {}: {e}", src.display()))?;
+        let target = dst.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir_recursive(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target).map_err(|e| {
+                format!(
+                    "copy {} -> {}: {e}",
+                    entry.path().display(),
+                    target.display()
+                )
+            })?;
+        }
+    }
+    Ok(())
 }

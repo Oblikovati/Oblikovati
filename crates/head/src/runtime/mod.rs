@@ -1,26 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `DeclarativeDesktopShell`,
+//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `GuiFrameEngine`,
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
 pub mod display_host;
 mod events;
 pub mod input_routing;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(target_os = "macos")]
+pub(crate) mod macos_accessibility;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+pub(crate) mod native_automation;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
 #[cfg(test)]
 mod tests;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub mod updater_bridge;
+#[cfg(test)]
+pub(crate) mod updater_test_fakes;
+mod updater_wire;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use native_loop::{run_desktop_documents, run_desktop_documents_with_automation};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub use updater_bridge::RuntimeUpdater;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
-#[cfg(any(target_os = "linux", target_os = "windows", test))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 use crate::accessibility::frame::FrameSemantics;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
@@ -31,7 +40,8 @@ use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
 };
 use oblikovati_gui::{
-    BrowserFeatureRow, DeclarativeDesktopShell, DeclarativeFrameInput, DeclarativeFrameOutput,
+    BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput,
+    SoftwareUpdateSnapshot,
 };
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
@@ -65,7 +75,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     workspace: Workspace<F>,
     guids: DesktopGuidSource,
     version: String,
-    shell: DeclarativeDesktopShell,
+    shell: GuiFrameEngine,
     last_scene_stamp: Option<(DocumentId, u64)>,
     current_scene: ViewportScene,
     current_camera: ViewportCamera,
@@ -81,6 +91,9 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     popup_open: bool,
     frames_rendered: u64,
     exit_requested: bool,
+    auto_update_check: bool,
+    startup_update_checked: bool,
+    updater: RuntimeUpdater,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -88,11 +101,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
         let workspace = Workspace::new(files);
         let camera = scene_upload::build_viewport_camera(workspace.camera());
+        let version = version.into();
+        let updater = RuntimeUpdater::for_runtime(&version);
+        let mut shell = GuiFrameEngine::new()?;
+        shell.set_update_snapshot(updater.snapshot(false));
         Ok(Self {
             workspace,
             guids: DesktopGuidSource::default(),
-            version: version.into(),
-            shell: DeclarativeDesktopShell::new()?,
+            version,
+            shell,
             last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
             current_camera: camera,
@@ -108,6 +125,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             popup_open: false,
             frames_rendered: 0,
             exit_requested: false,
+            auto_update_check: std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+                .map(|v| v != "1")
+                .unwrap_or(true),
+            startup_update_checked: false,
+            updater,
         })
     }
 
@@ -119,11 +141,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self.workspace
     }
 
-    pub fn shell(&self) -> &DeclarativeDesktopShell {
+    pub fn shell(&self) -> &GuiFrameEngine {
         &self.shell
     }
 
-    pub fn shell_mut(&mut self) -> &mut DeclarativeDesktopShell {
+    pub fn shell_mut(&mut self) -> &mut GuiFrameEngine {
         &mut self.shell
     }
 
@@ -161,6 +183,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub fn request_exit(&mut self) {
         self.exit_requested = true;
+    }
+
+    pub fn auto_update_check(&self) -> bool {
+        self.auto_update_check
+    }
+
+    pub fn set_auto_update_check(&mut self, enabled: bool) {
+        self.auto_update_check = enabled;
+    }
+
+    /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
+    pub fn set_updater(&mut self, updater: RuntimeUpdater) {
+        let dirty = self.has_unsaved_documents();
+        self.shell.set_update_snapshot(updater.snapshot(dirty));
+        self.updater = updater;
+    }
+
+    /// Returns `true` when any open workspace document has unsaved edits.
+    pub fn has_unsaved_documents(&self) -> bool {
+        self.workspace
+            .documents()
+            .values()
+            .any(|doc| doc.is_dirty())
+    }
+
+    /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
+    pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
+        if !self.auto_update_check || self.startup_update_checked {
+            return false;
+        }
+        self.startup_update_checked = true;
+        self.updater.spawn_background_check();
+        true
+    }
+
+    /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
+    pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
+        self.shell.set_update_snapshot(snapshot);
     }
 
     pub fn normal_debug(&self) -> bool {
@@ -289,14 +349,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// Execute one complete desktop frame step (input routing -> workspace sync -> declarative GUI -> events).
+    /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
     pub fn step_frame(
         &mut self,
         extent: [u32; 2],
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
-    ) -> Result<DeclarativeFrameOutput, String> {
+    ) -> Result<GuiFrameOutput, String> {
         let raw_events = std::mem::take(&mut self.pending_events);
+        if let Some((snap, detail)) = self
+            .updater
+            .poll_background_check(self.has_unsaved_documents())
+        {
+            self.shell.set_update_snapshot(snap);
+            self.status_message = detail;
+        }
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
@@ -306,30 +373,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document()
             .map(|d| d.display_name().to_owned())
             .unwrap_or_else(|| "Home".into());
-        let output = self.shell.draw_frame(DeclarativeFrameInput {
+        let output = self.shell.frame_with_declarative(
             extent,
             framebuffer_scale,
             delta_seconds,
-            events: &gui_events,
-            document_title: &doc_title,
-            ribbon_key: &ribbon_key,
-            catalog: self.workspace.catalog(),
-            repl: self.workspace.repl(),
-            router: self.workspace.router(),
-            browser_rows: &self.browser_rows,
-            status: Some(&self.status_message),
-        })?;
-        self.want_text_input = output.want_text_input;
-        self.popup_open = output.popup_open;
+            &gui_events,
+            Some(&self.status_message),
+            &DeclarativeFrameContext {
+                document_title: &doc_title,
+                ribbon_key: &ribbon_key,
+                catalog: self.workspace.catalog(),
+                repl: self.workspace.repl(),
+                router: self.workspace.router(),
+                browser_rows: &self.browser_rows,
+            },
+        )?;
+        self.want_text_input = output.capture.text;
+        self.popup_open = output.capture.popup;
         self.frames_rendered = self.frames_rendered.saturating_add(1);
-        for event in &output.events {
+        for event in &output.declarative_events {
             self.handle_gui_event(event);
         }
         Ok(output)
     }
 
     /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
-    #[cfg(any(target_os = "linux", target_os = "windows", test))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub(crate) fn frame_semantics(&self, extent: [u32; 2]) -> FrameSemantics {
         let width = f64::from(extent[0].max(1));
         FrameSemantics {
@@ -347,7 +416,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
-    #[cfg(any(target_os = "linux", target_os = "windows", test))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         self.frame_semantics(extent).tree()
     }
@@ -359,12 +428,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let mut adapter = RuntimeDisplayAdapter {
+        let has_unsaved = self.has_unsaved_documents();
+        let mut adapter = updater_wire::RuntimeDisplayAdapter::new(
             capture,
-            pending_events: &mut self.pending_events,
-            normal_debug: &mut self.normal_debug,
-            mesh_colors: &mut self.mesh_colors,
-        };
+            &mut self.pending_events,
+            &mut self.normal_debug,
+            &mut self.mesh_colors,
+            &mut self.updater,
+            &mut self.shell,
+            &mut self.exit_requested,
+            has_unsaved,
+        );
         let host = DisplayHost::new(
             &mut self.workspace,
             &mut self.guids,
@@ -372,31 +446,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             &self.version,
         );
         oblikovati_api::client::Caller::call(&host, method, request)
-    }
-}
-
-struct RuntimeDisplayAdapter<'a> {
-    capture: &'a mut dyn FnMut() -> Result<ViewportCapture, String>,
-    pending_events: &'a mut Vec<ViewportEvent>,
-    normal_debug: &'a mut bool,
-    mesh_colors: &'a mut (bool, bool),
-}
-
-impl DisplaySurface for RuntimeDisplayAdapter<'_> {
-    fn capture_framebuffer(&mut self) -> Result<ViewportCapture, String> {
-        (self.capture)()
-    }
-
-    fn push_event(&mut self, event: ViewportEvent) {
-        self.pending_events.push(event);
-    }
-
-    fn set_normal_debug(&mut self, on: bool) {
-        *self.normal_debug = on;
-    }
-
-    fn set_mesh_colors(&mut self, on: bool, per_triangle: bool) {
-        *self.mesh_colors = (on, per_triangle);
     }
 }
 

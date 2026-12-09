@@ -285,9 +285,9 @@ fn resolve_env_and_view(id: &str) -> Option<GuiShellAction> {
         "View.Orient.Bottom" => orient_face(GuiCubeFace::Bottom),
         "View.Orient.Left" => orient_face(GuiCubeFace::Left),
         "View.Orient.Right" => orient_face(GuiCubeFace::Right),
-        "file.save" => A::Save,
-        "edit.undo" => A::Undo,
-        "edit.redo" => A::Redo,
+        "file.save" | "File.Save" => A::Save,
+        "edit.undo" | "Edit.Undo" => A::Undo,
+        "edit.redo" | "Edit.Redo" => A::Redo,
         "GetStarted.NewPart" => A::NewPart,
         "GetStarted.NewAssembly" => A::CreateDocument(GuiDocumentTemplate {
             kind: GuiTemplateKind::Assembly,

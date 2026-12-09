@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <path d="M22 10 H84 L106 32 V118 H22 Z" fill="#F8FAFC" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M84 10 V32 H106 Z" fill="#CBD5E1" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="28" y="66" width="72" height="36" rx="6" fill="#7C3AED"/>
+  <text x="64" y="91" font-family="sans-serif" font-size="22" font-weight="700" text-anchor="middle" fill="#FFFFFF">ORD</text>
+</svg>

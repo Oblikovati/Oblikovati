@@ -33,6 +33,8 @@ pub(crate) struct HoveredTab {
     pub labels: Vec<String>,
 }
 const CELLS: [u32; 2] = [64, 36];
+/// HiDPI saved document preview extent (`max(w, h) >= 256`, #4288).
+const SAVED_PREVIEW_EXTENT: [u32; 2] = [256, 144];
 const CELL_SIZE: f32 = 3.;
 const ASPECT: f32 = CELLS[0] as f32 / CELLS[1] as f32;
 type PreviewRegion = (PreviewKey, [[f32; 2]; 2]);
@@ -390,11 +392,12 @@ fn cropped_picture(
     if right <= left || bottom <= top || pixel_count < width * height {
         return None;
     }
-    let mut cells = Vec::with_capacity((CELLS[0] * CELLS[1]) as usize);
-    for row in 0..CELLS[1] as usize {
-        for column in 0..CELLS[0] as usize {
-            let x = left + (2 * column + 1) * (right - left) / (2 * CELLS[0] as usize);
-            let y = top + (2 * row + 1) * (bottom - top) / (2 * CELLS[1] as usize);
+    let [cols, rows] = SAVED_PREVIEW_EXTENT.map(|side| side as usize);
+    let mut cells = Vec::with_capacity(cols * rows);
+    for row in 0..rows {
+        for column in 0..cols {
+            let x = left + (2 * column + 1) * (right - left) / (2 * cols);
+            let y = top + (2 * row + 1) * (bottom - top) / (2 * rows);
             let at = y * width + x;
             cells.push(match pixels {
                 ViewportPreviewPixels::Rgb(rgb) => rgb[at],
@@ -406,7 +409,7 @@ fn cropped_picture(
         }
     }
     Some(GuiPreviewImage {
-        extent: CELLS,
+        extent: SAVED_PREVIEW_EXTENT,
         rgb: std::sync::Arc::new(cells),
     })
 }

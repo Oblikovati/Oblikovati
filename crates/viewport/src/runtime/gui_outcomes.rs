@@ -7,7 +7,7 @@ use martensite_render_core::{
     RenderLineWidthPolicy, RenderPipelinePolicies, RenderUnlitFaceColorPolicy,
 };
 use martensite_tkernel::standard::Handle;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use martensite_vulkan::VulkanOptions;
 use martensite_webgpu::{WebGpuOptions, WebGpuRenderDriver};
 
@@ -20,7 +20,7 @@ fn viewport_pipeline_policies() -> RenderPipelinePolicies {
 }
 
 /// Select checked native Vulkan GUI publication; example: `native_gui_driver(options)?`.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub(super) fn native_gui_driver(
     options: ViewportOptions,
 ) -> Result<Handle<Graphic3dRenderDriver>, String> {

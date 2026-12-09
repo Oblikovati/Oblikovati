@@ -23,7 +23,7 @@ struct RuntimeState {
     driver: Handle<Graphic3dRenderDriver>,
     #[cfg(target_os = "linux")]
     linux: Option<NativeLinux>,
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     native_windows: bool,
     next_view: Cell<u64>,
 }
@@ -85,7 +85,12 @@ impl Viewport {
     /// Physical pixels per logical UI unit reported by the window system.
     /// Example: `let density = viewport.backing_scale();`.
     pub fn backing_scale(&self) -> f32 {
-        #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "windows",
+            target_os = "macos",
+            target_arch = "wasm32"
+        ))]
         if let Some(ViewTarget::Native(native)) = self.target.as_ref() {
             return native.backing_scale();
         }
@@ -204,16 +209,6 @@ impl Viewport {
         self.completed = None;
         Ok(())
     }
-    /// Access the owning Win32 window's Unicode clipboard.
-    #[cfg(target_os = "windows")]
-    pub fn native_clipboard(&self) -> Result<crate::WindowsClipboard, String> {
-        self.live()?;
-        match self.target.as_ref().expect("live target") {
-            ViewTarget::Native(native) => Ok(native.clipboard()),
-            ViewTarget::Offscreen(_) => Err("clipboard: expected a native owner window".into()),
-        }
-    }
-
     /// Read a native text-input decline without stopping rendering or commands.
     /// Example: `viewport.text_input_issue()?` supplies the GUI health message.
     pub fn text_input_issue(&self) -> Result<Option<String>, String> {

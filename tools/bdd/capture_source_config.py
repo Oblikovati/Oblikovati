@@ -19,7 +19,20 @@ ALLOWED_CAPTURE_CONFIG = {
             "rustflags": ["-C", "link-arg=-Wl,--stack,16777216"],
         },
         'cfg(target_os = "linux")': {
-            "rustflags": ["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"],
+            "rustflags": [
+                "-C",
+                "link-arg=-Wl,-rpath,$ORIGIN/../lib/oblikovati:$ORIGIN/../lib/oblikovati-nightly:$ORIGIN/../lib",
+            ],
+        },
+        'cfg(target_os = "macos")': {
+            "rustflags": [
+                "-C",
+                "link-arg=-Wl,-rpath,@executable_path/../Frameworks",
+                "-C",
+                "link-arg=-Wl,-rpath,/opt/homebrew/lib",
+                "-C",
+                "link-arg=-Wl,-rpath,/usr/local/lib",
+            ],
         },
     },
 }

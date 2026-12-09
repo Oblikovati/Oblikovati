@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleDisplayName</key><string>Oblikovati Quick Look Thumbnails</string>
+  <key>CFBundleExecutable</key><string>OblikovatiThumbnailExtension</string>
+  <key>CFBundleIdentifier</key><string>org.oblikovati.app.thumbnailer</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>OblikovatiThumbnailExtension</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionAttributes</key>
+    <dict>
+      <key>QLIsThumbnailGenerator</key><true/>
+      <key>QLSupportedContentTypes</key>
+      <array>
+        <string>org.oblikovati.part</string>
+        <string>org.oblikovati.assembly</string>
+        <string>org.oblikovati.drawing</string>
+        <string>org.oblikovati.presentation</string>
+        <string>org.oblikovati.ifeature</string>
+        <string>org.oblikovati.legacy</string>
+      </array>
+      <key>QLThumbnailMinimumDimension</key><integer>16</integer>
+    </dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.quicklook.thumbnail</string>
+    <key>NSExtensionPrincipalClass</key><string>OblikovatiThumbnailExtension.ThumbnailProvider</string>
+  </dict>
+</dict>
+</plist>

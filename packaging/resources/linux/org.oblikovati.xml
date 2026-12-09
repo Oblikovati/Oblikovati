@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-oblikovati-part">
+    <comment>Oblikovati Part Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-part"/>
+    <glob pattern="*.opd"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-assembly">
+    <comment>Oblikovati Assembly Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-assembly"/>
+    <glob pattern="*.oad"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-drawing">
+    <comment>Oblikovati Drawing Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-drawing"/>
+    <glob pattern="*.odd"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-presentation">
+    <comment>Oblikovati Presentation Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-presentation"/>
+    <glob pattern="*.ord"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-ifeature">
+    <comment>Oblikovati iFeature Document</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-ifeature"/>
+    <glob pattern="*.oif"/>
+    <magic priority="60">
+      <match type="string" offset="0:64" value="schemaVersion:"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-oblikovati-legacy">
+    <comment>Oblikovati Legacy Package</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="application-x-oblikovati-legacy"/>
+    <glob pattern="*.obk"/>
+    <magic priority="55">
+      <match type="string" offset="0:64" value="schemaVersion:"/>
+    </magic>
+  </mime-type>
+</mime-info>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
+#![cfg(any(target_os = "linux", target_os = "macos"))]
 use super::gui_fixture;
 use oblikovati_viewport::*;
 use std::sync::Arc;
@@ -108,14 +108,26 @@ fn color_alpha_remains_straight_in_the_linear_kernel_image() {
 fn gpu_uses_each_owned_image_for_its_exact_clip_region() {
     use martensite_vulkan::{RenderBackend, VulkanOptions, VulkanRenderer};
     let frame = resource_frame();
+    let validation = cfg!(target_os = "linux");
     let mut renderer = VulkanRenderer::new(VulkanOptions {
-        validation: true,
+        validation,
         ..Default::default()
     })
     .unwrap();
     let compiled = compile_gui_frame(&frame, &gui_fixture::atlas()).unwrap();
     let capture = renderer.render(&compiled).unwrap();
-    assert_eq!(capture.pixel(8, 16).unwrap(), [128, 0, 0, 255]);
-    assert_eq!(capture.pixel(24, 16).unwrap(), [0, 255, 0, 255]);
-    assert!(renderer.validation_errors().unwrap().is_empty());
+    let device = renderer.device_name();
+    assert_eq!(
+        capture.pixel(8, 16).unwrap(),
+        [128, 0, 0, 255],
+        "device={device:?}"
+    );
+    assert_eq!(
+        capture.pixel(24, 16).unwrap(),
+        [0, 255, 0, 255],
+        "device={device:?}"
+    );
+    if validation {
+        assert!(renderer.validation_errors().unwrap().is_empty());
+    }
 }

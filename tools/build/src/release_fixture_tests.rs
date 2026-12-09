@@ -37,6 +37,14 @@ impl ReleaseFixture {
         self.tree.put("Cargo.toml", "[workspace]\nmembers = []");
         self.tree.put("LICENSE", "GPL fixture");
         self.tree.put(
+            "packaging/macos/ThumbnailExtension/ThumbnailProvider.swift",
+            "fixture swift",
+        );
+        self.tree.put(
+            "packaging/macos/ThumbnailExtension/oblikovati_thumbnailer.h",
+            "fixture header",
+        );
+        self.tree.put(
             &format!("packaging/smoke/{}.sh", self.platform.target),
             "fixture smoke program",
         );
@@ -122,6 +130,11 @@ impl ReleaseFixture {
                 "fixture executable bytes",
             );
         }
+        let (_, thumb_file) = crate::executable_names::thumbnailer_artifact(self.platform.target);
+        self.tree.put(
+            &format!("target/{}/release/{thumb_file}", self.platform.target),
+            "fixture thumbnailer bytes",
+        );
     }
 }
 
@@ -172,6 +185,28 @@ impl Runner for ReleaseFixture {
                 write_text(Path::new(arguments[index + 1]), "fixture tool")?;
                 Ok(String::new())
             }
+            ("swiftc", _) => {
+                if let Some(idx) = arguments.iter().position(|v| *v == "-o")
+                    && let Some(out) = arguments.get(idx + 1)
+                {
+                    write_text(Path::new(out), "fixture appex binary")?;
+                }
+                Ok(String::new())
+            }
+            ("wix", _) => {
+                if let Some(idx) = arguments.iter().position(|v| *v == "-o")
+                    && let Some(out) = arguments.get(idx + 1)
+                {
+                    write_text(Path::new(out), "fixture msi")?;
+                }
+                Ok(String::new())
+            }
+            ("hdiutil" | "pkgbuild" | "productbuild" | "productsign", _) => {
+                if let Some(out) = arguments.last() {
+                    write_text(Path::new(out), "fixture macos installer")?;
+                }
+                Ok(String::new())
+            }
             (_, ["--version"]) => Ok(VERSION.into()),
             _ => {
                 let _ = root;
@@ -189,6 +224,26 @@ impl Runner for ReleaseFixture {
     ) -> BuildResult<String> {
         if let Some((_, output)) = environment.iter().find(|(name, _)| *name == "OUTPUT") {
             write_text(Path::new(output), "fixture AppImage")?;
+        }
+        if program == "dpkg-deb"
+            && let Some(out) = arguments.last()
+        {
+            write_text(Path::new(out), "fixture deb")?;
+        }
+        if program == "rpmbuild"
+            && let Some(arch_idx) = arguments.iter().position(|a| *a == "--target")
+            && let Some(def_idx) = arguments.iter().position(|a| *a == "--define")
+            && let Some(arch) = arguments.get(arch_idx + 1)
+            && let Some(topdir) = arguments
+                .get(def_idx + 1)
+                .and_then(|s| s.strip_prefix("_topdir "))
+        {
+            let rpm_dir = Path::new(topdir).join("RPMS").join(arch);
+            let pkg = crate::channel::Channel::from_version(VERSION)
+                .identity()
+                .package_name;
+            let name = format!("{pkg}-{VERSION}-1.{arch}.rpm");
+            write_text(&rpm_dir.join(name), "fixture rpm")?;
         }
         self.output(root, program, arguments)
     }

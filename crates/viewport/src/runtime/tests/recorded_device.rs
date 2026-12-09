@@ -101,7 +101,7 @@ pub(super) fn runtime_with_gui_policy(
                 driver,
                 #[cfg(target_os = "linux")]
                 linux: None,
-                #[cfg(target_os = "windows")]
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
             }),

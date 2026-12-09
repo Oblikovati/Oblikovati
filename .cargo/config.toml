@@ -10,6 +10,14 @@ rustflags = ["-C", "link-arg=/STACK:16777216"]
 [target.'cfg(all(windows, target_env = "gnu"))']
 rustflags = ["-C", "link-arg=-Wl,--stack,16777216"]
 
-# Installed Linux CLI archives locate bundled libraries without a source checkout.
+# Installed Linux packages and CLI archives locate private bundled libraries without global /usr/lib collisions.
 [target.'cfg(target_os = "linux")']
-rustflags = ["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"]
+rustflags = ["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib/oblikovati:$ORIGIN/../lib/oblikovati-nightly:$ORIGIN/../lib"]
+
+# macOS .app bundles load bundled Vulkan/MoltenVK from Contents/Frameworks first, with Homebrew/system fallbacks for dev runs.
+[target.'cfg(target_os = "macos")']
+rustflags = [
+    "-C", "link-arg=-Wl,-rpath,@executable_path/../Frameworks",
+    "-C", "link-arg=-Wl,-rpath,/opt/homebrew/lib",
+    "-C", "link-arg=-Wl,-rpath,/usr/local/lib",
+]

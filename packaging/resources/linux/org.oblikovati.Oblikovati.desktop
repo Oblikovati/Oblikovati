@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Oblikovati
+GenericName=Parametric Mechanical CAD
+Comment=Parametric, feature-based mechanical CAD application
+Exec=oblikovati %F
+Icon=oblikovati
+Terminal=false
+Categories=Graphics;3DGraphics;Engineering;
+Keywords=CAD;3D;Mechanical;Parametric;Part;Assembly;Drawing;
+MimeType=application/x-oblikovati-part;application/x-oblikovati-assembly;application/x-oblikovati-drawing;application/x-oblikovati-presentation;application/x-oblikovati-ifeature;application/x-oblikovati-legacy;
+StartupNotify=true
+StartupWMClass=oblikovati

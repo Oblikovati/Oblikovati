@@ -65,13 +65,13 @@ fn unsupported_platform_diagnostic_names_the_platform_and_reason() {
 }
 
 #[test]
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn current_process_has_a_usable_producer_digest() {
     assert_eq!(current_executable_digest().unwrap().len(), 64);
 }
 
 #[test]
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn unverifiable_running_image_is_refused() {
     let error = current_executable_digest().unwrap_err();
     assert!(

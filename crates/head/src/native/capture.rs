@@ -102,5 +102,5 @@ fn matching_capture_extent(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 mod tests;

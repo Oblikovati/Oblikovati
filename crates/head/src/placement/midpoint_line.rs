@@ -3,7 +3,7 @@
 use super::*;
 
 impl SketchPlacementState {
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn midpoint_awaits_center(&self) -> bool {
         matches!(
             self.tool,

@@ -28,6 +28,18 @@ impl HeadWindow for NativeHeadWindow {
     fn capture_window(&self) -> Result<oblikovati_viewport::ViewportCapture, String> {
         self.view.capture()
     }
+    fn capture_window_png_sync(&mut self, path: &std::path::Path) -> Result<[u32; 2], String> {
+        self.capture_window_png(path).map(|capture| capture.extent)
+    }
+    fn set_software_update_snapshot(&mut self, snapshot: oblikovati_gui::SoftwareUpdateSnapshot) {
+        self.apply_update_snapshot(snapshot);
+    }
+    fn open_software_update_modal(&mut self) {
+        self.show_software_update_modal();
+    }
+    fn take_declarative_events(&mut self) -> Vec<oblikovati_gui::DeclarativeGuiEvent> {
+        std::mem::take(&mut self.pending_declarative_events)
+    }
     fn queue_window_capture(&mut self, path: &std::path::Path) -> Result<[u32; 2], String> {
         let extent = self.view.drawable_extent()?;
         self.request_window_captures(vec![crate::WindowCaptureJob {
@@ -56,27 +68,24 @@ impl HeadWindow for NativeHeadWindow {
         &mut self,
         snapshot: Option<oblikovati_gui::GuiParameterSnapshot>,
     ) -> Result<bool, String> {
-        match &mut self.gui {
-            Some(gui) => gui.set_parameters(snapshot),
-            None => Ok(false),
-        }
+        self.gui
+            .as_mut()
+            .map_or(Ok(false), |gui| gui.set_parameters(snapshot))
     }
     fn show_gui_parameter_issue(&mut self, issue: String) -> Result<bool, String> {
-        match &mut self.gui {
-            Some(gui) => gui.report_parameter_issue(issue),
-            None => Err(format!(
-                "GUI parameter view issue {issue:?}: expected an initialized GUI"
-            )),
-        }
+        self.gui
+            .as_mut()
+            .ok_or_else(|| {
+                format!("GUI parameter view issue {issue:?}: expected an initialized GUI")
+            })?
+            .report_parameter_issue(issue)
     }
     fn acknowledge_gui_parameter(
         &mut self,
         action: &oblikovati_gui::GuiParameterAction,
         result: Result<(), String>,
     ) -> Result<(), String> {
-        if let Some(gui) = &mut self.gui {
-            gui.acknowledge_parameter(action, result);
-        }
+        self.with_gui(|gui| gui.acknowledge_parameter(action, result));
         Ok(())
     }
     fn acknowledge_gui_document_units(
@@ -84,9 +93,7 @@ impl HeadWindow for NativeHeadWindow {
         document: u64,
         result: Result<(), String>,
     ) -> Result<(), String> {
-        if let Some(gui) = &mut self.gui {
-            gui.acknowledge_document_units(document, result);
-        }
+        self.with_gui(|gui| gui.acknowledge_document_units(document, result));
         Ok(())
     }
     fn validate_gui_constraint_settings(
@@ -104,9 +111,7 @@ impl HeadWindow for NativeHeadWindow {
         active_document: Option<u64>,
         result: Result<(), String>,
     ) -> Result<(), String> {
-        if let Some(gui) = &mut self.gui {
-            gui.acknowledge_constraint_settings(action, active_document, result);
-        }
+        self.with_gui(|gui| gui.acknowledge_constraint_settings(action, active_document, result));
         Ok(())
     }
     fn window_capture_extent(&mut self) -> Result<Option<[u32; 2]>, String> {
@@ -469,29 +474,7 @@ impl HeadWindow for NativeHeadWindow {
         self.present_native_frame()
     }
     fn wait(&mut self, timeout: Option<std::time::Duration>) -> Result<bool, String> {
-        #[cfg(target_arch = "wasm32")]
-        return {
-            let _ = timeout;
-            self.wake.consume()
-        };
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let windows = self.drawing_windows.targets();
-            #[cfg(target_os = "linux")]
-            let ready = match self.clipboard.endpoint() {
-                Some(cb) => self
-                    .view
-                    .wait_events_for_windows_with_clipboard(&windows, &self.wake, cb, timeout),
-                None => self
-                    .view
-                    .wait_events_for_windows(&windows, &self.wake, timeout),
-            }?;
-            #[cfg(target_os = "windows")]
-            let ready = self
-                .view
-                .wait_events_for_windows(&windows, &self.wake, timeout)?;
-            Ok(ready.worker_wake)
-        }
+        self.wait_native_events(timeout)
     }
     fn finish(&mut self) -> Result<(), String> {
         self.finish_native_window()

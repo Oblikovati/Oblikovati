@@ -113,6 +113,16 @@ fn system_root() -> Result<PathBuf, String> {
     Ok(root)
 }
 
+#[cfg(target_os = "macos")]
+fn system_opener() -> Result<PathBuf, String> {
+    Ok(PathBuf::from("/usr/bin/open"))
+}
+
+#[cfg(target_os = "macos")]
+fn directory_opener() -> Result<PathBuf, String> {
+    system_opener()
+}
+
 #[cfg(target_arch = "wasm32")]
 fn system_opener() -> Result<PathBuf, String> {
     Err("desktop opener: external process launch is unavailable in WebAssembly".into())

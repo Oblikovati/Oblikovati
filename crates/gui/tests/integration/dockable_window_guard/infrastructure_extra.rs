@@ -105,14 +105,8 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "surfacing_viewport_bar.rs",
         "##surfacing-viewport-display-bar",
     ),
-    // Declarative M50 desktop shell fixed chrome regions and transient Customize dialog (#4273).
-    ("declarative/desktop_shell.rs", "##declarative-status-bar"),
-    ("declarative/desktop_shell.rs", "##declarative-top-chrome"),
-    (
-        "declarative/desktop_shell.rs",
-        "##declarative-workspace-host",
-    ),
-    ("declarative/desktop_shell.rs", "Customize Commands"),
+    // Embedded declarative Customize dialog hosted inside GuiFrameEngine (#4326).
+    ("declarative/engine_host.rs", "Customize Commands"),
     // Consolidated shared transient modal helpers.
     (
         "application/document-creation/drawing-sheets/mod.rs",

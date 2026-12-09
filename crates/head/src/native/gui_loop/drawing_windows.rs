@@ -4,7 +4,7 @@ use super::{GUI_TICK, input::copied_gui_events};
 use oblikovati_gui::{
     GuiCommandState, GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiShellAction,
 };
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 use oblikovati_viewport::ViewportPresentation;
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportEvent, ViewportGuiSubmission, ViewportRuntime,
@@ -258,7 +258,7 @@ impl DrawingWindow {
         }
         #[cfg(target_os = "linux")]
         let complete = self.view.present_without_capture()?;
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         let complete = matches!(self.view.present()?, ViewportPresentation::Completed(_));
         #[cfg(target_arch = "wasm32")]
         let complete = self.view.present_frame()?;

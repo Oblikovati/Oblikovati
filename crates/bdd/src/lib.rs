@@ -7,6 +7,7 @@
 //! real native OS input (`XTest` / X11 window properties / AT-SPI) and typed
 //! [`oblikovati_api::client::Client`] calls, waits via bounded [`pump_until`], and captures real
 //! Vulkan framebuffers.
+#![cfg_attr(test, allow(unused_crate_dependencies))]
 
 pub mod areas;
 pub mod driver;

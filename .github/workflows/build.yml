@@ -22,6 +22,14 @@ on:
         required: false
       MACOS_AC_TEAM_ID:
         required: false
+      DEVELOPER_ID_INSTALLER:
+        required: false
+      WINDOWS_CERT_PFX_PATH:
+        required: false
+      WINDOWS_CERT_PASSWORD:
+        required: false
+      WINDOWS_TIMESTAMP_URL:
+        required: false
   workflow_dispatch:
     inputs:
       revision:
@@ -92,6 +100,9 @@ jobs:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ inputs.version }}
           SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+          WINDOWS_CERT_PFX_PATH: ${{ secrets.WINDOWS_CERT_PFX_PATH }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
         run: cargo xtask release package "$TARGET" "$VERSION" ${SIGNED_FLAG:+"$SIGNED_FLAG"}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -134,12 +145,42 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+          DEVELOPER_ID_INSTALLER: ${{ secrets.DEVELOPER_ID_INSTALLER }}
         run: cargo xtask release mac-bundle "$VERSION" --stage-archives stage-archives ${SIGNED_FLAG:+"$SIGNED_FLAG"}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: package-macos-universal
-          path: dist/*-macos-universal.zip
+          path: dist/*-macos-universal.*
           if-no-files-found: error
       - name: Remove temporary signing keychain
         if: always() && inputs.signed
         run: security delete-keychain "$RUNNER_TEMP/oblikovati-rust.keychain-db"
+  verify-upgrade:
+    needs: [package, macos-universal]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: windows
+            runner: windows-2025
+          - platform: macos
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: package-*
+          path: artifacts
+      - name: Verify cross-platform upgrade, rollback, and native installer lifecycle
+        env:
+          VERSION: ${{ inputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+          SIGNED_FLAG: ${{ inputs.signed && '--signed' || '' }}
+        run: cargo xtask release verify-upgrade --from "$VERSION" --platform "$PLATFORM" --dist artifacts ${SIGNED_FLAG:+"$SIGNED_FLAG"}

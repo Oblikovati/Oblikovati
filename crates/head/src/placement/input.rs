@@ -18,30 +18,30 @@ mod formats;
 mod line;
 #[path = "midpoint_line.rs"]
 mod midpoint_line;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 #[path = "spline.rs"]
 mod spline;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 #[path = "tangent_arc.rs"]
 mod tangent_arc;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 #[path = "tangent_circle.rs"]
 mod tangent_circle;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 pub(crate) use tangent_arc::TangentArcSource;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 #[path = "pending_dimension.rs"]
 mod pending_dimension;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 pub(crate) use pending_dimension::{PendingDimensionChoice, PendingDimensionPlacement};
 #[path = "stage_preview.rs"]
 mod stage_preview;
 #[path = "typed_stage.rs"]
 mod typed_stage;
 pub(crate) struct SketchPlacementState {
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub pending_dimension: Option<PendingDimensionChoice>,
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub failure: Option<oblikovati_gui::GuiSketchPlacementFailure>,
     pub document: u64,
     pub sketch: DocumentSketchId,
@@ -53,16 +53,16 @@ pub(crate) struct SketchPlacementState {
     pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     tangent_source: Option<TangentArcSource>,
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     tangent_circle_picks: Vec<(oblikovati_model::sketch::SketchEntityId, [f64; 2])>,
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) spline: spline::SplinePlacementData,
     line: line::LineChain,
     cursor_point: Option<[f64; 2]>,
     /// Where the numeric fields follow the pointer, in window pixels.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) cursor_pixel: Option<[i32; 2]>,
     /// Explicit vertex under the Point tool pointer, shared by preview and click (#4107).
     pub(crate) cursor_vertex: Option<([f64; 2], oblikovati_model::sketch::SketchEntityId)>,
@@ -101,9 +101,9 @@ impl SketchPlacementState {
     ) -> Result<Self, String> {
         tool.validate()?;
         Ok(Self {
-            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            #[cfg(any(unix, windows, target_arch = "wasm32"))]
             pending_dimension: None,
-            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            #[cfg(any(unix, windows, target_arch = "wasm32"))]
             failure: None,
             document,
             sketch,
@@ -115,17 +115,17 @@ impl SketchPlacementState {
             resolved_preview: None,
             accepted: Vec::new(),
             midpoint_vertex: None,
-            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            #[cfg(any(unix, windows, target_arch = "wasm32"))]
             tangent_source: None,
-            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            #[cfg(any(unix, windows, target_arch = "wasm32"))]
             tangent_circle_picks: Vec::new(),
-            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            #[cfg(any(unix, windows, target_arch = "wasm32"))]
             spline: Default::default(),
             line: Default::default(),
             cursor_point: None,
             center_point: false,
             repeated_click: false,
-            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            #[cfg(any(unix, windows, target_arch = "wasm32"))]
             cursor_pixel: None,
             cursor_vertex: None,
             formats: Default::default(),
@@ -170,7 +170,7 @@ impl SketchPlacementState {
         self.tool.stage_fields(self.accepted.len()).end
     }
     /// The fields showing beside the pointer; example: for the field display.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn placement_field_range(&self) -> std::ops::Range<usize> {
         self.tool.stage_fields(self.accepted.len())
     }
@@ -191,7 +191,7 @@ impl SketchPlacementState {
         self.accepted.len() + 1 == self.tool.point_count()
     }
     /// Keys typed now reach no field, so they open the command box.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn takes_command_alias(&self) -> bool {
         self.tool != crate::SketchPlacementTool::Line && self.field_count() == 0
     }
@@ -229,7 +229,7 @@ impl SketchPlacementState {
             })
     }
     /// Keep Point preview and commit bound to the same authored role and coincidence.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn point_placement(
         &self,
         position: [f64; 2],
@@ -242,7 +242,7 @@ impl SketchPlacementState {
         }
     }
     /// The pointer's sketch position, once it has moved over the sketch.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn pointer_position(&self) -> Option<[f64; 2]> {
         self.cursor_point
     }
@@ -436,7 +436,7 @@ impl SketchPlacementState {
         self.generation = generation;
         self.accepted.clear();
         self.midpoint_vertex = None;
-        #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+        #[cfg(any(unix, windows, target_arch = "wasm32"))]
         {
             self.failure = None;
             self.tangent_source = None;
@@ -459,7 +459,7 @@ impl SketchPlacementState {
                 "Select Sketch Point".to_owned()
             };
         }
-        #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+        #[cfg(any(unix, windows, target_arch = "wasm32"))]
         if self.tool == crate::SketchPlacementTool::TangentCircle {
             return self.tool.prompt(self.tangent_circle_picks.len());
         }

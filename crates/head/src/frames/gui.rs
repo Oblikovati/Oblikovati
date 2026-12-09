@@ -29,6 +29,7 @@ pub struct HeadGuiUpdate {
     pub sketch_double_click: bool,
     pub deferred: bool,
     pub actions: Vec<GuiShellAction>,
+    pub declarative_events: Vec<oblikovati_gui::DeclarativeGuiEvent>,
     pub parameter_actions: Vec<oblikovati_gui::GuiParameterAction>,
     pub constraint_hover: Option<Option<oblikovati_gui::GuiConstraintHover>>,
     pub wake_after: Option<Duration>,

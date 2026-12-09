@@ -6,6 +6,7 @@ impl GuiFrameEngine {
     pub(super) fn draw_controls(
         &mut self,
         request: &GuiFrameRequest,
+        declarative_ctx: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<GuiFrameOutput, String> {
         let doc = request.commands.document;
         self.parameter_editor.synchronize_document(doc)?;
@@ -99,18 +100,26 @@ impl GuiFrameEngine {
         if !self.ribbon.tips.active() && !self.ribbon.tips.consumed {
             self.command_alias.panel(ui, &request.commands, &keys.typed);
         }
-        let status_prompt = self
-            .extrude_dialog
-            .status_prompt(&request.commands)
-            .or_else(|| self.create_dialogs.status_prompt(&request.commands))
-            .or_else(|| self.offset_plane.status_prompt())
-            .or_else(|| self.direct_edit_dialog.status_prompt())
-            .or_else(|| self.blend_dialog.status_prompt())
-            .or_else(|| self.workspaces.status_prompt())
-            .or_else(|| self.parameter_editor.status_prompt());
-        let status_args = (self.command_alias.text(), status_prompt);
-        self.workspace
-            .draw_status(ui, request, home_was_active, status_args);
+        let prompt = super::frame_inputs::status_prompt(
+            request,
+            (
+                &self.extrude_dialog,
+                &self.create_dialogs,
+                &self.offset_plane,
+                &self.direct_edit_dialog,
+                &self.blend_dialog,
+            ),
+            (&self.workspaces, &self.parameter_editor),
+        );
+        super::frame_inputs::draw_status_and_update_triggers(
+            ui,
+            request,
+            home_was_active,
+            (self.command_alias.text(), prompt),
+            &self.workspace,
+            &mut self.declarative,
+            &mut self.document_files,
+        );
         self.workspace
             .sync_before_docking(&request.commands, home_was_active);
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
@@ -141,31 +150,19 @@ impl GuiFrameEngine {
             &mut self.home,
             &mut selected,
         );
-        let open_inference_scope = super::model_click::take_utility_panel_actions(
+        super::frame_inputs::draw_utility_panels(
+            ui,
+            &request.commands,
             (
                 &mut self.clear_appearance,
                 &mut self.metadata,
                 &mut self.history_browser,
                 &mut self.selection_filter,
+                &mut self.command_bar,
+                &mut self.inference_scope,
             ),
-            &request.commands,
             &mut selected,
         );
-        super::inference_dialog::draw(
-            &mut self.inference_scope,
-            ui,
-            &request.commands,
-            &mut selected,
-            open_inference_scope,
-        );
-        self.metadata.panel(ui, &request.commands, &mut selected);
-        self.clear_appearance
-            .panel(ui, &request.commands, &mut selected);
-        self.selection_filter
-            .draw(ui, &request.commands, &mut selected);
-        self.history_browser
-            .draw(ui, &request.commands, &mut selected);
-        self.command_bar.draw(ui, &request.commands, &mut selected);
         self.ribbon.draw_aux_docks(
             ui,
             request,
@@ -417,31 +414,26 @@ impl GuiFrameEngine {
         self.workspace
             .switcher
             .panel(ui, &request.commands, &mut selected);
-        let (files, preferences, tabs) = (
+        let (doc_files, prefs, doc_tabs) = (
             &mut self.document_files,
             &mut self.preferences,
             &mut self.document_tabs,
         );
-        let panels = super::dock_tab_actions::DocumentPanels {
-            home_active: self.home.active,
-            files,
-            preferences,
-            tabs,
-        };
-        let owners = super::dock_tab_actions::DockTabOwners {
-            workspace: &mut self.workspace,
-            material: &mut self.material_browser,
-            appearance: &mut self.appearance_browser,
-            parameters: &mut self.parameter_editor,
-            selection: &mut self.selection_filter,
-            history: &mut self.history_browser,
-        };
-        super::dock_tab_actions::draw_document_properties_and_dock_tabs(
+        let (ws, mat, app, params, sel, hist) = (
+            &mut self.workspace,
+            &mut self.material_browser,
+            &mut self.appearance_browser,
+            &mut self.parameter_editor,
+            &mut self.selection_filter,
+            &mut self.history_browser,
+        );
+        super::frame_inputs::draw_document_panels(
             ui,
             request,
             area,
-            panels,
-            owners,
+            self.home.active,
+            (doc_files, prefs, doc_tabs),
+            (ws, mat, app, params, sel, hist),
             &mut selected,
         )?;
         let close_prompt = super::close_prompt_scale::scale_optional(
@@ -458,6 +450,7 @@ impl GuiFrameEngine {
             self.document_tabs.previews.showing = None;
         }
         self.document_tabs.previews.enqueue_picture(&mut selected);
+        let declarative_events = self.declarative.draw_frame_surfaces(ui, declarative_ctx);
         crate::loading_modal::draw(ui, request);
         let constraint_hover =
             crate::sketch::constraint_glyphs::unobstructed_hover(ui, constraint_hover);
@@ -484,6 +477,7 @@ impl GuiFrameEngine {
             accessibility_popup_active: self.popup_was_open,
             draws: snapshot,
             actions: selected,
+            declarative_events,
             parameter_actions,
             constraint_hover,
             extrude_profile_target,

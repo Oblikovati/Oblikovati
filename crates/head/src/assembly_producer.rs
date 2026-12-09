@@ -2,10 +2,10 @@
 //! The persisted view is valid only for the binary that produced it.
 use sha2::{Digest, Sha256};
 use std::io::Read;
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 #[derive(Default)]
 enum ProducerDigestState {
     #[default]
@@ -17,7 +17,7 @@ enum ProducerDigestState {
 }
 
 /// Asynchronous executable-digest cache so Express opens never block the owner thread (#4083).
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct AsyncProducerDigest {
     state: ProducerDigestState,
@@ -25,7 +25,7 @@ pub(crate) struct AsyncProducerDigest {
     loader: Option<Box<dyn FnOnce() -> Result<String, String> + Send + 'static>>,
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
 impl AsyncProducerDigest {
     #[cfg(test)]
     pub(crate) fn set_test_result(&mut self, digest: Result<String, String>) {
@@ -147,12 +147,28 @@ fn open_executable() -> Result<std::fs::File, String> {
     })
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn open_executable() -> Result<std::fs::File, String> {
+    let exe = std::env::current_exe().map_err(|error| {
+        format!("assembly producer current_exe: expected a running image path: {error}")
+    })?;
+    std::fs::File::open(&exe).map_err(|error| {
+        format!(
+            "assembly producer {}: expected a readable running image: {error}",
+            exe.display()
+        )
+    })
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn open_executable() -> Result<std::fs::File, String> {
     Err(unsupported_platform_error(std::env::consts::OS))
 }
 
-#[cfg(any(not(target_os = "linux"), test))]
+#[cfg(any(
+    not(any(target_os = "linux", target_os = "macos", target_os = "windows")),
+    test
+))]
 fn unsupported_platform_error(platform: &str) -> String {
     format!(
         "assembly producer on {}: expected a verified running executable handle; Express cache is unavailable",

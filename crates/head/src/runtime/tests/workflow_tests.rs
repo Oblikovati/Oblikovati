@@ -194,7 +194,10 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
 
     // Default QAT carries three valid catalog commands including Modify.Fillet & Modify.Chamfer.
-    let qat_entries = rt.shell().quick_access().entries(rt.workspace().catalog());
+    let qat_entries = rt
+        .shell()
+        .quick_access_declarative()
+        .entries(rt.workspace().catalog());
     assert_eq!(qat_entries.len(), 3);
     assert_eq!(qat_entries[0].command_id, "Create.Extrude");
     assert_eq!(qat_entries[1].command_id, "Modify.Fillet");
@@ -206,7 +209,10 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
 
     // Opening a Part enables document commands and environment updates propagate to CatalogState.
     author_extruded_part(&mut rt, "PartA", "10 mm");
-    let qat_active = rt.shell().quick_access().entries(rt.workspace().catalog());
+    let qat_active = rt
+        .shell()
+        .quick_access_declarative()
+        .entries(rt.workspace().catalog());
     assert!(qat_active[0].enabled);
 
     rt.workspace_mut()
@@ -273,5 +279,125 @@ fn b4_assembly_renders_world_triangles_and_marks_non_part_browser_rows_non_edita
     assert!(
         rt.browser_rows().iter().all(|row| !row.editable),
         "Drawing sheet browser rows must not emit Part EditFeature"
+    );
+}
+
+#[test]
+fn help_check_for_updates_opens_declarative_software_update_dialog_and_respects_opt_out() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    assert!(rt.auto_update_check());
+    rt.set_auto_update_check(false);
+    assert!(!rt.auto_update_check());
+    assert!(
+        !rt.run_startup_update_check_if_enabled(),
+        "startup update check must not run when auto_update_check is false"
+    );
+
+    rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot {
+        current_version: "0.0016900.1.0".into(),
+        channel: "stable".into(),
+        origin_badge: "Linux AppImage".into(),
+        package_manager_command: None,
+        privileged_package_command: None,
+        available_version: Some("0.0016900.2.0".into()),
+        release_notes_summary: "M51 release".into(),
+        download_progress: Some(0.5),
+        ready_to_apply: false,
+        has_unsaved_documents: false,
+        status_detail: "Update available".into(),
+    });
+    assert!(!rt.shell().software_update().is_open());
+    rt.start_command("Help.CheckForUpdates").unwrap();
+    assert!(rt.shell().software_update().is_open());
+    let out = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert!(!out.draws.batches.is_empty());
+}
+
+#[test]
+fn runtime_updater_wires_real_service_blocks_dirty_restart_and_runs_pkexec() {
+    let _lease = crate::test_context::acquire();
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    rt.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+        false,
+        calls.clone(),
+    ));
+
+    // Startup auto-check runs non-blockingly on a background thread and lands via step_frame.
+    rt.set_auto_update_check(true);
+    assert!(rt.run_startup_update_check_if_enabled());
+    assert!(!rt.run_startup_update_check_if_enabled());
+    for _ in 0..100 {
+        let _ = rt.step_frame([800, 600], [1.0, 1.0], 1.0 / 60.0).unwrap();
+        if rt
+            .shell()
+            .software_update()
+            .snapshot()
+            .available_version
+            .is_some()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(
+        rt.shell()
+            .software_update()
+            .snapshot()
+            .available_version
+            .as_deref(),
+        Some("0.0016900.2.0")
+    );
+
+    // DownloadUpdate runs real download + SHA-256 verification.
+    rt.handle_gui_event(&DeclarativeGuiEvent::DownloadUpdate);
+    assert!(rt.shell().software_update().snapshot().ready_to_apply);
+    assert_eq!(
+        rt.shell().software_update().snapshot().download_progress,
+        Some(1.0)
+    );
+
+    // Dirty document MUST block ApplyUpdateAndRestart without setting exit_requested.
+    author_extruded_part(&mut rt, "UnsavedPart", "10 mm");
+    assert!(rt.has_unsaved_documents());
+    rt.handle_gui_event(&DeclarativeGuiEvent::ApplyUpdateAndRestart);
+    assert!(
+        !rt.exit_requested(),
+        "dirty document must refuse upgrade restart"
+    );
+    assert!(rt.status_message().contains("save all modified documents"));
+    assert!(
+        rt.shell()
+            .software_update()
+            .snapshot()
+            .has_unsaved_documents
+    );
+
+    // Once all open documents are clean, ApplyUpdateAndRestart succeeds and requests exit.
+    let doc_id = rt.workspace().active_document_id().unwrap();
+    rt.workspace_mut().close_document(doc_id, true).unwrap();
+    assert!(!rt.has_unsaved_documents());
+    rt.handle_gui_event(&DeclarativeGuiEvent::ApplyUpdateAndRestart);
+    assert!(
+        rt.exit_requested(),
+        "clean workspace must complete apply and request exit"
+    );
+
+    // Package-managed APT origin executes pkexec on UpgradeViaPackageManager when clean.
+    drop(rt);
+    let pkg_calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut rt_pkg = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
+    rt_pkg.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+        true,
+        pkg_calls.clone(),
+    ));
+    rt_pkg.handle_gui_event(&DeclarativeGuiEvent::UpgradeViaPackageManager);
+    assert!(
+        pkg_calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|c| c == "pkexec apt-get install -y --only-upgrade oblikovati")
     );
 }

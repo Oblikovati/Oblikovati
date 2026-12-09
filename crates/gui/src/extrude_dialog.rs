@@ -160,13 +160,10 @@ impl ExtrudeDialog {
         }
     }
     fn initialize_fresh_draft(&mut self, state: &GuiCommandState) {
-        self.sketch = state.browser.as_ref().and_then(|browser| {
-            browser
-                .selected_sketches
-                .first()
-                .copied()
-                .or_else(|| browser.sketches.first().map(|row| row.id))
-        });
+        self.sketch = state
+            .browser
+            .as_ref()
+            .and_then(profile_pick::preferred_initial_sketch);
         self.distance = DEFAULT_DISTANCE.into();
         self.second_distance = "5 mm".into();
         self.taper = Some(taper::TaperDraft::new("0 deg".into()));

@@ -68,6 +68,26 @@ impl Viewport {
             target.set_title(title)
         }
     }
+    /// Access the owning macOS window's UTF-8 pasteboard clipboard.
+    #[cfg(target_os = "macos")]
+    pub fn native_clipboard(&self) -> Result<crate::MacosClipboard, String> {
+        self.live()?;
+        match self.target.as_ref().expect("live target") {
+            ViewTarget::Native(native) => Ok(native.clipboard()),
+            ViewTarget::Offscreen(_) => Err("clipboard: expected a native owner window".into()),
+        }
+    }
+
+    /// Access the owning Win32 window's Unicode clipboard.
+    #[cfg(target_os = "windows")]
+    pub fn native_clipboard(&self) -> Result<crate::WindowsClipboard, String> {
+        self.live()?;
+        match self.target.as_ref().expect("live target") {
+            ViewTarget::Native(native) => Ok(native.clipboard()),
+            ViewTarget::Offscreen(_) => Err("clipboard: expected a native owner window".into()),
+        }
+    }
+
     /// Read the actual native window title; example: `view.native_title()?` checks displayed status metadata.
     pub fn native_title(&self) -> Result<String, String> {
         self.native_title_target()?.title()

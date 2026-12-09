@@ -19,9 +19,9 @@ pub(crate) fn key(key: ViewportKey, pressed: bool) -> ViewportEvent {
 }
 
 // #3795: the shared input fixtures are portable; the native window seam needs a desktop backend.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(unix, windows))]
 pub(crate) struct ProjectionlessWindow;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(unix, windows))]
 impl crate::HeadWindow for ProjectionlessWindow {
     fn events(&mut self, _: usize) -> Result<Vec<ViewportEvent>, String> {
         Ok(Vec::new())

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "pipelines": [
+    {
+      "name": "diagnostic",
+      "stage": "fragment",
+      "entry_point": "fs_main",
+      "source": "diagnostic.wgsl"
+    }
+  ]
+}

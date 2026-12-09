@@ -34,7 +34,7 @@ impl NativeHeadWindow {
         let scene = self.current_scene.as_ref().ok_or_else(|| {
             format!("isometric preview document {document}: expected a submitted scene")
         })?;
-        let mut preview = self.runtime.open_offscreen([256, 144])?;
+        let mut preview = self.runtime.open_offscreen(PREVIEW_CELLS)?;
         preview.submit(scene)?;
         if let Some(background) = self.preview_background {
             preview.set_background(background)?;
@@ -94,7 +94,7 @@ impl NativeHeadWindow {
         &self,
         state: &oblikovati_gui::GuiCommandState,
     ) -> Result<oblikovati_gui::GuiPreviewImage, String> {
-        let extent = [256, 144];
+        let extent = PREVIEW_CELLS;
         let frame = oblikovati_gui::drawing_preview_frame(extent, state)?;
         let compiler = GuiFrameCompiler::with_resources(&frame.resources)?;
         let mut preview = self.runtime.open_offscreen(extent)?;
@@ -112,8 +112,9 @@ impl NativeHeadWindow {
 }
 
 const PREVIEW_EVENT_LIMIT: usize = 64;
-const PREVIEW_CELLS: [u32; 2] = [64, 36];
-/// Nearest cell centres: a preview shows the window's look, not its detail.
+/// HiDPI 16:9 preview capture extent (`max(w, h) >= 256`, encoded as compact PNG on save, #4288).
+const PREVIEW_CELLS: [u32; 2] = [256, 144];
+/// Nearest cell centres: captures a fixed HiDPI 256x144 preview for `.opd`/`.oad`/`.odd` saves.
 fn downsampled_preview(
     capture: &oblikovati_viewport::ViewportCapture,
 ) -> oblikovati_gui::GuiPreviewImage {

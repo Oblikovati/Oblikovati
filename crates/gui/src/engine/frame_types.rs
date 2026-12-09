@@ -37,6 +37,7 @@ pub struct GuiFrameOutput {
     pub accessibility_popup_active: bool,
     pub draws: GuiFrame,
     pub actions: Vec<GuiShellAction>,
+    pub declarative_events: Vec<crate::DeclarativeGuiEvent>,
     pub parameter_actions: Vec<crate::GuiParameterAction>,
     pub constraint_hover: Option<crate::GuiConstraintHover>,
     pub extrude_profile_target: Option<crate::GuiExtrudeProfilePick>,

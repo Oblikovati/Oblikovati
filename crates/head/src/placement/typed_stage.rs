@@ -36,7 +36,7 @@ impl SketchPlacementState {
         Ok(())
     }
     /// Focus and select one visible HUD field by its 0-based position in the current stage.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn select_hud_field(&mut self, index: usize) {
         let range = self.tool.stage_fields(self.accepted.len());
         if let Some(field) = range.start.checked_add(index).filter(|&f| f < range.end) {
@@ -247,7 +247,7 @@ impl SketchPlacementState {
         ])
     }
     /// Pointer-derived sweep (stage 2) or width (stage 3) for a center-point arc slot.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(super) fn arc_slot_stage_field_value(&self, index: usize) -> Option<f64> {
         if self.tool != crate::SketchPlacementTool::SlotCenterPointArc {
             return None;
@@ -274,7 +274,7 @@ impl SketchPlacementState {
         }
     }
     /// A field's value before there is a shape to read it from, as the pointer gives it.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    #[cfg(any(unix, windows, target_arch = "wasm32"))]
     pub(crate) fn stage_field_value(&self, index: usize) -> f64 {
         let typed = self.fields.typed_values().get(index).copied().flatten();
         let preview = self.preview.as_ref().and_then(|r| r.fields.get(index));

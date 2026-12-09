@@ -67,7 +67,7 @@ const fn bc_rule(
     }
 }
 
-const fn host_rule(
+pub(crate) const fn host_rule(
     normal_deps: &'static [&'static str],
     dev_deps: &'static [&'static str],
     allows_martensite: bool,
@@ -99,6 +99,24 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             false,
             false,
             50,
+        ),
+    ),
+    (
+        "oblikovati-updater",
+        bc_rule(
+            &["oblikovati-api", "oblikovati-foundation"],
+            false,
+            false,
+            45,
+        ),
+    ),
+    (
+        "oblikovati-thumbnailer",
+        host_rule(
+            &["oblikovati-foundation", "oblikovati-storage"],
+            &[],
+            false,
+            true,
         ),
     ),
     (
@@ -300,6 +318,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-foundation",
                 "oblikovati-command-core",
                 "oblikovati-workspace",
+                "oblikovati-updater",
                 "oblikovati-gui",
                 "oblikovati-viewport",
                 "oblikovati-addin-host",
@@ -324,6 +343,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-api",
                 "oblikovati-foundation",
                 "oblikovati-storage",
+                "oblikovati-updater",
                 "oblikovati-workspace",
                 "oblikovati-script",
             ],
@@ -374,104 +394,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             true,
         ),
     ),
-    // --- Legacy Strangler Crates (deleted only in T12 after full git-mv migration) ---
-    (
-        "oblikovati-model",
-        host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-solve",
-                "oblikovati-foundation",
-                "oblikovati-assets",
-                "oblikovati-parameters",
-                "oblikovati-sketch",
-                "oblikovati-part",
-                "oblikovati-assembly",
-                "oblikovati-drawing",
-                "oblikovati-command-core",
-            ],
-            &[],
-            false,
-            true,
-        ),
-    ),
-    (
-        "oblikovati-persistence",
-        host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-model",
-                "oblikovati-foundation",
-                "oblikovati-storage",
-                "oblikovati-parameters",
-                "oblikovati-assets",
-                "oblikovati-sketch",
-                "oblikovati-part",
-                "oblikovati-assembly",
-                "oblikovati-drawing",
-                "oblikovati-workspace",
-            ],
-            &[],
-            false,
-            true,
-        ),
-    ),
-    (
-        "oblikovati-martensite",
-        host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-model",
-                "oblikovati-solve",
-                "oblikovati-foundation",
-                "oblikovati-sketch",
-                "oblikovati-part",
-            ],
-            &["oblikovati-persistence", "oblikovati-session"],
-            true,
-            true,
-        ),
-    ),
-    (
-        "oblikovati-session",
-        host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-martensite",
-                "oblikovati-model",
-                "oblikovati-persistence",
-                "oblikovati-solve",
-                "oblikovati-foundation",
-                "oblikovati-command-core",
-            ],
-            &[],
-            false,
-            true,
-        ),
-    ),
-    (
-        "oblikovati-automation",
-        host_rule(
-            &[
-                "oblikovati-api",
-                "oblikovati-martensite",
-                "oblikovati-model",
-                "oblikovati-persistence",
-                "oblikovati-session",
-                "oblikovati-solve",
-                "oblikovati-foundation",
-                "oblikovati-command-core",
-                "oblikovati-parameters",
-                "oblikovati-assets",
-                "oblikovati-assembly",
-                "oblikovati-drawing",
-                "oblikovati-workspace",
-            ],
-            &[],
-            false,
-            true,
-        ),
-    ),
+    // --- Legacy Strangler Crates live in `rules_legacy.rs` pending deletion (#4298) ---
 ];
 
 const LEGACY_BDD_DEV_DEPS: &[&str] = &[
@@ -488,10 +411,11 @@ const LEGACY_BDD_DEV_DEPS: &[&str] = &[
     "oblikovati-viewport",
 ];
 
-/// Fail-closed rule lookup covering every existing and target M50 workspace crate.
+/// Fail-closed rule lookup covering every existing and target M50/M51 workspace crate.
 pub(crate) fn crate_rule(name: &str) -> Option<CrateRule> {
     CRATE_RULES
         .iter()
+        .chain(super::rules_legacy::LEGACY_CRATE_RULES.iter())
         .find(|(crate_name, _)| *crate_name == name)
         .map(|(_, rule)| *rule)
 }

@@ -37,6 +37,10 @@ jobs:
       MACOS_AC_APPLE_ID: ${{ secrets.MACOS_AC_APPLE_ID }}
       MACOS_AC_PASSWORD: ${{ secrets.MACOS_AC_PASSWORD }}
       MACOS_AC_TEAM_ID: ${{ secrets.MACOS_AC_TEAM_ID }}
+      DEVELOPER_ID_INSTALLER: ${{ secrets.DEVELOPER_ID_INSTALLER }}
+      WINDOWS_CERT_PFX_PATH: ${{ secrets.WINDOWS_CERT_PFX_PATH }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+      WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
   publish:
     needs: [prepare, build]
     permissions:
@@ -46,3 +50,5 @@ jobs:
       revision: ${{ needs.prepare.outputs.revision }}
       version: ${{ needs.prepare.outputs.version }}
       channel: stable
+    secrets:
+      OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}

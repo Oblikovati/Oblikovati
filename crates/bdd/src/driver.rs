@@ -165,15 +165,28 @@ pub struct AppProcess {
 impl AppProcess {
     /// Spawn the compiled `oblikovati` binary in `mode` with optional initial document paths.
     pub fn spawn(mode: LaunchMode, documents: &[PathBuf]) -> Result<Self, String> {
+        Self::spawn_with_env(mode, documents, &[])
+    }
+
+    /// Spawn the compiled `oblikovati` binary with explicit environment variables.
+    pub fn spawn_with_env(
+        mode: LaunchMode,
+        documents: &[PathBuf],
+        extra_env: &[(&str, &str)],
+    ) -> Result<Self, String> {
         let bin = resolve_oblikovati_binary()?;
         match mode {
-            LaunchMode::LiveWindowTcp => Self::spawn_live_tcp(&bin, documents),
-            LaunchMode::WireStdio => Self::spawn_stdio(&bin, documents),
+            LaunchMode::LiveWindowTcp => Self::spawn_live_tcp(&bin, documents, extra_env),
+            LaunchMode::WireStdio => Self::spawn_stdio(&bin, documents, extra_env),
         }
     }
 
-    fn spawn_stdio(bin: &Path, documents: &[PathBuf]) -> Result<Self, String> {
-        let mut child = spawn_child(bin, &["--wire-stdio"], documents, Stdio::piped())?;
+    fn spawn_stdio(
+        bin: &Path,
+        documents: &[PathBuf],
+        extra_env: &[(&str, &str)],
+    ) -> Result<Self, String> {
+        let mut child = spawn_child(bin, &["--wire-stdio"], documents, extra_env, Stdio::piped())?;
         let writer = child
             .stdin
             .take()
@@ -193,11 +206,16 @@ impl AppProcess {
         ))
     }
 
-    fn spawn_live_tcp(bin: &Path, documents: &[PathBuf]) -> Result<Self, String> {
+    fn spawn_live_tcp(
+        bin: &Path,
+        documents: &[PathBuf],
+        extra_env: &[(&str, &str)],
+    ) -> Result<Self, String> {
         let mut child = spawn_child(
             bin,
             &["--automation-listen", "127.0.0.1:0"],
             documents,
+            extra_env,
             Stdio::null(),
         )?;
         let stdout = child
@@ -300,6 +318,18 @@ impl AppProcess {
                     .status();
             }
         }
+        #[cfg(target_os = "macos")]
+        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
+        {
+            let _ = Command::new("kill")
+                .args(["-TERM", &self.child.id().to_string()])
+                .status();
+        }
+        #[cfg(target_os = "windows")]
+        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
+        {
+            let _ = self.child.kill();
+        }
     }
 }
 
@@ -313,15 +343,19 @@ fn spawn_child(
     bin: &Path,
     flags: &[&str],
     documents: &[PathBuf],
+    extra_env: &[(&str, &str)],
     stdin: Stdio,
 ) -> Result<Child, String> {
-    Command::new(bin)
-        .args(flags)
+    let mut cmd = Command::new(bin);
+    cmd.args(flags)
         .args(documents)
         .stdin(stdin)
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
+        .stderr(Stdio::inherit());
+    for &(key, val) in extra_env {
+        cmd.env(key, val);
+    }
+    cmd.spawn()
         .map_err(|e| format!("spawn {} {:?}: {e}", bin.display(), flags))
 }
 
@@ -385,6 +419,11 @@ pub fn resolve_oblikovati_binary() -> Result<PathBuf, String> {
             .is_file()
             .then_some(path)
             .ok_or_else(|| "OBK_BDD_BIN: file does not exist".to_owned());
+    }
+    if std::env::var_os("CI").is_some()
+        && let Some(existing) = find_built_binary()
+    {
+        return Ok(existing);
     }
     build_binary_once()?;
     find_built_binary().ok_or_else(|| {

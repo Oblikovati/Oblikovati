@@ -104,6 +104,10 @@ fn prepare_workflow_project(
         "[package]\nname = \"typed-workflow-fixture\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[lib]\ncrate-type = [\"cdylib\"]\n[dependencies]\noblikovati-api = {{ path = {api:?} }}\nserde_json = \"=1.0.151\"\nserde = {{ version = \"1\", features = [\"derive\"] }}\n"
     );
     std::fs::write(project.join("Cargo.toml"), manifest).unwrap();
+    let workspace_lock = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock");
+    if workspace_lock.is_file() {
+        std::fs::copy(&workspace_lock, project.join("Cargo.lock")).unwrap();
+    }
     let library = include_str!("workflow_addin.rs.txt")
         .replace("OUTPUT_PATH", &format!("{output:?}"))
         .replace("VERIFY_CATALOG", if catalog { "true" } else { "false" });

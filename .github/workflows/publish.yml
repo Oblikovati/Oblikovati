@@ -11,6 +11,9 @@ on:
       channel:
         required: true
         type: string
+    secrets:
+      OBLIKOVATI_UPDATE_SIGNING_KEY:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -30,10 +33,11 @@ jobs:
         with:
           pattern: package-*
           path: artifacts
-      - name: Collect, verify, and publish immutable Rust release
+      - name: Collect, verify, generate manifests, and publish immutable Rust release
         env:
           GH_TOKEN: ${{ github.token }}
+          OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           REVISION: ${{ inputs.revision }}
-        run: cargo xtask release publish "$CHANNEL" --version "$VERSION" --revision "$REVISION" --input artifacts --output dist
+        run: cargo xtask release publish "$CHANNEL" --version "$VERSION" --revision "$REVISION" --input artifacts --output dist --manifests-out dist-manifests --repo-out dist-repos

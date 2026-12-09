@@ -1,0 +1,30 @@
+Oblikovati — Third-Party Software Notices and Licenses
+======================================================
+
+Oblikovati is licensed under the GNU General Public License, version 2 only
+(SPDX-License-Identifier: GPL-2.0-only). See the accompanying LICENSE file.
+
+Bundled components and upstream contracts:
+
+1. Oblikovati.API
+   License: Apache-2.0
+   Source: https://github.com/Oblikovati/Oblikovati.API
+
+2. Martensite Geometry & Rendering Toolkits
+   License: GPL-2.0-only / LGPL-2.1-only (upstream OCCT lineage)
+   Source: https://github.com/Oblikovati/Martensite
+
+3. Inter Font Family
+   License: SIL Open Font License 1.1 (see fonts/LICENSE-Inter.txt)
+
+4. JetBrains Mono Font Family
+   License: SIL Open Font License 1.1 (see fonts/LICENSE-JetBrainsMono.txt)
+
+5. Liberation Sans Font Family
+   License: SIL Open Font License 1.1 (see fonts/LICENSE-LiberationSans.txt)
+
+6. Dear ImGui
+   License: MIT
+
+7. Vulkan Loader & MoltenVK (macOS bundle)
+   License: Apache-2.0

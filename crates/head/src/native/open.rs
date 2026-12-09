@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construct the native window and its owner-thread services.
 use super::*;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use oblikovati_viewport::ViewportOptions;
 
 impl NativeHeadWindow {
@@ -57,6 +57,8 @@ impl NativeHeadWindow {
             gui: None,
             accessibility_title: "Oblikovati".into(),
             injected_events: Default::default(),
+            pending_declarative_events: Vec::new(),
+            pending_update_snapshot: None,
             ribbon_settings_directory: None,
             gui_epoch: crate::clock::Instant::now(),
             input_batch_now: None,
@@ -109,13 +111,13 @@ impl NativeHeadWindow {
     }
 
     /// Open an owner-thread desktop target; example: `let window = NativeHeadWindow::open()?;`.
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub fn open() -> Result<Self, String> {
         Self::open_with_capture_files(Box::new(crate::NativeWindowCaptureFiles))
     }
     /// Inject PNG publication while retaining the same native renderer.
     /// Example: `NativeHeadWindow::open_with_capture_files(Box::new(files))?`.
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub fn open_with_capture_files(
         capture_files: Box<dyn crate::WindowCaptureFiles>,
     ) -> Result<Self, String> {
@@ -123,11 +125,11 @@ impl NativeHeadWindow {
     }
     /// Open a window at the requested drawable size.
     /// Example: `NativeHeadWindow::open_with_extent([800, 600])?`.
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     pub fn open_with_extent(extent: [u32; 2]) -> Result<Self, String> {
         Self::open_with_options(extent, Box::new(crate::NativeWindowCaptureFiles))
     }
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     fn open_with_options(
         extent: [u32; 2],
         capture_files: Box<dyn crate::WindowCaptureFiles>,
@@ -165,6 +167,20 @@ impl NativeHeadWindow {
             })?;
             (view, adapter)
         };
+        #[cfg(target_os = "macos")]
+        let (mut view, accessibility) = {
+            let mut adapter = None;
+            let signal = wake.clone();
+            let view = runtime.open_window_with_setup("Oblikovati", extent, |view_ptr| {
+                adapter = crate::runtime::macos_accessibility::MacosFrameAccessibility::new(
+                    view_ptr,
+                    move || {
+                        let _ = signal.wake();
+                    },
+                );
+            })?;
+            (view, adapter)
+        };
         view.submit(&ViewportScene {
             // Go Dark's empty-document chrome clear `#1f1f24` (sRGB [31, 31, 36]) in linear RGB.
             background: [0.0137, 0.0137, 0.0176],
@@ -172,7 +188,7 @@ impl NativeHeadWindow {
         })?;
         #[cfg(target_os = "linux")]
         let clipboard = clipboard::NativeClipboardChannel::open(&view);
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         let clipboard = clipboard::NativeClipboardChannel::open(view.native_clipboard()?);
         #[cfg(target_os = "linux")]
         let accessibility_bounds = view.window_screen_bounds()?;
@@ -224,6 +240,8 @@ impl NativeHeadWindow {
             accessibility_bounds,
             accessibility_title: "Oblikovati".into(),
             injected_events: Default::default(),
+            pending_declarative_events: Vec::new(),
+            pending_update_snapshot: None,
             ribbon_settings_directory: None,
             gui_epoch: crate::clock::Instant::now(),
             input_batch_now: None,
@@ -234,7 +252,7 @@ impl NativeHeadWindow {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn native_validation(setting: Option<&std::ffi::OsStr>) -> bool {
     match setting.and_then(std::ffi::OsStr::to_str) {
         Some("1") => true,
