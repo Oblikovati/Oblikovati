@@ -62,7 +62,28 @@ pub(crate) fn flush_and_capture_png(
 ) -> Result<[u32; 2], String> {
     sync_after_wire_rpc(window, owner)?;
     settle_and_present_frame(window, owner)?;
-    window.capture_window_png_sync(path)
+    let extent = window.capture_window_png_sync(path)?;
+    if std::env::var_os("OBK_CAPTURE_DIAG").is_some() {
+        log_capture_diag(window, owner, path, extent);
+    }
+    Ok(extent)
+}
+
+fn log_capture_diag(
+    window: &dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+    path: &std::path::Path,
+    extent: [u32; 2],
+) {
+    let has_gui = window.has_gui_frame();
+    let bg = owner
+        .gui_command_state()
+        .ok()
+        .and_then(|s| s.color_scheme.map(|c| c.background()));
+    eprintln!(
+        "OBK_CAPTURE_DIAG: path={} extent={extent:?} has_gui={has_gui} bg={bg:?}",
+        path.display()
+    );
 }
 
 fn settle_gui_frames(

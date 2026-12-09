@@ -142,5 +142,48 @@ fn require_invalid_font(snapshot: &GuiFrame) {
     );
 }
 
+#[test]
+fn offscreen_viewport_renders_gradient_and_gui_over_clear_color() {
+    let runtime = ViewportRuntime::new(ViewportOptions::default()).unwrap();
+    let mut view = runtime.open_offscreen([128, 128]).unwrap();
+    view.submit(&ViewportScene {
+        background: [0.0137, 0.0137, 0.0176],
+        triangles: Vec::new(),
+    })
+    .unwrap();
+    view.set_background(ViewportBackground::VerticalGradient {
+        top: [20, 22, 27],
+        bottom: [30, 33, 42],
+    })
+    .unwrap();
+    let frame = gui_fixture::frame([128, 128], [20, 80, 160, 255], [16., 16., 64., 64.]);
+    let compiler = GuiFrameCompiler::new(&atlas()).unwrap();
+    view.submit_gui_frame(&compiler, &frame).unwrap();
+    let capture = view.redraw().unwrap();
+    assert_offscreen_gradient_and_gui(&capture, &runtime.device_name());
+}
+
+fn assert_offscreen_gradient_and_gui(capture: &ViewportCapture, device: &str) {
+    let px = |x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * capture.extent[0] + x) * 4) as usize;
+        [
+            capture.rgba[i],
+            capture.rgba[i + 1],
+            capture.rgba[i + 2],
+            capture.rgba[i + 3],
+        ]
+    };
+    let (gui_px, bg_top, bg_bot) = (px(32, 32), px(100, 8), px(100, 120));
+    assert_ne!(
+        gui_px,
+        [31, 31, 36, 255],
+        "GUI quad missing over clear color (device={device:?}, gui={gui_px:?}, top={bg_top:?}, bot={bg_bot:?})"
+    );
+    assert_ne!(
+        bg_top, bg_bot,
+        "VerticalGradient missing (device={device:?}, gui={gui_px:?}, top={bg_top:?}, bot={bg_bot:?})"
+    );
+}
+
 #[path = "gui_resources.rs"]
 mod resources;

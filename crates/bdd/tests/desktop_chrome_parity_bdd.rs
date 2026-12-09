@@ -139,19 +139,17 @@ fn draw_closed_rectangle(proc: &AppProcess, sketch_index: i64) {
 fn diagnose_blank_chrome(out_dir: &Path) -> String {
     let env = [
         ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
-        ("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "0"),
-        ("MVK_CONFIG_LOG_LEVEL", "2"),
+        ("OBK_CAPTURE_DIAG", "1"),
+        ("MVK_CONFIG_LOG_LEVEL", "3"),
     ];
     let Ok(probe) = AppProcess::spawn_with_env(LaunchMode::from_env(), &[], &env) else {
-        return ", no_argbuf_probe=spawn_failed".into();
+        return ", diag_probe=spawn_failed".into();
     };
-    let (_, img) = capture_window_png(&probe, out_dir, "01_home_no_argbuf");
+    let (_, img) = capture_window_png(&probe, out_dir, "01_home_diag");
     let full = unique_colors_in_rect(&img, 0, 0, img.width, img.height);
     let top = sample_rgba(&img, img.width / 2, 60);
     let center = sample_rgba(&img, img.width / 2, img.height / 2);
-    format!(
-        ", no_argbuf_full_colors={full}, no_argbuf_top_px={top:?}, no_argbuf_center_px={center:?}"
-    )
+    format!(", diag_full_colors={full}, diag_top_px={top:?}, diag_center_px={center:?}")
 }
 
 fn parity_output_dir() -> (Option<TempDir>, PathBuf) {
