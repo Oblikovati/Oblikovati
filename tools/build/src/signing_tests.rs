@@ -87,6 +87,47 @@ fn standalone_gui_and_cli_executables_are_both_signed() {
 }
 
 #[test]
+fn sign_stage_signs_inner_appex_macho_and_excludes_unbundled_plugins_from_cli_notarization() {
+    let tree = FixtureTree::new();
+    tree.put("stage/bin/oblikovati-cli", "cli");
+    tree.put("stage/lib/libvulkan.1.dylib", "vk");
+    tree.put(
+        "stage/PlugIns/OblikovatiThumbnailExtension.appex/Contents/MacOS/OblikovatiThumbnailExtension",
+        "appex-macho",
+    );
+    let runner = FakeRunner::default();
+    let identity = SigningIdentity {
+        developer_id: "Developer ID".into(),
+        installer_id: None,
+        keychain: "temporary.keychain".into(),
+    };
+    sign_stage(tree.root(), &runner, &tree.root().join("stage"), &identity).unwrap();
+    assert!(
+        !tree
+            .root()
+            .join("target/notarize-cli-stage/PlugIns")
+            .exists()
+    );
+    assert!(
+        tree.root()
+            .join("target/notarize-cli-stage/bin/oblikovati-cli")
+            .is_file()
+    );
+    let calls = runner.calls.borrow();
+    assert!(
+        calls
+            .iter()
+            .any(|c| c[0] == "codesign"
+                && c.last().unwrap().ends_with("OblikovatiThumbnailExtension"))
+    );
+    assert!(
+        !calls
+            .iter()
+            .any(|c| c[0] == "codesign" && c.last().unwrap().ends_with(".appex"))
+    );
+}
+
+#[test]
 fn windows_authenticode_signs_and_verifies_exe_and_dll_trees() {
     let tree = FixtureTree::new();
     tree.put("win/bin/oblikovati.exe", "gui");
@@ -111,5 +152,22 @@ fn windows_authenticode_signs_and_verifies_exe_and_dll_trees() {
         calls
             .iter()
             .any(|c| c[0] == "signtool" && c[1] == "verify" && c.iter().any(|a| a == "/pa"))
+    );
+    assert!(optional_windows_credentials().unwrap().is_none());
+    let no_installer = SigningIdentity {
+        developer_id: "Developer ID".into(),
+        installer_id: None,
+        keychain: "ci.keychain".into(),
+    };
+    assert!(
+        sign_and_notarize_pkg(
+            tree.root(),
+            &runner,
+            Path::new("u.pkg"),
+            Path::new("s.pkg"),
+            &no_installer
+        )
+        .unwrap_err()
+        .contains("DEVELOPER_ID_INSTALLER")
     );
 }

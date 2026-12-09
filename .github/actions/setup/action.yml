@@ -52,7 +52,8 @@ runs:
         # These packages all come from Ubuntu. Runner-provided vendor feeds are unrelated.
         ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
         packages=(libglfw3-dev libvulkan-dev libxkbcommon-dev pkg-config xvfb openbox x11-utils
-                  mesa-vulkan-drivers vulkan-validationlayers glslc libfreetype6 fontconfig fonts-dejavu-core)
+                  mesa-vulkan-drivers vulkan-validationlayers glslc libfreetype6 fontconfig fonts-dejavu-core
+                  rpm createrepo-c)
         if [ "$RUNNER_ARCH" = X64 ]; then
           # The pinned lavapipe archive links LLVM 20 and libdisplay-info.so.1.
           packages+=(libllvm20 libdisplay-info1)
@@ -74,3 +75,12 @@ runs:
         if [ -f "$MVK_PREFIX/etc/vulkan/icd.d/MoltenVK_icd.json" ]; then
           printf 'VK_DRIVER_FILES=%s/etc/vulkan/icd.d/MoltenVK_icd.json\n' "$MVK_PREFIX" >> "$GITHUB_ENV"
         fi
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $toolsDir = Join-Path $env:USERPROFILE '.dotnet\tools'
+        $wixExe = Join-Path $toolsDir 'wix.exe'
+        if (-not (Test-Path -LiteralPath $wixExe)) {
+          dotnet tool install --global wix --version 4.0.6
+        }
+        Add-Content -LiteralPath $env:GITHUB_PATH -Value $toolsDir -Encoding utf8

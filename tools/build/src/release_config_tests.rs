@@ -12,8 +12,15 @@ pub(crate) fn config() -> ReleaseConfig {
 
 #[test]
 fn repository_state_cannot_publish_an_empty_port() {
-    let config: ReleaseConfig = toml::from_str(include_str!("../../../release.toml")).unwrap();
+    let mut config: ReleaseConfig = toml::from_str(include_str!("../../../release.toml")).unwrap();
     assert!(publication_ready(&config).unwrap_err().contains("R9"));
+    assert!(preview_ready(&config).is_ok());
+    config.product.preview_ready = false;
+    assert!(
+        preview_ready(&config)
+            .unwrap_err()
+            .contains("preview-ready")
+    );
 }
 
 #[test]

@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Channel-isolated Services and Traefik Ingresses for downloads.oblikovati.org and packages.oblikovati.org.
+apiVersion: v1
+kind: Service
+metadata:
+  name: distribution-nightly
+  namespace: oblikovati
+spec:
+  selector:
+    app.kubernetes.io/name: distribution-nightly
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: distribution-stable
+  namespace: oblikovati
+spec:
+  selector:
+    app.kubernetes.io/name: distribution-stable
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: downloads
+  namespace: oblikovati
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-dns
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: downloads.oblikovati.org
+      http:
+        paths:
+          - path: /releases/nightly
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /releases/stable
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /healthz
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+  tls:
+    - hosts: [downloads.oblikovati.org]
+      secretName: downloads-tls
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: packages
+  namespace: oblikovati
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-dns
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: packages.oblikovati.org
+      http:
+        paths:
+          - path: /apt/dists/nightly
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /apt/pool/main/o/oblikovati-nightly
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /apt/oblikovati-nightly.sources
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /apt/oblikovati-archive-keyring_nightly_all.deb
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /rpm/nightly
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /rpm/oblikovati-nightly.repo
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /manifests/nightly
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+          - path: /apt/dists/stable
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /apt/pool/main/o/oblikovati
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /apt/oblikovati-stable.sources
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /apt/oblikovati-archive-keyring_stable_all.deb
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /rpm/stable
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /rpm/oblikovati-stable.repo
+            pathType: Exact
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /manifests/stable
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-stable
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: distribution-nightly
+                port:
+                  name: http
+  tls:
+    - hosts: [packages.oblikovati.org]
+      secretName: packages-tls

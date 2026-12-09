@@ -2,10 +2,14 @@
 
 use crate::executable_names::{CLI_BINARY, GUI_BINARY};
 use crate::{
+    packaging::copy_tree,
     process::{BuildResult, Runner, execute},
     tree::all_files,
 };
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 pub(crate) struct SigningIdentity {
     pub(crate) developer_id: String,
@@ -117,15 +121,42 @@ fn sign_plugins(
     directory: &Path,
     identity: &SigningIdentity,
 ) -> BuildResult<()> {
-    let plugins_dir = directory.join("Contents/PlugIns");
-    if !plugins_dir.is_dir() {
-        return Ok(());
+    let bundle_plugins = directory.join("Contents/PlugIns");
+    if bundle_plugins.is_dir() {
+        return sign_bundle_plugins(root, runner, &bundle_plugins, identity);
     }
+    let stage_plugins = directory.join("PlugIns");
+    if stage_plugins.is_dir() {
+        return sign_stage_plugins(root, runner, &stage_plugins, identity);
+    }
+    Ok(())
+}
+
+fn sign_bundle_plugins(
+    root: &Path,
+    runner: &dyn Runner,
+    plugins_dir: &Path,
+    identity: &SigningIdentity,
+) -> BuildResult<()> {
     let ent = root.join("packaging/macos/ThumbnailExtension/ThumbnailExtension.entitlements");
     let ent_opt = ent.is_file().then_some(ent.as_path());
-    for appex in sorted_appex_dirs(&plugins_dir)? {
+    for appex in sorted_appex_dirs(plugins_dir)? {
         sign_appex_inner(root, runner, &appex, identity)?;
         sign_code_with_entitlements(root, runner, &appex, identity, ent_opt)?;
+    }
+    Ok(())
+}
+
+fn sign_stage_plugins(
+    root: &Path,
+    runner: &dyn Runner,
+    plugins_dir: &Path,
+    identity: &SigningIdentity,
+) -> BuildResult<()> {
+    // Single-arch stages do not yet carry Info.plist; sign only Mach-O binaries in __LINKEDIT
+    // so universal `macos::merge` never sees per-arch `_CodeSignature/CodeResources` sidecars.
+    for appex in sorted_appex_dirs(plugins_dir)? {
+        sign_appex_inner(root, runner, &appex, identity)?;
     }
     Ok(())
 }
@@ -183,9 +214,25 @@ pub(crate) fn sign_stage(
     identity: &SigningIdentity,
 ) -> BuildResult<()> {
     sign_tree(root, runner, stage, identity)?;
+    let notarize_tree = stage_cli_notarization_tree(root, stage)?;
     let archive = root.join("target/notarize-cli.zip");
-    ditto_zip(root, runner, stage, &archive)?;
+    ditto_zip(root, runner, &notarize_tree, &archive)?;
     notarize(root, runner, &archive, identity)
+}
+
+fn stage_cli_notarization_tree(root: &Path, stage: &Path) -> BuildResult<PathBuf> {
+    let dest = root.join("target/notarize-cli-stage");
+    if dest.exists() {
+        fs::remove_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    }
+    fs::create_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    for sub in ["bin", "lib"] {
+        let src = stage.join(sub);
+        if src.is_dir() {
+            copy_tree(&src, &dest.join(sub))?;
+        }
+    }
+    Ok(dest)
 }
 
 pub(crate) fn sign_app(
@@ -296,6 +343,25 @@ pub(crate) struct WindowsSigningCredentials {
     pub(crate) pfx_path: String,
     pub(crate) password: String,
     pub(crate) timestamp_url: String,
+}
+
+pub(crate) fn optional_windows_credentials() -> BuildResult<Option<WindowsSigningCredentials>> {
+    match (
+        optional_env("WINDOWS_CERT_PFX_PATH"),
+        optional_env("WINDOWS_CERT_PASSWORD"),
+    ) {
+        (None, None) => Ok(None),
+        (Some(pfx_path), Some(password)) => {
+            let timestamp_url = optional_env("WINDOWS_TIMESTAMP_URL")
+                .unwrap_or_else(|| "http://timestamp.digicert.com".into());
+            Ok(Some(WindowsSigningCredentials {
+                pfx_path,
+                password,
+                timestamp_url,
+            }))
+        }
+        _ => windows_credentials().map(Some),
+    }
 }
 
 pub(crate) fn windows_credentials() -> BuildResult<WindowsSigningCredentials> {

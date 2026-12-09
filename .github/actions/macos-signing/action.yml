@@ -16,6 +16,10 @@ inputs:
   team-id:
     required: true
     description: Apple Developer team ID
+  installer-identity:
+    required: false
+    default: ''
+    description: Optional explicit Developer ID Installer identity for .pkg signing
 runs:
   using: composite
   steps:
@@ -26,6 +30,7 @@ runs:
         APPLE_ID: ${{ inputs.apple-id }}
         APPLE_PASSWORD: ${{ inputs.apple-password }}
         TEAM_ID: ${{ inputs.team-id }}
+        INSTALLER_OVERRIDE: ${{ inputs.installer-identity }}
       run: |
         set -euo pipefail
         for key in CERT CERT_PASSWORD APPLE_ID APPLE_PASSWORD TEAM_ID; do
@@ -38,13 +43,21 @@ runs:
         security set-keychain-settings -lut 21600 "$keychain"
         security unlock-keychain -p "$keychain_password" "$keychain"
         printf '%s' "$CERT" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-        security import "$RUNNER_TEMP/certificate.p12" -P "$CERT_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+        security import "$RUNNER_TEMP/certificate.p12" -P "$CERT_PASSWORD" -k "$keychain" -T /usr/bin/codesign -T /usr/bin/productsign
         rm "$RUNNER_TEMP/certificate.p12"
         security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" >/dev/null
         security list-keychains -d user -s "$keychain" login.keychain-db
         identity="$(security find-identity -v -p codesigning "$keychain" | awk -F'"' '/Developer ID Application/{print $2; exit}')"
         test -n "$identity" || { echo '::error::Expected a Developer ID Application identity'; exit 1; }
+        installer_id="$INSTALLER_OVERRIDE"
+        if [ -z "$installer_id" ]; then
+          installer_id="$(security find-identity -v -p basic "$keychain" | awk -F'"' '/Developer ID Installer/{print $2; exit}' || true)"
+        fi
         xcrun notarytool store-credentials oblikovati-rust --keychain "$keychain" \
           --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$TEAM_ID"
         echo "DEVELOPER_ID_APP=$identity" >> "$GITHUB_ENV"
+        if [ -n "$installer_id" ]; then
+          echo "DEVELOPER_ID_INSTALLER=$installer_id" >> "$GITHUB_ENV"
+        fi
+        echo "OBLIKOVATI_MACOS_TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
         echo "OBLIKOVATI_SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"

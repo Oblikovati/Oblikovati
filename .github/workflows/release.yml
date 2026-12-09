@@ -45,6 +45,7 @@ jobs:
     needs: [prepare, build]
     permissions:
       contents: write
+      packages: write
     uses: ./.github/workflows/publish.yml
     with:
       revision: ${{ needs.prepare.outputs.revision }}
@@ -52,3 +53,9 @@ jobs:
       channel: stable
     secrets:
       OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
+      OBLIKOVATI_GPG_PRIVATE_KEY: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
+      OBLIKOVATI_GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      KUBE_TUNNEL_SSH_KEY: ${{ secrets.KUBE_TUNNEL_SSH_KEY }}
+      KUBECONFIG_HETZNER: ${{ secrets.KUBECONFIG_HETZNER }}

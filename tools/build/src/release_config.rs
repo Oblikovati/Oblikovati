@@ -19,6 +19,8 @@ pub(crate) struct ReleaseConfig {
 pub(crate) struct Product {
     pub(crate) major: u64,
     pub(crate) resources: String,
+    #[serde(default)]
+    pub(crate) preview_ready: bool,
     pub(crate) publication_ready: bool,
     pub(crate) document_schema: String,
     pub(crate) reference_key: String,
@@ -90,6 +92,16 @@ pub(crate) fn require_application(workspaces: &[Metadata]) -> BuildResult<()> {
         }
     }
     Ok(())
+}
+
+pub(crate) fn preview_ready(config: &ReleaseConfig) -> BuildResult<()> {
+    if !config.product.preview_ready && !config.product.publication_ready {
+        return Err(
+            "preview-ready = false: preview publication is disabled in release.toml".into(),
+        );
+    }
+    require_compatibility_ids(&config.product)?;
+    require_pinned_linuxdeploy(&config.linuxdeploy)
 }
 
 pub(crate) fn publication_ready(config: &ReleaseConfig) -> BuildResult<()> {

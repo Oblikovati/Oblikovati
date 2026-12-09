@@ -170,7 +170,7 @@ fn stream_wrapped_xvfb(
     runner.stream_env(cmd.workspace, &wrapper_str, &args, env_refs)
 }
 
-fn detect_host(root: &Path) -> HostCapabilities {
+pub(crate) fn detect_host(root: &Path) -> HostCapabilities {
     let explicit_vk =
         non_empty_env("VK_DRIVER_FILES").or_else(|| non_empty_env("VK_ICD_FILENAMES"));
     let (hardware_icds, lavapipe_icds) = split_icds(&default_icd_dirs(), explicit_vk.as_deref());

@@ -44,7 +44,8 @@ pub(crate) fn run_preflight(
     mode: &str,
     revision: Option<&str>,
 ) -> BuildResult<()> {
-    let publish = parse_preflight_mode(mode)?;
+    let gate = parse_preflight_mode(mode)?;
+    let publish = gate != driver::PreflightGate::Build;
     git_check::check_changelog(root)?;
     if publish {
         require_changelog_entries(root)?;
@@ -53,13 +54,14 @@ pub(crate) fn run_preflight(
     if let Some(sha) = revision {
         verify_exact_revision(root, runner, sha, publish)?;
     }
-    driver::preflight(root, runner, publish).map(|_| ())
+    driver::preflight_gate(root, runner, gate).map(|_| ())
 }
 
-fn parse_preflight_mode(mode: &str) -> BuildResult<bool> {
+fn parse_preflight_mode(mode: &str) -> BuildResult<driver::PreflightGate> {
     match mode {
-        "build" => Ok(false),
-        "nightly" | "stable" => Ok(true),
+        "build" => Ok(driver::PreflightGate::Build),
+        "nightly" => Ok(driver::PreflightGate::Preview),
+        "stable" => Ok(driver::PreflightGate::Stable),
         _ => Err(format!(
             "release preflight mode {mode:?}: expected build, nightly, or stable"
         )),

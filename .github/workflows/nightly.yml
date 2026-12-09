@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    # Explicitly inactive during migration. Enabling the schedule does not bypass R9 preflight.
+    # Explicitly inactive during migration. Enabling the schedule does not bypass preview preflight.
     if: vars.RUST_PREVIEW_ENABLED == 'true'
     runs-on: ubuntu-24.04
     outputs:
@@ -51,6 +51,7 @@ jobs:
     if: needs.prepare.outputs.proceed == 'true'
     permissions:
       contents: write
+      packages: write
     uses: ./.github/workflows/publish.yml
     with:
       revision: ${{ needs.prepare.outputs.revision }}
@@ -58,3 +59,9 @@ jobs:
       channel: nightly
     secrets:
       OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
+      OBLIKOVATI_GPG_PRIVATE_KEY: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
+      OBLIKOVATI_GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      KUBE_TUNNEL_SSH_KEY: ${{ secrets.KUBE_TUNNEL_SSH_KEY }}
+      KUBECONFIG_HETZNER: ${{ secrets.KUBECONFIG_HETZNER }}

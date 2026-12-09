@@ -49,8 +49,10 @@ fn sign_staged_platform(
         return crate::signing::sign_stage(root, runner, stage, &creds);
     }
     if target.contains("windows") {
-        let creds = crate::signing::windows_credentials()?;
-        return crate::signing::sign_windows_tree(root, runner, stage, &creds);
+        if let Some(creds) = crate::signing::optional_windows_credentials()? {
+            return crate::signing::sign_windows_tree(root, runner, stage, &creds);
+        }
+        return Ok(());
     }
     Ok(())
 }

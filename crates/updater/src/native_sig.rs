@@ -46,6 +46,9 @@ impl NativeSignatureVerifier for OsSignatureVerifier<'_> {
             InstallOrigin::WindowsMsiPerUser
             | InstallOrigin::WindowsMsiPerMachine
             | InstallOrigin::WindowsPortable => {
+                if !requires_windows_authenticode(policy) {
+                    return Ok(());
+                }
                 verify_windows_authenticode(self.cmd, staged_path, policy)
             }
             InstallOrigin::MacOsAppBundle => verify_macos_codesign(
@@ -220,18 +223,29 @@ fn verify_macos_codesign(
     check_codesign_identity(&info.stderr, expected_team, expected_bundle)
 }
 
+fn requires_windows_authenticode(policy: &NativeSignaturePolicy) -> bool {
+    !normalize_expected_cn(&policy.windows_publisher_subject).is_empty()
+        || policy
+            .windows_cert_thumbprint
+            .as_deref()
+            .is_some_and(|fp| !fp.trim().is_empty())
+}
+
 fn check_codesign_identity(
     stderr: &str,
     expected_team: &str,
     expected_bundle: &str,
 ) -> Result<(), UpdaterError> {
-    let team_line = format!("TeamIdentifier={expected_team}");
     let id_line = format!("Identifier={expected_bundle}");
-    let has_team = stderr.lines().any(|l| l.trim() == team_line);
     let has_id = stderr.lines().any(|l| l.trim() == id_line);
+    let team_trimmed = expected_team.trim();
+    let has_team = team_trimmed.is_empty()
+        || stderr
+            .lines()
+            .any(|l| l.trim() == format!("TeamIdentifier={team_trimmed}"));
     if !has_team || !has_id {
         return Err(UpdaterError::NativeSignature(format!(
-            "codesign identity mismatch: expected {team_line:?} and {id_line:?}"
+            "codesign identity mismatch: expected TeamIdentifier={team_trimmed:?} and {id_line:?}"
         )));
     }
     Ok(())

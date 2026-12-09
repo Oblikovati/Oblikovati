@@ -39,6 +39,7 @@ pub(crate) const REQUIRED_RESOURCES: &[&str] = &[
     "linux/org.oblikovati.xml",
     "linux/oblikovati.thumbnailer",
     "linux/org.oblikovati.Oblikovati.metainfo.xml",
+    "linux/oblikovati-release.asc",
 ];
 
 pub(crate) fn resources(root: &Path, config: &ReleaseConfig) -> BuildResult<PathBuf> {
@@ -110,14 +111,35 @@ pub(crate) fn build_product(
     let platform = platform(target)?;
     let manifest_path = write_build_manifest(root, runner, config, version)?;
     let epoch = runner.output(root, "git", &["show", "-s", "--format=%ct", "HEAD"])?;
-    let manifest_str = manifest_path.to_string_lossy();
-    let env = [
-        ("OBLIKOVATI_BUILD_MANIFEST", manifest_str.as_ref()),
-        ("SOURCE_DATE_EPOCH", epoch.trim()),
-    ];
+    let pairs = collect_build_env(&manifest_path, epoch.trim());
+    let env: Vec<(&str, &str)> = pairs.iter().map(|(k, v)| (*k, v.as_str())).collect();
     build_application_bins(root, runner, platform, &env)?;
     build_thumbnailer(root, runner, platform, &env)?;
     Ok(platform)
+}
+
+fn collect_build_env(manifest_path: &Path, epoch: &str) -> Vec<(&'static str, String)> {
+    let mut pairs = vec![
+        (
+            "OBLIKOVATI_BUILD_MANIFEST",
+            manifest_path.to_string_lossy().into_owned(),
+        ),
+        ("SOURCE_DATE_EPOCH", epoch.to_owned()),
+    ];
+    for key in [
+        "OBLIKOVATI_RELEASE_PUBKEY_HEX",
+        "OBLIKOVATI_RELEASE_SECONDARY_PUBKEY_HEX",
+        "OBLIKOVATI_MACOS_TEAM_ID",
+        "OBLIKOVATI_WINDOWS_PUBLISHER",
+        "OBLIKOVATI_WINDOWS_CERT_THUMBPRINT",
+    ] {
+        if let Ok(val) = std::env::var(key)
+            && !val.trim().is_empty()
+        {
+            pairs.push((key, val));
+        }
+    }
+    pairs
 }
 
 fn write_build_manifest(
@@ -298,7 +320,9 @@ fn run_linux_smoke(
     installed: &Path,
     args: &[String],
 ) -> BuildResult<()> {
-    let broker = display_broker::plan_single_display(root, true, false)?;
+    let caps = display_broker::detect_host(root);
+    let sw_vk = !caps.lavapipe_icds.is_empty() && caps.explicit_vk_icd.is_none();
+    let broker = display_broker::plan_single_for_host(&caps, true, sw_vk)?;
     let cmd = DisplayCommand {
         root,
         workspace: installed,

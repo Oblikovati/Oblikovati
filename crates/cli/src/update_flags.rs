@@ -7,17 +7,17 @@ use std::{ffi::OsString, path::PathBuf};
 /// Compiled-in primary Ed25519 release signing public key (64-char hex, overridable via build/env).
 pub const DEFAULT_PRIMARY_PUBKEY_HEX: &str = match option_env!("OBLIKOVATI_RELEASE_PUBKEY_HEX") {
     Some(key) => key,
-    None => "6c8f43e8a1b720d93c4f9b2e5a1d8c7f0e6b4a3c2d1f9e8a7b6c5d4e3f2a1b0c",
+    None => "3af69c09577b4bcd22d3dcf86b621af808cdc46a01886714b7eb00510dee5a97",
 };
 
 /// Optional compiled-in secondary Ed25519 public key for seamless key rotation (`ADR-0049`).
 pub const DEFAULT_SECONDARY_PUBKEY_HEX: Option<&str> =
     option_env!("OBLIKOVATI_RELEASE_SECONDARY_PUBKEY_HEX");
 
-/// Compiled-in Windows Authenticode publisher CN (overridable via env).
+/// Compiled-in Windows Authenticode publisher CN (empty when unsigned preview builds are used).
 pub const DEFAULT_WINDOWS_PUBLISHER: &str = match option_env!("OBLIKOVATI_WINDOWS_PUBLISHER") {
     Some(pub_name) => pub_name,
-    None => "CN=Oblikovati Project",
+    None => "",
 };
 
 /// Resolve the pinned Ed25519 keys from CLI overrides, environment variables, or compiled defaults.

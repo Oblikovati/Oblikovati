@@ -26,6 +26,7 @@ pub(crate) fn resources_fixture(tree: &FixtureTree) {
         "linux/org.oblikovati.xml",
         "linux/oblikovati.thumbnailer",
         "linux/org.oblikovati.Oblikovati.metainfo.xml",
+        "linux/oblikovati-release.asc",
     ] {
         tree.put(&format!("packaging/resources/{path}"), "fixture bytes");
     }

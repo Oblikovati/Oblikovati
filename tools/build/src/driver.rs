@@ -8,14 +8,36 @@ use crate::{
 };
 use std::path::Path;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PreflightGate {
+    Build,
+    Preview,
+    Stable,
+}
+
 pub(crate) fn preflight(
     root: &Path,
     runner: &dyn Runner,
     publish: bool,
 ) -> BuildResult<ReleaseConfig> {
+    let gate = if publish {
+        PreflightGate::Stable
+    } else {
+        PreflightGate::Build
+    };
+    preflight_gate(root, runner, gate)
+}
+
+pub(crate) fn preflight_gate(
+    root: &Path,
+    runner: &dyn Runner,
+    gate: PreflightGate,
+) -> BuildResult<ReleaseConfig> {
     let config = release_config::load(root)?;
-    if publish {
-        release_config::publication_ready(&config)?;
+    match gate {
+        PreflightGate::Build => {}
+        PreflightGate::Preview => release_config::preview_ready(&config)?,
+        PreflightGate::Stable => release_config::publication_ready(&config)?,
     }
     release_config::require_application(&cargo_tree::inventory(root, runner)?)?;
     for dependency in [&config.api, &config.kernel] {
@@ -26,6 +48,17 @@ pub(crate) fn preflight(
     Ok(config)
 }
 
+fn gate_for_version(version: &str, signed: bool) -> PreflightGate {
+    if !signed {
+        return PreflightGate::Build;
+    }
+    if version.contains("-nightly.") {
+        PreflightGate::Preview
+    } else {
+        PreflightGate::Stable
+    }
+}
+
 pub(crate) fn package(
     root: &Path,
     runner: &dyn Runner,
@@ -33,7 +66,7 @@ pub(crate) fn package(
     version: &str,
     signed: bool,
 ) -> BuildResult<()> {
-    let config = preflight(root, runner, signed)?;
+    let config = preflight_gate(root, runner, gate_for_version(version, signed))?;
     let host = runner.output(root, "rustc", &["-vV"])?;
     if !host.lines().any(|line| line == format!("host: {target}")) {
         return Err(format!(
@@ -122,7 +155,7 @@ pub(crate) fn verify_release(
     version: &str,
     output: &Path,
 ) -> BuildResult<()> {
-    let config = preflight(root, runner, true)?;
+    let config = preflight_gate(root, runner, gate_for_version(version, true))?;
     let commit = runner.output(root, "git", &["rev-parse", "HEAD"])?;
     let manifest = distribution::verify(output, version, commit.trim())?;
     if serde_json::to_value(&manifest.dependencies).map_err(|error| error.to_string())?
@@ -134,18 +167,13 @@ pub(crate) fn verify_release(
 }
 
 pub(crate) fn release_request(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult<()> {
-    preflight(root, runner, true)?;
-    let shallow = runner.output(root, "git", &["rev-parse", "--is-shallow-repository"])?;
-    if shallow.trim() != "false" {
-        return Err("release checkout: expected complete Git history and tags".into());
-    }
-    let ancestry = runner.output(
-        root,
-        "git",
-        &["merge-base", "--is-ancestor", "HEAD", "origin/rust"],
-    );
-    ancestry.map_err(|_| "release commit: expected a commit on origin/rust".to_string())?;
-    let config = release_config::load(root)?;
+    let gate = if channel == "nightly" {
+        PreflightGate::Preview
+    } else {
+        PreflightGate::Stable
+    };
+    let config = preflight_gate(root, runner, gate)?;
+    verify_full_rust_checkout(root, runner)?;
     let version = crate::version::compute(
         root,
         runner,
@@ -159,6 +187,21 @@ pub(crate) fn release_request(root: &Path, runner: &dyn Runner, channel: &str) -
         &root.join("target/release-request.json"),
         &serde_json::json!({"version": version, "commit": commit.trim()}).to_string(),
     )
+}
+
+fn verify_full_rust_checkout(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let shallow = runner.output(root, "git", &["rev-parse", "--is-shallow-repository"])?;
+    if shallow.trim() != "false" {
+        return Err("release checkout: expected complete Git history and tags".into());
+    }
+    runner
+        .output(
+            root,
+            "git",
+            &["merge-base", "--is-ancestor", "HEAD", "origin/rust"],
+        )
+        .map_err(|_| "release commit: expected a commit on origin/rust".to_string())?;
+    Ok(())
 }
 
 #[cfg(test)]

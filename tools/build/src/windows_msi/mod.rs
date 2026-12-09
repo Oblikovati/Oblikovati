@@ -32,8 +32,7 @@ pub(crate) fn build_msi(
     let wxs_path = write_wxs_manifest(root, platform, stage, resources, version, pkg)?;
     let out_msi = prepare_msi_output(root, platform, version, pkg)?;
     run_wix_build(root, runner, platform.target, &wxs_path, &out_msi)?;
-    if signed {
-        let creds = crate::signing::windows_credentials()?;
+    if signed && let Some(creds) = crate::signing::optional_windows_credentials()? {
         crate::signing::sign_windows_file(root, runner, &out_msi, &creds)?;
     }
     sha256(&out_msi)?;
