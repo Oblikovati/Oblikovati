@@ -119,6 +119,23 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/boost
           df -h /
+      - name: Reclaim unused Windows runner disk space
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $unused = @(
+            'C:\android',
+            'C:\ghcup',
+            'C:\Strawberry',
+            'C:\Program Files\PostgreSQL',
+            (Join-Path $env:AGENT_TOOLSDIRECTORY 'CodeQL')
+          )
+          foreach ($dir in $unused) {
+            if ($dir -and (Test-Path -LiteralPath $dir)) {
+              Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+          Get-PSDrive -PSProvider FileSystem
       - uses: ./.github/actions/setup
       - name: Install the Windows Vulkan test runtime
         if: runner.os == 'Windows' && matrix.target != 'aarch64-pc-windows-msvc'
@@ -152,6 +169,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             CARGO_BUILD_JOBS=2 ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask ci-native "$TARGET_TRIPLE"
           elif [ "$RUNNER_OS" = Windows ]; then
+            export CARGO_BUILD_JOBS=2
             if [ "$RUNNER_ARCH" = X64 ]; then
               # A later native abort must not hide an earlier test's panic output.
               export RUST_TEST_NOCAPTURE=1

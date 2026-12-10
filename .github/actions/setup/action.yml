@@ -19,7 +19,14 @@ runs:
     - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
       with:
         tool: nextest@0.9.148
+    - name: Disable kache daemon on Windows runners
+      # #4331: kache v2.0.0 on Windows copies 7.6 GiB across drives (0% zero-copy) and
+      # deadlocks daemon.sock + Post Run under concurrent MSVC --all-targets linking.
+      if: runner.os == 'Windows'
+      shell: bash
+      run: printf 'BUILD_CACHE=off\n' >> "$GITHUB_ENV"
     - name: Keep cache cleanup within the build owner
+      if: runner.os != 'Windows'
       shell: bash
       run: |
         for setting in KACHE_AUTO_CLEAN_ORPHANED_TARGETS KACHE_AUTO_SHARE_TARGET_FILES KACHE_AUTO_RECOVER_TARGETS; do
@@ -30,6 +37,7 @@ runs:
           'KACHE_AUTO_CLEAN_IDLE_TARGETS_DAYS=0' \
           'KACHE_GC_EVICT_SHARED=true' >> "$GITHUB_ENV"
     - uses: kunobi-ninja/kache-action@ad7317540dcdd71c904f7a60a87b620a0c0e67ed # v1
+      if: runner.os != 'Windows'
       with:
         version: v2.0.0
         cache-executables: 'true'
