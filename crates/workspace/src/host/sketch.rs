@@ -25,6 +25,8 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_DIMENSIONS,
     METHOD_SKETCH_CONSTRAINT_STATUS,
     METHOD_SKETCH_ADD_CONSTRAINT,
+    METHOD_SKETCH_ADD_DIMENSION,
+    METHOD_SKETCH_RECTANGLE,
 ];
 
 pub(super) fn try_dispatch(
@@ -39,6 +41,8 @@ pub(super) fn try_dispatch(
         METHOD_SKETCH_DIMENSIONS => sketch_dimensions(ws, request),
         METHOD_SKETCH_CONSTRAINT_STATUS => sketch_constraint_status(ws, request),
         METHOD_SKETCH_ADD_CONSTRAINT => constrain_add(ws, request),
+        METHOD_SKETCH_ADD_DIMENSION => super::sketch_dimensions::sketch_add_dimension(ws, request),
+        METHOD_SKETCH_RECTANGLE => super::sketch_dimensions::sketch_rectangle(ws, request),
         _ => return None,
     })
 }

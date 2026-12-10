@@ -7,6 +7,7 @@ use serde_yaml_ng as _;
 
 mod advanced_sketch_shapes;
 mod cross_document_propagation;
+mod cube_journey_host;
 mod desktop_helpers;
 mod review_b1_b2;
 mod review_b3_b5;

@@ -71,6 +71,23 @@ impl Sketch2D {
         )
     }
 
+    /// Add an aligned Euclidean distance constraint between two points driven by `parameter`.
+    pub fn add_aligned_distance_constraint(
+        &mut self,
+        id: u64,
+        points: [SketchEntityId; 2],
+        parameter: u64,
+    ) -> Result<(), SketchError> {
+        self.add_constraint(
+            SketchConstraintId(id),
+            PlanarConstraint::Distance {
+                points,
+                parameter,
+                measure: DistanceMeasure::Aligned,
+            },
+        )
+    }
+
     /// Add a coincident constraint between two points.
     pub fn add_coincident_constraint(
         &mut self,
@@ -94,6 +111,20 @@ impl Sketch2D {
             SketchConstraintId(id),
             PlanarConstraint::Radius { curve, parameter },
         )
+    }
+
+    /// List `(constraint_id, kind, parameter_id)` tuples for all dimensional constraints.
+    pub fn dimension_parameters(&self) -> Vec<(u64, &'static str, u64)> {
+        self.constraints()
+            .iter()
+            .filter_map(|c| match c.relation {
+                PlanarConstraint::Radius { parameter, .. } => Some((c.id.0, "radius", parameter)),
+                PlanarConstraint::Distance { parameter, .. } => {
+                    Some((c.id.0, "distance", parameter))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// List `(constraint_id, parameter_id)` pairs for all radius dimensions on this sketch.
