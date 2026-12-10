@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Derive conditional affine rows from shared sketch interval equations.
 mod drag;
+mod nonlinear_drag;
 mod rows;
 use super::{Sketch2D, SketchIntervalError, SketchIntervalTarget, SketchPoint2D, SketchRelationId};
 use crate::parameter::ParameterCollection;
 pub use drag::{DEFAULT_AFFINE_DRAG_LIMITS, SketchDragDecline, SketchDragOutcome};
+pub use nonlinear_drag::{CertifiedConstrainedDrag, CertifiedDragKind, ConstrainedDragOutcome};
 use oblikovati_solve::affine_preference::{
     AffineLimits, AffinePreferenceCertificate, AffinePreferenceError, AffinePreferenceInput,
     CertifiedCoordinate, certify_affine_preference,

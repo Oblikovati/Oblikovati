@@ -9,6 +9,7 @@ mod params_assets;
 mod part_body;
 mod sketch;
 mod sketch_dimensions;
+mod sketch_drag;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;

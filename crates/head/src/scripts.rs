@@ -18,6 +18,16 @@ pub trait ScriptDocumentOwner: HeadWork {
     ) -> Result<Option<(i64, String)>, String> {
         Ok(None)
     }
+    /// Execute a certified constraint-preserving 2D sketch drag or preview (#4171).
+    fn certified_sketch_drag(
+        &mut self,
+        _sketch_index: i64,
+        _entities: &[u64],
+        _delta_user: [f64; 2],
+        _commit: bool,
+    ) -> Result<Option<()>, String> {
+        Ok(None)
+    }
 }
 struct ActiveRuleRun {
     document: u64,
@@ -247,6 +257,16 @@ impl<D: ScriptDocumentOwner> ScriptDocumentOwner for DesktopScripts<D> {
     ) -> Result<Option<(i64, String)>, String> {
         self.owner
             .create_wrapped_cylinder_sketch(face_key, seam_angle)
+    }
+    fn certified_sketch_drag(
+        &mut self,
+        sketch_index: i64,
+        entities: &[u64],
+        delta_user: [f64; 2],
+        commit: bool,
+    ) -> Result<Option<()>, String> {
+        self.owner
+            .certified_sketch_drag(sketch_index, entities, delta_user, commit)
     }
 }
 fn owner_batch_budget(budget: usize, active: bool) -> Result<usize, String> {

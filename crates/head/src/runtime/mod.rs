@@ -14,6 +14,8 @@ pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+pub(crate) mod sketch_drag_wire;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;

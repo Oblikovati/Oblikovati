@@ -62,6 +62,50 @@ impl<
             .ok_or_else(|| "wrapped cylinder sketch: created sketch not found".to_string())?;
         Ok(Some((index as i64, "wrapped-cylinder".into())))
     }
+    fn certified_sketch_drag(
+        &mut self,
+        sketch_index: i64,
+        entities: &[u64],
+        delta_user: [f64; 2],
+        commit: bool,
+    ) -> Result<Option<()>, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "sketch.transform: no active document".to_string())?;
+        #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+        {
+            let snapshot = self.workspace_snapshot(document)?;
+            let (sketch_id, certified, changed) =
+                crate::runtime::sketch_drag_wire::compute_certified_sketch_drag(
+                    snapshot,
+                    sketch_index,
+                    entities,
+                    delta_user,
+                )?;
+            if commit && changed {
+                let mut commands = self
+                    .files
+                    .commands(document)
+                    .map_err(|cause| cause.to_string())?;
+                commands
+                    .run("Drag Sketch Point", |snap, _| {
+                        snap.sketches
+                            .replace_geometry(sketch_id, certified.clone())
+                            .map_err(|e| e.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                self.part_scenes.invalidate_presentation();
+            }
+            Ok(Some(()))
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+        {
+            let _ = (document, sketch_index, entities, delta_user, commit);
+            Ok(None)
+        }
+    }
 }
 
 #[cfg(test)]

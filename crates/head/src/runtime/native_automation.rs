@@ -191,6 +191,11 @@ impl NativeAutomation {
         if let Some(reply) = try_dispatch_wrapped_sketch_create(req, &payload, owner) {
             return reply;
         }
+        if let Some(reply) =
+            super::sketch_drag_wire::try_dispatch_certified_sketch_drag(req, &payload, owner)
+        {
+            return reply;
+        }
         dispatch_window_caller(req, &payload, window, owner)
     }
 
