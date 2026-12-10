@@ -67,6 +67,7 @@ impl FaceVolumeCache {
 pub(crate) struct TargetTopologySnapshot {
     faces: IndexedMapOfShape,
     face_orientations: Vec<Orientation>,
+    face_tolerances: Vec<f64>,
     edges: IndexedMapOfShape,
     edge_tolerances: Vec<f64>,
     vertices: IndexedMapOfShape,
@@ -79,9 +80,14 @@ impl TargetTopologySnapshot {
         topexp::map_shapes_of_type(target, ShapeEnum::Face, &mut faces)
             .map_err(|cause| format!("{context}: map target faces: {cause}"))?;
         let mut face_orientations = Vec::with_capacity(faces.extent());
+        let mut face_tolerances = Vec::with_capacity(faces.extent());
         for idx in 1..=faces.extent() {
             let face = faces.find_key(idx).map_err(|cause| cause.to_string())?;
             face_orientations.push(face.orientation());
+            let tol = topods::face(face)
+                .and_then(|f| BRepTool::face_tolerance(&f))
+                .unwrap_or(f64::NAN);
+            face_tolerances.push(tol);
         }
 
         let mut edges = IndexedMapOfShape::default();
@@ -111,11 +117,33 @@ impl TargetTopologySnapshot {
         Ok(Self {
             faces,
             face_orientations,
+            face_tolerances,
             edges,
             edge_tolerances,
             vertices,
             vertex_tolerances,
         })
+    }
+
+    /// Return `true` iff `entity` existed in the pre-Boolean target and did not widen its tolerance (#4234).
+    pub(crate) fn is_unchanged_entity(
+        &self,
+        kind: ShapeEnum,
+        entity: &Shape,
+        tolerance: f64,
+    ) -> bool {
+        let (map, tolerances) = match kind {
+            ShapeEnum::Vertex => (&self.vertices, &self.vertex_tolerances),
+            ShapeEnum::Edge => (&self.edges, &self.edge_tolerances),
+            ShapeEnum::Face => (&self.faces, &self.face_tolerances),
+            _ => return false,
+        };
+        let idx = map.find_index(entity);
+        if idx == 0 {
+            return false;
+        }
+        let prev = tolerances[idx - 1];
+        prev.is_finite() && tolerance.is_finite() && tolerance <= prev
     }
 }
 

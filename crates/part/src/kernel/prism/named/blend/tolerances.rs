@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Reject a Boolean or shell result whose entity tolerances exceed the source and configured cap.
-use super::{PrismAchievedTolerance, PrismResolution, Shape, solid_boolean::entities};
+use super::{
+    PrismAchievedTolerance, PrismResolution, Shape, incremental_check::TargetTopologySnapshot,
+    solid_boolean::entities,
+};
 use martensite_tkbrep::{brep::BRepTool, topods};
 use martensite_tkg3d::top_abs::ShapeEnum;
 
@@ -49,28 +52,113 @@ pub(super) fn check_budget(
 }
 pub(super) fn check_boolean<'a>(
     target: &Shape,
+    target_snapshot: &TargetTopologySnapshot,
     tools: impl Iterator<Item = (&'a Shape, PrismResolution)>,
     result: &Shape,
     target_resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<PrismAchievedTolerance, String> {
-    let target_resolution = target_resolution
+    let target_cap = target_resolution
         .ok_or_else(|| format!("{operation}: expected a certified target resolution"))?
-        .validate()?;
-    require_budget(
-        measure(target, operation)?,
-        target_resolution.maximum_tolerance,
-        operation,
-    )?;
-    let mut cap = target_resolution.maximum_tolerance;
+        .validate()?
+        .maximum_tolerance;
+    require_budget(measure(target, operation)?, target_cap, operation)?;
+    let mut modified_cap = target_cap;
     for (tool, resolution) in tools {
         let maximum = resolution.validate()?.maximum_tolerance;
         require_budget(measure(tool, operation)?, maximum, operation)?;
-        cap = cap.min(maximum);
+        modified_cap = modified_cap.min(maximum);
     }
-    let achieved = measure(result, operation)?;
-    require_budget(achieved, cap, operation)?;
-    Ok(achieved)
+    // Untouched target entities keep their certified target cap; newly created or widened
+    // entities must satisfy the tighter modified cap derived from the participating tools (#4234).
+    Ok(PrismAchievedTolerance {
+        vertex: check_scoped(
+            result,
+            target_snapshot,
+            ShapeEnum::Vertex,
+            target_cap,
+            modified_cap,
+            operation,
+        )?,
+        edge: check_scoped(
+            result,
+            target_snapshot,
+            ShapeEnum::Edge,
+            target_cap,
+            modified_cap,
+            operation,
+        )?,
+        face: check_scoped(
+            result,
+            target_snapshot,
+            ShapeEnum::Face,
+            target_cap,
+            modified_cap,
+            operation,
+        )?,
+    })
+}
+
+fn check_scoped(
+    result: &Shape,
+    target_snapshot: &TargetTopologySnapshot,
+    kind: ShapeEnum,
+    target_cap: f64,
+    modified_cap: f64,
+    operation: &str,
+) -> Result<f64, String> {
+    let label = kind_label(kind);
+    let mut max_tol: f64 = 0.;
+    for entity in entities(result, kind)? {
+        let tol = entity_tolerance(&entity, kind, operation)?;
+        let cap = if target_snapshot.is_unchanged_entity(kind, &entity, tol) {
+            target_cap
+        } else {
+            modified_cap
+        };
+        if tol > cap {
+            return Err(format!(
+                "{operation} {label} tolerance {tol}: expected at most {cap}"
+            ));
+        }
+        max_tol = max_tol.max(tol);
+    }
+    Ok(max_tol)
+}
+
+fn kind_label(kind: ShapeEnum) -> &'static str {
+    match kind {
+        ShapeEnum::Vertex => "vertex",
+        ShapeEnum::Edge => "edge",
+        ShapeEnum::Face => "face",
+        _ => "entity",
+    }
+}
+
+fn entity_tolerance(entity: &Shape, kind: ShapeEnum, operation: &str) -> Result<f64, String> {
+    let tolerance = match kind {
+        ShapeEnum::Vertex => {
+            BRepTool::vertex_tolerance(&topods::vertex(entity).map_err(|error| error.to_string())?)
+        }
+        ShapeEnum::Edge => {
+            BRepTool::edge_tolerance(&topods::edge(entity).map_err(|error| error.to_string())?)
+        }
+        ShapeEnum::Face => {
+            BRepTool::face_tolerance(&topods::face(entity).map_err(|error| error.to_string())?)
+        }
+        _ => {
+            return Err(format!(
+                "{operation} tolerance kind {kind:?}: expected vertex, edge or face"
+            ));
+        }
+    }
+    .map_err(|error| error.to_string())?;
+    if !tolerance.is_finite() || tolerance < 0. {
+        return Err(format!(
+            "{operation} {kind:?} tolerance {tolerance}: expected finite nonnegative value"
+        ));
+    }
+    Ok(tolerance)
 }
 
 fn require_budget(
@@ -101,28 +189,7 @@ pub(super) fn measure(shape: &Shape, operation: &str) -> Result<PrismAchievedTol
 fn maximum(shape: &Shape, kind: ShapeEnum, operation: &str) -> Result<f64, String> {
     let mut maximum: f64 = 0.;
     for entity in entities(shape, kind)? {
-        let tolerance = match kind {
-            ShapeEnum::Vertex => BRepTool::vertex_tolerance(
-                &topods::vertex(&entity).map_err(|error| error.to_string())?,
-            ),
-            ShapeEnum::Edge => {
-                BRepTool::edge_tolerance(&topods::edge(&entity).map_err(|error| error.to_string())?)
-            }
-            ShapeEnum::Face => {
-                BRepTool::face_tolerance(&topods::face(&entity).map_err(|error| error.to_string())?)
-            }
-            _ => {
-                return Err(format!(
-                    "{operation} tolerance kind {kind:?}: expected vertex, edge or face"
-                ));
-            }
-        }
-        .map_err(|error| error.to_string())?;
-        if !tolerance.is_finite() || tolerance < 0. {
-            return Err(format!(
-                "{operation} {kind:?} tolerance {tolerance}: expected finite nonnegative value"
-            ));
-        }
+        let tolerance = entity_tolerance(&entity, kind, operation)?;
         maximum = maximum.max(tolerance);
     }
     Ok(maximum)
