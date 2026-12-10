@@ -12,7 +12,7 @@ use crate::{
         work_geometry::{DatumLength, WorkPointReference},
         work_plane::WorkPlaneReference,
     },
-    kernel::{PrismResolution, PrismResolutionPolicy},
+    kernel::PrismResolutionPolicy,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
@@ -340,6 +340,35 @@ pub(crate) fn resolve_body_and_face(
     Ok((body, face))
 }
 
+pub(crate) fn decode_opt_key(
+    v: &Value,
+    b64_field: &str,
+    hex_field: &str,
+) -> Result<Option<Vec<u8>>, DomainError> {
+    if let Some(raw) = v.get(b64_field).and_then(Value::as_str) {
+        return STANDARD
+            .decode(raw)
+            .map(Some)
+            .map_err(|e| wire_err(b64_field, e));
+    }
+    if let Some(raw) = v.get(hex_field).and_then(Value::as_str) {
+        return decode_hex_bytes(hex_field, raw.trim()).map(Some);
+    }
+    Ok(None)
+}
+
+pub(crate) fn decode_ref_keys(
+    v: &Value,
+    b64_field: &str,
+    hex_field: &str,
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let b64 = decode_key_list(v, b64_field)?;
+    if !b64.is_empty() {
+        return Ok(b64);
+    }
+    decode_hex_key_list(v, hex_field)
+}
+
 fn decode_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
     let Some(arr) = v.get(field).and_then(Value::as_array) else {
         return Ok(Vec::new());
@@ -412,19 +441,19 @@ pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 
     Ok(arr)
 }
 
-fn default_policy() -> PrismResolutionPolicy {
-    let reference = PrismResolution {
-        version: 1,
-        weld: crate::tolerances::COARSE_SOLVER_TOL,
-        sew: crate::tolerances::COARSE_SOLVER_TOL,
-        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        display_chordal: 1.0e-2,
-        display_angular: 0.25,
-        maximum_tolerance: 1.0e-2,
-    };
-    PrismResolutionPolicy::ModelRelative {
-        reference,
-        reference_size: 10.0,
-        minimum_size: 1.0e-2,
+pub(crate) fn parse_hole_origin_plane(
+    raw: &str,
+    subject: &str,
+) -> Result<crate::feature::hole::HoleOriginPlane, DomainError> {
+    use crate::feature::hole::HoleOriginPlane;
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "xy" => Ok(HoleOriginPlane::Xy),
+        "xz" => Ok(HoleOriginPlane::Xz),
+        "yz" => Ok(HoleOriginPlane::Yz),
+        other => Err(wire_err(format!("{subject} {other:?}"), "XY, XZ, or YZ")),
     }
+}
+
+fn default_policy() -> PrismResolutionPolicy {
+    crate::eval::default_part_policy()
 }

@@ -9,8 +9,8 @@ use crate::{
         work_geometry::DatumLength,
     },
     kernel::{
-        NamedSolid, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
-        inspect_named_cylinder_face_with_policy, preview_wrapped_cylinder_extrusion,
+        NamedSolid, PrismMeshOptions, inspect_named_cylinder_face_with_policy,
+        preview_wrapped_cylinder_extrusion,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -38,7 +38,7 @@ impl EvaluatedPart {
             self.document_guid(),
             face_key,
             seam_angle,
-            default_wrapped_policy(),
+            crate::eval::default_part_policy(),
         )
         .map_err(|e| wrapped_err("inspect cylindrical face", e))?;
         Ok(info.is_some())
@@ -54,7 +54,7 @@ impl EvaluatedPart {
         depth: f64,
         flipped: bool,
     ) -> Result<usize, DomainError> {
-        let policy = default_wrapped_policy();
+        let policy = crate::eval::default_part_policy();
         let regions = doc.discover_sketch_profiles(sketch_id, policy)?;
         let selection = regions
             .get(profile_index)
@@ -118,23 +118,6 @@ impl EvaluatedPart {
             "wrapped cylinder face key",
             "an active solid face reference key in the evaluated part",
         ))
-    }
-}
-
-fn default_wrapped_policy() -> PrismResolutionPolicy {
-    let reference = PrismResolution {
-        version: 1,
-        weld: crate::tolerances::COARSE_SOLVER_TOL,
-        sew: crate::tolerances::COARSE_SOLVER_TOL,
-        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        display_chordal: 1.0e-2,
-        display_angular: 0.25,
-        maximum_tolerance: 1.0e-2,
-    };
-    PrismResolutionPolicy::ModelRelative {
-        reference,
-        reference_size: 10.0,
-        minimum_size: 1.0e-2,
     }
 }
 
