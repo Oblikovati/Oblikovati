@@ -33,6 +33,9 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::SurfacePrimitive
         | K::SetPlanar
         | K::SurfaceOffset => super::sections_f04_f07::build_f04_sections(kind),
+        K::SurfaceFillet | K::FreeformBlend | K::Flange | K::BallCorner | K::TubeFlange => {
+            super::sections_f04_f07::build_f05_sections(kind)
+        }
     }
 }
 
