@@ -301,4 +301,76 @@ fn surfacing_p0_rejects_invalid_inputs_with_named_declines() {
         json!({ "enabled": true, "workPlaneRef": "origin/plane/xz", "centerlineContinuity": "g9" }),
     );
     assert!(err_cont.contains("g9"), "unexpected: {err_cont}");
+
+    let err_prop = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": "cvSculpt",
+            "args": {
+                "baseSurface": planar_patch_json(),
+                "proportional": {
+                    "uIndex": 0,
+                    "vIndex": 0,
+                    "deltaUvn": [0.0, 0.0, 1.0],
+                    "radius": -2.0,
+                    "falloff": "smooth"
+                }
+            }
+        }),
+    );
+    assert!(err_prop.contains("radius"), "unexpected: {err_prop}");
+}
+
+#[test]
+fn surfacing_f02_proportional_cv_sculpt_smooth_falloff_persists() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SurfacingTestGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "PropCvSculpt" }),
+    );
+    let added = call(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": "cvSculpt",
+            "args": {
+                "name": "ProportionalCrown",
+                "baseSurface": planar_patch_json(),
+                "proportional": {
+                    "uIndex": 1,
+                    "vIndex": 1,
+                    "deltaUvn": [0.0, 0.0, 1.5],
+                    "radius": 5.0,
+                    "falloff": "smooth"
+                }
+            }
+        }),
+    );
+    assert_eq!(added["name"], "ProportionalCrown");
+    let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(bodies, 1);
+    call(
+        &host,
+        METHOD_DOCUMENTS_SAVE_AS,
+        json!({ "newFullDocumentName": "prop-cv.opd" }),
+    );
+    call(
+        &host,
+        METHOD_DOCUMENTS_OPEN,
+        json!({ "fullDocumentName": "prop-cv.opd" }),
+    );
+    assert_eq!(
+        call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 }

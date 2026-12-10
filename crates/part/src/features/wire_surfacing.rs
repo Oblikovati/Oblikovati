@@ -10,17 +10,15 @@ use crate::{
         FeatureId,
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
-        surfacing_feature::{CvSculptOffset, SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
     },
     features::{
         wire_ext::{body_key_and_topo, decode_hex_key, parse_tolerance_mm, work_surfaces_snapshot},
         wire_helpers::wire_err,
+        wire_surfacing_cv::parse_cv_sculpt_args,
     },
     kernel::body_queries::hex_key,
-    surfacing::{
-        NurbsCurve3D,
-        primary_surfaces::{NurbsSurfacePatch, SkinOptions},
-    },
+    surfacing::{NurbsCurve3D, primary_surfaces::SkinOptions},
 };
 use oblikovati_api::wire::{
     FeatureDetail, FeatureInfo, FeatureOutputs, METHOD_SYMMETRY_GET, METHOD_SYMMETRY_REALIZE,
@@ -111,21 +109,6 @@ fn parse_primitive_args(p: &Value) -> Result<(Option<String>, SurfacingOperation
         }
     };
     Ok((args.name, op))
-}
-
-fn parse_cv_sculpt_args(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: CvSculptWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("cvSculpt", e))?;
-    if args.offsets.is_empty() {
-        return Err(wire_err("cvSculpt", "at least one CV offset"));
-    }
-    Ok((
-        args.name,
-        SurfacingOperation::CvSculpt {
-            base_surface: args.base_surface,
-            offsets: args.offsets,
-        },
-    ))
 }
 
 fn handle_work_surface_get(
@@ -439,13 +422,4 @@ struct PrimitiveWireArgs {
     degree: Option<usize>,
     #[serde(default)]
     spans: Option<usize>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CvSculptWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    base_surface: NurbsSurfacePatch,
-    offsets: Vec<CvSculptOffset>,
 }
