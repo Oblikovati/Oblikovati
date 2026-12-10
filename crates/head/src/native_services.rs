@@ -236,6 +236,16 @@ impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> ScriptDocumentOwner
         self.owner
             .create_wrapped_cylinder_sketch(face_key, seam_angle)
     }
+    fn certified_sketch_drag(
+        &mut self,
+        sketch_index: i64,
+        entities: &[u64],
+        delta_user: [f64; 2],
+        commit: bool,
+    ) -> Result<Option<()>, String> {
+        self.owner
+            .certified_sketch_drag(sketch_index, entities, delta_user, commit)
+    }
 }
 
 impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> crate::HeadSketchWork

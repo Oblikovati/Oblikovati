@@ -106,6 +106,22 @@ impl ColumnPivotedQr {
         }
         Ok(projected)
     }
+
+    /// Build an orthonormal basis for the nullspace of the transposed factor (`Q[:, rank..rows]`).
+    /// Example: `let basis = qr.nullspace_basis()?;`.
+    pub fn nullspace_basis(&self) -> Result<Vec<Vec<f64>>, LinearAlgebraError> {
+        let rows = self.triangular.len();
+        let mut basis = Vec::with_capacity(rows.saturating_sub(self.rank()));
+        for col in self.rank()..rows {
+            let mut vec = vec![0.0; rows];
+            vec[col] = 1.0;
+            for (pivot, reflector) in self.reflectors.iter().enumerate().rev() {
+                reflector::apply(&mut vec[pivot..], reflector)?;
+            }
+            basis.push(vec);
+        }
+        Ok(basis)
+    }
     /// Measure each unit coordinate's squared distance from the factored column space.
     /// Example: `let freedom = qr.coordinate_projection_residuals()?;`.
     pub fn coordinate_projection_residuals(&self) -> Result<Vec<f64>, LinearAlgebraError> {

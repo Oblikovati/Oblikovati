@@ -42,6 +42,7 @@ fn add_constraint_kind(
 ) -> Result<(), DomainError> {
     match kind {
         "ground" => add_ground(geom, cid, entities),
+        "fix" => add_fix(geom, cid, entities),
         "horizontal" => geom
             .add_horizontal_constraint(cid, line_endpoints(geom, entities)?)
             .map_err(sketch_err),
@@ -49,8 +50,27 @@ fn add_constraint_kind(
             .add_vertical_constraint(cid, line_endpoints(geom, entities)?)
             .map_err(sketch_err),
         "coincident" => add_coincident(geom, cid, entities),
+        "pointOnCircle" | "pointOnCurve" | "onCurve" => add_point_on_curve(geom, cid, entities),
         other => Err(sketch_err(format!("unsupported constraint kind {other:?}"))),
     }
+}
+
+fn add_fix(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
+    let target = *entities.first().ok_or_else(|| sketch_err("fix entity"))?;
+    let pt = center_or_point(geom, SketchEntityId(target));
+    geom.add_fix_point(cid, pt).map_err(sketch_err)
+}
+
+fn add_point_on_curve(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
+    if entities.len() < 2 {
+        return Err(sketch_err("pointOnCurve requires [point, curve]"));
+    }
+    geom.add_point_on_circular_curve(
+        cid,
+        SketchEntityId(entities[0]),
+        SketchEntityId(entities[1]),
+    )
+    .map_err(sketch_err)
 }
 
 fn add_ground(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {

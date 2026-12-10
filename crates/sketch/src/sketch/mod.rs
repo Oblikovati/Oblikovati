@@ -268,6 +268,33 @@ impl Sketch2D {
             PlanarConstraint::Ground { points: vec![pt] },
         )
     }
+    /// Fix a point at its current coordinates without exposing `PlanarConstraint`.
+    pub fn add_fix_point(
+        &mut self,
+        constraint_id: u64,
+        point: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        let pt = *self.point(point)?;
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::Fix {
+                point,
+                position: pt.position,
+            },
+        )
+    }
+    /// Constrain a point to lie on a circle or arc without exposing `PlanarConstraint`.
+    pub fn add_point_on_circular_curve(
+        &mut self,
+        constraint_id: u64,
+        point: SketchEntityId,
+        curve: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::PointOnCircularCurve { point, curve },
+        )
+    }
     /// Add an aligned distance dimension driven by parameter `parameter_id`.
     pub fn add_distance_parameter(
         &mut self,
@@ -364,7 +391,8 @@ mod conditional_root;
 pub use conditional_root::{ConditionalSketchRoot, FixedCoordinateAssumption};
 mod conditional_affine;
 pub use conditional_affine::{
-    CertifiedRoundedSketchOptimum, ConditionalSketchAffineOptimum, ConditionalSketchAffineSystem,
+    CertifiedConstrainedDrag, CertifiedDragKind, CertifiedRoundedSketchOptimum,
+    ConditionalSketchAffineOptimum, ConditionalSketchAffineSystem, ConstrainedDragOutcome,
     DEFAULT_AFFINE_DRAG_LIMITS, SketchAffineError, SketchDragDecline, SketchDragOutcome,
 };
 

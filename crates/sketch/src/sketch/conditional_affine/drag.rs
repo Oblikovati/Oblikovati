@@ -43,6 +43,22 @@ pub enum SketchDragDecline {
         tolerance: f64,
     },
     ResourceLimit(String),
+    SingularConstraint {
+        rows: usize,
+        rank: usize,
+    },
+    NonMinimalStationary {
+        min_eigenvalue: f64,
+    },
+    IndeterminateCurvature {
+        min_eigenvalue: f64,
+    },
+    UnavailableCoordinate {
+        free_directions: usize,
+    },
+    NotConverged {
+        kkt_residual: f64,
+    },
     Cancelled,
     InvalidInput(String),
 }
@@ -112,7 +128,7 @@ impl Sketch2D {
     }
 }
 
-fn validate_drag_targets(
+pub(super) fn validate_drag_targets(
     sketch: &Sketch2D,
     targets: &[SketchPoint2D],
 ) -> Result<Vec<(usize, f64)>, SketchError> {
@@ -136,7 +152,10 @@ fn validate_drag_targets(
     Ok(preferences)
 }
 
-fn validate_drag_anchors(sketch: &Sketch2D, anchors: &[SketchPoint2D]) -> Result<(), SketchError> {
+pub(super) fn validate_drag_anchors(
+    sketch: &Sketch2D,
+    anchors: &[SketchPoint2D],
+) -> Result<(), SketchError> {
     let mut seen = BTreeSet::new();
     for anchor in anchors {
         if !seen.insert(anchor.id) || !anchor.position.iter().all(|value| value.is_finite()) {
@@ -159,7 +178,7 @@ fn point_index(sketch: &Sketch2D, id: SketchEntityId) -> Result<usize, SketchErr
         })
 }
 
-fn blocked_anchor(
+pub(super) fn blocked_anchor(
     anchors: &[SketchPoint2D],
     targets: &[SketchPoint2D],
 ) -> Option<SketchDragDecline> {
@@ -202,7 +221,7 @@ fn axis_distance_targets(
     Ok(targets)
 }
 
-fn drag_domain_box(
+pub(super) fn drag_domain_box(
     initial: &[f64],
     preferences: &[(usize, f64)],
     sketch: &Sketch2D,
