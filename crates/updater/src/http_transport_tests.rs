@@ -2,7 +2,7 @@
 //! Unit tests for `SystemHttpTransport` loopback URL parsing, HTTP response validation, and curl trailers.
 
 use super::http_transport::{
-    parse_curl_range_stdout, parse_http_response, parse_loopback_http_url,
+    connect_loopback, parse_curl_range_stdout, parse_http_response, parse_loopback_http_url,
 };
 
 #[test]
@@ -50,4 +50,5 @@ fn parses_loopback_urls_and_curl_range_trailers_and_http_errors() {
         )
         .is_err()
     );
+    assert!(connect_loopback("not-a-socket-addr").is_err());
 }

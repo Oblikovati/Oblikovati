@@ -3,12 +3,12 @@
 
 use crate::{
     areas::{BddArea, discover_features, resolve_feature_path},
-    driver::LaunchMode,
+    driver::{LaunchMode, await_automation_addr, effective_child_env},
     input::{InputChannelProvenance, InputProvenanceLedger},
     snapshot::{resolve_root_with, validate_gate_filters, verify_required},
     wait::pump_until,
 };
-use std::time::Duration;
+use std::{io::Cursor, path::Path, time::Duration};
 
 #[test]
 fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
@@ -84,4 +84,42 @@ fn pump_until_succeeds_within_budget_and_fails_on_timeout() {
 
     let err = pump_until("never", 2, Duration::ZERO, |_| Ok(()), || Ok(false)).unwrap_err();
     assert!(err.contains("within 2 frame(s)"), "{err}");
+}
+
+#[test]
+fn effective_child_env_disables_auto_update_isolates_config_and_honors_overrides() {
+    let defaults = effective_child_env(Some(Path::new("/tmp/obk-cfg")), &[]);
+    assert_eq!(
+        defaults,
+        vec![
+            ("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "1".into()),
+            ("OBK_CONFIG_DIR".into(), "/tmp/obk-cfg".into()),
+        ]
+    );
+    let overridden = effective_child_env(
+        Some(Path::new("/tmp/obk-cfg")),
+        &[
+            ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "0"),
+            ("OBK_CONFIG_DIR", "/custom/cfg"),
+        ],
+    );
+    assert_eq!(
+        overridden,
+        vec![
+            ("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "0".into()),
+            ("OBK_CONFIG_DIR".into(), "/custom/cfg".into()),
+        ]
+    );
+}
+
+#[test]
+fn await_automation_addr_extracts_address_and_rejects_early_eof() {
+    let data = Cursor::new(b"startup log\nOBK_AUTOMATION_ADDR=127.0.0.1:41234\ntrailing\n");
+    let (addr, drain) = await_automation_addr(data, Duration::from_secs(2)).unwrap();
+    assert_eq!(addr, "127.0.0.1:41234");
+    drain.join().unwrap();
+
+    let empty = Cursor::new(b"no addr here\n");
+    let err = await_automation_addr(empty, Duration::from_secs(2)).unwrap_err();
+    assert!(err.contains("OBK_AUTOMATION_ADDR"), "{err}");
 }
