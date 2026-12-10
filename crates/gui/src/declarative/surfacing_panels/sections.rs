@@ -1,122 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative `oblikovati-command-core` `PropertyPanelSpec` definitions for Class-A
-//! Advanced Surfacing tools (#4248, #4249).
+//! Declarative `PanelSection` builders for Class-A Surfacing tools (F01-F03).
 
-use oblikovati_command_core::{
-    PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
-};
+use super::SurfacingPanelKind as K;
+use oblikovati_command_core::{PanelControlSpec, PanelSection, SelectorKind};
 use oblikovati_foundation::Dimension;
 
-/// Declarative Class-A Surfacing tool panels rendered by [`super::GenericPropertyPanel`].
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum SurfacingPanelKind {
-    // F01 (#4248): Foundations, Construction Aids, Pick Filters & Viewport Navigation
-    ConstructionPlane,
-    ConstructionPoint,
-    ConstructionVector,
-    PickFilter,
-    StudioCamera,
-    // F02 (#4249): Transforms, CV Manipulation & Symmetry Modeling
-    SymmetryPlane,
-    CvSculpt,
-    MoveCvNormal,
-    ProportionalCvMod,
-    TransformObject,
-    SetPivot,
-    SurfaceArray,
-}
-
-impl SurfacingPanelKind {
-    /// Complete ordered list of every declarative Surfacing panel kind.
-    pub const ALL: &'static [Self] = &[
-        Self::ConstructionPlane,
-        Self::ConstructionPoint,
-        Self::ConstructionVector,
-        Self::PickFilter,
-        Self::StudioCamera,
-        Self::SymmetryPlane,
-        Self::CvSculpt,
-        Self::MoveCvNormal,
-        Self::ProportionalCvMod,
-        Self::TransformObject,
-        Self::SetPivot,
-        Self::SurfaceArray,
-    ];
-
-    /// Canonical command ID for this surfacing panel.
-    pub const fn command_id(self) -> &'static str {
-        match self {
-            Self::ConstructionPlane => "Surfacing.ConstructionPlane",
-            Self::ConstructionPoint => "Surfacing.ConstructionPoint",
-            Self::ConstructionVector => "Surfacing.ConstructionVector",
-            Self::PickFilter => "Surfacing.PickFilter",
-            Self::StudioCamera => "Surfacing.StudioCamera",
-            Self::SymmetryPlane => "Surfacing.SymmetryPlane",
-            Self::CvSculpt => "Surfacing.CvSculpt",
-            Self::MoveCvNormal => "Surfacing.MoveCvNormal",
-            Self::ProportionalCvMod => "Surfacing.ProportionalCvMod",
-            Self::TransformObject => "Surfacing.TransformObject",
-            Self::SetPivot => "Surfacing.SetPivot",
-            Self::SurfaceArray => "Surfacing.SurfaceArray",
-        }
-    }
-
-    /// Resolve a canonical command ID back into its [`SurfacingPanelKind`].
-    pub fn from_command_id(id: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|k| k.command_id() == id)
-    }
-
-    /// Human-readable panel title displayed in the docked `Properties` panel and AccessKit tree.
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::ConstructionPlane => "Construction Plane",
-            Self::ConstructionPoint => "Construction Point",
-            Self::ConstructionVector => "Construction Vector",
-            Self::PickFilter => "Pick Filter",
-            Self::StudioCamera => "Studio Camera",
-            Self::SymmetryPlane => "Symmetry Plane",
-            Self::CvSculpt => "CV Sculpt",
-            Self::MoveCvNormal => "Move CV Normal",
-            Self::ProportionalCvMod => "Proportional CV",
-            Self::TransformObject => "Transform Object",
-            Self::SetPivot => "Set Pivot",
-            Self::SurfaceArray => "Surface Array",
-        }
-    }
-
-    /// Status-bar and AccessKit prompt shown while the panel awaits viewport picks.
-    pub const fn prompt(self) -> &'static str {
-        match self {
-            Self::ConstructionPlane => "Select reference plane or face and specify offset",
-            Self::ConstructionPoint => "Pick 3D position or curve keypoint for construction point",
-            Self::ConstructionVector => "Pick origin and direction for construction vector",
-            Self::PickFilter => "Choose active surfacing pick filter (Object, CV, Hull, Edge, COS)",
-            Self::StudioCamera => "Configure studio camera lens, clipping, and true-scale view",
-            Self::SymmetryPlane => "Select symmetry work plane and centerline continuity",
-            Self::CvSculpt => "Select surface CVs and drag in XYZ, NUV, or Slide frame",
-            Self::MoveCvNormal => "Select surface CVs to displace along local surface normal",
-            Self::ProportionalCvMod => "Select anchor CV and adjust falloff radius and profile",
-            Self::TransformObject => "Select curves or surfaces to translate, rotate, or scale",
-            Self::SetPivot => "Pick new object pivot point and local axes orientation",
-            Self::SurfaceArray => "Select source geometry and surface or path array count",
-        }
-    }
-
-    /// Build the canonical [`PropertyPanelSpec`] rendered by [`super::GenericPropertyPanel`].
-    pub fn panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let title = match mode {
-            ToolLaunchMode::Create => self.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", self.title()),
-        };
-        let mut spec = PropertyPanelSpec::new(self.command_id(), title);
-        spec.sections = build_sections(self);
-        spec
-    }
-}
-
-fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
+pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
     match kind {
-        SurfacingPanelKind::ConstructionPlane => vec![section(
+        K::ConstructionPlane
+        | K::ConstructionPoint
+        | K::ConstructionVector
+        | K::PickFilter
+        | K::StudioCamera => build_f01_sections(kind),
+        K::SymmetryPlane
+        | K::CvSculpt
+        | K::MoveCvNormal
+        | K::ProportionalCvMod
+        | K::TransformObject
+        | K::SetPivot
+        | K::SurfaceArray => build_f02_sections(kind),
+        K::CvCurve
+        | K::EditPointCurve
+        | K::KeypointCurve
+        | K::BlendCurve
+        | K::CurveFillet
+        | K::OffsetCurve
+        | K::SectionCurve => build_f03_sections(kind),
+    }
+}
+
+fn build_f01_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::ConstructionPlane => vec![section(
             "plane_ref",
             "Reference",
             vec![
@@ -131,7 +46,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("flip_normal", "Flip Normal", false),
             ],
         )],
-        SurfacingPanelKind::ConstructionPoint => vec![section(
+        K::ConstructionPoint => vec![section(
             "point_def",
             "Position",
             vec![
@@ -146,7 +61,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 quantity("z", "Z", Dimension::Length, "0 mm"),
             ],
         )],
-        SurfacingPanelKind::ConstructionVector => vec![section(
+        K::ConstructionVector => vec![section(
             "vector_def",
             "Vector",
             vec![
@@ -160,7 +75,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("reverse", "Reverse Direction", false),
             ],
         )],
-        SurfacingPanelKind::PickFilter => vec![section(
+        K::PickFilter => vec![section(
             "pick_mode",
             "Filter",
             vec![
@@ -183,7 +98,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("pick_visible_only", "Visible Only", true),
             ],
         )],
-        SurfacingPanelKind::StudioCamera => vec![section(
+        K::StudioCamera => vec![section(
             "camera",
             "Camera",
             vec![
@@ -192,7 +107,13 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("true_scale", "1:1 True Scale", false),
             ],
         )],
-        SurfacingPanelKind::SymmetryPlane => vec![section(
+        _ => Vec::new(),
+    }
+}
+
+fn build_f02_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::SymmetryPlane => vec![section(
             "symmetry",
             "Symmetry",
             vec![
@@ -213,7 +134,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("show_zebra", "Show Zebra Stripes", false),
             ],
         )],
-        SurfacingPanelKind::CvSculpt => vec![section(
+        K::CvSculpt => vec![section(
             "cv_sculpt",
             "CV Displacement",
             vec![
@@ -224,7 +145,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 quantity("delta_n", "Delta N", Dimension::Length, "10 mm"),
             ],
         )],
-        SurfacingPanelKind::MoveCvNormal => vec![section(
+        K::MoveCvNormal => vec![section(
             "move_cv_normal",
             "Normal Offset",
             vec![
@@ -233,7 +154,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("preserve_tangent", "Lock Boundary Tangents", true),
             ],
         )],
-        SurfacingPanelKind::ProportionalCvMod => vec![section(
+        K::ProportionalCvMod => vec![section(
             "proportional_cv",
             "Proportional Falloff",
             vec![
@@ -248,7 +169,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 quantity("delta_n", "Crown Offset", Dimension::Length, "10 mm"),
             ],
         )],
-        SurfacingPanelKind::TransformObject => vec![section(
+        K::TransformObject => vec![section(
             "transform",
             "Transform",
             vec![
@@ -263,7 +184,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 quantity("angle", "Angle", Dimension::Angle, "0 deg"),
             ],
         )],
-        SurfacingPanelKind::SetPivot => vec![section(
+        K::SetPivot => vec![section(
             "pivot",
             "Pivot & Local Axes",
             vec![
@@ -277,7 +198,7 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 toggle("align_to_plane", "Align Local Axes to Work Plane", false),
             ],
         )],
-        SurfacingPanelKind::SurfaceArray => vec![section(
+        K::SurfaceArray => vec![section(
             "array",
             "Array Layout",
             vec![
@@ -292,10 +213,114 @@ fn build_sections(kind: SurfacingPanelKind) -> Vec<PanelSection> {
                 quantity("spacing", "Spacing", Dimension::Length, "25 mm"),
             ],
         )],
+        _ => Vec::new(),
     }
 }
 
-fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+fn build_f03_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::CvCurve => vec![section(
+            "cv_curve",
+            "CV Curve",
+            vec![
+                choice("degree", "Degree", &["1", "2", "3", "5", "7"], "3"),
+                choice("knots", "Knot Spacing", &["Chord", "Uniform"], "Chord"),
+                toggle("closed", "Closed Periodic", false),
+            ],
+        )],
+        K::EditPointCurve => vec![section(
+            "ep_curve",
+            "Edit-Point Curve",
+            vec![
+                choice("degree", "Degree", &["2", "3", "5"], "3"),
+                choice(
+                    "param",
+                    "Parameterization",
+                    &["Chord", "Centripetal", "Uniform"],
+                    "Chord",
+                ),
+                toggle("show_comb", "Show Curvature Comb", false),
+            ],
+        )],
+        K::KeypointCurve => vec![section(
+            "kp_curve",
+            "Keypoint Shape",
+            vec![
+                choice(
+                    "shape",
+                    "Primitive",
+                    &["Line", "3-Point Arc", "Circle", "Ellipse"],
+                    "3-Point Arc",
+                ),
+                quantity("radius", "Radius", Dimension::Length, "25 mm"),
+                quantity("sweep", "Sweep Angle", Dimension::Angle, "180 deg"),
+            ],
+        )],
+        K::BlendCurve => vec![section(
+            "blend_curve",
+            "Class-A Blend",
+            vec![
+                selector("curves", "Input Curves", SelectorKind::Edge, 2, Some(2)),
+                choice(
+                    "start_continuity",
+                    "Start Continuity",
+                    &["G0", "G1", "G2", "G3"],
+                    "G2",
+                ),
+                choice(
+                    "end_continuity",
+                    "End Continuity",
+                    &["G0", "G1", "G2", "G3"],
+                    "G2",
+                ),
+                quantity("start_scale", "Start Scale", Dimension::Unitless, "1.0"),
+                quantity("end_scale", "End Scale", Dimension::Unitless, "1.0"),
+            ],
+        )],
+        K::CurveFillet => vec![section(
+            "curve_fillet",
+            "Curve Fillet",
+            vec![
+                selector("curves", "Curves", SelectorKind::Edge, 2, Some(2)),
+                quantity("radius", "Radius", Dimension::Length, "15 mm"),
+                choice(
+                    "continuity",
+                    "Continuity",
+                    &["Circular", "G2 Curvature", "G3"],
+                    "G2 Curvature",
+                ),
+                toggle("trim_inputs", "Trim Original Curves", true),
+            ],
+        )],
+        K::OffsetCurve => vec![section(
+            "offset_curve",
+            "Offset Curve",
+            vec![
+                selector("curve", "Source Curve", SelectorKind::Edge, 1, Some(1)),
+                quantity("distance", "Offset Distance", Dimension::Length, "10 mm"),
+                toggle("both_sides", "Both Sides", false),
+            ],
+        )],
+        K::SectionCurve => vec![section(
+            "section_curve",
+            "Section Curve",
+            vec![
+                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                selector(
+                    "plane",
+                    "Cutting Plane",
+                    SelectorKind::WorkPlane,
+                    1,
+                    Some(1),
+                ),
+                choice("degree", "Fit Degree", &["2", "3", "5"], "3"),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
+
+pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
     PanelSection {
         id: id.into(),
         title: title.into(),
@@ -304,7 +329,7 @@ fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSecti
     }
 }
 
-fn selector(
+pub(super) fn selector(
     id: &str,
     label: &str,
     kind: SelectorKind,
@@ -321,7 +346,12 @@ fn selector(
     }
 }
 
-fn quantity(id: &str, label: &str, dimension: Dimension, expr: &str) -> PanelControlSpec {
+pub(super) fn quantity(
+    id: &str,
+    label: &str,
+    dimension: Dimension,
+    expr: &str,
+) -> PanelControlSpec {
     PanelControlSpec::QuantityInput {
         id: id.into(),
         label: label.into(),
@@ -331,7 +361,7 @@ fn quantity(id: &str, label: &str, dimension: Dimension, expr: &str) -> PanelCon
     }
 }
 
-fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
+pub(super) fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
@@ -341,7 +371,7 @@ fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelContr
     }
 }
 
-fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+pub(super) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     PanelControlSpec::Toggle {
         id: id.into(),
         label: label.into(),
@@ -349,7 +379,7 @@ fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     }
 }
 
-fn text(id: &str, label: &str, value: &str) -> PanelControlSpec {
+pub(super) fn text(id: &str, label: &str, value: &str) -> PanelControlSpec {
     PanelControlSpec::TextInput {
         id: id.into(),
         label: label.into(),
