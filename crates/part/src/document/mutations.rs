@@ -33,6 +33,32 @@ impl PartDocument {
         Ok(pid)
     }
 
+    /// Add an auto-named model parameter (`d0`, `d1`, ...) backed by `expression` and return
+    /// `(id, name, value_in_working_units)`.
+    pub fn add_model_parameter(
+        &mut self,
+        expression: &str,
+    ) -> Result<(u64, String, f64), DomainError> {
+        let mut ordinal = 0u64;
+        while self.parameters.find(&format!("d{ordinal}")).is_some() {
+            ordinal += 1;
+        }
+        let name = format!("d{ordinal}");
+        let id = self.allocate_id()?;
+        self.parameters
+            .insert_expression(id, &name, oblikovati_api::types::MODEL_PARAM, expression)
+            .map_err(|e| validation_err("model parameter", e))?;
+        let value = self
+            .parameters
+            .get(id)
+            .and_then(|p| p.current_value())
+            .map(|q| q.value)
+            .ok_or_else(|| validation_err(&name, "evaluated numeric dimension value"))?;
+        let pid = ParameterId::new(id)?;
+        self.on_parameters_changed(&[pid])?;
+        Ok((id, name, value))
+    }
+
     /// Update a parameter expression by name, syncing the active model state and sketches.
     pub fn set_parameter_expression(
         &mut self,

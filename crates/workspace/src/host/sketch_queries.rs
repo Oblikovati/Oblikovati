@@ -70,7 +70,10 @@ fn add_coincident(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(),
         .map_err(sketch_err)
 }
 
-fn line_endpoints(geom: &Sketch2D, entities: &[u64]) -> Result<[SketchEntityId; 2], DomainError> {
+pub(super) fn line_endpoints(
+    geom: &Sketch2D,
+    entities: &[u64],
+) -> Result<[SketchEntityId; 2], DomainError> {
     if entities.len() >= 2 {
         return Ok([SketchEntityId(entities[0]), SketchEntityId(entities[1])]);
     }
@@ -277,14 +280,14 @@ pub(super) fn sketch_dimensions(ws: &WorkspaceState, request: &[u8]) -> Result<V
 }
 
 fn collect_dimensions(doc: &PartDocument, geom: &Sketch2D) -> Vec<DimensionInfo> {
-    geom.radius_dimension_parameters()
+    geom.dimension_parameters()
         .into_iter()
         .enumerate()
-        .map(|(index, (_, pid))| build_radius_dim(doc, index as i64, pid))
+        .map(|(index, (_, kind, pid))| build_dim_info(doc, index as i64, kind, pid))
         .collect()
 }
 
-fn build_radius_dim(doc: &PartDocument, index: i64, pid: u64) -> DimensionInfo {
+fn build_dim_info(doc: &PartDocument, index: i64, kind: &str, pid: u64) -> DimensionInfo {
     let param = doc.parameters().get(pid);
     let expr = param.map(|p| p.name.clone()).unwrap_or_default();
     let value = param
@@ -293,7 +296,7 @@ fn build_radius_dim(doc: &PartDocument, index: i64, pid: u64) -> DimensionInfo {
     DimensionInfo {
         index,
         name: expr.clone(),
-        kind: "radius".into(),
+        kind: kind.into(),
         expression: expr,
         value,
         driven: false,
