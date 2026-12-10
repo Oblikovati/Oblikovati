@@ -26,6 +26,13 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::CurveFillet
         | K::OffsetCurve
         | K::SectionCurve => build_f03_sections(kind),
+        K::Skin
+        | K::Rail
+        | K::Square
+        | K::SurfaceRevolve
+        | K::SurfacePrimitive
+        | K::SetPlanar
+        | K::SurfaceOffset => super::sections_f04_f07::build_f04_sections(kind),
     }
 }
 
