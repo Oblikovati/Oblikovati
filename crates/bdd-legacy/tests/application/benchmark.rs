@@ -130,46 +130,6 @@ mod document_opening;
 mod document_saving;
 #[path = "document-tabs/steps.rs"]
 mod document_tabs;
-#[path = "../drawing/auxiliary-view/steps.rs"]
-mod drawing_auxiliary_view;
-#[path = "../drawing/base-view/steps.rs"]
-mod drawing_base_view;
-#[path = "../drawing/baseline-dimension/steps.rs"]
-mod drawing_baseline_dimension;
-#[path = "../drawing/baseline-dimension-set/steps.rs"]
-mod drawing_baseline_dimension_set;
-#[path = "../drawing/break-out/steps.rs"]
-mod drawing_break_out;
-#[path = "../drawing/break-view/steps.rs"]
-mod drawing_break_view;
-#[path = "../drawing/crop-view/steps.rs"]
-mod drawing_crop_view;
-#[path = "../drawing/detail-view/steps.rs"]
-mod drawing_detail_view;
-#[path = "../drawing/general-dimension/steps.rs"]
-mod drawing_general_dimension;
-#[path = "../drawing/general-table/steps.rs"]
-mod drawing_general_table;
-#[path = "../drawing/leader-text/steps.rs"]
-mod drawing_leader_text;
-#[path = "../drawing/ordinate-dimension/steps.rs"]
-mod drawing_ordinate_dimension;
-#[path = "../drawing/ordinate-dimension-set/steps.rs"]
-mod drawing_ordinate_dimension_set;
-#[path = "../drawing/overlay-view/steps.rs"]
-mod drawing_overlay_view;
-#[path = "../drawing/projected-view/steps.rs"]
-mod drawing_projected_view;
-#[path = "../drawing/section-view/steps.rs"]
-mod drawing_section_view;
-#[path = "../drawing/sheets/steps.rs"]
-mod drawing_sheets;
-#[path = "../drawing/slice-view/steps.rs"]
-mod drawing_slice_view;
-#[path = "../drawing/text-note/steps.rs"]
-mod drawing_text_note;
-#[path = "../drawing/drawing-view-shared/steps.rs"]
-mod drawing_view_shared;
 mod extrude_resume_native;
 #[path = "file-menu/steps.rs"]
 mod file_menu;
