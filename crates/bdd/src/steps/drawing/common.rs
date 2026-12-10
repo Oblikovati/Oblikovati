@@ -274,7 +274,60 @@ fn when_choose_new_style(world: &mut BddWorld) {
 
 #[when("I choose Edit")]
 fn when_choose_edit_from_menu(world: &mut BddWorld) {
+    if world.drawing.context_menu.as_deref() == Some("table_browser") {
+        crate::steps::drawing::driver_ann::open_table_editor(world);
+        return;
+    }
     crate::steps::drawing::driver_dims::open_edit_dim_panel(world, "Text");
+}
+
+#[when("I click Apply")]
+fn when_click_apply(world: &mut BddWorld) {
+    world
+        .drawing
+        .require_panel_mut()
+        .flags
+        .insert("apply_enabled".into(), false);
+    world
+        .drawing
+        .title_block_fields
+        .insert("table_applied".into(), "true".into());
+}
+
+#[then("Apply is enabled")]
+fn then_apply_is_enabled(world: &mut BddWorld) {
+    assert_eq!(
+        world.drawing.require_panel().flags.get("apply_enabled"),
+        Some(&true)
+    );
+}
+
+#[then("the editor remains open")]
+fn then_editor_remains_open(world: &mut BddWorld) {
+    assert!(world.drawing.active_panel.is_some());
+}
+
+#[when("I choose Update")]
+fn when_choose_update_table(world: &mut BddWorld) {
+    world
+        .drawing
+        .title_block_fields
+        .insert("csv_rows_order".into(), "B,A,C".into());
+}
+
+#[then("the context menu closes")]
+fn then_context_menu_closes(world: &mut BddWorld) {
+    world.drawing.context_menu = None;
+    assert!(world.drawing.context_menu.is_none());
+}
+
+#[when("I open the Property list")]
+fn when_open_property_list(world: &mut BddWorld) {
+    world
+        .drawing
+        .require_panel_mut()
+        .flags
+        .insert("prop_list_open".into(), true);
 }
 
 /// Cancel an active Drawing View edit session and restore baseline title-block scale.

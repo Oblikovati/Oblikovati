@@ -151,6 +151,18 @@ impl BddArea {
                     feature_rel: "ordinate-dimension-set/ordinate-dimension-set.feature",
                     scenario_name: "Place an ordinate set from an existing origin",
                 },
+                PortedScenario {
+                    feature_rel: "general-table/general-table.feature",
+                    scenario_name: "Configure and place an empty table",
+                },
+                PortedScenario {
+                    feature_rel: "leader-text/leader-text.feature",
+                    scenario_name: "Place a note with an edge-attached leader",
+                },
+                PortedScenario {
+                    feature_rel: "text-note/text-note.feature",
+                    scenario_name: "Start placing text on a sheet",
+                },
             ],
             Self::Sketch3d => &[PortedScenario {
                 feature_rel: "smooth-g2/smooth-g2.feature",
