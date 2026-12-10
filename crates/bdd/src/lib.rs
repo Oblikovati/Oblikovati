@@ -10,6 +10,7 @@
 #![cfg_attr(test, allow(unused_crate_dependencies))]
 
 pub mod areas;
+mod binary_locator;
 pub mod driver;
 pub mod input;
 pub mod snapshot;

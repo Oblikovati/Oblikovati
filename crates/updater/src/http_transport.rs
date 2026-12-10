@@ -8,7 +8,7 @@ use crate::{
 };
 use std::{
     io::{Read, Write},
-    net::TcpStream,
+    net::{SocketAddr, TcpStream},
     process::Command,
     time::Duration,
 };
@@ -177,9 +177,14 @@ fn normalize_loopback_addr(authority: &str) -> Result<String, UpdaterError> {
     )))
 }
 
-fn connect_loopback(addr: &str) -> Result<TcpStream, UpdaterError> {
-    let stream = TcpStream::connect(addr)
+pub(crate) fn connect_loopback(addr: &str) -> Result<TcpStream, UpdaterError> {
+    let sock_addr: SocketAddr = addr
+        .parse()
+        .map_err(|e| UpdaterError::Network(format!("parse loopback {addr:?}: {e}")))?;
+    let stream = TcpStream::connect_timeout(&sock_addr, HTTP_IO_TIMEOUT)
         .map_err(|e| UpdaterError::Network(format!("connect {addr}: {e}")))?;
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(HTTP_IO_TIMEOUT));
     let _ = stream.set_write_timeout(Some(HTTP_IO_TIMEOUT));
     Ok(stream)

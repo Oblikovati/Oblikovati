@@ -2,6 +2,7 @@
 //! Black-box process launcher and typed `oblikovati-api` wire client driving the live `oblikovati`
 //! executable over loopback TCP (`--automation-listen`, default) or headless `--wire-stdio`.
 
+pub use crate::binary_locator::resolve_oblikovati_binary;
 #[cfg(target_os = "linux")]
 use crate::input::{NativeOsInput, OsWindowInfo};
 use crate::wait::{PumpOutcome, pump_until};
@@ -14,18 +15,21 @@ use serde_json::{Value, json};
 use std::{
     cell::RefCell,
     io::{BufRead, BufReader, Write},
-    net::TcpStream,
+    net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::{
-        OnceLock,
         atomic::{AtomicU64, Ordering},
+        mpsc,
     },
     time::{Duration, Instant},
 };
+use tempfile::TempDir;
 
 const CLEAN_EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 const CLEAN_EXIT_POLL: Duration = Duration::from_millis(25);
+const STARTUP_ADDR_TIMEOUT: Duration = Duration::from_secs(60);
+const WIRE_RPC_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Launch transport mode for the black-box `oblikovati` child process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,31 +86,33 @@ enum TransportIo {
 }
 
 impl TransportIo {
-    fn round_trip(&mut self, request_line: &str) -> Result<String, String> {
+    fn round_trip(&mut self, method: &str, request_line: &str) -> Result<String, String> {
         let (writer, reader): (&mut dyn Write, &mut dyn BufRead) = match self {
             Self::Stdio { writer, reader } => (writer, reader),
             Self::Tcp { writer, reader } => (writer, reader),
         };
-        write_line(writer, request_line)?;
-        read_line(reader)
+        write_line(method, writer, request_line)?;
+        read_line(method, reader)
     }
 }
 
-fn write_line(writer: &mut dyn Write, line: &str) -> Result<(), String> {
+fn write_line(method: &str, writer: &mut dyn Write, line: &str) -> Result<(), String> {
     writer
         .write_all(line.as_bytes())
         .and_then(|()| writer.write_all(b"\n"))
         .and_then(|()| writer.flush())
-        .map_err(|e| format!("wire write: {e}"))
+        .map_err(|e| format!("wire write for {method:?}: {e}"))
 }
 
-fn read_line(reader: &mut dyn BufRead) -> Result<String, String> {
+fn read_line(method: &str, reader: &mut dyn BufRead) -> Result<String, String> {
     let mut line = String::new();
     let n = reader
         .read_line(&mut line)
-        .map_err(|e| format!("wire read: {e}"))?;
+        .map_err(|e| format!("wire read for {method:?}: {e}"))?;
     if n == 0 {
-        return Err("wire EOF: oblikovati process closed connection".into());
+        return Err(format!(
+            "wire EOF for {method:?}: oblikovati process closed connection"
+        ));
     }
     Ok(line)
 }
@@ -122,7 +128,7 @@ impl WireCaller {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let line = serde_json::to_string(&WireEnvelope { id, method, params })
             .map_err(|e| format!("wire encode: {e}"))?;
-        let raw_reply = self.io.borrow_mut().round_trip(&line)?;
+        let raw_reply = self.io.borrow_mut().round_trip(method, &line)?;
         decode_reply(method, &raw_reply)
     }
 }
@@ -160,6 +166,7 @@ pub struct AppProcess {
     #[cfg(target_os = "linux")]
     window_id: RefCell<Option<u32>>,
     _stdout_drain: Option<std::thread::JoinHandle<()>>,
+    _config_dir: Option<TempDir>,
 }
 
 impl AppProcess {
@@ -175,9 +182,12 @@ impl AppProcess {
         extra_env: &[(&str, &str)],
     ) -> Result<Self, String> {
         let bin = resolve_oblikovati_binary()?;
+        let config_dir = prepare_isolated_config_dir(extra_env)?;
         match mode {
-            LaunchMode::LiveWindowTcp => Self::spawn_live_tcp(&bin, documents, extra_env),
-            LaunchMode::WireStdio => Self::spawn_stdio(&bin, documents, extra_env),
+            LaunchMode::LiveWindowTcp => {
+                Self::spawn_live_tcp(&bin, documents, extra_env, config_dir)
+            }
+            LaunchMode::WireStdio => Self::spawn_stdio(&bin, documents, extra_env, config_dir),
         }
     }
 
@@ -185,8 +195,17 @@ impl AppProcess {
         bin: &Path,
         documents: &[PathBuf],
         extra_env: &[(&str, &str)],
+        config_dir: Option<TempDir>,
     ) -> Result<Self, String> {
-        let mut child = spawn_child(bin, &["--wire-stdio"], documents, extra_env, Stdio::piped())?;
+        let dir_path = config_dir.as_ref().map(TempDir::path);
+        let mut child = spawn_child(
+            bin,
+            &["--wire-stdio"],
+            documents,
+            dir_path,
+            extra_env,
+            Stdio::piped(),
+        )?;
         let writer = child
             .stdin
             .take()
@@ -195,14 +214,16 @@ impl AppProcess {
             .stdout
             .take()
             .ok_or_else(|| "spawn --wire-stdio: missing stdout pipe".to_owned())?;
+        let io = TransportIo::Stdio {
+            writer,
+            reader: BufReader::new(stdout),
+        };
         Ok(Self::from_io(
             LaunchMode::WireStdio,
             child,
-            TransportIo::Stdio {
-                writer,
-                reader: BufReader::new(stdout),
-            },
+            io,
             None,
+            config_dir,
         ))
     }
 
@@ -210,27 +231,29 @@ impl AppProcess {
         bin: &Path,
         documents: &[PathBuf],
         extra_env: &[(&str, &str)],
+        config_dir: Option<TempDir>,
     ) -> Result<Self, String> {
-        let mut child = spawn_child(
-            bin,
-            &["--automation-listen", "127.0.0.1:0"],
-            documents,
-            extra_env,
-            Stdio::null(),
-        )?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "spawn --automation-listen: missing stdout pipe".to_owned())?;
-        let mut reader = BufReader::new(stdout);
-        let addr = read_automation_addr(&mut reader)?;
-        let drain = spawn_stdout_drain(reader);
-        let io = connect_tcp_io(&addr)?;
+        let dir_path = config_dir.as_ref().map(TempDir::path);
+        let flags = &["--automation-listen", "127.0.0.1:0"];
+        let mut child = spawn_child(bin, flags, documents, dir_path, extra_env, Stdio::null())?;
+        let stdout = match child.stdout.take() {
+            Some(out) => out,
+            None => return abort_spawn(&mut child, "spawn --automation-listen: missing stdout"),
+        };
+        let (addr, drain) = match await_automation_addr(stdout, STARTUP_ADDR_TIMEOUT) {
+            Ok(pair) => pair,
+            Err(err) => return abort_spawn(&mut child, &err),
+        };
+        let io = match connect_tcp_io(&addr) {
+            Ok(io) => io,
+            Err(err) => return abort_spawn(&mut child, &err),
+        };
         Ok(Self::from_io(
             LaunchMode::LiveWindowTcp,
             child,
             io,
             Some(drain),
+            config_dir,
         ))
     }
 
@@ -239,6 +262,7 @@ impl AppProcess {
         child: Child,
         io: TransportIo,
         stdout_drain: Option<std::thread::JoinHandle<()>>,
+        config_dir: Option<TempDir>,
     ) -> Self {
         Self {
             mode,
@@ -250,6 +274,7 @@ impl AppProcess {
             #[cfg(target_os = "linux")]
             window_id: RefCell::new(None),
             _stdout_drain: stdout_drain,
+            _config_dir: config_dir,
         }
     }
 
@@ -339,10 +364,43 @@ impl Drop for AppProcess {
     }
 }
 
+fn abort_spawn<T>(child: &mut Child, err: &str) -> Result<T, String> {
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(err.to_owned())
+}
+
+fn prepare_isolated_config_dir(extra_env: &[(&str, &str)]) -> Result<Option<TempDir>, String> {
+    let explicit = extra_env.iter().any(|(k, _)| *k == "OBK_CONFIG_DIR")
+        || std::env::var_os("OBK_CONFIG_DIR").is_some();
+    if explicit {
+        return Ok(None);
+    }
+    TempDir::new()
+        .map(Some)
+        .map_err(|e| format!("create isolated OBK_CONFIG_DIR tempdir: {e}"))
+}
+
+pub(crate) fn effective_child_env(
+    config_dir: Option<&Path>,
+    extra_env: &[(&str, &str)],
+) -> Vec<(String, String)> {
+    let mut pairs = vec![("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "1".into())];
+    if let Some(dir) = config_dir {
+        pairs.push(("OBK_CONFIG_DIR".into(), dir.to_string_lossy().into_owned()));
+    }
+    for &(key, val) in extra_env {
+        pairs.retain(|(existing, _)| existing != key);
+        pairs.push((key.to_owned(), val.to_owned()));
+    }
+    pairs
+}
+
 fn spawn_child(
     bin: &Path,
     flags: &[&str],
     documents: &[PathBuf],
+    config_dir: Option<&Path>,
     extra_env: &[(&str, &str)],
     stdin: Stdio,
 ) -> Result<Child, String> {
@@ -352,7 +410,7 @@ fn spawn_child(
         .stdin(stdin)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
-    for &(key, val) in extra_env {
+    for (key, val) in effective_child_env(config_dir, extra_env) {
         cmd.env(key, val);
     }
     cmd.spawn()
@@ -360,8 +418,15 @@ fn spawn_child(
 }
 
 fn connect_tcp_io(addr: &str) -> Result<TransportIo, String> {
-    let stream =
-        TcpStream::connect(addr).map_err(|e| format!("connect automation TCP {addr:?}: {e}"))?;
+    let sock_addr: SocketAddr = addr
+        .parse()
+        .map_err(|e| format!("parse automation TCP {addr:?}: {e}"))?;
+    let stream = TcpStream::connect_timeout(&sock_addr, WIRE_RPC_TIMEOUT)
+        .map_err(|e| format!("connect automation TCP {addr:?}: {e}"))?;
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(WIRE_RPC_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(WIRE_RPC_TIMEOUT));
     let writer = stream
         .try_clone()
         .map_err(|e| format!("clone automation TCP stream: {e}"))?;
@@ -371,16 +436,30 @@ fn connect_tcp_io(addr: &str) -> Result<TransportIo, String> {
     })
 }
 
-fn spawn_stdout_drain(mut reader: BufReader<ChildStdout>) -> std::thread::JoinHandle<()> {
-    std::thread::Builder::new()
+pub(crate) fn await_automation_addr<R>(
+    reader_src: R,
+    timeout: Duration,
+) -> Result<(String, std::thread::JoinHandle<()>), String>
+where
+    R: std::io::Read + Send + 'static,
+{
+    let (tx, rx) = mpsc::sync_channel(1);
+    let drain = std::thread::Builder::new()
         .name("obk-bdd-stdout".into())
-        .spawn(move || {
-            let mut sink = String::new();
-            while reader.read_line(&mut sink).unwrap_or(0) > 0 {
-                sink.clear();
-            }
-        })
-        .expect("spawn stdout drain thread")
+        .spawn(move || read_addr_then_drain(BufReader::new(reader_src), tx))
+        .map_err(|e| format!("spawn stdout drain thread: {e}"))?;
+    let addr = rx
+        .recv_timeout(timeout)
+        .map_err(|e| format!("wait for OBK_AUTOMATION_ADDR timed out after {timeout:?}: {e}"))??;
+    Ok((addr, drain))
+}
+
+fn read_addr_then_drain<R: BufRead>(mut reader: R, tx: mpsc::SyncSender<Result<String, String>>) {
+    let _ = tx.send(read_automation_addr(&mut reader));
+    let mut sink = String::new();
+    while reader.read_line(&mut sink).unwrap_or(0) > 0 {
+        sink.clear();
+    }
 }
 
 fn wait_for_clean_exit(child: &mut Child, timeout: Duration) -> bool {
@@ -409,81 +488,4 @@ fn read_automation_addr<R: BufRead>(reader: &mut R) -> Result<String, String> {
         }
     }
     Err("oblikovati --automation-listen exited before announcing OBK_AUTOMATION_ADDR".into())
-}
-
-/// Locate and freshly build (once per test process) the `oblikovati` binary unless `OBK_BDD_BIN` is set.
-pub fn resolve_oblikovati_binary() -> Result<PathBuf, String> {
-    if let Ok(explicit) = std::env::var("OBK_BDD_BIN") {
-        let path = PathBuf::from(explicit);
-        return path
-            .is_file()
-            .then_some(path)
-            .ok_or_else(|| "OBK_BDD_BIN: file does not exist".to_owned());
-    }
-    if std::env::var_os("CI").is_some()
-        && let Some(existing) = find_built_binary()
-    {
-        return Ok(existing);
-    }
-    build_binary_once()?;
-    find_built_binary().ok_or_else(|| {
-        "oblikovati binary not found after building oblikovati-head --bin oblikovati".into()
-    })
-}
-
-fn find_built_binary() -> Option<PathBuf> {
-    let exe_name = if cfg!(windows) {
-        "oblikovati.exe"
-    } else {
-        "oblikovati"
-    };
-    candidate_target_dirs()
-        .into_iter()
-        .map(|dir| dir.join(exe_name))
-        .find(|p| p.is_file())
-}
-
-fn candidate_target_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if let Ok(target) = std::env::var("CARGO_TARGET_DIR") {
-        dirs.push(PathBuf::from(target).join("debug"));
-    }
-    if let Ok(current) = std::env::current_exe()
-        && let Some(deps) = current.parent()
-    {
-        dirs.push(deps.to_path_buf());
-        if let Some(profile_dir) = deps.parent() {
-            dirs.push(profile_dir.to_path_buf());
-        }
-    }
-    dirs.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug"));
-    dirs
-}
-
-fn build_binary_once() -> Result<(), String> {
-    static BUILT: OnceLock<Result<(), String>> = OnceLock::new();
-    BUILT.get_or_init(run_cargo_build_head).clone()
-}
-
-fn run_cargo_build_head() -> Result<(), String> {
-    let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let status = Command::new("cargo")
-        .current_dir(&workspace_root)
-        .args([
-            "build",
-            "--locked",
-            "-p",
-            "oblikovati-head",
-            "--bin",
-            "oblikovati",
-        ])
-        .status()
-        .map_err(|e| format!("spawn cargo build oblikovati: {e}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!(
-            "cargo build --locked -p oblikovati-head --bin oblikovati failed ({status})"
-        ))
-    }
 }

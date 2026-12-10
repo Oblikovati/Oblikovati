@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Tier-3 BDD test for `application.*Update*` wire methods against a live native
-//! `oblikovati` window and an in-process Ed25519-signed mock HTTP feed (`#4315`).
+//! `oblikovati` window and an in-process Ed25519-signed mock HTTP feed (`#4315`, `#4333`).
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
@@ -19,7 +19,7 @@ use std::{
     collections::BTreeMap,
     fs,
     io::{Read, Write},
-    net::{TcpListener, TcpStream},
+    net::{Shutdown, SocketAddr, TcpListener, TcpStream},
     path::Path,
     sync::{
         Arc,
@@ -31,6 +31,7 @@ use std::{
 use tempfile::TempDir;
 
 struct MockFeed {
+    addr: SocketAddr,
     manifest_url: String,
     sig_url: String,
     pubkey_hex: String,
@@ -42,6 +43,7 @@ struct MockFeed {
 impl Drop for MockFeed {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        let _ = TcpStream::connect_timeout(&self.addr, Duration::from_millis(250));
         if let Some(h) = self.handle.take() {
             let _ = h.join();
         }
@@ -60,21 +62,13 @@ fn ephemeral_signing_key() -> SigningKey {
     SigningKey::from_bytes(&digest)
 }
 
-fn start_mock_feed(target_version: &str) -> MockFeed {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback feed");
-    let addr = listener.local_addr().expect("feed addr");
-    listener.set_nonblocking(true).expect("nonblocking");
-
-    let payload = b"oblikovati-bdd-mock-update-payload-v0.0017000.99.0".to_vec();
-    let sha = format!("{:x}", Sha256::digest(&payload));
-    let key = ephemeral_signing_key();
-    let pubkey_hex: String = key
-        .verifying_key()
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let payload_url = format!("http://{addr}/oblikovati-next.bin");
+fn build_signed_manifest(
+    target_version: &str,
+    payload_url: &str,
+    payload: &[u8],
+    key: &SigningKey,
+) -> (String, String) {
+    let sha = format!("{:x}", Sha256::digest(payload));
     let manifest = serde_json::json!({
         "format": 1,
         "channel": "stable",
@@ -104,7 +98,24 @@ fn start_mock_feed(target_version: &str) -> MockFeed {
     })
     .to_string();
     let sig = BASE64.encode(key.sign(manifest.as_bytes()).to_bytes());
+    (manifest, sig)
+}
 
+fn start_mock_feed(target_version: &str) -> MockFeed {
+    // Keep the listener blocking (#4333): on Windows Winsock2, `set_nonblocking(true)` on a
+    // listening socket is inherited by accepted `TcpStream`s and breaks `set_read_timeout`.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback feed");
+    let addr = listener.local_addr().expect("feed addr");
+    let payload = b"oblikovati-bdd-mock-update-payload-v0.0017000.99.0".to_vec();
+    let key = ephemeral_signing_key();
+    let pubkey_hex: String = key
+        .verifying_key()
+        .as_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let payload_url = format!("http://{addr}/oblikovati-next.bin");
+    let (manifest, sig) = build_signed_manifest(target_version, &payload_url, &payload, &key);
     let mut routes = BTreeMap::new();
     routes.insert("/update-manifest.json".to_owned(), manifest.into_bytes());
     routes.insert("/update-manifest.json.sig".to_owned(), sig.into_bytes());
@@ -114,6 +125,7 @@ fn start_mock_feed(target_version: &str) -> MockFeed {
     let stop_flag = Arc::clone(&stop);
     let handle = thread::spawn(move || serve_loop(listener, routes, stop_flag));
     MockFeed {
+        addr,
         manifest_url: format!("http://{addr}/update-manifest.json"),
         sig_url: format!("http://{addr}/update-manifest.json.sig"),
         pubkey_hex,
@@ -125,37 +137,60 @@ fn start_mock_feed(target_version: &str) -> MockFeed {
 
 fn serve_loop(listener: TcpListener, routes: BTreeMap<String, Vec<u8>>, stop: Arc<AtomicBool>) {
     while !stop.load(Ordering::SeqCst) {
-        match listener.accept() {
-            Ok((mut stream, _)) => serve_one(&mut stream, &routes),
-            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(10));
-            }
-            Err(_) => break,
+        let Ok((mut stream, _)) = listener.accept() else {
+            thread::sleep(Duration::from_millis(5));
+            continue;
+        };
+        if stop.load(Ordering::SeqCst) {
+            break;
         }
+        serve_one(&mut stream, &routes);
     }
 }
 
+fn read_http_request_head(stream: &mut TcpStream) -> Vec<u8> {
+    let mut out = Vec::with_capacity(512);
+    let mut chunk = [0u8; 1024];
+    while out.len() < 8192 && !out.windows(4).any(|w| w == b"\r\n\r\n") {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => out.extend_from_slice(&chunk[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        }
+    }
+    out
+}
+
 fn serve_one(stream: &mut TcpStream, routes: &BTreeMap<String, Vec<u8>>) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let mut buf = [0u8; 4096];
-    let n = stream.read(&mut buf).unwrap_or(0);
-    let req = String::from_utf8_lossy(&buf[..n]);
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+    let raw = read_http_request_head(stream);
+    let req = String::from_utf8_lossy(&raw);
     let path = req
         .lines()
         .next()
         .and_then(|line| line.split_whitespace().nth(1))
         .unwrap_or("/");
-    let Some(body) = routes.get(path) else {
-        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
-        return;
-    };
+    match routes.get(path) {
+        Some(body) => write_http_ok(stream, body),
+        None => {
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        }
+    }
+    let _ = stream.flush();
+    let _ = stream.shutdown(Shutdown::Write);
+}
+
+fn write_http_ok(stream: &mut TcpStream, body: &[u8]) {
     let header = format!(
         "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = stream.write_all(header.as_bytes());
     let _ = stream.write_all(body);
-    let _ = stream.flush();
 }
 
 #[test]
@@ -167,6 +202,7 @@ fn live_window_checks_and_stages_signed_update_via_v0170_wire_api() {
         LaunchMode::from_env(),
         &[],
         &[
+            ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
             ("OBLIKOVATI_UPDATE_MANIFEST_URL", &feed.manifest_url),
             ("OBLIKOVATI_UPDATE_SIG_URL", &feed.sig_url),
             ("OBLIKOVATI_UPDATE_PUBKEY", &feed.pubkey_hex),
