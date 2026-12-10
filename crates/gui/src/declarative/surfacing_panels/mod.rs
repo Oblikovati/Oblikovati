@@ -46,6 +46,12 @@ pub enum SurfacingPanelKind {
     Flange,
     BallCorner,
     TubeFlange,
+    // F06 (#4253): Surface Trimming, Extending, Orientation & Shell Booleans
+    TrimSurface,
+    UntrimSurface,
+    ExtendSurface,
+    ReverseSurface,
+    ShellBoolean,
 }
 
 impl SurfacingPanelKind {
@@ -82,6 +88,11 @@ impl SurfacingPanelKind {
         Self::Flange,
         Self::BallCorner,
         Self::TubeFlange,
+        Self::TrimSurface,
+        Self::UntrimSurface,
+        Self::ExtendSurface,
+        Self::ReverseSurface,
+        Self::ShellBoolean,
     ];
 
     /// Canonical command ID for this surfacing panel.
@@ -118,6 +129,11 @@ impl SurfacingPanelKind {
             Self::Flange => "Surfacing.Flange",
             Self::BallCorner => "Surfacing.BallCorner",
             Self::TubeFlange => "Surfacing.TubeFlange",
+            Self::TrimSurface => "Surfacing.TrimSurface",
+            Self::UntrimSurface => "Surfacing.UntrimSurface",
+            Self::ExtendSurface => "Surfacing.ExtendSurface",
+            Self::ReverseSurface => "Surfacing.ReverseSurface",
+            Self::ShellBoolean => "Surfacing.ShellBoolean",
         }
     }
 
@@ -160,6 +176,11 @@ impl SurfacingPanelKind {
             Self::Flange => "Draft Flange",
             Self::BallCorner => "Ball Corner",
             Self::TubeFlange => "Tube Flange",
+            Self::TrimSurface => "Trim Surface",
+            Self::UntrimSurface => "Untrim Surface",
+            Self::ExtendSurface => "Extend Surface",
+            Self::ReverseSurface => "Reverse Normal",
+            Self::ShellBoolean => "Shell Boolean",
         }
     }
 
@@ -201,6 +222,11 @@ impl SurfacingPanelKind {
                 "Select three converging fillets to close with a Class-A ball corner"
             }
             Self::TubeFlange => "Select spine edge and tube radius for automotive tube flange",
+            Self::TrimSurface => "Select surface and UV loop, curve, or plane trim boundary",
+            Self::UntrimSurface => "Select trimmed face to restore its natural NURBS domain",
+            Self::ExtendSurface => "Select boundary edge and specify extend distance and mode",
+            Self::ReverseSurface => "Select surface or shell faces to reverse normal orientation",
+            Self::ShellBoolean => "Select two shells and choose union, subtract, or intersect",
         }
     }
 

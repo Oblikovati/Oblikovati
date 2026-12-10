@@ -197,3 +197,68 @@ pub(super) fn build_f05_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f06_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::TrimSurface => vec![section(
+            "trim_surface",
+            "Trim Surface",
+            vec![
+                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                selector("tool", "Trim Boundary", SelectorKind::Edge, 1, None),
+                choice(
+                    "keep",
+                    "Keep Region",
+                    &["Keep Inside", "Keep Outside", "Divide"],
+                    "Keep Inside",
+                ),
+            ],
+        )],
+        K::UntrimSurface => vec![section(
+            "untrim_surface",
+            "Untrim Surface",
+            vec![
+                selector("face", "Trimmed Face", SelectorKind::Face, 1, Some(1)),
+                toggle("keep_curves", "Retain Curves on Surface", true),
+            ],
+        )],
+        K::ExtendSurface => vec![section(
+            "extend_surface",
+            "Extend Surface",
+            vec![
+                selector("edge", "Boundary Edge", SelectorKind::Edge, 1, Some(1)),
+                choice(
+                    "mode",
+                    "Extend Mode",
+                    &["Linear", "Extrapolate", "Merge", "Along Edge", "Circular"],
+                    "Extrapolate",
+                ),
+                quantity("distance", "Distance", Dimension::Length, "20 mm"),
+                toggle("merge", "Merge Spans", false),
+            ],
+        )],
+        K::ReverseSurface => vec![section(
+            "reverse_surface",
+            "Surface Orientation",
+            vec![
+                selector("faces", "Surfaces / Shells", SelectorKind::Face, 1, None),
+                toggle("unify_normals", "Unify Adjacent Normals", true),
+            ],
+        )],
+        K::ShellBoolean => vec![section(
+            "shell_boolean",
+            "Shell Boolean",
+            vec![
+                selector("shell_a", "Shell A", SelectorKind::Body, 1, Some(1)),
+                selector("shell_b", "Shell B", SelectorKind::Body, 1, Some(1)),
+                choice(
+                    "op",
+                    "Operation",
+                    &["Union", "Subtract", "Intersect"],
+                    "Union",
+                ),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
