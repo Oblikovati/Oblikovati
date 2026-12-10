@@ -256,7 +256,10 @@ pub(crate) fn resolve_profile(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
-    let sk = DocumentSketchId(json_u64(v, "sketch").ok_or_else(|| wire_err("profile", "sketch"))?);
+    let raw_sk = json_u64(v, "sketchIndex")
+        .or_else(|| json_u64(v, "sketch"))
+        .ok_or_else(|| wire_err("profile", "sketch or sketchIndex"))?;
+    let sk = DocumentSketchId(raw_sk);
     let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
     let regions = doc.discover_sketch_profiles(sk, default_policy())?;
     let region = regions

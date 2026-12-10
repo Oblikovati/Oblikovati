@@ -8,6 +8,7 @@ mod documents;
 mod params_assets;
 mod part_body;
 mod sketch;
+mod sketch_placement;
 mod sketch_queries;
 mod transactions;
 mod updater;

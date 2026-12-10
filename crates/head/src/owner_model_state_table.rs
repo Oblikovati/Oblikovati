@@ -39,6 +39,29 @@ impl<
     fn script_host(&mut self) -> Self::Host<'_> {
         self.document_host()
     }
+    fn create_wrapped_cylinder_sketch(
+        &mut self,
+        face_key: Vec<u8>,
+        seam_angle: f64,
+    ) -> Result<Option<(i64, String)>, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "wrapped cylinder sketch: no active document".to_string())?;
+        let face_ref = oblikovati_model::feature::work_plane::WorkPlaneFaceReference::new(face_key)
+            .map_err(|cause| cause.to_string())?;
+        let sketch_id =
+            self.start_wrapped_cylinder_sketch_on_face(document, face_ref, seam_angle)?;
+        let snapshot = self.workspace_snapshot(document)?;
+        let index = snapshot
+            .sketches
+            .sketches()
+            .iter()
+            .position(|s| s.id() == sketch_id)
+            .ok_or_else(|| "wrapped cylinder sketch: created sketch not found".to_string())?;
+        Ok(Some((index as i64, "wrapped-cylinder".into())))
+    }
 }
 
 #[cfg(test)]

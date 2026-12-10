@@ -6,6 +6,7 @@ mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
 mod face_wire;
+mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
 

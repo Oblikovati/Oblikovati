@@ -113,16 +113,31 @@ fn handle_add(
 ) -> Result<String, DomainError> {
     let args: AddFeatureArgs = decode_json(METHOD_FEATURES_ADD, request_json)?;
     let (name, def) = route_add_kind(doc, eval, &args)?;
+    let is_wrapped_prism = is_wrapped_cylinder_prism(doc, &def);
     let kind = def.kind().to_owned();
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
+    let health = evaluated.feature_health_summary(id);
+    if is_wrapped_prism && !health.is_empty() {
+        let _ = doc.delete_feature(id);
+        return Err(wire_err("wrapped cylinder extrude", health));
+    }
     encode_json(&FeatureInfo {
         id: id.0,
         name,
         kind,
         suppressed: false,
-        health: evaluated.feature_health_summary(id),
+        health,
     })
+}
+
+fn is_wrapped_cylinder_prism(doc: &PartDocument, def: &PartFeatureDefinition) -> bool {
+    let PartFeatureDefinition::SketchPrism(prism) = def else {
+        return false;
+    };
+    doc.sketches()
+        .get(prism.sketch())
+        .is_ok_and(|placed| placed.is_wrapped_cylinder())
 }
 
 fn route_add_kind(
@@ -132,7 +147,7 @@ fn route_add_kind(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let p = args.args.0.as_ref().unwrap_or(&Value::Null);
     match args.kind.as_str() {
-        featureargs::KIND_EXTRUDE => extrude::wire_add(doc, p),
+        featureargs::KIND_EXTRUDE => extrude::wire_add(doc, eval, p),
         featureargs::KIND_REVOLVE => revolve::wire_add(doc, p),
         featureargs::KIND_SWEEP => sweep::wire_add(doc, p),
         featureargs::KIND_LOFT => loft::wire_add(p),

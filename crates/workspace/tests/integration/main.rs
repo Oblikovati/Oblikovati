@@ -10,3 +10,4 @@ mod desktop_helpers;
 mod review_b1_b2;
 mod review_b3_b5;
 mod unified_inventory;
+mod wrapped_cylinder_host;

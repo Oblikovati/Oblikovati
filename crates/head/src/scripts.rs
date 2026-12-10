@@ -10,6 +10,14 @@ pub trait ScriptDocumentOwner: HeadWork {
         Self: 'a;
     /// Borrow a caller for one script poll; example: `let host = owner.script_host();`.
     fn script_host(&mut self) -> Self::Host<'_>;
+    /// Create a wrapped cylindrical sketch on a named face key (returns 0-based `sketchIndex`, plane label) (#4187).
+    fn create_wrapped_cylinder_sketch(
+        &mut self,
+        _face_key: Vec<u8>,
+        _seam_angle: f64,
+    ) -> Result<Option<(i64, String)>, String> {
+        Ok(None)
+    }
 }
 struct ActiveRuleRun {
     document: u64,
@@ -231,6 +239,14 @@ impl<D: ScriptDocumentOwner> ScriptDocumentOwner for DesktopScripts<D> {
         Self: 'a;
     fn script_host(&mut self) -> Self::Host<'_> {
         self.owner.script_host()
+    }
+    fn create_wrapped_cylinder_sketch(
+        &mut self,
+        face_key: Vec<u8>,
+        seam_angle: f64,
+    ) -> Result<Option<(i64, String)>, String> {
+        self.owner
+            .create_wrapped_cylinder_sketch(face_key, seam_angle)
     }
 }
 fn owner_batch_budget(budget: usize, active: bool) -> Result<usize, String> {
