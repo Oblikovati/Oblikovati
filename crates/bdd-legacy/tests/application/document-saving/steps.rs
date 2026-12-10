@@ -203,11 +203,9 @@ fn create_rectangle(world: &mut ApplicationWorld) {
 #[when("I finish the sketch")]
 #[when("the user finishes the sketch")]
 fn finish(world: &mut ApplicationWorld) {
-    if !super::drawing_crop_view::finish_drawing_sketch_if_open(world) {
-        world.finish_sketch();
-        let path = world.saved_path.as_ref().expect("expected a saved file");
-        world.bytes_before_save = Some(std::fs::read(path).unwrap());
-    }
+    world.finish_sketch();
+    let path = world.saved_path.as_ref().expect("expected a saved file");
+    world.bytes_before_save = Some(std::fs::read(path).unwrap());
 }
 #[then("the existing document remains open without a Save As dialog")]
 fn no_dialog(world: &mut ApplicationWorld) {
@@ -414,8 +412,7 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if !(super::assembly_constraint_dialog::handle_cancel(world)
         || super::assembly_in_place_component::handle_cancel(world)
         || super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
-        || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
-        || super::drawing_break_out::click_dialog_if_open(world, "Cancel"))
+        || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel"))
     {
         world.click_text("Cancel");
     }
