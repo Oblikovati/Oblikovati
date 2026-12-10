@@ -114,6 +114,8 @@ fn build_entity_infos(
     append_lines(&mut rows, guid, sketch_id, geom);
     append_circles(&mut rows, guid, sketch_id, geom);
     append_arcs(&mut rows, guid, sketch_id, geom);
+    append_splines(&mut rows, guid, sketch_id, geom);
+    append_equation_curves(&mut rows, guid, sketch_id, geom);
     rows
 }
 
@@ -128,6 +130,7 @@ fn owned_point_ids(geom: &Sketch2D) -> BTreeSet<SketchEntityId> {
     for arc in geom.arcs() {
         owned.extend([arc.center, arc.start, arc.end]);
     }
+    owned.extend(geom.extended_owned_point_ids());
     owned
 }
 
@@ -198,6 +201,42 @@ fn append_arcs(
             kind: "arc".into(),
             radius: arc_radius(geom, arc.center, arc.start),
             reference_key: entity_ref_key(guid, sketch_id, arc.id),
+            ..SketchEntityInfo::default()
+        });
+    }
+}
+
+fn append_splines(
+    rows: &mut Vec<SketchEntityInfo>,
+    guid: DocumentGuid,
+    sketch_id: DocumentSketchId,
+    geom: &Sketch2D,
+) {
+    for (id, pts) in geom.spline_wire_summaries() {
+        let coords = pts.into_iter().map(|p| Some(p.to_vec())).collect();
+        rows.push(SketchEntityInfo {
+            id: id.0,
+            kind: "spline".into(),
+            points: Some(coords),
+            reference_key: entity_ref_key(guid, sketch_id, id),
+            ..SketchEntityInfo::default()
+        });
+    }
+}
+
+fn append_equation_curves(
+    rows: &mut Vec<SketchEntityInfo>,
+    guid: DocumentGuid,
+    sketch_id: DocumentSketchId,
+    geom: &Sketch2D,
+) {
+    for (id, samples) in geom.equation_curve_wire_summaries() {
+        let coords = samples.into_iter().map(|p| Some(p.to_vec())).collect();
+        rows.push(SketchEntityInfo {
+            id: id.0,
+            kind: "equationCurve".into(),
+            points: Some(coords),
+            reference_key: entity_ref_key(guid, sketch_id, id),
             ..SketchEntityInfo::default()
         });
     }

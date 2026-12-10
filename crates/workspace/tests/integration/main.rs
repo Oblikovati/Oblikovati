@@ -5,6 +5,7 @@ use oblikovati_parameters as _;
 use serde as _;
 use serde_yaml_ng as _;
 
+mod advanced_sketch_shapes;
 mod cross_document_propagation;
 mod desktop_helpers;
 mod review_b1_b2;

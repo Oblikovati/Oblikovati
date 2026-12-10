@@ -5,8 +5,7 @@ use super::{SketchToolKind, tool_eval_ops};
 use crate::kernel::planar_curve::{CircumcircleOptions, construct_planar_circumcircle};
 use crate::sketch::{
     LineContactSide, PlanarConstraint, Sketch2D, SketchConstraintId, SketchCurveFormat,
-    SketchEllipse2D, SketchEntityId, SketchError, SketchPathMember, SketchSlotLayout,
-    SketchSlotPlacement, SketchSpline2D, SketchSplineKind, SketchText2D,
+    SketchEllipse2D, SketchEntityId, SketchError, SketchSpline2D, SketchSplineKind, SketchText2D,
 };
 use oblikovati_api::types::{SPLINE_FIT_SMOOTH, SketchTextStyle};
 use oblikovati_foundation::{DomainError, FeatureId};
@@ -169,6 +168,7 @@ fn apply_extended_tool(
         | K::ArcSlot
         | K::SlotCenterPointArc => eval_slot(recipe, ctx.sketch),
         K::Spline | K::SplineControlVertex => eval_spline(recipe, ctx.sketch),
+        K::EquationCurve => eval_equation_curve(recipe, ctx),
         K::Text => eval_text(recipe, ctx.sketch),
         K::Construction => eval_toggle_construction(recipe, ctx.sketch),
         _ => return tool_eval_ops::apply_modify_or_host_tool(recipe, ctx),
@@ -343,79 +343,33 @@ fn eval_polygon(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<
     Ok(ids)
 }
 
-/// Build straight or curved closed slots from real `SketchSlotPlacement::layout`.
+/// Build straight or curved closed slots from real `Sketch2D::insert_slot`.
 fn eval_slot(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
     let width = recipe.secondary_value.abs().max(1.0);
-    let placement = slot_placement_for(recipe)?;
-    let layout = placement.layout(width)?;
-    materialize_slot_layout(sketch, &layout, recipe.construction)
-}
-
-fn slot_placement_for(recipe: &SketchToolRecipe) -> Result<SketchSlotPlacement, SketchError> {
     let (a, b) = (pt(recipe, 0), pt(recipe, 1));
-    Ok(match recipe.kind {
-        SketchToolKind::StraightSlot => SketchSlotPlacement::Centers([a, b]),
-        SketchToolKind::SlotOverall => SketchSlotPlacement::Overall([a, b]),
-        SketchToolKind::SlotCenterPoint => SketchSlotPlacement::SlotCenter([a, b]),
-        SketchToolKind::ArcSlot => SketchSlotPlacement::Arc {
-            center: a,
-            endpoints: [b, pt(recipe, 2)],
-            counter_clockwise: true,
-        },
-        SketchToolKind::SlotCenterPointArc => SketchSlotPlacement::ArcCenterPoint {
-            center: a,
-            start: b,
-            sweep: FRAC_PI_2,
-        },
+    let (variant, pts): (&str, Vec<[f64; 2]>) = match recipe.kind {
+        SketchToolKind::StraightSlot => ("centerToCenter", vec![a, b]),
+        SketchToolKind::SlotOverall => ("overall", vec![a, b]),
+        SketchToolKind::SlotCenterPoint => ("slotCenter", vec![a, b]),
+        SketchToolKind::ArcSlot => ("arc", vec![a, b, pt(recipe, 2)]),
+        SketchToolKind::SlotCenterPointArc => ("arcCenterPoint", vec![a, b]),
         _ => return Err(SketchError::Definition("not a slot tool".into())),
-    })
-}
-
-fn materialize_slot_layout(
-    sketch: &mut Sketch2D,
-    layout: &SketchSlotLayout,
-    construction: bool,
-) -> Result<Vec<u64>, SketchError> {
-    let mut pts = Vec::with_capacity(layout.points.len());
-    for &p in &layout.points {
-        pts.push(add_pt(sketch, p)?);
-    }
-    let mut ids = Vec::with_capacity(layout.members.len());
-    for member in layout.members {
-        ids.push(materialize_path_member(sketch, member, &pts, construction)?.0);
-    }
-    Ok(ids)
-}
-
-fn materialize_path_member(
-    sketch: &mut Sketch2D,
-    member: SketchPathMember,
-    pts: &[SketchEntityId],
-    construction: bool,
-) -> Result<SketchEntityId, SketchError> {
-    match member {
-        SketchPathMember::Line([a, b]) => add_seg(sketch, pts[a], pts[b], construction),
-        SketchPathMember::Arc {
-            center,
-            endpoints: [a, b],
-            counter_clockwise: ccw,
-        } => add_arc_seg(sketch, pts[center], [pts[a], pts[b]], ccw, construction),
-    }
-}
-
-fn add_arc_seg(
-    sketch: &mut Sketch2D,
-    center: SketchEntityId,
-    endpoints: [SketchEntityId; 2],
-    ccw: bool,
-    construction: bool,
-) -> Result<SketchEntityId, SketchError> {
-    let id = next_entity_id(sketch);
-    sketch.add_arc(id, center, endpoints, ccw)?;
-    if construction {
-        sketch.set_curve_construction(&[id], true)?;
-    }
-    Ok(id)
+    };
+    let mut next_id = next_entity_id(sketch).0;
+    let (_, entities) = sketch.insert_slot(
+        variant,
+        &pts,
+        width,
+        true,
+        FRAC_PI_2,
+        recipe.construction,
+        || {
+            let out = SketchEntityId(next_id);
+            next_id += 1;
+            Ok(out)
+        },
+    )?;
+    Ok(entities.into_iter().map(|id| id.0).collect())
 }
 
 fn eval_spline(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
@@ -443,6 +397,36 @@ fn spline_kind_for(kind: SketchToolKind) -> SketchSplineKind {
             method: SPLINE_FIT_SMOOTH,
         }
     }
+}
+
+fn eval_equation_curve(
+    recipe: &SketchToolRecipe,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<Vec<u64>, SketchError> {
+    let (x_expr, y_expr) = recipe
+        .text
+        .split_once(';')
+        .map_or(("10 mm * t", "5 mm * sin(t)"), |(x, y)| {
+            (x.trim(), y.trim())
+        });
+    let mut next_id = next_entity_id(ctx.sketch).0;
+    let (id, pts) = ctx.sketch.insert_equation_curve(
+        "parametric",
+        x_expr,
+        y_expr,
+        0.0,
+        recipe.primary_value.abs().max(1.0),
+        ctx.parameters,
+        recipe.construction,
+        || {
+            let out = SketchEntityId(next_id);
+            next_id += 1;
+            Ok(out)
+        },
+    )?;
+    let mut created: Vec<u64> = pts.into_iter().map(|p| p.0).collect();
+    created.push(id.0);
+    Ok(created)
 }
 
 fn eval_text(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {

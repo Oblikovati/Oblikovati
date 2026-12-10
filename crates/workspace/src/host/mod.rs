@@ -10,6 +10,7 @@ mod part_body;
 mod sketch;
 mod sketch_placement;
 mod sketch_queries;
+mod sketch_shapes;
 mod transactions;
 mod updater;
 
