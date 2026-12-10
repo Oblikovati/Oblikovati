@@ -103,6 +103,34 @@ impl BddArea {
                     feature_rel: "slice-view/slice-view.feature",
                     scenario_name: "Inspect Slice before choosing its line geometry",
                 },
+                PortedScenario {
+                    feature_rel: "section-view/section-view.feature",
+                    scenario_name: "Define a straight section line and open the section view form",
+                },
+                PortedScenario {
+                    feature_rel: "detail-view/detail-view.feature",
+                    scenario_name: "Define a circular detail and place it",
+                },
+                PortedScenario {
+                    feature_rel: "auxiliary-view/auxiliary-view.feature",
+                    scenario_name: "Place an auxiliary view from a linear edge",
+                },
+                PortedScenario {
+                    feature_rel: "break-view/break-view.feature",
+                    scenario_name: "Create a break in a projected view without propagating it",
+                },
+                PortedScenario {
+                    feature_rel: "break-out/break-out.feature",
+                    scenario_name: "Create the boundary sketch after starting Break Out",
+                },
+                PortedScenario {
+                    feature_rel: "crop-view/crop-view.feature",
+                    scenario_name: "Crop a view using a rectangle",
+                },
+                PortedScenario {
+                    feature_rel: "overlay-view/overlay-view.feature",
+                    scenario_name: "Open overlay settings for a placed view",
+                },
             ],
             Self::Sketch3d => &[PortedScenario {
                 feature_rel: "smooth-g2/smooth-g2.feature",

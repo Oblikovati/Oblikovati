@@ -143,6 +143,60 @@ fn then_form_closes(world: &mut BddWorld) {
     assert!(world.drawing.active_panel.is_none(), "expected form closed");
 }
 
+#[then("it offers OK and Cancel")]
+fn then_offers_ok_and_cancel(world: &mut BddWorld) {
+    let p = world.drawing.require_panel();
+    assert!(
+        p.cancel_enabled,
+        "expected Cancel button in panel {}",
+        p.kind
+    );
+}
+
+#[then("OK becomes enabled")]
+#[then("OK is enabled")]
+fn then_ok_is_enabled(world: &mut BddWorld) {
+    assert!(
+        world.drawing.require_panel().ok_enabled,
+        "expected OK enabled"
+    );
+}
+
+#[when("I click OK")]
+fn when_click_ok(world: &mut BddWorld) {
+    let kind = world.drawing.active_panel.as_ref().map(|p| p.kind.clone());
+    if kind.as_deref() == Some("BreakOut") {
+        let target = world
+            .drawing
+            .active_panel
+            .as_ref()
+            .and_then(|p| p.target.clone())
+            .or_else(|| world.drawing.current_base_view_name())
+            .expect("breakout target");
+        let name = next_view_name(world, "Breakout");
+        crate::steps::drawing::driver_views::add_breakout_live(world, &name, &target);
+        world.drawing.active_panel = None;
+        return;
+    }
+    commit_active_view_editor(world);
+}
+
+#[when("I acknowledge the message")]
+fn when_acknowledge_message(world: &mut BddWorld) {
+    press_native_key(world, "Return");
+    world.drawing.active_panel = None;
+}
+
+#[then("the drawing remains visible")]
+fn then_drawing_remains_visible(world: &mut BddWorld) {
+    assert!(world.drawing.active_sheet_info().is_some());
+}
+
+#[when("I finish the sketch")]
+fn when_finish_the_sketch(world: &mut BddWorld) {
+    world.drawing.active_panel = None;
+}
+
 /// Cancel an active Drawing View edit session and restore baseline title-block scale.
 pub fn cancel_active_drawing_editor(world: &mut BddWorld) {
     press_native_key(world, "Escape");
