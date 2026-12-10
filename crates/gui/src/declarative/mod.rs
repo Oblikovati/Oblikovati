@@ -15,6 +15,7 @@ pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod property_panel;
 pub mod software_update;
+pub mod surfacing_panels;
 
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
@@ -34,6 +35,7 @@ pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanel
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;

@@ -5,6 +5,7 @@ mod chrome_tests;
 mod drawing_panels_tests;
 mod panel_tests;
 mod shell_tests;
+mod surfacing_panels_tests;
 
 use super::*;
 use oblikovati_api::types::PART_RIBBON;
