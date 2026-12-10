@@ -207,6 +207,18 @@ impl WebDesktopHost {
         .map_err(|cause| cause.to_string())
     }
 
+    /// Install a previously persisted portable icon bank before or during desktop initialization.
+    /// Example: `let hit = WebDesktopHost::install_cached_icon_bank(&bytes);`.
+    pub fn install_cached_icon_bank(bytes: &[u8]) -> bool {
+        oblikovati_gui::install_portable_icon_bank(bytes)
+    }
+
+    /// Drain the most recently composed `(cache_key, bytes)` icon bank for browser IndexedDB persistence.
+    /// Example: `if let Some((key, bytes)) = WebDesktopHost::take_composed_icon_bank() { ... }`.
+    pub fn take_composed_icon_bank() -> Option<(String, Vec<u8>)> {
+        oblikovati_gui::take_newly_composed_icon_bank()
+    }
+
     /// Dispatch a public JSON automation call from a browser WebAssembly add-in.
     pub fn call_api(&mut self, method: &str, request: &[u8]) -> Result<Vec<u8>, String> {
         let slots = self.owner.document_camera_slots();

@@ -28,6 +28,10 @@ impl super::NativeHeadWindow {
         &mut self,
         update: crate::HeadSceneUpdate,
     ) -> Result<(), String> {
+        if self.current_scene.as_ref() == Some(&update.scene) {
+            self.scene_status = Some(update.status);
+            return self.refresh_title();
+        }
         self.view.submit(&update.scene)?;
         self.refresh_presentation_bounds()?;
         self.scene_depth_bounds = SceneBounds::from_scene(&update.scene);

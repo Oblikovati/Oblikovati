@@ -37,6 +37,7 @@ const WEB_ASSETS: &[&str] = &[
     "styles.css",
     "main.js",
     "orchestrator.js",
+    "icon-cache.js",
     "addin-host.js",
     "addin-worker.js",
     "wasm_exec.js",

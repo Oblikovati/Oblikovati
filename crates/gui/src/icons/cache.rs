@@ -44,7 +44,7 @@ impl GuiRibbonIcons {
     pub(crate) fn key(&self, glyph: IconGlyph, size: IconSize) -> GuiTextureKey {
         self.keys[glyph.index()][size.index()]
     }
-    fn new() -> Result<Self, String> {
+    pub(crate) fn new() -> Result<Self, String> {
         let keys = GLYPHS
             .iter()
             .map(|glyph| {
@@ -62,16 +62,16 @@ impl GuiRibbonIcons {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
-struct IconPreparation {
-    edges: [u32; 2],
-    colors: [[f32; 4]; 4],
-    identity_mode: usize,
+pub(crate) struct IconPreparation {
+    pub(crate) edges: [u32; 2],
+    pub(crate) colors: [[f32; 4]; 4],
+    pub(crate) identity_mode: usize,
 }
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct PreparationKey {
-    edges: [u32; 2],
-    colors: [[u32; 4]; 4],
-    identity_mode: usize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct PreparationKey {
+    pub(crate) edges: [u32; 2],
+    pub(crate) colors: [[u32; 4]; 4],
+    pub(crate) identity_mode: usize,
 }
 impl From<&IconPreparation> for PreparationKey {
     fn from(preparation: &IconPreparation) -> Self {
@@ -85,15 +85,15 @@ impl From<&IconPreparation> for PreparationKey {
 type SharedMasks = BTreeMap<(IconGlyph, u32), Arc<IconRoleMasks>>;
 type SharedIdentity = BTreeMap<(IconGlyph, u32, usize), GuiAtlas>;
 type SharedComposed = BTreeMap<PreparationKey, Arc<Vec<(GuiTextureKey, GuiAtlas)>>>;
-fn shared_masks() -> &'static Mutex<SharedMasks> {
+pub(crate) fn shared_masks() -> &'static Mutex<SharedMasks> {
     static CACHE: OnceLock<Mutex<SharedMasks>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
-fn shared_identity() -> &'static Mutex<SharedIdentity> {
+pub(crate) fn shared_identity() -> &'static Mutex<SharedIdentity> {
     static CACHE: OnceLock<Mutex<SharedIdentity>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
-fn shared_composed() -> &'static Mutex<SharedComposed> {
+pub(crate) fn shared_composed() -> &'static Mutex<SharedComposed> {
     static CACHE: OnceLock<Mutex<SharedComposed>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
@@ -179,6 +179,7 @@ impl GuiIconCache {
             masks,
         };
         super::disk_cache::save_to_optional_dir(disk_dir.as_deref(), &filename, &bank);
+        crate::declarative::icon_bank_cache::record_portable_bank(key, &filename, &bank);
         shared_composed()
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -189,6 +190,7 @@ impl GuiIconCache {
         &mut self,
         preparation: &IconPreparation,
     ) -> Result<Vec<(GuiTextureKey, GuiAtlas)>, String> {
+        crate::declarative::icon_bank_cache::prewarm_parallel(preparation)?;
         let mut images = Vec::new();
         for glyph in GLYPHS {
             for size in [IconSize::Small, IconSize::Large] {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod identity_paints;
-mod identity_sources;
-mod raster;
+pub(crate) mod identity_sources;
+pub(crate) mod raster;
 mod svg_roles;
 pub(crate) use raster::{IconRoleMasks, rasterize_roles};
 
@@ -13,11 +13,14 @@ mod tests;
 #[cfg(test)]
 mod design_catalog_tests;
 
-mod catalog;
+pub(crate) mod catalog;
 
 mod cache;
-mod disk_cache;
-pub(crate) use cache::{GuiIconCache, GuiRibbonIcons, IconSize};
+pub(crate) mod disk_cache;
+pub(crate) use cache::{
+    GuiIconCache, GuiRibbonIcons, IconPreparation, IconSize, PreparationKey, shared_composed,
+    shared_identity, shared_masks,
+};
 pub(crate) use catalog::{IconGlyph, document_glyph};
 
 mod action_glyphs;

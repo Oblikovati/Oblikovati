@@ -36,6 +36,29 @@ pub fn web_worker_pool_size() -> usize {
     }
 }
 
+/// Report the number of parallel worker participants for allocation-heavy host tasks.
+///
+/// Native targets return `available_parallelism()`; `wasm32` returns `1` because Rust's
+/// `wasm32` `+atomics` global `dlmalloc` spinlock serializes heap-heavy SVG parsing (#4337).
+/// Example: `let participants = active_parallel_participants();`.
+pub fn active_parallel_participants() -> usize {
+    #[cfg(target_arch = "wasm32")]
+    {
+        1
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+    }
+}
+
+/// Run `body(worker_index)` across `worker_count` parallel participants and join before returning.
+/// Example: `run_parallel_scope(2, |idx| { let _ = idx; })?;`.
+pub fn run_parallel_scope(worker_count: usize, body: impl Fn(usize) + Sync) -> Result<(), String> {
+    martensite_tkernel::osd::Parallel::scope_or_pool(worker_count, body)
+        .map_err(|error| error.to_string())
+}
+
 struct WebWindowState {
     title: String,
     maximized: bool,
@@ -312,6 +335,13 @@ mod tests {
         );
         assert!(!window.has_pending_input());
         assert_eq!(web_worker_pool_size(), 0);
+        assert!(active_parallel_participants() >= 1);
+        let hits = std::sync::atomic::AtomicUsize::new(0);
+        run_parallel_scope(3, |_| {
+            hits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        })
+        .unwrap();
+        assert_eq!(hits.load(std::sync::atomic::Ordering::Relaxed), 3);
         assert!(WebWindow::new_virtual("bad", [0, 600], 1.0).is_err());
     }
 

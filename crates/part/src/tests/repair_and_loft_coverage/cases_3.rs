@@ -306,6 +306,38 @@ fn part_replay_checkpoints_incremental_tail_rebind_cancel_and_mapping() {
         .replay_candidate_tail_rebound(&edited, &mut rk, |b| b.capture_current(&scope, doc))
         .unwrap();
     assert!(rebound.body(f2).is_some());
+
+    let mut carry_rebinds = 0usize;
+    let mut ik = PartKernelEvaluator::with_policy(&scope, doc, policy());
+    let carried = checkpoints
+        .replay_incremental_rebound(
+            history.snapshot(),
+            &mut ik,
+            None,
+            || false,
+            |b| {
+                carry_rebinds += 1;
+                b.capture_current(&scope, doc)
+            },
+        )
+        .unwrap();
+    assert_eq!((carried.evaluated_features, carry_rebinds), (0, 2));
+
+    let mut tail_rebinds = 0usize;
+    let mut ik2 = PartKernelEvaluator::with_policy(&scope, doc, policy());
+    let tail_inc = checkpoints
+        .replay_incremental_rebound(
+            &edited,
+            &mut ik2,
+            None,
+            || false,
+            |b| {
+                tail_rebinds += 1;
+                b.capture_current(&scope, doc)
+            },
+        )
+        .unwrap();
+    assert_eq!((tail_inc.evaluated_features, tail_rebinds), (1, 1));
     let mut rck = PartKernelEvaluator::with_policy(&scope, doc, policy());
     let (recomputed, solved_sketches) = edited
         .recompute_part_with_checkpoints_cancellable(&mut rck, Default::default(), || false)

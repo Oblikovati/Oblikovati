@@ -22,6 +22,13 @@ struct WebStatusSnapshot {
     open_documents: usize,
 }
 
+/// Seed the process-shared GUI icon cache from persisted browser IndexedDB bytes before runtime creation.
+/// Example (JS): `install_cached_icon_bank(cachedUint8Array);`.
+#[wasm_bindgen]
+pub fn install_cached_icon_bank(bytes: &[u8]) -> bool {
+    WebDesktopHost::install_cached_icon_bank(bytes)
+}
+
 /// Orchestrator-worker owner for the full Oblikovati desktop UI running on WebAssembly + WebGPU.
 #[wasm_bindgen]
 pub struct WebCadRuntime {
@@ -263,6 +270,18 @@ impl WebCadRuntime {
             .call_api(method, request)
             .map_err(|error| JsValue::from_str(&error))?;
         Ok(js_sys::Uint8Array::from(reply.as_slice()))
+    }
+
+    /// Drain any newly composed icon bank as `{ key, bytes }` for asynchronous IndexedDB persistence.
+    pub fn take_composed_icon_bank(&self) -> JsValue {
+        let Some((key, bytes)) = WebDesktopHost::take_composed_icon_bank() else {
+            return JsValue::NULL;
+        };
+        let record = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&record, &JsValue::from_str("key"), &JsValue::from_str(&key));
+        let array = js_sys::Uint8Array::from(bytes.as_slice());
+        let _ = js_sys::Reflect::set(&record, &JsValue::from_str("bytes"), &array);
+        record.into()
     }
 
     /// Cleanly retire the desktop host and terminate background WASM workers.

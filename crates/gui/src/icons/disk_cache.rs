@@ -20,7 +20,7 @@ const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 const MAX_DIMENSION: u32 = 4096;
 
-pub(super) struct CachedBank {
+pub(crate) struct CachedBank {
     pub images: Vec<GuiAtlas>,
     pub masks: Vec<(IconGlyph, u32, Arc<IconRoleMasks>)>,
 }
@@ -97,7 +97,7 @@ pub(super) fn save_to_dir(dir: &Path, filename: &str, bank: &CachedBank) {
     }
 }
 
-fn catalog_hash() -> u64 {
+pub(crate) fn catalog_hash() -> u64 {
     static HASH: OnceLock<u64> = OnceLock::new();
     *HASH.get_or_init(|| {
         let mut hash = FNV_OFFSET;
@@ -133,7 +133,7 @@ fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
     hash
 }
 
-fn encode(bank: &CachedBank) -> Vec<u8> {
+pub(crate) fn encode(bank: &CachedBank) -> Vec<u8> {
     let mut out = Vec::with_capacity(2 * 1024 * 1024);
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&(bank.images.len() as u32).to_le_bytes());
@@ -157,7 +157,7 @@ fn encode(bank: &CachedBank) -> Vec<u8> {
     out
 }
 
-fn decode(bytes: &[u8]) -> Option<CachedBank> {
+pub(crate) fn decode(bytes: &[u8]) -> Option<CachedBank> {
     if bytes.len() < MAGIC.len() + 8 || &bytes[..MAGIC.len()] != MAGIC {
         return None;
     }

@@ -43,6 +43,34 @@ impl GuiFrameCompiler {
             prepared: Mutex::default(),
         })
     }
+    /// Rebuild a compiler for an updated resource generation, reusing unchanged linear images (#4337).
+    /// Example: `let compiler = compiler.with_updated_resources(next_resources)?;`.
+    pub fn with_updated_resources(&self, resources: &GuiTextureResources) -> Result<Self, String> {
+        let images = resources
+            .iter()
+            .map(|(key, source)| {
+                self.reused_or_converted_image(key, source)
+                    .map(|image| (key, image))
+            })
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
+        Ok(Self {
+            resources: resources.clone(),
+            images,
+            prepared: Mutex::default(),
+        })
+    }
+    fn reused_or_converted_image(
+        &self,
+        key: GuiTextureKey,
+        source: &GuiTextureSource,
+    ) -> Result<RasterImage, String> {
+        if self.resources.source(key).is_ok_and(|prev| prev == source)
+            && let Some(existing) = self.images.get(&key)
+        {
+            return Ok(existing.clone());
+        }
+        source_image(source)
+    }
     /// Compile a standalone review frame; example: `compiler.compile(&snapshot)?`.
     pub fn compile(&self, frame: &GuiFrame) -> Result<RenderFrame, String> {
         let layer = self.layer(frame)?;

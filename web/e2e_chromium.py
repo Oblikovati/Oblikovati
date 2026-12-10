@@ -156,6 +156,30 @@ def main():
             if args.screenshot_dir:
                 (args.screenshot_dir / "part_canvas.png").write_bytes(part_png)
 
+            # Verify IndexedDB icon-bank persistence and fast warm reload.
+            t_reload = time.perf_counter()
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("() => Boolean(window.__OBLIKOVATI_WEB__)", timeout=30000)
+            warm_boot_ms = round((time.perf_counter() - t_reload) * 1000.0, 2)
+            warm_metrics = page.evaluate(
+                """async () => {
+                const dbCount = await new Promise((resolve) => {
+                    const req = indexedDB.open("oblikovati-cache-v1", 1);
+                    req.onsuccess = () => {
+                        const db = req.result;
+                        const tx = db.transaction("icon-banks", "readonly");
+                        const countReq = tx.objectStore("icon-banks").count();
+                        countReq.onsuccess = () => { db.close(); resolve(countReq.result); };
+                        countReq.onerror = () => { db.close(); resolve(0); };
+                    };
+                    req.onerror = () => resolve(0);
+                });
+                const cap = await window.__OBLIKOVATI_WEB__.capture();
+                return { dbCount, validationErrors: cap.validationErrors };
+            }"""
+            )
+            warm_visible = analyze_screenshot(page, page.screenshot())
+
             browser.close()
     finally:
         server.shutdown()
@@ -175,8 +199,12 @@ def main():
         "partOverlayHidden": part_metrics["overlayHidden"],
         "partVisibleCanvasNonBlackPixels": part_visible["nonBlack"],
         "partVisibleCanvasColorBuckets": part_visible["distinctColorBuckets"],
+        "warmReloadMs": warm_boot_ms,
+        "cachedIconBanksInIndexedDb": warm_metrics["dbCount"],
+        "warmVisibleCanvasColorBuckets": warm_visible["distinctColorBuckets"],
         "validationErrors": len(home_metrics["validationErrors"])
-        + len(part_metrics["validationErrors"]),
+        + len(part_metrics["validationErrors"])
+        + len(warm_metrics["validationErrors"]),
         "consoleLogs": console_logs,
     }
     print(json.dumps(report, indent=2))
@@ -201,6 +229,12 @@ def main():
     assert (
         report["partVisibleCanvasColorBuckets"] >= 32
     ), "expected visible browser canvas to preserve Part UI colors"
+    assert (
+        report["cachedIconBanksInIndexedDb"] >= 1
+    ), "expected composed icon bank persisted in IndexedDB"
+    assert (
+        report["warmVisibleCanvasColorBuckets"] >= 32
+    ), "expected warm reload from IndexedDB icon bank to preserve UI colors"
     assert report["validationErrors"] == 0, f"WebGPU validation errors: {report}"
 
 

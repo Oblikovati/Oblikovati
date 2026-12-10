@@ -266,6 +266,7 @@ fn release_rehearse_and_clean_verify_archives_and_reclaim_storage() {
         "styles.css",
         "main.js",
         "orchestrator.js",
+        "icon-cache.js",
         "addin-host.js",
         "addin-worker.js",
         "wasm_exec.js",

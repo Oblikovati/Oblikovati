@@ -23,3 +23,6 @@ pub use crate::application::workspace_layout::{
     browser_origin::GuiOriginAxis,
     object_visibility::GuiOverlayCategory,
 };
+pub use crate::declarative::icon_bank_cache::{
+    install_portable_icon_bank, take_newly_composed_icon_bank,
+};

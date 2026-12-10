@@ -8,7 +8,7 @@ use image::{
 use resvg::{tiny_skia, usvg};
 use std::{fmt::Write, sync::Arc};
 
-pub(super) fn rasterize_identity(
+pub(crate) fn rasterize_identity(
     source: &str,
     edge: u32,
     mode: usize,
@@ -16,7 +16,7 @@ pub(super) fn rasterize_identity(
     rasterize_identity_at_size(source, [edge; 2], mode)
 }
 
-pub(super) fn rasterize_identity_at_size(
+pub(crate) fn rasterize_identity_at_size(
     source: &str,
     extent: [u32; 2],
     mode: usize,

@@ -3,6 +3,7 @@
 // the full Oblikovati desktop UI (oblikovati-gui + oblikovati-head), and js-wasm add-ins.
 
 import { WebAddInHost } from "./addin-host.js";
+import { loadCachedIconBanks, saveCachedIconBank } from "./icon-cache.js";
 
 let runtime = null;
 let addInHost = null;
@@ -82,6 +83,7 @@ function runScheduledTick() {
   try {
     flushPendingPointerMove();
     scheduleWake(runtime.tick());
+    flushComposedIconBank();
   } catch (error) {
     self.postMessage({ type: "error", message: String(error) });
   }
@@ -202,11 +204,24 @@ function finishExclusiveCapture() {
   }
 }
 
+function flushComposedIconBank() {
+  if (!runtime || typeof runtime.take_composed_icon_bank !== "function") return;
+  const composed = runtime.take_composed_icon_bank();
+  if (composed && composed.key && composed.bytes) {
+    void saveCachedIconBank(composed.key, composed.bytes);
+  }
+}
+
 async function initializeRuntime(msg, reply) {
   validationEnabled = Boolean(msg.validation);
   const glueUrl = new URL("./pkg/oblikovati_web.js", self.location.href).href;
-  const wasmMod = await import(glueUrl);
+  const [wasmMod, cachedBanks] = await Promise.all([import(glueUrl), loadCachedIconBanks()]);
   await wasmMod.default();
+  if (typeof wasmMod.install_cached_icon_bank === "function") {
+    for (const bankBytes of cachedBanks) {
+      wasmMod.install_cached_icon_bank(bankBytes);
+    }
+  }
   runtime = await wasmMod.WebCadRuntime.create(
     msg.canvas,
     msg.dpr || 1,
@@ -214,10 +229,11 @@ async function initializeRuntime(msg, reply) {
     glueUrl,
     validationEnabled,
   );
+  flushComposedIconBank();
   addInHost = new WebAddInHost({
     callApi: (method, reqBytes) => {
       const out = runtime.call_api(method, reqBytes);
-      scheduleWake(runtime.tick());
+      scheduleWake(0);
       return out;
     },
     checkCompatibility: (major, minor) => runtime.check_addin_compatibility(major, minor),
@@ -229,6 +245,7 @@ async function initializeRuntime(msg, reply) {
     },
   });
   scheduleWake(runtime.tick());
+  flushComposedIconBank();
   const status = JSON.parse(runtime.status_json());
   const apiVersion = JSON.parse(runtime.api_version_json());
   reply({ ok: true, status, apiVersion });

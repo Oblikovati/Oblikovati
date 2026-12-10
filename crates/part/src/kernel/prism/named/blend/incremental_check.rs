@@ -130,7 +130,8 @@ pub(crate) fn validate_boolean_geometry(
     result: &Shape,
     context: &str,
 ) -> Result<(), String> {
-    let topo_valid = BRepCheckAnalyzer::new(result, false, false, false)
+    let parallel = crate::kernel::checked_shape::kernel_parallel_enabled();
+    let topo_valid = BRepCheckAnalyzer::new(result, false, parallel, false)
         .and_then(|checker| checker.is_valid())
         .map_err(|cause| format!("{context}: expected topological validity: {cause}"))?;
     if !topo_valid {
@@ -162,7 +163,7 @@ pub(crate) fn validate_boolean_geometry(
 
     if changed_count > 0 {
         let compound_shape: Shape = changed.into();
-        let geom_valid = BRepCheckAnalyzer::new(&compound_shape, true, false, true)
+        let geom_valid = BRepCheckAnalyzer::new(&compound_shape, true, parallel, true)
             .and_then(|checker| checker.is_valid())
             .map_err(|cause| format!("{context}: expected geometric validity: {cause}"))?;
         if !geom_valid {

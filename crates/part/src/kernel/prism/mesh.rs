@@ -166,12 +166,13 @@ fn has_compatible_triangulation(shape: &Shape, max_deflection: f64) -> bool {
 }
 fn mesh_shape(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
     let effective = effective_mesh_options(shape, options);
+    let parallel = crate::kernel::checked_shape::kernel_parallel_enabled();
     let mesher = BRepMeshIncrementalMesh::with_shape(
         shape,
         effective.chord_error,
         false,
         effective.angular_error,
-        false,
+        parallel,
     )
     .map_err(|error| {
         format!("prism mesh {options:?}: expected completed kernel meshing: {error}")
