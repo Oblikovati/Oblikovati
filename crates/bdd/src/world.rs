@@ -177,6 +177,48 @@ impl BddWorld {
         self.provenance.record(action, provenance)
     }
 
+    /// Click screen coordinate `[x, y]` via real native OS input.
+    #[cfg(target_os = "linux")]
+    pub fn click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
+        crate::input::NativeOsInput::x11_click(&mut self.provenance, position)
+    }
+
+    /// Double-click screen coordinate `[x, y]` via real native OS input.
+    #[cfg(target_os = "linux")]
+    pub fn double_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
+        crate::input::NativeOsInput::x11_double_click(&mut self.provenance, position)
+    }
+
+    /// Right-click screen coordinate `[x, y]` via real native OS input.
+    #[cfg(target_os = "linux")]
+    pub fn right_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
+        crate::input::NativeOsInput::x11_right_click(&mut self.provenance, position)
+    }
+
+    /// Drag pointer from `from` to `to` across `steps` via real native OS input.
+    #[cfg(target_os = "linux")]
+    pub fn drag_between(
+        &mut self,
+        from: [i16; 2],
+        to: [i16; 2],
+        steps: usize,
+    ) -> Result<(), String> {
+        crate::input::NativeOsInput::x11_drag(&mut self.provenance, from, to, steps)
+    }
+
+    /// Tap a named key (`"Return"`, `"Escape"`, `"Tab"`, `"a"`, etc.) via real native OS input.
+    #[cfg(target_os = "linux")]
+    pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
+        let sym = crate::input_actions::named_key_keysym(key_name)?;
+        crate::input::NativeOsInput::x11_key_tap(&mut self.provenance, sym)
+    }
+
+    /// Type printable ASCII text into the focused window via real native OS input.
+    #[cfg(target_os = "linux")]
+    pub fn type_text(&mut self, text: &str) -> Result<(), String> {
+        crate::input::NativeOsInput::x11_type_text(&mut self.provenance, text)
+    }
+
     /// Verify acceptance provenance and gracefully shut down the child process.
     pub fn shutdown_app(&mut self) {
         if let Some(mut proc) = self.process.take() {
