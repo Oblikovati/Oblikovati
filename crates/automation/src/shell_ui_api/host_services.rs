@@ -9,13 +9,11 @@ use oblikovati_api::{
     types::{LOAD_DISABLED, LOAD_ON_DEMAND, LOAD_ON_STARTUP},
     wire::*,
 };
+use oblikovati_foundation::{Instant, system_time_now};
 use oblikovati_model::keymap::Keymap;
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-use std::{
-    collections::BTreeMap,
-    time::{Instant, SystemTime, UNIX_EPOCH},
-};
+use std::{collections::BTreeMap, time::UNIX_EPOCH};
 
 /// Add-in registry/lifecycle/automation methods wired on `FileHost`.
 pub const ADDIN_METHODS: [&str; 6] = [
@@ -78,7 +76,7 @@ impl HostServicesState {
         if method == METHOD_LOGS_TAIL {
             return;
         }
-        let time_millis = SystemTime::now()
+        let time_millis = system_time_now()
             .duration_since(UNIX_EPOCH)
             .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
             .unwrap_or(0);

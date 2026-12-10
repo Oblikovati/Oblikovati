@@ -15,8 +15,9 @@ use crate::{
     history::DocumentSnapshot,
     surfacing::primary_surfaces::NurbsSurfacePatch,
 };
+use oblikovati_foundation::Instant;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, time::Instant};
+use std::collections::BTreeMap;
 
 /// Runtime performance and geometry-complexity record captured for one feature evaluation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]

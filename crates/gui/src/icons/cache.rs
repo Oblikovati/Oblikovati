@@ -166,10 +166,29 @@ impl GuiIconCache {
         }
         let disk_dir = super::disk_cache::default_dir();
         let filename = super::disk_cache::cache_filename(key.edges, key.colors, key.identity_mode);
-        if let Some(bank) = super::disk_cache::load_from_dir(&disk_dir, &filename) {
+        if let Some(bank) =
+            super::disk_cache::load_from_optional_dir(disk_dir.as_deref(), &filename)
+        {
             let images = self.install_cached_bank(key, bank);
             return Ok(images);
         }
+        let images = self.compose_all_glyph_sizes(preparation)?;
+        let masks = self.collect_masks_for_edges(preparation.edges);
+        let bank = super::disk_cache::CachedBank {
+            images: images.iter().map(|(_, atlas)| atlas.clone()).collect(),
+            masks,
+        };
+        super::disk_cache::save_to_optional_dir(disk_dir.as_deref(), &filename, &bank);
+        shared_composed()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .insert(key, Arc::new(images.clone()));
+        Ok(images)
+    }
+    fn compose_all_glyph_sizes(
+        &mut self,
+        preparation: &IconPreparation,
+    ) -> Result<Vec<(GuiTextureKey, GuiAtlas)>, String> {
         let mut images = Vec::new();
         for glyph in GLYPHS {
             for size in [IconSize::Small, IconSize::Large] {
@@ -178,16 +197,6 @@ impl GuiIconCache {
                 images.push((self.presentation.key(*glyph, size), image));
             }
         }
-        let masks = self.collect_masks_for_edges(preparation.edges);
-        let bank = super::disk_cache::CachedBank {
-            images: images.iter().map(|(_, atlas)| atlas.clone()).collect(),
-            masks,
-        };
-        super::disk_cache::save_to_dir(&disk_dir, &filename, &bank);
-        shared_composed()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .insert(key, Arc::new(images.clone()));
         Ok(images)
     }
     fn install_cached_bank(

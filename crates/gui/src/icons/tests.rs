@@ -139,3 +139,13 @@ fn foreign_namespaces_and_inherited_non_role_paints_are_named_declines() {
         assert!(rasterize_roles(source, 18).is_err());
     }
 }
+
+#[test]
+fn optional_disk_cache_skips_io_cleanly_when_platform_has_no_temp_dir() {
+    let bank = disk_cache::CachedBank {
+        images: Vec::new(),
+        masks: Vec::new(),
+    };
+    assert!(disk_cache::load_from_optional_dir(None, "icons.bin").is_none());
+    disk_cache::save_to_optional_dir(None, "icons.bin", &bank);
+}

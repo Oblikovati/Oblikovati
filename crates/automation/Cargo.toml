@@ -14,6 +14,7 @@ autotests = true
 workspace = true
 
 [dependencies]
+oblikovati-foundation = { path = "../foundation" }
 oblikovati-workspace = { path = "../workspace" }
 oblikovati-assets = { path = "../assets" }
 oblikovati-drawing = { path = "../drawing" }

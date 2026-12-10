@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop Command Bar REPL, notice funnel, and single-source typing/chord routing (ADR-0037).
+use crate::clock::Instant;
 use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING, DOCUMENT_PART};
 use oblikovati_gui::{
     GuiCommandBarAction, GuiCommandBarLine, GuiCommandBarState, GuiLineCommand, GuiPreciseMode,
@@ -10,7 +11,6 @@ use oblikovati_model::{
     keymap::{ChordMatchOutcome, KeymapContext},
 };
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportPhysicalKey};
-use std::time::Instant;
 
 use crate::DesktopCommandNotice;
 

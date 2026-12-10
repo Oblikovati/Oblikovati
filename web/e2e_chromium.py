@@ -136,10 +136,16 @@ def main():
                 timeout=15000,
             )
             time.sleep(0.3)
+            # Exercise viewport alphanumeric chord typing (EXT + Escape) in the Part workspace.
+            page.mouse.click(640, 360)
+            for key in ("e", "x", "t", "Escape"):
+                page.keyboard.press(key)
+            time.sleep(0.2)
             part_metrics = page.evaluate(
                 """async () => {
                 const cap = await window.__OBLIKOVATI_WEB__.capture();
                 return {
+                    overlayHidden: document.getElementById("boot-overlay").classList.contains("hidden"),
                     status: cap.status,
                     validationErrors: cap.validationErrors,
                 };
@@ -166,6 +172,7 @@ def main():
         "homeVisibleCanvasNonBlackPixels": home_visible["nonBlack"],
         "homeVisibleCanvasColorBuckets": home_visible["distinctColorBuckets"],
         "partOpenDocuments": part_metrics["status"]["openDocuments"],
+        "partOverlayHidden": part_metrics["overlayHidden"],
         "partVisibleCanvasNonBlackPixels": part_visible["nonBlack"],
         "partVisibleCanvasColorBuckets": part_visible["distinctColorBuckets"],
         "validationErrors": len(home_metrics["validationErrors"])
@@ -174,8 +181,11 @@ def main():
     }
     print(json.dumps(report, indent=2))
 
+    error_logs = [m for m in console_logs if m.startswith(("error:", "pageerror:"))]
+    assert not error_logs, f"unexpected console/page errors: {error_logs}"
     assert report["crossOriginIsolated"], "expected crossOriginIsolated=true"
     assert report["overlayHidden"], "expected boot overlay hidden after initialization"
+    assert report["partOverlayHidden"], "expected boot overlay to stay hidden in Part UI"
     assert report["homeNonBlackPixels"] > 100000, "expected rendered Oblikovati desktop UI"
     assert report["homeDistinctColorBuckets"] >= 32, "expected rich desktop UI theme and icons"
     assert (

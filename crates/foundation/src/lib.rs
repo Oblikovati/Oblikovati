@@ -5,6 +5,7 @@
 mod allocation;
 mod attachment;
 mod attribute;
+mod clock;
 mod datum_refs;
 mod dependency;
 mod diagnostics;
@@ -39,6 +40,7 @@ pub use attribute::{
     AttributeAnchor, AttributeError, AttributeMatch, AttributeTarget, DocumentAttributes,
     ObjectAttribute, ObjectAttributeSet,
 };
+pub use clock::{Instant, system_time_now};
 pub use datum_refs::{
     DatumFeatureId, FeatureReadFootprint, FeatureReadKey, SharedCause, WorkAxisReference,
     WorkPlaneFaceReference, WorkPointReference,

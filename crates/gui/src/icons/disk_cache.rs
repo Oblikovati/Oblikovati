@@ -25,8 +25,34 @@ pub(super) struct CachedBank {
     pub masks: Vec<(IconGlyph, u32, Arc<IconRoleMasks>)>,
 }
 
-pub(super) fn default_dir() -> PathBuf {
-    std::env::temp_dir().join("oblikovati-icon-cache")
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn default_dir() -> Option<PathBuf> {
+    Some(std::env::temp_dir().join("oblikovati-icon-cache"))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn default_dir() -> Option<PathBuf> {
+    None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn current_process_tag() -> u32 {
+    std::process::id()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn current_process_tag() -> u32 {
+    0
+}
+
+pub(super) fn load_from_optional_dir(dir: Option<&Path>, filename: &str) -> Option<CachedBank> {
+    load_from_dir(dir?, filename)
+}
+
+pub(super) fn save_to_optional_dir(dir: Option<&Path>, filename: &str, bank: &CachedBank) {
+    if let Some(dir) = dir {
+        save_to_dir(dir, filename, bank);
+    }
 }
 
 pub(super) fn cache_filename(
@@ -58,7 +84,7 @@ pub(super) fn save_to_dir(dir: &Path, filename: &str, bank: &CachedBank) {
     }
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmp = dir.join(format!(".tmp-{}-{seq}-{filename}", std::process::id()));
+    let tmp = dir.join(format!(".tmp-{}-{seq}-{filename}", current_process_tag()));
     let target = dir.join(filename);
     let encoded = encode(bank);
     if fs::write(&tmp, &encoded).is_err() {

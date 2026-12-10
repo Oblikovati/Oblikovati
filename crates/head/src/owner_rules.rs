@@ -4,7 +4,7 @@ use oblikovati_gui::{
     GuiDocumentRule, GuiRuleAction, GuiRuleLogEntry, GuiRuleLogStatus, GuiRuleState,
 };
 use std::collections::BTreeMap;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 const RULE_LOG_CAPACITY: usize = 200;
 
@@ -169,7 +169,7 @@ pub(crate) fn failed_entry(
 
 /// Format wall-clock UTC time as `HH:MM:SS.mmm` for structured Rule Log rows.
 pub(crate) fn utc_timestamp_now() -> String {
-    let duration = SystemTime::now()
+    let duration = crate::clock::system_time_now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     let total_secs = duration.as_secs();

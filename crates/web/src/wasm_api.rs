@@ -40,6 +40,7 @@ impl WebCadRuntime {
         glue_url: String,
         validation: bool,
     ) -> Result<WebCadRuntime, JsValue> {
+        install_console_panic_hook();
         let pool = if max_workers > 0 {
             Some(
                 init_web_worker_pool_from_url(max_workers, &glue_url)
@@ -278,4 +279,14 @@ fn encode_wake_ms(outcome: WebStepOutcome) -> i32 {
         Some(ms) => i32::try_from(ms).unwrap_or(i32::MAX),
         None => -1,
     }
+}
+
+fn install_console_panic_hook() {
+    static HOOK: std::sync::Once = std::sync::Once::new();
+    HOOK.call_once(|| {
+        std::panic::set_hook(Box::new(|info| {
+            let formatted = crate::panic_report::format_panic_hook_info(info);
+            web_sys::console::error_1(&JsValue::from_str(&formatted));
+        }));
+    });
 }

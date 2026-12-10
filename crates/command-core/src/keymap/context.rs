@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Context-aware shortcut scoping and multi-key chord sequence matching.
-use std::time::{Duration, Instant};
+use oblikovati_foundation::Instant;
+use std::time::Duration;
 
 use crate::cmdline::CommandContext;
 
