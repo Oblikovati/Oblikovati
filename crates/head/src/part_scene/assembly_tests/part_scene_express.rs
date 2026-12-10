@@ -7,6 +7,7 @@ fn save_qualified_assembly(
     part: u64,
     assembly: u64,
     guids: &mut OwnerThreadGuids,
+    producer_digest: &str,
 ) -> (std::path::PathBuf, Vec<SavedAssemblyTriangle>) {
     files.save(part, "test", guids).unwrap();
     let part_name = files.path(part).unwrap().to_str().unwrap().to_owned();
@@ -56,7 +57,7 @@ fn save_qualified_assembly(
             .unwrap(),
         sources: files.assembly_saved_sources(assembly, &path).unwrap(),
         catalog_digest: files.assembly_view_catalog_digest().unwrap(),
-        producer_digest: crate::assembly_producer::current_executable_digest().unwrap(),
+        producer_digest: producer_digest.to_owned(),
         chord_error: DISPLAY_MESH.chord_error,
         angular_error: DISPLAY_MESH.angular_error,
         triangles: triangles.clone(),
@@ -70,7 +71,8 @@ fn save_qualified_assembly(
 fn express_scene_uses_saved_triangles_and_full_load_replaces_it() {
     let (mut files, part, assembly, mut guids) = workspace();
     let part_path = files.path(part).unwrap().to_owned();
-    let (path, expected) = save_qualified_assembly(&mut files, part, assembly, &mut guids);
+    let digest = "a".repeat(64);
+    let (path, expected) = save_qualified_assembly(&mut files, part, assembly, &mut guids, &digest);
     files.close_discarding_changes(assembly).unwrap();
     files.close_discarding_changes(part).unwrap();
     let express = files
@@ -80,7 +82,7 @@ fn express_scene_uses_saved_triangles_and_full_load_replaces_it() {
             "test",
             &mut guids,
             (DISPLAY_MESH.chord_error, DISPLAY_MESH.angular_error),
-            &crate::assembly_producer::current_executable_digest().unwrap(),
+            &digest,
         )
         .unwrap()
         .session_id();
