@@ -4,7 +4,11 @@ use crate::{
     transactions,
 };
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_model::{attachment::ExternalAttachmentFiles, identity::GuidSource};
+use oblikovati_model::{
+    application_options::{PartPreferenceAccess, SketchPreferenceAccess},
+    attachment::ExternalAttachmentFiles,
+    identity::GuidSource,
+};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::cell::RefCell;
@@ -105,58 +109,15 @@ struct FileContext<'a, O: TransactionObserver, W, F> {
     extrusion: Option<&'a dyn crate::ExtrudeRegionAccess>,
     fillet: Option<&'a dyn crate::FilletAccess>,
     drawing_views: Option<&'a dyn crate::DrawingViewProjectionAccess>,
-    sketch_preferences:
-        Option<&'a mut dyn oblikovati_model::application_options::SketchPreferenceAccess>,
-    part_preferences:
-        Option<&'a mut dyn oblikovati_model::application_options::PartPreferenceAccess>,
+    sketch_preferences: Option<&'a mut dyn SketchPreferenceAccess>,
+    part_preferences: Option<&'a mut dyn PartPreferenceAccess>,
     startup_project_origin: bool,
     transient_brep: crate::brep_host::TransientBrepStore<'a>,
+    unified_ux: crate::unified_ux::UnifiedUxStore<'a>,
     facet_cache: crate::body_queries::BodyFacetCache,
     ext: ext::FileHostExtState,
 }
 mod builders;
-impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'a, O, W, F> {
-    /// Borrow owned files and identity generation; example: `FileHost::new(&mut files, &mut guids, "alpha")`.
-    pub fn new(
-        files: &'a mut FileWorkspace<O, W, F>,
-        source: &'a mut dyn GuidSource,
-        version: &'a str,
-    ) -> Self {
-        Self {
-            context: RefCell::new(FileContext {
-                marking_menus: None,
-                marking_store: None,
-                keymap: None,
-                keymap_store: None,
-                color_schemes: None,
-                themes: None,
-                window_capture: None,
-                sketch_edit: None,
-                files,
-                source,
-                version,
-                observers: None,
-                external: None,
-                sketch_preferences: None,
-                part_preferences: None,
-                startup_project_origin: true,
-                part_topology: None,
-                part_view_display: None,
-                assembly_display_limits: None,
-                assembly_producer: None,
-                part_update: None,
-                extrusion: None,
-                fillet: None,
-                drawing_views: None,
-                sketch_construction: None,
-                sketch_corner_construction: None,
-                transient_brep: Default::default(),
-                facet_cache: Default::default(),
-                ext: Default::default(),
-            }),
-        }
-    }
-}
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
     for FileHost<'_, O, W, F>
 {

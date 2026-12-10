@@ -12,5 +12,6 @@ mod desktop_helpers;
 mod drawing_wire_parity;
 mod review_b1_b2;
 mod review_b3_b5;
+mod surfacing_p0_host;
 mod unified_inventory;
 mod wrapped_cylinder_host;

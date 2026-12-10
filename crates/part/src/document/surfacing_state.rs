@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Work-plane normal flip, construction-surface metadata, and symmetry modeling state on
+//! [`PartDocument`] (#4248, #4249).
+
+use super::PartDocument;
+use crate::feature::FeatureId;
+use oblikovati_api::wire::SymmetryState;
+use oblikovati_foundation::DomainError;
+
+impl PartDocument {
+    /// Flip the authored normal direction of a placed work plane and bump document generation.
+    /// Example: `doc.flip_work_plane_normal(id)?`.
+    pub fn flip_work_plane_normal(&mut self, id: FeatureId) -> Result<(), DomainError> {
+        self.features
+            .flip_plane_normal(id)
+            .map_err(|e| DomainError::Validation {
+                subject: format!("work plane {}", id.0),
+                expected: e.to_string(),
+            })?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Look up the authored display name override for a body/work-surface reference key.
+    pub fn body_name(&self, key: &str) -> Option<&str> {
+        self.extras.body_names.get(key).map(String::as_str)
+    }
+
+    /// Return whether a work surface identified by `key` is visible (defaults to `true`).
+    pub fn work_surface_visible(&self, key: &str) -> bool {
+        self.extras
+            .surface_visibility
+            .get(key)
+            .copied()
+            .unwrap_or(true)
+    }
+
+    /// Set visibility of a work surface identified by `key` and bump document generation.
+    pub fn set_work_surface_visible(&mut self, key: impl Into<String>, visible: bool) {
+        self.extras.surface_visibility.insert(key.into(), visible);
+        self.bump_generation();
+    }
+
+    /// Read the active Work-Plane-bound symmetric modeling state (defaulting to disabled XZ G1).
+    pub fn symmetry_state(&self) -> SymmetryState {
+        self.extras
+            .symmetry_state
+            .clone()
+            .unwrap_or_else(default_symmetry_state)
+    }
+
+    /// Update the active Work-Plane-bound symmetric modeling state and bump document generation.
+    pub fn set_symmetry_state(&mut self, state: SymmetryState) {
+        self.extras.symmetry_state = Some(state);
+        self.bump_generation();
+    }
+}
+
+fn default_symmetry_state() -> SymmetryState {
+    SymmetryState {
+        enabled: false,
+        work_plane_ref: "origin/plane/xz".into(),
+        target_body_keys: None,
+        collection_id: String::new(),
+        centerline_continuity: "g1".into(),
+        show_zebra: false,
+    }
+}

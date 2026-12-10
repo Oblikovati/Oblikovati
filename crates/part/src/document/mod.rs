@@ -4,6 +4,7 @@
 mod invariants;
 mod model_states;
 mod mutations;
+mod surfacing_state;
 
 use crate::{
     design_view::PartDesignViews,
@@ -39,6 +40,8 @@ pub(crate) struct PartExtras {
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,
+    pub(crate) surface_visibility: BTreeMap<String, bool>,
+    pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,
