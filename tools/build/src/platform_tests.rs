@@ -111,3 +111,20 @@ fn development_package_accepts_the_working_branch() {
     assert!(workflow.contains("cargo xtask release mac-bundle \"$VERSION\""));
     assert!(!workflow.contains("xvfb-run"));
 }
+
+#[test]
+fn windows_ci_disables_kache_caps_build_jobs_and_bounds_nextest_timeouts() {
+    let setup = include_str!("../../../.github/actions/setup/action.yml");
+    assert!(setup.contains("BUILD_CACHE=off"));
+    assert!(setup.contains("if: runner.os != 'Windows'"));
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    assert!(ci.contains("Reclaim unused Windows runner disk space"));
+    assert!(ci.contains("export CARGO_BUILD_JOBS=2"));
+    let nextest = include_str!("../../../.config/nextest.toml");
+    assert_eq!(
+        nextest
+            .matches("slow-timeout = { period = \"60s\", terminate-after = 4 }")
+            .count(),
+        3
+    );
+}

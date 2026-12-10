@@ -18,7 +18,7 @@ display-parallel-local = { max-threads = 8 }
 [profile.default]
 status-level = "pass"
 final-status-level = "slow"
-slow-timeout = { period = "60s" }
+slow-timeout = { period = "60s", terminate-after = 4 }
 fail-fast = false
 
 [[profile.default.overrides]]
@@ -34,7 +34,7 @@ threads-required = "num-cpus"
 [profile.parallel-display]
 status-level = "pass"
 final-status-level = "slow"
-slow-timeout = { period = "60s" }
+slow-timeout = { period = "60s", terminate-after = 4 }
 fail-fast = false
 
 [[profile.parallel-display.overrides]]
@@ -59,7 +59,7 @@ run-wrapper = "xvfb-slot"
 [profile.parallel-display-local]
 status-level = "pass"
 final-status-level = "slow"
-slow-timeout = { period = "60s" }
+slow-timeout = { period = "60s", terminate-after = 4 }
 fail-fast = false
 
 [[profile.parallel-display-local.overrides]]
