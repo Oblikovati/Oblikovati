@@ -29,6 +29,7 @@ mod wire_cut_edges;
 mod wire_ext;
 mod wire_helpers;
 mod wire_surfacing;
+mod wire_surfacing_curves;
 mod wire_surfacing_cv;
 mod work_axis;
 mod work_plane;

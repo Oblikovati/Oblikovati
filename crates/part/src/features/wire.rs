@@ -193,6 +193,10 @@ fn route_add_modify_kind(
         "skin" | "surfacePrimitive" | "cvSculpt" => {
             crate::features::wire_surfacing::wire_add_surfacing(doc, kind, p)
         }
+        "curve3d" | "cvCurve" | "editPointCurve" | "sectionCurve" | "keypointCurve"
+        | "blendCurve" => {
+            crate::features::wire_surfacing_curves::wire_add_surfacing_curve(doc, kind, p)
+        }
         other => Err(wire_err(
             "add feature kind",
             format!("supported kind, got {other:?}"),
