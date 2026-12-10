@@ -10,6 +10,7 @@ pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
 pub mod engine_host;
+pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod property_panel;
 pub mod software_update;

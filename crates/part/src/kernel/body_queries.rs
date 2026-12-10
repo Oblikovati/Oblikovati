@@ -149,7 +149,8 @@ impl NamedSolid {
     ) -> Result<ValidateBodyResult, String> {
         let shape = self.native_shape(history, document)?;
         let geom_controls = check_level >= 2;
-        let checker = BRepCheckAnalyzer::new(shape, geom_controls, false, true)
+        let parallel = checked_shape::kernel_parallel_enabled();
+        let checker = BRepCheckAnalyzer::new(shape, geom_controls, parallel, true)
             .map_err(|cause| format!("body validate: {cause}"))?;
         let valid = checker
             .is_valid()
@@ -205,7 +206,8 @@ impl NamedSolid {
         let mut copier = checked_shape::copy_shape(shape, "body.calculateFacets")
             .map_err(|cause| cause.to_string())?;
         let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        let mesher = BRepMeshIncrementalMesh::with_shape(&copied, tolerance, false, 0.5, false)
+        let parallel = checked_shape::kernel_parallel_enabled();
+        let mesher = BRepMeshIncrementalMesh::with_shape(&copied, tolerance, false, 0.5, parallel)
             .map_err(|cause| format!("body calculateFacets: {cause}"))?;
         if !mesher.is_done() {
             return Err("body calculateFacets: meshing did not complete".into());

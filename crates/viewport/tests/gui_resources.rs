@@ -45,6 +45,39 @@ fn one_frame_resolves_fonts_and_distinct_color_images_in_submission_order() {
     assert_eq!(green, [0., 1., 0., 1.]);
 }
 #[test]
+fn updated_resources_reuse_unchanged_images_and_convert_only_modified_bindings() {
+    let mut frame = resource_frame();
+    let compiler = GuiFrameCompiler::with_resources(&frame.resources).unwrap();
+    let first = compiler.compile(&frame).unwrap();
+    let updated = frame
+        .resources
+        .with_color(GuiTextureKey::TAB_PREVIEW, image([0, 0, 255, 255]))
+        .unwrap();
+    let next_compiler = compiler.with_updated_resources(&updated).unwrap();
+    frame.resources = updated;
+    let mut preview_batch = frame.batches[1].clone();
+    preview_batch.texture = GuiTextureKey::TAB_PREVIEW;
+    frame.batches.push(preview_batch);
+    let second = next_compiler.compile(&frame).unwrap();
+    let reused_ptr = first.draws()[0]
+        .textured_style()
+        .unwrap()
+        .image()
+        .pixels()
+        .as_ptr();
+    let next_ptr = second.draws()[0]
+        .textured_style()
+        .unwrap()
+        .image()
+        .pixels()
+        .as_ptr();
+    assert_eq!(reused_ptr, next_ptr);
+    assert_eq!(
+        second.draws()[3].textured_style().unwrap().image().pixels()[0],
+        [0., 0., 1., 1.]
+    );
+}
+#[test]
 fn unknown_texture_is_refused_even_when_its_batch_has_no_indices() {
     let mut frame = resource_frame();
     frame.batches[0].texture = GuiTextureKey::from_raw(900).unwrap();

@@ -58,22 +58,22 @@ impl<O: TransactionObserver> DocumentSession<O> {
         else {
             return Ok(false);
         };
-        let previous =
-            previous.try_map_bodies(|_, body| body.rebind_scope(self.history(), document))?;
         let options = self
             .snapshot()
             .requires_named_part_replay()
             .then(|| self.sketch_solve_options());
-        let scope = self.history.evaluation_scope();
+        let history = self.history();
+        let scope = history.evaluation_scope();
         let mut evaluator =
-            CertifiedNamedSolidEvaluator::with_optional_policy(self.history(), document, policy)
+            CertifiedNamedSolidEvaluator::with_optional_policy(history, document, policy)
                 .with_derived_sources(&self.derived_sources);
         let replayed = previous
-            .replay_incremental(
+            .replay_incremental_rebound(
                 &self.snapshot().part_eval_snapshot(),
                 &mut evaluator,
                 options.map(oblikovati_model::history::DocumentSnapshot::part_solve_limits),
                 || scope.is_superseded(),
+                |body| body.rebind_scope(history, document),
             )
             .map_err(|error| error.to_string())?;
         if replayed.evaluated_features > 0 {

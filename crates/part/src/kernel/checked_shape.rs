@@ -15,9 +15,25 @@ use martensite_tktopalgo::{
     brep_check::BRepCheckAnalyzer,
     brep_gprop::BRepGProp,
 };
+/// Report whether multi-threaded kernel execution is active on the current platform.
+///
+/// Native targets use per-thread allocator arenas and scale across worker threads; `wasm32`
+/// uses a single global `dlmalloc` spinlock under `+atomics`, where multi-threaded B-rep
+/// Boolean, validation, and meshing passes contend on heap allocations (#4337).
+pub(crate) fn kernel_parallel_enabled() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        false
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        true
+    }
+}
+
 /// Retain mapped validity failures without widening the check; example: `require_geometry(shape, "prism")?`.
 pub fn require_geometry(shape: &Shape, context: &str) -> Result<(), EvaluationFailure> {
-    let valid = BRepCheckAnalyzer::new(shape, true, false, true)
+    let valid = BRepCheckAnalyzer::new(shape, true, kernel_parallel_enabled(), true)
         .and_then(|checker| checker.is_valid())
         .map_err(|cause| {
             Phase::Validation.native(

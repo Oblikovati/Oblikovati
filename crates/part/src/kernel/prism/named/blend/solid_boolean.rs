@@ -124,6 +124,7 @@ fn performed_boolean(
     }
     boolean.set_arguments(&arguments);
     boolean.set_tools(&tools);
+    boolean.set_run_parallel(crate::kernel::checked_shape::kernel_parallel_enabled());
     boolean.set_operation(match kind {
         PrismBoolean::Cut => Operation::Cut,
         PrismBoolean::Join => Operation::Fuse,

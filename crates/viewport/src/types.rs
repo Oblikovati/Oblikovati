@@ -12,7 +12,7 @@ impl Default for ViewportOptions {
         }
     }
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewportTriangle {
     pub positions: [[f32; 3]; 3],
     /// Optional analytical per-vertex unit normals for smooth Phong shading.
@@ -21,7 +21,7 @@ pub struct ViewportTriangle {
     /// Scene-local B-rep face ordinal for mesh diagnostics, when available.
     pub face_index: Option<usize>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ViewportScene {
     pub background: [f64; 3],
     pub triangles: Vec<ViewportTriangle>,

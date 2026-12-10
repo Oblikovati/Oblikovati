@@ -214,3 +214,59 @@ fn disk_cache_round_trips_composed_atlases_and_rejects_corrupt_files() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn portable_icon_bank_round_trips_and_rejects_corrupt_or_stale_payloads() {
+    use crate::{
+        declarative::icon_bank_cache::{
+            encode_portable_bank, install_portable_icon_bank, prewarm_parallel,
+            record_portable_bank, take_newly_composed_icon_bank,
+        },
+        icons::disk_cache::CachedBank,
+    };
+
+    let mut cache = GuiIconCache::new(font()).unwrap();
+    let frame = request(1., 1.25, 1.);
+    assert!(cache.prepare(&frame, &font()).unwrap());
+
+    let prepared = cache.prepared.as_ref().unwrap();
+    let mut key = PreparationKey::from(prepared);
+    key.identity_mode = 7;
+    let mut images = Vec::new();
+    for glyph in catalog::GLYPHS {
+        for size in [IconSize::Small, IconSize::Large] {
+            let tex_key = cache.presentation.key(*glyph, size);
+            images.push(cache.resources.source(tex_key).unwrap().pixels().clone());
+        }
+    }
+    let bank = CachedBank {
+        images,
+        masks: cache.collect_masks_for_edges(prepared.edges),
+    };
+    let portable = encode_portable_bank(key, &bank);
+    assert!(install_portable_icon_bank(&portable));
+    assert!(shared_composed().lock().unwrap().contains_key(&key));
+
+    let mut bad_catalog = portable.clone();
+    bad_catalog[9] ^= 0xff;
+    assert!(!install_portable_icon_bank(&bad_catalog));
+
+    let mut bad_checksum = portable.clone();
+    let last = bad_checksum.len() - 1;
+    bad_checksum[last] ^= 0xff;
+    assert!(!install_portable_icon_bank(&bad_checksum));
+    assert!(!install_portable_icon_bank(b"short"));
+
+    record_portable_bank(key, "test-bank.bin", &bank);
+    let drained = take_newly_composed_icon_bank().expect("recorded portable bank");
+    assert_eq!(drained.0, "test-bank.bin");
+    assert_eq!(drained.1, portable);
+    assert!(take_newly_composed_icon_bank().is_none());
+
+    let fresh_prep = IconPreparation {
+        edges: [17, 17],
+        colors: prepared.colors,
+        identity_mode: 0,
+    };
+    prewarm_parallel(&fresh_prep).expect("parallel icon prewarm");
+}

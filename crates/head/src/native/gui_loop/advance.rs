@@ -48,7 +48,7 @@ impl NativeGui {
         if &self.textures == resources {
             return Ok(());
         }
-        self.compiler = GuiFrameCompiler::with_resources(resources)?;
+        self.compiler = self.compiler.with_updated_resources(resources)?;
         self.textures = resources.clone();
         self.dirty = true;
         Ok(())

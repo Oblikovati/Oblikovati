@@ -26,80 +26,143 @@ pub struct IncrementalPartReplay<Body, Failure> {
 impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Incrementally replay `candidate` reusing unchanged prefix checkpoints and independent features.
     /// Example: `previous.replay_incremental(&snapshot, &mut backend, options, || cancelled)?`.
-    #[allow(clippy::arc_with_non_send_sync)]
     pub fn replay_incremental(
         &self,
         candidate: &DocumentSnapshot,
         backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
-        mut cancelled: impl FnMut() -> bool,
+        cancelled: impl FnMut() -> bool,
     ) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
+        self.replay_incremental_inner(
+            candidate,
+            backend,
+            options,
+            cancelled,
+            |body| Ok(body.clone()),
+            |err: PartFeatureProgramError| err,
+        )
+    }
+
+    /// Incrementally replay `candidate` while lazily rebinding only active or carried-forward bodies.
+    /// Example: `previous.replay_incremental_rebound(&snapshot, &mut backend, options, || false, |b| b.rebind_scope(history, guid))?`.
+    pub fn replay_incremental_rebound(
+        &self,
+        candidate: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        options: Option<crate::eval_source::SketchSolveLimits>,
+        cancelled: impl FnMut() -> bool,
+        rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
+    ) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, String> {
+        self.replay_incremental_inner(candidate, backend, options, cancelled, rebind, |err| {
+            err.to_string()
+        })
+    }
+
+    #[allow(clippy::arc_with_non_send_sync)]
+    fn replay_incremental_inner<E>(
+        &self,
+        candidate: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        options: Option<crate::eval_source::SketchSolveLimits>,
+        mut cancelled: impl FnMut() -> bool,
+        mut rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, E>,
+        map_prog: fn(PartFeatureProgramError) -> E,
+    ) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, E> {
         let Some(source) = self.result().source.as_deref() else {
-            return full_checkpointed(candidate, backend, options, cancelled);
+            return full_checkpointed(candidate, backend, options, cancelled).map_err(map_prog);
         };
         let Some(range) = source.part_replay_change(candidate) else {
-            return carry_forward_unchanged(self, candidate, backend, options, &mut cancelled);
+            return carry_forward_unchanged(
+                self,
+                candidate,
+                backend,
+                options,
+                &mut cancelled,
+                &mut rebind,
+                map_prog,
+            );
         };
         if range.start == range.end && range.end == self.result().health().len() {
-            return carry_forward_unchanged(self, candidate, backend, options, &mut cancelled);
+            return carry_forward_unchanged(
+                self,
+                candidate,
+                backend,
+                options,
+                &mut cancelled,
+                &mut rebind,
+                map_prog,
+            );
         }
         if range.start >= self.states.len() {
-            return full_checkpointed(candidate, backend, options, cancelled);
+            return full_checkpointed(candidate, backend, options, cancelled).map_err(map_prog);
         }
+        self.replay_changed_range(
+            source,
+            candidate,
+            range,
+            backend,
+            options,
+            &mut cancelled,
+            &mut rebind,
+            map_prog,
+        )
+    }
+
+    #[allow(clippy::arc_with_non_send_sync, clippy::too_many_arguments)]
+    fn replay_changed_range<E>(
+        &self,
+        source: &DocumentSnapshot,
+        candidate: &DocumentSnapshot,
+        range: crate::feature::FeatureReplayRange,
+        backend: &mut PartKernelEvaluator<'_>,
+        options: Option<crate::eval_source::SketchSolveLimits>,
+        cancelled: &mut impl FnMut() -> bool,
+        rebind: &mut impl FnMut(&NamedSolid) -> Result<NamedSolid, E>,
+        map_prog: fn(PartFeatureProgramError) -> E,
+    ) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, E> {
         let sequence =
-            body_dependencies::with_replacement_reads(candidate.effective_work_geometry())?;
+            body_dependencies::with_replacement_reads(candidate.effective_work_geometry())
+                .map_err(map_prog)?;
         let prev_sequence = source.effective_work_geometry();
         let dirty =
             compute_dirty_features(source, candidate, &prev_sequence, &sequence, range.start);
         let mut states = self.states[..=range.start].to_vec();
-        let mut evaluation = (*self.states[range.start]).clone();
+        let mut evaluation = self.states[range.start].try_map_bodies(|_, body| rebind(body))?;
         let mut controller = FeatureReplayController::new_with_parameters(
             &sequence,
             range,
             evaluation.health.clone(),
             &candidate.parameters,
         )
-        .map_err(PartFeatureProgramError::Reads)?;
+        .map_err(|e| map_prog(PartFeatureProgramError::Reads(e)))?;
         let mut working = Cow::Borrowed(candidate);
         let snap_arc = Arc::new(candidate.clone());
         let mut evaluated_features = 0usize;
         let mut idx = range.start;
         loop {
-            require_replay_current(cancelled(), controller.records().len())?;
+            require_replay_current(cancelled(), controller.records().len()).map_err(map_prog)?;
             let Some(step) = controller
                 .advance()
-                .map_err(PartFeatureProgramError::Reads)?
+                .map_err(|e| map_prog(PartFeatureProgramError::Reads(e)))?
             else {
                 break;
             };
             if let FeatureReplayStep::Evaluate(id) = step {
-                if can_carry_forward(self, &prev_sequence, &sequence, dirty.as_ref(), idx, id) {
-                    apply_feature_delta(
-                        &mut evaluation,
-                        &self.states[idx],
-                        &self.states[idx + 1],
-                        id,
-                    );
-                    controller
-                        .record_result(id, Ok(()))
-                        .map_err(PartFeatureProgramError::Reads)?;
-                } else {
-                    evaluation.refresh_sketch_references(&working, backend);
-                    if let Some(opts) = options {
-                        evaluation.solve_feature_sketch(
-                            &mut working,
-                            id,
-                            opts,
-                            controller.records().len(),
-                            &mut cancelled,
-                        )?;
-                    }
-                    let outcome = evaluation.evaluate_entry_timed(&working, backend, id);
-                    evaluated_features += 1;
-                    controller
-                        .record_result(id, outcome)
-                        .map_err(PartFeatureProgramError::Reads)?;
-                }
+                let can_carry =
+                    can_carry_forward(self, &prev_sequence, &sequence, dirty.as_ref(), idx, id);
+                evaluated_features += self.process_evaluate_step(
+                    id,
+                    idx,
+                    can_carry,
+                    &mut evaluation,
+                    &mut controller,
+                    &mut working,
+                    backend,
+                    options,
+                    cancelled,
+                    rebind,
+                    map_prog,
+                )?;
             }
             states.push(Arc::new(copy_state(
                 &evaluation,
@@ -111,16 +174,68 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         evaluation.refresh_sketch_references(&working, backend);
         evaluation.health = controller
             .finish()
-            .map_err(PartFeatureProgramError::Reads)?;
+            .map_err(|e| map_prog(PartFeatureProgramError::Reads(e)))?;
         finalize_incremental(
             candidate,
             working,
             evaluation,
             states,
             options,
-            &mut cancelled,
+            cancelled,
             evaluated_features,
         )
+        .map_err(map_prog)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn process_evaluate_step<E>(
+        &self,
+        id: FeatureId,
+        idx: usize,
+        can_carry: bool,
+        evaluation: &mut PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+        controller: &mut FeatureReplayController<
+            '_,
+            PartFeatureDefinition,
+            super::PartFeatureFailure<EvaluationFailure>,
+        >,
+        working: &mut Cow<'_, DocumentSnapshot>,
+        backend: &mut PartKernelEvaluator<'_>,
+        options: Option<crate::eval_source::SketchSolveLimits>,
+        cancelled: &mut impl FnMut() -> bool,
+        rebind: &mut impl FnMut(&NamedSolid) -> Result<NamedSolid, E>,
+        map_prog: fn(PartFeatureProgramError) -> E,
+    ) -> Result<usize, E> {
+        if can_carry {
+            apply_feature_delta(
+                evaluation,
+                &self.states[idx],
+                &self.states[idx + 1],
+                id,
+                rebind,
+            )?;
+            controller
+                .record_result(id, Ok(()))
+                .map_err(|e| map_prog(PartFeatureProgramError::Reads(e)))?;
+            return Ok(0);
+        }
+        evaluation.refresh_sketch_references(working, backend);
+        if let Some(opts) = options {
+            evaluation
+                .solve_feature_sketch(
+                    working,
+                    id,
+                    opts,
+                    controller.records().len(),
+                    &mut *cancelled,
+                )
+                .map_err(map_prog)?;
+        }
+        let outcome = evaluation.evaluate_entry_timed(working, backend, id);
+        controller
+            .record_result(id, outcome)
+            .map_err(|e| map_prog(PartFeatureProgramError::Reads(e)))?;
+        Ok(1)
     }
 }
 
@@ -147,15 +262,17 @@ fn full_checkpointed(
     })
 }
 
-fn carry_forward_unchanged(
+fn carry_forward_unchanged<E>(
     previous: &PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
     candidate: &DocumentSnapshot,
     backend: &PartKernelEvaluator<'_>,
     options: Option<crate::eval_source::SketchSolveLimits>,
     cancelled: &mut impl FnMut() -> bool,
-) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
+    rebind: &mut impl FnMut(&NamedSolid) -> Result<NamedSolid, E>,
+    map_prog: fn(PartFeatureProgramError) -> E,
+) -> Result<IncrementalPartReplay<NamedSolid, EvaluationFailure>, E> {
     let states = previous.states.clone();
-    let mut evaluation = previous.result().clone();
+    let mut evaluation = previous.result().try_map_bodies(|_, body| rebind(body))?;
     evaluation.refresh_sketch_references(candidate, backend);
     finalize_incremental(
         candidate,
@@ -166,6 +283,7 @@ fn carry_forward_unchanged(
         cancelled,
         0,
     )
+    .map_err(map_prog)
 }
 
 fn finalize_incremental<Body: Clone, Failure: Clone>(
@@ -298,12 +416,13 @@ fn can_carry_forward<Body, Failure>(
     })
 }
 
-fn apply_feature_delta<Body: Clone, Failure>(
+fn apply_feature_delta<Body, Failure, E>(
     target: &mut PartFeatureEvaluation<Body, Failure>,
     prev_before: &PartFeatureEvaluation<Body, Failure>,
     prev_after: &PartFeatureEvaluation<Body, Failure>,
     id: FeatureId,
-) {
+    rebind: &mut impl FnMut(&Body) -> Result<Body, E>,
+) -> Result<(), E> {
     for slot in prev_before.bodies.keys() {
         if !prev_after.bodies.contains_key(slot) {
             target.bodies.remove(slot);
@@ -311,7 +430,7 @@ fn apply_feature_delta<Body: Clone, Failure>(
     }
     for (slot, body) in &prev_after.bodies {
         if slot.feature == id {
-            target.bodies.insert(*slot, body.clone());
+            target.bodies.insert(*slot, rebind(body)?);
         }
     }
     target
@@ -323,4 +442,5 @@ fn apply_feature_delta<Body: Clone, Failure>(
     if let Some(perf) = prev_after.perf.get(&id) {
         target.perf.insert(id, *perf);
     }
+    Ok(())
 }

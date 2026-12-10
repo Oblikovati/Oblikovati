@@ -2,7 +2,7 @@
 //! Vector artwork from the Oblikovati design handoff.
 use super::IconGlyph;
 
-pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
+pub(crate) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
     Some(match glyph {
         IconGlyph::BrandWordmark if light => {
             include_str!("../../assets/identity/oblikovati-wordmark-light.svg")
