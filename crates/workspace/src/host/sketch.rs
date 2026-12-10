@@ -122,6 +122,9 @@ fn dispatch_entity_kind(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
+    if let Some(reply) = super::sketch_shapes::try_add_advanced_shape(doc, geom, args) {
+        return reply;
+    }
     match args.kind.as_str() {
         "point" => add_point_entity(doc, geom, args),
         "line" => add_line_entity(doc, geom, args),
@@ -324,7 +327,7 @@ fn arc_is_ccw(c: [f64; 2], s: [f64; 2], m: [f64; 2], e: [f64; 2]) -> bool {
     norm(ang(m) - ang(s)) < norm(ang(e) - ang(s))
 }
 
-fn extract_points(
+pub(super) fn extract_points(
     doc: &PartDocument,
     args: &AddSketchEntityArgs,
 ) -> Result<Vec<[f64; 2]>, DomainError> {

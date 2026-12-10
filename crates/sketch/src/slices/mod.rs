@@ -69,10 +69,11 @@ pub enum SketchToolKind {
     ExplodeBlock,
     RectangularPattern,
     CircularPattern,
+    EquationCurve,
 }
 
 impl SketchToolKind {
-    /// Complete ordered catalog of all 45 2D sketch tools.
+    /// Complete ordered catalog of all 46 2D sketch tools.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::MidpointLine,
@@ -119,6 +120,7 @@ impl SketchToolKind {
         Self::ExplodeBlock,
         Self::RectangularPattern,
         Self::CircularPattern,
+        Self::EquationCurve,
     ];
 }
 
