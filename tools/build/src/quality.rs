@@ -343,19 +343,23 @@ pub(crate) fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildRes
             "import sys; assert sys.version_info >= (3, 11), f'Python {sys.version} does not meet the required Python 3.11'",
         ],
     )?;
-    execute(
-        runner,
-        root,
-        &[
-            python,
-            "-B",
-            "-m",
-            "unittest",
-            "discover",
-            "-s",
-            "tools/bdd",
-        ],
-    )?;
+    // `tools/bdd` unit tests exercise Linux/POSIX `O_NOFOLLOW`/`O_NOATIME` sealed capture and
+    // source export; skip them on Windows while still running `behavior_cli.py check` (#4320).
+    if cfg!(unix) {
+        execute(
+            runner,
+            root,
+            &[
+                python,
+                "-B",
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tools/bdd",
+            ],
+        )?;
+    }
     let output = runner.output_env(
         root,
         python,
