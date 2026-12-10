@@ -82,10 +82,28 @@ impl BddArea {
                 feature_rel: "assembly-document-basics/assembly-document-basics.feature",
                 scenario_name: "Switch between open assembly documents with unique tab names",
             }],
-            Self::Drawing => &[PortedScenario {
-                feature_rel: "sheets/sheets.feature",
-                scenario_name: "Add a sheet and activate the first sheet",
-            }],
+            Self::Drawing => &[
+                PortedScenario {
+                    feature_rel: "sheets/sheets.feature",
+                    scenario_name: "Add a sheet and activate the first sheet",
+                },
+                PortedScenario {
+                    feature_rel: "base-view/base-view.feature",
+                    scenario_name: "Place a base view with a projected view",
+                },
+                PortedScenario {
+                    feature_rel: "projected-view/projected-view.feature",
+                    scenario_name: "Place a projected view from the parent view menu",
+                },
+                PortedScenario {
+                    feature_rel: "drawing-view-shared/drawing-view-shared.feature",
+                    scenario_name: "Reopen a placed drawing view for editing",
+                },
+                PortedScenario {
+                    feature_rel: "slice-view/slice-view.feature",
+                    scenario_name: "Inspect Slice before choosing its line geometry",
+                },
+            ],
             Self::Sketch3d => &[PortedScenario {
                 feature_rel: "smooth-g2/smooth-g2.feature",
                 scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
