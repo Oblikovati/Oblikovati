@@ -37,6 +37,9 @@ impl DrawingMarkupKind {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingMarkupAnnotation {
     pub name: String,
+    // Renamed to avoid colliding with `DrawingAnnotationDefinition`'s `#[serde(tag = "kind")]`
+    // during `.odd` YAML/JSON round-trip serialization (#4301).
+    #[serde(rename = "markupKind")]
     pub kind: DrawingMarkupKind,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub view_name: String,
