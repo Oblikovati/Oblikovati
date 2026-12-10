@@ -49,7 +49,7 @@ pub(super) fn try_dispatch_surfacing(
     })
 }
 
-/// Parse `features.add` for P0 surfacing kinds (`skin`, `surfacePrimitive`, `cvSculpt`).
+/// Parse `features.add` for P0 surfacing kinds (`skin`, `cvSculpt`).
 pub(crate) fn wire_add_surfacing(
     doc: &PartDocument,
     kind: &str,
@@ -57,12 +57,11 @@ pub(crate) fn wire_add_surfacing(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (requested, op) = match kind {
         "skin" => parse_skin_args(p)?,
-        "surfacePrimitive" => parse_primitive_args(p)?,
         "cvSculpt" => parse_cv_sculpt_args(p)?,
         other => {
             return Err(wire_err(
                 "surfacing feature kind",
-                format!("skin|surfacePrimitive|cvSculpt, got {other:?}"),
+                format!("skin|cvSculpt, got {other:?}"),
             ));
         }
     };
@@ -86,29 +85,6 @@ fn parse_skin_args(p: &Value) -> Result<(Option<String>, SurfacingOperation), Do
             options: args.options,
         },
     ))
-}
-
-fn parse_primitive_args(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: PrimitiveWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("surfacePrimitive", e))?;
-    let op = match args.shape.trim().to_ascii_lowercase().as_str() {
-        "" | "plane" => SurfacingOperation::PrimitivePlane {
-            origin: args.origin.unwrap_or([0.0, 0.0, 0.0]),
-            u_axis: args.u_axis.unwrap_or([1.0, 0.0, 0.0]),
-            v_axis: args.v_axis.unwrap_or([0.0, 1.0, 0.0]),
-            width: args.width.unwrap_or(10.0),
-            height: args.height.unwrap_or(10.0),
-            degree: args.degree,
-            spans: args.spans,
-        },
-        other => {
-            return Err(wire_err(
-                "surfacePrimitive",
-                format!("plane primitive shape, got {other:?}"),
-            ));
-        }
-    };
-    Ok((args.name, op))
 }
 
 fn handle_work_surface_get(
@@ -399,27 +375,4 @@ struct SkinWireArgs {
     sections: Vec<NurbsCurve3D>,
     #[serde(default)]
     options: Option<SkinOptions>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PrimitiveWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    shape: String,
-    #[serde(default)]
-    origin: Option<[f64; 3]>,
-    #[serde(default)]
-    u_axis: Option<[f64; 3]>,
-    #[serde(default)]
-    v_axis: Option<[f64; 3]>,
-    #[serde(default)]
-    width: Option<f64>,
-    #[serde(default)]
-    height: Option<f64>,
-    #[serde(default)]
-    degree: Option<usize>,
-    #[serde(default)]
-    spans: Option<usize>,
 }
