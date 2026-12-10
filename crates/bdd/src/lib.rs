@@ -9,10 +9,13 @@
 //! Vulkan framebuffers.
 #![cfg_attr(test, allow(unused_crate_dependencies))]
 
+pub mod a11y;
 pub mod areas;
 mod binary_locator;
 pub mod driver;
 pub mod input;
+pub mod input_actions;
+pub mod report;
 pub mod snapshot;
 pub mod steps;
 pub mod wait;
@@ -21,6 +24,10 @@ pub mod world;
 #[cfg(test)]
 mod unit_tests;
 
+pub use a11y::{
+    A11yNode, collect_accessible_text, find_widget_by_name, parse_a11y_tree_json,
+    query_atspi_widgets,
+};
 pub use areas::{
     BddArea, PortedScenario, StepBindingDiagnostic, discover_features, resolve_feature_path,
 };
@@ -28,6 +35,11 @@ pub use driver::{AppProcess, LaunchMode, WireCaller, resolve_oblikovati_binary};
 pub use input::{
     InputChannelProvenance, InputProvenanceLedger, NativeOsInput, OsWindowInfo, RecordedInput,
 };
+pub use input_actions::{
+    KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE, KEYSYM_RETURN,
+    KEYSYM_SHIFT_L, KEYSYM_TAB, ascii_to_keysym, interpolate_drag_points, named_key_keysym,
+};
+pub use report::{BddRunReport, write_bdd_run_report};
 pub use snapshot::{is_strict_pinned, resolve_verified_root};
 pub use wait::{PumpOutcome, PumpTimeoutError, pump_until};
 pub use world::{
@@ -133,6 +145,21 @@ fn run_single_pinned_feature(
             })
             .await
     });
+    if let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from) {
+        let bin = resolve_oblikovati_binary().unwrap_or_default();
+        let summary = BddRunReport::new(
+            area,
+            feature_path,
+            expected_scenario,
+            writer.passed_steps(),
+            writer.failed_steps(),
+            writer.skipped_steps(),
+            writer.parsing_errors(),
+            &bin,
+            Vec::new(),
+        );
+        write_bdd_run_report(&report_dir, &summary)?;
+    }
     validate_cucumber_outcome(area, &writer)
 }
 

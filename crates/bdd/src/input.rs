@@ -188,12 +188,12 @@ impl NativeOsInput {
 }
 
 #[cfg(target_os = "linux")]
-fn x11_connect() -> Result<(x11rb::rust_connection::RustConnection, usize), String> {
+pub(crate) fn x11_connect() -> Result<(x11rb::rust_connection::RustConnection, usize), String> {
     x11rb::connect(None).map_err(|e| format!("X11 connect: {e}"))
 }
 
 #[cfg(target_os = "linux")]
-fn xtest_move(
+pub(crate) fn xtest_move(
     conn: &x11rb::rust_connection::RustConnection,
     root: u32,
     pos: [i16; 2],
@@ -207,7 +207,7 @@ fn xtest_move(
 }
 
 #[cfg(target_os = "linux")]
-fn xtest_click_button(
+pub(crate) fn xtest_click_button(
     conn: &x11rb::rust_connection::RustConnection,
     root: u32,
     button: u8,
