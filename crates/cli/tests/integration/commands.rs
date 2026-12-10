@@ -178,13 +178,25 @@ fn help_and_version_match_the_embedded_build_identity_without_reading_packages()
 
 #[test]
 fn build_manifest_projection_validates_version_format_and_commit() {
-    let valid = serde_json::json!({"format":1, "version":"0.26010.2.7", "application_commit":"a".repeat(40), "dependencies":{"api":"retained in full manifest"}}).to_string();
-    assert_eq!(BuildIdentity::parse(&valid).unwrap().version, "0.26010.2.7");
+    for format in [1, 2] {
+        let valid = serde_json::json!({
+            "format": format,
+            "version": "0.26010.2.7",
+            "application_commit": "a".repeat(40),
+            "dependencies": {"api": "retained in full manifest"},
+        })
+        .to_string();
+        let parsed = BuildIdentity::parse(&valid).unwrap();
+        assert_eq!(parsed.format, format);
+        assert_eq!(parsed.version, "0.26010.2.7");
+    }
     for invalid in [
         "{}",
         "not json",
-        r#"{"format":2,"version":"v","application_commit":"unknown"}"#,
+        r#"{"format":0,"version":"v","application_commit":"unknown"}"#,
+        r#"{"format":3,"version":"v","application_commit":"unknown"}"#,
         r#"{"format":1,"version":"","application_commit":"unknown"}"#,
+        r#"{"format":2,"version":"","application_commit":"unknown"}"#,
         r#"{"format":1,"version":"v","application_commit":"bad"}"#,
     ] {
         assert!(BuildIdentity::parse(invalid).is_err());

@@ -16,9 +16,9 @@ impl BuildIdentity {
         let identity: Self = serde_json::from_str(manifest).map_err(|error| {
             format!("build manifest: expected format/version/application_commit fields: {error}")
         })?;
-        if identity.format != 1 || identity.version.is_empty() {
+        if !matches!(identity.format, 1 | 2) || identity.version.is_empty() {
             return Err(format!(
-                "build identity {identity:?}: expected format 1 and a nonempty version"
+                "build identity {identity:?}: expected format 1 or 2 and a nonempty version"
             ));
         }
         if identity.application_commit != "unknown"
