@@ -4,6 +4,7 @@
 mod commands;
 mod display_scale;
 mod navigation;
+mod panic_report;
 mod sample;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod session;
@@ -16,6 +17,7 @@ pub use commands::{
 };
 pub use display_scale::{WebDisplayMetrics, compute_display_metrics, normalize_device_pixel_ratio};
 pub use navigation::{WebNavigationController, oriented_camera};
+pub use panic_report::{format_panic_hook_info, format_panic_message};
 pub use sample::{empty_part_package, sample_prism_package};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use session::WebSession;

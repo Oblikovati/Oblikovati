@@ -96,3 +96,11 @@ fn provenance_guid_allocation_quantity_and_diagnostics_behave_deterministically(
     assert!(diag.defect.is_some());
     const { assert!(LENGTH_TOLERANCE_CM > 0.0 && ANGULAR_TOLERANCE_RAD > 0.0) };
 }
+
+#[test]
+fn portable_clock_returns_monotonic_elapsed_and_wall_time() {
+    let started = crate::Instant::now();
+    let wall = crate::system_time_now();
+    assert!(started.elapsed() >= std::time::Duration::ZERO);
+    assert!(wall >= std::time::UNIX_EPOCH);
+}

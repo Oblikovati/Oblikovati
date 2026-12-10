@@ -8,6 +8,7 @@ mod shared;
 pub use caller::QueuedCaller;
 
 use oblikovati_api::{Error, client::Caller};
+use oblikovati_foundation::Instant;
 use std::{
     collections::VecDeque,
     marker::PhantomData,
@@ -18,7 +19,7 @@ use std::{
         mpsc::{self, Receiver, Sender},
     },
     thread::{self, ThreadId},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// Wake an idle owner after admission (#1493); implementations must not block or panic.

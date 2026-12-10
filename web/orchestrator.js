@@ -10,6 +10,38 @@ let timerId = null;
 let rafScheduled = false;
 let validationEnabled = false;
 let pendingPointerMove = null;
+let captureInFlight = false;
+let deferredWakeMs = -1;
+const deferredMessages = [];
+let addInBusyCount = 0;
+const slotWaiters = [];
+
+function notifySlotWaiters() {
+  while (slotWaiters.length > 0) {
+    slotWaiters.shift()();
+  }
+}
+
+function waitForCaptureSlot() {
+  return new Promise((resolve) => slotWaiters.push(resolve));
+}
+
+async function withAddInBusy(task) {
+  addInBusyCount += 1;
+  try {
+    return await task();
+  } finally {
+    addInBusyCount -= 1;
+    if (addInBusyCount === 0) notifySlotWaiters();
+  }
+}
+
+function noteDeferredWake(wakeAfterMs) {
+  if (wakeAfterMs < 0) return;
+  if (deferredWakeMs < 0 || wakeAfterMs < deferredWakeMs) {
+    deferredWakeMs = wakeAfterMs;
+  }
+}
 
 function flushPendingPointerMove() {
   if (!pendingPointerMove || !runtime) return;
@@ -38,41 +70,56 @@ function cancelScheduledTick() {
   }
   rafScheduled = false;
   pendingPointerMove = null;
+  deferredWakeMs = -1;
+}
+
+function runScheduledTick() {
+  if (!runtime) return;
+  if (captureInFlight) {
+    noteDeferredWake(0);
+    return;
+  }
+  try {
+    flushPendingPointerMove();
+    scheduleWake(runtime.tick());
+  } catch (error) {
+    self.postMessage({ type: "error", message: String(error) });
+  }
+}
+
+function scheduleAnimationWake() {
+  if (rafScheduled) return;
+  rafScheduled = true;
+  const onFrame = () => {
+    rafScheduled = false;
+    runScheduledTick();
+  };
+  if (typeof self.requestAnimationFrame === "function") {
+    self.requestAnimationFrame(onFrame);
+  } else {
+    setTimeout(onFrame, 16);
+  }
+}
+
+function scheduleTimerWake(wakeAfterMs) {
+  if (timerId !== null) clearTimeout(timerId);
+  timerId = setTimeout(() => {
+    timerId = null;
+    runScheduledTick();
+  }, wakeAfterMs);
 }
 
 function scheduleWake(wakeAfterMs) {
   if (!runtime || wakeAfterMs < 0) return;
-  if (wakeAfterMs <= 16) {
-    if (rafScheduled) return;
-    rafScheduled = true;
-    const run = () => {
-      rafScheduled = false;
-      if (!runtime) return;
-      try {
-        flushPendingPointerMove();
-        scheduleWake(runtime.tick());
-      } catch (error) {
-        self.postMessage({ type: "error", message: String(error) });
-      }
-    };
-    if (typeof self.requestAnimationFrame === "function") {
-      self.requestAnimationFrame(run);
-    } else {
-      setTimeout(run, 16);
-    }
+  if (captureInFlight) {
+    noteDeferredWake(wakeAfterMs);
     return;
   }
-  if (timerId !== null) clearTimeout(timerId);
-  timerId = setTimeout(() => {
-    timerId = null;
-    if (!runtime) return;
-    try {
-      flushPendingPointerMove();
-      scheduleWake(runtime.tick());
-    } catch (error) {
-      self.postMessage({ type: "error", message: String(error) });
-    }
-  }, wakeAfterMs);
+  if (wakeAfterMs <= 16) {
+    scheduleAnimationWake();
+    return;
+  }
+  scheduleTimerWake(wakeAfterMs);
 }
 
 // A frame drawn right after the OffscreenCanvas changes size, outside an animation frame,
@@ -80,7 +127,20 @@ function scheduleWake(wakeAfterMs) {
 // size. Apply only the newest size once per animation frame and draw in that same callback.
 let pendingResize = null;
 
+function scheduleResizeCallback() {
+  if (typeof self.requestAnimationFrame === "function") {
+    self.requestAnimationFrame(applyCanvasResize);
+  } else {
+    setTimeout(applyCanvasResize, 16);
+  }
+}
+
 function applyCanvasResize() {
+  if (!pendingResize) return;
+  if (captureInFlight) {
+    scheduleResizeCallback();
+    return;
+  }
   const { msg, replies } = pendingResize;
   pendingResize = null;
   let outcome;
@@ -104,15 +164,81 @@ function queueCanvasResize(msg, reply) {
   const replies = first ? [] : pendingResize.replies;
   if (msg.id !== undefined) replies.push(reply);
   pendingResize = { msg, replies };
-  if (!first) return;
-  if (typeof self.requestAnimationFrame === "function") {
-    self.requestAnimationFrame(applyCanvasResize);
-  } else {
-    setTimeout(applyCanvasResize, 16);
+  if (first) scheduleResizeCallback();
+}
+
+async function runExclusiveCapture(reply) {
+  while (captureInFlight || addInBusyCount > 0) {
+    await waitForCaptureSlot();
+  }
+  captureInFlight = true;
+  if (timerId !== null) {
+    clearTimeout(timerId);
+    timerId = null;
+  }
+  try {
+    flushPendingPointerMove();
+    const rgba = await runtime.capture_rgba_async();
+    const status = JSON.parse(runtime.status_json());
+    const validationErrors = readValidationErrors();
+    const copy = rgba.slice().buffer;
+    reply({ ok: true, rgba: copy, status, validationErrors }, [copy]);
+  } finally {
+    finishExclusiveCapture();
   }
 }
 
-self.onmessage = async (event) => {
+function finishExclusiveCapture() {
+  captureInFlight = false;
+  notifySlotWaiters();
+  const wake = deferredWakeMs;
+  deferredWakeMs = -1;
+  while (!captureInFlight && deferredMessages.length > 0) {
+    const next = deferredMessages.shift();
+    void handleWorkerMessage(next);
+  }
+  if (!captureInFlight && wake >= 0) {
+    scheduleWake(wake);
+  }
+}
+
+async function initializeRuntime(msg, reply) {
+  validationEnabled = Boolean(msg.validation);
+  const glueUrl = new URL("./pkg/oblikovati_web.js", self.location.href).href;
+  const wasmMod = await import(glueUrl);
+  await wasmMod.default();
+  runtime = await wasmMod.WebCadRuntime.create(
+    msg.canvas,
+    msg.dpr || 1,
+    msg.maxWorkers || 0,
+    glueUrl,
+    validationEnabled,
+  );
+  addInHost = new WebAddInHost({
+    callApi: (method, reqBytes) => {
+      const out = runtime.call_api(method, reqBytes);
+      scheduleWake(runtime.tick());
+      return out;
+    },
+    checkCompatibility: (major, minor) => runtime.check_addin_compatibility(major, minor),
+    onChannel: (addInId, channel, payload) => {
+      self.postMessage({ type: "addinChannel", addInId, channel, payload });
+    },
+    onLog: (addInId, message) => {
+      self.postMessage({ type: "addinLog", addInId, message });
+    },
+  });
+  scheduleWake(runtime.tick());
+  const status = JSON.parse(runtime.status_json());
+  const apiVersion = JSON.parse(runtime.api_version_json());
+  reply({ ok: true, status, apiVersion });
+}
+
+async function handleWorkerMessage(event) {
+  if (captureInFlight) {
+    deferredMessages.push(event);
+    return;
+  }
   const msg = event.data;
   const reply = (payload, transfer = []) => {
     self.postMessage({ id: msg.id, ...payload }, transfer);
@@ -120,35 +246,7 @@ self.onmessage = async (event) => {
 
   try {
     if (msg.type === "init") {
-      validationEnabled = Boolean(msg.validation);
-      const glueUrl = new URL("./pkg/oblikovati_web.js", self.location.href).href;
-      const wasmMod = await import(glueUrl);
-      await wasmMod.default();
-      runtime = await wasmMod.WebCadRuntime.create(
-        msg.canvas,
-        msg.dpr || 1,
-        msg.maxWorkers || 0,
-        glueUrl,
-        validationEnabled,
-      );
-      addInHost = new WebAddInHost({
-        callApi: (method, reqBytes) => {
-          const out = runtime.call_api(method, reqBytes);
-          scheduleWake(runtime.tick());
-          return out;
-        },
-        checkCompatibility: (major, minor) => runtime.check_addin_compatibility(major, minor),
-        onChannel: (addInId, channel, payload) => {
-          self.postMessage({ type: "addinChannel", addInId, channel, payload });
-        },
-        onLog: (addInId, message) => {
-          self.postMessage({ type: "addinLog", addInId, message });
-        },
-      });
-      scheduleWake(runtime.tick());
-      const status = JSON.parse(runtime.status_json());
-      const apiVersion = JSON.parse(runtime.api_version_json());
-      reply({ ok: true, status, apiVersion });
+      await initializeRuntime(msg, reply);
       return;
     }
 
@@ -214,15 +312,9 @@ self.onmessage = async (event) => {
         reply({ ok: true, status });
         break;
       }
-      case "capture": {
-        flushPendingPointerMove();
-        const rgba = await runtime.capture_rgba_async();
-        const status = JSON.parse(runtime.status_json());
-        const validationErrors = readValidationErrors();
-        const copy = rgba.slice().buffer;
-        reply({ ok: true, rgba: copy, status, validationErrors }, [copy]);
+      case "capture":
+        await runExclusiveCapture(reply);
         break;
-      }
       case "status": {
         const status = JSON.parse(runtime.status_json());
         const validationErrors = readValidationErrors();
@@ -230,45 +322,46 @@ self.onmessage = async (event) => {
         break;
       }
       case "loadAddIn": {
-        const probe = await addInHost.load({
-          url: msg.url,
-          bundleUrl: msg.bundleUrl,
-          wasmBytes: msg.wasmBytes,
-        });
+        const probe = await withAddInBusy(() =>
+          addInHost.load({
+            url: msg.url,
+            bundleUrl: msg.bundleUrl,
+            wasmBytes: msg.wasmBytes,
+          }),
+        );
         reply({ ok: true, probe });
         break;
       }
       case "unloadAddIn": {
-        const removed = await addInHost.unload(msg.addInId);
+        const removed = await withAddInBusy(() => addInHost.unload(msg.addInId));
         reply({ ok: true, removed });
         break;
       }
-      case "listAddIns": {
+      case "listAddIns":
         reply({ ok: true, addins: addInHost.list() });
         break;
-      }
       case "addinAutomation": {
         const req = msg.reqBytes ? new Uint8Array(msg.reqBytes) : new Uint8Array(0);
-        const res = await addInHost.callAutomation(msg.addInId, msg.method, req);
+        const res = await withAddInBusy(() =>
+          addInHost.callAutomation(msg.addInId, msg.method, req),
+        );
         reply({ ok: true, data: res.data }, [res.data]);
         break;
       }
-      case "addinChannel": {
-        await addInHost.sendChannel(msg.addInId, msg.channel, msg.payload);
+      case "addinChannel":
+        await withAddInBusy(() => addInHost.sendChannel(msg.addInId, msg.channel, msg.payload));
         reply({ ok: true });
         break;
-      }
-      case "close": {
+      case "close":
         cancelScheduledTick();
         if (addInHost) {
-          await addInHost.closeAll();
+          await withAddInBusy(() => addInHost.closeAll());
           addInHost = null;
         }
         runtime.close();
         runtime = null;
         reply({ ok: true });
         break;
-      }
       default:
         if (msg.id !== undefined) {
           reply({ ok: false, error: `Unknown worker message type: ${msg.type}` });
@@ -281,4 +374,8 @@ self.onmessage = async (event) => {
       self.postMessage({ type: "error", message: String(error) });
     }
   }
+}
+
+self.onmessage = (event) => {
+  void handleWorkerMessage(event);
 };

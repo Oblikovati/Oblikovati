@@ -240,7 +240,7 @@ fn scroll(window: &mut dyn HeadWindow, method: &str, bytes: &[u8]) -> Result<Vec
 
 fn capture_path(value: &str, kind: &str) -> Result<PathBuf, Error> {
     if value.is_empty() {
-        return Ok(std::env::temp_dir().join(format!("oblikovati-{kind}.png")));
+        return Ok(default_capture_dir().join(format!("oblikovati-{kind}.png")));
     }
     if value.ends_with(".png") {
         return Ok(PathBuf::from(value));
@@ -248,6 +248,16 @@ fn capture_path(value: &str, kind: &str) -> Result<PathBuf, Error> {
     Err(Error(format!(
         "viewport capture path {value:?}: expected a .png path"
     )))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn default_capture_dir() -> PathBuf {
+    std::env::temp_dir()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn default_capture_dir() -> PathBuf {
+    PathBuf::from("/web")
 }
 
 fn pixels(x: f64, y: f64) -> Result<[i32; 2], Error> {

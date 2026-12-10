@@ -2813,6 +2813,7 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-assets",
  "oblikovati-drawing",
+ "oblikovati-foundation",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-parameters",
@@ -2958,6 +2959,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "uuid",
+ "web-time",
 ]
 
 [[package]]
@@ -3014,7 +3016,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
- "web-time",
 ]
 
 [[package]]
