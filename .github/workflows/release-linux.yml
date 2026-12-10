@@ -1,0 +1,52 @@
+name: Rust stable release (Linux)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rust-publication-stable-linux
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      revision: ${{ steps.request.outputs.revision }}
+      version: ${{ steps.request.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENABLED: ${{ vars.RUST_STABLE_ENABLED }}
+        run: cargo xtask release request stable --platform linux --require-branch refs/heads/rust --require-enabled "$ENABLED" --github-output "$GITHUB_OUTPUT"
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+      version: ${{ needs.prepare.outputs.version }}
+      platform: linux
+      signed: true
+  publish:
+    needs: [prepare, build]
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+      version: ${{ needs.prepare.outputs.version }}
+      channel: stable
+      platform: linux
+    secrets:
+      OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
+      OBLIKOVATI_GPG_PRIVATE_KEY: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
+      OBLIKOVATI_GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
+      TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      KUBE_TUNNEL_SSH_KEY: ${{ secrets.KUBE_TUNNEL_SSH_KEY }}
+      KUBECONFIG_HETZNER: ${{ secrets.KUBECONFIG_HETZNER }}

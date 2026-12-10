@@ -147,11 +147,15 @@ Git errors fail version calculation; they cannot silently return a fresh version
 
 | Workflow | Trigger and result |
 | --- | --- |
-| `ci.yml` | PRs to `rust`, pushes to `rust`, and reusable calls. Full Linux gate and six native Rust build/test jobs. |
-| `build.yml` | Reusable call or manual development build of an exact commit on `rust`. Requires released dependency pins, complete inputs, CI, and native package smoke tests. |
-| `nightly.yml` | Six-hour schedule or manual run. Inactive unless `RUST_PREVIEW_ENABLED=true`. Skips a commit that already has a preview. |
-| `release.yml` | Manual stable release from `rust`; requires `RUST_STABLE_ENABLED=true`. |
-| `publish.yml` | Internal reusable publisher. Verifies all nine packages and checksums before it makes a draft public. |
+| `ci.yml` | PRs to `rust`, pushes to `rust`, and reusable calls. Full Linux gate and six native Rust build/test jobs (filterable via `platform`). |
+| `build.yml` | Reusable call or manual development build of an exact commit on `rust` for `all`, `linux`, `windows`, or `macos`. Runs the full shared + platform + BDD test corpus and native package/upgrade smoke tests for the selected platform. |
+| `nightly-linux.yml` | Six-hour schedule or manual Linux preview release. Inactive unless `RUST_PREVIEW_ENABLED=true`. Skips a commit that already has a Linux preview unless `force=true`. |
+| `nightly-windows.yml` | Six-hour schedule or manual Windows preview release. Inactive unless `RUST_PREVIEW_ENABLED=true`. Skips a commit that already has a Windows preview unless `force=true`. |
+| `nightly-macos.yml` | Six-hour schedule or manual macOS preview release. Inactive unless `RUST_PREVIEW_ENABLED=true`. Skips a commit that already has a macOS preview unless `force=true`. |
+| `release-linux.yml` | Manual stable Linux release from `rust`; requires `RUST_STABLE_ENABLED=true`. |
+| `release-windows.yml` | Manual stable Windows release from `rust`; requires `RUST_STABLE_ENABLED=true`. |
+| `release-macos.yml` | Manual stable macOS release from `rust`; requires `RUST_STABLE_ENABLED=true`. |
+| `publish.yml` | Internal reusable publisher. Verifies platform packages and checksums, creates or updates the release, and merges live channel feeds (`merge-feeds`) without clobbering sibling platforms. |
 
 | Target | Native runner | CLI archive | Native installers & desktop packages |
 | --- | --- | --- | --- |

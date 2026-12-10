@@ -8,6 +8,9 @@ on:
       version:
         required: true
         type: string
+      platform:
+        default: 'all'
+        type: string
       signed:
         default: false
         type: boolean
@@ -38,6 +41,16 @@ on:
       version:
         description: Four-field development product version
         required: true
+      platform:
+        description: Target platform family to build and verify
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - linux
+          - windows
+          - macos
 permissions:
   contents: read
 env:
@@ -53,6 +66,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       platforms: ${{ steps.matrix.outputs.platforms }}
+      verify_platforms: ${{ steps.matrix.outputs.verify_platforms }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -67,12 +81,17 @@ jobs:
           MODE: ${{ inputs.signed && (contains(inputs.version, '-nightly.') && 'nightly' || 'stable') || 'build' }}
         run: cargo xtask release preflight "$MODE" --revision "$REVISION"
       - id: matrix
-        run: echo "platforms=$(cargo xtask matrix)" >> "$GITHUB_OUTPUT"
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          echo "platforms=$(cargo xtask matrix --platform "$PLATFORM")" >> "$GITHUB_OUTPUT"
+          echo "verify_platforms=$(cargo xtask verify-matrix --platform "$PLATFORM")" >> "$GITHUB_OUTPUT"
   check:
     needs: prepare
     uses: ./.github/workflows/ci.yml
     with:
       revision: ${{ inputs.revision }}
+      platform: ${{ inputs.platform || 'all' }}
   package:
     needs: [prepare, check]
     strategy:
@@ -122,6 +141,7 @@ jobs:
         run: security delete-keychain "$RUNNER_TEMP/oblikovati-rust.keychain-db"
   macos-universal:
     needs: package
+    if: inputs.platform == '' || inputs.platform == 'all' || inputs.platform == 'macos'
     # #3795: actions/runner-images#13518 retired Sonoma on 2026-11-02.
     runs-on: macos-26
     steps:
@@ -158,17 +178,11 @@ jobs:
         if: always() && inputs.signed
         run: security delete-keychain "$RUNNER_TEMP/oblikovati-rust.keychain-db"
   verify-upgrade:
-    needs: [package, macos-universal]
+    needs: [prepare, package, macos-universal]
+    if: ${{ !failure() && !cancelled() && needs.package.result == 'success' && (needs.macos-universal.result == 'success' || needs.macos-universal.result == 'skipped') }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: linux
-            runner: ubuntu-24.04
-          - platform: windows
-            runner: windows-2025
-          - platform: macos
-            runner: macos-26
+      matrix: ${{ fromJSON(needs.prepare.outputs.verify_platforms) }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -178,7 +192,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: package-*
+          pattern: package-${{ matrix.platform }}-*
           path: artifacts
       - name: Verify cross-platform upgrade, rollback, and native installer lifecycle
         env:

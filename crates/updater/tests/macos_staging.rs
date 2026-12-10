@@ -157,6 +157,7 @@ fn full_alphabetical_manifest() -> oblikovati_updater::UpdateManifest {
             url: format!("https://downloads.oblikovati.org/{name}"),
             size_bytes: 1024,
             sha256: "a".repeat(64),
+            product_version: None,
         };
     // Sorted alphabetically by filename just like `BTreeMap` in `release-manifest.json`.
     m.artifacts = vec![

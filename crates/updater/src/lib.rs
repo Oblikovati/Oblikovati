@@ -46,5 +46,5 @@ pub use ports::{
 };
 pub use service::{
     AvailableUpdate, UpdatePhase, UpdateService, UpdateServiceConfig, UpdateStatus,
-    select_artifact_for_origin,
+    manifest_version_for_host, select_artifact_for_origin,
 };

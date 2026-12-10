@@ -16,6 +16,7 @@ use crate::{
         cask::{CaskOptions, generate_cask},
         dmg_filename,
     },
+    platform::ReleasePlatform,
     process::{BuildResult, Runner},
     tree::{all_files, read_text, write_text},
     update_manifest::{UPDATE_MANIFEST_FORMAT, UpdateArtifact, UpdateManifest, sign_manifest_file},
@@ -34,23 +35,39 @@ pub(super) fn emit_signed_update_manifest(
     out_dir: &Path,
     url_base: &str,
 ) -> BuildResult<()> {
-    let manifest = build_update_manifest(root, runner, out_dir, url_base)?;
+    let manifest = build_update_manifest(root, runner, opts, out_dir, url_base)?;
     let m_path = out_dir.join("update-manifest.json");
-    let json = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
-    write_text(&m_path, &(json + "\n"))?;
+    let json = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())? + "\n";
+    write_text(&m_path, &json)?;
     let seed = load_signing_seed(root, opts)?.ok_or_else(|| {
         "release publish: missing Ed25519 signing key (set OBLIKOVATI_UPDATE_SIGNING_KEY or pass --signing-key-file)".to_owned()
     })?;
-    sign_manifest_file(&m_path, &seed, &out_dir.join("update-manifest.json.sig"))
+    let sig_path = out_dir.join("update-manifest.json.sig");
+    sign_manifest_file(&m_path, &seed, &sig_path)?;
+    if opts.platform != ReleasePlatform::All {
+        let plat_m = out_dir.join(opts.platform.update_manifest_filename());
+        let plat_sig = PathBuf::from(format!("{}.sig", plat_m.display()));
+        write_text(&plat_m, &json)?;
+        fs::copy(&sig_path, &plat_sig).map_err(|e| format!("{}: {e}", plat_sig.display()))?;
+    }
+    Ok(())
 }
 
 fn build_update_manifest(
     root: &Path,
     runner: &dyn Runner,
+    opts: &PublishOptions,
     out_dir: &Path,
     url_base: &str,
 ) -> BuildResult<UpdateManifest> {
     let rel = load_release_manifest(out_dir)?;
+    let stamp = (opts.platform != ReleasePlatform::All).then(|| rel.version.clone());
+    let mut artifacts = collect_update_artifacts(out_dir, &rel.artifacts, url_base)?;
+    if let Some(ver) = &stamp {
+        for art in &mut artifacts {
+            art.product_version = Some(ver.clone());
+        }
+    }
     Ok(UpdateManifest {
         format: UPDATE_MANIFEST_FORMAT,
         channel: Channel::from_version(&rel.version),
@@ -61,7 +78,7 @@ fn build_update_manifest(
         api: rel.dependencies.api,
         kernel: rel.dependencies.kernel,
         release_notes_sha256: release_notes_sha(root, out_dir)?,
-        artifacts: collect_update_artifacts(out_dir, &rel.artifacts, url_base)?,
+        artifacts,
     })
 }
 
@@ -104,6 +121,7 @@ fn build_update_artifact(
         url: format!("{url_base}/{name}"),
         size_bytes,
         sha256: digest.to_owned(),
+        product_version: None,
     })
 }
 
@@ -171,9 +189,19 @@ pub(super) fn emit_package_manager_manifests(
     let ch = Channel::from_version(&opts.version);
     let pkg = ch.identity().package_name;
     let manifests = resolve_rel(root, &opts.manifests_out);
-    emit_aur_manifest(ch, &opts.version, out_dir, url_base, &manifests)?;
-    emit_winget_manifest(ch, pkg, &opts.version, out_dir, url_base, &manifests)?;
-    emit_cask_manifest(ch, &opts.version, out_dir, url_base, &manifests)
+    if matches!(opts.platform, ReleasePlatform::All | ReleasePlatform::Linux) {
+        emit_aur_manifest(ch, &opts.version, out_dir, url_base, &manifests)?;
+    }
+    if matches!(
+        opts.platform,
+        ReleasePlatform::All | ReleasePlatform::Windows
+    ) {
+        emit_winget_manifest(ch, pkg, &opts.version, out_dir, url_base, &manifests)?;
+    }
+    if matches!(opts.platform, ReleasePlatform::All | ReleasePlatform::Macos) {
+        emit_cask_manifest(ch, &opts.version, out_dir, url_base, &manifests)?;
+    }
+    Ok(())
 }
 
 fn emit_aur_manifest(
@@ -240,6 +268,9 @@ pub(super) fn emit_optional_linux_repos(
     opts: &PublishOptions,
     out_dir: &Path,
 ) -> BuildResult<()> {
+    if !matches!(opts.platform, ReleasePlatform::All | ReleasePlatform::Linux) {
+        return Ok(());
+    }
     let Some(repo_out) = &opts.repo_out else {
         return Ok(());
     };

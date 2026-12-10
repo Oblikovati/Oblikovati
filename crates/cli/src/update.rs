@@ -117,15 +117,37 @@ fn run_check(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
     let version = resolve_version(opts.current_version.as_deref())?;
     let manifest = load_and_verify_manifest(&opts, &version)?;
-    let available = compare_versions(&manifest.product_version, &version)
-        .map_err(|e| e.to_string())?
-        == Ordering::Greater;
-    write_check_result(&version, &manifest, available, opts.json, output)
+    let latest = resolve_host_manifest_version(&manifest, &opts);
+    let available = match &latest {
+        Some(ver) => {
+            compare_versions(ver, &version).map_err(|e| e.to_string())? == Ordering::Greater
+        }
+        None => false,
+    };
+    let reported = latest.as_deref().unwrap_or(&version);
+    write_check_result(
+        &version,
+        reported,
+        manifest.channel,
+        available,
+        opts.json,
+        output,
+    )
+}
+
+fn resolve_host_manifest_version(manifest: &UpdateManifest, opts: &UpdateFlags) -> Option<String> {
+    let platform = opts.platform.as_deref().unwrap_or(std::env::consts::OS);
+    let arch = opts.arch.as_deref().unwrap_or(std::env::consts::ARCH);
+    let origin = opts
+        .origin_override
+        .unwrap_or_else(|| default_origin_for_platform(platform));
+    oblikovati_updater::manifest_version_for_host(manifest, platform, arch, origin)
 }
 
 fn write_check_result(
     version: &str,
-    manifest: &UpdateManifest,
+    latest_version: &str,
+    channel: UpdateChannel,
     available: bool,
     as_json: bool,
     output: &mut dyn Write,
@@ -133,14 +155,14 @@ fn write_check_result(
     if as_json {
         let val = serde_json::json!({
             "current_version": version,
-            "latest_version": manifest.product_version,
-            "channel": manifest.channel.as_str(),
+            "latest_version": latest_version,
+            "channel": channel.as_str(),
             "update_available": available,
         });
         return writeln!(output, "{val}").map_err(|e| e.to_string());
     }
     let state = if available { "available" } else { "up-to-date" };
-    writeln!(output, "{state}: {}", manifest.product_version).map_err(|e| e.to_string())
+    writeln!(output, "{state}: {latest_version}").map_err(|e| e.to_string())
 }
 
 fn run_download(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {

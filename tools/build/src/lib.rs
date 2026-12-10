@@ -83,8 +83,9 @@ fn dispatch(arguments: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult
             scoped::run(root, runner, task, rest)
         }
         ["gui"] => quality::gui(root, runner),
-        ["matrix"] => print_matrix(),
-        ["ci-matrix"] => print_ci_matrix(),
+        ["matrix", rest @ ..] => print_matrix(rest),
+        ["ci-matrix", rest @ ..] => print_ci_matrix(rest),
+        ["verify-matrix", rest @ ..] => print_verify_matrix(rest),
         ["gate", rest @ ..] => gate_stages::run(root, runner, rest),
         ["pr-ready", rest @ ..] => pr_ready::run(root, runner, rest),
         ["version", channel] => print_version(root, runner, channel),
@@ -143,12 +144,40 @@ fn is_local_task(task: &str) -> bool {
             | "wasm-build"
     )
 }
-fn print_matrix() -> BuildResult<()> {
-    println!("{}", serde_json::json!({"include": platform::PLATFORMS}));
+fn parse_matrix_platform(args: &[&str]) -> BuildResult<platform::ReleasePlatform> {
+    match args {
+        [] => Ok(platform::ReleasePlatform::All),
+        ["--platform", raw] => platform::ReleasePlatform::parse(raw),
+        _ => Err(format!(
+            "matrix {args:?}: expected optional --platform <all|linux|windows|macos>"
+        )),
+    }
+}
+
+fn print_matrix(args: &[&str]) -> BuildResult<()> {
+    let filter = parse_matrix_platform(args)?;
+    println!(
+        "{}",
+        serde_json::json!({"include": platform::platforms_for(filter)})
+    );
     Ok(())
 }
-fn print_ci_matrix() -> BuildResult<()> {
-    println!("{}", serde_json::json!({"include": platform::ci_matrix()}));
+
+fn print_ci_matrix(args: &[&str]) -> BuildResult<()> {
+    let filter = parse_matrix_platform(args)?;
+    println!(
+        "{}",
+        serde_json::json!({"include": platform::ci_matrix_for(filter)})
+    );
+    Ok(())
+}
+
+fn print_verify_matrix(args: &[&str]) -> BuildResult<()> {
+    let filter = parse_matrix_platform(args)?;
+    println!(
+        "{}",
+        serde_json::json!({"include": platform::verify_upgrade_matrix_for(filter)})
+    );
     Ok(())
 }
 fn local_task(task: &str, root: &Path, runner: &dyn Runner) -> BuildResult<()> {
@@ -231,6 +260,9 @@ fn run_native_sequence(root: &Path, runner: &dyn Runner, ci_mode: bool) -> Build
     let secondary = nextest::is_secondary_partition(nextest::configured_partition().as_deref());
     if !secondary {
         quality::run(root, runner, "lint")?;
+        if ci_mode {
+            quality::gate_behavior_ledger(root, runner)?;
+        }
     }
     quality::run(root, runner, "build")?;
     if ci_mode {

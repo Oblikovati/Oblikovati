@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::{
-    platform::artifact_names,
+    platform::{ReleasePlatform, artifact_names, artifact_names_for},
     process::{BuildResult, Runner},
     release_config::{ReleaseConfig, hex_digest},
     tree::{all_files as source_files, read_text, write_text},
@@ -14,7 +14,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct ReleaseManifest {
     pub(crate) format: u32,
     pub(crate) version: String,
@@ -60,10 +60,16 @@ pub(crate) fn new_manifest(
     })
 }
 
-pub(crate) fn collect(
+#[cfg(test)]
+pub(crate) fn collect(input: &Path, output: &Path, manifest: ReleaseManifest) -> BuildResult<()> {
+    collect_for_platform(input, output, manifest, ReleasePlatform::All)
+}
+
+pub(crate) fn collect_for_platform(
     input: &Path,
     output: &Path,
     mut manifest: ReleaseManifest,
+    filter: ReleasePlatform,
 ) -> BuildResult<()> {
     if output.exists() {
         return Err(format!(
@@ -71,7 +77,7 @@ pub(crate) fn collect(
             output.display()
         ));
     }
-    let expected = artifact_names(&manifest.version)?;
+    let expected = artifact_names_for(&manifest.version, filter)?;
     let files = distribution_files(input, &expected)?;
     for name in &expected {
         let path = files.get(name).ok_or_else(|| {
@@ -83,7 +89,7 @@ pub(crate) fn collect(
     for (name, path) in files {
         fs::copy(&path, output.join(&name)).map_err(|error| format!("copy {name}: {error}"))?;
     }
-    write_manifest(output, &manifest)
+    write_manifest_for_platform(output, &manifest, filter)
 }
 
 fn distribution_files(input: &Path, expected: &[String]) -> BuildResult<BTreeMap<String, PathBuf>> {
@@ -108,15 +114,19 @@ fn distribution_files(input: &Path, expected: &[String]) -> BuildResult<BTreeMap
     Ok(files)
 }
 
-fn write_manifest(output: &Path, manifest: &ReleaseManifest) -> BuildResult<()> {
+fn write_manifest_for_platform(
+    output: &Path,
+    manifest: &ReleaseManifest,
+    filter: ReleasePlatform,
+) -> BuildResult<()> {
     let text = serde_json::to_string_pretty(manifest)
-        .map_err(|error| format!("release manifest: {error}"))?;
-    write_text(&output.join("release-manifest.json"), &(text + "\n"))?;
-    let mut digests = manifest.artifacts.clone();
-    digests.insert(
-        "release-manifest.json".into(),
-        sha256(&output.join("release-manifest.json"))?,
-    );
+        .map_err(|error| format!("release manifest: {error}"))?
+        + "\n";
+    write_text(&output.join("release-manifest.json"), &text)?;
+    if filter != ReleasePlatform::All {
+        write_text(&output.join(filter.release_manifest_filename()), &text)?;
+    }
+    let digests = manifest_checksum_entries(output, manifest, filter)?;
     let sums = digests
         .iter()
         .map(|(name, digest)| format!("{digest}  {name}\n"))
@@ -124,7 +134,17 @@ fn write_manifest(output: &Path, manifest: &ReleaseManifest) -> BuildResult<()> 
     write_text(&output.join("checksums.txt"), &sums)
 }
 
+#[cfg(test)]
 pub(crate) fn verify(output: &Path, version: &str, commit: &str) -> BuildResult<ReleaseManifest> {
+    verify_for_platform(output, version, commit, ReleasePlatform::All)
+}
+
+pub(crate) fn verify_for_platform(
+    output: &Path,
+    version: &str,
+    commit: &str,
+    filter: ReleasePlatform,
+) -> BuildResult<ReleaseManifest> {
     let manifest: ReleaseManifest =
         serde_json::from_str(&read_text(&output.join("release-manifest.json"))?)
             .map_err(|error| format!("release-manifest.json: {error}"))?;
@@ -135,7 +155,7 @@ pub(crate) fn verify(output: &Path, version: &str, commit: &str) -> BuildResult<
             manifest.version, manifest.application_commit
         ));
     }
-    let expected = artifact_names(version)?;
+    let expected = artifact_names_for(version, filter)?;
     if manifest.artifacts.keys().collect::<Vec<_>>() != expected.iter().collect::<Vec<_>>() {
         return Err(
             "manifest artifacts: expected the complete M51 cross-platform installer and CLI matrix"
@@ -149,16 +169,33 @@ pub(crate) fn verify(output: &Path, version: &str, commit: &str) -> BuildResult<
             ));
         }
     }
-    verify_checksums(output, &manifest)?;
+    verify_checksums(output, &manifest, filter)?;
     Ok(manifest)
 }
 
-fn verify_checksums(output: &Path, manifest: &ReleaseManifest) -> BuildResult<()> {
+fn manifest_checksum_entries(
+    output: &Path,
+    manifest: &ReleaseManifest,
+    filter: ReleasePlatform,
+) -> BuildResult<BTreeMap<String, String>> {
     let mut digests = manifest.artifacts.clone();
     digests.insert(
         "release-manifest.json".into(),
         sha256(&output.join("release-manifest.json"))?,
     );
+    if filter != ReleasePlatform::All {
+        let plat_name = filter.release_manifest_filename();
+        digests.insert(plat_name.into(), sha256(&output.join(plat_name))?);
+    }
+    Ok(digests)
+}
+
+fn verify_checksums(
+    output: &Path,
+    manifest: &ReleaseManifest,
+    filter: ReleasePlatform,
+) -> BuildResult<()> {
+    let digests = manifest_checksum_entries(output, manifest, filter)?;
     let expected = digests
         .iter()
         .map(|(name, digest)| format!("{digest}  {name}\n"))
@@ -167,7 +204,7 @@ fn verify_checksums(output: &Path, manifest: &ReleaseManifest) -> BuildResult<()
         return Err("checksums.txt: expected the complete sorted SHA-256 inventory".into());
     }
     let actual = source_files(output)?;
-    if actual.len() != manifest.artifacts.len() + 2 {
+    if actual.len() != digests.len() + 1 {
         return Err(
             "distribution directory: unexpected files outside the verified release inventory"
                 .into(),

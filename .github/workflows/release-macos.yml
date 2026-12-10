@@ -1,20 +1,15 @@
-name: Rust nightly preview
+name: Rust stable release (macOS)
 on:
-  schedule:
-    - cron: '0 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: rust-publication
+  group: rust-publication-stable-macos
   cancel-in-progress: false
 jobs:
   prepare:
-    # Explicitly inactive during migration. Enabling the schedule does not bypass preview preflight.
-    if: vars.RUST_PREVIEW_ENABLED == 'true'
     runs-on: ubuntu-24.04
     outputs:
-      proceed: ${{ steps.request.outputs.proceed }}
       revision: ${{ steps.request.outputs.revision }}
       version: ${{ steps.request.outputs.version }}
     steps:
@@ -27,14 +22,15 @@ jobs:
       - id: request
         env:
           GH_TOKEN: ${{ github.token }}
-        run: cargo xtask release request nightly --require-branch refs/heads/rust --skip-if-previewed --github-output "$GITHUB_OUTPUT"
+          ENABLED: ${{ vars.RUST_STABLE_ENABLED }}
+        run: cargo xtask release request stable --platform macos --require-branch refs/heads/rust --require-enabled "$ENABLED" --github-output "$GITHUB_OUTPUT"
   build:
     needs: prepare
-    if: needs.prepare.outputs.proceed == 'true'
     uses: ./.github/workflows/build.yml
     with:
       revision: ${{ needs.prepare.outputs.revision }}
       version: ${{ needs.prepare.outputs.version }}
+      platform: macos
       signed: true
     secrets:
       MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
@@ -43,12 +39,8 @@ jobs:
       MACOS_AC_PASSWORD: ${{ secrets.MACOS_AC_PASSWORD }}
       MACOS_AC_TEAM_ID: ${{ secrets.MACOS_AC_TEAM_ID }}
       DEVELOPER_ID_INSTALLER: ${{ secrets.DEVELOPER_ID_INSTALLER }}
-      WINDOWS_CERT_PFX_PATH: ${{ secrets.WINDOWS_CERT_PFX_PATH }}
-      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-      WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
   publish:
     needs: [prepare, build]
-    if: needs.prepare.outputs.proceed == 'true'
     permissions:
       contents: write
       packages: write
@@ -56,11 +48,10 @@ jobs:
     with:
       revision: ${{ needs.prepare.outputs.revision }}
       version: ${{ needs.prepare.outputs.version }}
-      channel: nightly
+      channel: stable
+      platform: macos
     secrets:
       OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
-      OBLIKOVATI_GPG_PRIVATE_KEY: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
-      OBLIKOVATI_GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
       HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
       TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
       KUBE_TUNNEL_SSH_KEY: ${{ secrets.KUBE_TUNNEL_SSH_KEY }}

@@ -446,4 +446,50 @@ fn updater_error_display_and_channel_identity_methods_are_non_empty() {
             .default_signature_url()
             .contains("/nightly/")
     );
+
+    // Per-platform artifact `product_version` prevents false upgrade loops when a sibling OS failed.
+    let mut merged = sample_manifest(
+        "0.0016900.2.0-nightly.26121018",
+        UpdateChannel::Nightly,
+        b"bin",
+    );
+    merged.artifacts[0].product_version = Some("0.0016900.2.0-nightly.26121018".into());
+    merged.artifacts.push(oblikovati_updater::UpdateArtifact {
+        platform: "windows".into(),
+        arch: "x86_64".into(),
+        install_kind: "msi".into(),
+        url: "https://downloads.oblikovati.org/oblikovati-windows.msi".into(),
+        size_bytes: 512,
+        sha256: "e".repeat(64),
+        product_version: Some("0.0016900.1.0-nightly.26121012".into()),
+    });
+    assert_eq!(
+        oblikovati_updater::manifest_version_for_host(
+            &merged,
+            "linux",
+            "x86_64",
+            InstallOrigin::LinuxAppImage
+        )
+        .as_deref(),
+        Some("0.0016900.2.0-nightly.26121018")
+    );
+    assert_eq!(
+        oblikovati_updater::manifest_version_for_host(
+            &merged,
+            "windows",
+            "x86_64",
+            InstallOrigin::WindowsMsiPerUser
+        )
+        .as_deref(),
+        Some("0.0016900.1.0-nightly.26121012")
+    );
+    assert_eq!(
+        oblikovati_updater::manifest_version_for_host(
+            &merged,
+            "macos",
+            "aarch64",
+            InstallOrigin::MacOsAppBundle
+        ),
+        None
+    );
 }
