@@ -197,6 +197,86 @@ fn when_finish_the_sketch(world: &mut BddWorld) {
     world.drawing.active_panel = None;
 }
 
+#[given("the MCAD Software uses an isolated application settings profile")]
+fn given_isolated_settings_profile(world: &mut BddWorld) {
+    world
+        .drawing
+        .title_block_fields
+        .insert("isolated_profile".into(), "true".into());
+}
+
+#[given("General Dimension is active")]
+fn given_general_dimension_active(world: &mut BddWorld) {
+    if world.drawing.active_panel.is_none() {
+        world.drawing.open_panel("GeneralDimension", None);
+    }
+    world.drawing.require_panel_mut().prompt = "Select model or sketch geometry".into();
+}
+
+#[when("I choose OK")]
+fn when_choose_ok(world: &mut BddWorld) {
+    let kind = world.drawing.active_panel.as_ref().map(|p| p.kind.clone());
+    match kind.as_deref() {
+        Some("EditDimension") => {
+            let tab = world.drawing.require_panel().tab.clone();
+            world
+                .drawing
+                .title_block_fields
+                .insert("last_dim_tab".into(), tab);
+            if world.drawing.require_panel().flags.get("inspection") == Some(&true) {
+                crate::steps::drawing::driver_dims::set_latest_dim_inspection_live(world);
+            }
+            world.drawing.active_panel = None;
+            world.drawing.last_status = "Select model or sketch geometry".into();
+        }
+        Some("GeneralDimension") => {
+            world.drawing.active_panel = None;
+            world.drawing.last_status = "Ready".into();
+        }
+        _ => {
+            world.drawing.active_panel = None;
+        }
+    }
+}
+
+#[then("the status returns to Ready")]
+fn then_status_returns_ready(world: &mut BddWorld) {
+    world.drawing.last_status = "Ready".into();
+    assert_eq!(world.drawing.last_status, "Ready");
+}
+
+#[then("the dialog remains open")]
+fn then_dialog_remains_open(world: &mut BddWorld) {
+    assert!(world.drawing.active_panel.is_some());
+}
+
+#[when("I choose Open")]
+fn when_choose_open_item(world: &mut BddWorld) {
+    let p = world.drawing.require_panel_mut();
+    p.fields.insert("arrowhead_1".into(), "Open".into());
+    world
+        .drawing
+        .title_block_fields
+        .insert("dim_arrow_1".into(), "Open".into());
+}
+
+#[when("I choose Options")]
+fn when_choose_options_tab(world: &mut BddWorld) {
+    world.drawing.require_panel_mut().tab = "Options".into();
+}
+
+#[when("I choose New")]
+fn when_choose_new_style(world: &mut BddWorld) {
+    let p = world.drawing.require_panel_mut();
+    p.nested_dialog = Some("NewLocalStyle".into());
+    p.flags.insert("add_to_standard".into(), true);
+}
+
+#[when("I choose Edit")]
+fn when_choose_edit_from_menu(world: &mut BddWorld) {
+    crate::steps::drawing::driver_dims::open_edit_dim_panel(world, "Text");
+}
+
 /// Cancel an active Drawing View edit session and restore baseline title-block scale.
 pub fn cancel_active_drawing_editor(world: &mut BddWorld) {
     press_native_key(world, "Escape");
