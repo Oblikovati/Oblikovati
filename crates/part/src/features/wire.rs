@@ -201,6 +201,10 @@ fn route_add_modify_kind(
         "trimSurface" | "untrimSurface" | "extendSurface" => {
             crate::features::wire_surfacing_trim::wire_add_surfacing_trim(doc, kind, p)
         }
+        "alignSurface" | "rebuildSurface" | "fairSurface" | "reverseCurve" | "rebuildCurve"
+        | "fairCurve" | "planarizeCurve" => {
+            crate::features::wire_surfacing_align::wire_add_surfacing_align(doc, kind, p)
+        }
         "curve3d" | "cvCurve" | "editPointCurve" | "sectionCurve" | "keypointCurve"
         | "blendCurve" => {
             crate::features::wire_surfacing_curves::wire_add_surfacing_curve(doc, kind, p)

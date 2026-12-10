@@ -41,6 +41,12 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::ExtendSurface
         | K::ReverseSurface
         | K::ShellBoolean => super::sections_f04_f07::build_f06_sections(kind),
+        K::AlignSurface
+        | K::RebuildSurface
+        | K::FairSurface
+        | K::RebuildCurve
+        | K::FairCurve
+        | K::PlanarizeCurve => super::sections_f04_f07::build_f07_sections(kind),
     }
 }
 

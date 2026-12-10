@@ -52,6 +52,13 @@ pub enum SurfacingPanelKind {
     ExtendSurface,
     ReverseSurface,
     ShellBoolean,
+    // F07 (#4254): Curve Editing & Surface Continuity Alignment, Rebuild & Fairing
+    AlignSurface,
+    RebuildSurface,
+    FairSurface,
+    RebuildCurve,
+    FairCurve,
+    PlanarizeCurve,
 }
 
 impl SurfacingPanelKind {
@@ -93,6 +100,12 @@ impl SurfacingPanelKind {
         Self::ExtendSurface,
         Self::ReverseSurface,
         Self::ShellBoolean,
+        Self::AlignSurface,
+        Self::RebuildSurface,
+        Self::FairSurface,
+        Self::RebuildCurve,
+        Self::FairCurve,
+        Self::PlanarizeCurve,
     ];
 
     /// Canonical command ID for this surfacing panel.
@@ -134,6 +147,12 @@ impl SurfacingPanelKind {
             Self::ExtendSurface => "Surfacing.ExtendSurface",
             Self::ReverseSurface => "Surfacing.ReverseSurface",
             Self::ShellBoolean => "Surfacing.ShellBoolean",
+            Self::AlignSurface => "Surfacing.AlignSurface",
+            Self::RebuildSurface => "Surfacing.RebuildSurface",
+            Self::FairSurface => "Surfacing.FairSurface",
+            Self::RebuildCurve => "Surfacing.RebuildCurve",
+            Self::FairCurve => "Surfacing.FairCurve",
+            Self::PlanarizeCurve => "Surfacing.PlanarizeCurve",
         }
     }
 
@@ -181,6 +200,12 @@ impl SurfacingPanelKind {
             Self::ExtendSurface => "Extend Surface",
             Self::ReverseSurface => "Reverse Normal",
             Self::ShellBoolean => "Shell Boolean",
+            Self::AlignSurface => "Align Surface",
+            Self::RebuildSurface => "Rebuild Surface",
+            Self::FairSurface => "Fair Surface",
+            Self::RebuildCurve => "Rebuild Curve",
+            Self::FairCurve => "Fair Curve",
+            Self::PlanarizeCurve => "Planarize Curve",
         }
     }
 
@@ -227,6 +252,12 @@ impl SurfacingPanelKind {
             Self::ExtendSurface => "Select boundary edge and specify extend distance and mode",
             Self::ReverseSurface => "Select surface or shell faces to reverse normal orientation",
             Self::ShellBoolean => "Select two shells and choose union, subtract, or intersect",
+            Self::AlignSurface => "Select slave and master edges and choose G0-G3 continuity",
+            Self::RebuildSurface => "Select surface and specify target UV degrees and span counts",
+            Self::FairSurface => "Select surface and tune smoothing factor and boundary locks",
+            Self::RebuildCurve => "Select curve and specify target NURBS degree and spans",
+            Self::FairCurve => "Select curve and adjust fairing strength and tangent lock",
+            Self::PlanarizeCurve => "Select 3D curve and optional projection plane",
         }
     }
 

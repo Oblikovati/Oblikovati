@@ -262,3 +262,70 @@ pub(super) fn build_f06_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f07_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::AlignSurface => vec![section(
+            "align_surface",
+            "Continuity Alignment",
+            vec![
+                selector("slave_edge", "Slave Edge", SelectorKind::Edge, 1, Some(1)),
+                selector("master_edge", "Master Edge", SelectorKind::Edge, 1, Some(1)),
+                choice("continuity", "Continuity", &["G0", "G1", "G2", "G3"], "G2"),
+                quantity("influence", "Edge Influence", Dimension::Unitless, "1.0"),
+            ],
+        )],
+        K::RebuildSurface => vec![section(
+            "rebuild_surface",
+            "Rebuild Surface",
+            vec![
+                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                choice("u_degree", "U Degree", &["1", "2", "3", "5"], "3"),
+                choice("v_degree", "V Degree", &["1", "2", "3", "5"], "3"),
+                toggle("non_rational", "Convert to Non-Rational", false),
+            ],
+        )],
+        K::FairSurface => vec![section(
+            "fair_surface",
+            "Surface Fairing",
+            vec![
+                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                quantity("smoothing", "Smoothing Factor", Dimension::Unitless, "0.5"),
+                toggle("lock_boundary", "Lock Boundary CVs", true),
+            ],
+        )],
+        K::RebuildCurve => vec![section(
+            "rebuild_curve",
+            "Rebuild Curve",
+            vec![
+                selector("curve", "Source Curve", SelectorKind::Edge, 1, Some(1)),
+                choice("degree", "Degree", &["1", "2", "3", "5"], "3"),
+                quantity("spans", "Span Count", Dimension::Unitless, "4"),
+            ],
+        )],
+        K::FairCurve => vec![section(
+            "fair_curve",
+            "Fair Curve",
+            vec![
+                selector("curve", "Source Curve", SelectorKind::Edge, 1, Some(1)),
+                quantity("smoothing", "Smoothing Factor", Dimension::Unitless, "0.5"),
+                toggle("lock_tangents", "Lock End Tangents", true),
+            ],
+        )],
+        K::PlanarizeCurve => vec![section(
+            "planarize_curve",
+            "Planarize Curve",
+            vec![
+                selector("curve", "Source Curve", SelectorKind::Edge, 1, Some(1)),
+                selector(
+                    "plane",
+                    "Target Plane (Optional)",
+                    SelectorKind::WorkPlane,
+                    0,
+                    Some(1),
+                ),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
