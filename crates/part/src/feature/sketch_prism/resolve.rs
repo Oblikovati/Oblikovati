@@ -291,6 +291,18 @@ impl SketchPrismDefinition {
     ) -> Result<FeatureReadFootprint, SketchPrismError> {
         let part = snapshot.to_part_eval_snapshot();
         let snapshot = &part;
+        if let Some(spatial) = snapshot.sketches.spatial(self.sketch) {
+            let mut keys = self.source_reads().keys().clone();
+            let mut unattributed = false;
+            for parent_id in spatial.linked_planar_sketches() {
+                keys.insert(FeatureReadKey::Sketch(parent_id.0));
+                if let Ok(parent) = snapshot.sketches.get(parent_id) {
+                    keys.extend(parent.read_footprint().keys());
+                    unattributed |= parent.read_footprint().has_unattributed_reads();
+                }
+            }
+            return Ok(FeatureReadFootprint::new(keys, unattributed));
+        }
         let sketch = snapshot
             .sketches
             .get(self.sketch)

@@ -46,6 +46,8 @@ mod release_probe;
 mod repair_bodies;
 mod revolve;
 mod rib;
+mod sketch3d_downstream_features;
+mod sketch3d_loft_extrude;
 mod sketch_driven_pattern_replay;
 mod surfacing_advanced_ops;
 mod surfacing_align_rebuild;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The ordered authored circle sections of an independent Loft solid.
 use super::{FeatureReadFootprint, FeatureReadKey, work_geometry::WorkGeometryEvaluation};
+#[path = "sketch_loft_spatial.rs"]
+mod spatial;
 use crate::{
     document_sketch::DocumentSketchId,
     history::{DocumentSnapshot, ResolvedDocumentSketch},
@@ -280,12 +282,16 @@ impl SketchLoftDefinition {
         let mut keys = self.source_reads().keys().clone();
         let mut unattributed = false;
         for source in self.source_sketches() {
-            let sketch = snapshot
-                .sketches
-                .get(source)
-                .map_err(|cause| cause.to_string())?;
-            keys.extend(sketch.read_footprint().keys());
-            unattributed |= sketch.read_footprint().has_unattributed_reads();
+            if let Ok(sketch) = snapshot.sketches.get(source) {
+                keys.extend(sketch.read_footprint().keys());
+                unattributed |= sketch.read_footprint().has_unattributed_reads();
+            } else if let Some(spatial_sk) = snapshot.sketches.spatial(source) {
+                spatial::extend_spatial_reads(snapshot, spatial_sk, &mut keys, &mut unattributed);
+            } else {
+                return Err(format!(
+                    "Loft source sketch {source:?}: expected an existing 2D or 3D sketch"
+                ));
+            }
         }
         Ok(FeatureReadFootprint::new(keys, unattributed))
     }
@@ -297,6 +303,9 @@ impl SketchLoftDefinition {
         datums: &WorkGeometryEvaluation,
     ) -> Result<ResolvedSketchLoft, String> {
         let resolve = |section: SketchLoftSection| {
+            if let Some(spatial_sk) = snapshot.sketches.spatial(section.sketch) {
+                return spatial::circle_in_part(spatial_sk, section);
+            }
             let source = snapshot
                 .require_converged_sketch_with_datums(section.sketch, datums)
                 .map_err(|cause| cause.to_string())?;
@@ -307,6 +316,9 @@ impl SketchLoftDefinition {
             .0
             .center_line
             .map(|path| {
+                if let Some(spatial_sk) = snapshot.sketches.spatial(path.sketch) {
+                    return spatial::path_in_part(spatial_sk, path);
+                }
                 let source = snapshot
                     .require_converged_sketch_with_datums(path.sketch, datums)
                     .map_err(|cause| cause.to_string())?;
