@@ -2,6 +2,7 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod drawing_canvas_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;
