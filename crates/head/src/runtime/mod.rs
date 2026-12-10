@@ -4,6 +4,7 @@
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
 pub mod display_host;
+mod drawing_canvas;
 mod events;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
@@ -94,6 +95,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     auto_update_check: bool,
     startup_update_checked: bool,
     updater: RuntimeUpdater,
+    drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -130,6 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .unwrap_or(true),
             startup_update_checked: false,
             updater,
+            drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
         })
     }
 
@@ -418,7 +421,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
-        self.frame_semantics(extent).tree()
+        let mut tree = self.frame_semantics(extent).tree();
+        self.append_drawing_accessibility_nodes(&mut tree, extent);
+        tree
     }
 
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
