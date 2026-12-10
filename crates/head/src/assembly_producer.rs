@@ -147,28 +147,15 @@ fn open_executable() -> Result<std::fs::File, String> {
     })
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-fn open_executable() -> Result<std::fs::File, String> {
-    let exe = std::env::current_exe().map_err(|error| {
-        format!("assembly producer current_exe: expected a running image path: {error}")
-    })?;
-    std::fs::File::open(&exe).map_err(|error| {
-        format!(
-            "assembly producer {}: expected a readable running image: {error}",
-            exe.display()
-        )
-    })
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+// Do not hash `std::env::current_exe()` by pathname on macOS/Windows without proving the opened
+// handle matches the mapped process image (#3964, #3966; see assembly-cache-producer.md).
+// Fail closed so Express cache is cleanly refused while ordinary full opening remains available.
+#[cfg(not(target_os = "linux"))]
 fn open_executable() -> Result<std::fs::File, String> {
     Err(unsupported_platform_error(std::env::consts::OS))
 }
 
-#[cfg(any(
-    not(any(target_os = "linux", target_os = "macos", target_os = "windows")),
-    test
-))]
+#[cfg(any(not(target_os = "linux"), test))]
 fn unsupported_platform_error(platform: &str) -> String {
     format!(
         "assembly producer on {}: expected a verified running executable handle; Express cache is unavailable",
