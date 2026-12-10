@@ -195,6 +195,9 @@ fn route_add_modify_kind(
         | "surfaceOffset" => {
             crate::features::wire_surfacing_primary::wire_add_surfacing_primary(doc, kind, p)
         }
+        "surfaceFillet" | "freeformBlend" | "flange" => {
+            crate::features::wire_surfacing_fillets::wire_add_surfacing_fillet(doc, kind, p)
+        }
         "curve3d" | "cvCurve" | "editPointCurve" | "sectionCurve" | "keypointCurve"
         | "blendCurve" => {
             crate::features::wire_surfacing_curves::wire_add_surfacing_curve(doc, kind, p)
