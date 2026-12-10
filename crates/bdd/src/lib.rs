@@ -12,6 +12,7 @@
 pub mod a11y;
 pub mod areas;
 mod binary_locator;
+pub mod drawing_state;
 pub mod driver;
 pub mod input;
 pub mod input_actions;
