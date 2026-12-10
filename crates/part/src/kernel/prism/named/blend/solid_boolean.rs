@@ -173,7 +173,14 @@ fn checked_boolean(
         .iter()
         .filter_map(|tool| Some((&tool.shape, tool.resolution?)));
     let achieved = if tools.iter().any(|tool| tool.resolution.is_some()) {
-        tolerances::check_boolean(target, resolved_tools, &result, resolution, operation)?
+        tolerances::check_boolean(
+            target,
+            target_snapshot,
+            resolved_tools,
+            &result,
+            resolution,
+            operation,
+        )?
     } else {
         tolerances::check(target, &result, resolution, operation)?
     };
