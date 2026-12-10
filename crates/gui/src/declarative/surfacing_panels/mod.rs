@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Declarative `oblikovati-command-core` `PropertyPanelSpec` definitions for Class-A
+//! Advanced Surfacing tools (#4248, #4249, #4250).
+
+mod sections;
+
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+
+/// Declarative Class-A Surfacing tool panels rendered by [`super::GenericPropertyPanel`].
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum SurfacingPanelKind {
+    // F01 (#4248): Foundations, Construction Aids, Pick Filters & Viewport Navigation
+    ConstructionPlane,
+    ConstructionPoint,
+    ConstructionVector,
+    PickFilter,
+    StudioCamera,
+    // F02 (#4249): Transforms, CV Manipulation & Symmetry Modeling
+    SymmetryPlane,
+    CvSculpt,
+    MoveCvNormal,
+    ProportionalCvMod,
+    TransformObject,
+    SetPivot,
+    SurfaceArray,
+    // F03 (#4250): 3D NURBS Curves, Keypoint Curves & Blend Curves
+    CvCurve,
+    EditPointCurve,
+    KeypointCurve,
+    BlendCurve,
+    CurveFillet,
+    OffsetCurve,
+    SectionCurve,
+}
+
+impl SurfacingPanelKind {
+    /// Complete ordered list of every declarative Surfacing panel kind.
+    pub const ALL: &'static [Self] = &[
+        Self::ConstructionPlane,
+        Self::ConstructionPoint,
+        Self::ConstructionVector,
+        Self::PickFilter,
+        Self::StudioCamera,
+        Self::SymmetryPlane,
+        Self::CvSculpt,
+        Self::MoveCvNormal,
+        Self::ProportionalCvMod,
+        Self::TransformObject,
+        Self::SetPivot,
+        Self::SurfaceArray,
+        Self::CvCurve,
+        Self::EditPointCurve,
+        Self::KeypointCurve,
+        Self::BlendCurve,
+        Self::CurveFillet,
+        Self::OffsetCurve,
+        Self::SectionCurve,
+    ];
+
+    /// Canonical command ID for this surfacing panel.
+    pub const fn command_id(self) -> &'static str {
+        match self {
+            Self::ConstructionPlane => "Surfacing.ConstructionPlane",
+            Self::ConstructionPoint => "Surfacing.ConstructionPoint",
+            Self::ConstructionVector => "Surfacing.ConstructionVector",
+            Self::PickFilter => "Surfacing.PickFilter",
+            Self::StudioCamera => "Surfacing.StudioCamera",
+            Self::SymmetryPlane => "Surfacing.SymmetryPlane",
+            Self::CvSculpt => "Surfacing.CvSculpt",
+            Self::MoveCvNormal => "Surfacing.MoveCvNormal",
+            Self::ProportionalCvMod => "Surfacing.ProportionalCvMod",
+            Self::TransformObject => "Surfacing.TransformObject",
+            Self::SetPivot => "Surfacing.SetPivot",
+            Self::SurfaceArray => "Surfacing.SurfaceArray",
+            Self::CvCurve => "Surfacing.CvCurve",
+            Self::EditPointCurve => "Surfacing.EditPointCurve",
+            Self::KeypointCurve => "Surfacing.KeypointCurve",
+            Self::BlendCurve => "Surfacing.BlendCurve",
+            Self::CurveFillet => "Surfacing.CurveFillet",
+            Self::OffsetCurve => "Surfacing.OffsetCurve",
+            Self::SectionCurve => "Surfacing.SectionCurve",
+        }
+    }
+
+    /// Resolve a canonical command ID back into its [`SurfacingPanelKind`].
+    pub fn from_command_id(id: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|k| k.command_id() == id)
+    }
+
+    /// Human-readable panel title displayed in the docked `Properties` panel and AccessKit tree.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::ConstructionPlane => "Construction Plane",
+            Self::ConstructionPoint => "Construction Point",
+            Self::ConstructionVector => "Construction Vector",
+            Self::PickFilter => "Pick Filter",
+            Self::StudioCamera => "Studio Camera",
+            Self::SymmetryPlane => "Symmetry Plane",
+            Self::CvSculpt => "CV Sculpt",
+            Self::MoveCvNormal => "Move CV Normal",
+            Self::ProportionalCvMod => "Proportional CV",
+            Self::TransformObject => "Transform Object",
+            Self::SetPivot => "Set Pivot",
+            Self::SurfaceArray => "Surface Array",
+            Self::CvCurve => "CV Curve",
+            Self::EditPointCurve => "Edit-Point Curve",
+            Self::KeypointCurve => "Keypoint Curve",
+            Self::BlendCurve => "Blend Curve",
+            Self::CurveFillet => "Curve Fillet",
+            Self::OffsetCurve => "Offset Curve",
+            Self::SectionCurve => "Section Curve",
+        }
+    }
+
+    /// Status-bar and AccessKit prompt shown while the panel awaits viewport picks.
+    pub const fn prompt(self) -> &'static str {
+        match self {
+            Self::ConstructionPlane => "Select reference plane or face and specify offset",
+            Self::ConstructionPoint => "Pick 3D position or curve keypoint for construction point",
+            Self::ConstructionVector => "Pick origin and direction for construction vector",
+            Self::PickFilter => "Choose active surfacing pick filter (Object, CV, Hull, Edge, COS)",
+            Self::StudioCamera => "Configure studio camera lens, clipping, and true-scale view",
+            Self::SymmetryPlane => "Select symmetry work plane and centerline continuity",
+            Self::CvSculpt => "Select surface CVs and drag in XYZ, NUV, or Slide frame",
+            Self::MoveCvNormal => "Select surface CVs to displace along local surface normal",
+            Self::ProportionalCvMod => "Select anchor CV and adjust falloff radius and profile",
+            Self::TransformObject => "Select curves or surfaces to translate, rotate, or scale",
+            Self::SetPivot => "Pick new object pivot point and local axes orientation",
+            Self::SurfaceArray => "Select source geometry and surface or path array count",
+            Self::CvCurve => "Click control vertices in 3D space to author a NURBS curve",
+            Self::EditPointCurve => "Click interpolated edit points to fit a 3D NURBS curve",
+            Self::KeypointCurve => "Choose line, 3-point arc, circle, or ellipse keypoint curve",
+            Self::BlendCurve => "Select two curves or edges to create a G0-G3 blend curve",
+            Self::CurveFillet => "Select two intersecting curves and specify fillet radius",
+            Self::OffsetCurve => "Select curve and specify planar or normal offset distance",
+            Self::SectionCurve => "Select surface and cutting plane to extract section curve",
+        }
+    }
+
+    /// Build the canonical [`PropertyPanelSpec`] rendered by [`super::GenericPropertyPanel`].
+    pub fn panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
+        let title = match mode {
+            ToolLaunchMode::Create => self.title().to_owned(),
+            ToolLaunchMode::Edit { .. } => format!("Edit {}", self.title()),
+        };
+        let mut spec = PropertyPanelSpec::new(self.command_id(), title);
+        spec.sections = sections::build_sections(self);
+        spec
+    }
+}
