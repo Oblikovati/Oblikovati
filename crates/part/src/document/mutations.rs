@@ -127,6 +127,26 @@ impl PartDocument {
         Ok(sketch_id)
     }
 
+    /// Create a developed-coordinate wrapped sketch on a named cylindrical face (#4187, #4189).
+    /// Example: `doc.add_wrapped_cylinder_sketch("Wrapped1", face_ref, 0.25, Sketch2D::default())?`.
+    pub fn add_wrapped_cylinder_sketch(
+        &mut self,
+        name: &str,
+        face: oblikovati_foundation::WorkPlaneFaceReference,
+        seam_angle: f64,
+        geometry: Sketch2D,
+    ) -> Result<DocumentSketchId, DomainError> {
+        let placement = oblikovati_sketch::WrappedCylinderPlacement::new(face, seam_angle)
+            .map_err(|e| validation_err("wrapped cylinder placement", e))?;
+        let sketch_id = DocumentSketchId(self.allocate_id()?);
+        self.sketches
+            .add_on_wrapped_cylinder(sketch_id, name, placement, geometry)
+            .map_err(|e| validation_err("add wrapped cylinder sketch", e))?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(sketch_id)
+    }
+
     /// Attach an existing sketch to a WorkPlane feature (`ADR-0042`).
     pub fn attach_sketch_to_work_plane(
         &mut self,

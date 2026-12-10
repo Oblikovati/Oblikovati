@@ -228,6 +228,14 @@ impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> ScriptDocumentOwner
     fn script_host(&mut self) -> Self::Host<'_> {
         self.runtime.catalog_caller(self.owner.script_host())
     }
+    fn create_wrapped_cylinder_sketch(
+        &mut self,
+        face_key: Vec<u8>,
+        seam_angle: f64,
+    ) -> Result<Option<(i64, String)>, String> {
+        self.owner
+            .create_wrapped_cylinder_sketch(face_key, seam_angle)
+    }
 }
 
 impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> crate::HeadSketchWork

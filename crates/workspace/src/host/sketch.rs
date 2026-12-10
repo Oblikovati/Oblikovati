@@ -46,6 +46,9 @@ pub(super) fn try_dispatch(
 fn sketch_create(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CreateSketchArgs = decode_wire_arguments(METHOD_SKETCH_CREATE, request)?;
     let id = active_part_id(ws)?;
+    if let Some(reply) = super::sketch_placement::try_create_face_sketch(ws, id, &args)? {
+        return encode_wire_reply(&reply);
+    }
     let (sketch_id, _) = ws
         .edit_part(id, "Create Sketch", |doc| create_placed_sketch(doc, &args))
         .map_err(|e| Error(e.to_string()))?;
