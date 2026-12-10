@@ -25,7 +25,8 @@ use oblikovati_api::{
     },
     wire::{
         CreateWorkPlaneArgs, CreateWorkPlaneResult, EditFeatureArgs, FeatureScalar,
-        ListWorkPlanesResult, RedefineWorkPlaneArgs, RedefineWorkPlaneResult, WorkPlaneInfo,
+        FlipWorkPlaneArgs, FlipWorkPlaneResult, ListWorkPlanesResult, RedefineWorkPlaneArgs,
+        RedefineWorkPlaneResult, WorkPlaneInfo,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -76,6 +77,20 @@ fn first_redefine_scalar(req: &RedefineWorkPlaneArgs) -> Result<f64, DomainError
         .and_then(|s| s.first())
         .and_then(|s| parse_length_or_number_cm(&s.value))
         .ok_or_else(|| wire_err("redefine work plane", "numeric scalar"))
+}
+
+/// Handle `METHOD_WORK_PLANES_FLIP_NORMAL` reversing a placed work plane's normal.
+pub(crate) fn flip_normal(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: &FlipWorkPlaneArgs,
+) -> Result<FlipWorkPlaneResult, DomainError> {
+    let id = FeatureId(req.index as u64);
+    doc.flip_work_plane_normal(id)?;
+    let evaluated = eval.evaluate(doc)?;
+    Ok(FlipWorkPlaneResult {
+        plane: plane_info(doc, &evaluated, id)?,
+    })
 }
 
 /// Handle `METHOD_WORK_PLANES_LIST` returning real evaluated planes, kinds, and health.

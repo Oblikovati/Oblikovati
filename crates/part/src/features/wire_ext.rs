@@ -32,6 +32,11 @@ pub(crate) fn dispatch_extended(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
+    if let Some(reply) =
+        crate::features::wire_surfacing::try_dispatch_surfacing(doc, eval, method, json)
+    {
+        return reply;
+    }
     match method {
         METHOD_BREP_LIST
         | METHOD_BREP_CREATE_PRIMITIVE
@@ -172,7 +177,7 @@ fn handle_body_list(
     })
 }
 
-fn body_key_and_topo<'a>(
+pub(super) fn body_key_and_topo<'a>(
     solid: &'a NamedSolid,
     evaluated: &'a EvaluatedPart,
     ctx: &'static str,
@@ -211,29 +216,45 @@ fn handle_work_surfaces_list(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
 ) -> Result<String, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let mut surfaces = Vec::new();
-    for (index, ((fid, _), solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
-        let (raw_key, topo) = body_key_and_topo(solid, &evaluated, "workSurfaces.list")?;
-        if !topo.solid {
-            surfaces.push(work_surface_info(index as i64, fid, raw_key));
-        }
-    }
+    let surfaces = work_surfaces_snapshot(doc, eval)?;
     encode_json(&ListWorkSurfacesResult {
         surfaces: Some(surfaces),
     })
 }
 
+pub(super) fn work_surfaces_snapshot(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<Vec<WorkSurfaceInfo>, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let mut surfaces = Vec::new();
+    for (index, ((fid, _), solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
+        let (raw_key, topo) = body_key_and_topo(solid, &evaluated, "workSurfaces.list")?;
+        if !topo.solid {
+            surfaces.push(work_surface_info(doc, index as i64, fid, raw_key));
+        }
+    }
+    Ok(surfaces)
+}
+
 fn work_surface_info(
+    doc: &PartDocument,
     index: i64,
     fid: crate::feature::FeatureId,
     raw_key: &[u8],
 ) -> WorkSurfaceInfo {
+    let key = hex_key(raw_key);
+    let name = doc
+        .body_name(&key)
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("Srf{}", fid.0));
+    let visible = doc.work_surface_visible(&key);
     WorkSurfaceInfo {
         index,
-        name: format!("Srf{}", fid.0),
-        ref_: hex_key(raw_key),
-        visible: true,
+        name,
+        ref_: key,
+        visible,
+        bodies: 1,
         ..WorkSurfaceInfo::default()
     }
 }
@@ -323,7 +344,7 @@ fn resolve_stitch_surfaces(
     Ok(keys)
 }
 
-fn decode_hex_key(raw: &str) -> Result<Vec<u8>, DomainError> {
+pub(super) fn decode_hex_key(raw: &str) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
     if !trimmed.len().is_multiple_of(2) {
         return Err(wire_err("reference key", "even-length hex string"));
@@ -336,7 +357,7 @@ fn decode_hex_key(raw: &str) -> Result<Vec<u8>, DomainError> {
         .collect()
 }
 
-fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> {
+pub(super) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> {
     let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(0.1);
     };

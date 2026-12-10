@@ -18,8 +18,9 @@ use oblikovati_api::wire::{
     AddFeatureArgs, BodyIndexArgs, CreateWorkAxisArgs, CreateWorkPointArgs, EditFeatureArgs,
     FeatureDetail, FeatureDetailResult, FeatureInfo, FeatureRefArgs, METHOD_BODY_DELETE,
     METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_WORK_AXES_CREATE,
-    METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_LIST,
-    METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE, METHOD_WORK_POINTS_LIST, featureargs,
+    METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_FLIP_NORMAL,
+    METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE,
+    METHOD_WORK_POINTS_LIST, featureargs,
 };
 use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
@@ -48,9 +49,10 @@ fn dispatch_datum_wire(
     json: &str,
 ) -> Result<String, DomainError> {
     match method {
-        METHOD_WORK_PLANES_CREATE | METHOD_WORK_PLANES_REDEFINE | METHOD_WORK_PLANES_LIST => {
-            dispatch_plane_wire(doc, eval, method, json)
-        }
+        METHOD_WORK_PLANES_CREATE
+        | METHOD_WORK_PLANES_REDEFINE
+        | METHOD_WORK_PLANES_FLIP_NORMAL
+        | METHOD_WORK_PLANES_LIST => dispatch_plane_wire(doc, eval, method, json),
         METHOD_WORK_AXES_CREATE | METHOD_WORK_AXES_LIST => {
             dispatch_axis_wire(doc, eval, method, json)
         }
@@ -74,6 +76,10 @@ fn dispatch_plane_wire(
     if method == METHOD_WORK_PLANES_REDEFINE {
         let req = decode_json(method, json)?;
         return encode_json(&work_plane::wire::redefine(doc, eval, &req)?);
+    }
+    if method == METHOD_WORK_PLANES_FLIP_NORMAL {
+        let req = decode_json(method, json)?;
+        return encode_json(&work_plane::wire::flip_normal(doc, eval, &req)?);
     }
     let evaluated = eval.evaluate(doc)?;
     encode_json(&work_plane::wire::list(doc, &evaluated)?)
@@ -184,6 +190,9 @@ fn route_add_modify_kind(
             crate::features::wire_ext::wire_add_non_parametric(doc, eval, p)
         }
         "stitch" => crate::features::wire_ext::wire_add_stitch(doc, eval, p),
+        "skin" | "surfacePrimitive" | "cvSculpt" => {
+            crate::features::wire_surfacing::wire_add_surfacing(doc, kind, p)
+        }
         other => Err(wire_err(
             "add feature kind",
             format!("supported kind, got {other:?}"),
