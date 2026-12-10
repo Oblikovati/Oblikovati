@@ -36,6 +36,11 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         K::SurfaceFillet | K::FreeformBlend | K::Flange | K::BallCorner | K::TubeFlange => {
             super::sections_f04_f07::build_f05_sections(kind)
         }
+        K::TrimSurface
+        | K::UntrimSurface
+        | K::ExtendSurface
+        | K::ReverseSurface
+        | K::ShellBoolean => super::sections_f04_f07::build_f06_sections(kind),
     }
 }
 
