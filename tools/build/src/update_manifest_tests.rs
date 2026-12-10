@@ -34,6 +34,7 @@ fn sample_manifest() -> UpdateManifest {
             url: "https://downloads.oblikovati.org/oblikovati_0.0016900.2.0_amd64.deb".into(),
             size_bytes: 12_345_678,
             sha256: "e".repeat(64),
+            product_version: None,
         }],
     }
 }

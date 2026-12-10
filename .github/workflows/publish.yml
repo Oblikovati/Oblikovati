@@ -11,6 +11,10 @@ on:
       channel:
         required: true
         type: string
+      platform:
+        required: false
+        default: 'all'
+        type: string
     secrets:
       OBLIKOVATI_UPDATE_SIGNING_KEY:
         required: false
@@ -32,6 +36,9 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     environment: rust-release
+    concurrency:
+      group: rust-distribution-deploy-${{ inputs.channel }}
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
@@ -44,12 +51,13 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: package-*
+          pattern: ${{ (inputs.platform == '' || inputs.platform == 'all') && 'package-*' || format('package-{0}-*', inputs.platform) }}
           path: artifacts
       - name: Import isolated Linux repository GPG signing key
         env:
           GPG_PRIV: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
           GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
         run: |
           set -euo pipefail
           gnupg_dir="$RUNNER_TEMP/oblikovati-gnupg"
@@ -59,7 +67,7 @@ jobs:
           echo "GNUPGHOME=$gnupg_dir" >> "$GITHUB_ENV"
           gpg --batch --yes --dearmor -o "$RUNNER_TEMP/oblikovati-archive-keyring.gpg" \
             packaging/resources/linux/oblikovati-release.asc
-          if [ -n "$GPG_PRIV" ] && [ -n "$GPG_KEY_ID" ]; then
+          if { [ "$PLATFORM" = "all" ] || [ "$PLATFORM" = "linux" ]; } && [ -n "$GPG_PRIV" ] && [ -n "$GPG_KEY_ID" ]; then
             printf '%s\n' "$GPG_PRIV" | gpg --batch --import
             cat > "$HOME/.rpmmacros" <<EOF
           %_signature gpg
@@ -69,57 +77,37 @@ jobs:
           %__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --pinentry-mode loopback -u "%{_gpg_name}" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}
           EOF
           fi
-      - name: Collect, verify, generate manifests, and publish immutable Rust release
+      - name: Collect, verify, generate manifests, and publish Rust release
         env:
           GH_TOKEN: ${{ github.token }}
           OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
           GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
           CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
           VERSION: ${{ inputs.version }}
           REVISION: ${{ inputs.revision }}
         run: |
           set -euo pipefail
-          gpg_flags=()
-          if [ -n "$GPG_KEY_ID" ]; then
-            gpg_flags=(--gpg-key "$GPG_KEY_ID" --keyring-pub "$RUNNER_TEMP/oblikovati-archive-keyring.gpg")
+          extra_flags=()
+          if [ "$PLATFORM" = "all" ] || [ "$PLATFORM" = "linux" ]; then
+            extra_flags+=(--repo-out dist-repos)
+            if [ -n "$GPG_KEY_ID" ]; then
+              extra_flags+=(--gpg-key "$GPG_KEY_ID" --keyring-pub "$RUNNER_TEMP/oblikovati-archive-keyring.gpg")
+            fi
           fi
           cargo xtask release publish "$CHANNEL" \
+            --platform "$PLATFORM" \
             --version "$VERSION" \
             --revision "$REVISION" \
             --input artifacts \
             --output dist \
             --manifests-out dist-manifests \
-            --repo-out dist-repos \
-            "${gpg_flags[@]}"
+            "${extra_flags[@]}"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: package-manager-manifests-${{ inputs.channel }}
+          name: package-manager-manifests-${{ inputs.channel }}-${{ inputs.platform || 'all' }}
           path: dist-manifests/*
           if-no-files-found: error
-      - name: Stage downloads.oblikovati.org and packages.oblikovati.org static tree
-        env:
-          CHANNEL: ${{ inputs.channel }}
-        run: |
-          set -euo pipefail
-          mkdir -p "dist-site/releases/$CHANNEL" "dist-site/apt" "dist-site/rpm" "dist-site/manifests/$CHANNEL"
-          for file in update-manifest.json update-manifest.json.sig release-manifest.json checksums.txt; do
-            cp "dist/$file" "dist-site/releases/$CHANNEL/$file"
-          done
-          cp packaging/resources/linux/oblikovati-release.asc dist-site/oblikovati-release.asc
-          cp "$RUNNER_TEMP/oblikovati-archive-keyring.gpg" dist-site/oblikovati-archive-keyring.gpg
-          cp -R dist-repos/apt/. dist-site/apt/
-          if [ -f dist-repos/apt/oblikovati.sources ]; then
-            cp dist-repos/apt/oblikovati.sources "dist-site/apt/oblikovati-$CHANNEL.sources"
-          fi
-          keyring_deb="$(find dist-repos/apt -maxdepth 1 -name 'oblikovati-archive-keyring_*_all.deb' | head -n 1 || true)"
-          if [ -n "$keyring_deb" ]; then
-            cp "$keyring_deb" "dist-site/apt/oblikovati-archive-keyring_${CHANNEL}_all.deb"
-          fi
-          cp -R dist-repos/rpm/. dist-site/rpm/
-          if [ -f dist-repos/rpm/oblikovati.repo ]; then
-            cp dist-repos/rpm/oblikovati.repo "dist-site/rpm/oblikovati-$CHANNEL.repo"
-          fi
-          cp -R dist-manifests/. "dist-site/manifests/$CHANNEL/"
       - name: Check optional deployment credentials
         id: creds
         env:
@@ -146,6 +134,54 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Stage downloads.oblikovati.org and packages.oblikovati.org static tree
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
+          K8S_ENABLED: ${{ steps.creds.outputs.k8s_enabled }}
+          OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          rm -rf dist-site
+          mkdir -p "dist-site/releases/$CHANNEL" "dist-site/apt" "dist-site/rpm" "dist-site/manifests/$CHANNEL"
+          if [ "$K8S_ENABLED" = "true" ] && [ "$PLATFORM" != "all" ]; then
+            if docker pull "ghcr.io/oblikovati/distribution-${CHANNEL}:latest"; then
+              cid="$(docker create "ghcr.io/oblikovati/distribution-${CHANNEL}:latest")"
+              docker cp "$cid:/usr/share/nginx/html/." dist-site/
+              docker rm "$cid"
+            fi
+          fi
+          mkdir -p "dist-site/releases/$CHANNEL" "dist-site/apt" "dist-site/rpm" "dist-site/manifests/$CHANNEL"
+          cp packaging/resources/linux/oblikovati-release.asc dist-site/oblikovati-release.asc
+          cp "$RUNNER_TEMP/oblikovati-archive-keyring.gpg" dist-site/oblikovati-archive-keyring.gpg
+          if [ "$PLATFORM" = "all" ]; then
+            for file in update-manifest.json update-manifest.json.sig release-manifest.json checksums.txt; do
+              cp "dist/$file" "dist-site/releases/$CHANNEL/$file"
+            done
+          else
+            mkdir -p "dist-site/releases/$CHANNEL/$PLATFORM"
+            for file in update-manifest.json update-manifest.json.sig release-manifest.json checksums.txt; do
+              cp "dist/$file" "dist-site/releases/$CHANNEL/$PLATFORM/$file"
+            done
+            cargo xtask release merge-feeds "$CHANNEL" --site-dir dist-site
+          fi
+          if [ "$PLATFORM" = "all" ] || [ "$PLATFORM" = "linux" ]; then
+            rm -rf dist-site/apt dist-site/rpm
+            mkdir -p dist-site/apt dist-site/rpm
+            cp -R dist-repos/apt/. dist-site/apt/
+            if [ -f dist-repos/apt/oblikovati.sources ]; then
+              cp dist-repos/apt/oblikovati.sources "dist-site/apt/oblikovati-$CHANNEL.sources"
+            fi
+            keyring_deb="$(find dist-repos/apt -maxdepth 1 -name 'oblikovati-archive-keyring_*_all.deb' | head -n 1 || true)"
+            if [ -n "$keyring_deb" ]; then
+              cp "$keyring_deb" "dist-site/apt/oblikovati-archive-keyring_${CHANNEL}_all.deb"
+            fi
+            cp -R dist-repos/rpm/. dist-site/rpm/
+            if [ -f dist-repos/rpm/oblikovati.repo ]; then
+              cp dist-repos/rpm/oblikovati.repo "dist-site/rpm/oblikovati-$CHANNEL.repo"
+            fi
+          fi
+          cp -R dist-manifests/. "dist-site/manifests/$CHANNEL/"
       - name: Build and push channel distribution image
         if: steps.creds.outputs.k8s_enabled == 'true'
         uses: docker/build-push-action@v6
@@ -154,6 +190,7 @@ jobs:
           file: deploy/distribution/Dockerfile
           push: true
           tags: |
+            ghcr.io/oblikovati/distribution-${{ inputs.channel }}:${{ inputs.revision }}-${{ inputs.platform || 'all' }}-${{ github.run_id }}-${{ github.run_attempt }}
             ghcr.io/oblikovati/distribution-${{ inputs.channel }}:${{ inputs.revision }}
             ghcr.io/oblikovati/distribution-${{ inputs.channel }}:latest
       - name: Connect to Tailscale
@@ -178,18 +215,19 @@ jobs:
         env:
           KUBECONFIG_HETZNER: ${{ secrets.KUBECONFIG_HETZNER }}
           CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
           REVISION: ${{ inputs.revision }}
         run: |
           set -euo pipefail
           printf '%s' "$KUBECONFIG_HETZNER" > kubeconfig
           export KUBECONFIG="$PWD/kubeconfig"
-          image_ref="ghcr.io/oblikovati/distribution-${CHANNEL}:${REVISION}"
+          image_ref="ghcr.io/oblikovati/distribution-${CHANNEL}:${REVISION}-${PLATFORM}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           kubectl apply -f deploy/distribution/kubernetes/ingress.yaml
           sed "s|ghcr.io/oblikovati/distribution-${CHANNEL}:placeholder|${image_ref}|" \
             "deploy/distribution/kubernetes/deployment-${CHANNEL}.yaml" | kubectl apply -f -
           kubectl -n oblikovati rollout status "deployment/distribution-${CHANNEL}" --timeout=180s
       - name: Publish Homebrew Cask to Oblikovati/homebrew-tap
-        if: steps.creds.outputs.tap_enabled == 'true'
+        if: steps.creds.outputs.tap_enabled == 'true' && (inputs.platform == '' || inputs.platform == 'all' || inputs.platform == 'macos')
         env:
           TAP_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           CHANNEL: ${{ inputs.channel }}

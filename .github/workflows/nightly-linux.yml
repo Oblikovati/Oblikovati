@@ -1,0 +1,64 @@
+name: Rust nightly preview (Linux)
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild and republish Linux preview even if HEAD was already previewed
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: rust-publication-nightly-linux
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: vars.RUST_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    outputs:
+      proceed: ${{ steps.request.outputs.proceed }}
+      revision: ${{ steps.request.outputs.revision }}
+      version: ${{ steps.request.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_FLAG: ${{ inputs.force && '--force' || '' }}
+        run: cargo xtask release request nightly --platform linux --require-branch refs/heads/rust --skip-if-previewed ${FORCE_FLAG:+"$FORCE_FLAG"} --github-output "$GITHUB_OUTPUT"
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.proceed == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+      version: ${{ needs.prepare.outputs.version }}
+      platform: linux
+      signed: true
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.proceed == 'true'
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+      version: ${{ needs.prepare.outputs.version }}
+      channel: nightly
+      platform: linux
+    secrets:
+      OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
+      OBLIKOVATI_GPG_PRIVATE_KEY: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
+      OBLIKOVATI_GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}
+      TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      KUBE_TUNNEL_SSH_KEY: ${{ secrets.KUBE_TUNNEL_SSH_KEY }}
+      KUBECONFIG_HETZNER: ${{ secrets.KUBECONFIG_HETZNER }}

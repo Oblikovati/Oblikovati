@@ -7,7 +7,7 @@ use crate::{
     release_config::{ReleaseConfig, tests::config},
     tree::{tests::FixtureTree, write_text},
 };
-use std::{cell::RefCell, path::Path};
+use std::{cell::RefCell, collections::VecDeque, path::Path};
 
 pub(crate) const VERSION: &str = "0.0015400.1.0";
 
@@ -17,6 +17,8 @@ pub(crate) struct ReleaseFixture {
     pub(crate) config: ReleaseConfig,
     pub(crate) platform: Platform,
     pub(crate) calls: RefCell<Vec<String>>,
+    pub(crate) failing_prefixes: RefCell<Vec<String>>,
+    pub(crate) gh_replies: RefCell<VecDeque<String>>,
 }
 
 impl ReleaseFixture {
@@ -26,9 +28,23 @@ impl ReleaseFixture {
             config: released_config(),
             platform: platform(target).unwrap(),
             calls: RefCell::new(Vec::new()),
+            failing_prefixes: RefCell::new(Vec::new()),
+            gh_replies: RefCell::new(VecDeque::new()),
         };
         fixture.prepare_tree();
         fixture
+    }
+
+    pub(crate) fn fail_command(&self, prefix: &str) {
+        self.failing_prefixes.borrow_mut().push(prefix.to_owned());
+    }
+
+    pub(crate) fn clear_failure(&self, prefix: &str) {
+        self.failing_prefixes.borrow_mut().retain(|p| p != prefix);
+    }
+
+    pub(crate) fn queue_gh_replies(&self, replies: Vec<String>) {
+        self.gh_replies.borrow_mut().extend(replies);
     }
 
     fn prepare_tree(&self) {
@@ -156,16 +172,27 @@ fn released_config() -> ReleaseConfig {
 
 impl Runner for ReleaseFixture {
     fn output(&self, root: &Path, program: &str, arguments: &[&str]) -> BuildResult<String> {
-        self.calls
-            .borrow_mut()
-            .push(format!("{program} {}", arguments.join(" ")));
+        let full = format!("{program} {}", arguments.join(" "));
+        self.calls.borrow_mut().push(full.clone());
+        if self
+            .failing_prefixes
+            .borrow()
+            .iter()
+            .any(|p| full.starts_with(p))
+        {
+            return Err(format!("simulated failure for {full}"));
+        }
         match (program, arguments) {
             ("cargo", ["metadata", ..]) => Ok(self.metadata()),
             ("cargo", ["build", ..]) => {
                 self.build_binaries();
                 Ok(String::new())
             }
+            ("git", ["rev-parse", arg]) if arg.ends_with("^{commit}") => Ok("c".repeat(40)),
             ("git", arguments) => Ok(self.git_output(arguments)),
+            ("gh", ["release", "list" | "view", ..]) => {
+                Ok(self.gh_replies.borrow_mut().pop_front().unwrap_or_default())
+            }
             ("gh", ["api", endpoint]) => Ok(self.release_output(endpoint)),
             ("gh", ["release", "download", ..]) => Ok(self.sdk_catalog()),
             ("rustc", ["-vV"]) => Ok(format!("host: {}", self.platform.target)),

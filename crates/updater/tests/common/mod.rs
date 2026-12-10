@@ -80,6 +80,7 @@ pub fn sample_manifest(version: &str, channel: UpdateChannel, payload: &[u8]) ->
             url: "https://downloads.oblikovati.org/oblikovati.AppImage".into(),
             size_bytes: payload.len() as u64,
             sha256: sha256_hex(payload),
+            product_version: None,
         }],
     }
 }

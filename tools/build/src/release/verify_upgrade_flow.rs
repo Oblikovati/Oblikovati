@@ -165,6 +165,7 @@ fn standalone_artifact(platform: UpgradePlatform, payload: &Path) -> BuildResult
         url: "https://downloads.oblikovati.org/oblikovati".into(),
         size_bytes,
         sha256: sha256(payload)?,
+        product_version: None,
     })
 }
 

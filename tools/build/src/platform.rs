@@ -3,6 +3,80 @@
 use crate::process::BuildResult;
 use serde::Serialize;
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum ReleasePlatform {
+    #[default]
+    All,
+    Linux,
+    Windows,
+    Macos,
+}
+
+impl ReleasePlatform {
+    pub(crate) fn parse(raw: &str) -> BuildResult<Self> {
+        match raw {
+            "all" | "" => Ok(Self::All),
+            "linux" => Ok(Self::Linux),
+            "windows" => Ok(Self::Windows),
+            "macos" => Ok(Self::Macos),
+            other => Err(format!(
+                "release platform {other:?}: expected all, linux, windows, or macos"
+            )),
+        }
+    }
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Linux => "linux",
+            Self::Windows => "windows",
+            Self::Macos => "macos",
+        }
+    }
+
+    pub(crate) fn matches_target(self, target: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Linux => target.contains("linux"),
+            Self::Windows => target.contains("windows"),
+            Self::Macos => target.contains("apple-darwin"),
+        }
+    }
+
+    pub(crate) fn matches_artifact(self, filename: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Macos => filename.contains("-macos-"),
+            Self::Windows => filename.contains("-windows-"),
+            Self::Linux => !filename.contains("-macos-") && !filename.contains("-windows-"),
+        }
+    }
+
+    pub(crate) const fn release_manifest_filename(self) -> &'static str {
+        match self {
+            Self::All => "release-manifest.json",
+            Self::Linux => "release-manifest-linux.json",
+            Self::Windows => "release-manifest-windows.json",
+            Self::Macos => "release-manifest-macos.json",
+        }
+    }
+
+    pub(crate) const fn update_manifest_filename(self) -> &'static str {
+        match self {
+            Self::All => "update-manifest.json",
+            Self::Linux => "update-manifest-linux.json",
+            Self::Windows => "update-manifest-windows.json",
+            Self::Macos => "update-manifest-macos.json",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub(crate) struct VerifyUpgradeMatrixEntry {
+    pub(crate) platform: &'static str,
+    pub(crate) runner: &'static str,
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub(crate) struct Platform {
     pub(crate) target: &'static str,
@@ -22,12 +96,45 @@ pub(crate) struct CiMatrixEntry {
 
 pub(crate) const LINUX_NATIVE_SHARDS: usize = 4;
 
+pub(crate) fn platforms_for(filter: ReleasePlatform) -> Vec<Platform> {
+    PLATFORMS
+        .into_iter()
+        .filter(|entry| filter.matches_target(entry.target))
+        .collect()
+}
+
+#[cfg(test)]
 pub(crate) fn ci_matrix() -> Vec<CiMatrixEntry> {
+    ci_matrix_for(ReleasePlatform::All)
+}
+
+pub(crate) fn ci_matrix_for(filter: ReleasePlatform) -> Vec<CiMatrixEntry> {
     let mut entries = Vec::new();
-    for entry in PLATFORMS {
+    for entry in platforms_for(filter) {
         push_ci_entries(&mut entries, entry);
     }
     entries
+}
+
+pub(crate) fn verify_upgrade_matrix_for(filter: ReleasePlatform) -> Vec<VerifyUpgradeMatrixEntry> {
+    const ALL_VERIFY: [VerifyUpgradeMatrixEntry; 3] = [
+        VerifyUpgradeMatrixEntry {
+            platform: "linux",
+            runner: "ubuntu-24.04",
+        },
+        VerifyUpgradeMatrixEntry {
+            platform: "windows",
+            runner: "windows-2025",
+        },
+        VerifyUpgradeMatrixEntry {
+            platform: "macos",
+            runner: "macos-26",
+        },
+    ];
+    ALL_VERIFY
+        .into_iter()
+        .filter(|e| filter == ReleasePlatform::All || e.platform == filter.as_str())
+        .collect()
 }
 
 fn push_ci_entries(entries: &mut Vec<CiMatrixEntry>, entry: Platform) {
@@ -112,6 +219,16 @@ pub(crate) fn validate_version(version: &str) -> BuildResult<()> {
         ));
     }
     Ok(())
+}
+
+pub(crate) fn artifact_names_for(
+    version: &str,
+    filter: ReleasePlatform,
+) -> BuildResult<Vec<String>> {
+    Ok(artifact_names(version)?
+        .into_iter()
+        .filter(|name| filter.matches_artifact(name))
+        .collect())
 }
 
 pub(crate) fn artifact_names(version: &str) -> BuildResult<Vec<String>> {

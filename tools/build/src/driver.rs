@@ -144,9 +144,27 @@ pub(crate) fn collect(
     input: &Path,
     output: &Path,
 ) -> BuildResult<()> {
+    collect_for_platform(
+        root,
+        runner,
+        version,
+        crate::platform::ReleasePlatform::All,
+        input,
+        output,
+    )
+}
+
+pub(crate) fn collect_for_platform(
+    root: &Path,
+    runner: &dyn Runner,
+    version: &str,
+    filter: crate::platform::ReleasePlatform,
+    input: &Path,
+    output: &Path,
+) -> BuildResult<()> {
     let config = release_config::load(root)?;
     let manifest = distribution::new_manifest(root, runner, config, version)?;
-    distribution::collect(input, output, manifest)
+    distribution::collect_for_platform(input, output, manifest, filter)
 }
 
 pub(crate) fn verify_release(
@@ -155,9 +173,25 @@ pub(crate) fn verify_release(
     version: &str,
     output: &Path,
 ) -> BuildResult<()> {
+    verify_release_for_platform(
+        root,
+        runner,
+        version,
+        crate::platform::ReleasePlatform::All,
+        output,
+    )
+}
+
+pub(crate) fn verify_release_for_platform(
+    root: &Path,
+    runner: &dyn Runner,
+    version: &str,
+    filter: crate::platform::ReleasePlatform,
+    output: &Path,
+) -> BuildResult<()> {
     let config = preflight_gate(root, runner, gate_for_version(version, true))?;
     let commit = runner.output(root, "git", &["rev-parse", "HEAD"])?;
-    let manifest = distribution::verify(output, version, commit.trim())?;
+    let manifest = distribution::verify_for_platform(output, version, commit.trim(), filter)?;
     if serde_json::to_value(&manifest.dependencies).map_err(|error| error.to_string())?
         != serde_json::to_value(config).map_err(|error| error.to_string())?
     {

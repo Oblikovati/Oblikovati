@@ -28,6 +28,8 @@ pub struct UpdateArtifact {
     pub url: String,
     pub size_bytes: u64,
     pub sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_version: Option<String>,
 }
 
 /// Signed release update feed manifest (schema v1).
@@ -161,6 +163,9 @@ fn validate_artifact(art: &UpdateArtifact) -> Result<(), UpdaterError> {
             "artifact {:?}: expected size > 0 and 64-char sha256",
             art.url
         )));
+    }
+    if let Some(version) = &art.product_version {
+        parse_version(version)?;
     }
     Ok(())
 }

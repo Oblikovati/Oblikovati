@@ -82,13 +82,53 @@ fn rust_ci_runs_for_the_working_branch() {
 #[test]
 fn rust_ci_only_supersedes_runs_for_the_same_branch_or_pull_request() {
     let workflow = include_str!("../../../.github/workflows/ci.yml");
-    assert!(
-        workflow
-            .contains("group: rust-ci-${{ inputs.revision != '' && github.run_id || github.ref }}")
-    );
+    assert!(workflow.contains(
+        "group: rust-ci-${{ inputs.revision != '' && format('{0}-{1}', github.run_id, inputs.platform || 'all') || github.ref }}"
+    ));
     assert!(workflow.contains("cancel-in-progress: ${{ inputs.revision == '' }}"));
     let package = include_str!("../../../.github/workflows/build.yml");
     assert!(package.contains("revision: ${{ inputs.revision }}"));
+    assert!(package.contains("platform: ${{ inputs.platform || 'all' }}"));
+}
+
+#[test]
+fn per_platform_matrices_and_independent_release_workflows_partition_cleanly() {
+    let ver = "0.000200.1.0-nightly.26101012";
+    let all = artifact_names_for(ver, ReleasePlatform::All).unwrap();
+    let linux = artifact_names_for(ver, ReleasePlatform::Linux).unwrap();
+    let windows = artifact_names_for(ver, ReleasePlatform::Windows).unwrap();
+    let macos = artifact_names_for(ver, ReleasePlatform::Macos).unwrap();
+    assert_eq!(linux.len(), 7);
+    assert_eq!(windows.len(), 5);
+    assert_eq!(macos.len(), 5);
+    let mut combined = [linux, windows, macos].concat();
+    combined.sort();
+    assert_eq!(combined, all);
+
+    assert_eq!(platforms_for(ReleasePlatform::Linux).len(), 2);
+    assert_eq!(platforms_for(ReleasePlatform::Windows).len(), 2);
+    assert_eq!(platforms_for(ReleasePlatform::Macos).len(), 2);
+    assert_eq!(
+        ci_matrix_for(ReleasePlatform::Linux).len(),
+        LINUX_NATIVE_SHARDS + 1
+    );
+    assert_eq!(ci_matrix_for(ReleasePlatform::Windows).len(), 2);
+    assert_eq!(ci_matrix_for(ReleasePlatform::Macos).len(), 2);
+    assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::Linux).len(), 1);
+    assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::Windows).len(), 1);
+    assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::Macos).len(), 1);
+    assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::All).len(), 3);
+    assert!(ReleasePlatform::parse("solaris").is_err());
+
+    let n_lin = include_str!("../../../.github/workflows/nightly-linux.yml");
+    let n_win = include_str!("../../../.github/workflows/nightly-windows.yml");
+    let n_mac = include_str!("../../../.github/workflows/nightly-macos.yml");
+    let r_lin = include_str!("../../../.github/workflows/release-linux.yml");
+    let r_win = include_str!("../../../.github/workflows/release-windows.yml");
+    let r_mac = include_str!("../../../.github/workflows/release-macos.yml");
+    assert!(n_lin.contains("platform: linux") && r_lin.contains("platform: linux"));
+    assert!(n_win.contains("platform: windows") && r_win.contains("platform: windows"));
+    assert!(n_mac.contains("platform: macos") && r_mac.contains("platform: macos"));
 }
 
 #[test]

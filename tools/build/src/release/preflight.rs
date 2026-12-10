@@ -3,6 +3,7 @@
 
 use crate::{
     driver, git_check,
+    platform::{ReleasePlatform, validate_version},
     process::{BuildResult, Runner},
     release_config::hex_digest,
     tree::read_text,
@@ -12,6 +13,8 @@ use std::{fs::OpenOptions, io::Write, path::Path};
 /// Options for `cargo xtask release request`.
 #[derive(Debug, Default)]
 pub(crate) struct RequestOptions {
+    pub(crate) platform: ReleasePlatform,
+    pub(crate) force: bool,
     pub(crate) require_branch: Option<String>,
     pub(crate) require_enabled: Option<String>,
     pub(crate) skip_if_previewed: bool,
@@ -170,6 +173,17 @@ fn consume_request_arg(args: &[&str], idx: usize, opts: &mut RequestOptions) -> 
             opts.skip_if_previewed = true;
             Ok(idx + 1)
         }
+        "--force" => {
+            opts.force = true;
+            Ok(idx + 1)
+        }
+        "--platform" => {
+            let val = args
+                .get(idx + 1)
+                .ok_or("release request --platform: expected value")?;
+            opts.platform = ReleasePlatform::parse(val)?;
+            Ok(idx + 2)
+        }
         "--require-branch" => take_opt(args, idx, &mut opts.require_branch),
         "--require-enabled" => take_opt(args, idx, &mut opts.require_enabled),
         "--github-output" => take_opt(args, idx, &mut opts.github_output),
@@ -185,6 +199,11 @@ fn take_opt(args: &[&str], idx: usize, slot: &mut Option<String>) -> BuildResult
     Ok(idx + 2)
 }
 
+struct HeadPreviewState {
+    already_previewed: bool,
+    existing_version: Option<String>,
+}
+
 /// Execute release request preparation, optionally writing `GITHUB_OUTPUT` fields.
 pub(crate) fn run_request(
     root: &Path,
@@ -193,13 +212,22 @@ pub(crate) fn run_request(
     opts: &RequestOptions,
 ) -> BuildResult<()> {
     check_request_guards(opts)?;
-    if opts.skip_if_previewed && head_already_previewed(root, runner)? {
-        println!("This commit already has a Rust preview.");
-        return write_github_outputs(opts.github_output.as_deref(), &[("proceed", "false")]);
+    let mut reuse_version = None;
+    if opts.skip_if_previewed {
+        let preview = inspect_head_preview(root, runner, opts.platform)?;
+        if preview.already_previewed && !opts.force {
+            println!("This commit already has a Rust preview.");
+            return write_github_outputs(opts.github_output.as_deref(), &[("proceed", "false")]);
+        }
+        reuse_version = preview.existing_version;
     }
     run_preflight(root, runner, channel, None)?;
     driver::release_request(root, runner, channel)?;
-    emit_request_outputs(root, opts.github_output.as_deref())
+    emit_request_outputs(
+        root,
+        opts.github_output.as_deref(),
+        reuse_version.as_deref(),
+    )
 }
 
 fn check_request_guards(opts: &RequestOptions) -> BuildResult<()> {
@@ -219,7 +247,11 @@ fn check_request_guards(opts: &RequestOptions) -> BuildResult<()> {
     Ok(())
 }
 
-fn head_already_previewed(root: &Path, runner: &dyn Runner) -> BuildResult<bool> {
+fn inspect_head_preview(
+    root: &Path,
+    runner: &dyn Runner,
+    platform: ReleasePlatform,
+) -> BuildResult<HeadPreviewState> {
     let gh_args = [
         "release",
         "list",
@@ -231,28 +263,110 @@ fn head_already_previewed(root: &Path, runner: &dyn Runner) -> BuildResult<bool>
     let raw = runner.output(root, "gh", &gh_args)?;
     let list: Vec<serde_json::Value> =
         serde_json::from_str(&raw).map_err(|err| format!("gh release list JSON: {err}"))?;
-    let Some(tag) = latest_nightly_tag(&list) else {
-        return Ok(false);
+    let Some(tag) = find_head_nightly_tag(root, runner, &list)? else {
+        return Ok(HeadPreviewState {
+            already_previewed: false,
+            existing_version: None,
+        });
     };
-    let head = runner.output(root, "git", &["rev-parse", "HEAD"])?;
-    let tagged = runner.output(root, "git", &["rev-parse", &format!("{tag}^{{commit}}")])?;
-    Ok(tagged.trim() == head.trim())
-}
-
-fn latest_nightly_tag(releases: &[serde_json::Value]) -> Option<&str> {
-    releases.iter().find_map(|item| {
-        let draft = item.get("isDraft").and_then(serde_json::Value::as_bool)?;
-        let tag = item.get("tagName").and_then(serde_json::Value::as_str)?;
-        (!draft && tag.starts_with("rust-nightly-")).then_some(tag)
+    Ok(HeadPreviewState {
+        already_previewed: release_covers_platform(root, runner, &tag, platform),
+        existing_version: extract_nightly_tag_version(&tag),
     })
 }
 
-fn emit_request_outputs(root: &Path, output_path: Option<&str>) -> BuildResult<()> {
+fn find_head_nightly_tag(
+    root: &Path,
+    runner: &dyn Runner,
+    releases: &[serde_json::Value],
+) -> BuildResult<Option<String>> {
+    let candidates: Vec<&str> = releases
+        .iter()
+        .filter_map(|item| {
+            let draft = item.get("isDraft").and_then(serde_json::Value::as_bool)?;
+            let tag = item.get("tagName").and_then(serde_json::Value::as_str)?;
+            (!draft && tag.starts_with("rust-nightly-")).then_some(tag)
+        })
+        .collect();
+    let Some((&first, rest)) = candidates.split_first() else {
+        return Ok(None);
+    };
+    let head = runner.output(root, "git", &["rev-parse", "HEAD"])?;
+    for tag in std::iter::once(first).chain(rest.iter().copied()) {
+        let tagged = runner.output(root, "git", &["rev-parse", &format!("{tag}^{{commit}}")])?;
+        if tagged.trim() == head.trim() {
+            return Ok(Some(tag.to_owned()));
+        }
+    }
+    Ok(None)
+}
+
+fn release_covers_platform(
+    root: &Path,
+    runner: &dyn Runner,
+    tag: &str,
+    platform: ReleasePlatform,
+) -> bool {
+    let Ok(raw) = runner.output(root, "gh", &["release", "view", tag, "--json", "assets"]) else {
+        return true;
+    };
+    if raw.trim().is_empty() {
+        return true;
+    }
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    let names = extract_asset_names(&val);
+    evaluate_platform_coverage(&names, platform)
+}
+
+fn extract_asset_names(val: &serde_json::Value) -> Vec<String> {
+    val.get("assets")
+        .and_then(serde_json::Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| item.get("name").and_then(serde_json::Value::as_str))
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn evaluate_platform_coverage(names: &[String], platform: ReleasePlatform) -> bool {
+    let per_plat = [
+        "release-manifest-linux.json",
+        "release-manifest-windows.json",
+        "release-manifest-macos.json",
+    ];
+    let has_per_plat = per_plat.iter().any(|m| names.iter().any(|n| n == m));
+    if !has_per_plat && names.iter().any(|n| n == "release-manifest.json") {
+        return true;
+    }
+    match platform {
+        ReleasePlatform::All => per_plat.iter().all(|m| names.iter().any(|n| n == m)),
+        specific => names
+            .iter()
+            .any(|n| n == specific.release_manifest_filename()),
+    }
+}
+
+fn extract_nightly_tag_version(tag: &str) -> Option<String> {
+    let rest = tag.strip_prefix("rust-nightly-")?;
+    let (ver, _sha) = rest.rsplit_once('-')?;
+    validate_version(ver).ok().map(|()| ver.to_owned())
+}
+
+fn emit_request_outputs(
+    root: &Path,
+    output_path: Option<&str>,
+    reuse_version: Option<&str>,
+) -> BuildResult<()> {
     let raw = read_text(&root.join("target/release-request.json"))?;
     let val: serde_json::Value =
         serde_json::from_str(&raw).map_err(|err| format!("release-request.json: {err}"))?;
     let commit = val["commit"].as_str().unwrap_or_default();
-    let version = val["version"].as_str().unwrap_or_default();
+    let computed = val["version"].as_str().unwrap_or_default();
+    let version = reuse_version.unwrap_or(computed);
     write_github_outputs(
         output_path,
         &[

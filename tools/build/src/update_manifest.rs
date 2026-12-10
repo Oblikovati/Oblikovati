@@ -25,6 +25,8 @@ pub(crate) struct UpdateArtifact {
     pub(crate) url: String,
     pub(crate) size_bytes: u64,
     pub(crate) sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) product_version: Option<String>,
 }
 
 /// Deterministic schema for `update-manifest.json` signed with detached Ed25519.
@@ -212,6 +214,9 @@ fn validate_artifact(art: &UpdateArtifact) -> BuildResult<()> {
             "artifact sha256 {:?}: expected 64-char lowercase hex SHA-256",
             art.sha256
         ));
+    }
+    if let Some(version) = &art.product_version {
+        validate_version(version)?;
     }
     Ok(())
 }

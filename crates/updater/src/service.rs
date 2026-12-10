@@ -289,20 +289,35 @@ impl<'a> UpdateService<'a> {
         &mut self,
         manifest: UpdateManifest,
     ) -> Result<Option<AvailableUpdate>, UpdaterError> {
-        if compare_versions(&manifest.product_version, &self.config.current_version)?
-            != Ordering::Greater
+        let Some(effective_version) = manifest_version_for_host(
+            &manifest,
+            &self.config.target_platform,
+            &self.config.target_arch,
+            self.status.origin,
+        ) else {
+            return Ok(self.mark_up_to_date());
+        };
+        if compare_versions(&effective_version, &self.config.current_version)? != Ordering::Greater
         {
-            self.status.phase = UpdatePhase::UpToDate;
-            self.status.available = None;
-            return Ok(None);
+            return Ok(self.mark_up_to_date());
         }
-        let available = self.build_available_update(manifest);
+        let available = self.build_available_update(manifest, effective_version);
         self.status.phase = UpdatePhase::UpdateAvailable;
         self.status.available = Some(available.clone());
         Ok(Some(available))
     }
 
-    fn build_available_update(&self, manifest: UpdateManifest) -> AvailableUpdate {
+    fn mark_up_to_date(&mut self) -> Option<AvailableUpdate> {
+        self.status.phase = UpdatePhase::UpToDate;
+        self.status.available = None;
+        None
+    }
+
+    fn build_available_update(
+        &self,
+        manifest: UpdateManifest,
+        product_version: String,
+    ) -> AvailableUpdate {
         let artifact = select_artifact_for_origin(
             &manifest,
             &self.config.target_platform,
@@ -310,7 +325,7 @@ impl<'a> UpdateService<'a> {
             self.status.origin,
         );
         AvailableUpdate {
-            product_version: manifest.product_version,
+            product_version,
             channel: manifest.channel,
             published_at_unix: manifest.published_at_unix,
             release_notes_sha256: manifest.release_notes_sha256,
@@ -346,6 +361,64 @@ fn artifact_file_extension(install_kind: &str) -> &str {
         "pkg" => "pkg",
         _ => "bin",
     }
+}
+
+/// Resolve the effective published product version for `(platform, arch, origin)` in `manifest`.
+///
+/// ```
+/// use oblikovati_updater::{InstallOrigin, PinnedDep, UpdateArtifact, UpdateChannel, UpdateManifest, manifest_version_for_host};
+/// let dep = PinnedDep { repository: "r".into(), version: "1.0".into(), revision: "a".repeat(40) };
+/// let manifest = UpdateManifest {
+///     format: 1,
+///     channel: UpdateChannel::Nightly,
+///     product_version: "0.0017000.2.0-nightly.26121018".into(),
+///     published_at_unix: 1,
+///     application_commit: "a".repeat(40),
+///     minimum_from_version: None,
+///     api: dep.clone(),
+///     kernel: dep,
+///     release_notes_sha256: "b".repeat(64),
+///     artifacts: vec![UpdateArtifact {
+///         platform: "windows".into(),
+///         arch: "x86_64".into(),
+///         install_kind: "msi".into(),
+///         url: "https://downloads.oblikovati.org/a.msi".into(),
+///         size_bytes: 10,
+///         sha256: "c".repeat(64),
+///         product_version: Some("0.0017000.1.0-nightly.26121012".into()),
+///     }],
+/// };
+/// assert_eq!(
+///     manifest_version_for_host(&manifest, "windows", "x86_64", InstallOrigin::WindowsMsiPerUser).as_deref(),
+///     Some("0.0017000.1.0-nightly.26121012"),
+/// );
+/// assert_eq!(manifest_version_for_host(&manifest, "macos", "aarch64", InstallOrigin::MacOsAppBundle), None);
+/// ```
+pub fn manifest_version_for_host(
+    manifest: &UpdateManifest,
+    platform: &str,
+    arch: &str,
+    origin: InstallOrigin,
+) -> Option<String> {
+    if let Some(art) = select_artifact_for_origin(manifest, platform, arch, origin) {
+        return Some(
+            art.product_version
+                .unwrap_or_else(|| manifest.product_version.clone()),
+        );
+    }
+    if let Some(platform_art) = manifest.artifacts.iter().find(|a| a.platform == platform) {
+        return Some(
+            platform_art
+                .product_version
+                .clone()
+                .unwrap_or_else(|| manifest.product_version.clone()),
+        );
+    }
+    let has_per_platform_versions = manifest
+        .artifacts
+        .iter()
+        .any(|a| a.product_version.is_some());
+    (!has_per_platform_versions).then(|| manifest.product_version.clone())
 }
 
 /// Select the best artifact for `(platform, arch, origin)` excluding CLI-only archives.
