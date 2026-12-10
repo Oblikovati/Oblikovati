@@ -3,6 +3,7 @@
 //! Advanced Surfacing tools (#4248, #4249, #4250).
 
 mod sections;
+mod sections_f04_f07;
 
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 
@@ -31,6 +32,14 @@ pub enum SurfacingPanelKind {
     CurveFillet,
     OffsetCurve,
     SectionCurve,
+    // F04 (#4251): Primary Surface Generation
+    Skin,
+    Rail,
+    Square,
+    SurfaceRevolve,
+    SurfacePrimitive,
+    SetPlanar,
+    SurfaceOffset,
 }
 
 impl SurfacingPanelKind {
@@ -55,6 +64,13 @@ impl SurfacingPanelKind {
         Self::CurveFillet,
         Self::OffsetCurve,
         Self::SectionCurve,
+        Self::Skin,
+        Self::Rail,
+        Self::Square,
+        Self::SurfaceRevolve,
+        Self::SurfacePrimitive,
+        Self::SetPlanar,
+        Self::SurfaceOffset,
     ];
 
     /// Canonical command ID for this surfacing panel.
@@ -79,6 +95,13 @@ impl SurfacingPanelKind {
             Self::CurveFillet => "Surfacing.CurveFillet",
             Self::OffsetCurve => "Surfacing.OffsetCurve",
             Self::SectionCurve => "Surfacing.SectionCurve",
+            Self::Skin => "Surfacing.Skin",
+            Self::Rail => "Surfacing.Rail",
+            Self::Square => "Surfacing.Square",
+            Self::SurfaceRevolve => "Surfacing.SurfaceRevolve",
+            Self::SurfacePrimitive => "Surfacing.SurfacePrimitive",
+            Self::SetPlanar => "Surfacing.SetPlanar",
+            Self::SurfaceOffset => "Surfacing.SurfaceOffset",
         }
     }
 
@@ -109,6 +132,13 @@ impl SurfacingPanelKind {
             Self::CurveFillet => "Curve Fillet",
             Self::OffsetCurve => "Offset Curve",
             Self::SectionCurve => "Section Curve",
+            Self::Skin => "Skin Surface",
+            Self::Rail => "Rail Surface",
+            Self::Square => "Square Surface",
+            Self::SurfaceRevolve => "Surface Revolve",
+            Self::SurfacePrimitive => "Surface Primitive",
+            Self::SetPlanar => "Set Planar",
+            Self::SurfaceOffset => "Surface Offset",
         }
     }
 
@@ -134,6 +164,13 @@ impl SurfacingPanelKind {
             Self::CurveFillet => "Select two intersecting curves and specify fillet radius",
             Self::OffsetCurve => "Select curve and specify planar or normal offset distance",
             Self::SectionCurve => "Select surface and cutting plane to extract section curve",
+            Self::Skin => "Select two or more section curves to loft a Class-A skin surface",
+            Self::Rail => "Select generation profile and one or two rail curves",
+            Self::Square => "Select four closed boundary curves to build a Gordon/Coons patch",
+            Self::SurfaceRevolve => "Select 3D profile curve and revolution axis",
+            Self::SurfacePrimitive => "Choose NURBS plane, cylinder, sphere, cone, torus, or cube",
+            Self::SetPlanar => "Select closed planar boundary curve to cap with a surface",
+            Self::SurfaceOffset => "Select surface and specify signed normal offset distance",
         }
     }
 

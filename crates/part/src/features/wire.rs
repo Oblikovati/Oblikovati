@@ -190,8 +190,10 @@ fn route_add_modify_kind(
             crate::features::wire_ext::wire_add_non_parametric(doc, eval, p)
         }
         "stitch" => crate::features::wire_ext::wire_add_stitch(doc, eval, p),
-        "skin" | "surfacePrimitive" | "cvSculpt" => {
-            crate::features::wire_surfacing::wire_add_surfacing(doc, kind, p)
+        "skin" | "cvSculpt" => crate::features::wire_surfacing::wire_add_surfacing(doc, kind, p),
+        "rail" | "square" | "surfaceRevolve" | "surfacePrimitive" | "setPlanar"
+        | "surfaceOffset" => {
+            crate::features::wire_surfacing_primary::wire_add_surfacing_primary(doc, kind, p)
         }
         "curve3d" | "cvCurve" | "editPointCurve" | "sectionCurve" | "keypointCurve"
         | "blendCurve" => {
