@@ -407,3 +407,91 @@ fn decode_part_definition(bytes: &[u8]) -> Result<PartFeatureDefinition, DomainE
         expected: err.to_string(),
     })
 }
+
+/// Shared CRUD wire endpoints for Part `FeatureSlice` modules (`features.{add,edit,get}`).
+pub(crate) const FEATURE_WIRE: &[WireEndpoint] = &[
+    WireEndpoint::host_command(
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        "Add a Part feature",
+    ),
+    WireEndpoint::host_command(
+        oblikovati_api::wire::METHOD_FEATURES_EDIT,
+        "Edit a Part feature",
+    ),
+    WireEndpoint::host_query(
+        oblikovati_api::wire::METHOD_FEATURES_GET,
+        "Inspect a Part feature",
+    ),
+];
+
+/// Compact `PartSliceSpec` constructor for `3D Model / Modify` vertical slices.
+#[allow(clippy::too_many_arguments)]
+pub(crate) const fn modify_slice_spec(
+    command_id: &'static str,
+    label: &'static str,
+    alias: &'static str,
+    primary_word: &'static str,
+    aliases: &'static [&'static str],
+    syntax: &'static str,
+    prompt: &'static str,
+    options: &'static [&'static str],
+    button_style: ButtonStyle,
+    sections: &'static [SectionBlueprint],
+    primary_quantity_id: Option<&'static str>,
+    require_positive_primary: bool,
+    hydrate_edit: HydrateEditFn,
+    scalars: FeatureScalarsFn,
+    apply_edit: ApplyEditFn,
+) -> PartSliceSpec {
+    PartSliceSpec {
+        meta: PartSliceMeta {
+            command_id,
+            label,
+            tab: "3D Model",
+            category: "Modify",
+            alias,
+            primary_word,
+            aliases,
+            syntax,
+            prompt,
+            options,
+            default_chord: None,
+            button_style,
+            min_picks: 1,
+            supports_dim_input: primary_quantity_id.is_some(),
+            wire_endpoints: FEATURE_WIRE,
+        },
+        sections,
+        primary_quantity_id,
+        require_positive_primary,
+        hydrate_edit,
+        scalars,
+        apply_edit,
+    }
+}
+
+/// Compact shared imports for vertical `crates/part/src/features/<name>/` slices.
+pub(crate) mod prelude {
+    pub(crate) use super::{
+        FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint, expr_val,
+        modify_slice_spec, panel_map, sel_val,
+    };
+    pub(crate) use crate::{
+        document::PartDocument,
+        eval::PartEvaluationService,
+        feature::part::PartFeatureDefinition,
+        features::wire_helpers::{
+            decode_opt_key, decode_ref_keys, first_scalar_f64, json_angle_rad, json_bool,
+            json_length_cm, json_name, json_u64, parse_hole_origin_plane, resolve_body_key, scalar,
+            scalar_f64_at, scalar_int, vec3_from, wire_err,
+        },
+    };
+    pub(crate) use oblikovati_api::{
+        types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
+        wire::{EditFeatureArgs, FeatureScalar},
+    };
+    pub(crate) use oblikovati_command_core::{PanelValue, SelectorKind};
+    pub(crate) use oblikovati_foundation::{Dimension, DomainError};
+    pub(crate) use oblikovati_parameters::ParameterSheet;
+    pub(crate) use serde_json::Value;
+}

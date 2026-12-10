@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Modify.DeleteFace` (alias `"DF"`) (#3918).
+
+use crate::{
+    feature::delete_face::{DeleteFaceDefinition, DeleteFaceRecipe},
+    features::spec::prelude::*,
+};
+
+const FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::Selector {
+        id: "faces",
+        label: "Faces",
+        kind: SelectorKind::Face,
+        min_count: 1,
+        max_count: None,
+    },
+    FieldBlueprint::Toggle {
+        id: "heal",
+        label: "Heal",
+        default_checked: false,
+    },
+    FieldBlueprint::Toggle {
+        id: "select_lump_or_void",
+        label: "Select Lump or Void",
+        default_checked: false,
+    },
+];
+
+const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "delete_face",
+    title: "Delete Face",
+    collapsed: false,
+    fields: FIELDS,
+}];
+
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
+    "Modify.DeleteFace",
+    "Delete Face",
+    "DF",
+    "DELETEFACE",
+    &["DELFACE"],
+    "DELETEFACE (faces) [Heal]",
+    "Select faces to delete from body",
+    &["Heal", "Void"],
+    SMALL_ICON_BUTTON,
+    SECTIONS,
+    None,
+    false,
+    hydrate_edit,
+    scalars,
+    apply_edit,
+);
+
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let body = resolve_body_key(doc, eval, v)?;
+    let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
+    let recipe = DeleteFaceRecipe {
+        version: 1,
+        body,
+        faces,
+        heal_remaining_faces: json_bool(v, "heal")
+            .or_else(|| json_bool(v, "healRemainingFaces"))
+            .unwrap_or(false),
+        select_lump_or_void: json_bool(v, "selectLumpOrVoid").unwrap_or(false),
+    };
+    let def = DeleteFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("deleteFace", e))?;
+    Ok((
+        json_name(v, "DeleteFace"),
+        PartFeatureDefinition::DeleteFace(Box::new(def)),
+    ))
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+    let PartFeatureDefinition::DeleteFace(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let r = d.recipe();
+    panel_map([
+        ("faces", sel_val(vec![format!("{} face(s)", r.faces.len())])),
+        ("heal", PanelValue::Toggle(r.heal_remaining_faces)),
+        (
+            "select_lump_or_void",
+            PanelValue::Toggle(r.select_lump_or_void),
+        ),
+    ])
+}
+
+fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::DeleteFace(d) = def else {
+        return Vec::new();
+    };
+    vec![scalar_int(
+        0,
+        "Select Lump or Void",
+        f64::from(u8::from(d.recipe().select_lump_or_void)),
+    )]
+}
+
+fn apply_edit(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let PartFeatureDefinition::DeleteFace(d) = def else {
+        return Err(wire_err("edit deleteFace", "DeleteFace definition"));
+    };
+    let mut recipe = d.recipe().clone();
+    if let Some(args) = req.args.0.as_ref() {
+        if let Some(heal) =
+            json_bool(args, "heal").or_else(|| json_bool(args, "healRemainingFaces"))
+        {
+            recipe.heal_remaining_faces = heal;
+        }
+        if let Some(lump) = json_bool(args, "selectLumpOrVoid") {
+            recipe.select_lump_or_void = lump;
+        }
+    }
+    if let Some(flag) = scalar_f64_at(req, 0) {
+        recipe.select_lump_or_void = flag != 0.0;
+    }
+    let updated =
+        DeleteFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("edit deleteFace", e))?;
+    Ok(PartFeatureDefinition::DeleteFace(Box::new(updated)))
+}
