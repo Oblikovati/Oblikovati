@@ -100,7 +100,9 @@ pub enum DrawingInspectionShape {
 pub struct DrawingDimensionDefinition {
     pub name: String,
     pub view_name: String,
-    #[serde(default)]
+    // Renamed to avoid colliding with `DrawingAnnotationDefinition`'s `#[serde(tag = "kind")]`
+    // during `.odd` YAML/JSON round-trip serialization (#4301).
+    #[serde(rename = "dimensionKind", default)]
     pub kind: DrawingDimensionKind,
     pub anchor_start_mm: [f64; 2],
     pub anchor_end_mm: [f64; 2],

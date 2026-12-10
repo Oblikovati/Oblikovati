@@ -5,25 +5,31 @@ use crate::{
     model::{DrawingBaseViewDefinition, DrawingDocument, DrawingViewLabelEdit},
     projection::DrawingProjectionService,
     slices::{
+        wire_annotations_ext::{try_dispatch_annotations_or_sketches, try_dispatch_read_only_ext},
         wire_derived_views::{handle_add_detail, handle_add_projected, handle_add_section},
+        wire_dimensions::{handle_list_dimensions, try_dispatch_dimensions},
         wire_sheets::{dispatch_sheet_wire, dispatch_style_or_annotation},
+        wire_views_ext::{handle_view_curves, try_dispatch_views_ext},
     },
 };
 use oblikovati_api::{
     types::{
         BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
-        BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DrawingViewStyle,
-        FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
-        SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
+        BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAWING_VIEW_AUXILIARY,
+        DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION,
+        DrawingViewStyle, DrawingViewType, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE,
+        HIDDEN_LINE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
+        WIREFRAME_VIEW_STYLE,
     },
     wire::{
         AddBaseViewArgs, DeleteViewArgs, DrawingViewInfo, ListDrawingViewsResult,
-        METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET, METHOD_DRAWING_LIST_SHEETS,
-        METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET,
-        METHOD_DRAWING_SET_MODEL_REFERENCE, METHOD_DRAWING_SET_SHEET_REVISION,
-        METHOD_DRAWING_SET_TITLE_BLOCK, METHOD_DRAWING_VIEWS_ADD_BASE,
-        METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
-        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
+        METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
+        METHOD_DRAWING_DIMENSIONS_LIST, METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET,
+        METHOD_DRAWING_SET_ACTIVE_SHEET, METHOD_DRAWING_SET_MODEL_REFERENCE,
+        METHOD_DRAWING_SET_SHEET_REVISION, METHOD_DRAWING_SET_TITLE_BLOCK,
+        METHOD_DRAWING_VIEWS_ADD_BASE, METHOD_DRAWING_VIEWS_ADD_DETAIL,
+        METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION,
+        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
         METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL, RotateViewArgs,
         SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs, ViewResult,
     },
@@ -79,10 +85,15 @@ pub(crate) fn dispatch_query(
     doc: &DrawingDocument,
     source_part: Option<&EvaluatedPart>,
     method: &str,
-    _request_json: &str,
+    request_json: &str,
 ) -> Result<String, DomainError> {
+    if let Some(reply) = try_dispatch_read_only_ext(doc, method, request_json) {
+        return reply;
+    }
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
+        METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
+        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc),
         _ => crate::slices::wire_sheets::dispatch_read_only(doc, source_part, method),
     }
 }
@@ -99,6 +110,15 @@ pub(crate) fn dispatch_wire(
     }
     if SHEET_WIRE_METHODS.contains(&method) {
         return dispatch_sheet_wire(doc, method, request_json);
+    }
+    if let Some(reply) = try_dispatch_views_ext(doc, source_part, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = try_dispatch_dimensions(doc, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = try_dispatch_annotations_or_sketches(doc, method, request_json) {
+        return reply;
     }
     dispatch_style_or_annotation(doc, source_part, method, request_json)
 }
@@ -168,7 +188,7 @@ pub(super) fn next_view_name(doc: &DrawingDocument, requested: &str) -> String {
     format!("VIEW:{}", doc.sheets()[doc.active_sheet()].views.len() + 1)
 }
 
-fn handle_list_views(
+pub(super) fn handle_list_views(
     doc: &DrawingDocument,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<String, DomainError> {
@@ -291,6 +311,9 @@ pub(super) fn to_view_info(
 ) -> DrawingViewInfo {
     DrawingViewInfo {
         name: view.name.clone(),
+        type_: view_type_name(view.kind).into(),
+        projected: view.kind == DRAWING_VIEW_PROJECTED,
+        base_view: view.parent_view.clone().unwrap_or_default(),
         orientation: orientation_name(view.orientation).into(),
         style: style_name(view.style).into(),
         scale: view.scale,
@@ -299,8 +322,33 @@ pub(super) fn to_view_info(
         rotation_deg: view.rotation_deg,
         visible_count: counts[0] as i64,
         hidden_count: counts[1] as i64,
+        crop_count: i64::from(view.crop.is_some()),
+        display_tangent_edges: view.display_tangent_edges,
+        aligned: view.aligned_to.is_some(),
+        aligned_to: view.aligned_to.clone().unwrap_or_default(),
+        alignment: view.alignment.clone().unwrap_or_default(),
+        justification: view.justification.clone().unwrap_or_default(),
         ..DrawingViewInfo::default()
     }
+}
+
+fn view_type_name(kind: DrawingViewType) -> &'static str {
+    if kind == DRAWING_VIEW_PROJECTED {
+        return "projected";
+    }
+    if kind == DRAWING_VIEW_SECTION {
+        return "section";
+    }
+    if kind == DRAWING_VIEW_DETAIL {
+        return "detail";
+    }
+    if kind == DRAWING_VIEW_AUXILIARY {
+        return "auxiliary";
+    }
+    if kind == DRAWING_VIEW_BASE {
+        return "base";
+    }
+    "base"
 }
 
 fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
