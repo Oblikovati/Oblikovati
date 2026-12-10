@@ -131,6 +131,26 @@ impl BddArea {
                     feature_rel: "overlay-view/overlay-view.feature",
                     scenario_name: "Open overlay settings for a placed view",
                 },
+                PortedScenario {
+                    feature_rel: "general-dimension/general-dimension.feature",
+                    scenario_name: "Start a general dimension",
+                },
+                PortedScenario {
+                    feature_rel: "baseline-dimension/baseline-dimension.feature",
+                    scenario_name: "Start baseline dimension geometry selection",
+                },
+                PortedScenario {
+                    feature_rel: "baseline-dimension-set/baseline-dimension-set.feature",
+                    scenario_name: "Select geometry and place a baseline dimension set",
+                },
+                PortedScenario {
+                    feature_rel: "ordinate-dimension/ordinate-dimension.feature",
+                    scenario_name: "Place ordinate dimensions from a view origin",
+                },
+                PortedScenario {
+                    feature_rel: "ordinate-dimension-set/ordinate-dimension-set.feature",
+                    scenario_name: "Place an ordinate set from an existing origin",
+                },
             ],
             Self::Sketch3d => &[PortedScenario {
                 feature_rel: "smooth-g2/smooth-g2.feature",
