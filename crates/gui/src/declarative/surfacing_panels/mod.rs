@@ -40,6 +40,12 @@ pub enum SurfacingPanelKind {
     SurfacePrimitive,
     SetPlanar,
     SurfaceOffset,
+    // F05 (#4252): Class-A Fillets, Blends, Corners & Automotive Flanges
+    SurfaceFillet,
+    FreeformBlend,
+    Flange,
+    BallCorner,
+    TubeFlange,
 }
 
 impl SurfacingPanelKind {
@@ -71,6 +77,11 @@ impl SurfacingPanelKind {
         Self::SurfacePrimitive,
         Self::SetPlanar,
         Self::SurfaceOffset,
+        Self::SurfaceFillet,
+        Self::FreeformBlend,
+        Self::Flange,
+        Self::BallCorner,
+        Self::TubeFlange,
     ];
 
     /// Canonical command ID for this surfacing panel.
@@ -102,6 +113,11 @@ impl SurfacingPanelKind {
             Self::SurfacePrimitive => "Surfacing.SurfacePrimitive",
             Self::SetPlanar => "Surfacing.SetPlanar",
             Self::SurfaceOffset => "Surfacing.SurfaceOffset",
+            Self::SurfaceFillet => "Surfacing.SurfaceFillet",
+            Self::FreeformBlend => "Surfacing.FreeformBlend",
+            Self::Flange => "Surfacing.Flange",
+            Self::BallCorner => "Surfacing.BallCorner",
+            Self::TubeFlange => "Surfacing.TubeFlange",
         }
     }
 
@@ -139,6 +155,11 @@ impl SurfacingPanelKind {
             Self::SurfacePrimitive => "Surface Primitive",
             Self::SetPlanar => "Set Planar",
             Self::SurfaceOffset => "Surface Offset",
+            Self::SurfaceFillet => "Surface Fillet",
+            Self::FreeformBlend => "Freeform Blend",
+            Self::Flange => "Draft Flange",
+            Self::BallCorner => "Ball Corner",
+            Self::TubeFlange => "Tube Flange",
         }
     }
 
@@ -171,6 +192,15 @@ impl SurfacingPanelKind {
             Self::SurfacePrimitive => "Choose NURBS plane, cylinder, sphere, cone, torus, or cube",
             Self::SetPlanar => "Select closed planar boundary curve to cap with a surface",
             Self::SurfaceOffset => "Select surface and specify signed normal offset distance",
+            Self::SurfaceFillet => {
+                "Select two surfaces for circular, chordal, or G2 Class-A fillet"
+            }
+            Self::FreeformBlend => "Select two surface edges to build a G1-G3 freeform blend",
+            Self::Flange => "Select surface edge, pull direction, draft angle, and flange length",
+            Self::BallCorner => {
+                "Select three converging fillets to close with a Class-A ball corner"
+            }
+            Self::TubeFlange => "Select spine edge and tube radius for automotive tube flange",
         }
     }
 

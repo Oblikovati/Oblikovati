@@ -105,3 +105,95 @@ pub(super) fn build_f04_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f05_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::SurfaceFillet => vec![section(
+            "surface_fillet",
+            "Class-A Surface Fillet",
+            vec![
+                selector(
+                    "surfaces",
+                    "Support Surfaces",
+                    SelectorKind::Face,
+                    2,
+                    Some(2),
+                ),
+                choice(
+                    "mode",
+                    "Section Type",
+                    &["Circular", "G1 Tangent", "G2 Curvature", "Chordal"],
+                    "G2 Curvature",
+                ),
+                quantity("radius", "Radius / Chord", Dimension::Length, "15 mm"),
+                quantity("form_factor", "Form Factor", Dimension::Unitless, "1.0"),
+                choice(
+                    "trim",
+                    "Trim Supports",
+                    &["Automatic", "Manual", "None"],
+                    "Automatic",
+                ),
+            ],
+        )],
+        K::FreeformBlend => vec![section(
+            "freeform_blend",
+            "Freeform Blend",
+            vec![
+                selector("edges", "Boundary Edges", SelectorKind::Edge, 2, Some(2)),
+                choice(
+                    "continuity_a",
+                    "Side A Continuity",
+                    &["G0", "G1", "G2", "G3"],
+                    "G2",
+                ),
+                choice(
+                    "continuity_b",
+                    "Side B Continuity",
+                    &["G0", "G1", "G2", "G3"],
+                    "G2",
+                ),
+                quantity("crown", "Crown", Dimension::Length, "0 mm"),
+            ],
+        )],
+        K::Flange => vec![section(
+            "flange",
+            "Automotive Flange",
+            vec![
+                selector("edge", "Base Edge", SelectorKind::Edge, 1, Some(1)),
+                quantity("length", "Flange Length", Dimension::Length, "20 mm"),
+                quantity("draft_angle", "Draft Angle", Dimension::Angle, "5 deg"),
+                choice(
+                    "direction",
+                    "Direction",
+                    &["Surface Normal", "Tangent", "Pull Vector"],
+                    "Surface Normal",
+                ),
+            ],
+        )],
+        K::BallCorner => vec![section(
+            "ball_corner",
+            "Ball Corner",
+            vec![
+                selector(
+                    "fillets",
+                    "Converging Fillets",
+                    SelectorKind::Face,
+                    3,
+                    Some(3),
+                ),
+                choice("continuity", "Edge Continuity", &["G1", "G2"], "G2"),
+                quantity("bulge", "Crown Bulge", Dimension::Unitless, "1.0"),
+            ],
+        )],
+        K::TubeFlange => vec![section(
+            "tube_flange",
+            "Tube Flange",
+            vec![
+                selector("edge", "Spine Edge", SelectorKind::Edge, 1, Some(1)),
+                quantity("radius", "Tube Radius", Dimension::Length, "8 mm"),
+                quantity("angle", "Sweep Angle", Dimension::Angle, "90 deg"),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
