@@ -291,6 +291,15 @@ impl AppProcess {
         Client::new(&self.caller)
     }
 
+    /// Invoke one canonical wire method with raw JSON bytes against this live process.
+    pub fn call_wire(
+        &self,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        (&self.caller).call(method, request)
+    }
+
     /// Wait with bounded retries until the live OS window is mapped and return its metadata.
     #[cfg(target_os = "linux")]
     pub fn wait_for_os_window(&self, max_frames: usize) -> Result<OsWindowInfo, String> {
@@ -436,13 +445,10 @@ fn connect_tcp_io(addr: &str) -> Result<TransportIo, String> {
     })
 }
 
-pub(crate) fn await_automation_addr<R>(
+pub(crate) fn await_automation_addr<R: std::io::Read + Send + 'static>(
     reader_src: R,
     timeout: Duration,
-) -> Result<(String, std::thread::JoinHandle<()>), String>
-where
-    R: std::io::Read + Send + 'static,
-{
+) -> Result<(String, std::thread::JoinHandle<()>), String> {
     let (tx, rx) = mpsc::sync_channel(1);
     let drain = std::thread::Builder::new()
         .name("obk-bdd-stdout".into())
