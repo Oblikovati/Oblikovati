@@ -140,6 +140,7 @@ impl SpatialSketch {
         let projected_curves = std::mem::take(&mut self.projected_curves);
         let circles = std::mem::take(&mut self.circles);
         let projected_from_2d = std::mem::take(&mut self.projected_from_2d);
+        let planar_point_links = std::mem::take(&mut self.planar_point_links);
         let silhouette_curves = std::mem::take(&mut self.silhouette_curves);
         let equation_curves = std::mem::take(&mut self.equation_curves);
         let mut built = self.rebuild_core_validated()?;
@@ -152,6 +153,7 @@ impl SpatialSketch {
         built.set_validated_projected_curves(projected_curves)?;
         built.set_validated_circles(circles)?;
         built.set_validated_projected_from_2d(projected_from_2d)?;
+        built.set_validated_planar_point_links(planar_point_links)?;
         built.set_validated_silhouette_curves(silhouette_curves)?;
         built.set_validated_equation_curves(equation_curves)?;
         Ok(built)

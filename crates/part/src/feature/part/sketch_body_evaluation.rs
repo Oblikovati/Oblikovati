@@ -78,7 +78,16 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             _ => return Ok(()),
         };
         let candidate = snapshot.to_mut();
+        let mut linked_parents = Vec::new();
         for sketch in sketches.into_iter().flatten() {
+            if let Some(spatial) = candidate.sketches.spatial(sketch) {
+                linked_parents.extend(spatial.linked_planar_sketches());
+            }
+        }
+        for sketch in linked_parents
+            .into_iter()
+            .chain(sketches.into_iter().flatten())
+        {
             if let Ok(solved) = candidate.solve_one_document_sketch_with_datums(
                 sketch,
                 options,
@@ -89,6 +98,11 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 candidate.sketches = solved.candidate;
             }
         }
+        let _ = candidate.sketches.recompute_spatial_planar_links(|placed| {
+            placed
+                .plane_with_axes(Some(&self.datums), &self.datums)
+                .map_err(|cause| cause.to_string())
+        });
         Ok(())
     }
     pub(super) fn evaluate_prism(
@@ -98,6 +112,14 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: &AuthoredFeature<PartFeatureDefinition>,
         definition: &SketchPrismDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        if snapshot.sketches.spatial(definition.sketch()).is_some() {
+            let projected = crate::feature::sketch_prism::spatial_coplanar::snapshot_for_coplanar_spatial_extrude(
+                snapshot,
+                definition,
+            )
+            .map_err(PartFeatureFailure::Inputs)?;
+            return self.evaluate_prism(&projected, backend, feature, definition);
+        }
         if snapshot
             .sketches
             .get(definition.sketch())

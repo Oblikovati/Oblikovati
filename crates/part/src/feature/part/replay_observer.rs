@@ -42,6 +42,21 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
                         cancelled,
                     )?;
                 }
+                if snapshot
+                    .sketches
+                    .spatial_sketches()
+                    .iter()
+                    .any(|sk| !sk.planar_point_links().is_empty())
+                {
+                    let _ = snapshot
+                        .to_mut()
+                        .sketches
+                        .recompute_spatial_planar_links(|placed| {
+                            placed
+                                .plane_with_axes(Some(&self.datums), &self.datums)
+                                .map_err(|cause| cause.to_string())
+                        });
+                }
                 let outcome = self.evaluate_entry_timed(snapshot, backend, id);
                 controller
                     .record_result(id, outcome)

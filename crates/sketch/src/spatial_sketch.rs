@@ -48,6 +48,9 @@ mod projected_2d;
 pub use projected_2d::{
     SpatialSketchCircle, SpatialSketchProjectedFrom2d, project_2d_circle_onto_plane,
 };
+#[path = "spatial_sketch_planar_link.rs"]
+mod planar_link;
+pub use planar_link::SpatialSketchPlanarPointLink;
 #[path = "spatial_sketch_silhouette.rs"]
 mod silhouette;
 pub use silhouette::{
@@ -155,6 +158,7 @@ pub struct SpatialSketch {
     projected_curves: Vec<SpatialSketchProjectedCurve>,
     circles: Vec<SpatialSketchCircle>,
     projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
+    planar_point_links: Vec<SpatialSketchPlanarPointLink>,
     silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     equation_curves: Vec<SpatialSketchEquationCurve>,
     center_points: Vec<SketchEntityId>,
@@ -199,6 +203,8 @@ pub struct SpatialSketchRecipe {
     pub circles: Vec<SpatialSketchCircle>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub planar_point_links: Vec<SpatialSketchPlanarPointLink>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -366,6 +372,7 @@ impl SpatialSketch {
             projected_curves: Vec::new(),
             circles: Vec::new(),
             projected_from_2d: Vec::new(),
+            planar_point_links: Vec::new(),
             silhouette_curves: Vec::new(),
             equation_curves: Vec::new(),
             center_points,

@@ -6,6 +6,7 @@ mod error;
 mod extent;
 mod recipe;
 mod resolve;
+pub(crate) mod spatial_coplanar;
 pub(crate) mod validation;
 mod wrapped;
 use super::work_geometry::{DatumAngle, DatumLength};

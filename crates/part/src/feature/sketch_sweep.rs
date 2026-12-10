@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored sources for a Sweep, with current geometry resolved during replay.
 mod boolean;
+#[path = "sketch_sweep_spatial.rs"]
+pub(crate) mod spatial;
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection, validation::validate_selection},
@@ -292,7 +294,9 @@ impl SketchSweepDefinition {
         if let Ok(path) = snapshot.sketches.get(self.0.path_sketch) {
             keys.extend(path.read_footprint().keys());
             unattributed |= path.read_footprint().has_unattributed_reads();
-        } else if snapshot.sketches.spatial(self.0.path_sketch).is_none() {
+        } else if let Some(spatial_sk) = snapshot.sketches.spatial(self.0.path_sketch) {
+            spatial::extend_spatial_reads(snapshot, spatial_sk, &mut keys, &mut unattributed);
+        } else {
             return Err(SketchSweepError::Sketch {
                 owner: self.0.path_sketch,
                 cause: SketchError::Definition(format!(
@@ -340,9 +344,9 @@ impl SketchSweepDefinition {
         };
         let profile = source(self.0.profile_sketch)?;
         validate_curves(&profile, profile_curves(&self.0.profile))?;
-        let path = if let Some(spatial) = snapshot.sketches.spatial(self.0.path_sketch) {
-            validate_spatial_path(spatial, &self.0.path)?;
-            ResolvedSweepPath::Spatial(spatial)
+        let path = if let Some(spatial_sk) = snapshot.sketches.spatial(self.0.path_sketch) {
+            spatial::validate_spatial_path(spatial_sk, &self.0.path)?;
+            ResolvedSweepPath::Spatial(spatial_sk)
         } else {
             let planar = source(self.0.path_sketch)?;
             validate_curves(&planar, self.0.path.iter())?;
@@ -431,24 +435,6 @@ fn require_path(path: &[SketchDirectedCurve]) -> Result<(), SketchSweepError> {
 
 fn profile_curves(profile: &SketchPrismSelection) -> impl Iterator<Item = &SketchDirectedCurve> {
     profile.outer.iter().chain(profile.holes.iter().flatten())
-}
-
-fn validate_spatial_path(
-    spatial: &crate::spatial_sketch::SpatialSketch,
-    curves: &[SketchDirectedCurve],
-) -> Result<(), SketchSweepError> {
-    for member in curves {
-        let found = spatial.helix(member.curve).is_some()
-            || spatial.lines().iter().any(|line| line.id == member.curve);
-        if !found {
-            return Err(SketchSweepError::Definition(format!(
-                "sweep spatial sketch {:?} entity {:?}: expected a helical curve or spatial line",
-                spatial.id(),
-                member.curve
-            )));
-        }
-    }
-    Ok(())
 }
 
 fn validate_curves<'a>(
