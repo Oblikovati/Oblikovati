@@ -105,6 +105,7 @@ mod sketch_inference;
 mod sketch_inference_scope;
 mod sketch_line_constraints;
 mod sketch_line_inference;
+mod sketch_nonlinear_drag;
 mod sketch_orientation;
 mod sketch_point_preference;
 mod sketch_projection;

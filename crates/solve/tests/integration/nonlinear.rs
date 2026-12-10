@@ -6,6 +6,7 @@ use oblikovati_solve::{
     residual::{ResidualBlock, ResidualError, ResidualSource, evaluate_residuals},
 };
 use std::cell::Cell;
+mod certificate;
 mod preference;
 
 struct Target {

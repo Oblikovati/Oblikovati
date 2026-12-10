@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 //! Bounded, immutable Levenberg–Marquardt iteration for the shared constraint core.
+mod certificate;
+mod certificate_descent;
+mod certificate_hessian;
 mod constants;
 mod iteration;
 mod metrics;
@@ -9,6 +12,10 @@ mod step;
 use crate::residual::{ResidualBlock, ResidualEvaluation};
 use crate::{
     diagnostics::ConstraintStructure, linalg::LinearAlgebraError, residual::EvaluationError,
+};
+pub use certificate::{
+    CertificateOptions, NonlinearPreferenceCertificate, NonlinearPreferenceDecline,
+    NonlinearPreferenceOutcome, PreferenceOptimumKind, certify_nonlinear_preference,
 };
 pub use preference::{PreferenceResult, PreferenceTermination, solve_with_preference};
 use std::{error::Error, fmt};
