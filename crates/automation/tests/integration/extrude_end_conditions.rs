@@ -103,7 +103,7 @@ fn two_direction_independent_end_conditions_curved_and_mixed() {
     .expect("base cylinder");
 
     // Two-direction up-to-surface in BOTH directions (like Estrusione5).
-    let sk_two = fx.rect_sketch(None, &[([-10.0, -30.0], [10.0, -10.0])]);
+    let sk_two = fx.rect_sketch(None, &[([-10.0, 10.0], [10.0, 30.0])]);
     let two = fx
         .extrude(json!({
             "sketchIndex": sk_two,
@@ -111,9 +111,9 @@ fn two_direction_independent_end_conditions_curved_and_mixed() {
             "operation": "new",
             "direction": "positive",
             "extent": "up-to-surface",
-            "toFaceGeom": { "point": [0.0, -20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
+            "toFaceGeom": { "point": [0.0, 20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
             "extent2": "up-to-surface",
-            "toFaceGeom2": { "point": [0.0, -20.0, -20.0], "normal": [0.0, 0.0, -1.0] },
+            "toFaceGeom2": { "point": [0.0, 20.0, -20.0], "normal": [0.0, 0.0, -1.0] },
         }))
         .expect("two-direction up-to-surface");
     let r = 2.0_f64;
@@ -284,7 +284,7 @@ fn curved_offset_from_surface_and_tapered_flip_side_to_cut() {
     }))
     .expect("base cylinder");
 
-    let sk_off = fx.rect_sketch(None, &[([-10.0, -30.0], [10.0, -10.0])]);
+    let sk_off = fx.rect_sketch(None, &[([-10.0, 10.0], [10.0, 30.0])]);
     let off = fx
         .extrude(json!({
             "sketchIndex": sk_off,
@@ -292,7 +292,7 @@ fn curved_offset_from_surface_and_tapered_flip_side_to_cut() {
             "operation": "new",
             "extent": "offset-from-surface",
             "offset": "3 mm",
-            "toFaceGeom": { "point": [0.0, -20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
+            "toFaceGeom": { "point": [0.0, 20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
         }))
         .expect("curved offset-from-surface");
     let r = 2.0_f64;
@@ -337,4 +337,23 @@ fn curved_offset_from_surface_and_tapered_flip_side_to_cut() {
         (got_vol - expected_vol).abs() < 5e-2,
         "tapered flip-side-to-cut: got {got_vol}, expected {expected_vol}"
     );
+}
+
+#[test]
+fn default_extrude_direction_is_positive_along_each_origin_axis() {
+    for (plane, axis) in [("YZ", 0), ("XZ", 1), ("XY", 2)] {
+        let mut fx = Fixture::new();
+        let sk = fx.circle_sketch(plane, None, [0.0, 0.0], "10 mm");
+        let res = fx
+            .extrude(json!({
+                "sketchIndex": sk,
+                "profileIndex": 0,
+                "distance": "20 mm",
+                "operation": "new",
+            }))
+            .expect("default extrude");
+        let [min_cm, max_cm] = fx.cap_axis_span_cm(res["id"].as_u64().unwrap(), axis);
+        assert!(min_cm.abs() < 1e-6, "{plane} min={min_cm}");
+        assert!((max_cm - 2.0).abs() < 1e-6, "{plane} max={max_cm}");
+    }
 }

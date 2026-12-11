@@ -82,7 +82,8 @@ fn point_height(host: &Host, id: u64, sketch: DocumentSketchId) -> f64 {
         .sketches
         .get(sketch)
         .unwrap();
-    placed
+    // SketchPlane::xz() uses -Z as its local Y axis, so sketch +Y maps to model -Z.
+    -placed
         .plane(None)
         .unwrap()
         .to_model(placed.geometry().points()[2].position)

@@ -45,6 +45,63 @@ fn verify_vulkan_capture(proc: &AppProcess, png_path: &Path) {
     assert!(info.width >= 64 && info.height >= 64);
 }
 
+fn add_xz_circle_sketch(proc: &AppProcess) -> i64 {
+    let client = proc.client();
+    let sid = client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xz".into(),
+            ..Default::default()
+        })
+        .expect("xz sketch.create")
+        .sketch_index;
+    client
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "10 mm".into(),
+            ..Default::default()
+        })
+        .expect("xz circle");
+    sid
+}
+
+fn verify_xz_default_extrude_grows_positive_y(proc: &AppProcess, png_path: &Path) {
+    call(
+        proc,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "XzPositiveY" }),
+    );
+    let sid = add_xz_circle_sketch(proc);
+    let args: JsonValue = serde_json::from_value(
+        json!({ "sketchIndex": sid, "profileIndex": 0, "distance": "20 mm", "operation": "new" }),
+    )
+    .expect("xz extrude args");
+    let client = proc.client();
+    client
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "extrude".into(),
+            args,
+        })
+        .expect("xz extrude");
+    let props = client
+        .body()
+        .physical_properties(&BodyPhysicalPropertiesArgs {
+            body_index: 0,
+            ..Default::default()
+        })
+        .expect("xz body.physicalProps");
+    assert!(
+        (props.centroid_y_mm - 10.0).abs() < 0.1,
+        "expected +10 mm Y centroid, got {}",
+        props.centroid_y_mm
+    );
+    verify_vulkan_capture(proc, png_path);
+}
+
 #[test]
 fn wave5_solid_model_live_workflow_save_reopen_and_capture() {
     let tmp = TempDir::new().expect("tempdir");
@@ -210,6 +267,7 @@ fn wave5_solid_model_live_workflow_save_reopen_and_capture() {
         json!({ "fullDocumentName": opd_path.to_str().unwrap() }),
     );
     assert!(reopened["id"].as_u64().is_some());
+    verify_xz_default_extrude_grows_positive_y(&proc, &tmp.path().join("xz-positive-y.png"));
 
     let bin = resolve_oblikovati_binary().unwrap_or_default();
     let report = BddRunReport::new(
