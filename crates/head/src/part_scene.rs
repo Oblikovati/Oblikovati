@@ -8,7 +8,9 @@ use oblikovati_session::{
     TransactionObserver, files::FileWorkspace, part_evaluation::PartEvaluationSlot,
     workspace::WorkspaceObserver,
 };
-use oblikovati_viewport::{PartPresentationDecline, ViewportScene};
+use oblikovati_viewport::ViewportScene;
+pub use update::PartPresentationDecline;
+pub(crate) use update::{scene_from_part_evaluation_styled, scene_from_prism};
 mod assembly;
 use assembly::AssemblyViewMode;
 mod assembly_pick;

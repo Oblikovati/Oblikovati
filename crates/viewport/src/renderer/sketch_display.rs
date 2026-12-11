@@ -4,10 +4,10 @@ use crate::{ViewportSketchDecline, ViewportSketchDisplay};
 #[cfg(test)]
 use martensite_tkservice::aspect::AspectTypeOfLine;
 use martensite_tkv3d::v3d::V3dViewer;
+use oblikovati_api::types::Rgba;
 use oblikovati_martensite::planar_curve::sketch::{
     SketchDisplayEntity, SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_sketch_display,
 };
-use oblikovati_model::theme::Rgba;
 #[path = "sketch_display/blocks.rs"]
 pub(super) mod blocks;
 #[path = "sketch_display/curvature.rs"]

@@ -155,11 +155,7 @@ impl_desktop_owner! {
             WrappedCylinderExtrudeKind::Boss => crate::part_scene::NEW_SOLID_PREVIEW,
             WrappedCylinderExtrudeKind::Pocket => WRAPPED_POCKET_PREVIEW,
         };
-        let scene = oblikovati_viewport::ViewportScene::from_prism(
-            &presentation,
-            [0., 0., 1.],
-            color,
-        )?;
+        let scene = crate::part_scene::scene_from_prism(&presentation, [0., 0., 1.], color)?;
         let generation = self.workspace_session(document)?.generation();
         self.extrusion_preview = Some((document, generation, scene, PreviewKind::Additive));
         self.extrusion_handle_axis = None;

@@ -2,8 +2,8 @@
 //! Entity-level color, line style, and line weight resolution for sketch display.
 use crate::ViewportSketchDisplay;
 use martensite_tkservice::aspect::AspectTypeOfLine;
+use oblikovati_api::types::Rgba;
 use oblikovati_martensite::planar_curve::sketch::SketchDisplayEntity;
-use oblikovati_model::theme::Rgba;
 
 pub(super) fn entity_color_for(
     sketch: &ViewportSketchDisplay,

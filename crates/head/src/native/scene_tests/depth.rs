@@ -4,7 +4,7 @@ use super::*;
 use oblikovati_martensite::{
     PrismMeshOptions, PrismProbeDefinition, PrismProbeLoop, retain_planar_prism,
 };
-use oblikovati_viewport::{ViewportCamera, ViewportNavigation, ViewportScene};
+use oblikovati_viewport::{ViewportCamera, ViewportNavigation};
 
 #[test]
 fn native_scene_refreshes_depth_after_geometry_edit() {
@@ -91,7 +91,8 @@ fn update(depth: f64) -> crate::HeadSceneUpdate {
         })
         .unwrap();
     let scene =
-        ViewportScene::from_prism(&mesh, [0.2, 0.21, 0.24], [0.702, 0.722, 0.741, 1.]).unwrap();
+        crate::part_scene::scene_from_prism(&mesh, [0.2, 0.21, 0.24], [0.702, 0.722, 0.741, 1.])
+            .unwrap();
     crate::HeadSceneUpdate {
         scene,
         status: status(),

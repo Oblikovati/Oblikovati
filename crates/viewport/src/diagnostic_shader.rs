@@ -9,7 +9,6 @@ use oblikovati_model::surfacing::diagnostics::{
     eval_curvature_color_rgba, eval_draft_angle_rgba, eval_isophote_rgba, eval_light_tunnel_rgba,
     eval_orientation_rgba, eval_zebra_screen_coord, zebra_band_rgba,
 };
-use oblikovati_model::vec3;
 
 const GEOM_EPS: f64 = 1e-12;
 const ZEBRA_CYCLES_PER_REPEAT: f64 = 8.0;
@@ -332,7 +331,7 @@ fn centroid_normal(tri: &ViewportTriangle) -> [f64; 3] {
         ns[0][1] + ns[1][1] + ns[2][1],
         ns[0][2] + ns[1][2] + ns[2][2],
     ];
-    vec3::normalize(sum, GEOM_EPS).unwrap_or(ns[0])
+    vec3_normalize(sum, GEOM_EPS).unwrap_or(ns[0])
 }
 
 /// Estimate discrete `(k1, k2, mean_H, gaussian_K)` on a triangle using its first and second
@@ -340,20 +339,20 @@ fn centroid_normal(tri: &ViewportTriangle) -> [f64; 3] {
 fn discrete_triangle_curvature(tri: &ViewportTriangle) -> (f64, f64, f64, f64) {
     let p = tri.positions.map(|v| v.map(f64::from));
     let n = vertex_normals(tri);
-    let e1 = vec3::sub(p[1], p[0]);
-    let e2 = vec3::sub(p[2], p[0]);
-    let dn1 = vec3::sub(n[1], n[0]);
-    let dn2 = vec3::sub(n[2], n[0]);
-    let first_e = vec3::dot(e1, e1);
-    let first_f = vec3::dot(e1, e2);
-    let first_g = vec3::dot(e2, e2);
+    let e1 = vec3_sub(p[1], p[0]);
+    let e2 = vec3_sub(p[2], p[0]);
+    let dn1 = vec3_sub(n[1], n[0]);
+    let dn2 = vec3_sub(n[2], n[0]);
+    let first_e = vec3_dot(e1, e1);
+    let first_f = vec3_dot(e1, e2);
+    let first_g = vec3_dot(e2, e2);
     let det_i = first_e * first_g - first_f * first_f;
     if !det_i.is_finite() || det_i <= GEOM_EPS {
         return (0.0, 0.0, 0.0, 0.0);
     }
-    let sec_l = -vec3::dot(e1, dn1);
-    let sec_m = -0.5 * (vec3::dot(e1, dn2) + vec3::dot(e2, dn1));
-    let sec_n = -vec3::dot(e2, dn2);
+    let sec_l = -vec3_dot(e1, dn1);
+    let sec_m = -0.5 * (vec3_dot(e1, dn2) + vec3_dot(e2, dn1));
+    let sec_n = -vec3_dot(e2, dn2);
     let gaussian = (sec_l * sec_n - sec_m * sec_m) / det_i;
     let mean = (first_e * sec_n - 2.0 * first_f * sec_m + first_g * sec_l) / (2.0 * det_i);
     let disc = (mean * mean - gaussian).max(0.0).sqrt();
@@ -364,12 +363,12 @@ fn discrete_triangle_curvature(tri: &ViewportTriangle) -> (f64, f64, f64, f64) {
 
 fn camera_view_dir(camera: ViewportCamera) -> [f64; 3] {
     let delta = std::array::from_fn(|i| camera.eye[i] - camera.target[i]);
-    vec3::normalize(delta, GEOM_EPS).unwrap_or([0.0, 0.0, 1.0])
+    vec3_normalize(delta, GEOM_EPS).unwrap_or([0.0, 0.0, 1.0])
 }
 
 fn camera_view_up(camera: ViewportCamera, view_dir: [f64; 3]) -> [f64; 3] {
-    if let Some(up) = vec3::normalize(camera.up, GEOM_EPS)
-        && vec3::cross(up, view_dir).iter().map(|v| v * v).sum::<f64>() > GEOM_EPS
+    if let Some(up) = vec3_normalize(camera.up, GEOM_EPS)
+        && vec3_cross(up, view_dir).iter().map(|v| v * v).sum::<f64>() > GEOM_EPS
     {
         return up;
     }
@@ -378,4 +377,25 @@ fn camera_view_up(camera: ViewportCamera, view_dir: [f64; 3]) -> [f64; 3] {
     } else {
         [0.0, 0.0, 1.0]
     }
+}
+
+fn vec3_sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn vec3_dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn vec3_cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn vec3_normalize(v: [f64; 3], tol: f64) -> Option<[f64; 3]> {
+    let len = vec3_dot(v, v).sqrt();
+    (len.is_finite() && len > tol).then(|| [v[0] / len, v[1] / len, v[2] / len])
 }

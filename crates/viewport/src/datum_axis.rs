@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A work-axis overlay is presentation only and is never solid topology (#3918).
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 
 /// One evaluated work axis's finite 3D display segment and theme styling.
 #[derive(Clone, Debug, PartialEq)]

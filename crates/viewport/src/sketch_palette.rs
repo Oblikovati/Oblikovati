@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::theme::{Rgba, ThemeDefinition};
+use oblikovati_api::types::Rgba;
+use oblikovati_model::theme::ThemeDefinition;
 /// Application sketch colours stay independent of geometry and document history.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ViewportSketchPalette {

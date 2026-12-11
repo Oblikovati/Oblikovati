@@ -155,7 +155,7 @@ impl SketchDisplayOverlay {
         fit: [f64; 2],
         opp: [f64; 2],
         end: [f64; 2],
-        color: &oblikovati_model::theme::Rgba,
+        color: &oblikovati_api::types::Rgba,
     ) {
         if let Ok(line) = sketch_structure::curve(
             viewer,
