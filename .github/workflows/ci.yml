@@ -94,6 +94,19 @@ jobs:
           name: rust-quality-reports
           path: target/quality/
           retention-days: 14
+  behavior-ledger:
+    # Runs the Linux-only tools/bdd harness & ledger check for non-Linux platform builds where `gate` is skipped (#4343).
+    if: inputs.platform != '' && inputs.platform != 'all' && inputs.platform != 'linux'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Verify BDD behavior ledger and harness tests
+        run: cargo xtask bdd check
   matrix:
     runs-on: ubuntu-24.04
     outputs:
