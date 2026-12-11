@@ -143,6 +143,26 @@ impl BddArea {
                     feature_rel: "occurrence-visibility/occurrence-visibility.feature",
                     scenario_name: "Toggle occurrence visibility from the browser context menu",
                 },
+                PortedScenario {
+                    feature_rel: "assembly-component-copy/assembly-component-copy.feature",
+                    scenario_name: "Select a component for copying",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-component-mirror/assembly-component-mirror.feature",
+                    scenario_name: "Select a component and an origin mirror plane",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-component-pattern/assembly-component-pattern.feature",
+                    scenario_name: "Create a one-direction rectangular component pattern",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-bill-of-materials/assembly-bill-of-materials.feature",
+                    scenario_name: "Inspect Model Data for an assembly",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-simplify/assembly-simplify.feature",
+                    scenario_name: "Simplify requires the assembly to be saved",
+                },
             ],
             Self::Drawing => &[
                 PortedScenario {

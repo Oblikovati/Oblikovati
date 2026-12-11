@@ -376,6 +376,25 @@ pub fn translation_matrix(tx: f64, ty: f64, tz: f64) -> Matrix {
     }
 }
 
+/// Resolve a requested occurrence name by exact match, `:N` ordinal fallback, or first occurrence.
+pub fn resolve_occurrence_name(world: &BddWorld, requested: &str) -> String {
+    if world.assembly.occurrence(requested).is_some() {
+        return requested.into();
+    }
+    if let Some((_, suffix)) = requested.rsplit_once(':')
+        && let Ok(idx) = suffix.parse::<usize>()
+        && let Some(occ) = world.assembly.occurrences.get(idx.saturating_sub(1))
+    {
+        return occ.name.clone();
+    }
+    world
+        .assembly
+        .occurrences
+        .first()
+        .map(|o| o.name.clone())
+        .unwrap_or_else(|| requested.into())
+}
+
 fn require_occurrence_id(world: &BddWorld, name: &str) -> u64 {
     world
         .assembly

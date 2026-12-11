@@ -116,26 +116,27 @@ fn when_press_escape(world: &mut BddWorld) {
 }
 
 #[then("OK is disabled")]
-fn then_ok_is_disabled(world: &mut BddWorld) {
-    assert!(
-        !world.drawing.require_panel().ok_enabled,
-        "expected OK disabled"
-    );
-}
-
 #[then("OK remains disabled")]
-fn then_ok_remains_disabled(world: &mut BddWorld) {
+fn then_ok_is_disabled(world: &mut BddWorld) {
+    if let Some(panel) = world.drawing.active_panel.as_ref() {
+        assert!(!panel.ok_enabled, "expected drawing OK disabled");
+        return;
+    }
     assert!(
-        !world.drawing.require_panel().ok_enabled,
-        "expected OK disabled"
+        !world.assembly.require_panel().ok_enabled,
+        "expected assembly OK disabled"
     );
 }
 
 #[then("Cancel is enabled")]
 fn then_cancel_is_enabled(world: &mut BddWorld) {
+    if let Some(panel) = world.drawing.active_panel.as_ref() {
+        assert!(panel.cancel_enabled, "expected drawing Cancel enabled");
+        return;
+    }
     assert!(
-        world.drawing.require_panel().cancel_enabled,
-        "expected Cancel enabled"
+        world.assembly.require_panel().cancel_enabled,
+        "expected assembly Cancel enabled"
     );
 }
 

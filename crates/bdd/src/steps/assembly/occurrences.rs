@@ -7,8 +7,8 @@ use crate::{
     steps::{
         assembly::driver::{
             open_assembly_fixture, open_browser_context_menu, refresh_occurrences,
-            set_enabled_live, set_grounded_live, set_suppressed_live, set_visible_live,
-            tap_assembly_key, verify_live_assembly_frame,
+            resolve_occurrence_name, set_enabled_live, set_grounded_live, set_suppressed_live,
+            set_visible_live, tap_assembly_key, verify_live_assembly_frame,
         },
         drawing::driver::click_window_offset,
     },
@@ -319,22 +319,4 @@ fn select_occurrence(world: &mut BddWorld, target: &str) {
     if let Some(occ) = world.assembly.occurrence_mut(target) {
         occ.selected = true;
     }
-}
-
-fn resolve_occurrence_name(world: &BddWorld, requested: &str) -> String {
-    if world.assembly.occurrence(requested).is_some() {
-        return requested.into();
-    }
-    if let Some((_, suffix)) = requested.rsplit_once(':')
-        && let Ok(idx) = suffix.parse::<usize>()
-        && let Some(occ) = world.assembly.occurrences.get(idx.saturating_sub(1))
-    {
-        return occ.name.clone();
-    }
-    world
-        .assembly
-        .occurrences
-        .first()
-        .map(|o| o.name.clone())
-        .unwrap_or_else(|| requested.into())
 }
