@@ -44,7 +44,8 @@ pub(super) fn advance_gui(
     let metadata_changed = window.gui_parameters_open() && publish_parameter_view(window, owner)?;
     let mut commands = owner.gui_command_state()?;
     if let Some(cue) = commands.sketch_pick_cue.as_mut() {
-        match window.sketch_pixel(cue.plane, cue.position) {
+        let plane = crate::native::sketch_plane_from_viewport(cue.plane);
+        match window.sketch_pixel(plane, cue.position) {
             Ok(pixel) => cue.pixel = pixel,
             Err(_) => commands.sketch_pick_cue = None,
         }

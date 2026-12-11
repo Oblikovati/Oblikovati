@@ -318,7 +318,7 @@ fn arrowhead_vertices(from: [f32; 2], tip: [f32; 2], length: f32) -> Option<[[f3
 mod tests {
     use super::*;
     use crate::{GuiExtrudeDirection, GuiExtrudeDistanceValidation, GuiExtrudePreview};
-    use oblikovati_model::{document_sketch::DocumentSketchId, units::UnitsOfMeasure};
+    use oblikovati_foundation::{DocumentSketchId, UnitsOfMeasure};
     use std::sync::Arc;
 
     #[test]

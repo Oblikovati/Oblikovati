@@ -264,7 +264,7 @@ impl_desktop_owner! {
             cue: oblikovati_gui::GuiSketchPickCue {
                 pixel: context.pixel,
                 text: "Spline".to_owned(),
-                plane: edit.plane,
+                plane: crate::native::viewport_plane(edit.plane),
                 position: [0.0, 0.0],
                 candidates: vec![
                     oblikovati_gui::GuiPickCueCandidate {
@@ -318,7 +318,7 @@ impl_desktop_owner! {
             cue: oblikovati_gui::GuiSketchPickCue {
                 pixel,
                 text: format!("{label} ({})", sketch.name()),
-                plane: edit.plane,
+                plane: crate::native::viewport_plane(edit.plane),
                 position,
                 candidates: Vec::new(),
             },
@@ -367,7 +367,7 @@ fn make_checked_cue(
         cue: oblikovati_gui::GuiSketchPickCue {
             pixel,
             text: format!("1. {label} ({})", sketch.name()),
-            plane: edit.plane,
+            plane: crate::native::viewport_plane(edit.plane),
             position,
             candidates,
         },

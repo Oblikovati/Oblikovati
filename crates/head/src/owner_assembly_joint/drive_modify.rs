@@ -18,9 +18,10 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         match action {
             GuiAssemblyJointAction::OpenDrive(id) => self.open_joint_drive(document, id),
-            GuiAssemblyJointAction::DriveSelectParameter(param) => {
-                self.drive_select_parameter(document, param)
-            }
+            GuiAssemblyJointAction::DriveSelectParameter(param) => self.drive_select_parameter(
+                document,
+                crate::runtime::gui_dto_bridge::joint_drive_param_from_gui(param),
+            ),
             GuiAssemblyJointAction::DriveSetStart(text) => self.drive_set_start(text),
             GuiAssemblyJointAction::DriveSetEnd(text) => self.drive_set_end(text),
             GuiAssemblyJointAction::DriveSetExpanded(expanded) => {

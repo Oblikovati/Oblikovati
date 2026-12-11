@@ -6,7 +6,7 @@ use super::line_types::{
 };
 use super::transform_types::{GuiSpatialTransformMode, GuiSpatialTransformSpace};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 
 /// Helical Curve definition mode in the Helical Shape tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -163,7 +163,7 @@ pub enum GuiSpatialSketchAction {
     StartEqualFromSearch,
     StartFix,
     StartParallel,
-    StartParallelAxis(oblikovati_model::spatial_sketch::SpatialAxis),
+    StartParallelAxis(crate::declarative::view_models::GuiSpatialAxis),
     StartPerpendicular,
     StartPerpendicularFromSearch,
     StartTangent,
@@ -201,7 +201,7 @@ pub enum GuiSpatialSketchAction {
     StartEquationCurve,
     EditSelectedEquationCurve,
     SetEquationCurveCoordinateSystem(
-        oblikovati_model::spatial_sketch::SpatialEquationCoordinateSystem,
+        crate::declarative::view_models::GuiSpatialEquationCoordinateSystem,
     ),
     SetEquationCurveExpr {
         index: u8,
@@ -284,7 +284,7 @@ pub enum GuiSpatialSketchAction {
     OpenInsertPoints,
     ImportPoints {
         path: String,
-        mode: oblikovati_model::spatial_sketch::SpatialPointImportMode,
+        mode: crate::declarative::view_models::GuiSpatialPointImportMode,
     },
     OpenEditHelicalCurve {
         sketch: DocumentSketchId,

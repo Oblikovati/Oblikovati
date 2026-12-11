@@ -4,7 +4,7 @@ use crate::application::model_browser::browser_keys::pressed_arrow;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::{Key, Ui};
-use oblikovati_model::{document_sketch::DocumentSketchId, feature::FeatureId};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FeatureRow {

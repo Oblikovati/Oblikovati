@@ -3,10 +3,8 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    sketch::{SketchEntityId, SketchPatternBoundaryMode},
-};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
+use oblikovati_model::sketch::SketchPatternBoundaryMode;
 
 pub(crate) const CIRCULAR_PATTERN_WINDOW_TITLE: &str = "Circular Pattern###sketch-circular-pattern";
 const RANGE_WARNING_POPUP: &str = "Invalid Expression";

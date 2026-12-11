@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and action types for Assembly Constraints, Drive, Modify, Conflict, and Recover.
-use oblikovati_model::assembly::AssemblyRelationshipKind;
+use crate::declarative::view_models::GuiAssemblyRelationshipKind as AssemblyRelationshipKind;
 use oblikovati_model::assembly_constraint::{
     AssemblyConstraintRef, AssemblyConstraintTab, AssemblyConstraintUnit, AssemblyWorkPlane,
     DriveIncrementMode, DriveRepetitionMode, LimitViolationField,

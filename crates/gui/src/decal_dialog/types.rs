@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Decal Properties panel.
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::FeatureId, sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 /// Visible 2D sketch image eligible as a Decal source.

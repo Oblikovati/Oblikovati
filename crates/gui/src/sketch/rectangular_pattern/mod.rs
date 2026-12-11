@@ -7,10 +7,11 @@ pub(crate) mod validation;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 use oblikovati_model::{
     history::SketchRectangularPatternRequest,
     sketch::{
-        SketchEntityId, SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
+        SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
         SketchRectangularPatternOptions, axis_factor,
     },
 };

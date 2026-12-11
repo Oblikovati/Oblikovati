@@ -251,8 +251,8 @@ impl ActiveJointDraft {
         let linear_active = self.joint_type.supports_linear_limits();
         GuiJointDialogSnapshot {
             mode: self.mode,
-            tab: self.tab,
-            joint_type: self.joint_type,
+            tab: crate::runtime::gui_dto_bridge::joint_tab_to_gui(self.tab),
+            joint_type: crate::runtime::gui_dto_bridge::joint_type_to_gui(self.joint_type),
             type_dropdown_open: self.type_dropdown_open,
             gap_text: self.gap_text.clone(),
             gap_enabled,
@@ -261,8 +261,14 @@ impl ActiveJointDraft {
             suppress: self.suppress,
             automatic_playing,
             active_selector: self.active_selector,
-            first_origin: self.first_origin.clone(),
-            second_origin: self.second_origin.clone(),
+            first_origin: self
+                .first_origin
+                .clone()
+                .map(crate::runtime::gui_dto_bridge::joint_origin_to_gui),
+            second_origin: self
+                .second_origin
+                .clone()
+                .map(crate::runtime::gui_dto_bridge::joint_origin_to_gui),
             connect_flip: self.connect_flip,
             align_flip: self.align_flip,
             align_controls_active: ready,

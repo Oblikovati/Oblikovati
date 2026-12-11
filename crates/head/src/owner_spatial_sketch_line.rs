@@ -252,7 +252,10 @@ impl_desktop_owner! {
             fix_active: st.fix.active,
             parallel_active: st.parallel.active,
             parallel_has_first: st.parallel.first_line.is_some(),
-            parallel_axis: st.parallel.axis,
+            parallel_axis: st
+                .parallel
+                .axis
+                .map(crate::runtime::gui_dto_bridge::spatial_axis_to_gui),
             parallel_highlighted_plane: st.parallel.highlighted_plane,
             perpendicular_active: st.perpendicular.active,
             perpendicular_has_first: st.perpendicular.first_line.is_some(),

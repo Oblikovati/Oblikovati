@@ -37,7 +37,7 @@ pub(super) fn build_gui_state<O: TransactionObserver, W: WorkspaceObserver, F: D
                 id,
                 name: rel.name.clone(),
                 display_label: rel.browser_label(),
-                kind: rel.kind,
+                kind: crate::runtime::gui_dto_bridge::assembly_relationship_kind_to_gui(rel.kind),
                 offset: rel.offset,
                 solution: rel.solution,
                 suppressed: rel.suppressed,

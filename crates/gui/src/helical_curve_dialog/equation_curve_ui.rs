@@ -2,12 +2,10 @@
 //! Floating mini-toolbar and context menu for 3D Sketch `Equation Curve`.
 use super::line_types::GuiSpatialLineState;
 use super::types::GuiSpatialSketchAction;
+use crate::declarative::view_models::GuiSpatialEquationCoordinateSystem as SpatialEquationCoordinateSystem;
 use crate::{GuiShellAction, application::document_creation::workspaces::WorkspaceArea};
 use imgui::{StyleColor, Ui, WindowFlags};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, sketch::SketchEntityId,
-    spatial_sketch::SpatialEquationCoordinateSystem,
-};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 
 const EQUATION_TOOLBAR_WINDOW: &str = "Equation Curve";
 const COORD_POPUP: &str = "##spatial-eq-coord-popup";

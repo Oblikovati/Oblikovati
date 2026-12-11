@@ -2,7 +2,8 @@
 //! Real pointer interaction for the feature row and its model-state control (#4128).
 use super::*;
 use crate::{GuiInputEvent, GuiPointerButton, input::apply_input};
-use oblikovati_model::{feature::FeatureId, model_state::ModelStateMembers};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::model_state::ModelStateMembers;
 
 struct FeatureRowFixture {
     context: crate::test_context::TestContext,

@@ -2,8 +2,8 @@
 //! Status stage UI for Copy Components: hierarchy, Copy/Reuse/Exclude controls, and options.
 use super::types::{GuiCopyComponentsAction, GuiCopyComponentsState};
 use crate::GuiShellAction;
+use crate::declarative::view_models::GuiCopyComponentStatus as CopyComponentStatus;
 use imgui::{StyleColor, Ui};
-use oblikovati_model::assembly_copy::CopyComponentStatus;
 
 const BLUE_MARKER: [f32; 4] = [0.18, 0.45, 0.92, 1.0];
 const YELLOW_MARKER: [f32; 4] = [0.92, 0.78, 0.16, 1.0];

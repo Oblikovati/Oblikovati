@@ -174,7 +174,8 @@ impl_desktop_owner! {
             .ok_or_else(|| format!("document {document}: expected an assembly"))?;
         let mut items = Vec::new();
         for row in &self.create_features.copy_components.rows {
-            if row.status == CopyComponentStatus::Exclude {
+            let status = crate::runtime::gui_dto_bridge::copy_component_status_from_gui(row.status);
+            if status == CopyComponentStatus::Exclude {
                 continue;
             }
             let Some(&(_, _, ordinal)) = row.path.first() else {
@@ -200,7 +201,7 @@ impl_desktop_owner! {
             items.push(PendingPlacement {
                 component_doc,
                 source_path,
-                status: row.status,
+                status,
                 occurrence_name: row.occurrence_name.clone(),
                 output_base_name: row.output_base_name.clone(),
                 display_name: row.display_name.clone(),

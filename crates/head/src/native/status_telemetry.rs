@@ -2,15 +2,15 @@
 use super::NativeHeadWindow;
 use crate::HeadWindow;
 use oblikovati_gui::GuiCommandState;
-use oblikovati_model::{sketch::SketchPlane, units::convert_value};
-use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportInput};
+use oblikovati_model::units::convert_value;
+use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportInput, ViewportPlaneFrame};
 
 #[derive(Clone, Copy, PartialEq)]
 struct StatusProjectionKey {
     pixel: [i32; 2],
     extent: [u32; 2],
     generations: [u64; 2],
-    plane: SketchPlane,
+    plane: ViewportPlaneFrame,
 }
 
 #[cfg(test)]
@@ -24,7 +24,7 @@ mod tests {
             pixel: [400, 300],
             extent: [800, 600],
             generations: [1, 2],
-            plane: SketchPlane::xy(),
+            plane: ViewportPlaneFrame::xy(),
         };
         assert_eq!(projection.coordinates(key, || None), None);
         assert_eq!(
@@ -53,7 +53,7 @@ mod tests {
                 ..key
             },
             StatusProjectionKey {
-                plane: SketchPlane::xz(),
+                plane: ViewportPlaneFrame::xz(),
                 ..key
             },
         ] {
@@ -135,19 +135,18 @@ impl NativeHeadWindow {
             return None;
         }
         let units = commands.document_units.as_ref()?;
-        let plane = commands.active_sketch_plane.unwrap_or_else(SketchPlane::xy);
+        let plane = commands
+            .active_sketch_plane
+            .unwrap_or_else(ViewportPlaneFrame::xy);
         let key = StatusProjectionKey {
             pixel: [x, y],
             extent,
             generations: self.view.projection_generations(),
             plane,
         };
-        let [u, v] = self.status_projection.coordinates(key, || {
-            self.view
-                .sketch_point([x, y], super::projection::viewport_plane(plane))
-                .ok()
-                .flatten()
-        })?;
+        let [u, v] = self
+            .status_projection
+            .coordinates(key, || self.view.sketch_point([x, y], plane).ok().flatten())?;
         let one_cm = convert_value(1., "cm", &units.length_unit).ok()?;
         // The projected plane is in the viewport's physical centimetres.
         Some([u * one_cm, v * one_cm])

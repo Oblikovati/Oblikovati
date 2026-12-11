@@ -2,10 +2,8 @@
 //! Floating 2D Sketch Equation Curve panel, unit-warning details window, and GUI actions.
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, StyleColor, Ui, WindowFlags};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    sketch::{SketchEntityId, SketchEquationCoordinateSystem, SketchEquationRepresentation},
-};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
+use oblikovati_model::sketch::{SketchEquationCoordinateSystem, SketchEquationRepresentation};
 
 /// Which input field is currently focused in the 2D Equation Curve panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

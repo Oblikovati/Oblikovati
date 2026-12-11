@@ -30,7 +30,7 @@ impl_desktop_owner! {
             }
             GuiAssemblyJointAction::SelectTab(tab) => {
                 if let Some(d) = self.create_features.assembly_joint.dialog.as_mut() {
-                    d.tab = tab;
+                    d.tab = crate::runtime::gui_dto_bridge::joint_tab_from_gui(tab);
                 }
                 Ok(false)
             }
@@ -42,7 +42,7 @@ impl_desktop_owner! {
             }
             GuiAssemblyJointAction::SelectType(jt) => {
                 if let Some(d) = self.create_features.assembly_joint.dialog.as_mut() {
-                    d.joint_type = jt;
+                    d.joint_type = crate::runtime::gui_dto_bridge::joint_type_from_gui(jt);
                     d.type_dropdown_open = false;
                 }
                 self.refresh_joint_preview(document)?;
@@ -57,7 +57,10 @@ impl_desktop_owner! {
                 }
                 Ok(false)
             }
-            GuiAssemblyJointAction::PickOrigin(origin) => self.pick_joint_origin(document, origin),
+            GuiAssemblyJointAction::PickOrigin(origin) => self.pick_joint_origin(
+                document,
+                crate::runtime::gui_dto_bridge::joint_origin_from_gui(origin),
+            ),
             GuiAssemblyJointAction::PromptAnswer(yes) => self.answer_joint_prompt(document, yes),
             GuiAssemblyJointAction::SetGapText(text) => {
                 if let Some(d) = self.create_features.assembly_joint.dialog.as_mut() {

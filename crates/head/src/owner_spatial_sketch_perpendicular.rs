@@ -84,7 +84,9 @@ impl_desktop_owner! {
             GuiSpatialSketchAction::StartFix => self.start_spatial_fix(),
             GuiSpatialSketchAction::StartParallel => self.start_spatial_parallel(),
             GuiSpatialSketchAction::StartParallelAxis(axis) => {
-                self.start_spatial_parallel_axis(axis)
+                self.start_spatial_parallel_axis(
+                    crate::runtime::gui_dto_bridge::spatial_axis_from_gui(axis),
+                )
             }
             GuiSpatialSketchAction::StartPerpendicular => self.start_spatial_perpendicular(true),
             GuiSpatialSketchAction::StartPerpendicularFromSearch => {

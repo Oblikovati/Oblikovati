@@ -294,22 +294,22 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::Parallel
         }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
-            oblikovati_model::spatial_sketch::SpatialAxis::X,
+            crate::declarative::view_models::GuiSpatialAxis::X,
         )) => IconGlyph::ParallelX,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
-            oblikovati_model::spatial_sketch::SpatialAxis::Y,
+            crate::declarative::view_models::GuiSpatialAxis::Y,
         )) => IconGlyph::ParallelY,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
-            oblikovati_model::spatial_sketch::SpatialAxis::Z,
+            crate::declarative::view_models::GuiSpatialAxis::Z,
         )) => IconGlyph::ParallelZ,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
-            oblikovati_model::spatial_sketch::SpatialAxis::Xy,
+            crate::declarative::view_models::GuiSpatialAxis::Xy,
         )) => IconGlyph::ParallelXy,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
-            oblikovati_model::spatial_sketch::SpatialAxis::Xz,
+            crate::declarative::view_models::GuiSpatialAxis::Xz,
         )) => IconGlyph::ParallelXz,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
-            oblikovati_model::spatial_sketch::SpatialAxis::Yz,
+            crate::declarative::view_models::GuiSpatialAxis::Yz,
         )) => IconGlyph::ParallelYz,
         GuiShellAction::SpatialSketch(
             crate::GuiSpatialSketchAction::StartPerpendicular

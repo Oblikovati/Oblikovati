@@ -2,7 +2,7 @@
 //! Snapshot of command availability and validation.
 use super::*;
 pub use methods::{GuiAuthoringContext, GuiWindowChrome};
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -58,7 +58,7 @@ pub struct GuiCommandState {
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     /// The current sketch plane, used to project display-only axes.
-    pub active_sketch_plane: Option<oblikovati_model::sketch::SketchPlane>,
+    pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,
     /// Sketch axes projected into framebuffer pixels by the desktop frame.
     pub sketch_axes: Vec<[[i32; 2]; 2]>,
     /// Projected active-sketch minor and major grid lines.

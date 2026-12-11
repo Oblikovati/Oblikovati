@@ -91,7 +91,9 @@ impl SpatialProjectToSurfaceToolState {
             output_mode: self.output_mode,
             face_selected: self.target_face.is_some(),
             curve_selected: self.selected_curve.is_some(),
-            direction: self.direction,
+            direction: self
+                .direction
+                .map(crate::runtime::gui_dto_bridge::spatial_project_direction_to_gui),
             direction_enabled: self.direction_enabled(),
             can_ok: valid,
             can_apply: valid && self.editing.is_none(),

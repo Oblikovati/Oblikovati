@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use oblikovati_foundation::{
+    DocumentSketchId, SketchConstraintId, SketchLocalEntityId as SketchEntityId,
+};
 use oblikovati_gui::{
     GuiAuthoringContext, GuiCommandState, GuiConstraintGlyph, GuiFrameEngine, GuiFrameRequest,
     GuiInputEvent,
-};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    sketch::{SketchConstraintId, SketchEntityId},
 };
 
 static GUI_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());

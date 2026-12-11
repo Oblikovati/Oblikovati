@@ -146,7 +146,9 @@ impl SpatialEquationCurveToolState {
             .is_some_and(|(sid, cid)| self.curvature_curves.contains(&(sid.0, cid.0)));
         GuiSpatialEquationCurveState {
             active: self.active,
-            coordinate_system: self.coordinate_system,
+            coordinate_system: crate::runtime::gui_dto_bridge::spatial_equation_coord_to_gui(
+                self.coordinate_system,
+            ),
             expr_1: self.expr_1.clone(),
             expr_2: self.expr_2.clone(),
             expr_3: self.expr_3.clone(),
@@ -188,8 +190,9 @@ impl_desktop_owner! {
             }
             GuiSpatialSketchAction::SetEquationCurveCoordinateSystem(system) => {
                 let eq = &mut self.create_features.spatial_sketch.line.equation_curve;
-                eq.coordinate_system = *system;
-                eq.remembered_coordinate_system = *system;
+                let mapped = crate::runtime::gui_dto_bridge::spatial_equation_coord_from_gui(*system);
+                eq.coordinate_system = mapped;
+                eq.remembered_coordinate_system = mapped;
                 eq.recompute_preview();
                 Some(Ok(true))
             }

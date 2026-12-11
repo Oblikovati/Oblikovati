@@ -18,6 +18,7 @@ pub mod property_panel;
 pub mod sketch3d_panels;
 pub mod software_update;
 pub mod surfacing_panels;
+pub mod view_models;
 
 pub use assembly_panels::AssemblyPanelKind;
 pub use catalog_chrome::{

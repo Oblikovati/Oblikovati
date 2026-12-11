@@ -7,7 +7,7 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
 use controls::{AnswerOutcome, color_row, scale_row, type_row, weight_row};
 use imgui::Ui;
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 
 const TITLE: &str = "Geometry Properties";
 const WARNING_TITLE: &str = "Warning";

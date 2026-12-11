@@ -8,6 +8,11 @@ pub(crate) fn viewport_plane(plane: SketchPlane) -> ViewportPlaneFrame {
     ViewportPlaneFrame::from_axes(recipe.origin, recipe.x_axis, recipe.y_axis, plane.normal())
 }
 
+pub(crate) fn sketch_plane_from_viewport(frame: ViewportPlaneFrame) -> SketchPlane {
+    SketchPlane::new(frame.origin, frame.x_axis, frame.y_axis, Default::default())
+        .unwrap_or_else(|_| SketchPlane::xy())
+}
+
 impl NativeHeadWindow {
     /// Read an unsnapped sketch cursor using the current native camera.
     /// Example: `window.sketch_point([320,240], plane)?` before building a placement recipe.
