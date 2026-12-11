@@ -7,6 +7,8 @@ mod wire;
 mod wire_annotations_ext;
 mod wire_derived_views;
 mod wire_dimensions;
+mod wire_parity;
+mod wire_parity_annotations;
 mod wire_sheets;
 mod wire_views_ext;
 

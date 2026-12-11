@@ -23,6 +23,8 @@ mod shaded;
 mod slice_view;
 mod slices;
 mod tolerances;
+#[cfg(test)]
+mod wire_parity_tests;
 
 // --- Narrow Public Bounded-Context Facade (29 items <= 30 ceiling) ---
 pub use break_out::{BreakOutBoundaryGeometry, build_break_out_boundaries};

@@ -285,3 +285,187 @@ fn assembly_features_all_14_methods_and_declines_round_trip() {
         .is_err()
     );
 }
+
+#[test]
+fn assembly_parity_12_single_doc_methods_round_trip() {
+    let (mut doc, a, b) = two_occ_assembly();
+    let ga = ConstraintGeomRef {
+        occurrence: a,
+        entity: "face:0".into(),
+    };
+    let gb = ConstraintGeomRef {
+        occurrence: b,
+        entity: "face:1".into(),
+    };
+
+    // Extended constraints (6).
+    let _: ConstraintResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
+        &AddTransitionalArgs {
+            a: ga.clone(),
+            b: gb.clone(),
+        },
+    );
+    let _: ConstraintResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_ROTATE,
+        &AddRotateRotateArgs {
+            a: ga.clone(),
+            b: gb.clone(),
+            ratio: 2.0,
+        },
+    );
+    let _: ConstraintResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE,
+        &AddRotateTranslateArgs {
+            a: ga.clone(),
+            b: gb.clone(),
+            distance: 5.0,
+        },
+    );
+    let _: ConstraintResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE,
+        &AddTranslateTranslateArgs {
+            a: ga.clone(),
+            b: gb.clone(),
+            ratio: 1.5,
+        },
+    );
+    let _: ConstraintResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_CUSTOM,
+        &AddCustomArgs {
+            a: ga.clone(),
+            b: gb.clone(),
+            kind: "gear".into(),
+            params: Some(vec![1.0]),
+        },
+    );
+    let _: ConstraintResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
+        &SnapConstraintArgs {
+            a: ga.clone(),
+            b: gb.clone(),
+            prefer: "flush".into(),
+        },
+    );
+    assert!(
+        AssemblyCommandSlice::dispatch_wire(
+            &mut doc,
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_CUSTOM,
+            r#"{"a":{"occurrence":1,"entity":"f"},"b":{"occurrence":2,"entity":"f"},"kind":""}"#
+        )
+        .is_err()
+    );
+    assert!(AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_CONSTRAINTS_SNAP, r#"{"a":{"occurrence":1,"entity":"f"},"b":{"occurrence":2,"entity":"f"},"prefer":"bogus"}"#).is_err());
+
+    // Joint origin.
+    let jr: AssemblyJointResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
+        &json!({"a": ga, "b": gb, "gap": 0.0}),
+    );
+    let upd: AssemblyJointResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+        &SetJointOriginArgs {
+            id: jr.joint.id,
+            which: 1,
+            mode: "offset".into(),
+            x_offset: 1.5,
+            y_offset: 2.5,
+            ..Default::default()
+        },
+    );
+    assert_eq!(upd.joint.origin_one_mode, "offset");
+    let _: AssemblyJointResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+        &SetJointOriginArgs {
+            id: jr.joint.id,
+            which: 2,
+            mode: "betweenTwoFaces".into(),
+            face_a: ga.clone(),
+            face_b: gb.clone(),
+            ..Default::default()
+        },
+    );
+    assert!(
+        AssemblyCommandSlice::dispatch_wire(
+            &mut doc,
+            METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+            r#"{"id":1,"which":3,"mode":"infer"}"#
+        )
+        .is_err()
+    );
+
+    // End of features.
+    let eof: AssemblyFeaturesResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_SET_END_OF_FEATURES,
+        &SetEndOfFeaturesArgs { position: 2 },
+    );
+    assert!(eof.rolled_back);
+    let got_eof: EndOfFeaturesResult = query(&doc, METHOD_ASSEMBLY_GET_END_OF_FEATURES, &json!({}));
+    assert_eq!(got_eof.position, 2);
+
+    // Flexible child.
+    let _: OccurrenceResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_SET_FLEXIBLE,
+        &SetFlexibleOccurrenceArgs {
+            id: b,
+            flexible: true,
+        },
+    );
+    let _: OccurrenceResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD,
+        &SetFlexibleChildArgs {
+            occurrence: b,
+            child: "Sub:1".into(),
+            ..Default::default()
+        },
+    );
+
+    // Pattern reposition.
+    let pat: CreatePatternResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_PATTERN_CREATE,
+        &json!({"seed": a, "kind": "rectangular", "count1": 2, "spacing1": 5.0, "direction1": [1,0,0], "count2": 1, "spacing2": 1.0, "direction2": [0,1,0]}),
+    );
+    let repos: CreatePatternResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
+        &RepositionPatternElementArgs {
+            pattern: pat.pattern.id,
+            element: 1,
+            ..Default::default()
+        },
+    );
+    assert!(
+        repos
+            .pattern
+            .elements
+            .unwrap()
+            .iter()
+            .any(|e| e.repositioned)
+    );
+
+    // Substitute component.
+    let sub: OccurrenceResult = wire(
+        &mut doc,
+        METHOD_ASSEMBLY_SUBSTITUTE,
+        &SubstituteComponentsArgs {
+            sources: Some(vec![b]),
+            document: 99,
+            name: "ProxySub:1".into(),
+            ..Default::default()
+        },
+    );
+    assert!(sub.occurrence.substitute);
+}

@@ -5,6 +5,7 @@ mod spec;
 mod tool;
 mod wire;
 mod wire_occurrences;
+mod wire_parity;
 mod wire_patterns;
 mod wire_relations;
 pub(crate) mod wire_reps;

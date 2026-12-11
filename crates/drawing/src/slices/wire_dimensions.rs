@@ -294,15 +294,22 @@ fn list_dimensions_result(doc: &DrawingDocument) -> ListDrawingDimensionsResult 
     }
 }
 
-fn to_dim_info(doc: &DrawingDocument, dim: &DrawingDimensionDefinition) -> DrawingDimensionInfo {
+pub(super) fn to_dim_info(
+    doc: &DrawingDocument,
+    dim: &DrawingDimensionDefinition,
+) -> DrawingDimensionInfo {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
     let formatted = dim.format(&style);
     let (prefix, suffix) = split_template(&dim.text_template);
     DrawingDimensionInfo {
         name: dim.name.clone(),
-        type_: dim_kind_str(dim.kind).into(),
+        type_: dim
+            .wire_type
+            .clone()
+            .unwrap_or_else(|| dim_kind_str(dim.kind).into()),
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
+        value_deg: dim.value_deg,
         text: formatted.primary_text,
         curve_count: 3,
         prefix: prefix.into(),
@@ -394,7 +401,7 @@ fn dim_kind_str(kind: DrawingDimensionKind) -> &'static str {
     }
 }
 
-fn safe_scale(scale: f64) -> f64 {
+pub(super) fn safe_scale(scale: f64) -> f64 {
     if scale.is_finite() && scale > 0.0 {
         scale
     } else {
@@ -412,7 +419,7 @@ fn measure_linear_mm(kind: DrawingDimensionKind, a: [f64; 2], b: [f64; 2], scale
     raw / s
 }
 
-fn next_dim_name(doc: &DrawingDocument, sheet: usize, requested: &str) -> String {
+pub(super) fn next_dim_name(doc: &DrawingDocument, sheet: usize, requested: &str) -> String {
     if requested.trim().is_empty() {
         doc.next_dimension_name(sheet)
     } else {

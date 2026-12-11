@@ -4,7 +4,7 @@
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
     document::AssemblyDocument,
-    slices::{wire_occurrences, wire_patterns, wire_relations, wire_reps},
+    slices::{wire_occurrences, wire_parity, wire_patterns, wire_relations, wire_reps},
 };
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
@@ -25,15 +25,19 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
 /// Extended Assembly wire methods (virtual, state, options, copy/mirror, BOM, constraints,
 /// joints, patterns, assembly features, design/positional/LOD reps, contact sets, DS joints,
 /// and drive preview; #4302, #4308).
-pub const ASSEMBLY_EXTRA_METHODS: [&str; 82] = [
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 94] = [
     METHOD_ASSEMBLY_ADD_VIRTUAL,
     METHOD_ASSEMBLY_SET_VISIBLE,
     METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
     METHOD_ASSEMBLY_SET_FLEXIBLE,
+    METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD,
     METHOD_ASSEMBLY_OPTIONS_GET,
     METHOD_ASSEMBLY_OPTIONS_SET,
+    METHOD_ASSEMBLY_GET_END_OF_FEATURES,
+    METHOD_ASSEMBLY_SET_END_OF_FEATURES,
     METHOD_ASSEMBLY_COPY,
     METHOD_ASSEMBLY_MIRROR,
+    METHOD_ASSEMBLY_SUBSTITUTE,
     METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
     METHOD_ASSEMBLY_BOM_VIEW,
     METHOD_ASSEMBLY_BOM_EXPORT,
@@ -44,6 +48,12 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 82] = [
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_ROTATE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_CUSTOM,
+    METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
     METHOD_ASSEMBLY_CONSTRAINTS_DELETE,
     METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
     METHOD_ASSEMBLY_CONSTRAINTS_HEALTH,
@@ -58,12 +68,14 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 82] = [
     METHOD_ASSEMBLY_JOINTS_DELETE,
     METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
     METHOD_ASSEMBLY_JOINTS_SET_FLIP,
+    METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
     METHOD_ASSEMBLY_JOINTS_SET_STATE,
     METHOD_ASSEMBLY_PATTERN_CREATE,
     METHOD_ASSEMBLY_PATTERN_LIST,
     METHOD_ASSEMBLY_PATTERN_DELETE,
     METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED,
     METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
+    METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
     METHOD_ASSEMBLY_FEATURES_ADD,
     METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER,
     METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
@@ -131,6 +143,9 @@ pub(crate) fn dispatch_query(
     if let Some(reply) = wire_reps::try_dispatch_query(doc, method, request_json) {
         return reply;
     }
+    if let Some(reply) = wire_parity::try_dispatch_query(doc, method) {
+        return reply;
+    }
     Err(wire_err(
         "query",
         format!("read-only Assembly wire method, got {method:?}"),
@@ -153,6 +168,9 @@ pub(crate) fn dispatch_wire(
         return reply;
     }
     if let Some(reply) = wire_reps::try_dispatch_command(doc, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = wire_parity::try_dispatch_command(doc, method, request_json) {
         return reply;
     }
     match method {
