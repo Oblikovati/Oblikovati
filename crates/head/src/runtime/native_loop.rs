@@ -38,7 +38,8 @@ pub fn run_desktop_documents_with_automation(
     desktop.run_startup_update_check_if_enabled();
     let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
     let automation = bind_automation_server(listen)?;
-    let compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
+    let mut compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
+    let mut resources = desktop.shell().resources().clone();
     let mut state = LoopState::new();
     while should_continue(&desktop, options, state.summary) {
         step_desktop_iteration(
@@ -46,7 +47,8 @@ pub fn run_desktop_documents_with_automation(
             &mut view,
             &mut accessibility,
             automation.as_ref(),
-            &compiler,
+            &mut compiler,
+            &mut resources,
             options,
             &mut state,
         )?;
@@ -92,42 +94,68 @@ fn bind_automation_server(listen: Option<&str>) -> Result<Option<AutomationTcpSe
     Ok(Some(server))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn step_desktop_iteration(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
     accessibility: &mut PlatformAccessibility,
     automation: Option<&AutomationTcpServer>,
-    compiler: &GuiFrameCompiler,
+    compiler: &mut GuiFrameCompiler,
+    resources: &mut oblikovati_viewport::GuiTextureResources,
     options: HeadOptions,
     state: &mut LoopState,
 ) -> Result<(), String> {
-    drain_automation_rpc(desktop, view, automation);
+    drain_automation_rpc(
+        desktop,
+        view,
+        accessibility,
+        automation,
+        compiler,
+        resources,
+        state,
+    )?;
     pump_window_events(desktop, view, accessibility)?;
     #[cfg(target_os = "macos")]
     drain_macos_lifecycle(desktop);
     if desktop.exit_requested() {
         return Ok(());
     }
-    render_frame_step(desktop, view, accessibility, compiler, state)?;
+    render_frame_step(desktop, view, accessibility, compiler, resources, state)?;
     if options.frames.is_none() {
         std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
     }
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn drain_automation_rpc(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
+    accessibility: &mut PlatformAccessibility,
     automation: Option<&AutomationTcpServer>,
-) {
+    compiler: &mut GuiFrameCompiler,
+    resources: &mut oblikovati_viewport::GuiTextureResources,
+    state: &mut LoopState,
+) -> Result<(), String> {
     let Some(server) = automation else {
-        return;
+        return Ok(());
     };
     for pending in server.drain_pending() {
+        let is_capture = matches!(
+            pending.request.method.as_str(),
+            oblikovati_api::wire::METHOD_VIEWPORT_CAPTURE
+                | oblikovati_api::wire::METHOD_VIEWPORT_CAPTURE_WINDOW
+        );
+        if is_capture {
+            // Render two settle frames so new documents/modals/textures are fully presented before PNG capture.
+            let _ = render_frame_step(desktop, view, accessibility, compiler, resources, state);
+            let _ = render_frame_step(desktop, view, accessibility, compiler, resources, state);
+        }
         let mut capture = || view.capture();
         let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
         pending.respond(reply);
     }
+    Ok(())
 }
 
 fn pump_window_events(
@@ -162,12 +190,18 @@ fn render_frame_step(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
     accessibility: &mut PlatformAccessibility,
-    compiler: &GuiFrameCompiler,
+    compiler: &mut GuiFrameCompiler,
+    resources: &mut oblikovati_viewport::GuiTextureResources,
     state: &mut LoopState,
 ) -> Result<(), String> {
     let extent = view.drawable_extent()?;
     let scale = [view.backing_scale(), view.backing_scale()];
     let gui_output = desktop.step_frame(extent, scale, state.elapsed_dt())?;
+    let next_res = desktop.shell().resources();
+    if resources != next_res {
+        *compiler = compiler.with_updated_resources(next_res)?;
+        *resources = next_res.clone();
+    }
     upload_viewport_state(view, desktop, &mut state.last_title)?;
     update_accessibility(accessibility, view, desktop, extent)?;
     state.summary.attempts = state.summary.attempts.saturating_add(1);

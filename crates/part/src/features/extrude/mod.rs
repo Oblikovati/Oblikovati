@@ -247,7 +247,7 @@ fn parse_planar_boolean(v: &Value) -> Result<Option<PrismBoolean>, DomainError> 
         return Ok(None);
     };
     match raw.trim().to_ascii_lowercase().as_str() {
-        "" | "newbody" | "new_body" | "newsolid" => Ok(None),
+        "" | "new" | "newbody" | "new_body" | "newsolid" => Ok(None),
         "join" => Ok(Some(PrismBoolean::Join)),
         "cut" => Ok(Some(PrismBoolean::Cut)),
         "intersect" => Ok(Some(PrismBoolean::Intersect)),

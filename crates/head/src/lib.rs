@@ -194,7 +194,7 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
 }
 #[cfg(any(unix, windows))]
 fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> Result<(), String> {
-    native::run_native_documents(options, documents).map(|_| ())
+    runtime::run_desktop_documents(options, documents).map(|_| ())
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {
@@ -214,7 +214,7 @@ fn launch_automation_window(
     listen: &str,
     documents: &[std::path::PathBuf],
 ) -> Result<(), String> {
-    native::run_native_documents_with_automation(options, documents, Some(listen)).map(|_| ())
+    runtime::run_desktop_documents_with_automation(options, documents, Some(listen)).map(|_| ())
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_automation_window(

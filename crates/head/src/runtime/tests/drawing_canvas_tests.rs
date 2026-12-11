@@ -9,6 +9,7 @@ use oblikovati_workspace::MemoryDocumentFiles;
 
 #[test]
 fn desktop_runtime_opens_drawing_panels_routes_canvas_clicks_and_emits_accesskit_prompt() {
+    let _lease = crate::test_context::acquire();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     rt.set_drawing_view_hitboxes(vec![DrawingViewHitBox {
         name: "Front".into(),
