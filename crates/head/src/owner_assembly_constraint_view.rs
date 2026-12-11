@@ -106,13 +106,21 @@ pub(super) fn build_gui_state<O: TransactionObserver, W: WorkspaceObserver, F: D
                 treatment: r.treatment,
             }),
         relationships,
-        work_planes: owner_state.work_planes.clone(),
+        work_planes: owner_state
+            .work_planes
+            .iter()
+            .cloned()
+            .map(crate::runtime::gui_dto_bridge::assembly_work_plane_to_gui)
+            .collect(),
         assembly_ucs,
         occurrence_ucs,
         preview_transforms: owner_state.preview_transforms.clone(),
         expanded_occurrences: owner_state.expanded_occurrences.clone(),
         selected_relationship: owner_state.selected_relationship.clone(),
-        highlighted_refs,
+        highlighted_refs: highlighted_refs
+            .into_iter()
+            .map(crate::runtime::gui_dto_bridge::constraint_ref_to_gui)
+            .collect(),
         visible_glyphs,
     }
 }
@@ -150,7 +158,7 @@ fn push_visible_ucs_entries(
         out.push(GuiConstraintUcsEntry {
             occurrence: occurrence.map(str::to_owned),
             name,
-            reference,
+            reference: crate::runtime::gui_dto_bridge::constraint_ref_to_gui(reference),
         });
     }
 }
@@ -195,7 +203,7 @@ fn drive_snapshot(d: &ActiveDriveDraft) -> GuiDriveDialogSnapshot {
         relationship_id: d.relationship_id,
         relationship_name: d.relationship_name.clone(),
         parameter_name,
-        unit: d.unit,
+        unit: crate::runtime::gui_dto_bridge::constraint_unit_to_gui(d.unit),
         start_text: d.start_text.clone(),
         end_text: d.end_text.clone(),
         position_value: d.position,
@@ -205,10 +213,14 @@ fn drive_snapshot(d: &ActiveDriveDraft) -> GuiDriveDialogSnapshot {
         expanded: d.expanded,
         drive_adaptivity: d.settings.drive_adaptivity,
         collision_detection: d.settings.collision_detection,
-        increment_mode: d.settings.increment_mode,
+        increment_mode: crate::runtime::gui_dto_bridge::drive_increment_to_gui(
+            d.settings.increment_mode,
+        ),
         increment_value_text: format_constraint_value(d.settings.increment_value, d.unit),
         increment_steps_text: d.settings.increment_steps.to_string(),
-        repetition_mode: d.settings.repetition_mode,
+        repetition_mode: crate::runtime::gui_dto_bridge::drive_repetition_to_gui(
+            d.settings.repetition_mode,
+        ),
         avi_rate_text: d.settings.avi_rate.to_string(),
         ok_enabled,
         warning: d.warning.clone(),

@@ -2,10 +2,10 @@
 //! Transient modal dialogs for BOM Sort, Add Custom Property Columns, and XML customization.
 use super::AssemblyBomDialog;
 use super::modals::ModalState;
-use imgui::Ui;
-use oblikovati_model::assembly_bom::{
+use crate::declarative::view_models::assembly_bom::{
     BomColumnId, BomCustomPropertyColumn, BomCustomPropertyType, BomSortDirection,
 };
+use imgui::Ui;
 
 pub(super) const SORT_TITLE: &str = "Sort";
 pub(super) const CUSTOM_PROPS_TITLE: &str = "Add Custom Property Columns";

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Project assembly occurrence trees and component iProperties into BOM source rows.
 use oblikovati_api::types::VariantValue;
+use oblikovati_gui::declarative::view_models::assembly_bom::BomSourceComponent;
 use oblikovati_model::assembly::AssemblyOccurrenceRecipe;
-use oblikovati_model::assembly_bom::BomSourceComponent;
 use oblikovati_model::property::{DESIGN_TRACKING, DocumentProperties};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};

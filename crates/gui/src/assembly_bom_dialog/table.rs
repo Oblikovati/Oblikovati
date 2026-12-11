@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Scrollable BOM table with resizable columns, text truncation, cell selection, and header menu.
 use super::AssemblyBomDialog;
+use crate::declarative::view_models::assembly_bom::{BomColumnId, BomSortDirection, BomSortKey};
 use imgui::Ui;
-use oblikovati_model::assembly_bom::{BomColumnId, BomSortDirection, BomSortKey};
 
 const MIN_COLUMN_WIDTH: f32 = 28.;
 const MAX_COLUMN_WIDTH: f32 = 420.;

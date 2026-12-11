@@ -91,26 +91,31 @@ impl_desktop_owner! {
                     }
                 })
                 .collect();
+            use crate::runtime::gui_dto_bridge as bridge;
             browser_patterns.push(GuiBrowserComponentPattern {
                 id: pattern.id,
                 name: pattern.name.clone(),
-                mode: pattern.mode,
+                mode: bridge::pattern_mode_to_gui(pattern.mode),
                 seed_occurrence: pattern.seed_occurrence.clone(),
                 component: pattern.component.clone(),
-                column_axis: pattern.column_axis,
+                column_axis: pattern.column_axis.map(bridge::pattern_axis_to_gui),
                 column_count: pattern.column_count,
                 column_spacing_mm: pattern.column_spacing_mm,
                 column_reversed: pattern.column_reversed,
-                row_axis: pattern.row_axis,
+                row_axis: pattern.row_axis.map(bridge::pattern_axis_to_gui),
                 row_count: pattern.row_count,
                 row_spacing_mm: pattern.row_spacing_mm,
                 row_reversed: pattern.row_reversed,
-                circular_axis: pattern.circular_axis,
+                circular_axis: pattern.circular_axis.map(bridge::pattern_axis_to_gui),
                 circular_count: pattern.circular_count,
                 circular_angle_deg: pattern.circular_angle_deg,
                 circular_reversed: pattern.circular_reversed,
-                circular_positioning: pattern.circular_positioning,
-                circular_orientation: pattern.circular_orientation,
+                circular_positioning: bridge::circular_positioning_to_gui(
+                    pattern.circular_positioning,
+                ),
+                circular_orientation: bridge::circular_orientation_to_gui(
+                    pattern.circular_orientation,
+                ),
                 circular_radius_point: pattern.circular_radius_point.clone(),
                 elements,
             });

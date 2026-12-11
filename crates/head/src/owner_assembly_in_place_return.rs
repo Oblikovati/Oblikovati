@@ -36,7 +36,7 @@ impl_desktop_owner! {
             projected.push(GuiInPlaceEditState {
                 path: prefix.clone(),
                 occurrence_name: rec.name.clone(),
-                kind: level.kind,
+                kind: crate::runtime::gui_dto_bridge::in_place_kind_to_gui(level.kind),
                 target_document,
             });
         }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model browser tree rendering and context menu for assembly occurrences.
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind as InPlaceComponentKind;
 use crate::{
     GuiAssemblyInPlaceAction, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser,
     GuiShellAction,
 };
 use imgui::{MouseButton, StyleColor, Ui};
-use oblikovati_model::assembly_in_place::InPlaceComponentKind;
 
 const VIRTUAL_ICON_COLOR: [f32; 4] = [0.58, 0.44, 0.96, 1.0];
 

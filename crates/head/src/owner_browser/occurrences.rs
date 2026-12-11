@@ -109,7 +109,7 @@ fn occurrence_row<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         virtual_: occurrence.virtual_,
         bom_default: oblikovati_model::assembly_in_place::default_bom_structure(occurrence),
         bom_override: occurrence.bom_structure.clone(),
-        component_kind,
+        component_kind: crate::runtime::gui_dto_bridge::in_place_kind_to_gui(component_kind),
         deferred,
         error,
         relationships: occurrence

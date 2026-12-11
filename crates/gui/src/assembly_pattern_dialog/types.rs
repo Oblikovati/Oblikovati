@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, pick, preview, and request types for Assembly Component Pattern.
 use crate::GuiCommandState;
-use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::assembly_pattern::{
-    AssemblyCircularOrientation, AssemblyCircularPositioning, AssemblyPatternAxis,
-    AssemblyPatternMode,
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiAssemblyCircularOrientation as AssemblyCircularOrientation,
+    GuiAssemblyCircularPositioning as AssemblyCircularPositioning,
+    GuiAssemblyPatternAxis as AssemblyPatternAxis, GuiAssemblyPatternMode as AssemblyPatternMode,
 };
+use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 
 /// One occurrence pick forwarded from the assembly browser into Pattern Component.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -279,14 +279,25 @@ impl ActiveConstraintDraft {
             .then(|| self.value_text.clone());
         GuiConstraintDialogSnapshot {
             mode: self.mode,
-            tab: self.tab,
+            tab: crate::runtime::gui_dto_bridge::constraint_tab_to_gui(self.tab),
             type_index: self.type_index,
             solution: self.solution,
             active_selector: self.active_selector,
             multiselect: self.multiselect,
-            first_ref: self.first_ref.clone(),
-            second_refs: self.second_refs.clone(),
-            third_ref: self.third_ref.clone(),
+            first_ref: self
+                .first_ref
+                .clone()
+                .map(crate::runtime::gui_dto_bridge::constraint_ref_to_gui),
+            second_refs: self
+                .second_refs
+                .iter()
+                .cloned()
+                .map(crate::runtime::gui_dto_bridge::constraint_ref_to_gui)
+                .collect(),
+            third_ref: self
+                .third_ref
+                .clone()
+                .map(crate::runtime::gui_dto_bridge::constraint_ref_to_gui),
             value_text: self.value_text.clone(),
             value_invalid: self.value_invalid,
             name_text: self.name_text.clone(),
@@ -303,12 +314,14 @@ impl ActiveConstraintDraft {
             ok_enabled: complete,
             apply_enabled: complete && matches!(self.mode, GuiAssemblyConstraintMode::Place),
             status_prompt: self.status_prompt(),
-            unit,
+            unit: crate::runtime::gui_dto_bridge::constraint_unit_to_gui(unit),
             preview_active: complete && self.preview && !self.suppress,
             translucent_preview: self.multiselect && self.second_refs.len() >= 2,
             angle_preview_label,
             warning: self.warning.clone(),
-            warning_focus: self.warning_focus,
+            warning_focus: self
+                .warning_focus
+                .map(crate::runtime::gui_dto_bridge::limit_violation_to_gui),
         }
     }
 

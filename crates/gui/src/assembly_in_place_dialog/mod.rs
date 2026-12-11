@@ -6,15 +6,16 @@ mod subdialogs;
 pub(crate) mod types;
 
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiBomStructure as BomStructure, GuiInPlaceComponentKind as InPlaceComponentKind,
+    next_generated_name, validate_component_name,
+};
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiShellAction, GuiTemplateFolder, GuiTemplateKind, GuiTemplateUnits,
 };
 use imgui::Ui;
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::assembly_in_place::{
-    BomStructure, InPlaceComponentKind, next_generated_name, validate_component_name,
-};
 pub use types::{
     GuiAssemblyInPlaceAction, GuiAssemblyInPlaceState, GuiInPlaceEditState,
     GuiOccurrencePropertiesSnapshot,

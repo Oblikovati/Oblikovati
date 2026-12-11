@@ -104,3 +104,49 @@ fn tsv_export_omits_unchecked_columns() {
     assert!(!header.contains("Thumbnail"));
     assert!(header.contains("Part Number"));
 }
+
+#[test]
+fn bom_labels_columns_and_cell_text_cover_all_variants() {
+    use BomColumnId as Col;
+    use BomViewTab::*;
+    assert_eq!(
+        [ModelData, Structured, PartsOnly].map(BomViewTab::base_label),
+        ["Model Data", "Structured", "Parts Only"]
+    );
+    assert_eq!(
+        [StructuredLevel::FirstLevel, StructuredLevel::AllLevels].map(StructuredLevel::label),
+        ["First Level", "All Levels"]
+    );
+    assert_eq!(
+        [BomNumberingKind::Numeric, BomNumberingKind::Alpha].map(BomNumberingKind::label),
+        ["Numeric", "Alpha"]
+    );
+    assert!(BomAlphaCase::Upper.label() == "Upper" && BomAlphaCase::Lower.label() == "Lower");
+    assert_eq!(Col::model_data_columns().len(), 8);
+    assert_eq!(Col::numbered_view_columns().len(), 9);
+    assert!(
+        BomCustomPropertyType::ALL
+            .iter()
+            .all(|ty| !ty.label().is_empty())
+    );
+    for f in BomExportFileFormat::ALL {
+        let is_wb = f == BomExportFileFormat::SpreadsheetWorkbook;
+        assert!(!f.label().is_empty() && f.supports_spreadsheet_options() == is_wb);
+    }
+    let mut sort = BomSortSpec::default();
+    sort.keys[0].column = Some(Col::Qty);
+    sort.clear();
+    assert_eq!(sort, BomSortSpec::default());
+    let mut row = BomRow {
+        qty: 4,
+        ..Default::default()
+    };
+    row.custom_values.insert("V".into(), "A".into());
+    for c in Col::numbered_view_columns() {
+        assert!(!c.label().is_empty() && c.default_width() > 0.0);
+        let _ = row.cell_text(&c);
+    }
+    let (cv, cx) = (Col::Custom("V".into()), Col::Custom("X".into()));
+    assert!(row.cell_text(&Col::Qty) == "4" && row.cell_text(&cv) == "A");
+    assert!(cv.label() == "V" && cv.default_width() == 110.0 && row.cell_text(&cx).is_empty());
+}

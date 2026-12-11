@@ -4,8 +4,11 @@ use crate::GuiShellAction;
 use crate::assembly_constraint_dialog::types::{
     GuiAssemblyConstraintAction, GuiAssemblyConstraintMode, GuiConstraintDialogSnapshot,
 };
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiAssemblyConstraintTab as AssemblyConstraintTab,
+    GuiAssemblyConstraintUnit as AssemblyConstraintUnit,
+};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::assembly_constraint::{AssemblyConstraintTab, AssemblyConstraintUnit};
 
 const RED_TEXT: [f32; 4] = [0.95, 0.25, 0.25, 1.0];
 const ACTIVE_BTN: [f32; 4] = [0.22, 0.48, 0.78, 1.0];

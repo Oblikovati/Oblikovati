@@ -62,7 +62,8 @@ fn occurrence_search_keeps_nested_ancestors() {
         virtual_: false,
         bom_default: String::new(),
         bom_override: String::new(),
-        component_kind: oblikovati_model::assembly_in_place::InPlaceComponentKind::Part,
+        component_kind:
+            crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::Part,
         deferred: false,
         error: None,
         relationships: Vec::new(),

@@ -7,10 +7,12 @@ use crate::assembly_joint_dialog::types::{
     GuiJointDiagnoseSnapshot, GuiJointDriveSnapshot, GuiJointModifySnapshot,
     GuiJointPromptSnapshot,
 };
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiDriveIncrementMode as DriveIncrementMode, GuiDriveRepetitionMode as DriveRepetitionMode,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::{Condition, StyleColor, Ui};
-use oblikovati_model::assembly_constraint::{DriveIncrementMode, DriveRepetitionMode};
 
 const DRIVE_TITLE: &str = "Drive Joint";
 const MODIFY_TITLE: &str = "Modify Joint";

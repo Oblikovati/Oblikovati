@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient modal dialogs for Export Bill of Materials, BOM Export save window, and export options.
 use super::AssemblyBomDialog;
-use imgui::Ui;
-use oblikovati_model::assembly_bom::{
+use crate::declarative::view_models::assembly_bom::{
     BomExportFileFormat, BomExportOptions, BomViewTab, StructuredLevel,
 };
+use imgui::Ui;
 
 pub(super) const EXPORT_BOM_TITLE: &str = "Export Bill of Materials";
 pub(super) const BOM_EXPORT_SAVE_TITLE: &str = "BOM Export";
