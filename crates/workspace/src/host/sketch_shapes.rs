@@ -21,7 +21,38 @@ pub(super) fn try_add_advanced_shape(
         "bridgeCurve" => add_bridge_curve(doc, geom, args),
         "rectangle" => add_rectangle(doc, geom, args),
         "polyline" => add_polyline(doc, geom, args),
+        "spline" => add_spline(doc, geom, args),
         _ => return None,
+    })
+}
+
+fn add_spline(
+    doc: &mut PartDocument,
+    geom: &mut Sketch2D,
+    args: &AddSketchEntityArgs,
+) -> Result<AddSketchEntityResult, DomainError> {
+    let pts = extract_points(doc, args)?;
+    if pts.len() < 2 {
+        return Err(sketch_err("spline requires at least 2 points"));
+    }
+    let mut pt_ids = Vec::with_capacity(pts.len());
+    for p in pts {
+        let pid = SketchEntityId(doc.base_mut().reservations_mut().allocate()?);
+        geom.add_point(pid, p).map_err(sketch_err)?;
+        pt_ids.push(pid);
+    }
+    let sid = SketchEntityId(doc.base_mut().reservations_mut().allocate()?);
+    let control = args.variant == "controlVertex";
+    geom.add_curve_spline(sid, pt_ids.clone(), args.closed, control)
+        .map_err(sketch_err)?;
+    if args.construction {
+        let _ = geom.set_curve_construction(&[sid], true);
+    }
+    Ok(AddSketchEntityResult {
+        entity_id: sid.0,
+        kind: "spline".into(),
+        point_i_ds: Some(pt_ids.into_iter().map(|id| id.0).collect()),
+        ..AddSketchEntityResult::default()
     })
 }
 

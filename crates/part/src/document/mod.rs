@@ -32,7 +32,7 @@ use std::collections::BTreeMap;
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
 
 /// Secondary Part sections owned privately by [`PartDocument`] and restored by `PartCodec`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct PartExtras {
     pub(crate) assets: DocumentAssets,
     pub(crate) model_states: ModelStateMembers,
@@ -55,6 +55,35 @@ pub(crate) struct PartExtras {
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
+}
+
+impl Default for PartExtras {
+    fn default() -> Self {
+        Self {
+            assets: DocumentAssets::default(),
+            model_states: ModelStateMembers::default(),
+            design_views: PartDesignViews::default(),
+            origin_visibility: OriginVisibility::default(),
+            datum_visibility: BTreeMap::new(),
+            // Use canonical sketch defaults instead of zero-valued DTO fields (#3772).
+            sketch_settings: oblikovati_sketch::SketchSettingsService::default_settings(),
+            freeform_cages: BTreeMap::new(),
+            ipart_factory: None,
+            shape_generator: None,
+            named_views: NamedViews::default(),
+            body_names: BTreeMap::new(),
+            surface_visibility: BTreeMap::new(),
+            symmetry_state: None,
+            diagnostic_shading: None,
+            collections: Vec::new(),
+            next_collection_id: 0,
+            sketch3d: sketch3d_state::WireSketch3dState::default(),
+            preview_picture: None,
+            preview_picture_raw: None,
+            attributes_raw: None,
+            preserved_package: None,
+        }
+    }
 }
 
 /// Bundle of decoded fields used by the private `.opd` codec to restore a [`PartDocument`].
@@ -287,11 +316,11 @@ impl PartDocument {
         self.bump_generation();
     }
 
-    pub(crate) fn sketch_settings(&self) -> &oblikovati_api::types::SketchSettings {
+    pub fn sketch_settings(&self) -> &oblikovati_api::types::SketchSettings {
         &self.extras.sketch_settings
     }
 
-    pub(crate) fn set_sketch_settings(&mut self, settings: oblikovati_api::types::SketchSettings) {
+    pub fn set_sketch_settings(&mut self, settings: oblikovati_api::types::SketchSettings) {
         self.extras.sketch_settings = settings;
         self.bump_generation();
     }
