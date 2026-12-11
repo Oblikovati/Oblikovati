@@ -190,7 +190,7 @@ fn single_through_point_edit_keeps_the_base_and_display_edits_share_the_command(
     args.auto_resize = Some(std::boxed::Box::new(true));
     let reply = redefine(&mut files, &mut source, &args).unwrap();
     assert!(reply.plane.auto_resize);
-    assert_eq!(reply.plane.normal, Some(vec![0.0, -1.0, 0.0]));
+    assert_eq!(reply.plane.normal, Some(vec![0.0, 1.0, 0.0]));
     assert_origin(&files, [50.0, 60.0, 70.0]);
     files.commands(document).unwrap().undo().unwrap();
     assert_origin(&files, [0.0; 3]);
@@ -209,7 +209,7 @@ fn assert_copied_plane(files: &DiscoveryWorkspace, reference: &str) {
     let plane = &plane_rows(files, true)[3];
     super::history::assert_copied_datum_ref(&plane.ref_, reference);
     assert_eq!(plane.origin, Some(vec![50.0, 60.0, 70.0]));
-    assert_eq!(plane.normal, Some(vec![0.0, 1.0, 0.0]));
+    assert_eq!(plane.normal, Some(vec![0.0, -1.0, 0.0]));
 }
 #[test]
 fn group_abort_restores_the_previous_reference_source() {

@@ -58,7 +58,7 @@ fn picker_has_no_fixed_minimum_for_a_small_model() {
     let bounds = Some([[0.; 3], [2., 3., 4.]]);
     assert_eq!(
         picker_extent(SketchPlane::xz(), bounds),
-        Some([[-0.25, -0.5], [2.25, 4.5]])
+        Some([[-0.25, -4.5], [2.25, 0.5]])
     );
     assert!(picker_extent(SketchPlane::xz(), None).is_none());
 }

@@ -289,6 +289,29 @@ impl Fixture {
         body.volume(session.history(), guid).expect("volume")
     }
 
+    pub(crate) fn cap_axis_span_cm(&mut self, feature_id: u64, axis: usize) -> [f64; 2] {
+        self.replay.ensure_part(&mut self.files, self.doc).unwrap();
+        let session = self.files.workspace().session(self.doc).unwrap();
+        let guid = self
+            .files
+            .workspace()
+            .identity(self.doc)
+            .unwrap()
+            .internal_name;
+        let current = self.replay.current_part(&self.files, self.doc).unwrap();
+        let body = current.body(FeatureId(feature_id)).expect("feature body");
+        let mut values: Vec<f64> = body
+            .face_reference_keys(session.history(), guid)
+            .unwrap()
+            .iter()
+            .filter_map(|key| body.face_plane(session.history(), guid, key).ok())
+            .filter(|plane| plane.normal()[axis].abs() > 0.99)
+            .map(|plane| plane.recipe().origin[axis])
+            .collect();
+        values.sort_by(f64::total_cmp);
+        [*values.first().unwrap(), *values.last().unwrap()]
+    }
+
     pub(crate) fn solid_body_keys_hex(&mut self) -> Vec<String> {
         self.replay
             .ensure_part(&mut self.files, self.doc)

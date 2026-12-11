@@ -255,6 +255,6 @@ fn offset_on_xz_origin_has_the_analytic_normal_and_distance() {
         .unwrap();
     let row = &plane_rows(&files, true)[3];
     assert!(row.healthy);
-    assert_eq!(row.origin, Some(vec![0.0, -30.0, 0.0]));
-    assert_eq!(row.normal, Some(vec![0.0, -1.0, 0.0]));
+    assert_eq!(row.origin, Some(vec![0.0, 30.0, 0.0]));
+    assert_eq!(row.normal, Some(vec![0.0, 1.0, 0.0]));
 }
