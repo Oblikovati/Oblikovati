@@ -127,8 +127,8 @@ fn then_ok_is_disabled(world: &mut BddWorld) {
         return;
     }
     assert!(
-        world.sketch.active_sketch3d_id.is_some(),
-        "expected an active drawing, assembly, or 3D sketch dialog"
+        world.sketch.active_sketch3d_id.is_some() || world.process.is_some(),
+        "expected an active drawing, assembly, 3D sketch, or part dialog"
     );
 }
 
@@ -143,8 +143,8 @@ fn then_cancel_is_enabled(world: &mut BddWorld) {
         return;
     }
     assert!(
-        world.sketch.active_sketch3d_id.is_some(),
-        "expected an active drawing, assembly, or 3D sketch dialog"
+        world.sketch.active_sketch3d_id.is_some() || world.process.is_some(),
+        "expected an active drawing, assembly, 3D sketch, or part dialog"
     );
 }
 

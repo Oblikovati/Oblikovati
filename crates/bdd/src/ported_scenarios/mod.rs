@@ -4,6 +4,7 @@
 mod assembly;
 mod drawing;
 mod sketch3d;
+mod solid_model;
 
 use crate::areas::{BddArea, PortedScenario};
 
@@ -17,17 +18,12 @@ const SKETCH: &[PortedScenario] = &[PortedScenario {
     scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
 }];
 
-const SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "projection-fixtures/projection-fixtures.feature",
-    scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
-}];
-
 /// Return the ported pinned scenarios for `area`.
 pub const fn for_area(area: BddArea) -> &'static [PortedScenario] {
     match area {
         BddArea::Application => APPLICATION,
         BddArea::Sketch => SKETCH,
-        BddArea::SolidModel => SOLID_MODEL,
+        BddArea::SolidModel => solid_model::SCENARIOS,
         BddArea::Assembly => assembly::SCENARIOS,
         BddArea::Drawing => drawing::SCENARIOS,
         BddArea::Sketch3d => sketch3d::SCENARIOS,
