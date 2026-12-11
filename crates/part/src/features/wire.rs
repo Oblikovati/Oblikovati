@@ -216,6 +216,10 @@ fn route_add_modify_kind(
         | "meshOffset" | "fitNurbsFromMesh" => {
             crate::features::wire_surfacing_mesh::wire_add_surfacing_mesh(doc, kind, p)
         }
+        "deformSurface" | "latticeFfd" | "bendDeform" | "twistDeform" | "taperDeform"
+        | "stretchDeform" => {
+            crate::features::wire_surfacing_deform::wire_add_surfacing_deform(doc, kind, p)
+        }
         other => Err(wire_err(
             "add feature kind",
             format!("supported kind, got {other:?}"),

@@ -71,6 +71,12 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::MeshHoleFill
         | K::MeshOffset
         | K::FitNurbsFromMesh => super::sections_f08_f13::build_f11_sections(kind),
+        K::LatticeFfd
+        | K::BendDeform
+        | K::TwistDeform
+        | K::TaperDeform
+        | K::StretchDeform
+        | K::CanvasMarkup => super::sections_f08_f13::build_f12_sections(kind),
     }
 }
 
