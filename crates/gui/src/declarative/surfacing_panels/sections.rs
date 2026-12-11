@@ -77,6 +77,11 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::TaperDeform
         | K::StretchDeform
         | K::CanvasMarkup => super::sections_f08_f13::build_f12_sections(kind),
+        K::LayerCollections
+        | K::DisplayStyle
+        | K::StudioLighting
+        | K::StageWorkspace
+        | K::TurntableAnimation => super::sections_f08_f13::build_f13_sections(kind),
     }
 }
 

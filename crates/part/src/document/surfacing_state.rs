@@ -70,6 +70,27 @@ impl PartDocument {
         self.extras.diagnostic_shading = Some(args);
         self.bump_generation();
     }
+
+    /// Read all Model Browser body collections / studio layers on this part.
+    pub fn collections(&self) -> &[oblikovati_api::wire::BodyCollectionInfo] {
+        &self.extras.collections
+    }
+
+    /// Allocate the next unique collection id (`c1`, `c2`, ...).
+    pub(crate) fn allocate_collection_id(&mut self) -> String {
+        self.extras.next_collection_id += 1;
+        format!("c{}", self.extras.next_collection_id)
+    }
+
+    /// Mutably borrow the Model Browser collections list and bump document generation.
+    pub(crate) fn mutate_collections<R>(
+        &mut self,
+        f: impl FnOnce(&mut Vec<oblikovati_api::wire::BodyCollectionInfo>) -> R,
+    ) -> R {
+        let out = f(&mut self.extras.collections);
+        self.bump_generation();
+        out
+    }
 }
 
 fn default_symmetry_state() -> SymmetryState {

@@ -4,7 +4,20 @@
 
 use super::wire_server::{WireRequest, WireResponse};
 use crate::scripts::ScriptDocumentOwner;
-use oblikovati_api::wire::{AddFeatureArgs, FeatureInfo, METHOD_FEATURES_ADD};
+use oblikovati_api::{
+    types::{
+        DisplayModeEnum, HIDDEN_EDGE_RENDERING, ILLUSTRATION_RENDERING, MONOCHROME_RENDERING,
+        REALISTIC_RENDERING, SHADED_RENDERING, SHADED_WITH_EDGES_RENDERING,
+        SHADED_WITH_HIDDEN_EDGES_RENDERING, TECHNICAL_ILLUSTRATION_RENDERING, WATERCOLOR_RENDERING,
+        WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING, WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
+    },
+    wire::{
+        AddFeatureArgs, DisplayModeInfo, DisplayModeView, FeatureInfo, ListDisplayModesResult,
+        METHOD_FEATURES_ADD, METHOD_VIEW_GET_DISPLAY_MODE, METHOD_VIEW_GET_SHADOWS,
+        METHOD_VIEW_LIST_DISPLAY_MODES, METHOD_VIEW_SET_DISPLAY_MODE, METHOD_VIEW_SET_SHADOWS,
+        SetDisplayModeArgs, ShadowSettings,
+    },
+};
 use oblikovati_model::{
     feature::surfacing_feature::{
         SurfacingDeformKind, SurfacingFeatureDefinition, SurfacingMeshKind, SurfacingOperation,
@@ -13,6 +26,127 @@ use oblikovati_model::{
 };
 use serde::Deserialize;
 use serde_json::Value;
+
+const STUDIO_DISPLAY_MODES: [(DisplayModeEnum, &str); 12] = [
+    (SHADED_RENDERING, "Shaded"),
+    (SHADED_WITH_EDGES_RENDERING, "Shaded with Edges"),
+    (
+        SHADED_WITH_HIDDEN_EDGES_RENDERING,
+        "Shaded with Hidden Edges",
+    ),
+    (WIREFRAME_RENDERING, "Wireframe"),
+    (WIREFRAME_NO_HIDDEN_EDGES, "Wireframe with Visible Edges"),
+    (
+        WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
+        "Wireframe with Hidden Edges",
+    ),
+    (HIDDEN_EDGE_RENDERING, "Hidden Edge"),
+    (REALISTIC_RENDERING, "Realistic"),
+    (ILLUSTRATION_RENDERING, "Illustration"),
+    (TECHNICAL_ILLUSTRATION_RENDERING, "Technical Illustration"),
+    (MONOCHROME_RENDERING, "Monochrome"),
+    (WATERCOLOR_RENDERING, "Watercolor"),
+];
+
+/// Session-persistent display mode and studio shadow state for `NativeAutomation` (#4260).
+pub(super) struct RuntimeStudioViewState {
+    display_mode: DisplayModeEnum,
+    shadows: ShadowSettings,
+}
+
+impl Default for RuntimeStudioViewState {
+    fn default() -> Self {
+        Self {
+            display_mode: SHADED_WITH_EDGES_RENDERING,
+            shadows: ShadowSettings::default(),
+        }
+    }
+}
+
+impl RuntimeStudioViewState {
+    /// Persist `view.{get,set,list}DisplayMode` and `view.{get,set}Shadows` across RPC calls.
+    pub(super) fn try_dispatch(
+        &mut self,
+        req: &WireRequest,
+        payload: &[u8],
+    ) -> Option<WireResponse> {
+        let val = match req.method.as_str() {
+            METHOD_VIEW_GET_DISPLAY_MODE => {
+                let name = display_mode_label(self.display_mode).unwrap_or("Shaded with Edges");
+                serde_json::to_value(DisplayModeView {
+                    mode: self.display_mode,
+                    name: name.to_owned(),
+                })
+                .map_err(|e| e.to_string())
+            }
+            METHOD_VIEW_SET_DISPLAY_MODE => self.set_display_mode(payload),
+            METHOD_VIEW_LIST_DISPLAY_MODES => {
+                let modes: Vec<DisplayModeInfo> = STUDIO_DISPLAY_MODES
+                    .iter()
+                    .map(|&(mode, name)| DisplayModeInfo {
+                        mode,
+                        name: name.to_owned(),
+                        active: mode == self.display_mode,
+                    })
+                    .collect();
+                serde_json::to_value(ListDisplayModesResult { modes: Some(modes) })
+                    .map_err(|e| e.to_string())
+            }
+            METHOD_VIEW_GET_SHADOWS => {
+                serde_json::to_value(&self.shadows).map_err(|e| e.to_string())
+            }
+            METHOD_VIEW_SET_SHADOWS => self.set_shadows(payload),
+            _ => return None,
+        };
+        Some(match val {
+            Ok(v) => WireResponse::ok(req.id, v),
+            Err(err) => WireResponse::err(req.id, err),
+        })
+    }
+
+    fn set_display_mode(&mut self, payload: &[u8]) -> Result<Value, String> {
+        let args: SetDisplayModeArgs =
+            serde_json::from_slice(payload).map_err(|e| format!("view.setDisplayMode: {e}"))?;
+        let name = display_mode_label(args.mode).ok_or_else(|| {
+            format!(
+                "view.setDisplayMode: unknown DisplayModeEnum {}",
+                args.mode.0
+            )
+        })?;
+        self.display_mode = args.mode;
+        serde_json::to_value(DisplayModeView {
+            mode: args.mode,
+            name: name.to_owned(),
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    fn set_shadows(&mut self, payload: &[u8]) -> Result<Value, String> {
+        let shadows: ShadowSettings =
+            serde_json::from_slice(payload).map_err(|e| format!("view.setShadows: {e}"))?;
+        if !shadows.density.is_finite() || !(0.0..=1.0).contains(&shadows.density) {
+            return Err(format!(
+                "view.setShadows density {}: expected finite value in [0.0, 1.0]",
+                shadows.density
+            ));
+        }
+        if !shadows.softness.is_finite() || !(0.0..=1.0).contains(&shadows.softness) {
+            return Err(format!(
+                "view.setShadows softness {}: expected finite value in [0.0, 1.0]",
+                shadows.softness
+            ));
+        }
+        self.shadows = shadows.clone();
+        serde_json::to_value(&shadows).map_err(|e| e.to_string())
+    }
+}
+
+fn display_mode_label(mode: DisplayModeEnum) -> Option<&'static str> {
+    STUDIO_DISPLAY_MODES
+        .iter()
+        .find(|&&(m, _)| m == mode)
+        .map(|&(_, name)| name)
+}
 
 /// Intercept `features.add` for F11/F12 surfacing kinds not present in frozen `crates/automation`.
 pub(super) fn try_dispatch_runtime_surfacing<D: ScriptDocumentOwner>(
