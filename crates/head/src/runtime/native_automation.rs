@@ -41,6 +41,7 @@ pub(crate) struct NativeAutomation {
     server: Option<AutomationTcpServer>,
     updater: RuntimeUpdater,
     catalog: oblikovati_command_core::CommandCatalog,
+    studio_view: super::surfacing_wire::RuntimeStudioViewState,
     auto_update_check: bool,
     startup_update_checked: bool,
 }
@@ -63,6 +64,7 @@ impl NativeAutomation {
             server,
             updater,
             catalog,
+            studio_view: super::surfacing_wire::RuntimeStudioViewState::default(),
             auto_update_check,
             startup_update_checked: false,
         })
@@ -194,6 +196,9 @@ impl NativeAutomation {
         if let Some(reply) =
             super::sketch_drag_wire::try_dispatch_certified_sketch_drag(req, &payload, owner)
         {
+            return reply;
+        }
+        if let Some(reply) = self.studio_view.try_dispatch(req, &payload) {
             return reply;
         }
         if let Some(reply) =

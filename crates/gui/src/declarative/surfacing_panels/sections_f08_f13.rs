@@ -399,3 +399,78 @@ pub(super) fn build_f12_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f13_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::LayerCollections => vec![section(
+            "layer_collections",
+            "Studio Layer Collections",
+            vec![
+                selector("bodies", "Assigned Bodies", SelectorKind::Body, 0, None),
+                toggle("visible", "Layer Visible", true),
+                toggle("reference_lock", "Reference Lock", false),
+            ],
+        )],
+        K::DisplayStyle => vec![section(
+            "display_style",
+            "Viewport Display & Shadows",
+            vec![
+                choice(
+                    "shading",
+                    "Display Mode",
+                    &["Shaded with Edges", "Shaded", "Wireframe", "Realistic"],
+                    "Shaded with Edges",
+                ),
+                toggle("ground_shadows", "Ground Shadows", true),
+                toggle("ambient_shadows", "Ambient Occlusion", true),
+            ],
+        )],
+        K::StudioLighting => vec![section(
+            "studio_lighting",
+            "Studio IBL & Key Lighting",
+            vec![
+                choice(
+                    "rig",
+                    "Lighting Style",
+                    &["Warm Studio", "Cool Showroom", "Two Lights", "Outdoor"],
+                    "Warm Studio",
+                ),
+                quantity(
+                    "shadow_density",
+                    "Shadow Density",
+                    Dimension::Unitless,
+                    "0.6",
+                ),
+                quantity(
+                    "shadow_softness",
+                    "Shadow Softness",
+                    Dimension::Unitless,
+                    "0.4",
+                ),
+            ],
+        )],
+        K::StageWorkspace => vec![section(
+            "stage_workspace",
+            "Studio Stage & Variants",
+            vec![
+                choice(
+                    "floor",
+                    "Stage Floor",
+                    &["Reflective", "Matte", "Grid Only", "Hidden"],
+                    "Reflective",
+                ),
+                toggle("ground_reflections", "Ground Reflections", true),
+            ],
+        )],
+        K::TurntableAnimation => vec![section(
+            "turntable_anim",
+            "Turntable Presentation",
+            vec![
+                quantity("duration_s", "Duration (s)", Dimension::Unitless, "8.0"),
+                quantity("fps", "Frame Rate", Dimension::Unitless, "30"),
+                toggle("loop_playback", "Loop Turntable", true),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}

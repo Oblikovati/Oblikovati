@@ -42,6 +42,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) camera: CameraState,
     pub(crate) camera_projection: ProjectionTypeEnum,
     pub(crate) display_mode: DisplayModeEnum,
+    pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
 }
@@ -63,6 +64,7 @@ impl WorkspaceState {
             camera: CameraState::default(),
             camera_projection: ORTHOGRAPHIC_PROJECTION,
             display_mode: SHADED_WITH_EDGES_RENDERING,
+            shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,
         };
@@ -125,6 +127,14 @@ impl WorkspaceState {
 
     pub(crate) fn set_display_mode(&mut self, mode: DisplayModeEnum) {
         self.display_mode = mode;
+    }
+
+    pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
+        &self.shadows
+    }
+
+    pub(crate) fn set_shadows(&mut self, shadows: oblikovati_api::wire::ShadowSettings) {
+        self.shadows = shadows;
     }
 
     pub(crate) fn camera_projection(&self) -> ProjectionTypeEnum {

@@ -96,6 +96,12 @@ pub enum SurfacingPanelKind {
     TaperDeform,
     StretchDeform,
     CanvasMarkup,
+    // F13 (#4260): Studio Shell, Layers, Display, Visualization, Animation & Menus
+    LayerCollections,
+    DisplayStyle,
+    StudioLighting,
+    StageWorkspace,
+    TurntableAnimation,
 }
 
 impl SurfacingPanelKind {
@@ -173,6 +179,11 @@ impl SurfacingPanelKind {
         Self::TaperDeform,
         Self::StretchDeform,
         Self::CanvasMarkup,
+        Self::LayerCollections,
+        Self::DisplayStyle,
+        Self::StudioLighting,
+        Self::StageWorkspace,
+        Self::TurntableAnimation,
     ];
 
     /// Canonical command ID for this surfacing panel.
