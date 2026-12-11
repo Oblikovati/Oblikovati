@@ -3,7 +3,7 @@
 
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, AssemblyCommandSlice};
+use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::EvaluatedPart;
@@ -66,7 +66,10 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    if method == METHOD_ASSEMBLY_OCCURRENCES || ASSEMBLY_COMMAND_METHODS.contains(&method) {
+    if method == METHOD_ASSEMBLY_OCCURRENCES
+        || ASSEMBLY_COMMAND_METHODS.contains(&method)
+        || ASSEMBLY_EXTRA_METHODS.contains(&method)
+    {
         return Some(dispatch_assembly(ws, method, request));
     }
     if DRAWING_COMMAND_METHODS.contains(&method) || is_drawing_extra(method) {
@@ -105,6 +108,20 @@ fn assembly_mutates_references(method: &str) -> bool {
     )
 }
 
+fn is_assembly_read_only(method: &str) -> bool {
+    matches!(
+        method,
+        METHOD_ASSEMBLY_OCCURRENCES
+            | METHOD_ASSEMBLY_OPTIONS_GET
+            | METHOD_ASSEMBLY_BOM_VIEW
+            | METHOD_ASSEMBLY_BOM_EXPORT
+            | METHOD_ASSEMBLY_CONSTRAINTS_LIST
+            | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
+            | METHOD_ASSEMBLY_JOINTS_LIST
+            | METHOD_ASSEMBLY_PATTERN_LIST
+    )
+}
+
 fn dispatch_assembly(
     ws: &mut WorkspaceState,
     method: &str,
@@ -112,7 +129,7 @@ fn dispatch_assembly(
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
-    if method == METHOD_ASSEMBLY_OCCURRENCES {
+    if is_assembly_read_only(method) {
         let doc = ws
             .document(id)
             .and_then(OpenDocument::as_assembly)

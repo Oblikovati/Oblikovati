@@ -17,6 +17,7 @@ mod codec;
 #[cfg(test)]
 mod coverage_tests;
 mod document;
+mod document_ops;
 mod eval;
 mod express;
 mod slices;
@@ -41,7 +42,9 @@ pub use express::{
     AssemblyLoadMode, AssemblySourceRecord, ExpressSourceState, SavedAssemblyTriangle,
     SavedAssemblyView,
 };
-pub use slices::{ASSEMBLY_COMMAND_METHODS, AssemblyCommandKind, AssemblyCommandSlice};
+pub use slices::{
+    ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandKind, AssemblyCommandSlice,
+};
 
 /// Temporary narrow bridge for legacy horizontal crates (`model`, `persistence`, `session`)
 /// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.

@@ -4,8 +4,11 @@
 mod spec;
 mod tool;
 mod wire;
+mod wire_occurrences;
+mod wire_patterns;
+mod wire_relations;
 
-pub use wire::ASSEMBLY_COMMAND_METHODS;
+pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
