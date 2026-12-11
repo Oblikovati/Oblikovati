@@ -23,15 +23,14 @@ pub(crate) const MIN_WIRED_METHODS: usize = 685;
 /// enforced exclusively on strict black-box `crates/bdd` (`crates/bdd-legacy` deleted in #4308).
 pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
 
-/// Non-increasing production `.rs` file-count ceilings on frozen `#4298` legacy surfaces.
-/// Prevents adding new production files under a `<80%` legacy coverage floor; all new work
-/// belongs in `>80%` Bounded-Context crates, `crates/gui/src/declarative/`, or `crates/head/src/runtime/`.
-pub(crate) const FROZEN_LEGACY_SURFACES: &[(&str, Option<&str>, usize)] = &[
-    ("crates/model", None, 171),
-    ("crates/session", None, 168),
-    ("crates/automation", None, 379),
-    ("crates/gui", Some("declarative"), 914),
-    ("crates/head", Some("runtime"), 627),
+/// Retired M50 legacy horizontal strangler crate paths that must never return (`#4308`).
+pub(crate) const RETIRED_LEGACY_CRATES: &[&str] = &[
+    "crates/bdd-legacy",
+    "crates/model",
+    "crates/session",
+    "crates/automation",
+    "crates/persistence",
+    "crates/martensite",
 ];
 
 /// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.
@@ -160,8 +159,8 @@ pub(crate) fn check_global_ratchets(
 ) -> BuildResult<()> {
     check_required_crates(workspace, violations);
     check_method_ratchet(summaries, violations);
+    check_retired_legacy_crates(root, violations);
     check_bdd_binding_ratchet(root, violations)?;
-    check_frozen_legacy_surfaces(root, violations)?;
     check_fixture_ratchet(root, violations)
 }
 
@@ -193,13 +192,17 @@ fn check_method_ratchet(
     }
 }
 
-fn check_bdd_binding_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
-    if root.join("crates/bdd-legacy").exists() {
-        violations.push(
-            "Ratchet: retired crate crates/bdd-legacy must not exist (#4308; add all BDD suites to crates/bdd)"
-                .into(),
-        );
+pub(crate) fn check_retired_legacy_crates(root: &Path, violations: &mut Vec<String>) {
+    for &rel in RETIRED_LEGACY_CRATES {
+        if root.join(rel).exists() {
+            violations.push(format!(
+                "Ratchet: retired legacy crate {rel} must not exist (#4308)"
+            ));
+        }
     }
+}
+
+fn check_bdd_binding_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
     let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
     if bdd.bindings < MIN_BDD_STEP_BINDINGS {
         violations.push(format!(
@@ -218,49 +221,6 @@ fn check_fixture_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResu
         ));
     }
     Ok(())
-}
-
-pub(crate) fn check_frozen_legacy_surfaces(
-    root: &Path,
-    violations: &mut Vec<String>,
-) -> BuildResult<()> {
-    for &(pkg_rel, excluded_subdir, ceiling) in FROZEN_LEGACY_SURFACES {
-        let count = count_frozen_surface_prod_files(root, pkg_rel, excluded_subdir)?;
-        if count > ceiling {
-            let label = match excluded_subdir {
-                Some(sub) => format!("{pkg_rel}/src (outside {sub}/)"),
-                None => format!("{pkg_rel}/src"),
-            };
-            violations.push(format!(
-                "Ratchet: frozen #4298 legacy surface {label} grew to {count} production .rs files (ceiling is {ceiling}; place new code in a >80% Bounded-Context crate, crates/gui/src/declarative/, or crates/head/src/runtime/)"
-            ));
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn count_frozen_surface_prod_files(
-    root: &Path,
-    pkg_rel: &str,
-    excluded_subdir: Option<&str>,
-) -> BuildResult<usize> {
-    let pkg_dir = root.join(pkg_rel);
-    let src_dir = pkg_dir.join("src");
-    if !src_dir.is_dir() {
-        return Ok(0);
-    }
-    let excluded_path = excluded_subdir.map(|sub| src_dir.join(sub));
-    let count = source_files(&src_dir)?
-        .into_iter()
-        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("rs"))
-        .filter(|path| {
-            excluded_path
-                .as_ref()
-                .is_none_or(|ex| !path.starts_with(ex))
-        })
-        .filter(|path| !crate::coverage::is_test_source(&pkg_dir, path))
-        .count();
-    Ok(count)
 }
 
 pub(crate) fn count_cad_fixtures(root: &Path) -> BuildResult<usize> {

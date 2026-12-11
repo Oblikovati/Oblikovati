@@ -8,40 +8,36 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
 [package.metadata.oblikovati]
 requires-display = true
+
 [lints.rust]
 unsafe_code = "deny"
+
 [lints.clippy]
 all = "warn"
+
 [features]
 test-support = [
     "oblikovati-gui/test-support",
     "oblikovati-viewport/test-support",
-    "oblikovati-model/test-support",
 ]
+
 [dependencies]
 png = "=0.17.16"
-flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
 tempfile = "=3.27.0"
 oblikovati-addin-host = { path = "../addin-host" }
 oblikovati-command-core = { path = "../command-core" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-workspace = { path = "../workspace" }
 oblikovati-gui = { path = "../gui" }
-oblikovati-martensite = { path = "../martensite" }
-oblikovati-drawing = { path = "../drawing" }
 oblikovati-cli = { path = "../cli" }
 oblikovati-script = { path = "../script" }
 oblikovati-viewport = { path = "../viewport" }
-oblikovati-automation = { path = "../automation" }
-oblikovati-model = { path = "../model" }
-oblikovati-session = { path = "../session" }
-oblikovati-persistence = { path = "../persistence" }
 oblikovati-api.workspace = true
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
-sha2 = "=0.10.9"
 accesskit = "=0.25.1"
 
 [[bin]]
@@ -56,8 +52,6 @@ path = "tests/main.rs"
 oblikovati-addin-host = { path = "../addin-host", features = ["test-support"] }
 oblikovati-gui = { path = "../gui", features = ["test-support"] }
 oblikovati-head = { path = ".", features = ["test-support"] }
-oblikovati-model = { path = "../model", features = ["test-support"] }
-oblikovati-solve = { path = "../solve" }
 oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
 tempfile = "=3.27.0"
 

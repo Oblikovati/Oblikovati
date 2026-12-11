@@ -13,8 +13,11 @@ fn invoke(arguments: &[&str], display: Option<&str>) -> Output {
 }
 #[test]
 fn native_head_smoke_and_library_root_complete_on_local_linux() {
-    let summary =
-        oblikovati_head::run_native(oblikovati_head::HeadOptions { frames: Some(3) }).unwrap();
+    let summary = oblikovati_head::run_desktop_documents(
+        oblikovati_head::HeadOptions { frames: Some(3) },
+        &[],
+    )
+    .unwrap();
     assert_eq!(summary.attempts, 3);
     assert!(summary.completed > 0);
     let output = invoke(&["--frames", "3"], None);

@@ -3,31 +3,20 @@
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+#[allow(unsafe_code)]
+mod addin_bridge;
 mod command_state;
 pub mod display_host;
 mod drawing_canvas;
 mod events;
-pub(crate) mod gui_dto_bridge;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod native_automation;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
 mod shell_actions;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod sketch_drag_wire;
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_os = "macos",
-    target_arch = "wasm32"
-))]
-pub mod sketch_overlay;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod surfacing_wire;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -438,6 +427,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             focused: None,
             prompt: None,
         }
+    }
+
+    /// Update the status bar text shown at the bottom of the desktop shell.
+    pub(crate) fn set_status_message(&mut self, message: String) {
+        self.status_message = message;
+    }
+
+    /// Borrow a canonical [`oblikovati_workspace::WorkspaceHost`] backed by this runtime.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    pub(crate) fn workspace_host(&mut self) -> oblikovati_workspace::WorkspaceHost<'_, F> {
+        oblikovati_workspace::WorkspaceHost::new(
+            &mut self.workspace,
+            &mut self.guids,
+            &self.version,
+        )
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
