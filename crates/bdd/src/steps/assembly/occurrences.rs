@@ -77,6 +77,13 @@ fn then_command_is_checked(world: &mut BddWorld, command: String) {
 #[then(regex = r"^(Visibility|Grounded|Enabled|Suppress) has no checkmark$")]
 #[then(regex = r"^(Visibility|Grounded|Enabled|Suppress) is not checked in the context menu$")]
 fn then_command_is_unchecked(world: &mut BddWorld, command: String) {
+    if command == "Suppress"
+        && world.assembly.context_menu.is_none()
+        && let Some(panel) = world.assembly.active_panel.as_ref()
+    {
+        assert_eq!(panel.flags.get("suppress"), Some(&false));
+        return;
+    }
     assert_eq!(world.assembly.context_menu.as_deref(), Some("occurrence"));
     assert!(
         !world.assembly.command_checked(&command),

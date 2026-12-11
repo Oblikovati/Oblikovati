@@ -9,4 +9,5 @@ mod browser_placement;
 mod copy_mirror_pattern;
 mod doc_basics;
 mod doc_saving;
+mod in_place_joints;
 mod occurrences;
