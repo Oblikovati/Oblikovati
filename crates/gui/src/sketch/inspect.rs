@@ -112,11 +112,11 @@ pub struct GuiSketchContext {
     /// The point the menu's Center Point row acts on; none on empty canvas.
     pub point: Option<u64>,
     /// The placed block under the context pointer, when one was hit.
-    pub block: Option<oblikovati_model::sketch::SketchEntityId>,
+    pub block: Option<oblikovati_foundation::SketchLocalEntityId>,
     /// The authored text hit by the context pointer.
-    pub text: Option<oblikovati_model::sketch::SketchEntityId>,
+    pub text: Option<oblikovati_foundation::SketchLocalEntityId>,
     /// The geometric constraint whose displayed glyph was hit.
-    pub glyph: Option<oblikovati_model::sketch::SketchConstraintId>,
+    pub glyph: Option<oblikovati_foundation::SketchConstraintId>,
     /// Exact overlapping glyphs captured when this context opened.
     pub glyph_candidates: Vec<crate::GuiConstraintCandidate>,
     /// Whether curvature is shown for the curve under the pointer, when supported.
@@ -131,11 +131,11 @@ pub struct GuiSketchContext {
     /// Whether the selected or targeted dimension is currently driven (reference).
     pub driven_dimension: bool,
     /// Dimensions within reach; listed before curves in Select Other.
-    pub dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
+    pub dimension_candidates: Vec<oblikovati_foundation::SketchConstraintId>,
     /// Every entity within reach; two or more is what Select Other is for.
     pub candidates: Vec<GuiSketchCandidate>,
     /// Nearby visible constraint glyphs offered alongside entities in Select Other.
-    pub constraint_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
+    pub constraint_candidates: Vec<oblikovati_foundation::SketchConstraintId>,
     /// Geometric relations owned by the curve under the context pointer.
     pub relations: Vec<GuiSketchRelation>,
     /// Active selection kind when right-clicking empty sketch space.
@@ -145,12 +145,12 @@ pub struct GuiSketchContext {
     /// Interpolation-spline curve or fit-point/handle actions for this context.
     pub spline: crate::GuiSplineContext,
     /// Projected geometry entity under the context pointer, when Break Link / Replace Reference apply.
-    pub projected_entity: Option<oblikovati_model::sketch::SketchEntityId>,
+    pub projected_entity: Option<oblikovati_foundation::SketchLocalEntityId>,
 }
 /// One identifiable selectable under the sketch context pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiSketchCandidate {
-    pub entity: oblikovati_model::sketch::SketchEntityId,
+    pub entity: oblikovati_foundation::SketchLocalEntityId,
     pub label: String,
 }
 /// One geometric relation resolved from the picked curve.

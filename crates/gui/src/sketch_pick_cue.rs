@@ -6,8 +6,8 @@ use crate::GuiFrameRequest;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiPickCueCandidate {
     pub label: String,
-    pub entity: Option<oblikovati_model::sketch::SketchEntityId>,
-    pub handle: Option<(oblikovati_model::sketch::SketchEntityId, usize)>,
+    pub entity: Option<oblikovati_foundation::SketchLocalEntityId>,
+    pub handle: Option<(oblikovati_foundation::SketchLocalEntityId, usize)>,
 }
 
 /// A type cue anchored to the sketch plane at the picked position.

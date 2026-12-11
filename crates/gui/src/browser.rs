@@ -30,7 +30,7 @@ pub(crate) mod drawing_tree;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 #[path = "browser_types.rs"]
 mod browser_types;

@@ -83,13 +83,13 @@ pub enum GuiSketchGeometryFormatAction {
     ToggleShowFormat,
     RegisterLoadedLineType(String),
     OpenBlockInstanceProperties {
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
     },
     SetBlockInstanceStyle {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
         style: crate::GuiSketchLineStyle,
     },
     SetBlockDefinitionStyle {

@@ -55,12 +55,12 @@ pub enum GuiWorkPlanePick {
     TopologyEdge(Vec<u8>),
     TopologyVertex(Vec<u8>),
     SpatialCurve(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        oblikovati_model::sketch::SketchEntityId,
+        oblikovati_foundation::DocumentSketchId,
+        oblikovati_foundation::SketchLocalEntityId,
     ),
     SpatialCurveEndpoint(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        oblikovati_model::sketch::SketchEntityId,
+        oblikovati_foundation::DocumentSketchId,
+        oblikovati_foundation::SketchLocalEntityId,
         bool,
     ),
 }

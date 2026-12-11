@@ -65,7 +65,7 @@ impl BendNotice {
 mod tests {
     use super::*;
     use crate::{GuiBrowserSketch, GuiModelBrowser};
-    use oblikovati_model::document_sketch::DocumentSketchId;
+    use oblikovati_foundation::DocumentSketchId;
 
     fn state() -> GuiCommandState {
         GuiCommandState {

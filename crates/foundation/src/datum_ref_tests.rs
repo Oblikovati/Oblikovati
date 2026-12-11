@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::{DatumFeatureId, DatumReference, DocumentGuid};
+use crate::{
+    DatumFeatureId, DatumReference, DocumentGuid, DocumentSketchId, SketchConstraintId,
+    SketchLocalEntityId,
+};
 
 fn sample_guid(text: &str) -> DocumentGuid {
     text.parse().unwrap()
@@ -43,4 +46,14 @@ fn rejects_unqualified_wrong_document_and_malformed_inputs() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn sketch_local_ids_preserve_debug_and_ordering() {
+    assert_eq!(
+        format!("{:?}", SketchLocalEntityId(42)),
+        "SketchEntityId(42)"
+    );
+    assert!(DocumentSketchId(1) < DocumentSketchId(2));
+    assert!(SketchConstraintId(3) < SketchConstraintId(4));
 }

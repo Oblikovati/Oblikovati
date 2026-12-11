@@ -100,7 +100,7 @@ pub enum GuiSketchTextAction {
     Cancel,
     Edit {
         token: u64,
-        entity: oblikovati_model::sketch::SketchEntityId,
+        entity: oblikovati_foundation::SketchLocalEntityId,
     },
 }
 

@@ -13,6 +13,9 @@ mod origin_visibility;
 mod panel;
 mod repl;
 mod router;
+mod sketch_selection;
+#[cfg(test)]
+mod sketch_selection_tests;
 mod slice;
 mod theme;
 mod tool;
@@ -22,6 +25,7 @@ use serde_json as _;
 
 pub use application_options::{
     PartApplicationOptions, PartPreferenceAccess, SketchApplicationOptions, SketchPreferenceAccess,
+    default_sketch_settings,
 };
 pub use application_prompts::{
     ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
@@ -56,6 +60,7 @@ pub use router::{
     RouteDecision, RouterContext, ShortcutChord, TriggerMode, is_dimension_input_key,
     is_modifier_key, is_printable_key,
 };
+pub use sketch_selection::ViewportSketchSelection;
 pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
     WireDispatchFn, WireEndpoint, WireHandler,

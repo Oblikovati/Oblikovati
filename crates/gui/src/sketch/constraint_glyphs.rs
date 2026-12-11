@@ -5,9 +5,9 @@ use crate::GuiFrameRequest;
 /// One relation's mark at its window pixel; example: `H` beside a horizontal line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiConstraintGlyph {
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
-    pub related: Vec<oblikovati_model::sketch::SketchEntityId>,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
+    pub constraint: oblikovati_foundation::SketchConstraintId,
+    pub related: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub pixel: [i32; 2],
     pub text: String,
     pub selected: bool,
@@ -15,15 +15,15 @@ pub struct GuiConstraintGlyph {
 /// Transient relation feedback; it does not change the document selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiConstraintHover {
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
-    pub related: Vec<oblikovati_model::sketch::SketchEntityId>,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
+    pub constraint: oblikovati_foundation::SketchConstraintId,
+    pub related: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub candidates: Vec<GuiConstraintCandidate>,
 }
 /// An exact relation hit offered in an overlapping-glyph chooser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiConstraintCandidate {
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
+    pub constraint: oblikovati_foundation::SketchConstraintId,
     pub text: String,
 }
 const PADDING: f32 = 2.;

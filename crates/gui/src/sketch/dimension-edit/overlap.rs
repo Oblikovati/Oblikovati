@@ -252,7 +252,7 @@ mod tests {
         let labels = [label(1, None), label(2, None)];
         let mut state = GuiCommandState {
             document: Some(7),
-            active_sketch: Some(oblikovati_model::document_sketch::DocumentSketchId(1)),
+            active_sketch: Some(oblikovati_foundation::DocumentSketchId(1)),
             sketch_at_ready: true,
             dimension_labels: labels.to_vec(),
             ..Default::default()

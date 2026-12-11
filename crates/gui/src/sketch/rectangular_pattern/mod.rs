@@ -124,7 +124,7 @@ impl RectangularPatternDialog {
     pub(crate) fn open_edit(
         &mut self,
         state: &GuiCommandState,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         pattern: SketchEntityId,
     ) {
         let Some(row) = state.browser.as_ref().and_then(|browser| {

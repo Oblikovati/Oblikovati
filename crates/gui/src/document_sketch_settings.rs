@@ -390,7 +390,7 @@ mod tests {
             y_snap_spacing: 0.3,
             snaps_per_minor_grid: 2,
             minor_lines_per_major_grid_line: 10,
-            ..oblikovati_model::sketch_settings::default_sketch_settings()
+            ..oblikovati_command_core::default_sketch_settings()
         };
         let mut draft = SketchGridDraft::new(&initial, &units);
         draft.x_text = "0".into();

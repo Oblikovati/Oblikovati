@@ -9,6 +9,24 @@ use std::{collections::BTreeSet, error::Error, fmt, sync::Arc};
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct DatumFeatureId(pub u64);
 
+/// Saved sketch identity, in a namespace distinct from entity and constraint IDs.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct DocumentSketchId(pub u64);
+
+/// Persistent local sketch entity identity supplied by the owning document, never by solver order.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SketchLocalEntityId(pub u64);
+
+impl fmt::Debug for SketchLocalEntityId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SketchEntityId").field(&self.0).finish()
+    }
+}
+
+/// Stable sketch constraint identity, separate from the point/curve identity namespace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SketchConstraintId(pub u64);
+
 /// Origin construction frames, independent of collection positions or wire strings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum WorkPlaneOrigin {

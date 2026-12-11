@@ -447,7 +447,7 @@ pub(crate) fn area(corners: &[[f32; 2]; 4]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::document_sketch::DocumentSketchId;
+    use oblikovati_foundation::DocumentSketchId;
 
     #[test]
     fn synchronize_retires_picker_when_entering_spatial_sketch() {

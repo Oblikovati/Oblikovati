@@ -5,7 +5,7 @@ use crate::dockable_window::DockableWindow;
 mod breadcrumb;
 use crate::{GuiCommandState, GuiExtrudeDirection, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 #[path = "extrude_direction.rs"]
 mod direction;
 #[path = "extrude_distance_editor.rs"]

@@ -10,7 +10,7 @@ use imgui::Ui;
 use oblikovati_api::types::{
     SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
 };
-use oblikovati_model::sketch::SketchEntityId;
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 
 /// Curve-level interpolation spline properties exposed in the sketch context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2,7 +2,8 @@
 //! Red degrees-of-freedom display arrows and canvas context menu toggle for 2D sketches.
 use crate::{GuiCommandState, GuiFrameRequest, GuiInspectAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::sketch::{FreedomIndicatorKind, SketchEntityId};
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
+use oblikovati_model::sketch::FreedomIndicatorKind;
 
 /// One degrees-of-freedom indicator on the active edited sketch.
 #[derive(Clone, Debug, PartialEq)]
