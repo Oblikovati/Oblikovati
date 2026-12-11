@@ -16,6 +16,25 @@ impl Sketch2D {
         self.splines.push(spline);
         Ok(())
     }
+
+    /// Build and adopt a fit or control-vertex spline from owned point IDs;
+    /// example: `sketch.add_curve_spline(id, pts, false, false)?`.
+    pub fn add_curve_spline(
+        &mut self,
+        id: SketchEntityId,
+        points: Vec<SketchEntityId>,
+        closed: bool,
+        control_vertex: bool,
+    ) -> Result<(), SketchError> {
+        let kind = if control_vertex {
+            SketchSplineKind::Control
+        } else {
+            SketchSplineKind::Fit {
+                method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+            }
+        };
+        self.add_spline(SketchSpline2D::new(id, points, closed, kind)?)
+    }
     /// Adopt an offset only against an owned parent spline; example: `sketch.add_offset_spline(offset)?`.
     pub fn add_offset_spline(&mut self, offset: SketchOffsetSpline2D) -> Result<(), SketchError> {
         self.require_new_entity(offset.id())?;

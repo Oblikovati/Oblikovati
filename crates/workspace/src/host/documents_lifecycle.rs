@@ -35,6 +35,7 @@ pub(crate) struct HostExtState {
     pub(crate) clients: Vec<ClientApplicationInfo>,
     pub(crate) next_client_id: i64,
     pub(crate) hud_options: HeadsUpDisplayOptionsView,
+    pub(crate) sketch: super::sketch_format_and_prefs::SketchHostState,
 }
 
 impl Default for HostExtState {
@@ -56,6 +57,7 @@ impl Default for HostExtState {
                 dimension_input_in_cartesian_coordinates: false,
                 create_dimensions_on_value_input: true,
             },
+            sketch: super::sketch_format_and_prefs::SketchHostState::default(),
         }
     }
 }

@@ -255,6 +255,31 @@ impl PartDocument {
         Ok(())
     }
 
+    /// Run a transactional mutation directly over [`DocumentSketches`] with parameter and ID access.
+    pub fn edit_sketches<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut oblikovati_sketch::DocumentSketches,
+            &oblikovati_parameters::ParameterSheet,
+            &mut oblikovati_foundation::RecipeIdAllocator,
+        ) -> Result<R, DomainError>,
+    ) -> Result<R, DomainError> {
+        let out = f(
+            &mut self.sketches,
+            &self.parameters,
+            self.base.reservations_mut(),
+        )?;
+        self.bump_generation();
+        Ok(out)
+    }
+
+    /// Re-solve all dirty 2D sketches against current parameters and datums.
+    pub fn solve_sketches(&mut self) -> Result<(), DomainError> {
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
     /// Append a validated feature to the real `PartFeatureGraph` and register with model states.
     pub fn append_feature(
         &mut self,
