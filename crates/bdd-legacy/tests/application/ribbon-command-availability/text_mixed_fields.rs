@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Inspect linked field sources and commit mixed properties on the same native Part fixture.
-use super::super::super::sketch::dimension_label_overlap::place_midpoint_dimensions;
+use super::text_linked_journey::place_midpoint_dimensions;
 use super::*;
 use oblikovati_api::types::{SKETCH_TEXT_FIELD_FILE_NAME, SKETCH_TEXT_FIELD_MODEL_PARAMETER};
 use text_expanded_reopen::{

@@ -26,11 +26,11 @@ pub(crate) const MIN_WIRED_METHODS: usize = 685;
 /// Exact 8fdd9b04d `syn`-parsed baseline of Cucumber `#[given]`/`#[when]`/`#[then]` bindings.
 pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
 
-/// Non-increasing frozen ceiling on `crates/bdd-legacy` step bindings (#4298, #4305 Wave 5).
-pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 18_014;
+/// Non-increasing frozen ceiling on `crates/bdd-legacy` step bindings (#4298, #4306 Wave 6).
+pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 7_627;
 
-/// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4305 Wave 5).
-pub(crate) const MAX_LEGACY_BDD_FILES: usize = 935;
+/// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4306 Wave 6).
+pub(crate) const MAX_LEGACY_BDD_FILES: usize = 504;
 
 /// Non-increasing production `.rs` file-count ceilings on frozen `#4298` legacy surfaces.
 /// Prevents adding new production files under a `<80%` legacy coverage floor; all new work
