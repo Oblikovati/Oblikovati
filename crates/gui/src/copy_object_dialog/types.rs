@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Copy Object Properties panel (#3918).
+use crate::declarative::view_models::feature::{CopyObjectMethod, CopyObjectOutput};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    copy_object::{CopyObjectMethod, CopyObjectOutput},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active viewport selection slot inside the Copy Object Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

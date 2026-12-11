@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, picking, live blue preview, and commit for Part Freeform Thicken (#3918).
 use super::thicken_mesh::{build_freeform_thicken_plane_preview_triangles, ray_hits_plane_body};
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_automation::append_freeform_thicken;
 use oblikovati_gui::{
     GuiFreeformThickenAction, GuiFreeformThickenPick, GuiFreeformThickenPickTarget,
@@ -277,9 +278,9 @@ impl_desktop_owner! {
 fn request_to_thicken_op(req: &GuiFreeformThickenRequest) -> FreeformThickenOp {
     FreeformThickenOp {
         body_index: req.body_index,
-        thicken_type: req.thicken_type,
+        thicken_type: req.thicken_type.from_gui(),
         thickness_cm: req.thickness_cm,
-        direction: req.direction,
+        direction: req.direction.from_gui(),
         reverse: req.reverse,
     }
 }

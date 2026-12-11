@@ -6,7 +6,7 @@ use crate::{
         FeatureReadFootprint, FeatureReadKey,
         work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
         work_geometry::{DatumLength, WorkGeometryError, plane_key, validate_position},
-        work_plane::{WorkPlaneReference, WorkPlaneResolver},
+        work_plane::{WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver},
     },
     parameter::ParameterCollection,
     sketch::SketchPlane,

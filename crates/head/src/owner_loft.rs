@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Collect exact sketch identities from viewport picks in a Loft draft.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::{
     GuiLoftAction, GuiLoftEditSeed, GuiLoftElement, GuiLoftPathMode, GuiLoftSection,
@@ -73,16 +74,16 @@ impl_desktop_owner! {
             }
             GuiLoftAction::SetPath { document, mode } => self.choose_loft_path(document, mode),
             GuiLoftAction::SetOutput { document, output } => {
-                self.choose_loft_output(document, output)
+                self.choose_loft_output(document, output.from_gui())
             }
             GuiLoftAction::SetTakeoff {
                 document,
                 condition,
-            } => self.change_loft_takeoff(document, condition),
+            } => self.change_loft_takeoff(document, condition.from_gui()),
             GuiLoftAction::ChooseCenterLine(document) => self.arm_center_line(document),
             GuiLoftAction::EditPlaced(document) => self.edit_placed(document),
             GuiLoftAction::ApplyPlaced { document, section } => {
-                self.apply_placed(document, section)
+                self.apply_placed(document, section.from_gui())
             }
             GuiLoftAction::CancelPlaced(document) => self.cancel_placed(document),
             GuiLoftAction::AttemptClosedEdit(document) => self.attempt_closed_edit(document),

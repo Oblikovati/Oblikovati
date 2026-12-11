@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport geometry picking (cutting plane/surface and surface removal region) for Surface Trim (#3918).
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_gui::{GuiSurfaceTrimPick, GuiSurfaceTrimPickKind, GuiSurfaceTrimPickMode};
 use oblikovati_martensite::{DisplayTriangle, NamedSolid};
 use oblikovati_model::{
@@ -67,7 +68,7 @@ impl_desktop_owner! {
         ) && let crate::part_scene::pick_candidates::PickTarget::WorkPlane(feature) = hit.target
         {
             return Ok(Some(GuiSurfaceTrimPickKind::CuttingTool(
-                SurfaceTrimTool::WorkPlane(feature),
+                SurfaceTrimTool::WorkPlane(feature).to_gui(),
             )));
         }
         let face_filter = oblikovati_session::selection::SelectionFilter::only([
@@ -90,7 +91,7 @@ impl_desktop_owner! {
             return Ok(None);
         };
         Ok(Some(GuiSurfaceTrimPickKind::CuttingTool(
-            SurfaceTrimTool::SurfaceFace { body, face },
+            SurfaceTrimTool::SurfaceFace { body, face }.to_gui(),
         )))
     }
 
@@ -139,7 +140,7 @@ impl_desktop_owner! {
         };
         Ok(Some(GuiSurfaceTrimPickKind::RemoveRegion {
             target_body,
-            remove_side,
+            remove_side: remove_side.to_gui(),
         }))
     }
 

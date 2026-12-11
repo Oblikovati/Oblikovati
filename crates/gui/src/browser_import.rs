@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model Browser 3rd Party folder, Reference Model context menu, and crossed-link badge.
+use crate::declarative::view_models::feature::ImportMode;
 use crate::{GuiBrowserFeature, GuiCommandState, GuiImportAction, GuiModelBrowser, GuiShellAction};
 use imgui::{Condition, Ui};
-use oblikovati_model::feature::imported_model::ImportMode;
 
 /// Draw the 3rd Party folder listing imported mesh entries (e.g. STL files).
 pub(crate) fn third_party_folder(ui: &Ui, browser: &GuiModelBrowser, expansion: Option<bool>) {

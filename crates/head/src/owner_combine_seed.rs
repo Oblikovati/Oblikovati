@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Combine (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::CombineInputs;
 use oblikovati_gui::{GuiCombineEditSeed, GuiCombineRequest};
 use oblikovati_model::{
@@ -23,7 +24,7 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                 GuiCombineEditSeed {
                     base_body: recipe.base_body,
                     tool_bodies: recipe.tool_bodies,
-                    operation: recipe.operation,
+                    operation: recipe.operation.to_gui(),
                     keep_toolbodies: recipe.keep_toolbodies,
                 },
             ))
@@ -35,7 +36,7 @@ pub(super) fn request_to_inputs(request: &GuiCombineRequest, base_body: Vec<u8>)
     CombineInputs {
         base_body,
         tool_bodies: request.tool_bodies.clone(),
-        operation: request.operation,
+        operation: request.operation.from_gui(),
         keep_toolbodies: request.keep_toolbodies,
     }
 }

@@ -4,13 +4,13 @@ use super::types::{
     GuiPatternIrregularRow, GuiPatternSelectionTarget, GuiRectangularPatternPreview,
 };
 use super::{DraftBoundary, PartRectangularPatternDialog, parse_positive_count};
-use crate::widget_abi;
-use crate::{GuiCommandState, GuiShellAction};
-use imgui::Ui;
-use oblikovati_model::feature::rectangular_pattern::{
+use crate::declarative::view_models::feature::{
     PatternBoundaryInclusion, PatternCreationMethod, PatternOrientation, PatternTargetMode,
     RectangularDistribution,
 };
+use crate::widget_abi;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::Ui;
 
 const DISTRIBUTIONS: [RectangularDistribution; 3] = [
     RectangularDistribution::Spacing,

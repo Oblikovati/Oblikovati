@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Fastener clearance lookup and live validation for the Part Modify Slot Properties panel.
+use crate::declarative::view_models::feature::{HoleFastenerFit, HoleFastenerSpec};
 pub(super) use crate::feature_properties::fastener_common::{
     CLEARANCE_FASTENER_TYPES, CLEARANCE_STANDARDS, parse_angle_deg, parse_length_mm,
     parse_rotation_deg,
@@ -8,7 +9,6 @@ use crate::feature_properties::fastener_common::{
     common_clearance_dimensions, default_clearance_fallback,
 };
 use crate::{GuiHoleSeatKind, GuiHoleTermination};
-use oblikovati_model::feature::hole::{HoleFastenerFit, HoleFastenerSpec};
 
 pub(super) fn default_fastener() -> HoleFastenerSpec {
     HoleFastenerSpec {
@@ -90,11 +90,9 @@ pub(super) fn validate_fields(dialog: &super::SlotDialog) -> Option<&'static str
 
 #[cfg(test)]
 mod tests {
+    use crate::declarative::view_models::feature::{HoleOriginPlane, HoleTerminationSurface};
     use crate::feature_properties::fastener_common::{parse_browser_plane, surface_label};
-    use oblikovati_model::feature::{
-        FeatureId,
-        hole::{HoleOriginPlane, HoleTerminationSurface},
-    };
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     #[test]
     fn parse_browser_plane_accepts_origin_and_custom_work_planes() {

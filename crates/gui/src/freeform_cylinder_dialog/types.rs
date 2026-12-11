@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Cylinder (#3918).
 use crate::GuiOriginPlaneKind;
-use oblikovati_model::feature::{
-    FeatureId,
-    freeform::{FreeformCylinderDirection, MIN_CYLINDER_DIAMETER_FACES},
-    work_plane::WorkPlaneReference,
+use crate::declarative::view_models::feature::{
+    FreeformCylinderDirection, MIN_CYLINDER_DIAMETER_FACES,
 };
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkPlaneReference};
 
 /// Active picking target inside the Freeform Cylinder dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

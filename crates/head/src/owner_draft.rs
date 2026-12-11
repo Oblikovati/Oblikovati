@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, planar face picking, live replacement preview, and commits for Part Modify Draft (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_draft_seed.rs"]
 mod seed;
 
@@ -163,7 +164,7 @@ impl_desktop_owner! {
 
     fn preview_draft(&mut self, request: &GuiDraftRequest) -> Result<DraftOutcome, String> {
         let uses_fixed_plane_tool = request.pull_direction.is_none()
-            && request.mode == DraftMode::FixedPlane
+            && request.mode.from_gui() == DraftMode::FixedPlane
             && request.parting_tool.is_some();
         let pull_direction = match request.pull_direction.clone() {
             Some(face) => face,
@@ -173,7 +174,7 @@ impl_desktop_owner! {
                 return Ok(DraftOutcome::Incomplete);
             }
         };
-        if request.mode == DraftMode::PartingTool && request.parting_tool.is_none() {
+        if request.mode.from_gui() == DraftMode::PartingTool && request.parting_tool.is_none() {
             self.clear_extrusion_preview();
             return Ok(DraftOutcome::Incomplete);
         }

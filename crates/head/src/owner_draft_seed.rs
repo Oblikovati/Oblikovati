@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Draft (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::DraftFeatureInputs;
 use oblikovati_gui::{GuiDraftEditSeed, GuiDraftRequest};
 use oblikovati_model::{
@@ -22,12 +23,12 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                 feature.id(),
                 GuiDraftEditSeed {
                     body: recipe.body,
-                    mode: recipe.mode,
+                    mode: recipe.mode.to_gui(),
                     pull_direction: recipe.pull_direction,
-                    parting_tool: recipe.parting_tool,
+                    parting_tool: recipe.parting_tool.to_gui(),
                     faces: recipe.faces,
                     angle: format_angle_deg(recipe.angle_deg),
-                    angle_mode: recipe.angle_mode,
+                    angle_mode: recipe.angle_mode.to_gui(),
                     direction_flipped: recipe.direction_flipped,
                     automatic_blending: recipe.automatic_blending,
                     tangent_propagation: recipe.tangent_propagation,
@@ -46,12 +47,12 @@ pub(super) fn request_to_inputs(
     validate_angle_deg(angle_deg)?;
     Ok(DraftFeatureInputs {
         body,
-        mode: request.mode,
+        mode: request.mode.from_gui(),
         pull_direction,
-        parting_tool: request.parting_tool.clone(),
+        parting_tool: request.parting_tool.clone().from_gui(),
         faces: request.faces.clone(),
         angle_deg,
-        angle_mode: request.angle_mode,
+        angle_mode: request.angle_mode.from_gui(),
         direction_flipped: request.direction_flipped,
         automatic_blending: request.automatic_blending,
         tangent_propagation: request.tangent_propagation,

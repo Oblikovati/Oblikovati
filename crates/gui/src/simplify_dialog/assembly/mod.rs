@@ -3,6 +3,9 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval, SimplifyRemovalMode,
+};
 use crate::feature_properties::draw_properties_header;
 use crate::icons::GuiRibbonIcons;
 use crate::simplify_dialog::types::GuiSimplifyAction;
@@ -11,9 +14,6 @@ use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::feature::simplify::{
-    SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval, SimplifyRemovalMode,
-};
 use std::path::Path;
 pub use types::{AssemblySimplifyPreset, GuiAssemblySimplifyRequest, GuiAssemblySimplifySummary};
 

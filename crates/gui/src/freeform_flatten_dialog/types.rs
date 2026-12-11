@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, mode, pick-target, and state types for Freeform Flatten (#3918).
 use crate::{GuiCommandState, GuiOriginPlaneKind};
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 
 /// Minimum number of selected control-cage vertices required by Flatten.
 pub const MIN_FLATTEN_VERTICES: usize = 4;

@@ -4,12 +4,10 @@ mod controls;
 mod modals;
 pub mod types;
 
+use crate::declarative::view_models::feature::{MarkDirection, MarkMethod};
 use crate::{GuiCommandState, GuiShellAction};
 use modals::{MarkModalOutcome, MarkModals};
-use oblikovati_model::feature::{
-    FeatureId,
-    mark::{MarkDirection, MarkMethod},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiMarkAction, GuiMarkEditSeed, GuiMarkEligibility, GuiMarkFacePick, GuiMarkGeometrySet,
     GuiMarkPreview, GuiMarkPreviewState, GuiMarkRequest, GuiMarkSketchPick,

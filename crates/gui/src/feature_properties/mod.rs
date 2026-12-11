@@ -11,10 +11,10 @@ pub(crate) mod part_dialog_macros;
 pub(crate) mod presets;
 pub(crate) mod selector;
 
+use crate::declarative::view_models::feature::PrismBoolean;
 use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 use crate::widget_abi::{self, IconButtonPresentation};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::feature::sketch_prism::PrismBoolean;
 pub(crate) use presets::SessionPresets;
 pub(crate) use selector::SelectorStyle;
 

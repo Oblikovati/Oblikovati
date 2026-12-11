@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::runtime::gui_dto_bridge::ToGui;
 #[path = "owner_browser_seeds.rs"]
 mod seeds;
 use super::*;
@@ -277,7 +278,7 @@ fn populate_browser(
                     profile_count: definition.additional_outputs().len() + 1,
                     distance,
                     second_distance,
-                    direction: definition.direction(),
+                    direction: definition.direction().to_gui(),
                     taper: prism_taper_expression(snapshot, feature, definition),
                 },
             ))

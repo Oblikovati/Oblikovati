@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser Edit Feature hydration and warning detection for Part Modify Finish (#3918).
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_gui::GuiFinishEditSeed;
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
 use oblikovati_model::{
@@ -54,7 +55,7 @@ pub(in crate::owner) fn edit_seeds(
                     body: live.body,
                     included_faces: live.included_faces,
                     excluded_faces: live.excluded_faces,
-                    finish_type: recipe.finish_type,
+                    finish_type: recipe.finish_type.to_gui(),
                     process: recipe.process,
                     appearance: recipe.appearance,
                     thickness: recipe.thickness,

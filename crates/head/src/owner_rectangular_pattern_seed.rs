@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seed hydration and draft-to-automation input conversion for Rectangular Pattern (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     RectangularIrregularInput, RectangularPatternInputs, parse_pattern_length_cm,
 };
@@ -68,21 +69,21 @@ fn seed_from_definition(
     let boundary = opts.boundary.as_ref().map(|b| GuiPatternBoundaryDraft {
         face: b.face.clone(),
         offset: format_length(snapshot, b.offset_cm),
-        inclusion: b.inclusion,
-        occurrence_base: b.occurrence_base,
+        inclusion: b.inclusion.to_gui(),
+        occurrence_base: b.occurrence_base.to_gui(),
     });
     GuiRectangularPatternEditSeed {
-        mode: opts.pattern_mode,
+        mode: opts.pattern_mode.to_gui(),
         sources: recipe.sources.clone(),
-        direction_axes,
+        direction_axes: direction_axes.map(ToGui::to_gui),
         direction_reversed,
         counts: recipe.counts.map(|c| c.to_string()),
         distances,
-        distribution: opts.distribution,
+        distribution: opts.distribution.to_gui(),
         mid_plane: recipe.mid_plane,
         irregular,
-        creation_method: opts.creation_method,
-        orientation: opts.orientation,
+        creation_method: opts.creation_method.to_gui(),
+        orientation: opts.orientation.to_gui(),
         boundary,
     }
 }
@@ -119,25 +120,25 @@ pub(super) fn request_to_inputs(
             Some(PatternBoundaryOptions {
                 face: draft.face.clone(),
                 offset_cm,
-                inclusion: draft.inclusion,
-                occurrence_base: draft.occurrence_base,
+                inclusion: draft.inclusion.from_gui(),
+                occurrence_base: draft.occurrence_base.from_gui(),
             })
         }
         None => None,
     };
     Ok(RectangularPatternInputs {
-        mode: request.mode,
+        mode: request.mode.from_gui(),
         sources: request.sources.clone(),
-        direction_axes: request.direction_axes,
+        direction_axes: request.direction_axes.map(FromGui::from_gui),
         direction_vectors,
         direction_reversed: request.direction_reversed,
         counts,
         distances: request.distances.clone(),
-        distribution: request.distribution,
+        distribution: request.distribution.from_gui(),
         mid_plane: request.mid_plane,
         irregular,
-        creation_method: request.creation_method,
-        orientation: request.orientation,
+        creation_method: request.creation_method.from_gui(),
+        orientation: request.orientation.from_gui(),
         boundary,
         suppressed: BTreeSet::new(),
     })

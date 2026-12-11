@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Finish Properties panel (#3918).
+pub use crate::declarative::view_models::feature::FinishType as GuiFinishType;
 use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_foundation::DatumFeatureId as FeatureId;
-pub use oblikovati_model::feature::finish::FinishType as GuiFinishType;
 
 /// Active face-picking target inside the Finish Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

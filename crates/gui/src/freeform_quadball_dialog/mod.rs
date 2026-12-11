@@ -3,12 +3,12 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    DEFAULT_QUADBALL_FACES, MAX_QUADBALL_FACES, MIN_QUADBALL_FACES,
+};
 use crate::feature_properties::freeform::{FreeformDialogShell, FreeformPlanePlacement};
 use crate::feature_properties::freeform_macros::impl_freeform_primitive_dialog;
 use crate::freeform_box_dialog::parse_length_cm;
-use oblikovati_model::feature::freeform::{
-    DEFAULT_QUADBALL_FACES, MAX_QUADBALL_FACES, MIN_QUADBALL_FACES,
-};
 pub use types::{
     GuiFreeformQuadballAction, GuiFreeformQuadballPick, GuiFreeformQuadballPickTarget,
     GuiFreeformQuadballPreview, GuiFreeformQuadballPreviewState, GuiFreeformQuadballRequest,

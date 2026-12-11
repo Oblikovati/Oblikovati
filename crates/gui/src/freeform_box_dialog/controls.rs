@@ -2,13 +2,13 @@
 //! Controls for the dockable Freeform Box dialog: Placement, Size, Faces, Direction, Symmetry, and OK/Cancel (#3918).
 use super::types::{GuiFreeformBoxAction, GuiFreeformBoxPickTarget, GuiFreeformBoxPreview};
 use super::{FreeformBoxDialog, parse_faces_count};
+use crate::declarative::view_models::feature::{FreeformBoxDirection, MAX_BOX_FACES};
 use crate::feature_properties::freeform::{
     FREEFORM_LABEL_COL_WIDTH, draw_count_row, draw_failed_preview, draw_length_row,
     draw_two_way_toggle,
 };
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::{FreeformBoxDirection, MAX_BOX_FACES};
 
 impl FreeformBoxDialog {
     pub(super) fn draw_controls(

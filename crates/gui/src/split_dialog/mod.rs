@@ -3,14 +3,12 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{SplitKeepSide, SplitMode, SplitTool};
 use crate::feature_properties::SessionPresets;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    split::{SplitKeepSide, SplitMode, SplitTool},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiSplitAction, GuiSplitEditSeed, GuiSplitPick, GuiSplitPickKind, GuiSplitPickMode,
     GuiSplitPreview, GuiSplitPreviewState, GuiSplitRequest,

@@ -4,13 +4,13 @@ use super::types::{
     GuiFreeformQuadballAction, GuiFreeformQuadballPickTarget, GuiFreeformQuadballPreview,
 };
 use super::{FreeformQuadballDialog, format_quadball_faces, parse_quadball_faces};
+use crate::declarative::view_models::feature::{
+    DEFAULT_QUADBALL_FACES, MAX_QUADBALL_FACES, MIN_QUADBALL_FACES,
+};
 use crate::feature_properties::freeform::{draw_failed_preview, draw_length_row};
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::{
-    DEFAULT_QUADBALL_FACES, MAX_QUADBALL_FACES, MIN_QUADBALL_FACES,
-};
 
 const LABEL_COL_WIDTH: f32 = 84.0;
 

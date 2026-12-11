@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient STL Import Options modal launched from the Import file picker.
+use crate::declarative::view_models::feature::{StlImportOptions, StlImportUnits};
 use crate::widget_abi;
 use imgui::Ui;
-use oblikovati_model::feature::imported_model::{StlImportOptions, StlImportUnits};
 
 pub(super) const STL_OPTIONS_TITLE: &str = "STL Import Options";
 

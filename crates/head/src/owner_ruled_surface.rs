@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, edge picking (with Automatic Edge Chain), vector picking, live preview + direction arrow, and commit for Part Surface Ruled Surface (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_ruled_surface_seed.rs"]
 mod seed;
 
@@ -136,7 +137,7 @@ impl_desktop_owner! {
                     target: GuiRuledSurfacePickTarget::Vector,
                     target_body: None,
                     edges: Vec::new(),
-                    vector: Some(RuledSurfaceVector::Edge {
+                    vector: Some(oblikovati_gui::declarative::view_models::feature::RuledSurfaceVector::Edge {
                         body: resolved.target_body,
                         edge,
                     }),
@@ -303,7 +304,7 @@ impl_desktop_owner! {
             return (Ok(RuledSurfaceOutcome::Incomplete), None);
         };
         if request.edges.is_empty()
-            || (request.ruled_type == RuledSurfaceType::Sweep && request.vector.is_none())
+            || (request.ruled_type.from_gui() == RuledSurfaceType::Sweep && request.vector.is_none())
         {
             self.clear_extrusion_preview();
             return (Ok(RuledSurfaceOutcome::Incomplete), None);

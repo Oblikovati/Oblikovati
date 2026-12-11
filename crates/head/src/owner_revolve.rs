@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview, viewport axis/profile picking, and commit for the desktop Revolution panel.
+use crate::runtime::gui_dto_bridge::ToGui;
 #[path = "owner_revolve_eval.rs"]
 mod eval;
 use eval::revolve_definition;
@@ -70,7 +71,7 @@ pub(in crate::owner) fn edit_seeds(
                     angle,
                     second_angle,
                     extent,
-                    direction: definition.direction(),
+                    direction: definition.direction().to_gui(),
                     output: saved_output(definition),
                     axis: definition.axis(),
                 },

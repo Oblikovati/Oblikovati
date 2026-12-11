@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, seed, source summary, and preview types for Derived Part.
+use crate::declarative::view_models::feature::{DeriveMirrorPlane, DeriveStyle};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    derived_part::{DeriveMirrorPlane, DeriveStyle},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Inspected contents of a selected native source `.opd` component.
 #[derive(Clone, Debug, PartialEq, Eq)]

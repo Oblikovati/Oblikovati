@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Coil Properties panel.
+use crate::declarative::view_models::feature::{CoilAxisSource, CoilHandedness, CoilMethod};
 use crate::feature_properties::FeatureOutputMode;
-use oblikovati_model::feature::{
-    FeatureId,
-    sketch_coil::{CoilAxisSource, CoilHandedness, CoilMethod},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Authored Coil options shown when reopening an existing Coil feature.
 #[derive(Clone, Debug, PartialEq, Eq)]

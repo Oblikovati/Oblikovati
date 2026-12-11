@@ -54,7 +54,7 @@ pub(crate) struct ExtrudeDialog {
     manual_boolean: bool,
     presets: presets::ExtrudePresets,
     reference: reference::ReferenceDraft,
-    operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    operation: Option<crate::declarative::view_models::feature::PrismBoolean>,
     target_body: Option<String>,
     flip_side_to_cut: bool,
     body_name: String,

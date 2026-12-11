@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Fillet v2.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     FilletCornerSetbackInput, FilletEdgeSetInput, FilletV2Inputs, FilletVariablePointInput,
 };
@@ -68,13 +69,13 @@ pub(super) fn edit_seeds(
                 GuiFilletV2EditSeed {
                     generation,
                     body: definition.body().to_vec(),
-                    mode: opts.mode,
-                    continuity: opts.continuity,
+                    mode: opts.mode.to_gui(),
+                    continuity: opts.continuity.to_gui(),
                     smooth_radius_transition: opts.smooth_radius_transition,
                     edge_sets,
                     variable_points,
                     corner_setback,
-                    advanced: opts.advanced,
+                    advanced: opts.advanced.to_gui(),
                 },
             ))
         })
@@ -117,13 +118,13 @@ pub(super) fn request_to_inputs(
         });
     Ok(FilletV2Inputs {
         body,
-        mode: request.mode,
-        continuity: request.continuity,
+        mode: request.mode.from_gui(),
+        continuity: request.continuity.from_gui(),
         smooth_radius_transition: request.smooth_radius_transition,
         edge_sets,
         variable_points,
         corner_setback,
-        advanced: request.advanced,
+        advanced: request.advanced.from_gui(),
     })
 }
 

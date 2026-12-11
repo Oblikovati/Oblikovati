@@ -6,10 +6,10 @@ use super::catalog::{
     default_taper_thread, default_tapped_thread, parse_length_mm,
 };
 use super::types::{GuiHoleSeatKind, GuiHoleTermination};
+use crate::declarative::view_models::feature::HoleKind;
 use crate::feature_properties::fastener_common as fc;
 use crate::feature_properties::feature_controls::{draw_combo_row, numeric_row, toggle_button};
 use imgui::Ui;
-use oblikovati_model::feature::hole::HoleKind;
 
 impl HoleDialog {
     pub(super) fn draw_input_geometry(&mut self, ui: &Ui) {

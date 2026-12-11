@@ -5,14 +5,12 @@ mod controls;
 mod modals;
 pub mod types;
 
+use crate::declarative::view_models::feature::{ThreadHandedness, ThreadSpecification};
 use crate::{GuiCommandState, GuiShellAction};
 use catalog::{default_for_face, validate_fields};
 use imgui::Ui;
 use modals::{ThreadModalOutcome, ThreadModals};
-use oblikovati_model::feature::{
-    FeatureId,
-    thread::{ThreadHandedness, ThreadSpecification},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiThreadAction, GuiThreadEditSeed, GuiThreadPick, GuiThreadPreview, GuiThreadPreviewState,
     GuiThreadRequest,

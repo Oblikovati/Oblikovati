@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI boundary types for the Part Rectangular Pattern Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    rectangular_pattern::{
-        PatternBoundaryInclusion, PatternCreationMethod, PatternDirectionRef, PatternOrientation,
-        PatternPointRef, PatternTargetMode, RectangularDistribution,
-    },
-    work_axis::WorkAxisReference,
+use crate::declarative::view_models::feature::{
+    PatternBoundaryInclusion, PatternCreationMethod, PatternDirectionRef, PatternOrientation,
+    PatternPointRef, PatternTargetMode, RectangularDistribution,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 
 /// Active selection slot inside the Rectangular Pattern Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

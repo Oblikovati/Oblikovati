@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Coil Size, Rotation, and Coil Ends controls for the Coil Properties panel.
 use super::CoilDialog;
+use crate::declarative::view_models::feature::{CoilHandedness, CoilMethod};
 use crate::{GuiCoilPreview, feature_properties::draw_error_badge, widget_abi};
 use imgui::Ui;
-use oblikovati_model::feature::sketch_coil::{CoilHandedness, CoilMethod};
 
 const METHODS: [(CoilMethod, &str); 4] = [
     (CoilMethod::PitchAndRevolution, "Pitch and Revolution"),

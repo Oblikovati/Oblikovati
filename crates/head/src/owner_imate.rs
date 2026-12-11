@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport face picking, certified preview, and commits for Part Author iMate (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_imate_seed.rs"]
 mod seed;
 use oblikovati_automation::{
@@ -200,10 +201,10 @@ impl_desktop_owner! {
         let inputs = IMateFeatureInputs {
             body,
             entity: entity.clone(),
-            category: request.category,
-            assembly_type: request.assembly_type,
-            motion_type: request.motion_type,
-            solution: request.solution,
+            category: request.category.from_gui(),
+            assembly_type: request.assembly_type.from_gui(),
+            motion_type: request.motion_type.from_gui(),
+            solution: request.solution.from_gui(),
             offset: request.offset.clone(),
             angle: request.angle.clone(),
             ratio: request.ratio.clone(),

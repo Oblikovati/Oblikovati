@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport manipulator gizmos for Direct Edit Move, Size, and Rotate modes (#3918).
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::declarative::view_models::feature::DirectEditMode;
 use crate::{GuiCommandState, widget_abi};
 use imgui::{Condition, Ui, WindowFlags};
-use oblikovati_model::feature::direct_edit::DirectEditMode;
 
 pub(crate) const MANIPULATOR_WINDOW: &str = "##direct-edit-manipulator";
 

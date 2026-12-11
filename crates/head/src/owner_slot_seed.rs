@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Slot.
 use super::super::owner_hole::seed as hole_seed;
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{SlotFeatureInputs, SlotSeatInput};
 use oblikovati_gui::{GuiHoleSeatKind, GuiSlotEditSeed, GuiSlotRequest};
 use oblikovati_model::{
@@ -65,8 +66,8 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                     body: recipe.body.clone(),
                     face: recipe.face.clone(),
                     position,
-                    shape: recipe.shape,
-                    kind: recipe.kind,
+                    shape: recipe.shape.to_gui(),
+                    kind: recipe.kind.to_gui(),
                     seat,
                     length,
                     width,
@@ -76,14 +77,14 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                     seat_depth,
                     seat_angle,
                     termination,
-                    termination_surface,
+                    termination_surface: termination_surface.to_gui(),
                     end_mill_pointed,
                     end_mill_angle,
-                    center_marks: recipe.center_marks,
+                    center_marks: recipe.center_marks.to_gui(),
                     direction_flipped: recipe.direction_flipped,
                     extend_start: recipe.extend_start,
                     imate: recipe.imate,
-                    fastener: recipe.fastener.clone(),
+                    fastener: recipe.fastener.clone().to_gui(),
                 },
             ))
         })
@@ -98,7 +99,7 @@ pub(super) fn request_to_inputs(
     let termination = hole_seed::termination_input(
         request.termination,
         &request.depth,
-        request.termination_surface.as_ref(),
+        request.termination_surface.clone().from_gui().as_ref(),
         "slot",
     )?;
     let seat = match request.seat {
@@ -127,18 +128,18 @@ pub(super) fn request_to_inputs(
         body,
         face,
         position: request.position,
-        shape: request.shape,
+        shape: request.shape.from_gui(),
         length: request.length.clone(),
         width: request.width.clone(),
         rotation_deg: hole_seed::parse_finite_angle(&request.rotation, "slot rotation")?,
         termination,
-        kind: request.kind,
+        kind: request.kind.from_gui(),
         seat,
         end_mill,
-        center_marks: request.center_marks,
+        center_marks: request.center_marks.from_gui(),
         direction_flipped: request.direction_flipped,
         extend_start: request.extend_start,
         imate: request.imate,
-        fastener: request.fastener.clone(),
+        fastener: request.fastener.clone().from_gui(),
     })
 }

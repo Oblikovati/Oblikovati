@@ -7,7 +7,7 @@ use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 pub use types::{
     GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
     GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,

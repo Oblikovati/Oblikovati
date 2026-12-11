@@ -55,7 +55,7 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
         return false;
     }
     if request.flip_side_to_cut
-        && request.operation != Some(oblikovati_model::feature::sketch_prism::PrismBoolean::Cut)
+        && request.operation != Some(crate::declarative::view_models::feature::PrismBoolean::Cut)
     {
         return false;
     }
@@ -64,7 +64,7 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
         Some(GuiExtrudeReferenceExtent::ThroughAll)
     );
     if through_all
-        && request.operation != Some(oblikovati_model::feature::sketch_prism::PrismBoolean::Cut)
+        && request.operation != Some(crate::declarative::view_models::feature::PrismBoolean::Cut)
     {
         return false;
     }

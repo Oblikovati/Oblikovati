@@ -4,13 +4,13 @@ use super::SimplifyDialog;
 use super::types::{
     GuiSimplifyAction, GuiSimplifyBodySummary, GuiSimplifyPickMode, GuiSimplifyPreview,
 };
-use crate::widget_abi;
-use crate::{GuiCommandState, GuiShellAction};
-use imgui::Ui;
-use oblikovati_model::feature::simplify::{
+use crate::declarative::view_models::feature::{
     SimplifyBodyMode, SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyPreset,
     SimplifyRemovalMode,
 };
+use crate::widget_abi;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::Ui;
 
 const LABEL_COL_WIDTH: f32 = 104.0;
 

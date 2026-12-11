@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Thread (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::ThreadFeatureInputs;
 use oblikovati_gui::{GuiThreadEditSeed, GuiThreadRequest};
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
@@ -68,7 +69,7 @@ pub(super) fn edit_seeds(
                     depth,
                     offset,
                     display_in_model: recipe.display_in_model,
-                    spec: recipe.spec,
+                    spec: recipe.spec.to_gui(),
                     face_conical,
                     face_internal,
                 },
@@ -89,7 +90,7 @@ pub(super) fn request_to_inputs(
         depth: Some(request.depth.clone()),
         offset: Some(request.offset.clone()),
         display_in_model: request.display_in_model,
-        spec: request.spec.clone(),
+        spec: request.spec.clone().from_gui(),
     }
 }
 

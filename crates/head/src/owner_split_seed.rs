@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration, pre-split face count recovery, and body naming helpers for Split (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::SplitFeatureInputs;
 use oblikovati_gui::{GuiSplitEditSeed, GuiSplitRequest};
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
@@ -43,13 +44,13 @@ pub(super) fn edit_seeds(
             Some((
                 feature.id(),
                 GuiSplitEditSeed {
-                    mode: recipe.mode,
-                    tool: recipe.tool,
+                    mode: recipe.mode.to_gui(),
+                    tool: recipe.tool.to_gui(),
                     body,
                     all_faces,
                     all_faces_count,
                     faces,
-                    keep_side: recipe.keep_side,
+                    keep_side: recipe.keep_side.to_gui(),
                 },
             ))
         })
@@ -93,9 +94,10 @@ pub(super) fn remap_split_descendant_face(solid: &NamedSolid, face: &[u8]) -> Ve
 }
 
 pub(super) fn request_to_inputs(request: &GuiSplitRequest) -> Option<SplitFeatureInputs> {
-    let tool = request.tool.clone()?;
+    let tool = request.tool.clone()?.from_gui();
     let body = request.body.clone()?;
-    let target = match request.mode {
+    let mode = request.mode.from_gui();
+    let target = match mode {
         SplitMode::Faces if request.all_faces => SplitTarget::AllFaces { body },
         SplitMode::Faces => {
             if request.faces.is_empty() {
@@ -109,10 +111,10 @@ pub(super) fn request_to_inputs(request: &GuiSplitRequest) -> Option<SplitFeatur
         SplitMode::Solid => SplitTarget::Solid { body },
     };
     Some(SplitFeatureInputs {
-        mode: request.mode,
+        mode,
         tool,
         target,
-        keep_side: request.keep_side,
+        keep_side: request.keep_side.from_gui(),
     })
 }
 

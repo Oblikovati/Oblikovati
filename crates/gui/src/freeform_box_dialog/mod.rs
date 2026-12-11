@@ -3,9 +3,9 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{FreeformBoxDirection, MAX_BOX_FACES};
 use crate::feature_properties::freeform::{FreeformDialogShell, FreeformPlanePlacement};
 use crate::feature_properties::freeform_macros::impl_freeform_primitive_dialog;
-use oblikovati_model::feature::freeform::{FreeformBoxDirection, MAX_BOX_FACES};
 pub use types::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,

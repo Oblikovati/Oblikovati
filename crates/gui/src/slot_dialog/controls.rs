@@ -2,14 +2,11 @@
 //! Shape, Type, Seat, Center Marks, End Mill, Behavior, and Dimension controls for Slot Properties.
 use super::SlotDialog;
 use super::catalog::{default_fastener, parse_length_mm};
+use crate::declarative::view_models::feature::{HoleKind, SlotCenterMarks, SlotShape};
 use crate::feature_properties::fastener_common as fc;
 use crate::feature_properties::feature_controls::{numeric_row, toggle_button};
 use crate::{GuiHoleSeatKind, GuiHoleTermination};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    hole::HoleKind,
-    slot::{SlotCenterMarks, SlotShape},
-};
 
 impl SlotDialog {
     pub(super) fn draw_input_geometry(&mut self, ui: &Ui) {

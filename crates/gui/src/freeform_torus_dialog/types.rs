@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Torus (#3918).
+use crate::declarative::view_models::feature::{MAX_TORUS_FACES, MIN_TORUS_FACES};
 use crate::{GuiFreeformBoxPickTarget, GuiOriginPlaneKind};
-use oblikovati_model::feature::{
-    FeatureId,
-    freeform::{MAX_TORUS_FACES, MIN_TORUS_FACES},
-    work_plane::WorkPlaneReference,
-};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkPlaneReference};
 
 /// Live or committed Freeform Torus request sent from the Torus dialog to `DesktopOwner`.
 #[derive(Clone, Debug, PartialEq)]

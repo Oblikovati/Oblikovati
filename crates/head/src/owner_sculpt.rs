@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, red section-curve preview, solid highlight, and commit for Sculpt (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 #[path = "owner_sculpt_pick.rs"]
 mod pick;
 
@@ -88,8 +89,8 @@ pub(in crate::owner) fn edit_seeds(
             Some((
                 feature.id(),
                 GuiSculptEditSeed {
-                    operation: recipe.operation,
-                    surfaces: recipe.surfaces,
+                    operation: recipe.operation.to_gui(),
+                    surfaces: recipe.surfaces.to_gui(),
                     surface_names,
                     target_solid: recipe.target_solid,
                     target_solid_name,
@@ -238,8 +239,8 @@ impl_desktop_owner! {
         }
         let (scene, curve_count, solid_highlighted) = self.build_sculpt_preview_scene(request)?;
         let inputs = SculptFeatureInputs {
-            operation: request.operation,
-            surfaces: request.surfaces.clone(),
+            operation: request.operation.from_gui(),
+            surfaces: request.surfaces.clone().from_gui(),
             target_solid: if solid_needed {
                 request.target_solid.clone()
             } else {

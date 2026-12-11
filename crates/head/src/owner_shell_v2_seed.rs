@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Shell v2 (#4106).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{ShellV2Inputs, ShellV2OverrideInput};
 use oblikovati_gui::{GuiShellOverrideSet, GuiShellV2EditSeed, GuiShellV2Request};
 use oblikovati_model::{
@@ -37,9 +38,9 @@ pub(super) fn edit_seeds(
                     body: recipe.body,
                     openings: recipe.openings,
                     thickness,
-                    direction: recipe.direction,
+                    direction: recipe.direction.to_gui(),
                     overrides,
-                    options: recipe.options,
+                    options: recipe.options.to_gui(),
                 },
             ))
         })
@@ -59,9 +60,9 @@ pub(super) fn request_to_inputs(request: &GuiShellV2Request, body: Vec<u8>) -> S
         body,
         openings: request.openings.clone(),
         thickness: request.thickness.clone(),
-        direction: request.direction,
+        direction: request.direction.from_gui(),
         overrides,
-        options: request.options,
+        options: request.options.from_gui(),
     }
 }
 

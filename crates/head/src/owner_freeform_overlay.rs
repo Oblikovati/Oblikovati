@@ -11,6 +11,7 @@ use super::{
     thicken_mesh::build_freeform_thicken_plane_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
 };
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_gui::GuiFreeformBoxRequest;
 use oblikovati_model::{
     feature::{
@@ -274,7 +275,7 @@ pub(super) fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpe
         length_faces: req.length_faces,
         width_faces: req.width_faces,
         height_faces: req.height_faces,
-        direction: req.direction,
+        direction: req.direction.from_gui(),
         symmetry_length: req.symmetry_length,
         symmetry_width: req.symmetry_width,
         symmetry_height: req.symmetry_height,

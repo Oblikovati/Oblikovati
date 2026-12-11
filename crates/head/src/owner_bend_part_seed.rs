@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds and input conversions for Part Modify Bend Part (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::BendPartInputs;
 use oblikovati_gui::{GuiBendPartEditSeed, GuiBendPartRequest};
 use oblikovati_model::{
@@ -23,12 +24,12 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                     body: definition.body().to_vec(),
                     sketch: definition.sketch(),
                     line_entity: definition.line_entity(),
-                    method: definition.method(),
+                    method: definition.method().to_gui(),
                     radius_cm: definition.radius_cm(),
                     angle_rad: definition.angle_rad(),
                     arc_length_cm: definition.arc_length_cm(),
-                    side: definition.side(),
-                    direction: definition.direction(),
+                    side: definition.side().to_gui(),
+                    direction: definition.direction().to_gui(),
                     bend_minimum: definition.bend_minimum(),
                 },
             ))
@@ -41,12 +42,12 @@ pub(super) fn request_to_inputs(request: &GuiBendPartRequest) -> Option<BendPart
         body: request.body.clone()?,
         sketch: request.sketch?,
         line_entity: request.line_entity?,
-        method: request.method,
+        method: request.method.from_gui(),
         radius_cm: request.radius_cm,
         angle_rad: request.angle_rad,
         arc_length_cm: request.arc_length_cm,
-        side: request.side,
-        direction: request.direction,
+        side: request.side.from_gui(),
+        direction: request.direction.from_gui(),
         bend_minimum: request.bend_minimum,
     })
 }

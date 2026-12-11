@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for Import (file picker, STL options, STEP dockable panel).
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    imported_model::{ImportMode, ImportedFileKind, StepImportOptions, StlImportOptions},
+use crate::declarative::view_models::feature::{
+    ImportMode, ImportedFileKind, StepImportOptions, StlImportOptions,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Inspected metadata for a selected STL or STEP source file.
 #[derive(Clone, Debug, PartialEq)]

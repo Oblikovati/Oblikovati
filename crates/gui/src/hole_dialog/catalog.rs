@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Fastener clearance and thread lookup tables plus client-side Hole validation.
 use super::types::{GuiHoleSeatKind, GuiHoleTermination};
+use crate::declarative::view_models::feature::{
+    HoleFastenerFit, HoleFastenerSpec, HoleKind, HoleThreadSpec,
+};
 pub(super) use crate::feature_properties::fastener_common::{
     CLEARANCE_FASTENER_TYPES, CLEARANCE_STANDARDS, parse_angle_deg, parse_length_mm,
 };
 use crate::feature_properties::fastener_common::{
     common_clearance_dimensions, default_clearance_fallback,
-};
-use oblikovati_model::feature::hole::{
-    HoleFastenerFit, HoleFastenerSpec, HoleKind, HoleThreadSpec,
 };
 
 pub(super) const TAPPED_THREAD_TYPES: &[&str] = &[
@@ -140,11 +140,9 @@ pub(super) fn validate_fields(dialog: &super::HoleDialog) -> Option<&'static str
 
 #[cfg(test)]
 mod tests {
+    use crate::declarative::view_models::feature::{HoleOriginPlane, HoleTerminationSurface};
     use crate::feature_properties::fastener_common::{parse_browser_plane, surface_label};
-    use oblikovati_model::feature::{
-        FeatureId,
-        hole::{HoleOriginPlane, HoleTerminationSurface},
-    };
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     #[test]
     fn parse_browser_plane_accepts_origin_and_custom_work_planes() {

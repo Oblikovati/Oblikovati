@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Surface Ruled Surface task dialog (#3918).
-use oblikovati_model::feature::{
-    FeatureId,
-    ruled_surface::{RuledSurfaceType, RuledSurfaceVector},
-};
+use crate::declarative::view_models::feature::{RuledSurfaceType, RuledSurfaceVector};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active viewport selection slot inside the Ruled Surface dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

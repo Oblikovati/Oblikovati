@@ -9,7 +9,7 @@ use crate::feature_properties::freeform_macros::impl_freeform_shell_methods;
 use crate::freeform_box_dialog::parse_faces_count;
 use crate::{GuiCommandState, GuiFreeformAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 use types::parse_deviation_mm;
 pub use types::{
     GuiFreeformConvertAction, GuiFreeformConvertPick, GuiFreeformConvertPreview,

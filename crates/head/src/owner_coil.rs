@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview, edit seeds, and checkpointed commit for the desktop Coil Properties panel.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_api::Error;
 use oblikovati_automation::{
     CoilInputs, PartUpdateAccess, PreparedCoil, automatic_revolve_profile, build_coil_definition,
@@ -67,14 +68,14 @@ pub(in crate::owner) fn edit_seeds(
             Some((
                 feature.id(),
                 GuiCoilEditSeed {
-                    axis: Some(definition.axis()),
+                    axis: Some(definition.axis().to_gui()),
                     axis_reversed: definition.axis_reversed(),
-                    method: definition.method(),
+                    method: definition.method().to_gui(),
                     pitch,
                     revolutions,
                     height,
                     taper,
-                    handedness: definition.handedness(),
+                    handedness: definition.handedness().to_gui(),
                     close_start,
                     start_flat,
                     start_transition,
@@ -258,7 +259,7 @@ impl_desktop_owner! {
         let prepared = prepare_coil_definition(
             snapshot,
             &datums,
-            coil_inputs(request, sketch, selection, axis, boolean_target),
+            coil_inputs(request, sketch, selection, axis.from_gui(), boolean_target.map(|(op, k)| (op.from_gui(), k))),
         )
         .map_err(|cause| cause.to_string())?;
         if request.preview_hidden {
@@ -303,8 +304,8 @@ impl_desktop_owner! {
                 request,
                 existing.sketch(),
                 existing.selection().clone(),
-                axis,
-                boolean_target,
+                axis.from_gui(),
+                boolean_target.map(|(op, k)| (op.from_gui(), k)),
             ),
         )
         .map_err(|cause| cause.to_string())?;
@@ -350,12 +351,12 @@ fn coil_inputs<'a>(
         selection,
         axis,
         axis_reversed: request.axis_reversed,
-        method: request.method,
+        method: request.method.from_gui(),
         pitch: &request.pitch,
         revolutions: &request.revolutions,
         height: &request.height,
         taper: &request.taper,
-        handedness: request.handedness,
+        handedness: request.handedness.from_gui(),
         start_end: request.close_start.then_some((
             request.start_flat.as_str(),
             request.start_transition.as_str(),

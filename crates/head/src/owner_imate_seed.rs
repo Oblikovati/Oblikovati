@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser Edit iMate hydration for Part Author iMate features (#3918).
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_gui::GuiIMateEditSeed;
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
 use oblikovati_model::{
@@ -38,10 +39,10 @@ pub(in crate::owner) fn edit_seeds(
                     suppressed: feature.suppressed(),
                     body,
                     entity,
-                    category: recipe.category,
-                    assembly_type: recipe.assembly_type,
-                    motion_type: recipe.motion_type,
-                    solution: recipe.solution,
+                    category: recipe.category.to_gui(),
+                    assembly_type: recipe.assembly_type.to_gui(),
+                    motion_type: recipe.motion_type.to_gui(),
+                    solution: recipe.solution.to_gui(),
                     offset: recipe.offset,
                     angle: recipe.angle,
                     ratio: recipe.ratio,

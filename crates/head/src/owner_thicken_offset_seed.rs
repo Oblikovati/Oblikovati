@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Thicken/Offset (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::ThickenOffsetInputs;
 use oblikovati_gui::{GuiThickenOffsetEditSeed, GuiThickenOffsetRequest};
 use oblikovati_model::{
@@ -25,15 +26,15 @@ pub(super) fn edit_seeds(
                 GuiThickenOffsetEditSeed {
                     target_body: recipe.target_body,
                     faces: recipe.faces,
-                    output: recipe.output,
+                    output: recipe.output.to_gui(),
                     distance: recipe.distance,
-                    direction: recipe.direction,
-                    boolean: recipe.boolean,
+                    direction: recipe.direction.to_gui(),
+                    boolean: recipe.boolean.to_gui(),
                     automatic_face_chain: recipe.automatic_face_chain,
                     automatic_blending: recipe.automatic_blending,
                     allow_approximation: recipe.allow_approximation,
-                    approximation_type: recipe.approximation_type,
-                    approximation_tolerance: recipe.approximation_tolerance,
+                    approximation_type: recipe.approximation_type.to_gui(),
+                    approximation_tolerance: recipe.approximation_tolerance.to_gui(),
                     approximation_percent: recipe.approximation_percent,
                 },
             ))
@@ -49,15 +50,15 @@ pub(super) fn request_to_inputs(
     ThickenOffsetInputs {
         target_body,
         faces: request.faces.clone(),
-        output: request.output,
+        output: request.output.from_gui(),
         distance,
-        direction: request.direction,
-        boolean: request.boolean,
+        direction: request.direction.from_gui(),
+        boolean: request.boolean.from_gui(),
         automatic_face_chain: request.automatic_face_chain,
         automatic_blending: request.automatic_blending,
         allow_approximation: request.allow_approximation,
-        approximation_type: request.approximation_type,
-        approximation_tolerance: request.approximation_tolerance,
+        approximation_type: request.approximation_type.from_gui(),
+        approximation_tolerance: request.approximation_tolerance.from_gui(),
         approximation_percent: request.approximation_percent,
     }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds and input conversions for Part Surface Fit Mesh Face (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::FitMeshFaceInputs;
 use oblikovati_gui::{GuiFitMeshFaceEditSeed, GuiFitMeshFaceRequest};
 use oblikovati_model::{
@@ -24,7 +25,7 @@ pub(super) fn edit_seeds(
                 GuiFitMeshFaceEditSeed {
                     target_body: definition.target_body().to_vec(),
                     facets: definition.facets().to_vec(),
-                    face_type: definition.face_type(),
+                    face_type: definition.face_type().to_gui(),
                     brush_size: definition.brush_size(),
                     tolerance_cm: definition.tolerance_cm(),
                 },
@@ -54,7 +55,7 @@ pub(super) fn request_to_inputs(request: &GuiFitMeshFaceRequest) -> FitMeshFaceI
     FitMeshFaceInputs {
         target_body: request.target_body.clone(),
         facets: request.facets.clone(),
-        face_type: request.face_type,
+        face_type: request.face_type.from_gui(),
         brush_size: request.brush_size,
         tolerance_cm: request.tolerance_cm,
     }

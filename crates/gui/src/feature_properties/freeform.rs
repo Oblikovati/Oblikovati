@@ -10,7 +10,7 @@ use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 
 pub(crate) const FREEFORM_LABEL_COL_WIDTH: f32 = 96.0;
 

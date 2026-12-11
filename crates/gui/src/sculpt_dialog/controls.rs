@@ -2,9 +2,9 @@
 //! Controls for the dockable Part Surface Sculpt dialog (#3918).
 use super::SculptDialog;
 use super::types::{GuiSculptAction, GuiSculptPickMode, side_label};
+use crate::declarative::view_models::feature::{SculptOperation, SculptSurfaceSide};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::feature::sculpt::{SculptOperation, SculptSurfaceSide};
 
 impl SculptDialog {
     pub(super) fn draw_operation_row(&mut self, ui: &Ui) {

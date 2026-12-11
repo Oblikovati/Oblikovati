@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve profile and path picks against the current Sweep draft and sketch source.
 use super::*;
+use crate::runtime::gui_dto_bridge::ToGui;
 
 impl_desktop_owner! {
     pub(in crate::owner) fn sweep_profile_pick_sketch(&self) -> Option<DocumentSketchId> {
@@ -25,7 +26,7 @@ impl_desktop_owner! {
         let Some(boundary) = self.profile_on_view_line(document, sketch, line)? else {
             return Ok(Some(false));
         };
-        request.profile = GuiSweepProfile::Picked(boundary);
+        request.profile = GuiSweepProfile::Picked(boundary.to_gui());
         self.sweep_command(GuiSweepAction::Preview(request))
             .map(Some)
     }

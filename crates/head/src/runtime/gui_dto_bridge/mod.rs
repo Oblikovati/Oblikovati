@@ -3,11 +3,13 @@
 
 mod assembly_dialogs;
 mod assets;
+pub(crate) mod feature;
 mod part_meta;
 mod shape_generator;
 mod sketch;
 pub(crate) use assembly_dialogs::*;
 pub(crate) use assets::*;
+pub(crate) use feature::{FromGui, ToGui};
 pub(crate) use part_meta::*;
 pub(crate) use shape_generator::*;
 pub(crate) use sketch::*;

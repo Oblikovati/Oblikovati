@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! ImGui controls for the floating Direct Edit toolbar (#3918).
 use super::{DirectEditDialog, GuiDirectEditAction, GuiDirectEditPreview};
-use crate::{GuiCommandState, GuiShellAction, widget_abi};
-use imgui::{StyleColor, StyleVar, Ui};
-use oblikovati_model::feature::direct_edit::{
+use crate::declarative::view_models::feature::{
     DirectEditCoordinateMode, DirectEditMode, DirectEditScaleMode, DirectEditSelectionFilter,
 };
+use crate::{GuiCommandState, GuiShellAction, widget_abi};
+use imgui::{StyleColor, StyleVar, Ui};
 
 const ACTIVE_BLUE: [f32; 4] = [0.24, 0.45, 0.78, 1.0];
 const PICK_TEAL: [f32; 4] = [0.18, 0.56, 0.62, 1.0];

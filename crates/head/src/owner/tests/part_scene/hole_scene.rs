@@ -183,7 +183,7 @@ fn selected_face_hole_preview_cancel_and_commit_use_current_generation() {
         body: None,
         face: Some(face.key.clone()),
         position: None,
-        kind: oblikovati_model::feature::hole::HoleKind::Simple,
+        kind: oblikovati_gui::declarative::view_models::feature::HoleKind::Simple,
         seat: oblikovati_gui::GuiHoleSeatKind::None,
         diameter: "2 mm".into(),
         depth: "8 mm".into(),

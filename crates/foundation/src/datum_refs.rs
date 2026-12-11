@@ -158,6 +158,16 @@ pub enum WorkPointReference {
     Feature(DatumFeatureId),
 }
 
+/// Stable plane reference resolved by feature or face identity, never by nearest geometry.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum WorkPlaneReference {
+    Origin(WorkPlaneOrigin),
+    Feature(DatumFeatureId),
+    Face(WorkPlaneFaceReference),
+    /// A migrated Go prism face using the Go surface frame convention (#3882).
+    GoPrismFace(WorkPlaneFaceReference),
+}
+
 /// Cloneable, `PartialEq`-compatible error wrapper preserving concrete `.source()` downcasting.
 #[derive(Clone)]
 pub struct SharedCause {

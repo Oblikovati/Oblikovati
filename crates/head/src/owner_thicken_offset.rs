@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, face picking (with tangent face chaining), live preview, and commit for Part Modify Thicken/Offset (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_thicken_offset_seed.rs"]
 mod seed;
 
@@ -261,7 +262,7 @@ impl_desktop_owner! {
                 if request.preview_hidden {
                     self.clear_extrusion_preview();
                 } else {
-                    let kind = if request.output == ThickenOutputMode::Surface {
+                    let kind = if request.output.from_gui() == ThickenOutputMode::Surface {
                         super::super::owner_extrusion_preview::PreviewKind::Additive
                     } else {
                         super::super::owner_extrusion_preview::PreviewKind::Replacement

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and request conversion for Part Surface Ruled Surface (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::RuledSurfaceInputs;
 use oblikovati_gui::{GuiRuledSurfaceEditSeed, GuiRuledSurfaceRequest};
 use oblikovati_model::{
@@ -21,12 +22,12 @@ pub(super) fn edit_seeds(
             GuiRuledSurfaceEditSeed {
                 target_body: def.target_body().to_vec(),
                 edges: def.edges().to_vec(),
-                ruled_type: def.ruled_type(),
+                ruled_type: def.ruled_type().to_gui(),
                 distance: def.distance(),
                 angle_deg: def.angle_deg(),
                 flip: def.flip(),
                 automatic_edge_chain: def.automatic_edge_chain(),
-                vector: def.vector().cloned(),
+                vector: def.vector().cloned().to_gui(),
             },
         );
     }
@@ -42,11 +43,11 @@ pub(super) fn request_to_inputs(
     RuledSurfaceInputs {
         target_body,
         edges: request.edges.clone(),
-        ruled_type: request.ruled_type,
+        ruled_type: request.ruled_type.from_gui(),
         distance,
         angle_deg,
         flip: request.flip,
         automatic_edge_chain: request.automatic_edge_chain,
-        vector: request.vector.clone(),
+        vector: request.vector.clone().from_gui(),
     }
 }

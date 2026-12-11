@@ -2,13 +2,13 @@
 //! Controls for the dockable Freeform Plane dialog: Placement, Size, Faces, Symmetry, and OK/Cancel (#3918).
 use super::FreeformPlaneDialog;
 use super::types::{GuiFreeformPlaneAction, GuiFreeformPlanePickTarget, GuiFreeformPlanePreview};
+use crate::declarative::view_models::feature::MAX_BOX_FACES;
 use crate::feature_properties::freeform::{
     FREEFORM_LABEL_COL_WIDTH, draw_count_row, draw_failed_preview, draw_length_row,
 };
 use crate::freeform_box_dialog::parse_faces_count;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::MAX_BOX_FACES;
 
 impl FreeformPlaneDialog {
     pub(super) fn draw_controls(

@@ -8,6 +8,9 @@ pub use types::{
     GuiImportSourceSummary,
 };
 
+use crate::declarative::view_models::feature::{
+    ImportMode, ImportedFileKind, StepImportOptions, StlImportOptions,
+};
 use crate::{
     GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
@@ -16,10 +19,7 @@ use crate::{
     widget_abi,
 };
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    imported_model::{ImportMode, ImportedFileKind, StepImportOptions, StlImportOptions},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 use picker::{ImportPicker, ImportPickerOutcome, is_stl_path};
 use std::path::Path;
 use stl_options::{StlOptionsModal, StlOptionsOutcome};

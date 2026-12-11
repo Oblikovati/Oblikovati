@@ -3,16 +3,14 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{FreeformThickenDirection, FreeformThickenType};
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::freeform::{FreeformDialogShell, FreeformPanelDialog};
 use crate::feature_properties::freeform_macros::impl_freeform_shell_methods;
 use crate::freeform_box_dialog::parse_length_cm;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    freeform::{FreeformThickenDirection, FreeformThickenType},
-    work_axis::WorkAxisReference,
-};
+use oblikovati_foundation::WorkAxisReference;
 pub use types::{
     GuiFreeformThickenAction, GuiFreeformThickenDirectionMode, GuiFreeformThickenPick,
     GuiFreeformThickenPickTarget, GuiFreeformThickenPreview, GuiFreeformThickenPreviewState,

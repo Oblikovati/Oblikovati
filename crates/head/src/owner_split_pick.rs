@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport geometry picking (sketch curves, work planes, faces, solids) for Split (#3918).
 use super::seed;
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_gui::{GuiSplitPick, GuiSplitPickKind, GuiSplitPickMode};
 use oblikovati_model::feature::split::{SplitMode, SplitTool};
 
@@ -92,7 +93,7 @@ impl_desktop_owner! {
             (None, 0)
         };
         Ok(Some(GuiSplitPickKind::SketchCurve {
-            tool,
+            tool: tool.to_gui(),
             default_body,
             default_face_count,
         }))

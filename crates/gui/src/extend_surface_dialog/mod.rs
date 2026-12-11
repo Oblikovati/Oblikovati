@@ -3,11 +3,11 @@
 mod controls;
 pub mod types;
 
-use crate::{GuiCommandState, GuiShellAction};
-use oblikovati_model::feature::{
-    FeatureId,
-    extend_surface::{ExtendSurfaceExtent, ExtendSurfaceMethod, ExtendSurfaceTermination},
+use crate::declarative::view_models::feature::{
+    ExtendSurfaceExtent, ExtendSurfaceMethod, ExtendSurfaceTermination,
 };
+use crate::{GuiCommandState, GuiShellAction};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiExtendSurfaceAction, GuiExtendSurfaceEditSeed, GuiExtendSurfaceExtentMode,
     GuiExtendSurfacePick, GuiExtendSurfacePreview, GuiExtendSurfacePreviewState,

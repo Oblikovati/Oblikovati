@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Standard thread tables, face-based default selection, and client-side validation (#3918).
-use oblikovati_model::feature::thread::{ThreadHandedness, ThreadSpecification};
+use crate::declarative::view_models::feature::{ThreadHandedness, ThreadSpecification};
 
 pub(super) const THREAD_TYPES: &[&str] = &[
     "ISO Taper External",

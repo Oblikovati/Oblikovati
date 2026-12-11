@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner picking, live preview, and commit workflow for Part Freeform Cylinder (#3918).
 use super::cylinder_mesh::build_freeform_cylinder_preview_triangles;
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_automation::prepare_freeform_cylinder;
 use oblikovati_gui::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
@@ -173,7 +174,7 @@ fn request_to_cylinder_spec(req: &GuiFreeformCylinderRequest) -> FreeformCylinde
         height_cm: req.height_cm,
         diameter_faces: req.diameter_faces,
         height_faces: req.height_faces,
-        direction: req.direction,
+        direction: req.direction.from_gui(),
         capped: req.capped,
         symmetry_x: req.symmetry_x,
         symmetry_y: req.symmetry_y,

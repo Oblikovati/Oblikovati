@@ -6,6 +6,7 @@ use super::assembly_geometry::{
     merge_bounds, placeholder_part_request, ray_hits_bounds, resolve_output_path, scene_bounds,
 };
 use super::*;
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_api::{client::Client, wire::CreateDocumentArgs};
 use oblikovati_automation::{DeriveInputs, prepare_derived_part_definition};
 use oblikovati_gui::{
@@ -222,7 +223,7 @@ impl_desktop_owner! {
                 combined_bounds = Some(merge_bounds(combined_bounds, b));
             }
         }
-        if request.envelope_mode == SimplifyEnvelopeMode::AllInOne
+        if request.envelope_mode.from_gui() == SimplifyEnvelopeMode::AllInOne
             && let Some((lo, hi)) = combined_bounds
         {
             let (edges, vol) = bounds_edges_and_volume(lo, hi);
@@ -269,10 +270,10 @@ impl_desktop_owner! {
             self.part_scenes.invalidate_presentation();
             return;
         }
-        let triangles = if request.envelope_mode != SimplifyEnvelopeMode::None {
+        let triangles = if request.envelope_mode.from_gui() != SimplifyEnvelopeMode::None {
             Some(build_envelope_triangles(
-                request.envelope_mode,
-                request.envelope_type,
+                request.envelope_mode.from_gui(),
+                request.envelope_type.from_gui(),
                 included,
                 combined_bounds,
             ))

@@ -4,10 +4,10 @@ mod controls;
 pub mod types;
 
 use crate::GuiFreeformBoxPickTarget;
+use crate::declarative::view_models::feature::{MAX_TORUS_FACES, MIN_TORUS_FACES};
 use crate::feature_properties::freeform::{FreeformDialogShell, FreeformPlanePlacement};
 use crate::feature_properties::freeform_macros::impl_freeform_primitive_dialog;
 use crate::freeform_box_dialog::parse_length_cm;
-use oblikovati_model::feature::freeform::{MAX_TORUS_FACES, MIN_TORUS_FACES};
 pub use types::{
     GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,

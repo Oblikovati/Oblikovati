@@ -2,14 +2,14 @@
 //! Section controls and footer for the Assembly Simplify Properties panel.
 use super::AssemblySimplifyDialogState;
 use super::types::{AssemblySimplifyPreset, GuiAssemblySimplifySummary};
+use crate::declarative::view_models::feature::{
+    SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyRemovalMode,
+};
 use crate::simplify_dialog::format_mm;
 use crate::simplify_dialog::types::GuiSimplifyAction;
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::simplify::{
-    SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyRemovalMode,
-};
 
 const LABEL_COL_WIDTH: f32 = 104.0;
 const OUTPUT_TYPES: [&str; 3] = ["New Part File", "Substitute", "Revit Model (RVT)"];

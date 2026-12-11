@@ -2,10 +2,10 @@
 //! Controls for Part Surface Ruled Surface: Type, Edges list, Automatic Edge Chain, Vector, Flip, Distance, Angle, and OK/Apply/Cancel (#3918).
 use super::types::{GuiRuledSurfaceAction, GuiRuledSurfacePickTarget};
 use super::{RuledSurfaceDialog, format_deg_angle};
+use crate::declarative::view_models::feature::RuledSurfaceType;
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::ruled_surface::RuledSurfaceType;
 
 impl RuledSurfaceDialog {
     pub(super) fn draw_type_controls(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
