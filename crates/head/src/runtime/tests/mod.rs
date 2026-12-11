@@ -3,6 +3,7 @@
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
 mod drawing_canvas_tests;
+mod shell_parity_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;
@@ -45,7 +46,7 @@ use oblikovati_api::wire::{
     METHOD_VIEWPORT_SCROLL, METHOD_VIEWPORT_SET_MESH_COLORS, METHOD_VIEWPORT_SET_NORMAL_DEBUG,
 };
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportInput, ViewportModifiers, ViewportPhysicalKey};
+use oblikovati_viewport::{ViewportCapture, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 use std::path::Path;

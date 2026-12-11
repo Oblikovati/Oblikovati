@@ -3,6 +3,7 @@
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
+mod command_state;
 pub mod display_host;
 mod drawing_canvas;
 mod events;
@@ -15,6 +16,7 @@ pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
+mod shell_actions;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub(crate) mod sketch_drag_wire;
 #[cfg(any(
@@ -44,19 +46,16 @@ pub use wire_server::run_wire_stdio;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 use crate::accessibility::frame::FrameSemantics;
-use oblikovati_api::types::{
-    ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
-    RibbonKey, ZERO_DOC_RIBBON,
-};
-use oblikovati_command_core::{InteractiveTool, ToolLaunchMode};
+use oblikovati_api::types::PROJECT_FILE_EXTENSION;
+use oblikovati_command_core::{InteractiveTool, ThemeLibrary, ToolLaunchMode};
 use oblikovati_foundation::{
-    DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
+    DocumentGuid, DocumentId, DocumentSketchId, FeatureId, GuidSource, IdentityTransitionError,
 };
 use oblikovati_gui::{
-    BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput,
+    BrowserFeatureRow, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowChrome,
     SoftwareUpdateSnapshot,
 };
-use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
+use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 use std::path::{Path, PathBuf};
 
@@ -108,6 +107,11 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     startup_update_checked: bool,
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    window_chrome: GuiWindowChrome,
+    window_maximized: bool,
+    active_sketch: Option<DocumentSketchId>,
+    show_home: bool,
+    theme_library: ThemeLibrary,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -145,7 +149,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             startup_update_checked: false,
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            window_chrome: command_state::desktop_window_chrome(),
+            window_maximized: false,
+            active_sketch: None,
+            show_home: false,
+            theme_library: ThemeLibrary::new(Vec::new(), "Dark").map_err(|e| e.to_string())?,
         })
+    }
+
+    /// Set the window chrome owner (e.g. [`GuiWindowChrome::Browser`] for WASM hosts).
+    #[allow(dead_code)]
+    pub fn set_window_chrome(&mut self, chrome: GuiWindowChrome) {
+        self.window_chrome = chrome;
     }
 
     pub fn workspace(&self) -> &Workspace<F> {
@@ -382,30 +397,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
-        let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
-        let doc_title = self
-            .workspace
-            .active_document()
-            .map(|d| d.display_name().to_owned())
-            .unwrap_or_else(|| "Home".into());
-        let output = self.shell.frame_with_declarative(
+        let commands = self.build_command_state();
+        let request = GuiFrameRequest {
             extent,
-            framebuffer_scale,
+            events: gui_events,
+            commands,
+            status: Some(self.status_message.clone()),
             delta_seconds,
-            &gui_events,
-            Some(&self.status_message),
-            &DeclarativeFrameContext {
-                document_title: &doc_title,
-                ribbon_key: &ribbon_key,
-                catalog: self.workspace.catalog(),
-                repl: self.workspace.repl(),
-                router: self.workspace.router(),
-                browser_rows: &self.browser_rows,
-            },
-        )?;
+            framebuffer_scale,
+        };
+        let output = self.shell.frame(&request)?;
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
         self.frames_rendered = self.frames_rendered.saturating_add(1);
+        for action in &output.actions {
+            self.handle_shell_action(action);
+        }
+        for param_action in &output.parameter_actions {
+            self.handle_parameter_action(param_action);
+        }
         for event in &output.declarative_events {
             self.handle_gui_event(event);
         }
@@ -436,43 +446,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
         tree
-    }
-
-    /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
-    pub fn dispatch_wire(
-        &mut self,
-        method: &str,
-        request: &[u8],
-        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
-    ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let has_unsaved = self.has_unsaved_documents();
-        let mut adapter = updater_wire::RuntimeDisplayAdapter::new(
-            capture,
-            &mut self.pending_events,
-            &mut self.normal_debug,
-            &mut self.mesh_colors,
-            &mut self.updater,
-            &mut self.shell,
-            &mut self.exit_requested,
-            has_unsaved,
-        );
-        let host = DisplayHost::new(
-            &mut self.workspace,
-            &mut self.guids,
-            &mut adapter,
-            &self.version,
-        );
-        oblikovati_api::client::Caller::call(&host, method, request)
-    }
-}
-
-fn active_ribbon_key(kind: Option<DocumentKind>) -> RibbonKey {
-    match kind {
-        Some(DocumentKind::Part) => PART_RIBBON,
-        Some(DocumentKind::Assembly) => ASSEMBLY_RIBBON,
-        Some(DocumentKind::Drawing) => DRAWING_RIBBON,
-        Some(DocumentKind::Presentation) => PRESENTATION_RIBBON,
-        None => ZERO_DOC_RIBBON,
     }
 }
 
