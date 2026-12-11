@@ -10,7 +10,8 @@ use crate::feature_properties::draw_properties_header;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{FeatureId, fit_mesh_face::FitMeshFaceType};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::fit_mesh_face::FitMeshFaceType;
 use redefine::RedefineSurfacePanel;
 pub use types::{
     GuiFitMeshFaceAction, GuiFitMeshFaceEditSeed, GuiFitMeshFacePick, GuiFitMeshFacePreview,

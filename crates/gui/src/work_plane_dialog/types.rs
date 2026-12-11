@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for interactive Work Plane construction (#3918).
 
-use oblikovati_model::feature::{FeatureId, work_axis::WorkAxisReference};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 
 /// Construction mode chosen from the 3D Model Work Features Plane menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

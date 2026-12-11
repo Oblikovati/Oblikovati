@@ -16,7 +16,7 @@ pub(crate) struct BlendDialog {
     radius: String,
     attempted: Option<GuiFilletRequest>,
     submitted: Option<GuiFilletRequest>,
-    edit: Option<(oblikovati_model::feature::FeatureId, u64)>,
+    edit: Option<(oblikovati_foundation::DatumFeatureId, u64)>,
     attempted_edit: Option<crate::GuiFilletEditRequest>,
     submitted_edit: Option<crate::GuiFilletEditRequest>,
     v2: crate::fillet_panel::FilletV2State,
@@ -70,21 +70,21 @@ impl BlendDialog {
     pub(crate) fn open_edit(
         &mut self,
         state: &GuiCommandState,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     ) {
         self.open_blend_edit(state, feature, false);
     }
     pub(crate) fn open_chamfer_edit(
         &mut self,
         state: &GuiCommandState,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     ) {
         self.open_blend_edit(state, feature, true);
     }
     fn open_blend_edit(
         &mut self,
         state: &GuiCommandState,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
         chamfer: bool,
     ) {
         let Some(seed) = state.browser.as_ref().and_then(|browser| {
@@ -328,7 +328,7 @@ mod tests {
         let mut browser = crate::GuiModelBrowser::default();
         browser.bodies.push(crate::GuiBrowserBody {
             name: "Solid1".into(),
-            feature: oblikovati_model::feature::FeatureId(1),
+            feature: oblikovati_foundation::DatumFeatureId(1),
             key: "body".into(),
             index: 0,
             visible: true,
@@ -412,7 +412,7 @@ mod tests {
 
     #[test]
     fn chamfer_edit_uses_distance_and_rejects_stale_generation() {
-        let feature = oblikovati_model::feature::FeatureId(9);
+        let feature = oblikovati_foundation::DatumFeatureId(9);
         let mut state = selected_state();
         let mut browser = crate::GuiModelBrowser::default();
         browser.chamfer_edits.insert(
@@ -453,7 +453,7 @@ mod tests {
 
     #[test]
     fn edit_uses_authored_radius_and_rejects_a_stale_generation() {
-        let feature = oblikovati_model::feature::FeatureId(9);
+        let feature = oblikovati_foundation::DatumFeatureId(9);
         let mut state = selected_state();
         let mut browser = crate::GuiModelBrowser::default();
         browser.fillet_edits.insert(

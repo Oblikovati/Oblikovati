@@ -4,7 +4,8 @@ mod controls;
 pub mod types;
 
 use crate::{GuiCommandState, GuiShellAction};
-use oblikovati_model::feature::{FeatureId, replace_face::ReplaceFaceTarget};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::replace_face::ReplaceFaceTarget;
 pub use types::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,
     GuiReplaceFacePreview, GuiReplaceFacePreviewState, GuiReplaceFaceRequest,

@@ -4,7 +4,7 @@ use crate::{
     GuiAuthoringContext, GuiCommandState, GuiFrameRequest, GuiOriginPlaneKind, GuiShellAction,
 };
 use imgui::Ui;
-use oblikovati_model::feature::{FeatureId, work_axis::WorkAxisReference};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 
 const WORK_AXIS_COLOR: [f32; 4] = [0.85, 0.65, 0.25, 0.9];
 const WORK_AXIS_SELECTED_COLOR: [f32; 4] = [0.25, 0.6, 1.0, 1.0];

@@ -260,7 +260,7 @@ impl ExtrudeDialog {
         &self,
         ui: &Ui,
         state: &GuiCommandState,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     ) {
         let Some(body) = state
             .browser

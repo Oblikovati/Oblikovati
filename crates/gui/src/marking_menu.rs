@@ -4,7 +4,7 @@ use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::MarkingMenuView;
-use oblikovati_model::marking_menu::{MarkingMenuOverflow, MarkingMenuStyle};
+use oblikovati_command_core::{MarkingMenuOverflow, MarkingMenuStyle};
 
 pub(crate) type ResolveCommand = fn(&str) -> Option<MarkingEntry>;
 

@@ -48,7 +48,7 @@ fn tolerance_editor_seeds_working_deviations_and_each_canonical_model_value() {
 }
 #[test]
 fn tolerance_preview_formats_the_draft_in_document_units() {
-    use oblikovati_model::quantity::{Dimension, Quantity};
+    use oblikovati_foundation::{Dimension, Quantity};
     let mut row = tolerance_row();
     row.detail.tolerance = None;
     row.detail.model_value_type = "nominal".into();

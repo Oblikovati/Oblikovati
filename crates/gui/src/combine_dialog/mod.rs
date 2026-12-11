@@ -7,7 +7,8 @@ use crate::feature_properties::SessionPresets;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{FeatureId, combine::CombineOperation};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::combine::CombineOperation;
 pub use types::{
     GuiCombineAction, GuiCombineEditSeed, GuiCombinePick, GuiCombinePickMode, GuiCombinePreview,
     GuiCombinePreviewState, GuiCombineRequest,

@@ -344,7 +344,7 @@ impl CreateFeatureDialogs {
             crate::application::document_creation::workspaces::WorkspaceArea,
             &GuiRibbonIcons,
             &mut crate::parameters::GuiParameterEditor,
-            Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+            Option<oblikovati_foundation::WorkAxisReference>,
         ),
         selected: &mut Vec<GuiShellAction>,
     ) {

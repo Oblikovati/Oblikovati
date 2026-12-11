@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 #[test]
 fn selected_face_outline_is_green_and_browser_feature_outline_is_blue() {
     let mut commands = GuiCommandState::default();

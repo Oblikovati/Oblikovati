@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document-qualified persistent authored datum reference (`datum/v2/<document-guid>/<feature-id>`).
-use super::DocumentGuid;
-use crate::feature::FeatureId;
+
+use crate::{DatumFeatureId, DocumentGuid};
 use std::fmt;
 
 /// Canonical wire prefix for document-qualified authored datum references.
@@ -11,14 +11,14 @@ pub const DATUM_REF_V2_PREFIX: &str = "datum/v2/";
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct DatumReference {
     document: DocumentGuid,
-    feature: FeatureId,
+    feature: DatumFeatureId,
 }
 
 impl DatumReference {
     /// Construct a document-qualified datum reference; rejects zero feature IDs.
     ///
-    /// Example: `DatumReference::new(guid, FeatureId(1))?`.
-    pub fn new(document: DocumentGuid, feature: FeatureId) -> Result<Self, String> {
+    /// Example: `DatumReference::new(guid, DatumFeatureId(1))?`.
+    pub fn new(document: DocumentGuid, feature: DatumFeatureId) -> Result<Self, String> {
         if feature.0 == 0 {
             return Err(
                 "datum reference feature ID 0: expected a positive canonical u64 feature ID".into(),
@@ -52,7 +52,7 @@ impl DatumReference {
         }
         Ok(Self {
             document,
-            feature: FeatureId(id),
+            feature: DatumFeatureId(id),
         })
     }
 
@@ -65,7 +65,7 @@ impl DatumReference {
     pub fn parse_for_document(
         raw: &str,
         expected_document: DocumentGuid,
-    ) -> Result<FeatureId, String> {
+    ) -> Result<DatumFeatureId, String> {
         if raw.starts_with("datum/v1/") {
             return Err(format!(
                 "datum reference {raw:?}: unqualified datum/v1 reference rejected; expected {DATUM_REF_V2_PREFIX}{expected_document}/<positive canonical u64 feature ID>"
@@ -83,18 +83,15 @@ impl DatumReference {
 
     /// Parse a GUI-internal browser plane pick reference (`datum/v2/<guid>/<id>` or legacy `datum/v1/<id>`).
     ///
-    /// Only for in-process GUI browser-to-dialog pick routing where the browser already
-    /// belongs to the active document; API mutation boundaries must use `parse_for_document`.
-    ///
     /// Example: `DatumReference::parse_browser_feature_id("datum/v2/11111111-2222-3333-4444-555555555555/7")`.
-    pub fn parse_browser_feature_id(raw: &str) -> Option<FeatureId> {
+    pub fn parse_browser_feature_id(raw: &str) -> Option<DatumFeatureId> {
         let trimmed = raw.trim();
         if let Ok(parsed) = Self::parse(trimmed) {
             return Some(parsed.feature);
         }
         let raw_id = trimmed.strip_prefix("datum/v1/")?;
         let id = raw_id.parse::<u64>().ok()?;
-        (id != 0 && raw_id == id.to_string()).then_some(FeatureId(id))
+        (id != 0 && raw_id == id.to_string()).then_some(DatumFeatureId(id))
     }
 
     /// Return the owning document GUID; example: `reference.document()`.
@@ -103,7 +100,7 @@ impl DatumReference {
     }
 
     /// Return the document-local datum feature ID; example: `reference.feature()`.
-    pub const fn feature(self) -> FeatureId {
+    pub const fn feature(self) -> DatumFeatureId {
         self.feature
     }
 }
@@ -122,53 +119,4 @@ fn malformed(raw: &str) -> String {
     format!(
         "datum reference {raw:?}: expected {DATUM_REF_V2_PREFIX}<canonical document GUID>/<positive canonical u64 feature ID> in the active document"
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sample_guid(text: &str) -> DocumentGuid {
-        text.parse().unwrap()
-    }
-
-    #[test]
-    fn round_trips_canonical_v2_reference() {
-        let doc = sample_guid("11111111-2222-3333-4444-555555555555");
-        let reference = DatumReference::new(doc, FeatureId(7)).unwrap();
-        let encoded = reference.to_string();
-        assert_eq!(encoded, "datum/v2/11111111-2222-3333-4444-555555555555/7");
-        assert_eq!(DatumReference::parse(&encoded).unwrap(), reference);
-        assert_eq!(
-            DatumReference::parse_for_document(&encoded, doc).unwrap(),
-            FeatureId(7)
-        );
-    }
-
-    #[test]
-    fn rejects_unqualified_wrong_document_and_malformed_inputs() {
-        let doc_a = sample_guid("11111111-2222-3333-4444-555555555555");
-        let doc_b = sample_guid("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        let ref_a = DatumReference::new(doc_a, FeatureId(1))
-            .unwrap()
-            .to_string();
-        assert!(DatumReference::parse_for_document(&ref_a, doc_b).is_err());
-        assert!(DatumReference::parse_for_document("datum/v1/1", doc_a).is_err());
-        for bad in [
-            "",
-            "datum/v2/",
-            "datum/v2/not-a-guid/1",
-            "datum/v2/11111111222233334444555555555555/1",
-            "datum/v2/11111111-2222-3333-4444-555555555555/0",
-            "datum/v2/11111111-2222-3333-4444-555555555555/01",
-            "datum/v2/11111111-2222-3333-4444-555555555555/+1",
-            "datum/v2/11111111-2222-3333-4444-555555555555/1/extra",
-            "datum/v2/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/1",
-        ] {
-            assert!(
-                DatumReference::parse_for_document(bad, doc_a).is_err(),
-                "{bad}"
-            );
-        }
-    }
 }

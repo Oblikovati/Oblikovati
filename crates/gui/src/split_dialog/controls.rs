@@ -229,8 +229,7 @@ fn side_toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> b
 
 pub(super) fn parse_browser_plane_tool(reference: &str) -> Option<SplitTool> {
     let trimmed = reference.trim();
-    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
-    {
+    if let Some(id) = oblikovati_foundation::DatumReference::parse_browser_feature_id(trimmed) {
         return Some(SplitTool::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();

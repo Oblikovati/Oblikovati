@@ -10,7 +10,7 @@ pub(super) fn open(state: &GuiCommandState) -> bool {
 }
 pub(super) fn open_edit(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {
     open(state)
         && state

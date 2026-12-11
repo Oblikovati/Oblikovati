@@ -243,7 +243,7 @@ mod tests {
     fn mixed_clear_requires_current_known_body_and_face() {
         let body = crate::GuiBrowserBody {
             name: "Solid1".into(),
-            feature: oblikovati_model::feature::FeatureId(1),
+            feature: oblikovati_foundation::DatumFeatureId(1),
             key: "body".into(),
             index: 0,
             visible: true,

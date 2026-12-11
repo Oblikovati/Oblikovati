@@ -128,7 +128,7 @@ fn custom_page(ui: &Ui, state: &GuiCommandState) {
     let rows: Vec<_> = state
         .document_properties
         .iter()
-        .filter(|prop| prop.set == oblikovati_model::property::USER_DEFINED)
+        .filter(|prop| prop.set == oblikovati_foundation::USER_DEFINED)
         .collect();
     if rows.is_empty() {
         ui.text("(none)");

@@ -22,18 +22,21 @@ pub(super) fn request(state: &GuiCommandState, request: &GuiFilletRequest) -> bo
         && !request.radius.trim().is_empty()
         && !request.radius.contains('\0')
 }
-pub(super) fn open(state: &GuiCommandState, feature: oblikovati_model::feature::FeatureId) -> bool {
+pub(super) fn open(
+    state: &GuiCommandState,
+    feature: oblikovati_foundation::DatumFeatureId,
+) -> bool {
     open_blend(state, feature, false)
 }
 pub(super) fn open_chamfer(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {
     open_blend(state, feature, true)
 }
 fn open_blend(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
     chamfer: bool,
 ) -> bool {
     state.fillet_available
@@ -44,7 +47,7 @@ fn open_blend(
 }
 fn edit_seed(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
     chamfer: bool,
 ) -> Option<&crate::GuiFilletEditSeed> {
     let browser = state.browser.as_ref()?;

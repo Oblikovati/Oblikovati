@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Convert (#3918).
 use crate::GuiCommandState;
-use oblikovati_model::feature::{FeatureId, work_plane::WorkPlaneReference};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::work_plane::WorkPlaneReference;
 
 /// Subdivision spacing mode for each direction in Convert to Freeform.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

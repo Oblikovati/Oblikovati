@@ -5,7 +5,7 @@ use crate::{GuiCommandState, GuiShellAction};
 
 pub(super) fn selected_work_plane(
     state: &GuiCommandState,
-) -> Option<oblikovati_model::feature::FeatureId> {
+) -> Option<oblikovati_foundation::DatumFeatureId> {
     let browser = state.browser.as_ref()?;
     let selected = browser.selected_feature?;
     browser
@@ -17,11 +17,11 @@ pub(super) fn selected_work_plane(
 
 pub(super) fn parse_browser_picks(
     plane_ref: Option<&str>,
-    picked_axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    picked_axis: Option<oblikovati_foundation::WorkAxisReference>,
 ) -> (
     Option<crate::GuiOriginPlaneKind>,
-    Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
-    Option<oblikovati_model::feature::FeatureId>,
+    Option<oblikovati_foundation::WorkAxisReference>,
+    Option<oblikovati_foundation::DatumFeatureId>,
 ) {
     use oblikovati_api::types::{WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_YZ_PLANE};
     let origin = match plane_ref {
@@ -31,7 +31,7 @@ pub(super) fn parse_browser_picks(
         _ => None,
     };
     let work_plane =
-        plane_ref.and_then(oblikovati_model::identity::DatumReference::parse_browser_feature_id);
+        plane_ref.and_then(oblikovati_foundation::DatumReference::parse_browser_feature_id);
     (origin, picked_axis, work_plane)
 }
 

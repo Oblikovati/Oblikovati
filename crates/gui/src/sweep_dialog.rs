@@ -11,7 +11,8 @@ mod output;
 #[path = "sweep_presets.rs"]
 mod presets;
 use crate::icons::GuiRibbonIcons;
-use oblikovati_model::feature::{FeatureId, sketch_prism::SketchPrismSelection};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::sketch_prism::SketchPrismSelection;
 pub use output::GuiSweepOutput;
 pub use presets::GuiSweepPresetStore;
 

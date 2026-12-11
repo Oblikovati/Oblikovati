@@ -3,8 +3,8 @@
 use super::IpartTab;
 use crate::GuiModelBrowser;
 use imgui::Ui;
+use oblikovati_foundation::{DESIGN_TRACKING, SUMMARY_INFORMATION};
 use oblikovati_model::ipart_factory::{IpartColumnKind, IpartFactory};
-use oblikovati_model::property::{DESIGN_TRACKING, SUMMARY_INFORMATION};
 use std::collections::BTreeMap;
 
 const STANDARD_PROPERTIES: &[(&str, &str)] = &[

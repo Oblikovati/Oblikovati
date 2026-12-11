@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Delete Face Properties panel (#3918).
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Saved authored settings of an existing Delete Face feature for browser Edit Feature hydration.
 #[derive(Clone, Debug, PartialEq, Eq)]

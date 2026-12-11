@@ -7,7 +7,7 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandBarAction, GuiCommandState, GuiShellAction};
 use imgui::{Key, StyleColor, Ui};
 use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING};
-use oblikovati_model::cmdline::{CommandContext, CommandSeverity, CommandVocabulary};
+use oblikovati_command_core::{CommandContext, CommandSeverity, CommandVocabulary};
 
 const COMMAND_BAR_TITLE: &str = "Command Bar";
 const MAX_COMPLETIONS: usize = 8;

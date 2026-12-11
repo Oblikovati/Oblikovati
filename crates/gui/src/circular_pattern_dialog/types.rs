@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Pattern Circular Pattern Properties panel (#3918).
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use oblikovati_model::feature::circular_pattern::{
     CircularPatternAxisRef as GuiCircularPatternAxisRef,
     CircularPatternComputeMethod as GuiCircularPatternComputeMethod,

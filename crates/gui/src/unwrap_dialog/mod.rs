@@ -8,7 +8,8 @@ pub use types::{
 
 use crate::{GuiCommandState, GuiShellAction, widget_abi};
 use imgui::Ui;
-use oblikovati_model::feature::{FeatureId, unwrap::UnwrapAlignment};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::unwrap::UnwrapAlignment;
 
 #[derive(Default)]
 pub(crate) struct UnwrapDialog {
