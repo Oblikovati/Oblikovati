@@ -13,7 +13,10 @@ use crate::{
         surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
     },
     features::{
-        wire_ext::{body_key_and_topo, decode_hex_key, parse_tolerance_mm, work_surfaces_snapshot},
+        wire_ext::{
+            body_key_and_topo, decode_hex_key, decode_json, encode_json, parse_tolerance_mm,
+            work_surfaces_snapshot,
+        },
         wire_helpers::wire_err,
         wire_surfacing_cv::parse_cv_sculpt_args,
     },
@@ -28,7 +31,7 @@ use oblikovati_api::wire::{
     WorkSurfaceDetailResult, WorkSurfaceRefArgs,
 };
 use oblikovati_foundation::DomainError;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
 
 /// Dispatch `workSurfaces.{get,rename,setVisible}` and `symmetry.{get,set,realize}`.
@@ -65,6 +68,16 @@ pub(crate) fn wire_add_surfacing(
             ));
         }
     };
+    finalize_surfacing_feature(doc, kind, requested, op)
+}
+
+/// Validate a [`SurfacingOperation`], wrap it into a [`PartFeatureDefinition`], and choose a name.
+pub(super) fn finalize_surfacing_feature(
+    doc: &PartDocument,
+    kind: &str,
+    requested: Option<String>,
+    op: SurfacingOperation,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
     let prefix = op.default_feature_prefix();
     let def = SurfacingFeatureDefinition::new(op).map_err(|e| wire_err(kind, e))?;
     let name = requested
@@ -357,14 +370,6 @@ fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOut
         }
     }
     FeatureOutputs::default()
-}
-
-fn decode_json<T: for<'de> Deserialize<'de>>(subject: &str, raw: &str) -> Result<T, DomainError> {
-    serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
-}
-
-fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
-    serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
 }
 
 #[derive(Deserialize)]

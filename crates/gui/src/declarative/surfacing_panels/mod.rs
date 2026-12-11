@@ -4,6 +4,7 @@
 
 mod sections;
 mod sections_f04_f07;
+mod sections_f08_f13;
 
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 
@@ -59,6 +60,13 @@ pub enum SurfacingPanelKind {
     RebuildCurve,
     FairCurve,
     PlanarizeCurve,
+    // F08 (#4255): Diagnostic Shading, Curvature & Class-A Visual Evaluation
+    DiagnosticShading,
+    CurvatureComb,
+    SurfaceCurvature,
+    DraftAnalysis,
+    ZebraAnalysis,
+    ContinuityCheck,
 }
 
 impl SurfacingPanelKind {
@@ -106,6 +114,12 @@ impl SurfacingPanelKind {
         Self::RebuildCurve,
         Self::FairCurve,
         Self::PlanarizeCurve,
+        Self::DiagnosticShading,
+        Self::CurvatureComb,
+        Self::SurfaceCurvature,
+        Self::DraftAnalysis,
+        Self::ZebraAnalysis,
+        Self::ContinuityCheck,
     ];
 
     /// Canonical command ID for this surfacing panel.
@@ -153,6 +167,12 @@ impl SurfacingPanelKind {
             Self::RebuildCurve => "Surfacing.RebuildCurve",
             Self::FairCurve => "Surfacing.FairCurve",
             Self::PlanarizeCurve => "Surfacing.PlanarizeCurve",
+            Self::DiagnosticShading => "Surfacing.DiagnosticShading",
+            Self::CurvatureComb => "Surfacing.CurvatureComb",
+            Self::SurfaceCurvature => "Surfacing.SurfaceCurvature",
+            Self::DraftAnalysis => "Surfacing.DraftAnalysis",
+            Self::ZebraAnalysis => "Surfacing.ZebraAnalysis",
+            Self::ContinuityCheck => "Surfacing.ContinuityCheck",
         }
     }
 
@@ -206,6 +226,12 @@ impl SurfacingPanelKind {
             Self::RebuildCurve => "Rebuild Curve",
             Self::FairCurve => "Fair Curve",
             Self::PlanarizeCurve => "Planarize Curve",
+            Self::DiagnosticShading => "Diagnostic Shading",
+            Self::CurvatureComb => "Curvature Comb",
+            Self::SurfaceCurvature => "Surface Curvature",
+            Self::DraftAnalysis => "Draft Analysis",
+            Self::ZebraAnalysis => "Zebra Analysis",
+            Self::ContinuityCheck => "Continuity Check",
         }
     }
 
@@ -258,6 +284,12 @@ impl SurfacingPanelKind {
             Self::RebuildCurve => "Select curve and specify target NURBS degree and spans",
             Self::FairCurve => "Select curve and adjust fairing strength and tangent lock",
             Self::PlanarizeCurve => "Select 3D curve and optional projection plane",
+            Self::DiagnosticShading => "Choose viewport diagnostic shader mode and stripe density",
+            Self::CurvatureComb => "Select curves or edges to inspect curvature comb needles",
+            Self::SurfaceCurvature => "Select surfaces to evaluate Gaussian, mean, or radius maps",
+            Self::DraftAnalysis => "Select surfaces and die pull axis to inspect draft angles",
+            Self::ZebraAnalysis => "Select surfaces to inspect Class-A zebra reflection continuity",
+            Self::ContinuityCheck => "Select two mating edges to measure G0-G3 continuity gaps",
         }
     }
 

@@ -33,6 +33,7 @@ mod wire_surfacing_align;
 mod wire_surfacing_curves;
 mod wire_surfacing_cv;
 mod wire_surfacing_fillets;
+mod wire_surfacing_inspect;
 mod wire_surfacing_primary;
 mod wire_surfacing_trim;
 mod work_axis;
