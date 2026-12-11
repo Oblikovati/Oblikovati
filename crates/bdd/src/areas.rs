@@ -78,10 +78,72 @@ impl BddArea {
                 feature_rel: "projection-fixtures/projection-fixtures.feature",
                 scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
             }],
-            Self::Assembly => &[PortedScenario {
-                feature_rel: "assembly-document-basics/assembly-document-basics.feature",
-                scenario_name: "Switch between open assembly documents with unique tab names",
-            }],
+            Self::Assembly => &[
+                PortedScenario {
+                    feature_rel: "assembly-document-basics/assembly-document-basics.feature",
+                    scenario_name: "Switch between open assembly documents with unique tab names",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-document-creation/assembly-document-creation.feature",
+                    scenario_name: "Create a metric assembly from the standard template",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-document-loading/assembly-document-loading.feature",
+                    scenario_name: "Inspect and toggle express loading options for an assembly",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-document-saving/assembly-document-saving.feature",
+                    scenario_name: "Inspect and cancel the first save of an assembly",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-browser-tree/assembly-browser-tree.feature",
+                    scenario_name: "Toggle a browser branch without changing the model view",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-root-context-menu/assembly-root-context-menu.feature",
+                    scenario_name: "Open and dismiss the assembly root context menu",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-component-placement/assembly-component-placement.feature",
+                    scenario_name: "Place one component and cancel the next placement",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-free-move/assembly-free-move.feature",
+                    scenario_name: "Start Free Move with its shortcut and exit without moving",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-finish/assembly-finish.feature",
+                    scenario_name: "Open and cancel the Finish properties panel",
+                },
+                PortedScenario {
+                    feature_rel: "common-occurrence-context-menu/common-occurrence-context-menu.feature",
+                    scenario_name: "Toggle a checked occurrence command and restore it",
+                },
+                PortedScenario {
+                    feature_rel: "occurrence-browser-tree/occurrence-browser-tree.feature",
+                    scenario_name: "Toggle the occurrence browser branch",
+                },
+                PortedScenario {
+                    feature_rel: "occurrence-enabled/occurrence-enabled.feature",
+                    scenario_name: "Toggle occurrence enabled state from the browser context menu",
+                },
+                PortedScenario {
+                    feature_rel: "occurrence-grounding/occurrence-grounding.feature",
+                    scenario_name: "Toggle grounding from the occurrence context menu",
+                },
+                PortedScenario {
+                    feature_rel: "occurrence-selection/occurrence-selection.feature",
+                    scenario_name: "Pick a component occurrence in the viewport",
+                },
+                PortedScenario {
+                    feature_rel: "occurrence-suppression/occurrence-suppression.feature",
+                    scenario_name: "Suppress one of two overlapping occurrences and restore it",
+                },
+                PortedScenario {
+                    feature_rel: "occurrence-visibility/occurrence-visibility.feature",
+                    scenario_name: "Toggle occurrence visibility from the browser context menu",
+                },
+            ],
             Self::Drawing => &[
                 PortedScenario {
                     feature_rel: "sheets/sheets.feature",

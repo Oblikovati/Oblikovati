@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Decomposed Cucumber `BddWorld` replacing the monolithic 50+ field `ApplicationWorld`.
 
-pub use crate::drawing_state::DrawingBddState;
+pub use crate::{assembly_state::AssemblyBddState, drawing_state::DrawingBddState};
 use crate::{
     driver::{AppProcess, LaunchMode, WireCaller},
     input::{InputChannelProvenance, InputProvenanceLedger, OsWindowInfo},
@@ -45,13 +45,6 @@ pub struct PartBddState {
     pub last_face_count: Option<i64>,
     pub verified_planar_faces: usize,
     pub reference_key_count: usize,
-}
-
-/// Assembly occurrence & grounding state tracked across assembly BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct AssemblyBddState {
-    pub occurrence_names: Vec<String>,
-    pub grounded_occurrences: Vec<String>,
 }
 
 /// Strictly black-box Cucumber world decomposed by bounded context.
