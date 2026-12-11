@@ -28,6 +28,14 @@ pub trait ScriptDocumentOwner: HeadWork {
     ) -> Result<Option<()>, String> {
         Ok(None)
     }
+    /// Commit a validated first-class M49 surfacing feature on the active part (#4258, #4259).
+    fn add_surfacing_operation(
+        &mut self,
+        _requested_name: Option<String>,
+        _def: oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition,
+    ) -> Result<Option<(u64, String, String)>, String> {
+        Ok(None)
+    }
 }
 struct ActiveRuleRun {
     document: u64,
@@ -267,6 +275,13 @@ impl<D: ScriptDocumentOwner> ScriptDocumentOwner for DesktopScripts<D> {
     ) -> Result<Option<()>, String> {
         self.owner
             .certified_sketch_drag(sketch_index, entities, delta_user, commit)
+    }
+    fn add_surfacing_operation(
+        &mut self,
+        requested_name: Option<String>,
+        def: oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition,
+    ) -> Result<Option<(u64, String, String)>, String> {
+        self.owner.add_surfacing_operation(requested_name, def)
     }
 }
 fn owner_batch_budget(budget: usize, active: bool) -> Result<usize, String> {

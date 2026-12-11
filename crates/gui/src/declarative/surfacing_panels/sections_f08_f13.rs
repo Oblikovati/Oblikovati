@@ -260,3 +260,75 @@ pub(super) fn build_f10_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f11_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::NurbsToMesh => vec![section(
+            "nurbs_to_mesh",
+            "Tessellate NURBS to Mesh",
+            vec![
+                selector("surfaces", "Surfaces", SelectorKind::Face, 1, None),
+                quantity("chord_tol", "Chord Tolerance", Dimension::Length, "0.1 mm"),
+                toggle("weld_seams", "Weld Shared Seams", true),
+            ],
+        )],
+        K::MeshSmooth => vec![section(
+            "mesh_smooth",
+            "Taubin Mesh Smooth",
+            vec![
+                selector("mesh", "Target Mesh", SelectorKind::Body, 1, Some(1)),
+                quantity("iterations", "Iterations", Dimension::Unitless, "4"),
+                quantity("factor", "Smoothing Weight", Dimension::Unitless, "0.5"),
+                toggle("lock_boundary", "Lock Open Boundaries", true),
+            ],
+        )],
+        K::MeshReduce => vec![section(
+            "mesh_reduce",
+            "Decimate Triangle Mesh",
+            vec![
+                selector("mesh", "Target Mesh", SelectorKind::Body, 1, Some(1)),
+                quantity(
+                    "target_tris",
+                    "Target Triangles",
+                    Dimension::Unitless,
+                    "500",
+                ),
+                toggle("preserve_features", "Preserve Sharp Creases", true),
+            ],
+        )],
+        K::MeshHoleFill => vec![section(
+            "mesh_hole_fill",
+            "Fill Mesh Boundary Holes",
+            vec![
+                selector("mesh", "Target Mesh", SelectorKind::Body, 1, Some(1)),
+                choice(
+                    "fill_quality",
+                    "Patch Blending",
+                    &["Flat", "Tangent", "Curvature"],
+                    "Tangent",
+                ),
+                quantity("max_edges", "Max Hole Edges", Dimension::Unitless, "64"),
+            ],
+        )],
+        K::MeshOffset => vec![section(
+            "mesh_offset",
+            "Offset Triangle Mesh",
+            vec![
+                selector("mesh", "Target Mesh", SelectorKind::Body, 1, Some(1)),
+                quantity("distance", "Offset Distance", Dimension::Length, "1 mm"),
+                toggle("flip_dir", "Flip Normal Direction", false),
+            ],
+        )],
+        K::FitNurbsFromMesh => vec![section(
+            "fit_nurbs_mesh",
+            "Fit NURBS Patch from Mesh",
+            vec![
+                selector("mesh", "Scan Mesh", SelectorKind::Body, 1, Some(1)),
+                quantity("u_degree", "U Degree", Dimension::Unitless, "3"),
+                quantity("v_degree", "V Degree", Dimension::Unitless, "3"),
+                toggle("show_deviation", "Report RMS Fit Error", true),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
