@@ -233,7 +233,7 @@ fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
 #[path = "unit_tests/fixture_color.rs"]
 mod fixture_color;
 
-#[cfg(all(any(test, feature = "test-support"), any(unix, windows)))]
+#[cfg(all(test, any(unix, windows)))]
 #[path = "unit_tests/drawing_fixture_replay.rs"]
 mod drawing_fixture_replay;
 
@@ -310,18 +310,6 @@ mod work_rules;
 #[doc(hidden)]
 #[allow(dead_code)]
 pub mod test_memory_files;
-
-#[cfg(all(
-    feature = "test-support",
-    any(
-        target_os = "linux",
-        target_os = "windows",
-        target_os = "macos",
-        target_arch = "wasm32"
-    )
-))]
-#[doc(hidden)]
-pub mod legacy_bdd_bridge;
 
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
 #[path = "unit_tests/isolation.rs"]

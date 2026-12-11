@@ -334,13 +334,21 @@ fn live_repository_passes_hardened_archguard_with_all_ratchets() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let legacy = crate::archguard::bdd_reachability::count_compiled_crate(
-        &repo_root.join("crates/bdd-legacy"),
+    assert!(
+        !repo_root.join("crates/bdd-legacy").exists(),
+        "crates/bdd-legacy must remain deleted (#4308)"
+    );
+    let bdd = crate::archguard::bdd_reachability::count_compiled_crate(
+        &repo_root.join("crates/bdd"),
         ratchets::count_step_attrs_in_source,
     )
     .unwrap();
-    assert_eq!(legacy.files, ratchets::MAX_LEGACY_BDD_FILES);
-    assert_eq!(legacy.bindings, ratchets::MAX_LEGACY_BDD_STEP_BINDINGS);
+    assert!(
+        bdd.bindings >= ratchets::MIN_BDD_STEP_BINDINGS,
+        "crates/bdd bindings ({}) dropped below {}",
+        bdd.bindings,
+        ratchets::MIN_BDD_STEP_BINDINGS
+    );
     for &(pkg_rel, excluded_subdir, ceiling) in ratchets::FROZEN_LEGACY_SURFACES {
         let actual =
             ratchets::count_frozen_surface_prod_files(&repo_root, pkg_rel, excluded_subdir)

@@ -257,11 +257,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
         "oblikovati-bdd",
         host_rule(&["oblikovati-api"], &[], false, true),
     ),
-    // Frozen legacy white-box BDD strangler pending migration & deletion (#4298).
-    (
-        "oblikovati-bdd-legacy",
-        host_rule(&[], LEGACY_BDD_DEV_DEPS, false, false),
-    ),
     // --- Existing non-legacy crates (strangler ratchets shrink per PR T02-T12) ---
     ("oblikovati-solve", host_rule(&[], &[], false, true)),
     (
@@ -395,20 +390,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
         ),
     ),
     // --- Legacy Strangler Crates live in `rules_legacy.rs` pending deletion (#4298) ---
-];
-
-const LEGACY_BDD_DEV_DEPS: &[&str] = &[
-    "oblikovati-api",
-    "oblikovati-automation",
-    "oblikovati-drawing",
-    "oblikovati-gui",
-    "oblikovati-head",
-    "oblikovati-martensite",
-    "oblikovati-model",
-    "oblikovati-persistence",
-    "oblikovati-session",
-    "oblikovati-solve",
-    "oblikovati-viewport",
 ];
 
 /// Fail-closed rule lookup covering every existing and target M50/M51 workspace crate.
