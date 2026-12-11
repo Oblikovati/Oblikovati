@@ -80,8 +80,8 @@ pub(crate) struct BrowserView {
     pub edit_drawing_table: Option<String>,
     /// The drawing sheet index selected in the drawing browser.
     pub selected_drawing_sheet: Option<usize>,
-    /// A copied drawing sheet recipe held for Paste on the drawing browser root.
-    pub copied_drawing_sheet: Option<oblikovati_model::drawing::DrawingSheetRecipe>,
+    /// Whether a drawing sheet has been copied for Paste on the drawing browser root.
+    pub copied_drawing_sheet: bool,
     /// Pending Edit Sheet modal request for the given sheet index.
     pub open_edit_sheet: Option<usize>,
     /// Pending Create Sheet Format modal request for the given sheet index.

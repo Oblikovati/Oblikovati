@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command requests and actions for creating, previewing, and editing drawing section views.
-use oblikovati_model::drawing::{
-    SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
+use crate::declarative::view_models::drawing::{
+    GuiSectionArrowheadStyle as SectionArrowheadStyle, GuiSectionCutEdges as SectionCutEdges,
+    GuiSectionDepthMode as SectionDepthMode, GuiSectionMethod as SectionMethod,
 };
 
 /// A section drawing view derived from a cutting line on a parent view.

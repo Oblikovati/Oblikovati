@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Break Out dialog for creating and editing drawing view Break Out operations.
 use super::drawing_break_out_overlay::{find_view, format_depth, is_single_part_view, parse_depth};
+use crate::declarative::view_models::drawing::{
+    DEFAULT_BREAK_OUT_DEPTH_MM, GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingBreakOutDepthMode as DrawingBreakOutDepthMode,
+    GuiDrawingCropBoundary as DrawingCropBoundary,
+    GuiDrawingViewSketchEntity as DrawingViewSketchEntity,
+    GuiDrawingViewSketchSpec as DrawingViewSketchSpec, next_view_sketch_name,
+};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{
@@ -8,10 +15,6 @@ use crate::{
     GuiDrawingBreakOutEditRequest, GuiShellAction,
 };
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DEFAULT_BREAK_OUT_DEPTH_MM, DrawingBaseViewDefinition, DrawingBreakOutDepthMode,
-    DrawingCropBoundary, DrawingViewSketchEntity, DrawingViewSketchSpec, next_view_sketch_name,
-};
 
 const WINDOW_TITLE: &str = "Break Out";
 const WINDOW_WIDTH: f32 = 310.0;

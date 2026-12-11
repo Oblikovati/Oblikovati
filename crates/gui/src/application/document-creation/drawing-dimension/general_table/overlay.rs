@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sheet-space rendering, perimeter handles, and pointer interaction for drawing general tables.
 use super::tool::{GeneralTableStage, GeneralTableTool};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument,
+    GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition,
+    GuiGeneralTableLayout as GeneralTableLayout,
+};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingDocument, DrawingGeneralTableDefinition, GeneralTableLayout,
-};
 
 const TABLE_INK: [f32; 4] = [0.10, 0.11, 0.14, 1.0];
 const HIGHLIGHT_COLOR: [f32; 4] = [0.16, 0.48, 0.86, 1.0];
@@ -192,7 +194,7 @@ fn hit_test_table(tables: &[&DrawingGeneralTableDefinition], sheet_mm: [f64; 2])
 }
 
 fn hit_test_any_view(
-    sheet: &oblikovati_model::drawing::DrawingSheetRecipe,
+    sheet: &crate::declarative::view_models::drawing::GuiDrawingSheetRecipe,
     sheet_mm: [f64; 2],
 ) -> bool {
     sheet.views.iter().any(|v| {

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw parent detail fences (with arrows and letter callouts), detail boundaries, and connection lines.
 use super::{LINE_COLOR, drawing_lines::screen_point};
-use oblikovati_api::types::DRAWING_VIEW_DETAIL;
-use oblikovati_model::drawing::{
-    DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec,
+use crate::declarative::view_models::drawing::{
+    GuiDetailCutoutShape as DetailCutoutShape, GuiDetailFenceShape as DetailFenceShape,
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingDetailSpec as DrawingDetailSpec,
 };
+use oblikovati_api::types::DRAWING_VIEW_DETAIL;
 
 const FENCE_COLOR: [f32; 4] = [0.1, 0.1, 0.14, 1.];
 const PREVIEW_FENCE_COLOR: [f32; 4] = [0.1, 0.35, 0.85, 1.];

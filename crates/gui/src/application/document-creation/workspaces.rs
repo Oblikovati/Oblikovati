@@ -455,7 +455,7 @@ pub(super) fn sheet_rectangle(area: WorkspaceArea, dimensions: [f64; 2]) -> ([f3
 pub(crate) fn draw_sheet_in_window(
     ui: &Ui,
     name: &str,
-    drawing: &oblikovati_model::drawing::DrawingDocument,
+    drawing: &crate::declarative::view_models::drawing::GuiDrawingDocument,
     projection: Option<&crate::GuiDrawingProjection>,
 ) {
     let minimum = ui.cursor_screen_pos();

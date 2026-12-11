@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner transactions for drawing general tables.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_gui::GuiDrawingDimensionAction;
 
 impl_desktop_owner! {
@@ -9,7 +10,7 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         match action {
             GuiDrawingDimensionAction::CreateGeneralTable { drawing, table } => {
-                let def = (**table).clone();
+                let def = (**table).clone().from_gui();
                 self.run_active_drawing_command(*drawing, "General Table", |doc, active| {
                     doc.add_general_table(active, def.clone())
                         .map(|_| ())
@@ -17,7 +18,7 @@ impl_desktop_owner! {
                 })
             }
             GuiDrawingDimensionAction::UpdateGeneralTable { drawing, table } => {
-                let def = (**table).clone();
+                let def = (**table).clone().from_gui();
                 self.run_active_drawing_command(*drawing, "Edit General Table", |doc, active| {
                     doc.update_general_table(active, def.clone())
                         .map_err(|cause| cause.to_string())

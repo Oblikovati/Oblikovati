@@ -6,9 +6,11 @@ use super::drawing_sheet_hit_test::{hit_test_view, screen_to_sheet_mm};
 use super::drawing_sketch_tool::{
     DrawingSketchDrawMode, DrawingSketchOverlay, DrawingSketchStage, DrawingSketchTool,
 };
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument, GuiDrawingViewSketchEntity as DrawingViewSketchEntity,
+};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{DrawingDocument, DrawingViewSketchEntity};
 use std::f64::consts::TAU;
 
 const CROP_GUIDE_COLOR: [f32; 4] = [0.10, 0.45, 0.90, 0.95];

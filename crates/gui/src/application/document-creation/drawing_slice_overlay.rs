@@ -3,9 +3,9 @@
 use super::drawing_lines::screen_point;
 use super::drawing_sheet_hit_test::hit_test_view;
 use super::slice_view_dialog::{SliceStage, SliceViewDialog};
+use crate::declarative::view_models::drawing::GuiDrawingDocument as DrawingDocument;
 use crate::{GuiCommandState, GuiDrawingProjection};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::DrawingDocument;
 
 const SLICE_LINE_COLOR: [f32; 4] = [0.88, 0.56, 0.12, 1.0];
 

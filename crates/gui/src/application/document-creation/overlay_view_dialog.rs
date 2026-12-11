@@ -5,6 +5,11 @@ use super::base_view_modals::BaseViewModals;
 use super::base_view_tabs::style_index;
 use super::drawing_break_out_overlay::find_view;
 use super::drawing_sheet_hit_test::hit_test_view;
+use crate::declarative::view_models::drawing::{
+    DEFAULT_OVERLAY_DESIGN_VIEW, DEFAULT_OVERLAY_LABEL_FORMAT, DEFAULT_OVERLAY_MODEL_STATE,
+    GuiDrawingDocument as DrawingDocument, GuiDrawingOverlayLayer as DrawingOverlayLayer,
+    next_overlay_name,
+};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{
@@ -12,10 +17,6 @@ use crate::{
     GuiDrawingOverlayEditRequest, GuiDrawingProjection, GuiShellAction,
 };
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{
-    DEFAULT_OVERLAY_DESIGN_VIEW, DEFAULT_OVERLAY_LABEL_FORMAT, DEFAULT_OVERLAY_MODEL_STATE,
-    DrawingDocument, DrawingOverlayLayer, next_overlay_name,
-};
 
 const WINDOW_TITLE: &str = "Overlay View";
 const WINDOW_WIDTH: f32 = 340.0;
@@ -386,8 +387,8 @@ pub(super) fn handle_overlay_input(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition;
     use oblikovati_api::types::BASE_VIEW_FRONT;
-    use oblikovati_model::drawing::DrawingBaseViewDefinition;
 
     #[test]
     fn start_select_view_and_foreshortened_defaults() {

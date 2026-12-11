@@ -9,8 +9,10 @@ use oblikovati_api::{
         DrawingAnnotationInfo, RevisionTableRow,
     },
 };
-use oblikovati_gui::{GuiDocumentTemplate, GuiTemplateKind, GuiTemplateUnits};
-use oblikovati_model::drawing::DrawingAnnotationDefinition;
+use oblikovati_gui::{
+    GuiDocumentTemplate, GuiTemplateKind, GuiTemplateUnits,
+    declarative::view_models::drawing::GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
+};
 
 #[test]
 fn drawing_revision_table_and_tag_have_independent_history_and_persist() {

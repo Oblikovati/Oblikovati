@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Slice dialog for creating and editing drawing view Slice operations.
 use super::drawing_break_out_overlay::find_view;
+use crate::declarative::view_models::drawing::{are_related_views, extract_slice_line};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{
@@ -8,7 +9,6 @@ use crate::{
     GuiDrawingSliceEditRequest, GuiShellAction,
 };
 use imgui::Ui;
-use oblikovati_model::drawing::{are_related_views, extract_slice_line};
 
 const WINDOW_TITLE: &str = "Slice";
 const WINDOW_WIDTH: f32 = 280.0;

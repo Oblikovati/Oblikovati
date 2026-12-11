@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser rows and context menus for drawing Slice operations.
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::drawing::GuiDrawingSliceSpec as DrawingSliceSpec;
 use crate::{GuiDrawingSliceAction, GuiDrawingSliceDeleteRequest, GuiShellAction};
-use oblikovati_model::drawing::DrawingSliceSpec;
 
 /// Draw Slice entries nested under a drawing view in the Model browser.
 #[allow(clippy::too_many_arguments)]

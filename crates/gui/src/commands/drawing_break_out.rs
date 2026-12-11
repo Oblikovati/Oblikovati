@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command requests and actions for creating, editing, and deleting drawing Break Out operations.
-use oblikovati_model::drawing::{DrawingBreakOutDepthMode, DrawingCropBoundary};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBreakOutDepthMode as DrawingBreakOutDepthMode,
+    GuiDrawingCropBoundary as DrawingCropBoundary,
+};
 
 /// Request to add a Break Out operation to a drawing view.
 #[derive(Clone, Debug, PartialEq)]

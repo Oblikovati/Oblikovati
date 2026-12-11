@@ -286,7 +286,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             true,
         ),
     ),
-    // Legacy model retired in T10; domain crates forbidden in normal + dev.
+    // Pure GUI presentation shell: zero legacy crate deps and zero CAD domain deps (#4308).
     (
         "oblikovati-gui",
         host_rule(
@@ -295,7 +295,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-foundation",
                 "oblikovati-command-core",
                 "oblikovati-viewport",
-                "oblikovati-model",
             ],
             &[],
             false,

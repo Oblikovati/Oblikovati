@@ -167,7 +167,7 @@ pub struct SimplifyRecipe {
 
 impl SimplifyRecipe {
     pub fn for_preset(preset: SimplifyPreset) -> Self {
-        let (exclude_by_size, max_diagonal_cm, envelope_mode, removal_mode) = match preset {
+        let (by_size, diag_cm, env_mode, rem_mode) = match preset {
             SimplifyPreset::LeastDetail => (
                 true,
                 25.0,
@@ -193,22 +193,24 @@ impl SimplifyRecipe {
                 SimplifyRemovalMode::None,
             ),
         };
+        let unit = SimplifyFeatureRemoval::new(rem_mode, 1.0);
+        let half = SimplifyFeatureRemoval::new(rem_mode, 0.5);
         Self {
             version: 1,
             preset,
             body_mode: SimplifyBodyMode::Exclude,
             selected_bodies: Vec::new(),
-            exclude_by_size,
-            max_diagonal_cm,
-            envelope_mode,
+            exclude_by_size: by_size,
+            max_diagonal_cm: diag_cm,
+            envelope_mode: env_mode,
             envelope_type: SimplifyEnvelopeType::OrthogonalBoundingBox,
             envelope_bodies: Vec::new(),
-            remove_holes: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_fillets: SimplifyFeatureRemoval::new(removal_mode, 0.5),
-            remove_chamfers: SimplifyFeatureRemoval::new(removal_mode, 0.5),
-            remove_pockets: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_embosses: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_tunnels: removal_mode,
+            remove_holes: unit,
+            remove_fillets: half,
+            remove_chamfers: half,
+            remove_pockets: unit,
+            remove_embosses: unit,
+            remove_tunnels: rem_mode,
             fill_internal_voids: false,
             remove_internal_bodies: false,
         }

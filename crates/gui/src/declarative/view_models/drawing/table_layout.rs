@@ -1,42 +1,43 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Sheet-space layout geometry, multi-section wrapping, rotation, and perimeter handles for general tables.
-use super::general_table::{
-    DrawingGeneralTableDefinition, TableAutoWrapMode, TableDirection, TableHeadingPlacement,
-    TableRowDefinition, TableWrapDirection,
+//! Sheet-space layout geometry, multi-section wrapping, rotation, and perimeter handles for general tables (#4308).
+
+use super::table_types::{
+    GuiDrawingGeneralTableDefinition, GuiDrawingTableLabel, GuiDrawingTableLine,
+    GuiTableAutoWrapMode, GuiTableDirection, GuiTableHeadingPlacement, GuiTableRowDefinition,
+    GuiTableWrapDirection,
 };
-use super::{DrawingTableLabel, DrawingTableLine};
 
 const ROW_HEIGHT_MM: f64 = 7.0;
 const SECTION_GAP_MM: f64 = 8.0;
 
 /// Derived sheet-space geometry of one rendered section of a general table.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GeneralTableSectionLayout {
-    pub lines: Vec<DrawingTableLine>,
-    pub labels: Vec<DrawingTableLabel>,
+pub struct GuiGeneralTableSectionLayout {
+    pub lines: Vec<GuiDrawingTableLine>,
+    pub labels: Vec<GuiDrawingTableLabel>,
     pub title_rect: Option<[[f64; 2]; 2]>,
     pub bounds_mm: [[f64; 2]; 2],
 }
 
 /// Complete derived sheet-space geometry of a general table including multi-section wrapping and rotation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GeneralTableLayout {
-    pub sections: Vec<GeneralTableSectionLayout>,
+pub struct GuiGeneralTableLayout {
+    pub sections: Vec<GuiGeneralTableSectionLayout>,
     pub bounds_mm: [[f64; 2]; 2],
     pub perimeter_handles_mm: [[f64; 2]; 8],
     pub title_center_mm: Option<[f64; 2]>,
 }
 
-impl DrawingGeneralTableDefinition {
+impl GuiDrawingGeneralTableDefinition {
     /// Compute sheet-space sections, lines, labels, bounding box, and 8 perimeter handles.
-    pub fn layout(&self) -> GeneralTableLayout {
+    pub fn layout(&self) -> GuiGeneralTableLayout {
         let row_h = ROW_HEIGHT_MM * self.line_spacing.clamp(0.5, 3.0);
         let widths: Vec<f64> = self.columns.iter().map(|c| c.width_mm.max(8.0)).collect();
         let total_w: f64 = widths.iter().sum();
 
-        let visible_rows: Vec<&TableRowDefinition> = match self.direction {
-            TableDirection::TopDown => self.rows.iter().filter(|r| r.visible).collect(),
-            TableDirection::BottomUp => self.rows.iter().rev().filter(|r| r.visible).collect(),
+        let visible_rows: Vec<&GuiTableRowDefinition> = match self.direction {
+            GuiTableDirection::TopDown => self.rows.iter().filter(|r| r.visible).collect(),
+            GuiTableDirection::BottomUp => self.rows.iter().rev().filter(|r| r.visible).collect(),
         };
 
         let row_groups = split_into_sections(&visible_rows, self);
@@ -47,8 +48,8 @@ impl DrawingGeneralTableDefinition {
 
         for (sec_idx, group) in row_groups.iter().enumerate() {
             let x_offset = match self.wrap_direction {
-                TableWrapDirection::Right => sec_idx as f64 * (total_w + SECTION_GAP_MM),
-                TableWrapDirection::Left => -(sec_idx as f64) * (total_w + SECTION_GAP_MM),
+                GuiTableWrapDirection::Right => sec_idx as f64 * (total_w + SECTION_GAP_MM),
+                GuiTableWrapDirection::Left => -(sec_idx as f64) * (total_w + SECTION_GAP_MM),
             };
             let sec_origin = [self.origin_mm[0] + x_offset, self.origin_mm[1]];
             let sec = build_section(self, sec_origin, &widths, total_w, row_h, group);
@@ -81,7 +82,7 @@ impl DrawingGeneralTableDefinition {
             [overall_min[0], overall_min[1]],
             [overall_min[0], mid_y],
         ];
-        GeneralTableLayout {
+        GuiGeneralTableLayout {
             sections,
             bounds_mm: [overall_min, overall_max],
             perimeter_handles_mm,
@@ -91,15 +92,15 @@ impl DrawingGeneralTableDefinition {
 }
 
 fn split_into_sections<'a>(
-    rows: &[&'a TableRowDefinition],
-    table: &DrawingGeneralTableDefinition,
-) -> Vec<Vec<&'a TableRowDefinition>> {
+    rows: &[&'a GuiTableRowDefinition],
+    table: &GuiDrawingGeneralTableDefinition,
+) -> Vec<Vec<&'a GuiTableRowDefinition>> {
     if rows.is_empty() {
         return vec![Vec::new()];
     }
     let has_manual_wrap = rows.iter().skip(1).any(|r| r.wrap_at_row);
     if has_manual_wrap {
-        let mut groups: Vec<Vec<&'a TableRowDefinition>> = Vec::new();
+        let mut groups: Vec<Vec<&'a GuiTableRowDefinition>> = Vec::new();
         let mut current = Vec::new();
         for (idx, &row) in rows.iter().enumerate() {
             if idx > 0 && row.wrap_at_row && !current.is_empty() {
@@ -115,8 +116,8 @@ fn split_into_sections<'a>(
     }
     if table.auto_wrap_enabled && table.auto_wrap_count > 0 {
         let chunk_size = match table.auto_wrap_mode {
-            TableAutoWrapMode::MaximumRows => (table.auto_wrap_count as usize).max(1),
-            TableAutoWrapMode::NumberOfSections => {
+            GuiTableAutoWrapMode::MaximumRows => (table.auto_wrap_count as usize).max(1),
+            GuiTableAutoWrapMode::NumberOfSections => {
                 let secs = (table.auto_wrap_count as usize).max(1);
                 rows.len().div_ceil(secs).max(1)
             }
@@ -127,13 +128,13 @@ fn split_into_sections<'a>(
 }
 
 fn build_section(
-    table: &DrawingGeneralTableDefinition,
+    table: &GuiDrawingGeneralTableDefinition,
     origin: [f64; 2],
     widths: &[f64],
     total_w: f64,
     row_h: f64,
-    rows: &[&TableRowDefinition],
-) -> GeneralTableSectionLayout {
+    rows: &[&GuiTableRowDefinition],
+) -> GuiGeneralTableSectionLayout {
     let mut lines = Vec::new();
     let mut labels = Vec::new();
     let left = origin[0];
@@ -142,31 +143,23 @@ fn build_section(
     let mut title_rect = None;
 
     let push_title = |y: &mut f64,
-                      lines: &mut Vec<DrawingTableLine>,
-                      labels: &mut Vec<DrawingTableLabel>,
+                      lines: &mut Vec<GuiDrawingTableLine>,
+                      labels: &mut Vec<GuiDrawingTableLabel>,
                       title_rect: &mut Option<[[f64; 2]; 2]>| {
         if !table.show_title {
             return;
         }
         let top = *y;
         let bottom = top - row_h;
-        lines.push(DrawingTableLine {
-            start: [left, top],
-            end: [right, top],
-        });
-        lines.push(DrawingTableLine {
-            start: [left, bottom],
-            end: [right, bottom],
-        });
-        lines.push(DrawingTableLine {
-            start: [left, top],
-            end: [left, bottom],
-        });
-        lines.push(DrawingTableLine {
-            start: [right, top],
-            end: [right, bottom],
-        });
-        labels.push(DrawingTableLabel {
+        for (start, end) in [
+            ([left, top], [right, top]),
+            ([left, bottom], [right, bottom]),
+            ([left, top], [left, bottom]),
+            ([right, top], [right, bottom]),
+        ] {
+            lines.push(GuiDrawingTableLine { start, end });
+        }
+        labels.push(GuiDrawingTableLabel {
             text: table.title.clone(),
             center: [(left + right) * 0.5, (top + bottom) * 0.5],
             cell_size: [total_w, row_h],
@@ -177,32 +170,32 @@ fn build_section(
 
     let push_band = |y: &mut f64,
                      values: &[String],
-                     lines: &mut Vec<DrawingTableLine>,
-                     labels: &mut Vec<DrawingTableLabel>| {
+                     lines: &mut Vec<GuiDrawingTableLine>,
+                     labels: &mut Vec<GuiDrawingTableLabel>| {
         let top = *y;
         let bottom = top - row_h;
-        lines.push(DrawingTableLine {
+        lines.push(GuiDrawingTableLine {
             start: [left, top],
             end: [right, top],
         });
-        lines.push(DrawingTableLine {
+        lines.push(GuiDrawingTableLine {
             start: [left, bottom],
             end: [right, bottom],
         });
         let mut x = left;
         for (idx, &w) in widths.iter().enumerate() {
-            lines.push(DrawingTableLine {
+            lines.push(GuiDrawingTableLine {
                 start: [x, top],
                 end: [x, bottom],
             });
-            labels.push(DrawingTableLabel {
+            labels.push(GuiDrawingTableLabel {
                 text: values.get(idx).cloned().unwrap_or_default(),
                 center: [x + w * 0.5, (top + bottom) * 0.5],
                 cell_size: [w, row_h],
             });
             x += w;
         }
-        lines.push(DrawingTableLine {
+        lines.push(GuiDrawingTableLine {
             start: [right, top],
             end: [right, bottom],
         });
@@ -211,20 +204,20 @@ fn build_section(
 
     let headers: Vec<String> = table.columns.iter().map(|c| c.heading.clone()).collect();
     match table.heading_placement {
-        TableHeadingPlacement::Top => {
+        GuiTableHeadingPlacement::Top => {
             push_title(&mut cursor_y, &mut lines, &mut labels, &mut title_rect);
             push_band(&mut cursor_y, &headers, &mut lines, &mut labels);
             for row in rows {
                 push_band(&mut cursor_y, &row.cells, &mut lines, &mut labels);
             }
         }
-        TableHeadingPlacement::None => {
+        GuiTableHeadingPlacement::None => {
             push_title(&mut cursor_y, &mut lines, &mut labels, &mut title_rect);
             for row in rows {
                 push_band(&mut cursor_y, &row.cells, &mut lines, &mut labels);
             }
         }
-        TableHeadingPlacement::Bottom => {
+        GuiTableHeadingPlacement::Bottom => {
             for row in rows {
                 push_band(&mut cursor_y, &row.cells, &mut lines, &mut labels);
             }
@@ -233,7 +226,7 @@ fn build_section(
         }
     }
 
-    GeneralTableSectionLayout {
+    GuiGeneralTableSectionLayout {
         lines,
         labels,
         title_rect,
@@ -253,10 +246,10 @@ fn rotate_point(p: [f64; 2], pivot: [f64; 2], deg_cw: i32) -> [f64; 2] {
 }
 
 fn rotate_section(
-    mut sec: GeneralTableSectionLayout,
+    mut sec: GuiGeneralTableSectionLayout,
     pivot: [f64; 2],
     deg_cw: i32,
-) -> GeneralTableSectionLayout {
+) -> GuiGeneralTableSectionLayout {
     if deg_cw.rem_euclid(360) == 0 {
         return sec;
     }
@@ -293,4 +286,87 @@ fn rotate_section(
         sec.bounds_mm = [min_pt, max_pt];
     }
     sec
+}
+
+fn parse_csv_grid(content: &str) -> Vec<Vec<String>> {
+    content
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|l| l.split(',').map(|c| c.trim().to_owned()).collect())
+        .collect()
+}
+
+impl GuiDrawingGeneralTableDefinition {
+    pub fn from_csv(
+        name: impl Into<String>,
+        origin_mm: [f64; 2],
+        path: impl Into<String>,
+        content: &str,
+        use_first_row_as_headers: bool,
+    ) -> Result<Self, String> {
+        let parsed = parse_csv_grid(content);
+        let Some(first) = parsed.first() else {
+            return Err("CSV table source: file is empty".into());
+        };
+        let cols = parsed.iter().map(Vec::len).max().unwrap_or(1).max(1);
+        let mut table = Self::empty(name, origin_mm, cols, 0);
+        for (i, col) in table.columns.iter_mut().enumerate() {
+            col.heading = if use_first_row_as_headers {
+                first.get(i).cloned().unwrap_or_default()
+            } else {
+                String::new()
+            };
+        }
+        let data: Vec<Vec<String>> = parsed
+            .into_iter()
+            .skip(1)
+            .map(|mut r| {
+                r.resize(cols, String::new());
+                r
+            })
+            .collect();
+        table.rows = data
+            .iter()
+            .enumerate()
+            .map(|(k, cells)| GuiTableRowDefinition {
+                cells: cells.clone(),
+                visible: true,
+                wrap_at_row: false,
+                source_derived: true,
+                source_key: Some(k),
+                static_value: false,
+            })
+            .collect();
+        table.source = super::GuiTableDataSource::Csv {
+            path: path.into(),
+            use_first_row_as_headers,
+            last_snapshot: data,
+        };
+        Ok(table)
+    }
+
+    pub fn is_csv_out_of_date(&self) -> bool {
+        let super::GuiTableDataSource::Csv {
+            path,
+            last_snapshot,
+            ..
+        } = &self.source
+        else {
+            return false;
+        };
+        let Ok(content) = std::fs::read_to_string(path) else {
+            return false;
+        };
+        let cols = self.columns.len().max(1);
+        let current: Vec<Vec<String>> = parse_csv_grid(&content)
+            .into_iter()
+            .skip(1)
+            .map(|mut r| {
+                r.resize(cols, String::new());
+                r
+            })
+            .collect();
+        current != *last_snapshot
+    }
 }

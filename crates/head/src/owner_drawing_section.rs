@@ -107,18 +107,19 @@ impl_desktop_owner! {
         &mut self,
         request: &GuiDrawingSectionPropertiesEditRequest,
     ) -> Result<bool, String> {
+        use crate::runtime::gui_dto_bridge::FromGui;
         let edit = DrawingSectionPropertiesEdit {
             reversed: request.reversed,
             show_entire_line: request.show_entire_line,
-            depth_mode: request.depth_mode,
+            depth_mode: request.depth_mode.from_gui(),
             depth_distance_mm: request.depth_distance_mm,
             include_slice: request.include_slice,
             slice_whole_part: request.slice_whole_part,
-            method: request.method,
-            cut_edges: request.cut_edges,
-            view_projection: request.view_projection,
-            first_arrowhead: request.first_arrowhead,
-            second_arrowhead: request.second_arrowhead,
+            method: request.method.from_gui(),
+            cut_edges: request.cut_edges.from_gui(),
+            view_projection: request.view_projection.from_gui(),
+            first_arrowhead: request.first_arrowhead.from_gui(),
+            second_arrowhead: request.second_arrowhead.from_gui(),
             line_points_mm: request.line_points_mm.clone(),
         };
         self.run_active_drawing_command(
@@ -150,21 +151,22 @@ fn build_section_view(
         request.scale
     };
     let (internal_name, sketch_name) = next_section_names(drawing);
+    use crate::runtime::gui_dto_bridge::FromGui;
     let spec = DrawingSectionSpec {
         identifier: request.identifier.trim().to_owned(),
         sketch_name,
         line_points_mm: request.line_points_mm.clone(),
         reversed: request.reversed,
         show_entire_line: request.show_entire_line,
-        depth_mode: request.depth_mode,
+        depth_mode: request.depth_mode.from_gui(),
         depth_distance_mm: request.depth_distance_mm,
         include_slice: request.include_slice,
         slice_whole_part: request.slice_whole_part,
-        method: request.method,
-        cut_edges: request.cut_edges,
-        view_projection: request.view_projection,
-        first_arrowhead: request.first_arrowhead,
-        second_arrowhead: request.second_arrowhead,
+        method: request.method.from_gui(),
+        cut_edges: request.cut_edges.from_gui(),
+        view_projection: request.view_projection.from_gui(),
+        first_arrowhead: request.first_arrowhead.from_gui(),
+        second_arrowhead: request.second_arrowhead.from_gui(),
         scale_from_base: request.scale_from_base,
     };
     let mut section = DrawingBaseViewDefinition::new_section(

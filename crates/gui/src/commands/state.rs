@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Snapshot of command availability and validation.
 use super::*;
+use crate::declarative::view_models::drawing::GuiDrawingDocument;
 pub use methods::{GuiAuthoringContext, GuiWindowChrome};
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 /// Command availability derived from the active document owner.
@@ -77,8 +78,7 @@ pub struct GuiCommandState {
     pub document_model_states: std::collections::BTreeMap<u64, String>,
     pub document_storage: std::collections::BTreeMap<u64, GuiDocumentStorage>,
     /// Current drawing recipes, including drawings in detached windows.
-    pub drawing_documents:
-        std::collections::BTreeMap<u64, oblikovati_model::drawing::DrawingDocument>,
+    pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
     pub drawing_projections: std::collections::BTreeMap<u64, GuiDrawingProjection>,
     /// Whether the active drawing uses frozen saved views.
     pub drawing_updates_deferred: bool,

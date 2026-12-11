@@ -86,20 +86,15 @@ pub fn validate_component_name(name: &str) -> Result<&str, &'static str> {
 
 /// Generate the next unused name with `prefix` (e.g. `Part1`, `Component1`, `Assembly1`).
 pub fn next_generated_name(prefix: &str, existing_occurrences: &[&str]) -> String {
-    let mut index = 1u64;
-    loop {
-        let candidate = format!("{prefix}{index}");
-        let used = existing_occurrences.iter().any(|existing| {
-            let stem = existing
-                .rsplit_once(':')
-                .map_or(*existing, |(left, _)| left);
-            stem.eq_ignore_ascii_case(&candidate)
-        });
-        if !used {
-            return candidate;
-        }
-        index = index.saturating_add(1);
-    }
+    (1u64..)
+        .map(|n| format!("{prefix}{n}"))
+        .find(|cand| {
+            !existing_occurrences.iter().any(|name| {
+                let stem = name.rsplit_once(':').map_or(*name, |(left, _)| left);
+                stem.eq_ignore_ascii_case(cand)
+            })
+        })
+        .unwrap_or_else(|| format!("{prefix}1"))
 }
 
 /// Availability of Return targets derived from the current in-place edit depth.
@@ -294,29 +289,30 @@ pub fn evaluate_file_name_rule(
     tokens: &GuiMirrorFileNameTokens<'_>,
     extension: &str,
 ) -> Result<String, String> {
-    let trimmed = rule.trim();
-    if trimmed.is_empty() {
+    let mut text = rule.trim().to_owned();
+    if text.is_empty() {
         return Err("file-name rule \"\": expected a non-empty rule".into());
     }
-    let expanded = trimmed
-        .replace("<Assembly Name>", tokens.assembly_name)
-        .replace("<Project Name>", tokens.project_name)
-        .replace("<Source File Name>", tokens.source_file_name)
-        .replace("<Year>", &format!("{:04}", tokens.year))
-        .replace("<Month>", &format!("{:02}", tokens.month))
-        .replace("<Day>", &format!("{:02}", tokens.day))
-        .replace("<Unique Number>", &format!("{:03}", tokens.unique_number));
-    let stem = expanded.trim();
+    let replacements = [
+        ("<Assembly Name>", tokens.assembly_name.to_owned()),
+        ("<Project Name>", tokens.project_name.to_owned()),
+        ("<Source File Name>", tokens.source_file_name.to_owned()),
+        ("<Year>", format!("{:04}", tokens.year)),
+        ("<Month>", format!("{:02}", tokens.month)),
+        ("<Day>", format!("{:02}", tokens.day)),
+        ("<Unique Number>", format!("{:03}", tokens.unique_number)),
+    ];
+    for (needle, val) in replacements {
+        text = text.replace(needle, &val);
+    }
+    let stem = text.trim();
     if stem.is_empty() {
         return Err(format!(
             "file-name rule {rule:?}: expected a non-empty output file name"
         ));
     }
-    if extension.is_empty() {
-        return Ok(stem.to_owned());
-    }
     let suffix = format!(".{extension}");
-    if stem.ends_with(&suffix) {
+    if extension.is_empty() || stem.ends_with(&suffix) {
         Ok(stem.to_owned())
     } else {
         Ok(format!("{stem}{suffix}"))

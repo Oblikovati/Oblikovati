@@ -196,7 +196,10 @@ impl_desktop_owner! {
                     .drawing_reference(drawing_id, drawing.model_reference())
                 {
                     match self.drawing_parts_lists(source, drawing) {
-                        Ok(tables) => frozen.parts_lists = tables,
+                        Ok(tables) => {
+                            use crate::runtime::gui_dto_bridge::ToGui;
+                            frozen.parts_lists = tables.to_gui();
+                        }
                         Err(error) => frozen.error = Some(error),
                     }
                 }
@@ -279,7 +282,10 @@ impl_desktop_owner! {
             .any(DrawingAnnotationDefinition::requires_model)
         {
             match self.drawing_parts_lists(default_source, drawing) {
-                Ok(tables) => output.parts_lists = tables,
+                Ok(tables) => {
+                    use crate::runtime::gui_dto_bridge::ToGui;
+                    output.parts_lists = tables.to_gui();
+                }
                 Err(error) => {
                     output.error.get_or_insert(error);
                 }

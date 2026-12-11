@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Change Arrowhead window for live-previewing and confirming a leader terminator style.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingArrowheadStyle as DrawingArrowheadStyle,
+    GuiDrawingLeaderTextDefinition as DrawingLeaderTextDefinition,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingArrowheadStyle, DrawingLeaderTextDefinition};
 
 pub(crate) const LEADER_CHANGE_ARROWHEAD_WINDOW: &str =
     "Change Arrowhead###drawing-leader-arrowhead";

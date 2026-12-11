@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection post-processing for drawing break views.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_drawing::{ShadedDrawingTriangle, apply_view_breaks};
 use oblikovati_gui::{
     GuiDrawingBreakAction, GuiDrawingBreakBoundary, GuiDrawingBreakCreateRequest,
@@ -28,8 +29,8 @@ impl_desktop_owner! {
         self.require_editable_drawing(request.drawing)?;
         let spec = DrawingBreakSpec {
             name: String::new(),
-            style: request.style,
-            orientation: request.orientation,
+            style: request.style.from_gui(),
+            orientation: request.orientation.from_gui(),
             start_offset_mm: request.start_offset_mm,
             end_offset_mm: request.end_offset_mm,
             gap_mm: request.gap_mm,
@@ -82,8 +83,8 @@ impl_desktop_owner! {
         request: &GuiDrawingBreakEditRequest,
     ) -> Result<bool, String> {
         let edit = DrawingBreakEdit {
-            style: Some(request.style),
-            orientation: Some(request.orientation),
+            style: Some(request.style.from_gui()),
+            orientation: Some(request.orientation.from_gui()),
             gap_mm: Some(request.gap_mm),
             display_amplitude: Some(request.display_amplitude),
             symbols: Some(request.symbols),
@@ -187,8 +188,8 @@ pub(crate) fn apply_breaks_to_view_output(
                 .map(|boundary| GuiDrawingBreakBoundary {
                     view_name: definition.name.clone(),
                     break_name: boundary.break_name,
-                    style: boundary.style,
-                    orientation: boundary.orientation,
+                    style: boundary.style.to_gui(),
+                    orientation: boundary.orientation.to_gui(),
                     polylines: boundary.polylines,
                 }),
         );

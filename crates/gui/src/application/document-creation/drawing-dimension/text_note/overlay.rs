@@ -4,9 +4,13 @@ use super::super::super::drawing_lines::screen_point;
 use super::super::super::drawing_sheet_hit_test::screen_to_sheet_mm;
 use super::super::draw_primitives::draw_grip;
 use super::tool::{TextNoteStage, TextNoteTool};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument,
+    GuiDrawingTextNoteDefinition as DrawingTextNoteDefinition,
+    GuiDrawingTextStyleRun as DrawingTextStyleRun,
+};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{DrawingDocument, DrawingTextNoteDefinition, DrawingTextStyleRun};
 
 const NOTE_INK: [f32; 4] = [0.10, 0.12, 0.16, 1.0];
 const NOTE_HIGHLIGHT: [f32; 4] = [0.12, 0.48, 0.88, 1.0];

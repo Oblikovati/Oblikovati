@@ -43,14 +43,20 @@ impl_desktop_owner! {
 
     pub(super) fn gui_drawing_documents(
         &self,
-    ) -> Result<std::collections::BTreeMap<u64, oblikovati_model::drawing::DrawingDocument>, String>
-    {
+    ) -> Result<
+        std::collections::BTreeMap<
+            u64,
+            oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument,
+        >,
+        String,
+    > {
+        use crate::runtime::gui_dto_bridge::ToGui;
         let workspace = self.files.workspace();
         let mut drawings = std::collections::BTreeMap::new();
         for &id in workspace.documents() {
             let session = workspace.session(id).map_err(|cause| cause.to_string())?;
             if let Some(drawing) = &session.snapshot().drawing {
-                drawings.insert(id, drawing.clone());
+                drawings.insert(id, drawing.to_gui());
             }
         }
         Ok(drawings)

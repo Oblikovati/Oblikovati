@@ -164,7 +164,7 @@ fn matching_occurrences(
 }
 /// A drawing's rows under the branches that hold them; a branch with no match is left out.
 pub(super) fn matching_branches(
-    drawing: Option<&oblikovati_model::drawing::DrawingDocument>,
+    drawing: Option<&crate::declarative::view_models::drawing::GuiDrawingDocument>,
     query: &str,
 ) -> Vec<drawing_tree::DrawingBranch> {
     drawing_tree::drawing_tree(drawing)
@@ -299,7 +299,7 @@ fn draw_origin_result(
 }
 fn drawing_results(
     ui: &Ui,
-    drawing: Option<&oblikovati_model::drawing::DrawingDocument>,
+    drawing: Option<&crate::declarative::view_models::drawing::GuiDrawingDocument>,
     query: &str,
 ) {
     let branches = matching_branches(drawing, query);

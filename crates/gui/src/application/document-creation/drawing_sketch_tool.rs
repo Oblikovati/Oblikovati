@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable drawing view-sketch authoring environment for sketch-driven Crop and view profiles.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingViewSketchEntity as DrawingViewSketchEntity,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDrawingCropAction, GuiDrawingViewSketchSaveRequest, GuiShellAction,
 };
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingBaseViewDefinition, DrawingViewSketchEntity};
 
 const WINDOW_TITLE: &str = "Drawing Sketch";
 const WINDOW_WIDTH: f32 = 240.0;

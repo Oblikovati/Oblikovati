@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command requests and actions for creating, editing, and deleting drawing Overlay views.
+use crate::declarative::view_models::drawing::GuiDrawingOverlayLayer as DrawingOverlayLayer;
 use oblikovati_api::types::DrawingViewStyle;
-use oblikovati_model::drawing::DrawingOverlayLayer;
 
 /// Request to add an Overlay view to a parent placed model view.
 #[derive(Clone, Debug, PartialEq, Eq)]

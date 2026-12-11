@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser rows and context menus for drawing view crops and view-owned sketches.
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingDocument as DrawingDocument,
+};
 use crate::{
     GuiDrawingCropAction, GuiDrawingCropCutLinesRequest, GuiDrawingCropDeleteRequest,
     GuiShellAction,
 };
-use oblikovati_model::drawing::{DrawingBaseViewDefinition, DrawingDocument};
 
 /// Look up a drawing view on the given browser branch (`branch >= 1`).
 pub(crate) fn find_branch_view<'a>(

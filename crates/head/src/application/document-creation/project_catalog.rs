@@ -138,7 +138,10 @@ fn read_template(
             .restore_drawing()
             .map_err(|cause| cause.to_string())?
             .and_then(|drawing| {
-                GuiTemplateSheet::from_recipe(&drawing.sheets()[drawing.active_sheet()])
+                use crate::runtime::gui_dto_bridge::ToGui;
+                GuiTemplateSheet::from_recipe(
+                    &drawing.sheets()[drawing.active_sheet()].clone().to_gui(),
+                )
             })
             .map(Arc::new)
     } else {

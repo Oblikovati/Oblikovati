@@ -6,11 +6,13 @@ use super::ordinate_geometry::{
 use super::ordinate_set_ops::compute_ordinate_set_dimensions;
 use super::pick::PickedDrawingEdge;
 use super::style_editor::DimensionStyleEditorDialog;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument, GuiDrawingOrdinateDimension as DrawingOrdinateDimension,
+    GuiDrawingOrdinateOrigin as DrawingOrdinateOrigin,
+    GuiDrawingOrdinateSetOptions as DrawingOrdinateSetOptions,
+};
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingDocument, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
-};
 
 pub(crate) const ORDINATE_ACTIVE_MENU: &str = "##drawing-ordinate-dim-context-menu";
 pub(crate) const ORDINATE_PLACED_MENU: &str = "##drawing-placed-ordinate-context-menu";
@@ -261,10 +263,10 @@ impl OrdinateDimensionTool {
                     build_additional_ordinate_dimension(&placement, &edge, name, scale)
                 {
                     let coord = match placement.axis {
-                        oblikovati_model::drawing::DrawingOrdinateAxis::Vertical => {
+                        crate::declarative::view_models::drawing::GuiDrawingOrdinateAxis::Vertical => {
                             dim.target_mm[1]
                         }
-                        oblikovati_model::drawing::DrawingOrdinateAxis::Horizontal => {
+                        crate::declarative::view_models::drawing::GuiDrawingOrdinateAxis::Horizontal => {
                             dim.target_mm[0]
                         }
                     };

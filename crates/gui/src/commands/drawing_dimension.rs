@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI shell actions for creating, editing, deleting, and styling drawing general dimensions.
-use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionStyle, DrawingGeneralTableDefinition,
-    DrawingLeaderTextDefinition, DrawingOrdinateDimension, DrawingOrdinateOrigin,
-    DrawingTextNoteDefinition,
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDimensionStyle as DrawingDimensionStyle,
+    GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition,
+    GuiDrawingLeaderTextDefinition as DrawingLeaderTextDefinition,
+    GuiDrawingOrdinateDimension as DrawingOrdinateDimension,
+    GuiDrawingOrdinateOrigin as DrawingOrdinateOrigin,
+    GuiDrawingTextNoteDefinition as DrawingTextNoteDefinition,
 };
 
 /// Drawing general dimension, ordinate dimension, and local dimension-style mutations requested by the GUI.

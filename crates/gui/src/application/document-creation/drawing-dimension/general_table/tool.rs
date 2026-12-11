@@ -13,10 +13,10 @@ use super::layout_dialog::{GeneralTableLayoutDialog, TableLayoutOutcome};
 use super::sort_and_export_dialogs::{
     GeneralTableExportDialog, GeneralTableExportOptions, GeneralTableSortDialog, SortTableOutcome,
 };
+use crate::declarative::view_models::drawing::GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition;
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingGeneralTableDefinition;
 
 /// Interactive stage of the Annotate > Table > General Table workflow.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{LINE_COLOR, drawing_lines::screen_point};
 use crate::GuiDrawingProjection;
-use oblikovati_model::drawing::{
-    CENTERLINE_OVERSHOOT_MM, DrawingAnnotationDefinition, DrawingBaseViewDefinition,
+use crate::declarative::view_models::drawing::{
+    CENTERLINE_OVERSHOOT_MM, GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -80,7 +81,7 @@ const TITLE_BLOCK_SIZE: [f32; 2] = [280., 70.];
 pub(super) fn draw_title_block(
     list: &imgui::DrawListMut<'_>,
     name: &str,
-    drawing: &oblikovati_model::drawing::DrawingDocument,
+    drawing: &crate::declarative::view_models::drawing::GuiDrawingDocument,
     projection: Option<&GuiDrawingProjection>,
     paper: [f32; 4],
     zoned: bool,
@@ -125,7 +126,7 @@ pub(super) fn draw_title_block(
                 .map(|v| v.scale)
         })
         .unwrap_or(1.0);
-    let scale_label = oblikovati_model::drawing::format_scale(active_scale);
+    let scale_label = crate::declarative::view_models::drawing::format_scale(active_scale);
     let sheet_count = drawing.sheet_count_label(drawing.active_sheet());
     list.add_text(
         [inset, divider + 10.],

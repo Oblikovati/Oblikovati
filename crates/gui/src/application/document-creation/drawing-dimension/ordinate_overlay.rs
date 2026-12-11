@@ -8,11 +8,13 @@ use super::ordinate_set_overlay::{
 };
 use super::ordinate_tool::{OrdinateDimensionStage, OrdinateDimensionTool};
 use super::pick::hit_test_drawing_edge;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionStyle as DrawingDimensionStyle, GuiDrawingDocument as DrawingDocument,
+    GuiDrawingOrdinateAxis as DrawingOrdinateAxis,
+    GuiDrawingOrdinateDimension as DrawingOrdinateDimension,
+};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{
-    DrawingDimensionStyle, DrawingDocument, DrawingOrdinateAxis, DrawingOrdinateDimension,
-};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 const ORIGIN_COLOR: [f32; 4] = [0.12, 0.42, 0.85, 1.0];

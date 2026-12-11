@@ -2,8 +2,10 @@
 //! Geometry snapping, coordinate synthesis, and arrangement for drawing Ordinate Dimension.
 use super::pick::{PickedDrawingEdge, PickedEdgeGeometry, classify_line};
 use crate::GuiDrawingProjection;
-use oblikovati_model::drawing::{
-    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateSetOptions,
+use crate::declarative::view_models::drawing::{
+    GuiDrawingOrdinateAxis as DrawingOrdinateAxis,
+    GuiDrawingOrdinateDimension as DrawingOrdinateDimension,
+    GuiDrawingOrdinateSetOptions as DrawingOrdinateSetOptions,
 };
 
 pub(crate) const MIN_ORDINATE_LABEL_SPACING_MM: f64 = 6.0;

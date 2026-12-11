@@ -87,7 +87,7 @@ impl DrawingWindows {
 #[derive(Clone, PartialEq)]
 struct DrawingSnapshot {
     row: oblikovati_api::wire::DocumentInfo,
-    drawing: Option<oblikovati_model::drawing::DrawingDocument>,
+    drawing: Option<oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument>,
     projection: Option<oblikovati_gui::GuiDrawingProjection>,
     theme: Option<oblikovati_gui::GuiThemeState>,
     ui_scale: Option<oblikovati_model::ui_scale::UiScaleOptions>,

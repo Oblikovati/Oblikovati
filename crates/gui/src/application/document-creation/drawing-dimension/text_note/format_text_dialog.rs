@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Format Text editor for creating and editing drawing general text notes.
 use super::property_catalog::{PRECISIONS, PROPERTY_TYPES, dependent_items};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingTextAlignment as DrawingTextAlignment,
+    GuiDrawingTextNoteDefinition as DrawingTextNoteDefinition,
+    GuiDrawingTextStyleRun as DrawingTextStyleRun, apply_style_to_char_range, sync_runs_with_text,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingModelSource, GuiDrawingProjection};
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingTextAlignment, DrawingTextNoteDefinition, DrawingTextStyleRun,
-    apply_style_to_char_range, sync_runs_with_text,
-};
 
 pub(crate) const TEXT_NOTE_FORMAT_WINDOW: &str = "Format Text###drawing-text-note-format-text";
 const WINDOW_WIDTH: f32 = 520.0;
