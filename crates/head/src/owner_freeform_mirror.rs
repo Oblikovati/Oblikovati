@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn reflect_triangle_across_yz_plane_flips_x_and_winding() {
-        let yz = oblikovati_model::feature::work_plane::WorkPlaneOrigin::YZ.plane();
+        let yz = oblikovati_model::sketch::SketchPlane::yz();
         let tri = ViewportTriangle {
             positions: [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
             normals: Some([[0.0, 0.0, 1.0]; 3]),

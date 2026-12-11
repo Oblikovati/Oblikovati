@@ -2,16 +2,30 @@
 //! Headless Oblikovati command, keyboard routing, Command Bar REPL, and vertical-slice spine.
 //! Zero `imgui`, `vulkan`, or OS windowing dependencies.
 
+mod application_options;
+mod application_prompts;
 mod catalog;
 mod cmdline;
+mod color_scheme;
 mod keymap;
 mod marking_menu;
+mod origin_visibility;
 mod panel;
 mod repl;
 mod router;
 mod slice;
+mod theme;
 mod tool;
+mod ui_scale;
+#[cfg(test)]
+use serde_json as _;
 
+pub use application_options::{
+    PartApplicationOptions, PartPreferenceAccess, SketchApplicationOptions, SketchPreferenceAccess,
+};
+pub use application_prompts::{
+    ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
+};
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
     CommandError, CommandExecution, MAX_INLINE_SVG_BYTES, validate_command_id,
@@ -21,6 +35,7 @@ pub use cmdline::{
     CommandSeverity, CommandSpec, CommandSubmission, CommandToken, CommandVocabulary,
     CommandWindowState, match_keyword, parse_coord, parse_distance, tokenize_line,
 };
+pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use keymap::{
     ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, Keymap, KeymapAction,
     KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey, format_chord,
@@ -30,6 +45,7 @@ pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
     MarkingMenus,
 };
+pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use panel::{
     CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
     PropertyPanelSpec, SelectorKind,
@@ -44,4 +60,6 @@ pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
     WireDispatchFn, WireEndpoint, WireHandler,
 };
+pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, ThemeSelectionStore, theme_tokens};
 pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};
+pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};

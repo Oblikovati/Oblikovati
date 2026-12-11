@@ -309,7 +309,7 @@ crate::feature_properties::part_dialog_macros::impl_part_panel!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
+    use oblikovati_foundation::WorkPlaneOrigin;
 
     fn freeform_state() -> GuiCommandState {
         GuiCommandState {

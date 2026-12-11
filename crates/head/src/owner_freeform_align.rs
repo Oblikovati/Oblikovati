@@ -173,7 +173,7 @@ impl_desktop_owner! {
             GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
             GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        let frame = AlignPlaneFrame::from_sketch_plane(&origin.plane(), kind.label());
+        let frame = AlignPlaneFrame::from_sketch_plane(&oblikovati_model::sketch::SketchPlane::from_origin(origin), kind.label());
         self.create_features.freeform.align.target_plane = Some(frame);
         self.create_features.freeform.align.active_selector = GuiFreeformAlignSelector::TargetPlane;
         self.refresh_active_freeform_overlay()?;

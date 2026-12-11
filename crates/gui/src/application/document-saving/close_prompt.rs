@@ -2,7 +2,7 @@
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo};
-use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 use super::folder_browser::DialogEscape;
 #[path = "close_prompt/accessibility.rs"]

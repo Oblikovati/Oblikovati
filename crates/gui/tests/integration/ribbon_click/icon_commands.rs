@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::ui_scale::UiScaleOptions;
+use oblikovati_command_core::UiScaleOptions;
 
 #[test]
 fn icon_scale_and_dpr_keep_the_entire_captioned_command_hit_area() {

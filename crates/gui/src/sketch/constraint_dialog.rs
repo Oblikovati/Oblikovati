@@ -2,7 +2,7 @@
 //! Modal feedback for sketch constraint creation, cursor badge, and ellipse axis preview.
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction, GuiSketchConstraint};
 use imgui::Ui;
-use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 const TITLE: &str = "Create Constraint";
 

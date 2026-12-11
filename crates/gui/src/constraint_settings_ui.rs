@@ -3,7 +3,7 @@
 use crate::{GuiCommandState, GuiShellAction, dockable_window::DockableWindow};
 use imgui::Ui;
 use oblikovati_api::types::*;
-use oblikovati_model::application_options::SketchApplicationOptions;
+use oblikovati_command_core::SketchApplicationOptions;
 
 #[path = "constraint_settings_grid.rs"]
 mod grid;

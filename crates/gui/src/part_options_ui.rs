@@ -2,8 +2,8 @@
 //! Stage the Part settings until the user applies them.
 use crate::GuiShellAction;
 use imgui::Ui;
-use oblikovati_model::application_options::PartApplicationOptions;
-use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
+use oblikovati_command_core::PartApplicationOptions;
+use oblikovati_foundation::WorkPlaneOrigin;
 
 const STARTUP_PLANES: [(Option<WorkPlaneOrigin>, &str); 4] = [
     (None, "No new sketch"),

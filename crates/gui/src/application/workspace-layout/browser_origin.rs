@@ -225,10 +225,7 @@ fn origin_row_commands(
 }
 /// The browser requests the same document command used by typed clients.
 fn visibility_row(ui: &Ui, state: &GuiCommandState, row: usize, actions: &mut Vec<GuiShellAction>) {
-    let Some(item) = oblikovati_model::origin_visibility::OriginItem::ALL
-        .get(row)
-        .copied()
-    else {
+    let Some(item) = oblikovati_command_core::OriginItem::ALL.get(row).copied() else {
         return;
     };
     let visible = state.origin_visibility.is_visible(item);

@@ -62,12 +62,12 @@ pub enum GuiShellAction {
     PreviewDrawingBaseView(Option<Box<GuiBaseViewRequest>>),
     PreviewDrawingProjectedViews(Option<Box<GuiProjectedViewsCreateRequest>>),
     PreviewDrawingAuxiliaryView(Option<Box<GuiAuxiliaryViewRequest>>),
-    SetUiScale(oblikovati_model::ui_scale::UiScaleOptions),
+    SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {
-        prompt: oblikovati_model::application_prompts::ApplicationPrompt,
-        frequency: oblikovati_model::application_prompts::PromptFrequency,
+        prompt: oblikovati_command_core::ApplicationPrompt,
+        frequency: oblikovati_command_core::PromptFrequency,
     },
-    SetSketchOptions(oblikovati_model::application_options::SketchApplicationOptions),
+    SetSketchOptions(oblikovati_command_core::SketchApplicationOptions),
     /// Accept the edited constraint settings for a specific document.
     SetDocumentSketchSettings {
         request_id: u64,
@@ -80,7 +80,7 @@ pub enum GuiShellAction {
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
     ViewVisibility(crate::GuiViewVisibilityAction),
     SectionView(crate::GuiSectionViewAction),
-    SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
+    SetPartOptions(oblikovati_command_core::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
     SketchCopy(crate::GuiSketchCopyAction),
     SketchRotate(crate::GuiSketchRotateAction),

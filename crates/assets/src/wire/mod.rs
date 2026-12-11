@@ -6,12 +6,9 @@ mod color_schemes;
 mod prepare;
 mod queries;
 
-use crate::{
-    assets::{
-        AppearanceAsset, BuiltinAssetCatalog, DocumentAssets, MaterialAsset, ProjectAssetLibrary,
-        ScopedAssets,
-    },
-    color_scheme::ColorSchemeRegistry,
+use crate::assets::{
+    AppearanceAsset, BuiltinAssetCatalog, DocumentAssets, MaterialAsset, ProjectAssetLibrary,
+    ScopedAssets,
 };
 use assignment_request::AssignmentChange;
 use oblikovati_api::{
@@ -20,6 +17,7 @@ use oblikovati_api::{
     types::AssetSource,
     wire::*,
 };
+use oblikovati_command_core::ColorSchemeRegistry;
 use serde::{Serialize, de::DeserializeOwned};
 
 pub(super) const ASSET_QUERY_METHODS: [&str; 4] = [

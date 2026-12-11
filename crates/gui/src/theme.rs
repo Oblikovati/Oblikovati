@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use imgui::StyleColor;
 use oblikovati_api::types::*;
-use oblikovati_model::theme::ThemePalette;
+use oblikovati_command_core::ThemePalette;
 
 // Keep chrome surfaces neutral and use the accent for focus and input feedback.
 const CHROME_STYLE_BINDINGS: &[(ThemeToken, &[StyleColor])] = &[
@@ -90,7 +90,7 @@ const CHROME_STYLE_BINDINGS: &[(ThemeToken, &[StyleColor])] = &[
 ];
 
 pub(crate) fn configure_chrome(style: &mut imgui::Style) -> Result<(), String> {
-    let theme = oblikovati_model::theme::ThemeDefinition::dark()?;
+    let theme = oblikovati_command_core::ThemeDefinition::dark()?;
     apply_chrome_theme(&mut style.colors, theme.palette());
     style.window_padding = [10., 10.];
     style.frame_padding = [8., 5.];
@@ -402,7 +402,7 @@ pub(crate) fn apply_chrome_theme(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::theme::ThemeDefinition;
+    use oblikovati_command_core::ThemeDefinition;
     use std::collections::BTreeSet;
 
     #[test]

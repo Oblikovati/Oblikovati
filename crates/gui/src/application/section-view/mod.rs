@@ -5,7 +5,7 @@ pub(crate) mod types;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, Ui, WindowFlags};
-use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 use types::{
     GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
     GuiSectionViewSession,

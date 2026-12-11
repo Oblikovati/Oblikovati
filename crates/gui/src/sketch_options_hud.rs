@@ -2,7 +2,7 @@
 //! Stage the two HUD input modes until the child window is accepted.
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_model::application_options::SketchApplicationOptions;
+use oblikovati_command_core::SketchApplicationOptions;
 
 #[derive(Clone, Debug, PartialEq)]
 struct HudDraft {

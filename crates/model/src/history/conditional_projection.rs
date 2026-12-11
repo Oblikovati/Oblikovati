@@ -168,7 +168,7 @@ impl DocumentSnapshot {
                 "sketch {sketch:?}: expected the unmodified canonical origin-plane frame"
             ));
         }
-        let frame = origin.plane().recipe();
+        let frame = crate::sketch::SketchPlane::from_origin(origin).recipe();
         let singleton = |values: [f64; 3]| values.map(|value| [value, value]);
         let assumptions = SketchFrameInputBounds {
             origin: singleton(frame.origin),

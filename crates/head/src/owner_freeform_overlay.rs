@@ -231,7 +231,9 @@ impl_desktop_owner! {
         reference: &WorkPlaneReference,
     ) -> Result<SketchPlane, String> {
         match reference {
-            WorkPlaneReference::Origin(origin) => Ok(origin.plane()),
+            WorkPlaneReference::Origin(origin) => {
+                Ok(oblikovati_model::sketch::SketchPlane::from_origin(*origin))
+            }
             WorkPlaneReference::Feature(id) => {
                 let session = self.workspace_session(document)?;
                 let eval = self.part_scenes.current(session)?;

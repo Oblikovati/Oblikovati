@@ -2,7 +2,7 @@
 use super::*;
 use crate::icons::catalog;
 use crate::{GuiCommandState, GuiFrameRequest};
-use oblikovati_model::ui_scale::UiScaleOptions;
+use oblikovati_command_core::UiScaleOptions;
 fn request(font: f32, icon: f32, backing: f32) -> GuiFrameRequest {
     GuiFrameRequest {
         extent: [1440, 900],
@@ -74,7 +74,7 @@ fn theme_changes_recompose_without_rasterizing_the_svg_again() {
     let mut request = request(1., 1., 1.);
     cache.prepare(&request, &font()).unwrap();
     let first = cache.resources.clone();
-    let library = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
+    let library = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     request.commands.theme = Some(crate::GuiThemeState::from_library(&library));
     assert!(!cache.prepare(&request, &font()).unwrap());
     assert_eq!(cache.masks.len(), legacy_mask_count());

@@ -76,7 +76,7 @@ fn request() -> GuiFrameRequest {
 #[test]
 fn real_imgui_frames_are_owned_and_context_survives_invalid_input() {
     let mut engine = GuiFrameEngine::new().unwrap();
-    engine.apply_theme(&oblikovati_model::theme::ThemeDefinition::dark().unwrap());
+    engine.apply_theme(&oblikovati_command_core::ThemeDefinition::dark().unwrap());
     let atlas = engine.atlas().clone();
     assert!(!atlas.rgba.is_empty());
     let input = request();

@@ -134,11 +134,10 @@ pub(crate) fn build_distance_annotation_triangles(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
 
     #[test]
     fn point_to_yz_plane_distance_projects_orthogonally() {
-        let yz = WorkPlaneOrigin::YZ.plane();
+        let yz = oblikovati_model::sketch::SketchPlane::yz();
         let ann = compute_distance_annotation([3.75, 2.5, 2.5], &yz, "Point", "YZ Plane")
             .expect("expected valid distance annotation");
         assert!((ann.distance_cm - 3.75).abs() < 1.0e-9);
@@ -152,7 +151,7 @@ mod tests {
 
     #[test]
     fn point_on_reference_plane_is_rejected() {
-        let yz = WorkPlaneOrigin::YZ.plane();
+        let yz = oblikovati_model::sketch::SketchPlane::yz();
         let err = compute_distance_annotation([0.0, 2.5, 1.0], &yz, "Point", "YZ Plane")
             .expect_err("expected point on YZ plane to be rejected");
         assert!(err.contains("reference plane"));

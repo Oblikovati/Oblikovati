@@ -166,7 +166,7 @@ fn model_ribbon_submits_icons_for_work_features_and_patterns() {
     }
     assert_named_icon(&owner, &frame, IconGlyph::Simplify, IconSize::Large, 40.);
 
-    let light = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
+    let light = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     request.commands.theme = Some(crate::GuiThemeState::from_library(&light));
     let light_frame = settled_frame(&mut owner, &request);
     let muted_icon = owner
@@ -232,7 +232,7 @@ fn scaled_request(text: f32, icon: f32, backing: f32) -> GuiFrameRequest {
     request.extent = [2880, 1800];
     request.framebuffer_scale = [backing; 2];
     request.commands.ui_scale =
-        Some(oblikovati_model::ui_scale::UiScaleOptions::new(text, icon).unwrap());
+        Some(oblikovati_command_core::UiScaleOptions::new(text, icon).unwrap());
     request
 }
 fn assert_named_icon(
@@ -285,7 +285,7 @@ fn themed_frames_retain_their_own_icon_colors_after_the_owner_is_dropped() {
         .icons
         .presentation
         .key(IconGlyph::NewPart, IconSize::Large);
-    let light = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
+    let light = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     request.commands.theme = Some(crate::GuiThemeState::from_library(&light));
     let second = settled_frame(&mut owner, &request);
     drop(owner);
@@ -311,7 +311,7 @@ fn startup_theme_colors_apply_when_the_frame_has_no_theme_snapshot() {
         .icons
         .presentation
         .key(IconGlyph::NewPart, IconSize::Large);
-    let light = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
+    let light = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     owner.apply_theme(light.active());
     let second = settled_frame(&mut owner, &request);
     assert_ne!(
@@ -367,7 +367,7 @@ fn cancelling_a_theme_preview_restores_the_startup_icon_colors() {
         .icons
         .presentation
         .key(IconGlyph::NewPart, IconSize::Large);
-    let light = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
+    let light = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     request.commands.theme = Some(crate::GuiThemeState::from_library(&light));
     let preview = settled_frame(&mut owner, &request);
     request.commands.theme = None;
@@ -391,7 +391,7 @@ fn recoloring_icons_does_not_restart_the_measured_ribbon_layout() {
         .icons
         .presentation
         .key(IconGlyph::NewPart, IconSize::Large);
-    let light = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
+    let light = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     request.commands.theme = Some(crate::GuiThemeState::from_library(&light));
     let preview = owner.frame(&request).unwrap();
     let initial_icon = initial

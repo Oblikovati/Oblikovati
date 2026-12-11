@@ -178,7 +178,7 @@ impl WorkPlaneReference {
     /// Resolve the current base frame; example: `reference.frame(&evaluation)?`.
     pub fn frame(self, resolver: &impl WorkPlaneResolver) -> Result<SketchPlane, WorkPlaneError> {
         match self {
-            Self::Origin(origin) => Ok(origin.plane()),
+            Self::Origin(origin) => Ok(crate::sketch::SketchPlane::from_origin(origin)),
             Self::Feature(id) => resolver.plane(id),
             Self::Face(reference) => resolver.face(&reference),
             Self::GoPrismFace(reference) => {

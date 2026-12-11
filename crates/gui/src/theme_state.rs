@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::theme::{ThemeLibrary, ThemePalette};
+use oblikovati_command_core::{ThemeLibrary, ThemePalette};
 
 /// An immutable application theme snapshot; the GUI never edits its own library.
 #[derive(Clone, Debug, PartialEq)]

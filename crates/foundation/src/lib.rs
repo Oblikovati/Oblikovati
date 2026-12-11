@@ -50,7 +50,7 @@ pub use clock::{Instant, system_time_now};
 pub use datum_ref::{DATUM_REF_V2_PREFIX, DatumReference};
 pub use datum_refs::{
     DatumFeatureId, FeatureReadFootprint, FeatureReadKey, SharedCause, WorkAxisReference,
-    WorkPlaneFaceReference, WorkPointReference,
+    WorkPlaneFaceReference, WorkPlaneOrigin, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
 pub use diagnostic_shading::{
