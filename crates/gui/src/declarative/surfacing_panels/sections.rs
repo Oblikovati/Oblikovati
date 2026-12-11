@@ -47,6 +47,12 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::RebuildCurve
         | K::FairCurve
         | K::PlanarizeCurve => super::sections_f04_f07::build_f07_sections(kind),
+        K::DiagnosticShading
+        | K::CurvatureComb
+        | K::SurfaceCurvature
+        | K::DraftAnalysis
+        | K::ZebraAnalysis
+        | K::ContinuityCheck => super::sections_f08_f13::build_f08_sections(kind),
     }
 }
 

@@ -37,6 +37,11 @@ pub(crate) fn dispatch_extended(
     {
         return reply;
     }
+    if let Some(reply) =
+        crate::features::wire_surfacing_inspect::try_dispatch_inspect(doc, eval, method, json)
+    {
+        return reply;
+    }
     match method {
         METHOD_BREP_LIST
         | METHOD_BREP_CREATE_PRIMITIVE
@@ -376,11 +381,14 @@ pub(super) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> 
     })
 }
 
-fn decode_json<T: for<'de> Deserialize<'de>>(subject: &str, raw: &str) -> Result<T, DomainError> {
+pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(
+    subject: &str,
+    raw: &str,
+) -> Result<T, DomainError> {
     serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
 }
 
-fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+pub(super) fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
     serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
 }
 

@@ -3,11 +3,8 @@
 
 use crate::{
     document::PartDocument,
-    feature::{
-        part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
-    },
-    features::wire_helpers::wire_err,
+    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
+    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
     surfacing::{
         ContinuityOrder,
         fillets_blends::{
@@ -38,12 +35,7 @@ pub(crate) fn wire_add_surfacing_fillet(
             ));
         }
     };
-    let prefix = op.default_feature_prefix();
-    let def = SurfacingFeatureDefinition::new(op).map_err(|e| wire_err(kind, e))?;
-    let name = requested
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1));
-    Ok((name, PartFeatureDefinition::Surfacing(Box::new(def))))
+    finalize_surfacing_feature(doc, kind, requested, op)
 }
 
 fn parse_surface_fillet(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {

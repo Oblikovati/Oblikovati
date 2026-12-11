@@ -6,9 +6,9 @@ use crate::{
     feature::{
         non_parametric_base::BrepBodyModel,
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{SurfaceTrimTool, SurfacingOperation},
     },
-    features::wire_helpers::wire_err,
+    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
     surfacing::{
         primary_surfaces::NurbsSurfacePatch,
         symmetry::SurfaceBoundaryEdge,
@@ -44,12 +44,7 @@ pub(crate) fn wire_add_surfacing_trim(
             ));
         }
     };
-    let prefix = op.default_feature_prefix();
-    let def = SurfacingFeatureDefinition::new(op).map_err(|e| wire_err(kind, e))?;
-    let name = requested
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1));
-    Ok((name, PartFeatureDefinition::Surfacing(Box::new(def))))
+    finalize_surfacing_feature(doc, kind, requested, op)
 }
 
 fn parse_trim_surface(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {

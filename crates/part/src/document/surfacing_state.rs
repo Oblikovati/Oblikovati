@@ -54,6 +54,22 @@ impl PartDocument {
         self.extras.symmetry_state = Some(state);
         self.bump_generation();
     }
+
+    /// Read the active diagnostic shading configuration (defaults to `"off"`).
+    pub fn diagnostic_shading(&self) -> oblikovati_api::wire::DiagnosticShadingArgs {
+        self.extras.diagnostic_shading.clone().unwrap_or_else(|| {
+            oblikovati_api::wire::DiagnosticShadingArgs {
+                mode: "off".into(),
+                ..Default::default()
+            }
+        })
+    }
+
+    /// Update the active diagnostic shading configuration and bump document generation.
+    pub fn set_diagnostic_shading(&mut self, args: oblikovati_api::wire::DiagnosticShadingArgs) {
+        self.extras.diagnostic_shading = Some(args);
+        self.bump_generation();
+    }
 }
 
 fn default_symmetry_state() -> SymmetryState {
