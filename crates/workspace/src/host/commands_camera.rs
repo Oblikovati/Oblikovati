@@ -62,6 +62,8 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_VIEW_GET_DISPLAY_MODE,
     METHOD_VIEW_SET_DISPLAY_MODE,
     METHOD_VIEW_LIST_DISPLAY_MODES,
+    METHOD_VIEW_GET_SHADOWS,
+    METHOD_VIEW_SET_SHADOWS,
 ];
 
 pub(super) fn try_dispatch(
@@ -129,6 +131,8 @@ fn try_view(
         METHOD_VIEW_GET_DISPLAY_MODE => view_get_display_mode(ws),
         METHOD_VIEW_SET_DISPLAY_MODE => view_set_display_mode(ws, request),
         METHOD_VIEW_LIST_DISPLAY_MODES => view_list_display_modes(ws),
+        METHOD_VIEW_GET_SHADOWS => encode_wire_reply(ws.shadows()),
+        METHOD_VIEW_SET_SHADOWS => view_set_shadows(ws, request),
         _ => return None,
     })
 }
@@ -209,6 +213,24 @@ fn view_list_display_modes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
         })
         .collect();
     encode_wire_reply(&ListDisplayModesResult { modes: Some(modes) })
+}
+
+fn view_set_shadows(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let shadows: ShadowSettings = decode_wire_arguments(METHOD_VIEW_SET_SHADOWS, request)?;
+    if !shadows.density.is_finite() || !(0.0..=1.0).contains(&shadows.density) {
+        return Err(Error(format!(
+            "view.setShadows density {}: expected finite value in [0.0, 1.0]",
+            shadows.density
+        )));
+    }
+    if !shadows.softness.is_finite() || !(0.0..=1.0).contains(&shadows.softness) {
+        return Err(Error(format!(
+            "view.setShadows softness {}: expected finite value in [0.0, 1.0]",
+            shadows.softness
+        )));
+    }
+    ws.set_shadows(shadows.clone());
+    encode_wire_reply(&shadows)
 }
 
 fn verify_view_document(ws: &WorkspaceState, raw: u64, method: &str) -> Result<(), Error> {

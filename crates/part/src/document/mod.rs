@@ -43,6 +43,8 @@ pub(crate) struct PartExtras {
     pub(crate) surface_visibility: BTreeMap<String, bool>,
     pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
+    pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
+    pub(crate) next_collection_id: u64,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,

@@ -366,5 +366,30 @@ pub(super) const fn panel_meta(kind: K) -> (&'static str, &'static str, &'static
             "Canvas Markup",
             "Attach 2D sketch plane or viewport review markup strokes and notes",
         ),
+        K::LayerCollections => (
+            "Surfacing.LayerCollections",
+            "Layer Collections",
+            "Create, rename, color, lock, and assign surface bodies to studio layers",
+        ),
+        K::DisplayStyle => (
+            "Surfacing.DisplayStyle",
+            "Display Style",
+            "Switch viewport shading mode, wireframe edges, and ground shadows",
+        ),
+        K::StudioLighting => (
+            "Surfacing.StudioLighting",
+            "Studio Lighting",
+            "Configure IBL studio rig, key light azimuth, and shadow softness",
+        ),
+        K::StageWorkspace => (
+            "Surfacing.StageWorkspace",
+            "Stage & Variants",
+            "Manage surfacing stage presets, studio floors, and design variants",
+        ),
+        K::TurntableAnimation => (
+            "Surfacing.TurntableAnimation",
+            "Turntable Animation",
+            "Configure turntable duration, camera orbit angle, and playback frame rate",
+        ),
     }
 }
