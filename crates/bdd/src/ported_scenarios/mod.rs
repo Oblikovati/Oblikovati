@@ -3,6 +3,7 @@
 
 mod assembly;
 mod drawing;
+mod sketch;
 mod sketch3d;
 mod solid_model;
 
@@ -13,16 +14,11 @@ const APPLICATION: &[PortedScenario] = &[PortedScenario {
     scenario_name: "Update unavailable physical properties for a solid body",
 }];
 
-const SKETCH: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "degrees-of-freedom/scenario.feature",
-    scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
-}];
-
 /// Return the ported pinned scenarios for `area`.
 pub const fn for_area(area: BddArea) -> &'static [PortedScenario] {
     match area {
         BddArea::Application => APPLICATION,
-        BddArea::Sketch => SKETCH,
+        BddArea::Sketch => sketch::SCENARIOS,
         BddArea::SolidModel => solid_model::SCENARIOS,
         BddArea::Assembly => assembly::SCENARIOS,
         BddArea::Drawing => drawing::SCENARIOS,

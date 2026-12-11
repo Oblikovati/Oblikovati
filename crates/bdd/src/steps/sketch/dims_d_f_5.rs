@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch step bindings (`dims_d_f_5`, #4306).
+
+use super::driver;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[when("the user reopen Curvature Settings")]
+#[given("the user enables Display Curvature on the ellipse and records the slider positions")]
+#[given(
+    "the user enables Display Curvature, records both slider positions, previews an upper-slider change and cancels it"
+)]
+#[given("the prior upper-slider preview was cancelled")]
+#[given("the upper and lower slider positions are recorded")]
+#[given("its original upper and lower thumb positions were recorded")]
+#[then("Curvature Settings shows two Minimum-to-Maximum sliders without numeric values")]
+#[then("OK and Apply are initially disabled")]
+#[when("the user advance the upper slider")]
+#[when("the user advance only the lower slider")]
+#[when("the user move the upper slider back to its recorded original position")]
+#[then("the thumb advances and the comb becomes denser")]
+#[then("OK and Apply are enabled")]
+#[when("the user click Cancel")]
+#[when("the user click Cancel without making changes")]
+#[when("the user click Apply")]
+#[when("the user choose OK")]
+#[then("the dialog remains open with the denser comb visible")]
+#[then("the dialog closes and the denser comb remains")]
+#[then("the upper slider remains at its applied position")]
+#[then("the lower slider remains at its original position")]
+#[then("the upper slider stays at its earlier position")]
+#[then("both slider thumbs are at their original positions")]
+#[then("the upper and lower thumbs have their earlier restored positions")]
+#[then("the dialog closes and the earlier sparse comb returns")]
+#[then("the dialog closes and the earlier sparse comb is displayed")]
+#[then("the earlier comb envelope returns with curvature still enabled")]
+#[then("the dialog closes and curvature display remains enabled")]
+#[then("the comb envelope expands without a visible ellipse shape change")]
+#[given(
+    "the recorded ellipse has major-radius annotation 8 and minor radius approximately 2.979 mm"
+)]
+#[when("General Dimension selects its curve and places the vertical center-to-axis dimension")]
+#[then("the minor-radius editor opens with 2.9788523 mm selected")]
+#[when("4 is entered and Escape cancels the editor")]
+#[then("the placed dimension remains annotated 2.979")]
+#[when("its annotation is reopened")]
+#[then("the editor retains expression 2.9788523 mm")]
+#[given("the reopened minor-radius expression is selected")]
+#[given("the user places the minor-radius dimension at 2.9788523 mm and opens its editor")]
+#[when("4 is entered and Return accepts it")]
+#[then("the ellipse grows vertically and its vertical annotation becomes 4")]
+fn dims_d_f_step_33(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:33");
+}
+
+#[then("its horizontal annotation remains 8")]
+#[when("Escape exits General Dimension")]
+#[then("the edited ellipse remains visible")]
+#[given("the recorded ellipse has a driving minor-radius dimension storing 4 mm")]
+#[when(
+    "General Dimension opens the minor-radius dimension and 0 followed by Return attempts an edit"
+)]
+#[when("Cancel dismisses the failure window")]
+#[then("General Dimension remains active with annotations 8 and 4 visible")]
+#[when("the minor-radius dimension is reopened")]
+#[then("its stored expression is 4 mm")]
+#[when("Escape closes the editor and another Escape exits the command")]
+#[then("Ready appears and the ellipse remains visible")]
+#[given("the fixture sketch contains the ellipse with annotations 8 and 4")]
+#[when("Finish Sketch returns to 3D Model")]
+#[then("the ellipse and its dimension annotations remain visible in the oblique view")]
+#[when("the sketch is right-clicked in the browser")]
+#[then("Edit Sketch is available and Visibility and Dimension Visibility are checked")]
+#[when("Edit Sketch is selected")]
+#[then("the editable sketch returns in Right view with the ellipse and annotations 8 and 4")]
+#[given("the recorded ellipse fixture has been created in an editable sketch")]
+#[when("General Dimension selects its curve and places the horizontal axis extent")]
+#[then("Edit Dimension displays 6.3832549 mm selected")]
+#[when("the 8 key and Return accept the new value and Escape exits the command")]
+#[then("annotation 8 and a wider ellipse remain")]
+#[then("the wider ellipse and annotation 8 return")]
+#[given(
+    "the user places the major-radius dimension at 6.3832549 mm and edits it to 8 mm in this session"
+)]
+#[when("Measure selects the ellipse")]
+#[given("Measure has closed after the accepted major-radius value of 8")]
+#[when("Done closes Measure")]
+#[given("the recorded fixture ellipse has driving radii of 8 and 4 mm")]
+#[when("General Dimension is exited and Measure selects the ellipse curve")]
+#[then("major and minor radii are 8.000 and 4.000 mm")]
+#[then("major and minor diameters are 16.000 and 8.000 mm")]
+#[then("length is 38.754 mm")]
+#[then("global center is 0.000, -7.787, 19.076 mm")]
+#[then("the retained ellipse remains visible")]
+#[when("Ctrl+Z is pressed")]
+#[when("Ctrl+Y is pressed")]
+#[then("major radius is 8.000 mm and major diameter is 16.000 mm")]
+#[then("minor radius is 2.979 mm and minor diameter is 5.958 mm")]
+#[then("length is 36.320 mm and global center is 0.000, -6.213, 15.221 mm")]
+fn dims_d_f_step_34(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:34");
+}
+
+#[then("the ellipse narrows and the retained dimension annotation becomes 6.383")]
+#[then("the major-radius dimension remains")]
+#[given("the user starts Ellipse")]
+#[given("the user creates an ellipse by selecting those targets in that order")]
+#[given("the user exits Ellipse, undoes its creation and restores it with Redo")]
+#[given("the rotated ellipse is restored by Redo")]
+#[when("I open Measure, move its panel aside and select the curve")]
+#[when("the user open Measure, move its panel aside and select the curve")]
+#[then("Selection 1 is identified as Ellipse")]
+#[then("major and minor radii are 7.579 and 3.806 millimeters")]
+#[then("major and minor diameters are 15.159 and 7.613 millimeters")]
+#[then("length is 36.758 millimeters")]
+#[then("global center is X 0.000, Y 27.574, Z -69.211 millimeters")]
+#[given("the MCAD Software is Ready with no sketch command active")]
+#[when("the user clicks the ellipse perimeter away from its center")]
+#[given("the ellipse perimeter is selected")]
+#[when("the user right-clicks empty sketch space away from the ellipse")]
+#[then(
+    "the entire ellipse perimeter has the selection color and its center marker is not selected"
+)]
+#[then("the context controls include Display Curvature and Construction")]
+#[when("the user dismisses the context menu and clicks the ellipse center marker")]
+#[when("the user dismisses the menu and clicks the ellipse center marker")]
+#[given("the user selects the ellipse center marker")]
+#[then(
+    "the center marker has the selection color and the perimeter has its ordinary unselected color"
+)]
+#[then("the context controls include Center Point and the Delete control is disabled")]
+#[when("the user clicks inside the ellipse away from its center and perimeter")]
+#[then("neither the ellipse perimeter nor its center marker has the selection color")]
+#[then("the general sketch context controls are shown")]
+#[given("the horizontal ellipse major-axis constraint glyph is visible near its center")]
+#[when("the user clicks the ellipse Horizontal constraint glyph")]
+#[when("the user clicks the ellipse Horizontal constraint glyph without a modifier")]
+#[given("the ellipse's Horizontal relation is selected")]
+#[then("the constraint glyph is highlighted red")]
+#[then("the relation glyph is highlighted red")]
+#[then(
+    "the ellipse perimeter and a segment from its center to one end of its major axis are highlighted blue"
+)]
+#[then("the ellipse perimeter and a segment along its major axis are highlighted blue")]
+#[then("the glyph is red and the ellipse and its center-to-perimeter indicator are blue")]
+#[then("the center marker is selected and the ellipse perimeter returns to its unselected color")]
+#[then("the temporary center-to-perimeter segment is no longer visible")]
+#[then("the glyph remains visible without its red selection highlight")]
+#[then("the marking menu offers Center Point")]
+fn dims_d_f_step_35(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:35");
+}
+
+#[when("the user chooses Hide")]
+#[then("the glyph and the center-to-perimeter indicator disappear")]
+#[then("the ellipse returns to its ordinary unselected color while its center marker remains blue")]
+#[when("the user presses F8 to show all constraints")]
+#[then("the glyph reappears without red highlighting")]
+#[then("the ellipse and its blue center marker remain visible")]
+#[given(
+    "a native part fixture contains an editable ellipse with a Horizontal constraint on its major axis"
+)]
+#[given("no sketch command is active and geometric constraint glyphs are shown")]
+#[when("the user right-clicks the ellipse perimeter away from the relation glyph")]
+#[then("the ellipse curve is selected instead of the Horizontal relation")]
+#[then("the complete ellipse is blue and the relation glyph is no longer highlighted as selected")]
+#[then("the ellipse context list offers Display Curvature and Delete Constraints")]
+#[when("the user right-clicks the ellipse's Horizontal constraint glyph")]
+#[then("the Horizontal relation is selected instead of the ellipse curve")]
+#[then("the constraint marking menu offers Hide and Hide All Constraints")]
+#[then("the ellipse remains visible in place")]
+#[when("I select Ellipse and specify a center, first-axis point, and point on the ellipse")]
+#[when("the user select Ellipse and specify a center, first-axis point, and point on the ellipse")]
+#[then("a closed oval appears and the command requests another ellipse center")]
+#[then("a tilted closed oval appears and the command requests another center")]
+#[then("the oval remains and the sketch returns to Ready")]
+#[given("Ellipse is active in an editable sketch")]
+#[when("I select only a center and press Escape")]
+#[when("the user select only a center and press Escape")]
+#[then("Ready returns without an additional ellipse")]
+#[then("Ready returns with no new ellipse")]
+#[then("the MCAD Software returns to Ready with no new ellipse visible")]
+#[then("the MCAD Software is Ready with no additional ellipse visible")]
+#[when("I invoke Ellipse again, select a center and rotated first axis, and press Escape")]
+#[when("the user invoke Ellipse again, select a center and rotated first axis, and press Escape")]
+#[when("I choose Ellipse from the Circle dropdown")]
+#[when("the user choose Ellipse from the Circle dropdown")]
+#[when("I invoke Ellipse")]
+#[when("the user invoke Ellipse")]
+#[when("I open Circle dropdown and choose Ellipse")]
+#[when("the user open Circle dropdown and choose Ellipse")]
+#[when("I select the fixture center")]
+#[when("the user select the fixture center")]
+#[then("the prompt requests the first axis point")]
+#[when("I select the fixture first-axis point")]
+fn dims_d_f_step_36(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:36");
+}
+
+#[when("the user select the fixture first-axis point")]
+#[when("I select a distinct first-axis point")]
+#[when("the user select a distinct first-axis point")]
+#[then("the prompt requests a point on the ellipse")]
+#[then("the prompt advances to Select point on ellipse")]
+#[given("the editable recorded fixture has clear canvas for a rotated ellipse")]
+#[when("I select the fixture point on the ellipse")]
+#[when("the user select the fixture point on the ellipse")]
+#[then("the MCAD Software is Ready")]
+#[then("the oval disappears")]
+#[then("the rotated oval returns")]
+#[when("I invoke Ellipse and select the fixture center")]
+#[when("the user invoke Ellipse and select the fixture center")]
+#[when("I select the same location again as its first-axis point")]
+#[when("the user select the same location again as its first-axis point")]
+#[then("the prompt remains Select first axis point without an error dialog")]
+#[given(
+    "a writable copy of `fixtures/cad/equal/arc-circle-right-candidate.opd` is open with Sketch1 being edited in RIGHT view"
+)]
+#[given("an independent three-point arc and the fixed circle are present")]
+#[given("the user applies Equal to the arc followed by the fixed circle in this session")]
+#[when("the user invoke Equal and select the arc then fixed circle")]
+#[when("Equal selects the arc then fixed circle")]
+#[then("the arc enlarges and paired Equal glyphs appear")]
+#[then("the circle stays in place and the first-selection prompt returns")]
+#[given("the arc has been made Equal to a fixed circle of radius 3.600 mm")]
+#[when("Measure selects the arc and circle")]
+#[then("both display radius 3.600 mm and diameter 7.200 mm")]
+#[then("their displayed lengths are respectively 9.240 mm and 22.619 mm")]
+#[then("their displayed angles are respectively 147.06 and 360.00 degrees")]
+#[then("their center distance is 9.889 mm")]
+#[when("the user close Measure and undo the relation")]
+#[then("the arc returns to its smaller size")]
+#[then("the arc returns to its enlarged size with Equal glyphs")]
+#[given("the enlarged arc and fixed circle retain their Equal relation")]
+#[given("the arc-circle Equal relation is present")]
+#[when("the isolated Equal glyph is right-clicked")]
+#[then("both related curves highlight blue and both Equal glyphs highlight red")]
+#[then("both Equal glyphs disappear and the curves remain visibly in place")]
+#[then("the paired glyphs return and then disappear again")]
+#[then("all four warning-frequency choices are visible with Always show this message selected")]
+#[then("the first-selection prompt precedes Ready")]
+fn dims_d_f_step_37(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:37");
+}
+
+#[then("the existing Equal glyphs and geometry remain")]
+#[then("no warning-frequency choice is changed")]
+#[given(
+    "a copy of `fixtures/cad/equal/circles-unequal-right-candidate.opd` is open with Sketch1 being edited in RIGHT view"
+)]
+#[given(
+    "a copy of `fixtures/cad/equal/circles-equal-right-candidate.opd` is open with Sketch1 being edited in RIGHT view"
+)]
+#[given(
+    "a copy of `fixtures/cad/equal/circles-equal-12-right-candidate.opd` is open with Sketch1 being edited in RIGHT view"
+)]
+#[given("the user starts Equal and selects the smaller circle")]
+#[given("two separate circles have visibly unequal radii")]
+#[given("the user have invoked Equal and selected only the smaller circle")]
+#[when("the user press Escape at the second-selection prompt")]
+#[then("both circles retain their unequal sizes")]
+#[then("the command and its first selection are cancelled")]
+#[given("the user applies Equal to the smaller circle and then the larger circle in this session")]
+#[given("the recorded smaller circle and larger 9.782 mm diameter circle have been made Equal")]
+#[when("the user press Control Z")]
+#[then("the first circle returns to its visibly smaller size")]
+#[when("the user press Control Y")]
+#[then("it returns to the larger visible size")]
+#[when("the user open Measure and select both circles")]
+#[then("each displays diameter 9.782 millimeters")]
+#[given("the recorded pair of Equal-linked circles has center distance 19.821 mm")]
+#[when("the user create a driving diameter dimension on the first circle")]
+#[when("the user enter 1 and 2 and accept 12 millimeters")]
+#[then("both circles visibly enlarge")]
+#[then("each displays diameter 12.000 and radius 6.000 millimeters")]
+#[then("each displays length 37.699 millimeters")]
+#[then("center distance remains 19.821 millimeters")]
+#[given(
+    "the recorded two-circle fixture has visibly different radii and a larger circle of diameter 9.782 mm"
+)]
+#[when("Equal selects the smaller circle then larger circle")]
+#[then("the first circle enlarges and paired Equal glyphs appear")]
+#[when("the user press Escape, open Measure and select both circles")]
+#[then("both curves display radius 4.891 mm and diameter 9.782 mm")]
+#[then("each displays length 30.732 mm and angle 360.00 degrees")]
+#[then("their center distance is 19.821 mm")]
+#[given("the Equal-linked circles appear side by side and have diameters of 9.782 mm")]
+#[when(
+    "the user drags the rightmost point of the first circle horizontally outward by approximately 2 mm and releases"
+)]
+#[then("neither circle visibly changes size in the observed and settled states")]
+#[given("two circles are linked by Equal")]
+#[given("the first circle has a driving diameter of 12 mm")]
+#[when("the user attempt to place a diameter dimension on the second circle")]
+#[then("the MCAD Software reports that the dimension will over-constrain the sketch")]
+fn dims_d_f_step_38(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:38");
+}
+
+#[then("offers Accept to create a Driven Dimension and Cancel")]
+#[when("the user click Cancel and exit Dimension with Escape")]
+#[then("no second diameter annotation is retained")]
+#[then("the original driving diameter and Equal relationship remain unchanged")]
+#[given("a copy of `fixtures/cad/equal/rectangle-unequal.opd` is open with Sketch1 being edited")]
+#[given("a rectangle with unequal adjacent edges")]
+#[when("the user invoke Equal and select its top and left edges")]
+#[then("the rectangle appears square-shaped and Equal glyphs appear")]
+#[given("the user applies Fix separately to each independent oblique line")]
+#[given("both lines retain Fix relations")]
+#[when("the user invoke Equal and select upper then lower line interiors")]
+#[then("Equal requests its first line, circle or arc again")]
+#[then("Ready returns and the fixed geometry remains unmoved")]
+#[given("an editable planar sketch and the Equation Curve dialog")]
+#[given("the user starts Equation Curve and chooses Parametric and Cartesian")]
+#[given(
+    "the creation panel shows Parametric and Cartesian with zero equations and t bounds 0 to 1"
+)]
+#[when("the user enter x(t)=t and y(t)=t*t using individual key presses")]
+#[when("the user click the green check")]
+#[when("the user accept with the green check")]
+#[when("the user click the green check with bounds zero to one")]
+#[then("the panel closes and Ready appears with the small curve retained near the origin")]
+#[given("the user starts Equation Curve, chooses Explicit and Cartesian, and enters x in y(x)")]
+#[given("the Explicit Cartesian panel contains y(x)=x")]
+#[when("the user append multiplication")]
+#[then("x* is red and acceptance is disabled")]
+#[then("the incomplete expression x* is red and acceptance is disabled")]
+#[when("the user append x")]
+#[then("x*x has a warning and acceptance is disabled")]
+#[then("x*x is shown with a warning and acceptance remains disabled")]
+#[then("x*x has a units warning and acceptance is disabled")]
+#[when("the user click the warning")]
+#[when("the user click its warning indicator")]
+#[then("the separate details window reports expected length units")]
+#[then("a separate details window says the expected units are length")]
+#[then("the details report that y(x) contains unit errors and expected units are length")]
+#[when("the user close the details")]
+#[then("the open panel retains x*x and its warning")]
+#[then("no new curve has been committed")]
+#[given("the user starts Equation Curve and chooses Cartesian")]
+#[given("Equation Curve is open in Cartesian mode")]
+fn dims_d_f_step_39(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:39");
+}
+
+#[when("the user select Explicit")]
+#[then("one y(x) equation and xmin/xmax bounds replace the parametric inputs")]
+#[when("the user replace the selected zero with x")]
+#[then("acceptance controls become enabled")]
+#[then("acceptance becomes enabled")]
+#[given("the user created the Parametric Cartesian curve x(t)=t, y(t)=t*t")]
+#[given("a new Explicit Cartesian panel reports a unit error for x*x")]
+#[when("the user append slash and 1 as separate key presses")]
+#[then("the warning disappears and acceptance becomes enabled")]
+#[when("the user enable Show units")]
+#[when("the user check Show units")]
+#[then("the equation displays x * x / 1 mm")]
+#[then("the expression displays x * x / 1 mm")]
+#[then("the panel closes and the second equation curve appears in the sketch browser")]
+#[then("146 dimensions are needed instead of 145")]
+#[then("that browser entry disappears and 145 dimensions are needed")]
+#[then("Equation Curve2 disappears and 145 dimensions are needed")]
+#[then("Equation Curve2 returns and 146 dimensions are needed")]
+#[given("the user accepted the corrected Explicit Cartesian equation x*x / 1 mm")]
+#[given("Ready shows Equation Curve2 and 146 dimensions needed")]
+#[given(
+    "the user created and accepted a Parametric Polar curve with radius 1 mm and angle 90 degrees times t"
+)]
+#[when("the user invoke Equation Curve again")]
+#[then("Parametric and Polar remain selected")]
+#[then("both expression fields reset to zero")]
+#[then("parameter bounds are zero to one and Show units is unchecked")]
+#[given(
+    "the user created the Parametric Cartesian curve x(t)=t, y(t)=t*t and the Explicit Cartesian curve y(x)=x*x / 1 mm"
+)]
+#[when("the user start Equation Curve after the previous explicit Cartesian creation")]
+#[then("Explicit and Cartesian are retained while the expression resets to zero")]
+#[then("Show units is unchecked")]
+#[given(
+    "the user created an Explicit Polar equation with radius 5 mm and bounds 0 to 360 degrees and reopened it"
+)]
+#[when("the user edit the maximum bound to zero")]
+#[then("the minimum field is red and acceptance is disabled")]
+#[when("the user cancel and reopen the definition")]
+#[when("the user cancel and reopen the equation definition")]
+#[then("radius 5 mm and bounds 0 deg to 360 deg are retained")]
+#[given(
+    "the user created the Parametric Cartesian curve x(t)=t, y(t)=t*t, the Explicit Cartesian curve y(x)=x*x / 1 mm, and an Explicit Polar curve with radius 5 mm"
+)]
+#[given(
+    "the user created a Parametric Cartesian curve x(t)=t, y(t)=t*t, an Explicit Cartesian curve y(x)=x*x / 1 mm and an Explicit Polar radius-5 mm curve in that order"
+)]
+#[given("the last curve is Equation Curve3")]
+#[given("its angle interval is 0 deg to 360 deg")]
+#[when("the user edit its equation and replace the maximum angle with 0")]
+fn dims_d_f_step_40(world: &mut BddWorld) {
+    driver::verify_sketch_live(world, "dims_d_f:40");
+}
