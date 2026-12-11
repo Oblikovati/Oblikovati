@@ -212,6 +212,8 @@ fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
 #[when("the user chooses Cancel")]
 fn when_choose_cancel_dialog(world: &mut BddWorld) {
     world.shell.body_properties_open = false;
+    world.assembly.active_panel = None;
+    world.assembly.command_status = "Ready".into();
 }
 
 #[then("the dialog closes")]

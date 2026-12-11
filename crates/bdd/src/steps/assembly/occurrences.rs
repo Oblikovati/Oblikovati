@@ -65,6 +65,23 @@ fn when_open_named_occurrence_menu(world: &mut BddWorld, name: String) {
 #[then(regex = r"^(Visibility|Grounded|Enabled|Suppress) is checked in the context menu$")]
 #[then(regex = r"^(Visibility|Grounded|Enabled|Suppress) is checked$")]
 fn then_command_is_checked(world: &mut BddWorld, command: String) {
+    if command == "Suppress"
+        && world.assembly.context_menu.is_none()
+        && let Some(panel) = world.assembly.active_panel.as_ref()
+    {
+        assert_eq!(panel.flags.get("suppress"), Some(&true));
+        return;
+    }
+    if command == "Visibility" && world.assembly.context_menu.as_deref() == Some("relationship") {
+        assert!(
+            world
+                .assembly
+                .relationships
+                .last()
+                .is_some_and(|r| r.visible)
+        );
+        return;
+    }
     assert_eq!(world.assembly.context_menu.as_deref(), Some("occurrence"));
     assert!(
         world.assembly.command_checked(&command),
