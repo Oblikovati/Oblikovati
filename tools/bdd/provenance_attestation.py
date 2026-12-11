@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Ed25519 attestation signing and verification for native BDD provenance (#3978)."""
+
+from datetime import datetime, timezone
+from pathlib import Path
+import base64
+import hashlib
+import json
+import re
+import subprocess
+import tempfile
+from typing import Mapping
+
+from provenance_policy import (
+    ATTESTATION_SCHEMA_V1,
+    BuilderAuthority,
+    TrustPolicy,
+    parse_utc_timestamp,
+    require_nonempty_str,
+)
+
+_DOMAIN_PREFIX = b"oblikovati-bdd-attestation-v1\n"
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+_ENVELOPE_KEYS = frozenset({"schema", "key_id", "payload", "signature_b64"})
+_FORBIDDEN_ENV_EXACT = frozenset({
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "RUSTC_WRAPPER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "RUSTC",
+    "CARGO_BUILD_RUSTFLAGS",
+    "CARGO_BUILD_RUSTC_WRAPPER",
+    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
+    "CARGO_BUILD_RUSTC",
+    "LD_PRELOAD",
+    "DYLD_INSERT_LIBRARIES",
+})
+_FORBIDDEN_ENV_RE = re.compile(r"^CARGO_TARGET_[A-Z0-9_]+_(RUSTFLAGS|LINKER|RUNNER)$")
+
+
+def canonical_payload_bytes(payload: Mapping[str, object]) -> bytes:
+    """Serialize attestation payload deterministically; example: canonical_payload_bytes(payload)."""
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return _DOMAIN_PREFIX + encoded.encode("utf-8")
+
+
+def sign_attestation(
+    payload: Mapping[str, object],
+    private_key_pem: str,
+    key_id: str,
+    schema: str = ATTESTATION_SCHEMA_V1,
+) -> dict[str, object]:
+    """Sign an attestation payload with an Ed25519 PEM key; example: sign_attestation(payload, pem, 'ci-1')."""
+    message = canonical_payload_bytes(payload)
+    with tempfile.TemporaryDirectory(prefix="obk-attest-sign-") as folder:
+        tmp = Path(folder)
+        key_path, msg_path, sig_path = tmp / "key.pem", tmp / "msg.bin", tmp / "sig.bin"
+        key_path.write_text(private_key_pem, encoding="utf-8")
+        msg_path.write_bytes(message)
+        subprocess.run(
+            ["openssl", "pkeyutl", "-sign", "-inkey", str(key_path), "-rawin", "-in", str(msg_path), "-out", str(sig_path)],
+            check=True,
+            capture_output=True,
+        )
+        signature = base64.b64encode(sig_path.read_bytes()).decode("ascii")
+    return {"schema": schema, "key_id": key_id, "payload": dict(payload), "signature_b64": signature}
+
+
+def _verify_ed25519(public_key_pem: str, message: bytes, signature_b64: str) -> None:
+    try:
+        signature = base64.b64decode(signature_b64, validate=True)
+    except ValueError as error:
+        raise ValueError(f"attestation signature_b64: expected valid base64 ({error})") from error
+    if len(signature) != 64:
+        raise ValueError(f"attestation signature length {len(signature)}: expected 64-byte Ed25519 signature")
+    with tempfile.TemporaryDirectory(prefix="obk-attest-verify-") as folder:
+        tmp = Path(folder)
+        key_path, msg_path, sig_path = tmp / "pub.pem", tmp / "msg.bin", tmp / "sig.bin"
+        key_path.write_text(public_key_pem, encoding="utf-8")
+        msg_path.write_bytes(message)
+        sig_path.write_bytes(signature)
+        result = subprocess.run(
+            ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key_path), "-rawin", "-in", str(msg_path), "-sigfile", str(sig_path)],
+            capture_output=True,
+            text=True,
+        )
+    if result.returncode != 0:
+        raise ValueError(f"attestation Ed25519 signature: verification failed ({result.stderr.strip()})")
+
+
+def _require_sha256_hex(mapping: Mapping[str, object], key: str, label: str) -> str:
+    value = require_nonempty_str(mapping, key, label)
+    if not _SHA256_HEX_RE.fullmatch(value):
+        raise ValueError(f"{label}.{key} {value!r}: expected 64 lowercase hex characters")
+    return value
+
+
+def _check_authority(
+    policy: TrustPolicy, key_id: str, issued_at: datetime, now_utc: datetime
+) -> BuilderAuthority:
+    authority = policy.builders.get(key_id)
+    if authority is None:
+        raise ValueError(f"attestation key_id {key_id!r}: expected an approved builder key")
+    if authority.revoked:
+        raise ValueError(f"attestation key_id {key_id!r}: builder key is revoked")
+    if issued_at < authority.not_before or issued_at > authority.not_after:
+        raise ValueError(f"attestation issued_at {issued_at.isoformat()}: outside key validity window")
+    if now_utc < authority.not_before or now_utc > authority.not_after:
+        raise ValueError(f"attestation key_id {key_id!r}: builder authority expired or not yet active")
+    return authority
+
+
+def _check_build_environment(payload: Mapping[str, object]) -> None:
+    env = payload.get("build_env")
+    if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()):
+        raise ValueError(f"attestation build_env {env!r}: expected string-to-string environment mapping")
+    for name in sorted(env):
+        if name in _FORBIDDEN_ENV_EXACT or _FORBIDDEN_ENV_RE.fullmatch(name):
+            raise ValueError(f"attestation build_env {name!r}: forbidden compiler or loader override")
+    if payload.get("network_isolated") is not True:
+        raise ValueError(f"attestation network_isolated {payload.get('network_isolated')!r}: expected True")
+    if payload.get("ignored_files_excluded") is not True:
+        raise ValueError(f"attestation ignored_files_excluded {payload.get('ignored_files_excluded')!r}: expected True")
+
+
+def _check_builder_policy_match(
+    authority: BuilderAuthority, payload: Mapping[str, object], receipt: Mapping[str, object]
+) -> None:
+    if payload.get("builder_id") != authority.key_id:
+        raise ValueError(f"attestation builder_id {payload.get('builder_id')!r}: expected {authority.key_id!r}")
+    for field, allowed in (
+        ("platform", authority.allowed_platforms),
+        ("build_image_digest", authority.allowed_build_images),
+        ("runtime_image_digest", authority.allowed_runtime_images),
+        ("renderer", authority.allowed_renderers),
+    ):
+        value = require_nonempty_str(payload, field, "attestation")
+        if value not in allowed:
+            raise ValueError(f"attestation {field} {value!r}: not in policy allowlist {list(allowed)!r}")
+    receipt_env = receipt.get("environment")
+    if not isinstance(receipt_env, dict) or receipt_env.get("renderer") != payload.get("renderer"):
+        raise ValueError(f"attestation renderer {payload.get('renderer')!r}: expected receipt renderer match")
+
+
+def _check_build_and_runner_binding(
+    root: Path, payload: Mapping[str, object], app_commit: str
+) -> None:
+    if payload.get("source_commit") != app_commit:
+        raise ValueError(f"attestation source_commit {payload.get('source_commit')!r}: expected {app_commit!r}")
+    _require_sha256_hex(payload, "source_tree_sha256", "attestation")
+    _require_sha256_hex(payload, "dependency_tree_sha256", "attestation")
+    recorded_lock = _require_sha256_hex(payload, "cargo_lock_sha256", "attestation")
+    actual_lock = hashlib.sha256((root / "Cargo.lock").read_bytes()).hexdigest()
+    if recorded_lock != actual_lock:
+        raise ValueError(f"attestation cargo_lock_sha256 {recorded_lock!r}: expected {actual_lock!r}")
+    runner_sha = _require_sha256_hex(payload, "runner_sha256", "attestation")
+    desktop_sha = _require_sha256_hex(payload, "desktop_sha256", "attestation")
+    execution = payload.get("execution")
+    if not isinstance(execution, dict):
+        raise ValueError(f"attestation execution {execution!r}: expected execution observation object")
+    if execution.get("runner_sha256") != runner_sha:
+        raise ValueError(f"attestation execution runner_sha256: mismatch against built runner {runner_sha!r}")
+    if execution.get("desktop_sha256") != desktop_sha:
+        raise ValueError(f"attestation execution desktop_sha256: mismatch against built desktop {desktop_sha!r}")
+
+
+def _receipt_capture_digests(receipt: Mapping[str, object]) -> list[str]:
+    if "captures" in receipt and isinstance(receipt["captures"], list):
+        return [str(entry["artifact"]["sha256"]) for entry in receipt["captures"]]
+    capture = receipt.get("capture")
+    if isinstance(capture, dict) and isinstance(capture.get("sha256"), str):
+        return [capture["sha256"]]
+    raise ValueError("receipt captures: expected capture digest entries")
+
+
+def _check_scenario_and_artifacts(
+    payload: Mapping[str, object],
+    receipt: Mapping[str, object],
+    row: Mapping[str, object],
+    source_revision: str,
+) -> None:
+    for key, expected in (
+        ("scenario_id", row["id"]),
+        ("scenario_revision", source_revision),
+        ("source_sha256", row["source_sha256"]),
+        ("exit_code", 0),
+        ("cucumber_sha256", receipt["cucumber"]["sha256"]),
+        ("source_report_sha256", receipt["source_report"]["sha256"]),
+    ):
+        if payload.get(key) != expected:
+            raise ValueError(f"attestation {key} {payload.get(key)!r}: expected {expected!r}")
+    if payload.get("capture_sha256s") != _receipt_capture_digests(receipt):
+        raise ValueError("attestation capture_sha256s: mismatch against receipt captures")
+
+
+def verify_attestation_envelope(
+    root: Path,
+    receipt: Mapping[str, object],
+    envelope: object,
+    policy: TrustPolicy,
+    row: Mapping[str, object],
+    source_revision: str,
+    app_commit: str,
+    now_utc: datetime | None = None,
+) -> None:
+    """Verify a signed builder attestation against an external TrustPolicy (#3978)."""
+    if not isinstance(envelope, dict) or set(envelope) != _ENVELOPE_KEYS:
+        raise ValueError(f"attestation envelope: expected keys {sorted(_ENVELOPE_KEYS)}")
+    if envelope["schema"] != policy.attestation_schema:
+        raise ValueError(f"attestation schema {envelope['schema']!r}: expected {policy.attestation_schema!r}")
+    key_id = require_nonempty_str(envelope, "key_id", "attestation")
+    signature_b64 = require_nonempty_str(envelope, "signature_b64", "attestation")
+    payload = envelope["payload"]
+    if not isinstance(payload, dict):
+        raise ValueError(f"attestation payload {payload!r}: expected JSON object")
+    issued_at = parse_utc_timestamp(payload.get("issued_at"), "attestation.issued_at")
+    check_time = now_utc or datetime.now(timezone.utc)
+    authority = _check_authority(policy, key_id, issued_at, check_time)
+    _verify_ed25519(authority.public_key_pem, canonical_payload_bytes(payload), signature_b64)
+    _check_build_environment(payload)
+    _check_builder_policy_match(authority, payload, receipt)
+    _check_build_and_runner_binding(root, payload, app_commit)
+    _check_scenario_and_artifacts(payload, receipt, row, source_revision)

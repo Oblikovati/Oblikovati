@@ -25,24 +25,38 @@ from behavior_ledger import (
     verify_inputs,
     write_ledger,
 )
-from behavior_evidence import check_receipt_integrity
+from behavior_evidence import check_receipt_integrity, verify_receipt
 from behavior_backlog import feature_backlog
 from behavior_queue import scenario_queue
+from provenance_policy import load_trust_policy
 from verify_snapshot import restore_snapshot
 
 
-def execute(action: str, checkout: Path, output: Path | None) -> None:
+def execute(
+    action: str,
+    checkout: Path,
+    output: Path | None,
+    trust_policy_path: Path | None = None,
+) -> None:
     """Run one ledger operation; for example, execute('report', checkout, None)."""
     inventory = require_object(read_json(INVENTORY), "inventory")
     verify_inputs(ROOT, checkout, inventory)
     commit, clean = application_state(ROOT)
+    policy = load_trust_policy(trust_policy_path) if trust_policy_path is not None else None
+    receipt_check = (
+        verify_current_receipt
+        if policy is None
+        else lambda root, art, row, rev, app: verify_receipt(
+            root, art, row, rev, app, trust_policy=policy
+        )
+    )
     ledger = reconcile(
         inventory,
         read_json(CLASSIFICATIONS),
         commit,
         clean,
         ROOT,
-        verify_current_receipt,
+        receipt_check,
         check_receipt_integrity,
     )
     if application_state(ROOT) != (commit, clean):
@@ -95,14 +109,15 @@ def main() -> None:
     parser.add_argument("action", choices=("report", "check", "generate", "backlog", "queue"))
     parser.add_argument("checkout", type=Path, nargs="?")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--trust-policy", type=Path)
     args = parser.parse_args()
     if args.checkout is not None:
-        execute(args.action, args.checkout, args.output)
+        execute(args.action, args.checkout, args.output, args.trust_policy)
         return
     with tempfile.TemporaryDirectory(prefix="oblikovati-scenarios-") as folder:
         checkout = Path(folder) / "checkout"
         restore_snapshot(checkout)
-        execute(args.action, checkout, args.output)
+        execute(args.action, checkout, args.output, args.trust_policy)
 
 
 if __name__ == "__main__":
