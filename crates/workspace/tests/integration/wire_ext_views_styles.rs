@@ -4,50 +4,14 @@
 //! `document.*DisplaySettings`, `clientGraphics.*`, `fonts.*`, and remaining `model.*`.
 
 use oblikovati_api::{client::Client, types::*, wire::*};
-use oblikovati_automation::{FileHost, file_host_methods};
-use oblikovati_model::{
-    history::DocumentSnapshot,
-    identity::{DocumentGuid, GuidSource, IdentityRegistration, IdentityTransitionError},
-};
-use oblikovati_persistence::{file_access::MemoryDocumentFiles, package::DocumentPackage};
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-use std::path::Path;
+use oblikovati_foundation::{DocumentGuid, DocumentKind, GuidSource, IdentityTransitionError};
+use oblikovati_storage::MemoryDocumentFiles;
+use oblikovati_workspace::{Workspace, WorkspaceHost};
 
-#[path = "wave3c_apis/views_display.rs"]
+#[path = "wire_ext_views_styles/views_display.rs"]
 mod views_display;
 
-#[derive(Default)]
-struct SilentObserver;
-impl TransactionObserver for SilentObserver {
-    fn before(&mut self, _: &TransactionEventPayload, _: &DocumentSnapshot) -> Result<(), String> {
-        Ok(())
-    }
-    fn after(&mut self, _: &TransactionEventPayload, _: &DocumentSnapshot) {}
-    fn changed(&mut self, _: u64, _: u64) {}
-}
-impl WorkspaceObserver for SilentObserver {
-    fn interest_client_present(&self, _: &str) -> bool {
-        false
-    }
-    fn unavailable_interest_clients(&mut self, _: u64, _: &str, _: &[String]) {}
-    fn created(&mut self, _: u64, _: IdentityRegistration) {}
-    fn opened(&mut self, _: u64, _: IdentityRegistration) {}
-    fn activated(&mut self, _: u64) {}
-    fn closed(&mut self, _: u64, _: Option<u64>) {}
-    fn saved(&mut self, _: u64) {}
-    fn path_changed(&mut self, _: u64, _: &Path, _: &Path) {}
-    fn before_open(&mut self, _: &Path) -> Result<(), String> {
-        Ok(())
-    }
-    fn before_save(&mut self, _: u64, _: &DocumentSnapshot) -> Result<(), String> {
-        Ok(())
-    }
-    fn before_close(&mut self, _: u64, _: &DocumentSnapshot) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-struct SequenceGuids(u64);
+pub(crate) struct SequenceGuids(pub u64);
 impl GuidSource for SequenceGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
         self.0 += 1;
@@ -57,26 +21,19 @@ impl GuidSource for SequenceGuids {
     }
 }
 
-fn part_workspace(
-    path: &str,
-) -> (
-    FileWorkspace<SilentObserver, SilentObserver, MemoryDocumentFiles>,
-    SequenceGuids,
-    u64,
-) {
+pub(crate) fn part_workspace(name: &str) -> (Workspace<MemoryDocumentFiles>, SequenceGuids, u64) {
     let mut guids = SequenceGuids(0);
-    let mut files = FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
-    let package = DocumentPackage::empty(DOCUMENT_PART, "Part1");
-    let doc_id = files
-        .create(Path::new(path), package, SilentObserver, "test", &mut guids)
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let doc_id = ws
+        .create_document(DocumentKind::Part, name, "test", &mut guids)
         .expect("create part")
-        .session_id;
-    (files, guids, doc_id)
+        .raw();
+    (ws, guids, doc_id)
 }
 
 #[test]
 fn inventory_contains_all_wave3c_methods() {
-    let methods = file_host_methods();
+    let methods = WorkspaceHost::<MemoryDocumentFiles>::supported_methods();
     let expected = [
         METHOD_STYLES_LIST,
         METHOD_STYLES_GET,
@@ -140,7 +97,7 @@ fn inventory_contains_all_wave3c_methods() {
 #[test]
 fn styles_and_lighting_round_trip() {
     let (mut files, mut guids, _) = part_workspace("styles_lighting.opt");
-    let host = FileHost::new(&mut files, &mut guids, "test");
+    let host = WorkspaceHost::new(&mut files, &mut guids, "test");
     let client = Client::new(host);
 
     let initial_styles = client.styles().list().expect("styles.list");
@@ -273,7 +230,7 @@ fn styles_and_lighting_round_trip() {
 #[test]
 fn client_graphics_fonts_and_model_selection_highlights_round_trip() {
     let (mut files, mut guids, _) = part_workspace("graphics_model.opt");
-    let host = FileHost::new(&mut files, &mut guids, "test");
+    let host = WorkspaceHost::new(&mut files, &mut guids, "test");
     let client = Client::new(host);
 
     let set_res = client

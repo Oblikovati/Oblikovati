@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `sheetMetal.*` (5 methods) and per-document sheet-metal state.
+use crate::wire_extensions::WorkspaceWireDocAccess;
 use oblikovati_api::{
     Error,
-    types::{Box2d, Point2d, SUB_TYPE_SHEET_METAL_PART},
+    types::{Box2d, Point2d},
     wire::*,
 };
-use oblikovati_model::{
-    history::DocumentSnapshot,
-    quantity::{Dimension, Quantity},
-};
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
+use oblikovati_foundation::{Dimension, Quantity};
+use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
 /// All `sheetMetal.*` wire methods.
@@ -88,9 +85,9 @@ impl SheetMetalRuleState {
         2.0 * ossb - self.bend_allowance(angle_rad, Some(r))
     }
 
-    pub(super) fn to_wire(&self, snapshot: &DocumentSnapshot) -> SheetMetalStyleInfo {
+    pub(super) fn to_wire(&self, params: &ParameterSheet) -> SheetMetalStyleInfo {
         let fmt_len = |cm: f64| {
-            let units = snapshot.parameters.units();
+            let units = params.units();
             let v = units.to_preferred(Quantity::new(cm, Dimension::Length));
             let u = units.preferred_name(Dimension::Length);
             format!("{v:.4} {u}")
@@ -146,7 +143,7 @@ pub(super) struct BendRecord {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct SheetMetalDocState {
+pub(crate) struct SheetMetalDocState {
     pub(super) rule: SheetMetalRuleState,
     pub(super) orientations: Vec<OrientationRecord>,
     pub(super) active_orientation: String,
@@ -183,58 +180,33 @@ impl Default for SheetMetalDocState {
     }
 }
 
-pub(super) fn require_sheet_metal_part<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
->(
-    files: &FileWorkspace<O, W, F>,
-) -> Result<u64, Error> {
-    let doc_id = crate::part_owner::active_part(files)?;
-    let info = files
-        .document_info(doc_id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    if info.sub_type != SUB_TYPE_SHEET_METAL_PART.0 {
-        return Err(Error(format!(
-            "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",
-            SUB_TYPE_SHEET_METAL_PART.0
-        )));
-    }
-    Ok(doc_id)
-}
-
-pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+pub(crate) fn dispatch(
+    files: &dyn WorkspaceWireDocAccess,
     docs: &mut BTreeMap<u64, SheetMetalDocState>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let doc_id = require_sheet_metal_part(files)?;
-    let snapshot = files
-        .workspace()
-        .session(doc_id)
-        .map_err(|cause| Error(cause.to_string()))?
-        .snapshot();
+    let (doc_id, params) = files.active_sheet_metal_part()?;
     let state = docs.entry(doc_id).or_default();
     match method {
-        METHOD_SHEET_METAL_GET_STYLE => crate::encode(&SheetMetalStyleResult {
-            style: state.rule.to_wire(snapshot),
+        METHOD_SHEET_METAL_GET_STYLE => crate::host::encode_wire_reply(&SheetMetalStyleResult {
+            style: state.rule.to_wire(params),
         }),
         METHOD_SHEET_METAL_SET_STYLE => {
-            let args: SetSheetMetalStyleArgs = crate::decode(method, request)?;
-            apply_style_edits(snapshot, &mut state.rule, args)?;
-            crate::encode(&SheetMetalStyleResult {
-                style: state.rule.to_wire(snapshot),
+            let args: SetSheetMetalStyleArgs = crate::host::decode_wire_arguments(method, request)?;
+            apply_style_edits(params, &mut state.rule, args)?;
+            crate::host::encode_wire_reply(&SheetMetalStyleResult {
+                style: state.rule.to_wire(params),
             })
         }
         METHOD_SHEET_METAL_BEND_ALLOWANCE => {
-            let args: BendAllowanceArgs = crate::decode(method, request)?;
-            bend_allowance(snapshot, &state.rule, args)
+            let args: BendAllowanceArgs = crate::host::decode_wire_arguments(method, request)?;
+            bend_allowance(params, &state.rule, args)
         }
         METHOD_SHEET_METAL_BENDS => bends_result(state),
         METHOD_SHEET_METAL_UNFOLD => {
             state.unfolded = true;
-            crate::encode(&UnfoldResult {
+            crate::host::encode_wire_reply(&UnfoldResult {
                 flat: flat_info(state),
             })
         }
@@ -242,16 +214,12 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
     }
 }
 
-fn resolve_qty(snapshot: &DocumentSnapshot, expr: &str, dim: Dimension) -> Result<f64, Error> {
-    let mut quantity = snapshot
-        .parameters
+fn resolve_qty(params: &ParameterSheet, expr: &str, dim: Dimension) -> Result<f64, Error> {
+    let mut quantity = params
         .evaluate_expression(expr.trim())
         .map_err(|cause| Error(cause.to_string()))?;
     if quantity.dimension == Dimension::Unitless && dim != Dimension::Unitless {
-        quantity = snapshot
-            .parameters
-            .units()
-            .from_preferred(quantity.value, dim);
+        quantity = params.units().from_preferred(quantity.value, dim);
     }
     if quantity.dimension != dim {
         return Err(Error(format!(
@@ -266,12 +234,12 @@ fn resolve_qty(snapshot: &DocumentSnapshot, expr: &str, dim: Dimension) -> Resul
 }
 
 fn apply_style_edits(
-    snapshot: &DocumentSnapshot,
+    params: &ParameterSheet,
     rule: &mut SheetMetalRuleState,
     args: SetSheetMetalStyleArgs,
 ) -> Result<(), Error> {
     if !args.thickness.trim().is_empty() {
-        let v = resolve_qty(snapshot, &args.thickness, Dimension::Length)?;
+        let v = resolve_qty(params, &args.thickness, Dimension::Length)?;
         if v <= 0.0 {
             return Err(Error(format!(
                 "sheetMetal thickness {:?}: must be positive",
@@ -282,7 +250,7 @@ fn apply_style_edits(
         rule.thickness_expr = args.thickness.trim().into();
     }
     if !args.bend_radius.trim().is_empty() {
-        let v = resolve_qty(snapshot, &args.bend_radius, Dimension::Length)?;
+        let v = resolve_qty(params, &args.bend_radius, Dimension::Length)?;
         if v < 0.0 {
             return Err(Error(format!(
                 "sheetMetal bendRadius {:?}: must be non-negative",
@@ -303,20 +271,20 @@ fn apply_style_edits(
         }
     }
     if !args.relief_width.trim().is_empty() {
-        rule.relief_width_cm = resolve_qty(snapshot, &args.relief_width, Dimension::Length)?;
+        rule.relief_width_cm = resolve_qty(params, &args.relief_width, Dimension::Length)?;
     }
     if !args.relief_depth.trim().is_empty() {
-        rule.relief_depth_cm = resolve_qty(snapshot, &args.relief_depth, Dimension::Length)?;
+        rule.relief_depth_cm = resolve_qty(params, &args.relief_depth, Dimension::Length)?;
     }
     if !args.minimum_gap.trim().is_empty() {
-        rule.minimum_gap_cm = resolve_qty(snapshot, &args.minimum_gap, Dimension::Length)?;
+        rule.minimum_gap_cm = resolve_qty(params, &args.minimum_gap, Dimension::Length)?;
     }
-    apply_corner_and_transition_edits(snapshot, rule, &args)?;
+    apply_corner_and_transition_edits(params, rule, &args)?;
     apply_unfold_edits(rule, &args)
 }
 
 fn apply_corner_and_transition_edits(
-    snapshot: &DocumentSnapshot,
+    params: &ParameterSheet,
     rule: &mut SheetMetalRuleState,
     args: &SetSheetMetalStyleArgs,
 ) -> Result<(), Error> {
@@ -364,11 +332,11 @@ fn apply_corner_and_transition_edits(
     }
     if !args.corner_relief_size.trim().is_empty() {
         rule.corner_relief_size_cm =
-            resolve_qty(snapshot, &args.corner_relief_size, Dimension::Length)?;
+            resolve_qty(params, &args.corner_relief_size, Dimension::Length)?;
     }
     if !args.three_bend_relief_size.trim().is_empty() {
         rule.three_bend_relief_size_cm =
-            resolve_qty(snapshot, &args.three_bend_relief_size, Dimension::Length)?;
+            resolve_qty(params, &args.three_bend_relief_size, Dimension::Length)?;
     }
     if !args.bend_transition.trim().is_empty() {
         match args.bend_transition.trim() {
@@ -383,11 +351,8 @@ fn apply_corner_and_transition_edits(
         }
     }
     if !args.bend_transition_arc_radius.trim().is_empty() {
-        rule.bend_transition_arc_radius_cm = resolve_qty(
-            snapshot,
-            &args.bend_transition_arc_radius,
-            Dimension::Length,
-        )?;
+        rule.bend_transition_arc_radius_cm =
+            resolve_qty(params, &args.bend_transition_arc_radius, Dimension::Length)?;
     }
     Ok(())
 }
@@ -419,20 +384,20 @@ fn apply_unfold_edits(
 }
 
 fn bend_allowance(
-    snapshot: &DocumentSnapshot,
+    params: &ParameterSheet,
     rule: &SheetMetalRuleState,
     args: BendAllowanceArgs,
 ) -> Result<Vec<u8>, Error> {
     if args.angle.trim().is_empty() {
         return Err(Error("sheetMetal.bendAllowance: angle is required".into()));
     }
-    let angle_rad = resolve_qty(snapshot, &args.angle, Dimension::Angle)?;
+    let angle_rad = resolve_qty(params, &args.angle, Dimension::Angle)?;
     let radius_cm = if args.radius.trim().is_empty() {
         None
     } else {
-        Some(resolve_qty(snapshot, &args.radius, Dimension::Length)?)
+        Some(resolve_qty(params, &args.radius, Dimension::Length)?)
     };
-    crate::encode(&BendAllowanceResult {
+    crate::host::encode_wire_reply(&BendAllowanceResult {
         bend_allowance: rule.bend_allowance(angle_rad, radius_cm),
         bend_deduction: rule.bend_deduction(angle_rad, radius_cm),
     })
@@ -455,7 +420,7 @@ fn bends_result(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
             deduction,
         });
     }
-    crate::encode(&BendsResult {
+    crate::host::encode_wire_reply(&BendsResult {
         bends: Some(bends),
         total_allowance,
     })

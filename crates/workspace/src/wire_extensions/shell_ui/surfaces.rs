@@ -5,7 +5,7 @@
 use super::surfaces_ext::{
     append_dockable_log, normalize_task_panel, patch_dockable_controls, validate_modal_spec,
 };
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{Error, wire::*};
 
 /// Dockable-window surface methods wired on `FileHost`.

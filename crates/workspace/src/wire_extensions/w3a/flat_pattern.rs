@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `flatPattern.*` (16 methods).
-use super::sheet_metal::{
-    BendRecord, CenterlineRecord, OrientationRecord, SheetMetalDocState, require_sheet_metal_part,
-};
+use super::sheet_metal::{BendRecord, CenterlineRecord, OrientationRecord, SheetMetalDocState};
+use crate::wire_extensions::WorkspaceWireDocAccess;
 use oblikovati_api::{Error, types::Point2d, wire::*};
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeMap;
 
 /// All `flatPattern.*` wire methods.
@@ -28,41 +25,45 @@ pub const FLAT_PATTERN_METHODS: [&str; 16] = [
     METHOD_FLAT_PATTERN_SET_SETTINGS,
 ];
 
-pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+pub(crate) fn dispatch(
+    files: &dyn WorkspaceWireDocAccess,
     docs: &mut BTreeMap<u64, SheetMetalDocState>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let doc_id = require_sheet_metal_part(files)?;
+    let (doc_id, _) = files.active_sheet_metal_part()?;
     let state = docs.entry(doc_id).or_default();
     match method {
         METHOD_FLAT_PATTERN_LIST_ORIENTATIONS => encode_orientations(state),
         METHOD_FLAT_PATTERN_ADD_ORIENTATION => {
-            add_orientation(state, crate::decode(method, request)?)
+            add_orientation(state, crate::host::decode_wire_arguments(method, request)?)
         }
         METHOD_FLAT_PATTERN_ACTIVATE_ORIENTATION => {
-            activate_orientation(state, crate::decode(method, request)?)
+            activate_orientation(state, crate::host::decode_wire_arguments(method, request)?)
         }
         METHOD_FLAT_PATTERN_DELETE_ORIENTATION => {
-            delete_orientation(state, crate::decode(method, request)?)
+            delete_orientation(state, crate::host::decode_wire_arguments(method, request)?)
         }
-        METHOD_FLAT_PATTERN_EDGES_OF_TYPE => edges_of_type(state, crate::decode(method, request)?),
+        METHOD_FLAT_PATTERN_EDGES_OF_TYPE => {
+            edges_of_type(state, crate::host::decode_wire_arguments(method, request)?)
+        }
         METHOD_FLAT_PATTERN_FACES => faces(state),
-        METHOD_FLAT_PATTERN_MAP_ENTITY => map_entity(crate::decode(method, request)?),
+        METHOD_FLAT_PATTERN_MAP_ENTITY => {
+            map_entity(crate::host::decode_wire_arguments(method, request)?)
+        }
         METHOD_FLAT_PATTERN_LIST_PLATES => list_plates(state),
-        METHOD_FLAT_PATTERN_LIST_PUNCHES => crate::encode(&PunchesResult {
+        METHOD_FLAT_PATTERN_LIST_PUNCHES => crate::host::encode_wire_reply(&PunchesResult {
             punches: Some(Vec::new()),
         }),
-        METHOD_FLAT_PATTERN_GET_SETTINGS => crate::encode(&SettingsResult {
+        METHOD_FLAT_PATTERN_GET_SETTINGS => crate::host::encode_wire_reply(&SettingsResult {
             settings: FlatPatternSettings {
                 defer_update: state.defer_update,
             },
         }),
         METHOD_FLAT_PATTERN_SET_SETTINGS => {
-            let args: SetSettingsArgs = crate::decode(method, request)?;
+            let args: SetSettingsArgs = crate::host::decode_wire_arguments(method, request)?;
             state.defer_update = args.defer_update;
-            crate::encode(&SettingsResult {
+            crate::host::encode_wire_reply(&SettingsResult {
                 settings: FlatPatternSettings {
                     defer_update: state.defer_update,
                 },
@@ -70,10 +71,10 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
         }
         METHOD_FLAT_PATTERN_LIST_BEND_ORDER => encode_bend_order(state),
         METHOD_FLAT_PATTERN_SET_BEND_ORDER => {
-            set_bend_order(state, crate::decode(method, request)?)
+            set_bend_order(state, crate::host::decode_wire_arguments(method, request)?)
         }
         METHOD_FLAT_PATTERN_ADD_CENTERLINE => {
-            let args: AddCenterlineArgs = crate::decode(method, request)?;
+            let args: AddCenterlineArgs = crate::host::decode_wire_arguments(method, request)?;
             state.centerlines.push(CenterlineRecord {
                 start: args.start,
                 end: args.end,
@@ -82,7 +83,7 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
         }
         METHOD_FLAT_PATTERN_LIST_CENTERLINES => encode_centerlines(state),
         METHOD_FLAT_PATTERN_DELETE_CENTERLINE => {
-            let args: DeleteCenterlineArgs = crate::decode(method, request)?;
+            let args: DeleteCenterlineArgs = crate::host::decode_wire_arguments(method, request)?;
             let idx = usize::try_from(args.index).map_err(|_| {
                 Error(format!(
                     "flatPattern.deleteCenterline: index {} out of range",
@@ -147,7 +148,7 @@ fn add_orientation(
     if args.activate {
         state.active_orientation = record.name.clone();
     }
-    crate::encode(&OrientationResult {
+    crate::host::encode_wire_reply(&OrientationResult {
         orientation: orientation_to_wire(state, &record),
     })
 }
@@ -163,7 +164,7 @@ fn activate_orientation(
         )));
     };
     state.active_orientation = found.name.clone();
-    crate::encode(&OrientationResult {
+    crate::host::encode_wire_reply(&OrientationResult {
         orientation: orientation_to_wire(state, &found),
     })
 }
@@ -196,7 +197,7 @@ fn encode_orientations(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
         .iter()
         .map(|o| orientation_to_wire(state, o))
         .collect();
-    crate::encode(&OrientationsResult {
+    crate::host::encode_wire_reply(&OrientationsResult {
         orientations: Some(list),
     })
 }
@@ -260,12 +261,12 @@ fn edges_of_type(state: &SheetMetalDocState, args: EdgesOfTypeArgs) -> Result<Ve
             angle: b.angle_deg,
         });
     }
-    crate::encode(&EdgesResult { edges: Some(edges) })
+    crate::host::encode_wire_reply(&EdgesResult { edges: Some(edges) })
 }
 
 fn faces(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
     let area = state.flat_width_cm * state.flat_height_cm;
-    crate::encode(&FacesResult {
+    crate::host::encode_wire_reply(&FacesResult {
         faces: Some(vec![
             FlatFaceInfo {
                 type_: "front".into(),
@@ -281,7 +282,7 @@ fn faces(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
 
 fn map_entity(args: MapEntityArgs) -> Result<Vec<u8>, Error> {
     if args.key.is_empty() {
-        return crate::encode(&MapEntityResult {
+        return crate::host::encode_wire_reply(&MapEntityResult {
             key: String::new(),
             kind: String::new(),
             found: false,
@@ -298,7 +299,7 @@ fn map_entity(args: MapEntityArgs) -> Result<Vec<u8>, Error> {
             .map(|rest| format!("folded:{rest}"))
             .unwrap_or_else(|| format!("folded:{}", args.key))
     };
-    crate::encode(&MapEntityResult {
+    crate::host::encode_wire_reply(&MapEntityResult {
         key: mapped,
         kind: "face".into(),
         found: true,
@@ -307,7 +308,7 @@ fn map_entity(args: MapEntityArgs) -> Result<Vec<u8>, Error> {
 
 fn list_plates(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
     let area = state.flat_width_cm * state.flat_height_cm;
-    crate::encode(&PlatesResult {
+    crate::host::encode_wire_reply(&PlatesResult {
         plates: Some(vec![PlateInfo {
             index: 0,
             length: state.flat_width_cm,
@@ -344,7 +345,7 @@ fn encode_bend_order(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
             radius: b.radius_cm,
         })
         .collect();
-    crate::encode(&BendOrderResult { bends: Some(bends) })
+    crate::host::encode_wire_reply(&BendOrderResult { bends: Some(bends) })
 }
 
 fn set_bend_order(
@@ -374,7 +375,7 @@ fn encode_centerlines(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
             end: c.end,
         })
         .collect();
-    crate::encode(&CenterlinesResult {
+    crate::host::encode_wire_reply(&CenterlinesResult {
         centerlines: Some(centerlines),
     })
 }

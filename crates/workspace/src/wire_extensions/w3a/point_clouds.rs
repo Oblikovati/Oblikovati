@@ -4,6 +4,7 @@ use super::point_cloud_math::{
     distance, fit_least_squares_plane, from_model_space, identity_matrix, parse_ascii_points,
     point_in_box, to_model_space,
 };
+use crate::wire_extensions::WorkspaceWireDocAccess;
 use oblikovati_api::{
     Error,
     types::{
@@ -12,8 +13,6 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::{collections::BTreeMap, path::Path};
 
 /// All `pointClouds.*` wire methods.
@@ -46,7 +45,7 @@ pub(super) struct PointCloudCropRecord {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct PointCloudRecord {
+pub(crate) struct PointCloudRecord {
     pub(super) name: String,
     pub(super) source: String,
     pub(super) visible: bool,
@@ -99,48 +98,52 @@ impl PointCloudRecord {
     }
 }
 
-pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+pub(crate) fn dispatch(
+    files: &dyn WorkspaceWireDocAccess,
     docs: &mut BTreeMap<u64, Vec<PointCloudRecord>>,
     plane_counter: &mut usize,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let doc_id = crate::part_owner::active_part(files)?;
+    let doc_id = files.active_part_document()?;
     let clouds = docs.entry(doc_id).or_default();
     match method {
-        METHOD_POINT_CLOUDS_ATTACH => attach(clouds, crate::decode(method, request)?),
-        METHOD_POINT_CLOUDS_LIST => crate::encode(&ListPointCloudsResult {
+        METHOD_POINT_CLOUDS_ATTACH => {
+            attach(clouds, crate::host::decode_wire_arguments(method, request)?)
+        }
+        METHOD_POINT_CLOUDS_LIST => crate::host::encode_wire_reply(&ListPointCloudsResult {
             point_clouds: Some(clouds.iter().map(PointCloudRecord::to_wire).collect()),
         }),
         METHOD_POINT_CLOUDS_GET => {
-            let args: PointCloudNameArgs = crate::decode(method, request)?;
+            let args: PointCloudNameArgs = crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud(clouds, &args.name, method)?;
-            crate::encode(&pc.to_wire())
+            crate::host::encode_wire_reply(&pc.to_wire())
         }
         METHOD_POINT_CLOUDS_DELETE => {
-            let args: PointCloudNameArgs = crate::decode(method, request)?;
+            let args: PointCloudNameArgs = crate::host::decode_wire_arguments(method, request)?;
             let before = clouds.len();
             clouds.retain(|c| c.name != args.name);
-            crate::encode(&DeletePointCloudResult {
+            crate::host::encode_wire_reply(&DeletePointCloudResult {
                 name: args.name,
                 deleted: clouds.len() != before,
             })
         }
         METHOD_POINT_CLOUDS_SET_VISIBLE => {
-            let args: SetPointCloudVisibleArgs = crate::decode(method, request)?;
+            let args: SetPointCloudVisibleArgs =
+                crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud_mut(clouds, &args.name, method)?;
             pc.visible = args.visible;
-            crate::encode(&pc.to_wire())
+            crate::host::encode_wire_reply(&pc.to_wire())
         }
         METHOD_POINT_CLOUDS_SET_TRANSFORM => {
-            let args: SetPointCloudTransformArgs = crate::decode(method, request)?;
+            let args: SetPointCloudTransformArgs =
+                crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud_mut(clouds, &args.name, method)?;
             pc.transform = args.transform;
-            crate::encode(&pc.to_wire())
+            crate::host::encode_wire_reply(&pc.to_wire())
         }
         METHOD_POINT_CLOUDS_SET_SCALE => {
-            let args: SetPointCloudScaleArgs = crate::decode(method, request)?;
+            let args: SetPointCloudScaleArgs = crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud_mut(clouds, &args.name, method)?;
             if !args.scale.is_finite() || args.scale <= 0.0 {
                 return Err(Error(format!(
@@ -149,16 +152,18 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
                 )));
             }
             pc.scale = args.scale;
-            crate::encode(&pc.to_wire())
+            crate::host::encode_wire_reply(&pc.to_wire())
         }
         METHOD_POINT_CLOUDS_SET_DENSITY => {
-            let args: SetPointCloudDensityArgs = crate::decode(method, request)?;
+            let args: SetPointCloudDensityArgs =
+                crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud_mut(clouds, &args.name, method)?;
             pc.maximum_point_count = args.maximum_point_count.max(0);
-            crate::encode(&pc.to_wire())
+            crate::host::encode_wire_reply(&pc.to_wire())
         }
         METHOD_POINT_CLOUDS_SET_DISPLAY_MODE => {
-            let args: SetPointCloudDisplayModeArgs = crate::decode(method, request)?;
+            let args: SetPointCloudDisplayModeArgs =
+                crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud_mut(clouds, &args.name, method)?;
             if args.display_mode != POINT_CLOUD_DISPLAY_MODE_DEFAULT
                 && args.display_mode != POINT_CLOUD_DISPLAY_MODE_RGB
@@ -170,17 +175,17 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
                 )));
             }
             pc.display_mode = args.display_mode;
-            crate::encode(&pc.to_wire())
+            crate::host::encode_wire_reply(&pc.to_wire())
         }
         METHOD_POINT_CLOUDS_TO_MODEL_SPACE => {
-            let args: PointCloudSpaceArgs = crate::decode(method, request)?;
+            let args: PointCloudSpaceArgs = crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud(clouds, &args.name, method)?;
             let m = to_model_space(
                 &pc.transform,
                 pc.scale,
                 [args.point.x, args.point.y, args.point.z],
             );
-            crate::encode(&PointCloudSpaceResult {
+            crate::host::encode_wire_reply(&PointCloudSpaceResult {
                 point: Point {
                     x: m[0],
                     y: m[1],
@@ -190,14 +195,14 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
             })
         }
         METHOD_POINT_CLOUDS_FROM_MODEL_SPACE => {
-            let args: PointCloudSpaceArgs = crate::decode(method, request)?;
+            let args: PointCloudSpaceArgs = crate::host::decode_wire_arguments(method, request)?;
             let pc = find_cloud(clouds, &args.name, method)?;
             match from_model_space(
                 &pc.transform,
                 pc.scale,
                 [args.point.x, args.point.y, args.point.z],
             ) {
-                Some(local) => crate::encode(&PointCloudSpaceResult {
+                Some(local) => crate::host::encode_wire_reply(&PointCloudSpaceResult {
                     point: Point {
                         x: local[0],
                         y: local[1],
@@ -205,7 +210,7 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
                     },
                     ok: true,
                 }),
-                None => crate::encode(&PointCloudSpaceResult {
+                None => crate::host::encode_wire_reply(&PointCloudSpaceResult {
                     point: Point {
                         x: 0.0,
                         y: 0.0,
@@ -215,16 +220,26 @@ pub(super) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: Document
                 }),
             }
         }
-        METHOD_POINT_CLOUDS_ADD_CROP => add_crop(clouds, crate::decode(method, request)?),
-        METHOD_POINT_CLOUDS_LIST_CROPS => list_crops(clouds, crate::decode(method, request)?),
-        METHOD_POINT_CLOUDS_DELETE_CROP => delete_crop(clouds, crate::decode(method, request)?),
+        METHOD_POINT_CLOUDS_ADD_CROP => {
+            add_crop(clouds, crate::host::decode_wire_arguments(method, request)?)
+        }
+        METHOD_POINT_CLOUDS_LIST_CROPS => {
+            list_crops(clouds, crate::host::decode_wire_arguments(method, request)?)
+        }
+        METHOD_POINT_CLOUDS_DELETE_CROP => {
+            delete_crop(clouds, crate::host::decode_wire_arguments(method, request)?)
+        }
         METHOD_POINT_CLOUDS_SET_CROP_ACTIVE => {
-            set_crop_active(clouds, crate::decode(method, request)?)
+            set_crop_active(clouds, crate::host::decode_wire_arguments(method, request)?)
         }
-        METHOD_POINT_CLOUDS_FIT_PLANE => {
-            fit_plane(clouds, plane_counter, crate::decode(method, request)?)
+        METHOD_POINT_CLOUDS_FIT_PLANE => fit_plane(
+            clouds,
+            plane_counter,
+            crate::host::decode_wire_arguments(method, request)?,
+        ),
+        METHOD_POINT_CLOUDS_NEAREST_POINT => {
+            nearest_point(clouds, crate::host::decode_wire_arguments(method, request)?)
         }
-        METHOD_POINT_CLOUDS_NEAREST_POINT => nearest_point(clouds, crate::decode(method, request)?),
         _ => Err(Error(format!("pointClouds: unsupported method {method:?}"))),
     }
 }
@@ -272,7 +287,7 @@ fn attach(
     };
     let info = record.to_wire();
     clouds.push(record);
-    crate::encode(&info)
+    crate::host::encode_wire_reply(&info)
 }
 
 fn add_crop(
@@ -300,7 +315,7 @@ fn add_crop(
     };
     let info = crop_to_wire(&args.cloud, &crop);
     pc.crops.push(crop);
-    crate::encode(&info)
+    crate::host::encode_wire_reply(&info)
 }
 
 fn list_crops(
@@ -313,7 +328,7 @@ fn list_crops(
         .iter()
         .map(|c| crop_to_wire(&args.cloud, c))
         .collect();
-    crate::encode(&ListPointCloudCropsResult { crops: Some(crops) })
+    crate::host::encode_wire_reply(&ListPointCloudCropsResult { crops: Some(crops) })
 }
 
 fn delete_crop(
@@ -323,7 +338,7 @@ fn delete_crop(
     let pc = find_cloud_mut(clouds, &args.cloud, METHOD_POINT_CLOUDS_DELETE_CROP)?;
     let before = pc.crops.len();
     pc.crops.retain(|c| c.name != args.crop);
-    crate::encode(&DeletePointCloudCropResult {
+    crate::host::encode_wire_reply(&DeletePointCloudCropResult {
         crop: args.crop,
         deleted: pc.crops.len() != before,
     })
@@ -342,7 +357,7 @@ fn set_crop_active(
     };
     crop.active = args.active;
     let info = crop_to_wire(&args.cloud, crop);
-    crate::encode(&info)
+    crate::host::encode_wire_reply(&info)
 }
 
 fn fit_plane(
@@ -360,7 +375,7 @@ fn fit_plane(
     })?;
     *plane_counter += 1;
     let work_plane = format!("Work Plane {}", *plane_counter);
-    crate::encode(&FitPointCloudPlaneResult {
+    crate::host::encode_wire_reply(&FitPointCloudPlaneResult {
         work_plane,
         origin,
         normal,
@@ -379,7 +394,7 @@ fn nearest_point(clouds: &[PointCloudRecord], args: NearestPointArgs) -> Result<
         }
     }
     match best {
-        Some((p, dist)) => crate::encode(&NearestPointResult {
+        Some((p, dist)) => crate::host::encode_wire_reply(&NearestPointResult {
             point: Point {
                 x: p[0],
                 y: p[1],
@@ -388,7 +403,7 @@ fn nearest_point(clouds: &[PointCloudRecord], args: NearestPointArgs) -> Result<
             distance: dist,
             found: true,
         }),
-        None => crate::encode(&NearestPointResult {
+        None => crate::host::encode_wire_reply(&NearestPointResult {
             point: Point {
                 x: 0.0,
                 y: 0.0,

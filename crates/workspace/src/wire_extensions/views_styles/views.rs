@@ -2,7 +2,7 @@
 //! Wire handlers for `views.*` (view collection, tiling layout, and named views).
 
 use super::DocAccess;
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{
@@ -156,6 +156,14 @@ impl ViewsState {
         let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views(doc_id);
         encode(&self.render_list(&dv))
+    }
+
+    pub(crate) fn sync_active_camera(&mut self, doc_id: u64, camera: CameraView) {
+        let dv = self.doc_views_mut(doc_id);
+        let idx = dv.active_index;
+        if let Some(view) = dv.views.get_mut(idx) {
+            view.camera = camera;
+        }
     }
 
     pub(crate) fn add(

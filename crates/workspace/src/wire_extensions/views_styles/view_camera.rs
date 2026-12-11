@@ -4,7 +4,7 @@
 
 use super::DocAccess;
 use super::views::{ViewsState, default_camera, resolve_doc_id};
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{
