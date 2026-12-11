@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `lighting.*` and `view.getShadows` / `view.setShadows`.
 
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{

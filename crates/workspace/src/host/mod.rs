@@ -101,6 +101,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
         methods.insert(REPL_WIRE_METHOD.into());
         insert_all(&mut methods, commands_camera::METHODS);
+        crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
         methods.into_iter().collect()
     }
 
@@ -134,9 +135,66 @@ fn dispatch_state(
     if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
         return res;
     }
+    let docs = WorkspaceDocView {
+        documents: &ws.documents,
+        active_document: ws.active_document,
+        sub_types: &ws.document_sub_types,
+    };
+    if let Some(res) = ws.wire_extensions.dispatch_all(&docs, method, request) {
+        return res;
+    }
     Err(Error(format!(
         "unsupported workspace wire method {method:?}"
     )))
+}
+
+struct WorkspaceDocView<'a> {
+    documents: &'a std::collections::BTreeMap<
+        oblikovati_foundation::DocumentId,
+        crate::session::OpenDocument,
+    >,
+    active_document: Option<oblikovati_foundation::DocumentId>,
+    sub_types: &'a std::collections::BTreeMap<oblikovati_foundation::DocumentId, String>,
+}
+
+impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
+    fn active_document(&self) -> Option<u64> {
+        self.active_document.map(|id| id.raw())
+    }
+
+    fn has_open_document(&self, id: u64) -> bool {
+        oblikovati_foundation::DocumentId::new(id)
+            .is_ok_and(|doc_id| self.documents.contains_key(&doc_id))
+    }
+
+    fn active_part_document(&self) -> Result<u64, Error> {
+        let id = self
+            .active_document
+            .ok_or_else(|| Error("no active document".into()))?;
+        match self.documents.get(&id) {
+            Some(crate::session::OpenDocument::Part(_)) => Ok(id.raw()),
+            _ => Err(Error("active document: expected a part document".into())),
+        }
+    }
+
+    fn active_sheet_metal_part(
+        &self,
+    ) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {
+        let id = self
+            .active_document
+            .ok_or_else(|| Error("no active document".into()))?;
+        let Some(crate::session::OpenDocument::Part(session)) = self.documents.get(&id) else {
+            return Err(Error("active document: expected a part document".into()));
+        };
+        let sub_type = self.sub_types.get(&id).map(String::as_str).unwrap_or("");
+        if sub_type != oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0 {
+            return Err(Error(format!(
+                "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",
+                oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0
+            )));
+        }
+        Ok((id.raw(), session.document().parameters()))
+    }
 }
 
 impl<F: DocumentFiles> Caller for WorkspaceHost<'_, F> {

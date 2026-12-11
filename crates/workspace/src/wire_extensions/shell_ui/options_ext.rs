@@ -3,7 +3,7 @@
 //! (`general`, `display`, `sketch`, `part`, `save`), delegating to injected
 //! desktop preference owners when configured (#4217).
 
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{Error, types::STARTUP_NEW_PART, wire::*};
 
 const ALL_OPTION_GROUPS: [&str; 5] = [

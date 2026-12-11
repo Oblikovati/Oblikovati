@@ -273,6 +273,10 @@ fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
     cam.up = [view.up.x, view.up.y, view.up.z];
     cam.fov_degrees = view.fov.to_degrees();
     ws.set_camera_projection(view.projection);
+    if let Some(id) = ws.active_document_id() {
+        ws.wire_extensions
+            .sync_active_camera(id.raw(), view.clone());
+    }
 }
 
 fn display_mode_name(mode: DisplayModeEnum) -> Option<&'static str> {

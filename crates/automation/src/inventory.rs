@@ -61,25 +61,7 @@ const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &DATUM_QUERY_METHODS,
     &DERIVED_COMMAND_METHODS,
     &[METHOD_DOCUMENTS_LIST_ATTACHMENTS],
-    &views_styles_api::STYLES_METHODS,
-    &views_styles_api::LIGHTING_METHODS,
-    &views_styles_api::VIEWS_METHODS,
-    &views_styles_api::VIEW_METHODS,
-    &views_styles_api::DISPLAY_METHODS,
-    &views_styles_api::DOCUMENT_DISPLAY_METHODS,
-    &views_styles_api::CLIENT_GRAPHICS_METHODS,
-    &views_styles_api::FONTS_METHODS,
-    &views_styles_api::MODEL_EXT_METHODS,
     &SKETCH_OPTION_METHODS,
-    &shell_ui_api::messaging::ERROR_METHODS,
-    &shell_ui_api::messaging::PROGRESS_METHODS,
-    &shell_ui_api::messaging::BALLOON_TIP_METHODS,
-    &shell_ui_api::messaging::STATUS_METHODS,
-    &shell_ui_api::messaging::PROMPT_METHODS,
-    &shell_ui_api::surfaces::DOCKABLE_WINDOW_METHODS,
-    &shell_ui_api::surfaces::TASK_PANEL_METHODS,
-    &shell_ui_api::surfaces::MINI_TOOLBAR_METHODS,
-    &shell_ui_api::surfaces::DIALOG_METHODS,
     &shell_ui_api::ui_commands::UI_EXT_METHODS,
     &shell_ui_api::ui_commands::COMMAND_EXT_METHODS,
     &shell_ui_api::ui_commands::INTERACTION_METHODS,
@@ -90,11 +72,7 @@ const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &shell_ui_api::host_services::ADDIN_METHODS,
     &shell_ui_api::host_services::HELP_METHODS,
     &shell_ui_api::host_services::SHELL_MISC_METHODS,
-    &w3a::SHEET_METAL_METHODS,
-    &w3a::FLAT_PATTERN_METHODS,
-    &w3a::POINT_CLOUD_METHODS,
     &w3a::FREEFORM_METHODS,
-    &w3a::THREAD_API_METHODS,
     &w3a::IMPORT_EXCHANGE_METHODS,
     &w3a::EXPORT_EXCHANGE_METHODS,
     &w3a::INTERFERENCE_METHODS,
@@ -106,15 +84,14 @@ const FILE_METHOD_GROUPS: &[&[&str]] = &[
 /// Discover the ported file-owner routes in stable order; argument/owner preconditions still apply.
 /// Example: `ScriptProgram { methods: file_host_methods(), ..program }` builds its Lua groups from these names.
 pub fn file_host_methods() -> Vec<String> {
-    let mut methods: Vec<String> = FILE_METHOD_GROUPS
+    let mut set: std::collections::BTreeSet<String> = FILE_METHOD_GROUPS
         .iter()
         .copied()
         .flatten()
         .map(|method| (*method).into())
         .collect();
-    methods.sort();
-    methods.dedup();
-    methods
+    oblikovati_workspace::WorkspaceWireExtensions::extend_supported_methods(&mut set);
+    set.into_iter().collect()
 }
 #[cfg(test)]
 mod tests {
@@ -165,16 +142,13 @@ mod tests {
             &SKETCH_COMMAND_METHODS,
             &EDIT_METHODS,
             &QUERY_METHODS,
-            &views_styles_api::STYLES_METHODS,
-            &views_styles_api::LIGHTING_METHODS,
-            &views_styles_api::VIEWS_METHODS,
-            &views_styles_api::VIEW_METHODS,
-            &views_styles_api::DISPLAY_METHODS,
-            &views_styles_api::DOCUMENT_DISPLAY_METHODS,
-            &views_styles_api::CLIENT_GRAPHICS_METHODS,
-            &views_styles_api::FONTS_METHODS,
-            &views_styles_api::MODEL_EXT_METHODS,
-        ] {
+        ]
+        .into_iter()
+        .chain(
+            oblikovati_workspace::WorkspaceWireExtensions::VIEWS_STYLES_GROUPS
+                .iter()
+                .copied(),
+        ) {
             assert!(
                 group
                     .iter()

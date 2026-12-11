@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `styles.*` (color styles and style libraries).
 
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{AUTOMATIC_COLOR_SOURCE, Color, LIBRARY_STYLE_LOCATION, LOCAL_STYLE_LOCATION},

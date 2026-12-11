@@ -3,7 +3,7 @@
 //! and `model.highlightSets.*`.
 
 use super::DocAccess;
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     wire::{
@@ -12,8 +12,14 @@ use oblikovati_api::{
         SetHighlightSetColorArgs,
     },
 };
-use oblikovati_session::selection::SelectionKind;
 use std::collections::{BTreeMap, BTreeSet};
+
+const KIND_FACE: i64 = 0;
+const KIND_EDGE: i64 = 1;
+const KIND_VERTEX: i64 = 2;
+const KIND_BODY: i64 = 3;
+const KIND_FEATURE: i64 = 4;
+const KIND_SKETCH: i64 = 8;
 
 struct HighlightSetRecord {
     color: String,
@@ -27,22 +33,21 @@ pub(crate) struct ModelExtState {
 }
 
 fn kind_for_ref(reference: &str) -> i64 {
-    let kind = if reference.starts_with("face/") {
-        SelectionKind::Face
+    if reference.starts_with("face/") {
+        KIND_FACE
     } else if reference.starts_with("edge/") {
-        SelectionKind::Edge
+        KIND_EDGE
     } else if reference.starts_with("vertex/") {
-        SelectionKind::Vertex
+        KIND_VERTEX
     } else if reference.starts_with("body/") {
-        SelectionKind::Body
+        KIND_BODY
     } else if reference.starts_with("feature/") {
-        SelectionKind::Feature
+        KIND_FEATURE
     } else if reference.starts_with("sketch/") {
-        SelectionKind::Sketch
+        KIND_SKETCH
     } else {
-        SelectionKind::Face
-    };
-    kind as i64
+        KIND_FACE
+    }
 }
 
 fn validate_hex_color(raw: &str, method: &str) -> Result<String, Error> {

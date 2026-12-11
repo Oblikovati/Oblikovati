@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Workspace-owned headless wire extensions migrated out of legacy `oblikovati-automation` (#4308).
+//! Covers `styles.*`, `lighting.*`, `views.*`, `view.*`, `display.*`, `document.*DisplaySettings`,
+//! `clientGraphics.*`, `fonts.*`, `model.{select,deselect,clearSelection,highlightSets.*}`,
+//! `errors.*`, `progress.*`, `balloonTip.*`, `status.*`, `prompts.*`, `dockableWindows.*`,
+//! `taskPanel.*`, `miniToolbar.*`, `dialogs.*`, `options.*`, `sheetMetal.*`, `flatPattern.*`,
+//! `pointClouds.*`, and `threads.*`.
+
+mod shell_ui;
+mod views_styles;
+mod w3a;
+
+use oblikovati_api::Error;
+use oblikovati_parameters::ParameterSheet;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Read-only document lookup boundary implemented by both `WorkspaceState` and legacy `FileWorkspace`.
+pub(crate) trait WorkspaceWireDocAccess {
+    /// Active document identifier, if any document is open.
+    fn active_document(&self) -> Option<u64>;
+    /// Whether `id` refers to an open document.
+    fn has_open_document(&self, id: u64) -> bool;
+    /// Active part document identifier, or an error if the active document is not a part.
+    fn active_part_document(&self) -> Result<u64, Error>;
+    /// Active sheet-metal part document identifier and its parameter sheet.
+    fn active_sheet_metal_part(&self) -> Result<(u64, &ParameterSheet), Error>;
+}
+
+struct ClosureDocAccess<'a> {
+    active: Option<u64>,
+    has_open: &'a dyn Fn(u64) -> bool,
+    active_part: &'a dyn Fn() -> Result<u64, Error>,
+    active_sheet_metal: &'a dyn Fn() -> Result<(u64, &'a ParameterSheet), Error>,
+}
+
+impl WorkspaceWireDocAccess for ClosureDocAccess<'_> {
+    fn active_document(&self) -> Option<u64> {
+        self.active
+    }
+
+    fn has_open_document(&self, id: u64) -> bool {
+        (self.has_open)(id)
+    }
+
+    fn active_part_document(&self) -> Result<u64, Error> {
+        (self.active_part)()
+    }
+
+    fn active_sheet_metal_part(&self) -> Result<(u64, &ParameterSheet), Error> {
+        (self.active_sheet_metal)()
+    }
+}
+
+/// Combined stateful wire extensions hosted by `WorkspaceHost` and delegated from legacy `FileHost`.
+#[derive(Default)]
+pub struct WorkspaceWireExtensions {
+    views_styles: views_styles::ViewsStylesState,
+    messaging: shell_ui::messaging::MessagingState,
+    surfaces: shell_ui::surfaces::SurfacesState,
+    options: shell_ui::options_ext::HeadlessOptionsState,
+    sheet_metal: BTreeMap<u64, w3a::sheet_metal::SheetMetalDocState>,
+    point_clouds: BTreeMap<u64, Vec<w3a::point_clouds::PointCloudRecord>>,
+    point_cloud_plane_counter: usize,
+}
+
+impl WorkspaceWireExtensions {
+    /// Method groups owned by `views_styles`.
+    pub const VIEWS_STYLES_GROUPS: &'static [&'static [&'static str]] = &[
+        &views_styles::STYLES_METHODS,
+        &views_styles::LIGHTING_METHODS,
+        &views_styles::VIEWS_METHODS,
+        &views_styles::VIEW_METHODS,
+        &views_styles::DISPLAY_METHODS,
+        &views_styles::DOCUMENT_DISPLAY_METHODS,
+        &views_styles::CLIENT_GRAPHICS_METHODS,
+        &views_styles::FONTS_METHODS,
+        &views_styles::MODEL_EXT_METHODS,
+    ];
+
+    /// Method groups owned by `shell_ui` messaging and surface controllers.
+    pub const SHELL_UI_CORE_GROUPS: &'static [&'static [&'static str]] = &[
+        &shell_ui::messaging::ERROR_METHODS,
+        &shell_ui::messaging::PROGRESS_METHODS,
+        &shell_ui::messaging::BALLOON_TIP_METHODS,
+        &shell_ui::messaging::STATUS_METHODS,
+        &shell_ui::messaging::PROMPT_METHODS,
+        &shell_ui::surfaces::DOCKABLE_WINDOW_METHODS,
+        &shell_ui::surfaces::TASK_PANEL_METHODS,
+        &shell_ui::surfaces::MINI_TOOLBAR_METHODS,
+        &shell_ui::surfaces::DIALOG_METHODS,
+    ];
+
+    /// Method groups owned by `w3a` sheet-metal, flat-pattern, point-cloud, and thread handlers.
+    pub const W3A_CORE_GROUPS: &'static [&'static [&'static str]] = &[
+        &w3a::sheet_metal::SHEET_METAL_METHODS,
+        &w3a::flat_pattern::FLAT_PATTERN_METHODS,
+        &w3a::point_clouds::POINT_CLOUD_METHODS,
+        &w3a::threads_api::THREAD_API_METHODS,
+    ];
+
+    /// Option group wire methods (`options.listGroups`, `options.getGroup`, `options.setGroup`).
+    pub const OPTIONS_METHODS: &'static [&'static str] = &[
+        oblikovati_api::wire::METHOD_OPTIONS_LIST_GROUPS,
+        oblikovati_api::wire::METHOD_OPTIONS_GET_GROUP,
+        oblikovati_api::wire::METHOD_OPTIONS_SET_GROUP,
+    ];
+
+    /// Append every wire method name handled by [`WorkspaceWireExtensions`] into `target`.
+    pub fn extend_supported_methods(target: &mut BTreeSet<String>) {
+        for groups in [
+            Self::VIEWS_STYLES_GROUPS,
+            Self::SHELL_UI_CORE_GROUPS,
+            Self::W3A_CORE_GROUPS,
+        ] {
+            for group in groups {
+                for &method in *group {
+                    target.insert(method.to_owned());
+                }
+            }
+        }
+        for &method in Self::OPTIONS_METHODS {
+            target.insert(method.to_owned());
+        }
+    }
+
+    /// Dispatch `views_styles` methods (`styles.*`, `lighting.*`, `views.*`, `view.*`, `display.*`,
+    /// `document.*DisplaySettings`, `clientGraphics.*`, `fonts.*`, `model.*`).
+    pub fn dispatch_views_styles(
+        &mut self,
+        active_document: Option<u64>,
+        has_open_document: &dyn Fn(u64) -> bool,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        let no_part = || Err(Error("active document: expected a part document".into()));
+        let no_sm = || Err(Error("active document: expected a sheet-metal part".into()));
+        let docs = ClosureDocAccess {
+            active: active_document,
+            has_open: has_open_document,
+            active_part: &no_part,
+            active_sheet_metal: &no_sm,
+        };
+        self.views_styles.dispatch(&docs, method, request)
+    }
+
+    /// Dispatch `shell_ui` messaging and surface methods (`errors.*`, `progress.*`, `balloonTip.*`,
+    /// `status.*`, `prompts.*`, `dockableWindows.*`, `taskPanel.*`, `miniToolbar.*`, `dialogs.*`).
+    pub fn dispatch_shell_ui_core(
+        &mut self,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        self.messaging
+            .dispatch(method, request)
+            .or_else(|| self.surfaces.dispatch(method, request))
+    }
+
+    /// Dispatch headless `options.*` methods, skipping sketch/part groups when host preferences own them.
+    pub fn dispatch_options(
+        &mut self,
+        has_injected_sketch_prefs: bool,
+        has_injected_part_prefs: bool,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        self.options.dispatch(
+            has_injected_sketch_prefs,
+            has_injected_part_prefs,
+            method,
+            request,
+        )
+    }
+
+    /// Dispatch `w3a` core methods (`sheetMetal.*`, `flatPattern.*`, `pointClouds.*`, `threads.*`).
+    pub fn dispatch_w3a_core<'a>(
+        &mut self,
+        active_part: &'a dyn Fn() -> Result<u64, Error>,
+        active_sheet_metal: &'a dyn Fn() -> Result<(u64, &'a ParameterSheet), Error>,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        fn no_open(_: u64) -> bool {
+            false
+        }
+        let docs = ClosureDocAccess {
+            active: None,
+            has_open: &no_open,
+            active_part,
+            active_sheet_metal,
+        };
+        self.dispatch_w3a_docs(&docs, method, request)
+    }
+
+    fn dispatch_w3a_docs(
+        &mut self,
+        docs: &dyn WorkspaceWireDocAccess,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        if w3a::sheet_metal::SHEET_METAL_METHODS.contains(&method) {
+            return Some(w3a::sheet_metal::dispatch(
+                docs,
+                &mut self.sheet_metal,
+                method,
+                request,
+            ));
+        }
+        if w3a::flat_pattern::FLAT_PATTERN_METHODS.contains(&method) {
+            return Some(w3a::flat_pattern::dispatch(
+                docs,
+                &mut self.sheet_metal,
+                method,
+                request,
+            ));
+        }
+        if w3a::point_clouds::POINT_CLOUD_METHODS.contains(&method) {
+            return Some(w3a::point_clouds::dispatch(
+                docs,
+                &mut self.point_clouds,
+                &mut self.point_cloud_plane_counter,
+                method,
+                request,
+            ));
+        }
+        if w3a::threads_api::THREAD_API_METHODS.contains(&method) {
+            return Some(w3a::threads_api::dispatch(method, request));
+        }
+        None
+    }
+
+    /// Mirror canonical `view.*` camera mutations into `views.*` named-view capture state.
+    pub(crate) fn sync_active_camera(
+        &mut self,
+        doc_id: u64,
+        camera: oblikovati_api::wire::CameraView,
+    ) {
+        self.views_styles.sync_active_camera(doc_id, camera);
+    }
+
+    /// Dispatch any workspace-owned wire extension method against `docs`.
+    pub(crate) fn dispatch_all(
+        &mut self,
+        docs: &dyn WorkspaceWireDocAccess,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, Error>> {
+        self.dispatch_w3a_docs(docs, method, request)
+            .or_else(|| self.views_styles.dispatch(docs, method, request))
+            .or_else(|| self.dispatch_shell_ui_core(method, request))
+            .or_else(|| self.dispatch_options(false, false, method, request))
+    }
+}

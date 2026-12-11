@@ -32,6 +32,5 @@ mod sketch_doc_browser_api;
 mod themes;
 mod wave3a_apis;
 mod wave3b_apis;
-mod wave3c_apis;
 mod wave3d_apis;
 mod work_plane_uniformity;

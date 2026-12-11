@@ -41,7 +41,7 @@ pub const BROWSER_METHODS: [&str; 3] = [
 
 pub(super) struct FileHostExtState {
     pub(super) sketch_ext: crate::sketches::ext_state::SketchExtState,
-    views_styles: crate::views_styles_api::ViewsStylesState,
+    wire_ext: oblikovati_workspace::WorkspaceWireExtensions,
     pub(super) shell_ui: crate::shell_ui_api::ShellUiState,
     pub(super) w3a: crate::w3a::Wave3aState,
     sub_types: Vec<DocumentSubTypeInfo>,
@@ -54,7 +54,7 @@ impl Default for FileHostExtState {
     fn default() -> Self {
         Self {
             sketch_ext: Default::default(),
-            views_styles: Default::default(),
+            wire_ext: Default::default(),
             shell_ui: Default::default(),
             w3a: Default::default(),
             sub_types: documents_ext::default_sub_types(),
@@ -63,6 +63,26 @@ impl Default for FileHostExtState {
             work_surface_visibility: BTreeMap::new(),
         }
     }
+}
+
+fn active_sheet_metal_part<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {
+    let doc_id = crate::part_owner::active_part(files)?;
+    let info = files
+        .document_info(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    if info.sub_type != oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0 {
+        return Err(Error(format!(
+            "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",
+            oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0
+        )));
+    }
+    let session = files
+        .workspace()
+        .session(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    Ok((doc_id, &session.snapshot().parameters))
 }
 
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
@@ -198,6 +218,13 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     request,
                 )
                 .or_else(|| {
+                    let active_part = || crate::part_owner::active_part(self.files);
+                    let active_sm = || active_sheet_metal_part(self.files);
+                    self.ext
+                        .wire_ext
+                        .dispatch_w3a_core(&active_part, &active_sm, method, request)
+                })
+                .or_else(|| {
                     self.ext.w3a.dispatch(
                         self.files,
                         &mut self.part_update,
@@ -206,9 +233,18 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                         request,
                     )
                 })
-                .or_else(|| self.ext.views_styles.dispatch(self.files, method, request))
+                .or_else(|| {
+                    let has_open = |id: u64| self.files.workspace().session(id).is_ok();
+                    self.ext.wire_ext.dispatch_views_styles(
+                        self.files.workspace().active_document(),
+                        &has_open,
+                        method,
+                        request,
+                    )
+                })
                 .or_else(|| {
                     self.ext.shell_ui.dispatch(
+                        &mut self.ext.wire_ext,
                         self.files,
                         self.source,
                         self.version,

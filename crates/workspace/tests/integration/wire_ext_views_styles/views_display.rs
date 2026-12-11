@@ -3,12 +3,12 @@
 
 use super::part_workspace;
 use oblikovati_api::{client::Client, types::*, wire::*};
-use oblikovati_automation::FileHost;
+use oblikovati_workspace::WorkspaceHost;
 
 #[test]
 fn views_camera_display_and_document_settings_round_trip() {
     let (mut files, mut guids, doc_id) = part_workspace("views_display.opt");
-    let host = FileHost::new(&mut files, &mut guids, "test");
+    let host = WorkspaceHost::new(&mut files, &mut guids, "test");
     let client = Client::new(host);
 
     let initial = client

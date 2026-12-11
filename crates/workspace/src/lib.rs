@@ -14,6 +14,7 @@ mod selection;
 mod session;
 mod types;
 mod update_slice;
+mod wire_extensions;
 mod workspace;
 mod workspace_catalog;
 mod workspace_desktop;
@@ -47,6 +48,7 @@ pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependen
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
 pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
 pub use update_slice::CheckForUpdatesSlice;
+pub use wire_extensions::WorkspaceWireExtensions;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
 pub use workspace_sample::WorkspaceParameterRow;

@@ -11,9 +11,8 @@ mod styles;
 mod view_camera;
 mod views;
 
+use super::WorkspaceWireDocAccess as DocAccess;
 use oblikovati_api::{Error, wire::*};
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
 /// Color style and style library methods (`styles.*`).
 pub const STYLES_METHODS: [&str; 6] = [
@@ -100,22 +99,6 @@ pub const MODEL_EXT_METHODS: [&str; 8] = [
     METHOD_MODEL_HIGHLIGHT_SET_LIST,
 ];
 
-pub(super) trait DocAccess {
-    fn active_document(&self) -> Option<u64>;
-    fn has_open_document(&self, id: u64) -> bool;
-}
-
-impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> DocAccess
-    for FileWorkspace<O, W, F>
-{
-    fn active_document(&self) -> Option<u64> {
-        self.workspace().active_document()
-    }
-    fn has_open_document(&self, id: u64) -> bool {
-        self.workspace().session(id).is_ok()
-    }
-}
-
 #[derive(Default)]
 pub(crate) struct ViewsStylesState {
     styles: styles::StylesState,
@@ -127,9 +110,13 @@ pub(crate) struct ViewsStylesState {
 }
 
 impl ViewsStylesState {
-    pub(crate) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn sync_active_camera(&mut self, doc_id: u64, camera: CameraView) {
+        self.views.sync_active_camera(doc_id, camera);
+    }
+
+    pub(crate) fn dispatch(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        files: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {

@@ -2,7 +2,7 @@
 //! Headless session state and wire handlers for `errors.*`, `progress.*`,
 //! `balloonTip.*`, `status.*`, and `prompts.*` (#4217).
 
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{MessageSeverity, PROMPT_ALWAYS_ASK, SEVERITY_ERROR, SEVERITY_WARNING},

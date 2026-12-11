@@ -138,17 +138,17 @@ const COARSE_PITCH: &[(f64, f64)] = &[
     (24.0, 3.0),
 ];
 
-pub(super) fn dispatch(method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
+pub(crate) fn dispatch(method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     match method {
         METHOD_THREADS_TABLE_QUERY => {
             let args: ThreadTableQueryArgs = if request.is_empty() {
                 ThreadTableQueryArgs::default()
             } else {
-                crate::decode(method, request)?
+                crate::host::decode_wire_arguments(method, request)?
             };
             table_query(args)
         }
-        METHOD_THREADS_RESOLVE => resolve(crate::decode(method, request)?),
+        METHOD_THREADS_RESOLVE => resolve(crate::host::decode_wire_arguments(method, request)?),
         _ => Err(Error(format!("threads: unsupported method {method:?}"))),
     }
 }
@@ -185,7 +185,7 @@ fn table_query(args: ThreadTableQueryArgs) -> Result<Vec<u8>, Error> {
         let parsed = parse_designation(&args.designation)?;
         out.classes = Some(classes_for_standard(&parsed.thread_type, args.internal)?);
     }
-    crate::encode(&out)
+    crate::host::encode_wire_reply(&out)
 }
 
 fn resolve(args: ResolveThreadArgs) -> Result<Vec<u8>, Error> {
@@ -193,7 +193,7 @@ fn resolve(args: ResolveThreadArgs) -> Result<Vec<u8>, Error> {
         return Err(Error("threads.resolve: designation is required".into()));
     }
     let spec = parse_designation(&args.designation)?;
-    crate::encode(&ThreadInfoResult {
+    crate::host::encode_wire_reply(&ThreadInfoResult {
         designation: spec.designation,
         thread_type: spec.thread_type,
         nominal_size: spec.nominal_size,

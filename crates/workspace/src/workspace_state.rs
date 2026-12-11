@@ -45,6 +45,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
+    pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
+    pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
 }
 
 impl WorkspaceState {
@@ -67,6 +69,8 @@ impl WorkspaceState {
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,
+            document_sub_types: BTreeMap::new(),
+            wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
         };
         state.sync_catalog_state();
         state
