@@ -2,11 +2,11 @@
 //! Selection Sets, Behavior, and Footer controls for Part Modify Mark (#3918).
 use super::MarkDialog;
 use super::types::{GuiMarkAction, GuiMarkGeometrySet, GuiMarkPreview};
+use crate::declarative::view_models::feature::{MarkDirection, MarkMethod, MarkType};
 use crate::feature_properties::draw_pick_pill;
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::mark::{MarkDirection, MarkMethod, MarkType};
 
 const MARK_TYPES: [MarkType; 2] = [MarkType::MarkSurface, MarkType::MarkThrough];
 

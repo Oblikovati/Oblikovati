@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seed hydration, plane-frame resolution, and request conversion for Part Pattern Mirror (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::MirrorInputs;
 use oblikovati_gui::{GuiMirrorEditSeed, GuiMirrorMode, GuiMirrorPlaneRef, GuiMirrorRequest};
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
@@ -28,7 +29,7 @@ pub(super) fn edit_seeds(
             continue;
         };
         let recipe = def.recipe();
-        let plane_label = plane_label(snapshot, recipe.plane_ref, recipe.normal);
+        let plane_label = plane_label(snapshot, recipe.plane_ref.to_gui(), recipe.normal);
         let target_body_label = recipe
             .target_body
             .as_deref()
@@ -36,17 +37,17 @@ pub(super) fn edit_seeds(
         seeds.insert(
             feature.id(),
             GuiMirrorEditSeed {
-                mode: recipe.mode,
+                mode: recipe.mode.to_gui(),
                 sources: recipe.sources.clone(),
                 target_body: recipe.target_body.clone(),
                 target_body_label,
                 origin: recipe.origin,
                 normal: recipe.normal,
-                plane_ref: recipe.plane_ref,
+                plane_ref: recipe.plane_ref.to_gui(),
                 plane_label,
                 remove_original: recipe.remove_original,
-                solid_operation: recipe.solid_operation,
-                compute_method: recipe.compute_method,
+                solid_operation: recipe.solid_operation.to_gui(),
+                compute_method: recipe.compute_method.to_gui(),
                 included_surfaces: recipe.included_surfaces.clone(),
             },
         );
@@ -67,15 +68,15 @@ pub(super) fn request_to_inputs(
     }
     let _ = snapshot;
     Some(MirrorInputs {
-        mode: request.mode,
+        mode: request.mode.from_gui(),
         sources: request.sources.clone(),
         target_body: request.target_body.clone(),
         origin,
         normal,
-        plane_ref: request.plane_ref,
+        plane_ref: request.plane_ref.from_gui(),
         remove_original: request.remove_original,
-        solid_operation: request.solid_operation,
-        compute_method: request.compute_method,
+        solid_operation: request.solid_operation.from_gui(),
+        compute_method: request.compute_method.from_gui(),
         included_surfaces: request.included_surfaces.clone(),
     })
 }
@@ -85,7 +86,7 @@ pub(super) fn mirror_plane_frame(
     request: &GuiMirrorRequest,
 ) -> Option<SketchPlane> {
     match request.plane_ref {
-        Some(GuiMirrorPlaneRef::Origin(origin)) => Some(origin.sketch_plane()),
+        Some(GuiMirrorPlaneRef::Origin(origin)) => Some(origin.from_gui().sketch_plane()),
         Some(GuiMirrorPlaneRef::WorkPlane(id)) => datums.plane(id).ok(),
         Some(GuiMirrorPlaneRef::Custom { origin, normal }) => {
             plane_from_origin_normal(origin, normal)

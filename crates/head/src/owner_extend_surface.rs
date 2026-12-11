@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, live preview, and transactional commit for Part Surface Extend (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_extend_surface_pick.rs"]
 mod pick;
 #[path = "owner_extend_surface_seed.rs"]
@@ -182,7 +183,7 @@ impl_desktop_owner! {
             self.clear_extrusion_preview();
             return Ok(ExtendSurfaceOutcome::Incomplete);
         }
-        let inputs = seed::request_to_inputs(request, target_body, extent);
+        let inputs = seed::request_to_inputs(request, target_body, extent.from_gui());
         let commit = match request.feature {
             None => {
                 let snapshot = self.workspace_snapshot(request.document)?;

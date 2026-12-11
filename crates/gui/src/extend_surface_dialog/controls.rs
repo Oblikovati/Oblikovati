@@ -2,12 +2,12 @@
 //! Controls for Part Surface Extend: Edges, Edge Chain, Extents (Distance/To), Method (Extend/Stretch), and OK/Cancel (#3918).
 use super::ExtendSurfaceDialog;
 use super::types::{GuiExtendSurfaceAction, GuiExtendSurfaceExtentMode, GuiExtendSurfacePreview};
+use crate::declarative::view_models::feature::{
+    ExtendSurfaceMethod, ExtendSurfaceOriginPlane, ExtendSurfaceTermination,
+};
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::extend_surface::{
-    ExtendSurfaceMethod, ExtendSurfaceOriginPlane, ExtendSurfaceTermination,
-};
 
 impl ExtendSurfaceDialog {
     pub(super) fn draw_input_geometry(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {

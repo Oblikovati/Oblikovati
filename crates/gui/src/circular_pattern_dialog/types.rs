@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Pattern Circular Pattern Properties panel (#3918).
-use oblikovati_foundation::DatumFeatureId as FeatureId;
-pub use oblikovati_model::feature::circular_pattern::{
+pub use crate::declarative::view_models::feature::{
     CircularPatternAxisRef as GuiCircularPatternAxisRef,
     CircularPatternComputeMethod as GuiCircularPatternComputeMethod,
     CircularPatternInclusion as GuiCircularPatternInclusion,
@@ -11,6 +10,7 @@ pub use oblikovati_model::feature::circular_pattern::{
     CircularPatternPointRef as GuiCircularPatternPointRef,
     CircularPatternSpacing as GuiCircularPatternSpacing,
 };
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active selection target inside the Circular Pattern Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview, edit seeds, open-sketch discovery, and commit for the desktop Rib Properties panel.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     PreparedRib, RibInputs, build_rib_definition, open_profile_lines, prepare_rib_definition,
     replace_rib, sweep_boolean_target,
@@ -64,12 +65,12 @@ pub(in crate::owner) fn edit_seeds(
                     thickness,
                     depth,
                     to_next: definition.to_next(),
-                    direction: definition.direction(),
+                    direction: definition.direction().to_gui(),
                     flip_direction: definition.flip_direction(),
-                    thicken_side: definition.thicken_side(),
+                    thicken_side: definition.thicken_side().to_gui(),
                     extend_profile: definition.extend_profile(),
                     draft,
-                    thickness_plane: definition.thickness_plane(),
+                    thickness_plane: definition.thickness_plane().to_gui(),
                     target_body: Some(hex_encode(definition.target_body().0)),
                 },
             ))
@@ -311,12 +312,12 @@ fn rib_inputs<'a>(
         depth: (!request.to_next && !request.depth.trim().is_empty())
             .then_some(request.depth.as_str()),
         to_next: request.to_next,
-        direction: request.direction,
+        direction: request.direction.from_gui(),
         flip_direction: request.flip_direction,
-        thicken_side: request.thicken_side,
+        thicken_side: request.thicken_side.from_gui(),
         extend_profile: request.extend_profile,
         draft: &request.draft,
-        thickness_plane: request.thickness_plane,
+        thickness_plane: request.thickness_plane.from_gui(),
         target_body,
     }
 }

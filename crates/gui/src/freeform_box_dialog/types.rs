@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform and Freeform Box (#3918).
+use crate::declarative::view_models::feature::FreeformBoxDirection;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_foundation::DatumFeatureId as FeatureId;
-use oblikovati_model::feature::{freeform::FreeformBoxDirection, work_plane::WorkPlaneReference};
+use oblikovati_foundation::WorkPlaneReference;
 
 /// Active picking target inside the Freeform Box dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

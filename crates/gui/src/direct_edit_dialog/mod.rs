@@ -4,17 +4,15 @@ mod controls;
 mod manipulator;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    DirectEditCoordinateMode, DirectEditMode, DirectEditOperationKind, DirectEditScaleMode,
+    DirectEditSelectionFilter,
+};
 use crate::dockable_window::DockableWindow;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    direct_edit::{
-        DirectEditCoordinateMode, DirectEditMode, DirectEditOperationKind, DirectEditScaleMode,
-        DirectEditSelectionFilter,
-    },
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiDirectEditAction, GuiDirectEditEditSeed, GuiDirectEditPick, GuiDirectEditPreview,
     GuiDirectEditPreviewState, GuiDirectEditRequest,

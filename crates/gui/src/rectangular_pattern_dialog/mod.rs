@@ -4,18 +4,16 @@ mod controls;
 mod modals;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    PatternBoundaryInclusion, PatternCreationMethod, PatternDirectionRef, PatternOrientation,
+    PatternPointRef, PatternTargetMode, RectangularDistribution,
+};
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::{draw_properties_footer, draw_properties_header};
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use modals::{PatternErrorModal, PatternModalOutcome};
-use oblikovati_model::feature::{
-    FeatureId,
-    rectangular_pattern::{
-        PatternBoundaryInclusion, PatternCreationMethod, PatternDirectionRef, PatternOrientation,
-        PatternPointRef, PatternTargetMode, RectangularDistribution,
-    },
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiPatternBoundaryDraft, GuiPatternDirectionIndicator, GuiPatternIrregularRow,
     GuiPatternSelectionTarget, GuiRectangularPatternAction, GuiRectangularPatternEditSeed,

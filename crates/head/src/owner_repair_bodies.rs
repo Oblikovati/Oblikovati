@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! State machine, GUI snapshots, and dispatch for Part Surface Repair Bodies (#3918).
+use crate::runtime::gui_dto_bridge::ToGui;
 #[path = "owner_repair_bodies_ops.rs"]
 mod ops;
 #[path = "owner_repair_bodies_pick.rs"]
@@ -102,7 +103,7 @@ pub(in crate::owner) fn browser_entries(
                 GuiRepairBodiesEntrySeed {
                     feature: feature.id(),
                     body_name: def.effective_body_name().to_owned(),
-                    status: def.status(),
+                    status: def.status().to_gui(),
                 },
             ))
         })
@@ -174,7 +175,7 @@ impl_desktop_owner! {
             body_name: def.effective_body_name().to_owned(),
             body_key,
             is_surface: body.is_surface(),
-            status: def.status(),
+            status: def.status().to_gui(),
             active_tool: env.active_tool,
             reverse_mode: env.reverse_mode,
             selected_face_index: env.selected_face_index,

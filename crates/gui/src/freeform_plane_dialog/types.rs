@@ -2,7 +2,7 @@
 //! Public GUI action, request, pick, and preview types for Part Freeform Plane (#3918).
 use crate::GuiOriginPlaneKind;
 use oblikovati_foundation::DatumFeatureId as FeatureId;
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 
 /// Active picking target inside the Freeform Plane dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

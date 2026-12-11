@@ -2,13 +2,13 @@
 //! Controls for the dockable Freeform Torus dialog: Placement, Size, Faces, Symmetry, and OK/Cancel (#3918).
 use super::types::{GuiFreeformTorusAction, GuiFreeformTorusPreview};
 use super::{FreeformTorusDialog, parse_torus_faces_count};
+use crate::declarative::view_models::feature::{MAX_TORUS_FACES, MIN_TORUS_FACES};
 use crate::feature_properties::freeform::{
     FREEFORM_LABEL_COL_WIDTH, draw_count_row, draw_failed_preview, draw_length_row,
     draw_xyz_symmetry,
 };
 use crate::{GuiCommandState, GuiFreeformBoxPickTarget, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::{MAX_TORUS_FACES, MIN_TORUS_FACES};
 
 impl FreeformTorusDialog {
     pub(super) fn draw_controls(

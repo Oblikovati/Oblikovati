@@ -3,14 +3,12 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{SurfaceTrimSide, SurfaceTrimTool};
 use crate::dockable_window::DockableWindow;
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    surface_trim::{SurfaceTrimSide, SurfaceTrimTool},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiSurfaceTrimAction, GuiSurfaceTrimEditSeed, GuiSurfaceTrimPick, GuiSurfaceTrimPickKind,
     GuiSurfaceTrimPickMode, GuiSurfaceTrimPreview, GuiSurfaceTrimPreviewState,

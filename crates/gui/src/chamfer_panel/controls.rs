@@ -4,9 +4,9 @@ use super::{
     ChamferV2State, GuiChamferPickMode, GuiChamferTab, GuiChamferV2Action, parse_angle_deg,
     parse_positive_mm,
 };
+use crate::declarative::view_models::feature::{ChamferDrivenDimension, ChamferMode};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, StyleVar, Ui};
-use oblikovati_model::feature::chamfer_options::{ChamferDrivenDimension, ChamferMode};
 
 const ERROR_RED: [f32; 4] = [0.92, 0.24, 0.24, 1.0];
 

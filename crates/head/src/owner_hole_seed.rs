@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Hole (#4093).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{HoleFeatureInputs, HoleSeatInput, HoleTerminationInput};
 use oblikovati_gui::{GuiHoleEditSeed, GuiHoleRequest, GuiHoleSeatKind, GuiHoleTermination};
 use oblikovati_model::{
@@ -66,7 +67,7 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                     body: recipe.body.clone(),
                     face: recipe.face.clone(),
                     position,
-                    kind: recipe.options.kind,
+                    kind: recipe.options.kind.to_gui(),
                     seat,
                     diameter,
                     depth,
@@ -74,13 +75,13 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                     seat_depth,
                     seat_angle,
                     termination,
-                    termination_surface,
+                    termination_surface: termination_surface.to_gui(),
                     drill_point_angled,
                     drill_point_angle,
                     direction_flipped: recipe.options.direction_flipped,
                     extend_start: recipe.options.extend_start,
-                    fastener: recipe.options.fastener.clone(),
-                    thread: recipe.options.thread.clone(),
+                    fastener: recipe.options.fastener.clone().to_gui(),
+                    thread: recipe.options.thread.clone().to_gui(),
                 },
             ))
         })
@@ -95,7 +96,7 @@ pub(super) fn request_to_inputs(
     let termination = termination_input(
         request.termination,
         &request.depth,
-        request.termination_surface.as_ref(),
+        request.termination_surface.clone().from_gui().as_ref(),
         "hole",
     )?;
     let seat = match request.seat {
@@ -124,13 +125,13 @@ pub(super) fn request_to_inputs(
         position: request.position,
         diameter: request.diameter.clone(),
         termination,
-        kind: request.kind,
+        kind: request.kind.from_gui(),
         seat,
         drill_point,
         direction_flipped: request.direction_flipped,
         extend_start: request.extend_start,
-        fastener: request.fastener.clone(),
-        thread: request.thread.clone(),
+        fastener: request.fastener.clone().from_gui(),
+        thread: request.thread.clone().from_gui(),
     })
 }
 

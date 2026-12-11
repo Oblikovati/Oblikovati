@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draft and Boss tabs plus the Hold Thickness cross-section diagram for dockable Rib.
 use super::{ERROR_TEXT_RED, GuiRibPreview, RibDialog};
+use crate::declarative::view_models::feature::{RibDirection, RibThickenSide, RibThicknessPlane};
 use crate::{GuiCommandState, feature_properties::draw_error_badge, widget_abi};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::feature::sketch_rib::{RibDirection, RibThickenSide, RibThicknessPlane};
 
 impl RibDialog {
     pub(super) fn draw_shape_tab(

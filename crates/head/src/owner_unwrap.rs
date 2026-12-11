@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Face chaining, alignment vertex discovery, preview, edit seeds, and commit for Unwrap.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     PreparedUnwrap, UnwrapInputs, build_unwrap_definition, prepare_unwrap_definition,
     replace_unwrap, sweep_boolean_target,
@@ -56,7 +57,7 @@ pub(in crate::owner) fn edit_seeds(
                     alignment_vertex: definition.alignment_vertex().map(<[u8]>::to_vec),
                     auto_face_chain: definition.auto_face_chain(),
                     merge_result_body: definition.merge_result_body(),
-                    alignment: definition.alignment(),
+                    alignment: definition.alignment().to_gui(),
                     linear_result_edges: definition.linear_result_edges().to_vec(),
                     rigid_result_edges: definition.rigid_result_edges().to_vec(),
                     seam_edges: definition.seam_edges().to_vec(),
@@ -232,7 +233,7 @@ impl_desktop_owner! {
             alignment_vertex: request.alignment_vertex.clone(),
             auto_face_chain: request.auto_face_chain,
             merge_result_body: request.merge_result_body,
-            alignment: request.alignment,
+            alignment: request.alignment.from_gui(),
             linear_result_edges: request.linear_result_edges.clone(),
             rigid_result_edges: request.rigid_result_edges.clone(),
             seam_edges: request.seam_edges.clone(),

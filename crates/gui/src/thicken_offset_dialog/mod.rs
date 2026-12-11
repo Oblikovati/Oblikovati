@@ -3,17 +3,15 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
+    ThickenOutputMode,
+};
 use crate::feature_properties::SessionPresets;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    thicken_offset::{
-        ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
-        ThickenOutputMode,
-    },
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiThickenOffsetAction, GuiThickenOffsetEditSeed, GuiThickenOffsetPick,
     GuiThickenOffsetPreview, GuiThickenOffsetPreviewState, GuiThickenOffsetRequest,

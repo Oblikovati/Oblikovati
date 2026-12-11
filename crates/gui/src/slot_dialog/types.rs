@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Slot Properties panel.
-use crate::{GuiAuthoringContext, GuiCommandState, GuiHoleSeatKind, GuiHoleTermination};
-use oblikovati_model::feature::{
-    FeatureId,
-    hole::{HoleFastenerSpec, HoleKind, HoleTerminationSurface},
-    slot::{SlotCenterMarks, SlotShape},
+use crate::declarative::view_models::feature::{
+    HoleFastenerSpec, HoleKind, HoleTerminationSurface, SlotCenterMarks, SlotShape,
 };
+use crate::{GuiAuthoringContext, GuiCommandState, GuiHoleSeatKind, GuiHoleTermination};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Saved authored settings of an existing Slot feature for browser Edit Feature hydration.
 #[derive(Clone, Debug, PartialEq)]

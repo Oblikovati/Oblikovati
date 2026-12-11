@@ -3,13 +3,7 @@
 use oblikovati_gui::{
     GuiPatternSelectionTarget, GuiRectangularPatternPick, GuiRectangularPatternPickPayload,
 };
-use oblikovati_model::{
-    feature::{
-        FeatureId,
-        rectangular_pattern::{PatternDirectionRef, PatternPointRef},
-    },
-    identity::ReferenceEnvelope,
-};
+use oblikovati_model::{feature::FeatureId, identity::ReferenceEnvelope};
 
 impl_desktop_owner! {
     pub(in crate::owner) fn handle_rectangular_pattern_browser_feature(
@@ -48,7 +42,7 @@ impl_desktop_owner! {
                     self.publish_rectangular_pattern_pick(
                         document,
                         target,
-                        GuiRectangularPatternPickPayload::Direction(PatternDirectionRef::WorkAxis(
+                        GuiRectangularPatternPickPayload::Direction(oblikovati_gui::declarative::view_models::feature::PatternDirectionRef::WorkAxis(
                             feature,
                         )),
                     )?;
@@ -109,7 +103,7 @@ impl_desktop_owner! {
                     self.publish_rectangular_pattern_pick(
                         document,
                         target,
-                        GuiRectangularPatternPickPayload::Direction(PatternDirectionRef::Custom(
+                        GuiRectangularPatternPickPayload::Direction(oblikovati_gui::declarative::view_models::feature::PatternDirectionRef::Custom(
                             dir,
                         )),
                     )?;
@@ -124,7 +118,7 @@ impl_desktop_owner! {
                     self.publish_rectangular_pattern_pick(
                         document,
                         GuiPatternSelectionTarget::OccurrenceBase,
-                        GuiRectangularPatternPickPayload::OccurrenceBase(PatternPointRef::Point(
+                        GuiRectangularPatternPickPayload::OccurrenceBase(oblikovati_gui::declarative::view_models::feature::PatternPointRef::Point(
                             point,
                         )),
                     )?;

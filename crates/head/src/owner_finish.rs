@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Face picking, analytic area preview, face tinting, and commits for Part Modify Finish (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_finish_seed.rs"]
 mod seed;
 use oblikovati_automation::{
@@ -284,7 +285,7 @@ impl_desktop_owner! {
             body,
             included_faces: request.included_faces.clone(),
             excluded_faces: request.excluded_faces.clone(),
-            finish_type: request.finish_type,
+            finish_type: request.finish_type.from_gui(),
             process: request.process.clone(),
             appearance: request.appearance.clone(),
             thickness: request.thickness.clone(),

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types, actions, and state snapshots for Part Surface Repair Bodies (#3918).
+use crate::declarative::view_models::feature::RepairBodyStatus;
 use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_foundation::DatumFeatureId as FeatureId;
-use oblikovati_model::feature::repair_bodies::RepairBodyStatus;
 
 /// Active tool dialog inside the Repair environment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

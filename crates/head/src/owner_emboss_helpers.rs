@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed formatting, geometry predicates, and recipe helpers for desktop Emboss.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_api::Error;
 use oblikovati_automation::EmbossInputs;
 use oblikovati_gui::{GuiEmbossEditSeed, GuiEmbossRequest};
@@ -34,7 +35,7 @@ pub(in crate::owner) fn edit_seeds(
                 feature.id(),
                 GuiEmbossEditSeed {
                     depth,
-                    emboss_type: definition.emboss_type(),
+                    emboss_type: definition.emboss_type().to_gui(),
                     direction_reversed: definition.direction_reversed(),
                     taper,
                     wrap_to_face: definition.wrap_to_face(),
@@ -113,7 +114,7 @@ pub(super) fn emboss_inputs<'a>(
         sketch,
         selection,
         depth: &request.depth,
-        emboss_type: request.emboss_type,
+        emboss_type: request.emboss_type.from_gui(),
         direction_reversed: request.direction_reversed,
         taper: &request.taper,
         wrap_to_face: request.wrap_to_face,

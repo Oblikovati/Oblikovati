@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Source inspection, preview, edit seeds, link commands, and commit for desktop Import.
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     ImportInputs, PreparedImport, build_import_definition, prepare_import_definition,
     replace_imported_model,
@@ -52,13 +53,21 @@ pub(in crate::owner) fn edit_seeds(
                 GuiImportEditSeed {
                     source_path: definition.source_path().into(),
                     source_name: definition.source_name().into(),
-                    file_kind: definition.file_kind(),
-                    import_mode: definition.import_mode(),
+                    file_kind: definition.file_kind().to_gui(),
+                    import_mode: definition.import_mode().to_gui(),
                     body_names: definition.body_names().to_vec(),
                     link_suppressed: definition.link_suppressed(),
                     link_broken: definition.link_broken(),
-                    stl_options: definition.stl_options().cloned().unwrap_or_default(),
-                    step_options: definition.step_options().cloned().unwrap_or_default(),
+                    stl_options: definition
+                        .stl_options()
+                        .cloned()
+                        .unwrap_or_default()
+                        .to_gui(),
+                    step_options: definition
+                        .step_options()
+                        .cloned()
+                        .unwrap_or_default()
+                        .to_gui(),
                 },
             ))
         })
@@ -136,7 +145,7 @@ impl_desktop_owner! {
             GuiImportAction::Commit(request) => {
                 let request = *request;
                 self.require_import_generation(&request)?;
-                let commit = if request.file_kind == ImportedFileKind::Stl {
+                let commit = if request.file_kind.from_gui() == ImportedFileKind::Stl {
                     self.build_import_commit(&request)?
                 } else {
                     self.create_features
@@ -178,23 +187,24 @@ impl_desktop_owner! {
     fn build_import_commit(&self, request: &GuiImportRequest) -> Result<ImportCommit, String> {
         let snapshot = self.workspace_snapshot(request.document)?;
         let template_scale = snapshot.parameters.units().working_scale();
-        let unit_scale = match request.file_kind {
+        let file_kind = request.file_kind.from_gui();
+        let unit_scale = match file_kind {
             ImportedFileKind::Stl => request.stl_options.units.scale_to_cm(template_scale),
             ImportedFileKind::Step => 0.1,
         };
         let inputs = ImportInputs {
             source_path: &request.source_path,
             source_name: &request.source_name,
-            file_kind: request.file_kind,
-            import_mode: request.import_mode,
+            file_kind,
+            import_mode: request.import_mode.from_gui(),
             body_names: request.body_names.clone(),
             link_suppressed: false,
             link_broken: false,
             unit_scale,
-            stl_options: (request.file_kind == ImportedFileKind::Stl)
-                .then(|| request.stl_options.clone()),
-            step_options: (request.file_kind == ImportedFileKind::Step)
-                .then(|| request.step_options.clone()),
+            stl_options: (file_kind == ImportedFileKind::Stl)
+                .then(|| request.stl_options.clone().from_gui()),
+            step_options: (file_kind == ImportedFileKind::Step)
+                .then(|| request.step_options.clone().from_gui()),
         };
         match request.feature {
             Some(id) => {
@@ -291,7 +301,7 @@ fn inspect_exchange_file(path: &str) -> Result<GuiImportSourceSummary, String> {
         Ok(GuiImportSourceSummary {
             source_path: path.to_owned(),
             source_name,
-            file_kind: ImportedFileKind::Step,
+            file_kind: ImportedFileKind::Step.to_gui(),
             solid_names: info.solid_names,
             bounding_box: [0.0; 3],
             triangle_count: 0,
@@ -301,7 +311,7 @@ fn inspect_exchange_file(path: &str) -> Result<GuiImportSourceSummary, String> {
         Ok(GuiImportSourceSummary {
             source_path: path.to_owned(),
             source_name,
-            file_kind: ImportedFileKind::Stl,
+            file_kind: ImportedFileKind::Stl.to_gui(),
             solid_names: vec![info.solid_name],
             bounding_box: info.bounding_box,
             triangle_count: info.triangle_count,

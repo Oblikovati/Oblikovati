@@ -4,13 +4,13 @@ use super::types::{
     GuiFreeformSphereAction, GuiFreeformSpherePickTarget, GuiFreeformSpherePreview,
 };
 use super::{FreeformSphereDialog, parse_subdivision_count};
+use crate::declarative::view_models::feature::MAX_SPHERE_SUBDIVISIONS;
 use crate::feature_properties::freeform::{
     FREEFORM_LABEL_COL_WIDTH, draw_count_row, draw_failed_preview, draw_length_row,
     draw_xyz_symmetry,
 };
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::MAX_SPHERE_SUBDIVISIONS;
 
 impl FreeformSphereDialog {
     pub(super) fn draw_controls(

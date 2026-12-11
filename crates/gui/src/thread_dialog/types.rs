@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Thread Properties panel (#3918).
+use crate::declarative::view_models::feature::ThreadSpecification;
 use oblikovati_foundation::DatumFeatureId as FeatureId;
-use oblikovati_model::feature::thread::ThreadSpecification;
 
 /// Saved authored settings of an existing Thread feature for browser Edit Feature hydration.
 #[derive(Clone, Debug, PartialEq)]

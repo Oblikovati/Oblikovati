@@ -104,9 +104,9 @@ fn edit_seed_keeps_its_source_and_new_extrusion_clears_edit_mode() {
 
 #[test]
 fn multibody_boolean_preview_requires_explicit_target_body() {
+    use crate::declarative::view_models::feature::PrismBoolean;
     use crate::{GuiBrowserBody, GuiExtrudePreview};
     use oblikovati_foundation::DatumFeatureId as FeatureId;
-    use oblikovati_model::feature::sketch_prism::PrismBoolean;
     let mut state = part();
     state.document_generation = Some(3);
     let make_preview = |target_body: Option<&str>| {
@@ -203,7 +203,7 @@ fn symmetric_extrude_retains_taper_in_dialog_and_preview() {
 
 #[test]
 fn viewport_profile_pick_selects_and_toggles_single_and_multi_region_sketches() {
-    use oblikovati_model::feature::sketch_prism::PrismBoolean;
+    use crate::declarative::view_models::feature::PrismBoolean;
     let mut state = part();
     state.document_generation = Some(5);
     let mut dialog = ExtrudeDialog {

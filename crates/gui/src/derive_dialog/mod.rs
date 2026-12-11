@@ -7,6 +7,7 @@ pub use types::{
     GuiDeriveSourceSummary,
 };
 
+use crate::declarative::view_models::feature::{DeriveMirrorPlane, DeriveStyle};
 use crate::{
     GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
@@ -14,10 +15,7 @@ use crate::{
     widget_abi,
 };
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    derived_part::{DeriveMirrorPlane, DeriveStyle},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 use picker::{ComponentPicker, PickerOutcome};
 use std::path::Path;
 

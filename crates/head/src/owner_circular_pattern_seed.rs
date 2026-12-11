@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seed hydration, axis resolution, and request conversion for Circular Pattern (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::CircularPatternInputs;
 use oblikovati_gui::{
     GuiCircularPatternAxisRef, GuiCircularPatternEditSeed, GuiCircularPatternPointRef,
@@ -30,8 +31,8 @@ pub(super) fn edit_seeds(
             .resolve(&snapshot.parameters)
             .map(f64::to_degrees)
             .unwrap_or(360.0);
-        let axis_label = axis_label(snapshot, recipe.axis_ref, recipe.direction);
-        let base_point_label = point_label(snapshot, recipe.base_point);
+        let axis_label = axis_label(snapshot, recipe.axis_ref.to_gui(), recipe.direction);
+        let base_point_label = point_label(snapshot, recipe.base_point.to_gui());
         let extents = recipe.extents.as_ref();
         let boundary_face = extents.and_then(|e| e.boundary_face.clone());
         let boundary_label = if boundary_face.is_some() {
@@ -42,29 +43,29 @@ pub(super) fn edit_seeds(
         let offset_mm = extents.map_or(0.0, |e| e.offset_cm * 10.0);
         let inclusion = extents.map_or(Default::default(), |e| e.inclusion);
         let occurrence_base = extents.and_then(|e| e.occurrence_base);
-        let occurrence_base_label = point_label(snapshot, occurrence_base);
+        let occurrence_base_label = point_label(snapshot, occurrence_base.to_gui());
         seeds.insert(
             feature.id(),
             GuiCircularPatternEditSeed {
                 sources: recipe.sources.clone(),
                 count: recipe.count,
                 angle_degrees,
-                spacing: recipe.spacing,
-                axis_ref: recipe.axis_ref,
+                spacing: recipe.spacing.to_gui(),
+                axis_ref: recipe.axis_ref.to_gui(),
                 axis_origin: recipe.origin,
                 axis_direction: recipe.direction,
                 axis_label,
                 mid_plane: recipe.mid_plane,
-                orientation: recipe.orientation,
-                base_point: recipe.base_point,
+                orientation: recipe.orientation.to_gui(),
+                base_point: recipe.base_point.to_gui(),
                 base_point_label,
-                irregular_members: recipe.irregular_members.clone(),
-                compute_method: recipe.compute_method,
+                irregular_members: recipe.irregular_members.clone().to_gui(),
+                compute_method: recipe.compute_method.to_gui(),
                 boundary_face,
                 boundary_label,
                 offset_mm,
-                inclusion,
-                occurrence_base,
+                inclusion: inclusion.to_gui(),
+                occurrence_base: occurrence_base.to_gui(),
                 occurrence_base_label,
             },
         );
@@ -86,8 +87,8 @@ pub(super) fn request_to_inputs(
         .map(|face_key| CircularPatternExtents {
             boundary_face: Some(face_key.clone()),
             offset_cm: request.offset_mm / 10.0,
-            inclusion: request.inclusion,
-            occurrence_base: request.occurrence_base,
+            inclusion: request.inclusion.from_gui(),
+            occurrence_base: request.occurrence_base.from_gui(),
         });
     Some(CircularPatternInputs {
         sources: request.sources.clone(),
@@ -95,14 +96,14 @@ pub(super) fn request_to_inputs(
         angle_radians: request.angle_degrees.to_radians(),
         origin: axis.origin,
         direction: axis.direction,
-        axis_ref: request.axis_ref,
+        axis_ref: request.axis_ref.from_gui(),
         mid_plane: request.mid_plane,
-        spacing: request.spacing,
+        spacing: request.spacing.from_gui(),
         suppressed: BTreeSet::new(),
-        orientation: request.orientation,
-        base_point: request.base_point,
-        irregular_members: request.irregular_members.clone(),
-        compute_method: request.compute_method,
+        orientation: request.orientation.from_gui(),
+        base_point: request.base_point.from_gui(),
+        irregular_members: request.irregular_members.clone().from_gui(),
+        compute_method: request.compute_method.from_gui(),
         extents,
     })
 }

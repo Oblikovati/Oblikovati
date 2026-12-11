@@ -5,7 +5,7 @@ pub mod types;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 pub use types::{
     GuiFreeformMirrorAction, GuiFreeformMirrorPick, GuiFreeformMirrorPreview,
     GuiFreeformMirrorPreviewState, GuiFreeformMirrorRequest, GuiFreeformMirrorTarget,

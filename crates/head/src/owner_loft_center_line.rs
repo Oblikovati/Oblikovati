@@ -2,6 +2,7 @@
 //! Keep the selected Center Line attached to its authored sketch curve.
 use super::*;
 use crate::owner::owner_blend::owner_sweep::ray_hits_segment;
+use crate::runtime::gui_dto_bridge::ToGui;
 
 pub(super) struct CenterLinePick {
     pub(super) source: SketchLoftCenterLine,
@@ -162,9 +163,9 @@ pub(in crate::owner) fn loft_edits(
                 Some((
                     feature.id(),
                     GuiLoftEditSeed {
-                        output: recipe.output,
+                        output: recipe.output.to_gui(),
                         path_mode,
-                        takeoff: recipe.takeoff,
+                        takeoff: recipe.takeoff.to_gui(),
                     },
                 ))
             }

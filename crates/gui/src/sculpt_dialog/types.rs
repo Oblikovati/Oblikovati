@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI actions, preview state, and edit seeds for Part Surface Sculpt (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    sculpt::{SculptOperation, SculptSurfaceSelection, SculptSurfaceSide},
+use crate::declarative::view_models::feature::{
+    SculptOperation, SculptSurfaceSelection, SculptSurfaceSide,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Which selection slot in the Sculpt dialog receives the next pick.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -3,6 +3,7 @@
 use super::*;
 use crate::HeadDimensionAnnotation;
 use crate::owner::owner_blend::owner_sweep::ray_segment_fraction;
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_automation::{loft_definition, replace_loft_section};
 use oblikovati_gui::{GuiDimensionLabelRole, GuiLoftPlacedView};
 use oblikovati_model::{feature::sketch_loft::ResolvedSketchLoft, sketch::SketchPlane};
@@ -79,7 +80,7 @@ impl_desktop_owner! {
             .filter(|draft| placement_is_active(draft, document, generation))?;
         let view = draft.placement.current?;
         Some(GuiLoftPlacedView {
-            section: view.section,
+            section: view.section.to_gui(),
             guide_length_mm: view.guide.length * 10.,
             area_mm2: std::f64::consts::PI * (view.radius * 10.).powi(2),
             editing: draft.placement.editing,

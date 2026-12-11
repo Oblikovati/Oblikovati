@@ -7,6 +7,7 @@ pub use types::{
     GuiRevolvePreviewState, GuiRevolveRequest,
 };
 
+use crate::declarative::view_models::feature::SketchRevolveDirection;
 use crate::{
     GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
@@ -19,10 +20,7 @@ use crate::{
     widget_abi,
 };
 use imgui::Ui;
-use oblikovati_model::{
-    feature::{FeatureId, sketch_revolve::SketchRevolveDirection},
-    sketch::SketchEntityId,
-};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, SketchLocalEntityId as SketchEntityId};
 
 const DIRECTIONS: [(SketchRevolveDirection, &str, IconGlyph); 4] = [
     (

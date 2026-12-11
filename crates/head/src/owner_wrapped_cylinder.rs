@@ -6,7 +6,7 @@ use oblikovati_martensite::WrappedCylinderSupportInfo;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::sketch_prism::{
-        PrismBoolean, ResolvedWrappedCylinderPrism, SketchPrismOutput, WrappedCylinderExtrudeKind,
+        ResolvedWrappedCylinderPrism, SketchPrismOutput, WrappedCylinderExtrudeKind,
     },
     sketch::SketchEntityId,
 };
@@ -76,10 +76,10 @@ impl_desktop_owner! {
             );
         }
         let kind = match (preview.direction, preview.operation) {
-            (GuiExtrudeDirection::Positive, None | Some(PrismBoolean::Join)) => {
+            (GuiExtrudeDirection::Positive, None | Some(oblikovati_gui::declarative::view_models::feature::PrismBoolean::Join)) => {
                 WrappedCylinderExtrudeKind::Boss
             }
-            (GuiExtrudeDirection::Negative, None | Some(PrismBoolean::Cut)) => {
+            (GuiExtrudeDirection::Negative, None | Some(oblikovati_gui::declarative::view_models::feature::PrismBoolean::Cut)) => {
                 WrappedCylinderExtrudeKind::Pocket
             }
             (dir, op) => {

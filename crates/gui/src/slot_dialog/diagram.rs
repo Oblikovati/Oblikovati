@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive live cross-section diagram for the Part Modify Slot Properties panel.
+use crate::declarative::view_models::feature::SlotShape;
 use crate::feature_properties::fastener_common::{
     CrossSectionParams, DIAGRAM_DIM, DIAGRAM_OUTLINE, draw_cross_section_profile,
     draw_diagram_frame,
 };
 use crate::{GuiHoleSeatKind, GuiHoleTermination};
 use imgui::Ui;
-use oblikovati_model::feature::slot::SlotShape;
 
 pub(super) struct SlotDiagramSpec<'a> {
     pub shape: SlotShape,

@@ -4,15 +4,15 @@ use super::types::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPickTarget, GuiFreeformCylinderPreview,
 };
 use super::{FreeformCylinderDialog, parse_cylinder_faces};
+use crate::declarative::view_models::feature::{
+    FreeformCylinderDirection, MAX_CYLINDER_FACES, MIN_CYLINDER_DIAMETER_FACES,
+};
 use crate::feature_properties::freeform::{
     FREEFORM_LABEL_COL_WIDTH, draw_count_row, draw_failed_preview, draw_length_row,
     draw_two_way_toggle, draw_xyz_symmetry,
 };
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::{
-    FreeformCylinderDirection, MAX_CYLINDER_FACES, MIN_CYLINDER_DIAMETER_FACES,
-};
 
 impl FreeformCylinderDialog {
     pub(super) fn draw_controls(

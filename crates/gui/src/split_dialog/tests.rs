@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::declarative::view_models::feature::HoleOriginPlane;
 use oblikovati_foundation::DocumentSketchId;
 use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
-use oblikovati_model::feature::hole::HoleOriginPlane;
 
 #[test]
 fn split_dialog_mode_switch_and_all_faces_clear() {

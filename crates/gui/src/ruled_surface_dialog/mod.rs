@@ -3,14 +3,11 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{RuledSurfaceType, RuledSurfaceVector};
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    ruled_surface::{RuledSurfaceType, RuledSurfaceVector},
-    work_axis::WorkAxisReference,
-};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 pub use types::{
     GuiRuledSurfaceAction, GuiRuledSurfaceArrow, GuiRuledSurfaceEditSeed, GuiRuledSurfacePick,
     GuiRuledSurfacePickTarget, GuiRuledSurfacePreview, GuiRuledSurfacePreviewState,

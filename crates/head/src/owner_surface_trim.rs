@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, highlighted two-region preview, and commit for Surface Trim (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 #[path = "owner_surface_trim_pick.rs"]
 mod pick;
 
@@ -72,9 +73,9 @@ pub(in crate::owner) fn edit_seeds(
             Some((
                 feature.id(),
                 GuiSurfaceTrimEditSeed {
-                    tool: recipe.tool,
+                    tool: recipe.tool.to_gui(),
                     target_body: recipe.target_body,
-                    remove_side: recipe.remove_side,
+                    remove_side: recipe.remove_side.to_gui(),
                 },
             ))
         })
@@ -152,7 +153,7 @@ impl_desktop_owner! {
                 let state = &mut self.create_features.surface_trim;
                 state.active = true;
                 state.editing = request.feature;
-                state.active_tool = request.tool.clone();
+                state.active_tool = request.tool.clone().from_gui();
                 let result = self.preview_surface_trim(&request);
                 self.create_features.surface_trim.preview =
                     Some(SurfaceTrimPreview { request, result });
@@ -199,9 +200,9 @@ impl_desktop_owner! {
         request: &GuiSurfaceTrimRequest,
     ) -> Result<SurfaceTrimOutcome, String> {
         let (Some(tool), Some(target_body), Some(remove_side)) = (
-            request.tool.clone(),
+            request.tool.clone().from_gui(),
             request.target_body.clone(),
-            request.remove_side,
+            request.remove_side.from_gui(),
         ) else {
             self.clear_extrusion_preview();
             return Ok(SurfaceTrimOutcome::Incomplete);

@@ -55,7 +55,7 @@ pub use datum_ref::{DATUM_REF_V2_PREFIX, DatumReference};
 pub use datum_refs::{
     DatumFeatureId, DocumentSketchId, FeatureReadFootprint, FeatureReadKey, SharedCause,
     SketchConstraintId, SketchLocalEntityId, WorkAxisReference, WorkPlaneFaceReference,
-    WorkPlaneOrigin, WorkPointReference,
+    WorkPlaneOrigin, WorkPlaneReference, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
 pub use diagnostic_shading::{

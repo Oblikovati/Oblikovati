@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bounding-box, green envelope mesh, and ray-hit helpers for Assembly Simplify previews.
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_gui::{GuiAssemblySimplifyRequest, GuiSimplifyRequest};
 use oblikovati_model::feature::simplify::{
     SimplifyBodyMode, SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval,
@@ -228,20 +229,20 @@ pub(super) fn placeholder_part_request(document: u64, generation: u64) -> GuiSim
         document,
         generation,
         feature: None,
-        preset: SimplifyPreset::ModerateDetail,
-        body_mode: SimplifyBodyMode::Exclude,
+        preset: SimplifyPreset::ModerateDetail.to_gui(),
+        body_mode: SimplifyBodyMode::Exclude.to_gui(),
         selected_bodies: Vec::new(),
         exclude_by_size: false,
         max_diagonal_cm: 20.0,
-        envelope_mode: SimplifyEnvelopeMode::None,
-        envelope_type: SimplifyEnvelopeType::OrthogonalBoundingBox,
+        envelope_mode: SimplifyEnvelopeMode::None.to_gui(),
+        envelope_type: SimplifyEnvelopeType::OrthogonalBoundingBox.to_gui(),
         envelope_bodies: Vec::new(),
-        remove_holes: SimplifyFeatureRemoval::default(),
-        remove_fillets: SimplifyFeatureRemoval::default(),
-        remove_chamfers: SimplifyFeatureRemoval::default(),
-        remove_pockets: SimplifyFeatureRemoval::default(),
-        remove_embosses: SimplifyFeatureRemoval::default(),
-        remove_tunnels: SimplifyRemovalMode::None,
+        remove_holes: SimplifyFeatureRemoval::default().to_gui(),
+        remove_fillets: SimplifyFeatureRemoval::default().to_gui(),
+        remove_chamfers: SimplifyFeatureRemoval::default().to_gui(),
+        remove_pockets: SimplifyFeatureRemoval::default().to_gui(),
+        remove_embosses: SimplifyFeatureRemoval::default().to_gui(),
+        remove_tunnels: SimplifyRemovalMode::None.to_gui(),
         fill_internal_voids: false,
         remove_internal_bodies: false,
         preview_hidden: false,

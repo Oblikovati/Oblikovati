@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Thicken/Offset Properties panel (#3918).
-use oblikovati_model::feature::{
-    FeatureId,
-    thicken_offset::{
-        ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
-        ThickenOutputMode,
-    },
+use crate::declarative::view_models::feature::{
+    ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
+    ThickenOutputMode,
 };
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Saved authored settings of an existing Thicken/Offset feature for browser Edit Feature hydration.
 #[derive(Clone, Debug, PartialEq)]

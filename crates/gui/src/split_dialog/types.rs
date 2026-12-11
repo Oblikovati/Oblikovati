@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Split Properties panel (#3918).
-use oblikovati_model::feature::{
-    FeatureId,
-    split::{SplitKeepSide, SplitMode, SplitTool},
-};
+use crate::declarative::view_models::feature::{SplitKeepSide, SplitMode, SplitTool};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active geometry selector in the Split Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

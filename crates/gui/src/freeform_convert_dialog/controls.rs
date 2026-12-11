@@ -3,11 +3,11 @@
 use super::FreeformConvertDialog;
 use super::types::{GuiFreeformConvertPreview, GuiFreeformConvertSpacing, parse_deviation_mm};
 use crate::GuiCommandState;
+use crate::declarative::view_models::feature::MAX_BOX_FACES;
 use crate::feature_properties::freeform::{draw_count_row, draw_failed_preview, selector_pill};
 use crate::freeform_box_dialog::parse_faces_count;
 use crate::widget_abi;
 use imgui::Ui;
-use oblikovati_model::feature::freeform::MAX_BOX_FACES;
 
 const LABEL_COL_WIDTH: f32 = 84.0;
 

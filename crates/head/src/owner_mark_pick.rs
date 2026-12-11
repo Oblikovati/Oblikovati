@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, viewport face/sketch picking, and connected face chaining for Part Modify Mark (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_gui::{GuiMarkEditSeed, GuiMarkFacePick, GuiMarkGeometrySet, GuiMarkSketchPick};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -30,13 +31,13 @@ pub(in crate::owner) fn edit_seeds(
                         .map(|set| GuiMarkGeometrySet {
                             sketch: Some(set.sketch),
                             curves: set.curves.clone(),
-                            mark_type: set.mark_type,
+                            mark_type: set.mark_type.to_gui(),
                         })
                         .collect(),
-                    method: definition.method(),
+                    method: definition.method().to_gui(),
                     faces: definition.faces().to_vec(),
                     automatic_face_chain: definition.automatic_face_chain(),
-                    direction: definition.direction(),
+                    direction: definition.direction().to_gui(),
                 },
             ))
         })
@@ -59,10 +60,10 @@ impl_desktop_owner! {
             .preview
             .as_ref()
             .map(|p| (p.request.method, p.request.automatic_face_chain))
-            .unwrap_or((MarkMethod::ProjectToClosestFace, false));
+            .unwrap_or((MarkMethod::ProjectToClosestFace.to_gui(), false));
         let generation = self.workspace_session(document)?
             .generation();
-        if method == MarkMethod::WrapToFace {
+        if method.from_gui() == MarkMethod::WrapToFace {
             let allowed = oblikovati_session::selection::SelectionFilter::only([
                 oblikovati_session::selection::SelectionKind::Face,
             ]);

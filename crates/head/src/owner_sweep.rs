@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and accept the exact Sweep draft for the current document generation.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_api::{Error, client::Client, wire::featureargs::Sweep};
 use oblikovati_automation::{
     PartUpdateAccess, PreparedSweep, automatic_sweep, prepare_surface_sweep,
@@ -251,7 +252,7 @@ impl_desktop_owner! {
         let definition = sweep_definition(snapshot, id)?.clone();
         let definition = match &request.profile {
             GuiSweepProfile::Picked(profile) => definition
-                .with_profile(profile.clone())
+                .with_profile(profile.clone().from_gui())
                 .map_err(|cause| cause.to_string())?,
             _ => definition,
         };

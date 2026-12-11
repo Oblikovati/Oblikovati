@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{ExtrudeDialog, GuiCommandState, GuiShellAction};
 use crate::GuiExtrudeDirection;
+use crate::declarative::view_models::feature::PrismBoolean;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use imgui::Ui;
-use oblikovati_model::feature::sketch_prism::PrismBoolean;
 
 const OPERATIONS: [(Option<PrismBoolean>, &str, IconGlyph); 4] = [
     (Some(PrismBoolean::Join), "Join", IconGlyph::ExtrudeJoin),

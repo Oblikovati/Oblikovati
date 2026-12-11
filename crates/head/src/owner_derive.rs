@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Source inspection, live preview, edit seeds, and commit for Derived Part.
 use super::*;
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     DeriveInputs, PreparedDerivedPart, build_derived_part_definition,
     prepare_derived_part_definition, replace_derived_part,
@@ -51,14 +52,14 @@ pub(in crate::owner) fn edit_seeds(
                 GuiDeriveEditSeed {
                     source_path: definition.source_path().to_string(),
                     source_name: definition.source_name().to_string(),
-                    style: definition.style(),
+                    style: definition.style().to_gui(),
                     include_bodies: definition.include_bodies(),
                     include_sketches: definition.include_sketches(),
                     include_work_geometry: definition.include_work_geometry(),
                     include_parameters: definition.include_parameters(),
                     scale: format_scale(definition.scale()),
                     mirror: definition.mirror(),
-                    mirror_plane: definition.mirror_plane(),
+                    mirror_plane: definition.mirror_plane().to_gui(),
                     link_face_color: definition.link_face_color(),
                     link_sketch_format: definition.link_sketch_format(),
                     show_all_objects: definition.show_all_objects(),
@@ -85,14 +86,14 @@ fn derive_inputs(request: &GuiDeriveRequest) -> DeriveInputs<'_> {
     DeriveInputs {
         source_path: &request.source_path,
         source_name: &request.source_name,
-        style: request.style,
+        style: request.style.from_gui(),
         include_bodies: request.include_bodies,
         include_sketches: request.include_sketches,
         include_work_geometry: request.include_work_geometry,
         include_parameters: request.include_parameters,
         scale: &request.scale,
         mirror: request.mirror,
-        mirror_plane: request.mirror_plane,
+        mirror_plane: request.mirror_plane.from_gui(),
         link_face_color: request.link_face_color,
         link_sketch_format: request.link_sketch_format,
         show_all_objects: request.show_all_objects,

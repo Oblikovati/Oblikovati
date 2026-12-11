@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surface boundary edge picking, Edge Chain highlighting, and To-termination picking for Extend Surface (#3918).
 use crate::owner::browser_selection::ChosenModelEdge;
+use crate::runtime::gui_dto_bridge::ToGui;
 use oblikovati_gui::GuiExtendSurfacePick;
 use oblikovati_model::feature::{FeatureId, extend_surface::ExtendSurfaceTermination};
 
@@ -113,7 +114,7 @@ impl_desktop_owner! {
             sequence: self.create_features.extend_surface.pick_seq,
             target_body: None,
             edges: Vec::new(),
-            termination: Some(termination),
+            termination: Some(termination.to_gui()),
         });
         Ok(Some(true))
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, Existing/New face picking, highlighting, preview, and commits for Part Surface Replace Face (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::{
     PreparedReplaceFace, ReplaceFaceFeatureInputs, build_replace_face_definition,
     prepare_replace_face_definition, replace_replace_face,
@@ -60,7 +61,7 @@ pub(in crate::owner) fn edit_seeds(
                 GuiReplaceFaceEditSeed {
                     body: recipe.body,
                     existing_faces: recipe.existing_faces,
-                    new_faces: recipe.new_faces,
+                    new_faces: recipe.new_faces.to_gui(),
                     automatic_face_chain: recipe.automatic_face_chain,
                 },
             ))
@@ -297,7 +298,7 @@ impl_desktop_owner! {
         let inputs = ReplaceFaceFeatureInputs {
             body,
             existing_faces: request.existing_faces.clone(),
-            new_faces: request.new_faces.clone(),
+            new_faces: request.new_faces.clone().from_gui(),
             automatic_face_chain: request.automatic_face_chain,
         };
         let commit = match request.feature {

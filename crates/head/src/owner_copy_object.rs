@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, body picking, live preview, and commit for Part Modify Copy Object (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_copy_object_seed.rs"]
 mod seed;
 
@@ -172,7 +173,7 @@ impl_desktop_owner! {
         request: &GuiCopyObjectRequest,
     ) -> Result<CopyObjectOutcome, String> {
         if request.source_bodies.is_empty()
-            || (request.method == CopyObjectMethod::JoinExisting
+            || (request.method.from_gui() == CopyObjectMethod::JoinExisting
                 && request.existing_target.is_none())
         {
             self.clear_extrusion_preview();

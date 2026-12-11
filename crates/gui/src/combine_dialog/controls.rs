@@ -3,9 +3,9 @@
 use super::types::{GuiCombineAction, GuiCombinePickMode, GuiCombinePreview};
 use super::{CombineDialog, EDIT_ERROR_TITLE};
 use crate::GuiShellAction;
+use crate::declarative::view_models::feature::CombineOperation;
 use crate::widget_abi;
 use imgui::Ui;
-use oblikovati_model::feature::combine::CombineOperation;
 
 impl CombineDialog {
     pub(super) fn draw_input_geometry(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {

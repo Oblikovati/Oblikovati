@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types for Assembly Simplify presets, requests, and live summaries.
-use oblikovati_model::feature::simplify::{
+use crate::declarative::view_models::feature::{
     SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval, SimplifyRemovalMode,
 };
 

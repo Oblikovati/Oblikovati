@@ -4,6 +4,10 @@ pub mod assembly;
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    SimplifyBodyMode, SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval,
+    SimplifyPreset, SimplifyRecipe, SimplifyRemovalMode,
+};
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
 use crate::widget_abi;
@@ -13,13 +17,7 @@ pub use assembly::{
 };
 use imgui::Ui;
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::feature::{
-    FeatureId,
-    simplify::{
-        SimplifyBodyMode, SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval,
-        SimplifyPreset, SimplifyRecipe, SimplifyRemovalMode,
-    },
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiSimplifyAction, GuiSimplifyBodySummary, GuiSimplifyEditSeed, GuiSimplifyPick,
     GuiSimplifyPickMode, GuiSimplifyPreview, GuiSimplifyPreviewState, GuiSimplifyRequest,

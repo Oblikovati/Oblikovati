@@ -2,10 +2,10 @@
 //! Selector pills, removal-region flip control, and OK/Apply/Cancel footer for Trim Surface (#3918).
 use super::SurfaceTrimDialog;
 use super::types::{GuiSurfaceTrimAction, GuiSurfaceTrimPickMode};
+use crate::declarative::view_models::feature::{HoleOriginPlane, SurfaceTrimTool};
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{hole::HoleOriginPlane, surface_trim::SurfaceTrimTool};
 
 impl SurfaceTrimDialog {
     pub(super) fn draw_cutting_tool_row(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {

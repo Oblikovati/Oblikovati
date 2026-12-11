@@ -176,7 +176,6 @@ fn live_preview_emits_shaded_triangles_and_3d_manipulator_cues_and_browser_layer
 #[test]
 fn freeform_convert_to_nurbs_commits_conformal_bspline_surface_with_undo_redo() {
     use oblikovati_gui::{GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxRequest};
-    use oblikovati_model::feature::freeform::FreeformBoxDirection;
     use oblikovati_model::feature::non_parametric_base::NonParametricBaseOutputType;
     use oblikovati_model::feature::work_plane::{WorkPlaneOrigin, WorkPlaneReference};
 
@@ -196,7 +195,7 @@ fn freeform_convert_to_nurbs_commits_conformal_bspline_surface_with_undo_redo() 
                 length_faces: 2,
                 width_faces: 2,
                 height_faces: 2,
-                direction: FreeformBoxDirection::OneSide,
+                direction: oblikovati_gui::declarative::view_models::feature::FreeformBoxDirection::OneSide,
                 symmetry_length: false,
                 symmetry_width: false,
                 symmetry_height: false,

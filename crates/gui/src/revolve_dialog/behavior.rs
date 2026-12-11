@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Behavior controls and Angle A options menu for the Revolution Properties panel.
 use super::{DIRECTIONS, RevolveDialog};
+use crate::declarative::view_models::feature::SketchRevolveDirection;
 use crate::{
     GuiRevolveExtent, GuiRevolvePreview,
     feature_properties::draw_error_badge,
@@ -9,7 +10,6 @@ use crate::{
     widget_abi,
 };
 use imgui::Ui;
-use oblikovati_model::feature::sketch_revolve::SketchRevolveDirection;
 
 const ANGLE_MENU: &str = "revolve-angle-a-options";
 const OPTIONS_BUTTON_WIDTH: f32 = 24.;

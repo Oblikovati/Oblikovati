@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit-seed hydration and automation-input conversion for Part Modify Chamfer v2 (#4046).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 use oblikovati_automation::ChamferV2Inputs;
 use oblikovati_gui::{GuiChamferPartialState, GuiChamferV2EditSeed, GuiChamferV2Request};
 use oblikovati_model::{
@@ -34,7 +35,7 @@ pub(super) fn edit_seeds(
                 to_start: format_mm(p.to_start_cm * 10.0),
                 chamfer_length: format_mm(p.chamfer_length_cm * 10.0),
                 to_end: format_mm(p.to_end_cm * 10.0),
-                driven: p.driven,
+                driven: p.driven.to_gui(),
             });
             Some((
                 feature.id(),
@@ -42,7 +43,7 @@ pub(super) fn edit_seeds(
                     generation,
                     body: definition.body().to_vec(),
                     edges: definition.edges().to_vec(),
-                    mode: opts.mode,
+                    mode: opts.mode.to_gui(),
                     distance,
                     distance2,
                     angle,
@@ -73,14 +74,14 @@ pub(super) fn request_to_inputs(
                 to_start_cm,
                 chamfer_length_cm,
                 to_end_cm,
-                driven: p.driven,
+                driven: p.driven.from_gui(),
             })
         }
     };
     Ok(ChamferV2Inputs {
         body,
         edges: request.edges.clone(),
-        mode: request.mode,
+        mode: request.mode.from_gui(),
         distance: request.distance.clone(),
         distance2: Some(request.distance2.clone()),
         angle_deg,

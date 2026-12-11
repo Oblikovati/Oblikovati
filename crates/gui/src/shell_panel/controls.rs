@@ -4,10 +4,10 @@ use super::{
     GuiShellOverrideSet, GuiShellPickMode, ShellV2State, parse_positive_mm, parse_positive_percent,
 };
 use crate::GuiShellAction;
-use imgui::{StyleColor, StyleVar, Ui};
-use oblikovati_model::feature::shell::{
+use crate::declarative::view_models::feature::{
     ShellApproximationTolerance, ShellApproximationType, ShellDirection, ShellType,
 };
+use imgui::{StyleColor, StyleVar, Ui};
 
 const ACTIVE_BLUE: [f32; 4] = [0.24, 0.45, 0.78, 1.0];
 const PICK_TEAL: [f32; 4] = [0.18, 0.56, 0.62, 1.0];

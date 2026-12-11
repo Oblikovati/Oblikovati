@@ -101,7 +101,7 @@ pub struct GuiExtrudePreview {
     pub distance: String,
     pub second_distance: Option<String>,
     pub direction: crate::GuiExtrudeDirection,
-    pub operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    pub operation: Option<crate::declarative::view_models::feature::PrismBoolean>,
     pub target_body: Option<String>,
     pub reference_extent: Option<GuiExtrudeReferenceExtent>,
     pub flip_side_to_cut: bool,

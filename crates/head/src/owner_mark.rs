@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Eligibility checks, preview, and transactional commit for Part Modify Mark (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_mark_pick.rs"]
 mod pick;
 
@@ -206,7 +207,7 @@ impl_desktop_owner! {
                 (!set.curves.is_empty()).then(|| MarkGeometrySet {
                     sketch,
                     curves: set.curves.clone(),
-                    mark_type: set.mark_type,
+                    mark_type: set.mark_type.from_gui(),
                 })
             })
             .collect();
@@ -214,7 +215,7 @@ impl_desktop_owner! {
             self.clear_extrusion_preview();
             return Ok(MarkOutcome::Incomplete);
         }
-        if request.method == MarkMethod::WrapToFace && request.faces.is_empty() {
+        if request.method.from_gui() == MarkMethod::WrapToFace && request.faces.is_empty() {
             self.clear_extrusion_preview();
             return Ok(MarkOutcome::Incomplete);
         }
@@ -225,10 +226,10 @@ impl_desktop_owner! {
         let inputs = MarkFeatureInputs {
             body,
             geometry_sets,
-            method: request.method,
+            method: request.method.from_gui(),
             faces: request.faces.clone(),
             automatic_face_chain: request.automatic_face_chain,
-            direction: request.direction,
+            direction: request.direction.from_gui(),
         };
         let commit = match request.feature {
             None => {

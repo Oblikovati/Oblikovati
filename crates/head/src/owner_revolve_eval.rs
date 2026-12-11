@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Private Revolve preview evaluation and checkpointed commit helpers.
 use super::*;
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_api::Error;
 use oblikovati_automation::{
     PartUpdateAccess, REVOLVE_ANGLE_ROLE, REVOLVE_SECOND_ANGLE_ROLE, RevolveInputs,
@@ -48,7 +49,7 @@ impl_desktop_owner! {
                     .map_err(|cause| cause.to_string())
             })
             .transpose()?;
-        let second = (request.direction == SketchRevolveDirection::Asymmetric)
+        let second = (request.direction.from_gui() == SketchRevolveDirection::Asymmetric)
             .then_some(request.second_angle.as_str());
         let prepared = prepare_revolve_definition(
             snapshot,
@@ -58,11 +59,11 @@ impl_desktop_owner! {
                 selection,
                 axis: request.axis,
                 full: request.extent == GuiRevolveExtent::Full,
-                direction: request.direction,
+                direction: request.direction.from_gui(),
                 angle: &request.angle,
                 second_angle: second,
                 surface: request.output.is_surface(),
-                boolean_target,
+                boolean_target: boolean_target.map(|(op, key)| (op.from_gui(), key)),
             },
         )
         .map_err(|cause| cause.to_string())?;
@@ -132,7 +133,7 @@ impl_desktop_owner! {
         }
         if full {
             edited = edited.with_full_turn();
-        } else if request.direction == SketchRevolveDirection::Asymmetric {
+        } else if request.direction.from_gui() == SketchRevolveDirection::Asymmetric {
             let parsed_second =
                 parse_positive_turn_angle(snapshot, &request.second_angle, "revolve angle B")
                     .map_err(|cause| cause.to_string())?;
@@ -152,7 +153,7 @@ impl_desktop_owner! {
                 .with_asymmetric_angle(second)
                 .map_err(|cause| cause.to_string())?;
         } else {
-            edited = edited.with_direction(request.direction);
+            edited = edited.with_direction(request.direction.from_gui());
         }
         if request.output.is_surface() {
             edited = edited.with_surface_output(true);
@@ -165,7 +166,7 @@ impl_desktop_owner! {
                 }
             };
             edited = edited
-                .with_boolean_target(operation, key)
+                .with_boolean_target(operation.from_gui(), key)
                 .map_err(|cause| cause.to_string())?;
         } else {
             edited = edited.without_boolean_target();

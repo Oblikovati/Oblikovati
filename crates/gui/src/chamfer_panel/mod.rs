@@ -3,12 +3,10 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{ChamferDrivenDimension, ChamferMode};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    chamfer_options::{ChamferDrivenDimension, ChamferMode},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiChamferPartialState, GuiChamferPickMode, GuiChamferTab, GuiChamferV2Action,
     GuiChamferV2EditSeed, GuiChamferV2Pick, GuiChamferV2Preview, GuiChamferV2PreviewState,

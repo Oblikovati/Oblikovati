@@ -3,12 +3,12 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    FilletAdvancedOptions, FilletContinuity, FilletMode,
+};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    fillet_options::{FilletAdvancedOptions, FilletContinuity, FilletMode},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiFilletCornerSetback, GuiFilletEdgeSet, GuiFilletSelectionMode, GuiFilletSharedVertex,
     GuiFilletV2Action, GuiFilletV2EditSeed, GuiFilletV2Pick, GuiFilletV2Preview,

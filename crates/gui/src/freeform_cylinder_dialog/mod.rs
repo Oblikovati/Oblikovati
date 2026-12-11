@@ -3,12 +3,12 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    FreeformCylinderDirection, MAX_CYLINDER_FACES, MIN_CYLINDER_DIAMETER_FACES,
+};
 use crate::feature_properties::freeform::{FreeformDialogShell, FreeformPlanePlacement};
 use crate::feature_properties::freeform_macros::impl_freeform_primitive_dialog;
 use crate::freeform_box_dialog::parse_length_cm;
-use oblikovati_model::feature::freeform::{
-    FreeformCylinderDirection, MAX_CYLINDER_FACES, MIN_CYLINDER_DIAMETER_FACES,
-};
 pub use types::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
     GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,

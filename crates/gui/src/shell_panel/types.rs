@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for Part Modify Shell v2 (types, directions, overrides, approximation, #4106).
+use crate::declarative::view_models::feature::{ShellDirection, ShellOptions};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    shell::{ShellDirection, ShellOptions},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// One face-specific thickness override row in the Shell Properties panel.
 #[derive(Clone, Debug, PartialEq, Eq)]

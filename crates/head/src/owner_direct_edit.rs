@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, face/solid picking, live scale preview, and commits for Direct Edit (#3918).
+use crate::runtime::gui_dto_bridge::{FromGui, ToGui};
 #[path = "owner_direct_edit_seed.rs"]
 mod seed;
 
@@ -146,7 +147,7 @@ impl_desktop_owner! {
             document,
             generation,
             sequence: self.create_features.direct_edit.pick_seq,
-            filter,
+            filter: filter.to_gui(),
             body,
             face,
             anchor_pixels: None,
@@ -216,7 +217,7 @@ impl_desktop_owner! {
                 Ok(false)
             }
             GuiDirectEditAction::SetFilter(filter) => {
-                self.create_features.direct_edit.filter = filter;
+                self.create_features.direct_edit.filter = filter.from_gui();
                 Ok(false)
             }
             GuiDirectEditAction::ClearSelection => {
@@ -238,7 +239,7 @@ impl_desktop_owner! {
                 let request = *request;
                 self.require_direct_edit_generation(&request)?;
                 self.create_features.direct_edit.active = true;
-                self.create_features.direct_edit.filter = request.filter;
+                self.create_features.direct_edit.filter = request.filter.from_gui();
                 let result = self.preview_direct_edit(&request);
                 self.create_features.direct_edit.preview =
                     Some(DirectEditPreview { request, result });
@@ -307,7 +308,7 @@ impl_desktop_owner! {
                 DirectEditCommit::Edit(id, Box::new(edited))
             }
         };
-        if request.mode != DirectEditMode::Scale {
+        if request.mode.from_gui() != DirectEditMode::Scale {
             self.clear_extrusion_preview();
             return Ok(DirectEditOutcome::Ready(commit));
         }

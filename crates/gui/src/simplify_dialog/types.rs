@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, preview, and edit-seed types for Part Simplify (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    simplify::{
-        SimplifyBodyMode, SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval,
-        SimplifyPreset, SimplifyRemovalMode,
-    },
+use crate::declarative::view_models::feature::{
+    SimplifyBodyMode, SimplifyEnvelopeMode, SimplifyEnvelopeType, SimplifyFeatureRemoval,
+    SimplifyPreset, SimplifyRemovalMode,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Which Simplify body selector currently receives 3D viewport body clicks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

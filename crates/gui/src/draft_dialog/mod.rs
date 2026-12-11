@@ -3,14 +3,13 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    DraftAngleMode, DraftMode, DraftPartingTool, HoleOriginPlane,
+};
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    draft::{DraftAngleMode, DraftMode, DraftPartingTool},
-    hole::HoleOriginPlane,
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiDraftAction, GuiDraftEditSeed, GuiDraftPick, GuiDraftPickTarget, GuiDraftPreview,
     GuiDraftPreviewState, GuiDraftRequest,

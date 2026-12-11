@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for Part Modify Chamfer v2 (modes, partial edges, Apply, error recovery, #4046).
+use crate::declarative::view_models::feature::{ChamferDrivenDimension, ChamferMode};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    chamfer_options::{ChamferDrivenDimension, ChamferMode},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active tab inside the Chamfer Properties dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

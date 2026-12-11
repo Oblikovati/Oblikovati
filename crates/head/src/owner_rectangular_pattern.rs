@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, live B-rep preview, and commit for Part Rectangular Pattern (#3918).
+use crate::runtime::gui_dto_bridge::ToGui;
 #[path = "owner_rectangular_pattern_pick.rs"]
 mod pick;
 #[path = "owner_rectangular_pattern_seed.rs"]
@@ -131,7 +132,7 @@ impl_desktop_owner! {
                 self.publish_rectangular_pattern_pick(
                     document,
                     target,
-                    GuiRectangularPatternPickPayload::Direction(dir),
+                    GuiRectangularPatternPickPayload::Direction(dir.to_gui()),
                 )?;
                 Ok(true)
             }
@@ -142,7 +143,7 @@ impl_desktop_owner! {
                 self.publish_rectangular_pattern_pick(
                     document,
                     GuiPatternSelectionTarget::OccurrenceBase,
-                    GuiRectangularPatternPickPayload::OccurrenceBase(PatternPointRef::OriginCenter),
+                    GuiRectangularPatternPickPayload::OccurrenceBase(PatternPointRef::OriginCenter.to_gui()),
                 )?;
                 Ok(true)
             }

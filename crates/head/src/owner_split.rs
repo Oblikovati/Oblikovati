@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, preview, and commit for Part Modify Split (#3918).
+use crate::runtime::gui_dto_bridge::FromGui;
 #[path = "owner_split_pick.rs"]
 mod pick;
 #[path = "owner_split_seed.rs"]
@@ -119,7 +120,7 @@ impl_desktop_owner! {
             }
             GuiSplitAction::SetPickMode(pick_mode, split_mode) => {
                 self.create_features.split.pick_mode = pick_mode;
-                self.create_features.split.split_mode = split_mode;
+                self.create_features.split.split_mode = split_mode.from_gui();
                 Ok(false)
             }
             GuiSplitAction::Clear => {
@@ -135,7 +136,7 @@ impl_desktop_owner! {
                 self.require_split_generation(&request)?;
                 self.create_features.split.active = true;
                 self.create_features.split.editing = request.feature;
-                self.create_features.split.split_mode = request.mode;
+                self.create_features.split.split_mode = request.mode.from_gui();
                 let result = self.preview_split(&request);
                 self.create_features.split.preview = Some(SplitPreview { request, result });
                 Ok(true)
