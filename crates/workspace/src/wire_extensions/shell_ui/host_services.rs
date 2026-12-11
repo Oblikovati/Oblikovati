@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless session state and wire handlers for `addins.*`, `help.*`, `language.*`,
-//! `commandLine.*`, `logs.*`, `scripts.*`, and `wire.*` (#4217).
+//! `logs.*`, and `scripts.*` (#4217, #4308).
 
-use super::command_line::CommandLineState;
-use crate::{brep_host::TransientBrepStore, decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{LOAD_DISABLED, LOAD_ON_DEMAND, LOAD_ON_STARTUP},
     wire::*,
 };
 use oblikovati_foundation::{Instant, system_time_now};
-use oblikovati_model::keymap::Keymap;
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::{collections::BTreeMap, time::UNIX_EPOCH};
 
-/// Add-in registry/lifecycle/automation methods wired on `FileHost`.
+/// Add-in registry/lifecycle/automation methods wired on `WorkspaceHost` and `FileHost`.
 pub const ADDIN_METHODS: [&str; 6] = [
     METHOD_ADD_INS_LIST,
     METHOD_ADD_INS_GET,
@@ -25,31 +21,28 @@ pub const ADDIN_METHODS: [&str; 6] = [
     METHOD_ADD_INS_CALL_AUTOMATION,
 ];
 
-/// Help-routing methods wired on `FileHost`.
+/// Help-routing methods wired on `WorkspaceHost` and `FileHost`.
 pub const HELP_METHODS: [&str; 3] = [
     METHOD_HELP_REGISTER_CONTEXT,
     METHOD_HELP_DISPLAY,
     METHOD_HELP_PATH,
 ];
 
-/// Miscellaneous host/shell single-method namespaces wired on `FileHost`.
-pub const SHELL_MISC_METHODS: [&str; 6] = [
+/// Workspace-owned host/shell single-method namespaces (`language.info`, `logs.tail`, `ribbon.list`, `scripts.run`).
+pub const HOST_MISC_METHODS: [&str; 4] = [
     METHOD_LANGUAGE_INFO,
-    METHOD_COMMAND_LINE_SUBMIT,
     METHOD_LOGS_TAIL,
     METHOD_RIBBON_LIST,
     METHOD_SCRIPT_RUN,
-    METHOD_WIRE_OFFSET_PLANAR,
 ];
 
 const MAX_LOG_RECORDS: usize = 512;
 
-/// Headless state for add-in registry, help contexts, command line, and trace logs.
+/// Headless state for add-in registry, help contexts, and trace logs.
 pub(crate) struct HostServicesState {
     addins: Vec<AddInInfo>,
     help_contexts: BTreeMap<String, String>,
     last_help_topic: Option<(String, String)>,
-    command_line: CommandLineState,
     logs: Vec<LogRecord>,
     next_log_seq: u64,
     dropped_logs: u64,
@@ -63,7 +56,6 @@ impl Default for HostServicesState {
             addins: Vec::new(),
             help_contexts,
             last_help_topic: None,
-            command_line: CommandLineState::default(),
             logs: Vec::new(),
             next_log_seq: 1,
             dropped_logs: 0,
@@ -100,11 +92,8 @@ impl HostServicesState {
         });
     }
 
-    pub(crate) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn dispatch(
         &mut self,
-        files: &mut FileWorkspace<O, W, F>,
-        transient_brep: &mut TransientBrepStore<'_>,
-        keymap: Option<&Keymap>,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
@@ -123,10 +112,8 @@ impl HostServicesState {
             METHOD_LANGUAGE_INFO => Some(encode(&LanguageInfoResult {
                 locale: current_locale(),
             })),
-            METHOD_COMMAND_LINE_SUBMIT => Some(self.submit_command_line(files, keymap, request)),
             METHOD_LOGS_TAIL => Some(self.tail_logs(request)),
             METHOD_SCRIPT_RUN => Some(run_script(request)),
-            METHOD_WIRE_OFFSET_PLANAR => Some(offset_planar_wire(files, transient_brep, request)),
             _ => None,
         }
     }
@@ -248,17 +235,6 @@ impl HostServicesState {
         })
     }
 
-    fn submit_command_line<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-        &mut self,
-        files: &mut FileWorkspace<O, W, F>,
-        keymap: Option<&Keymap>,
-        request: &[u8],
-    ) -> Result<Vec<u8>, Error> {
-        let args: SubmitCommandLineArgs = decode(METHOD_COMMAND_LINE_SUBMIT, request)?;
-        let result = self.command_line.submit(files, keymap, &args.line);
-        encode(&result)
-    }
-
     fn tail_logs(&self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: LogsTailArgs = if request.is_empty() {
             LogsTailArgs::default()
@@ -344,71 +320,5 @@ fn run_script(request: &[u8]) -> Result<Vec<u8>, Error> {
         error: String::new(),
         duration_ms,
         ops,
-    })
-}
-
-fn offset_planar_wire<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
-    transient_brep: &mut TransientBrepStore<'_>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: OffsetPlanarWireArgs = decode(METHOD_WIRE_OFFSET_PLANAR, request)?;
-    if args.wire_index < 0 {
-        return Err(Error(format!(
-            "wire.offsetPlanar: wireIndex must be >= 0, got {}",
-            args.wire_index
-        )));
-    }
-    if !args.distance.is_finite() || args.distance == 0.0 {
-        return Err(Error(format!(
-            "wire.offsetPlanar: distance must be finite and non-zero, got {}",
-            args.distance
-        )));
-    }
-    let normal = args
-        .normal
-        .as_deref()
-        .ok_or_else(|| Error("wire.offsetPlanar: normal must be a 3-element vector".into()))?;
-    if normal.len() != 3 || !normal.iter().all(|v| v.is_finite()) {
-        return Err(Error(
-            "wire.offsetPlanar: normal must be a 3-element finite vector".into(),
-        ));
-    }
-    if normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2] <= 1e-18 {
-        return Err(Error(
-            "wire.offsetPlanar: normal vector must be non-zero".into(),
-        ));
-    }
-    if !matches!(
-        args.corner_closure.as_str(),
-        "" | "arc" | "round" | "miter" | "intersection"
-    ) {
-        return Err(Error(format!(
-            "wire.offsetPlanar: unknown cornerClosure {:?}",
-            args.corner_closure
-        )));
-    }
-    let handle = if args.handle > 0 {
-        transient_brep
-            .as_mut()
-            .copy_handle(args.handle)
-            .map_err(Error)?
-            .handle
-    } else {
-        let _active = crate::part_owner::active_part(files)?;
-        if args.body_index < 0 {
-            return Err(Error(format!(
-                "wire.offsetPlanar: bodyIndex must be >= 0, got {}",
-                args.body_index
-            )));
-        }
-        return Err(Error(format!(
-            "wire.offsetPlanar: no planar wire {} on body {}",
-            args.wire_index, args.body_index
-        )));
-    };
-    encode(&OffsetPlanarWireResult {
-        handle,
-        wires: None,
     })
 }

@@ -6,7 +6,7 @@ use oblikovati_api::{
 };
 
 pub(crate) fn list(key: RibbonKey) -> ListCommandsResult {
-    let ribbon = crate::ribbon::list(key.clone());
+    let ribbon = super::ribbon::list(key.clone());
     let mut commands = Vec::new();
     for tab in ribbon.tabs.unwrap_or_default() {
         for panel in tab.panels.unwrap_or_default() {

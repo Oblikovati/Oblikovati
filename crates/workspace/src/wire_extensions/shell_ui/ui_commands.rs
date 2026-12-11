@@ -3,14 +3,12 @@
 //! `commands.*`, and `interaction.*` routes (#4217).
 
 use super::parallel_envs::ParallelEnvsState;
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
     types::{BASE_ENVIRONMENT, Environment, RibbonKey, SKETCH_ENVIRONMENT},
     wire::*,
 };
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeMap;
 
 /// Cap an add-in's inline SVG icon payload (matches Go `maxInlineIconSVGBytes`).
@@ -85,14 +83,15 @@ impl Default for UiCommandsState {
 }
 
 impl UiCommandsState {
-    pub(crate) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn dispatch(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        builtin_commands: &dyn Fn() -> Result<Vec<CommandInfo>, Error>,
+        in_transaction: &dyn Fn() -> bool,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
         match method {
-            METHOD_UI_SEARCH => Some(self.search_commands(files, request)),
+            METHOD_UI_SEARCH => Some(self.search_commands(builtin_commands, request)),
             METHOD_UI_SET_CONTEXT_MENU => Some(self.set_context_menu(request)),
             METHOD_UI_GET_OBJECT_VISIBILITY => Some(encode(&self.object_visibility)),
             METHOD_UI_SET_OBJECT_VISIBILITY => Some(self.set_object_visibility(request)),
@@ -108,27 +107,30 @@ impl UiCommandsState {
             METHOD_UI_EXIT_PARALLEL_ENVIRONMENT => Some(self.exit_parallel_environment()),
             METHOD_UI_SET_WORKSPACE_LAYOUT => Some(self.set_workspace_layout(request)),
             METHOD_UI_GET_WORKSPACE_LAYOUT => Some(encode(&self.parallel_envs.workspace_layout())),
-            METHOD_COMMANDS_CREATE => Some(self.create_command(files, request)),
-            METHOD_COMMANDS_SET_STATE => Some(self.set_command_state(files, request)),
-            METHOD_COMMANDS_EXECUTE => Some(self.execute_command(files, request)),
-            METHOD_INTERACTION_STATE => Some(self.interaction_state(files)),
+            METHOD_COMMANDS_CREATE => Some(self.create_command(builtin_commands, request)),
+            METHOD_COMMANDS_SET_STATE => Some(self.set_command_state(builtin_commands, request)),
+            METHOD_COMMANDS_EXECUTE => Some(self.execute_command(builtin_commands, request)),
+            METHOD_INTERACTION_STATE => Some(self.interaction_state(in_transaction)),
             METHOD_INTERACTION_SET_NOTICE => Some(self.set_notice(request)),
             _ => None,
         }
     }
 
-    pub(crate) fn all_commands<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn has_custom_command(&self, id: &str) -> bool {
+        self.custom_commands.iter().any(|cmd| cmd.info.id == id)
+    }
+
+    pub(crate) fn is_builtin_disabled(&self, id: &str) -> bool {
+        self.builtin_command_states
+            .get(id)
+            .is_some_and(|(_, enabled, _)| *enabled == Some(false))
+    }
+
+    pub(crate) fn all_commands(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        builtin_commands: &dyn Fn() -> Result<Vec<CommandInfo>, Error>,
     ) -> Result<Vec<CommandInfo>, Error> {
-        let document = files
-            .workspace()
-            .active_document()
-            .map(|id| files.document_type(id))
-            .transpose()
-            .map_err(|error| Error(error.to_string()))?;
-        let key = crate::ribbon::key_for_document(document);
-        let mut commands = crate::commands_list::list(key).commands.unwrap_or_default();
+        let mut commands = builtin_commands()?;
         for cmd in &mut commands {
             cmd.enabled = true;
             if let Some((_, enabled, label)) = self.builtin_command_states.get(&cmd.id) {
@@ -147,14 +149,14 @@ impl UiCommandsState {
         Ok(commands)
     }
 
-    fn search_commands<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    fn search_commands(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        builtin_commands: &dyn Fn() -> Result<Vec<CommandInfo>, Error>,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: SearchCommandsArgs = decode(METHOD_UI_SEARCH, request)?;
         let needle = args.query.trim().to_ascii_lowercase();
-        let all = self.all_commands(files)?;
+        let all = self.all_commands(builtin_commands)?;
         let hits: Vec<CommandInfo> = if needle.is_empty() {
             all
         } else {
@@ -294,9 +296,9 @@ impl UiCommandsState {
         encode(&OKResult { ok: true })
     }
 
-    fn create_command<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    fn create_command(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        builtin_commands: &dyn Fn() -> Result<Vec<CommandInfo>, Error>,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: CreateCommandArgs = decode(METHOD_COMMANDS_CREATE, request)?;
@@ -335,7 +337,7 @@ impl UiCommandsState {
             }
         }
         if self
-            .all_commands(files)?
+            .all_commands(builtin_commands)?
             .iter()
             .any(|cmd| cmd.id == args.id)
         {
@@ -371,9 +373,9 @@ impl UiCommandsState {
         encode(&OKResult { ok: true })
     }
 
-    fn set_command_state<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    fn set_command_state(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        builtin_commands: &dyn Fn() -> Result<Vec<CommandInfo>, Error>,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: SetCommandStateArgs = decode(METHOD_COMMANDS_SET_STATE, request)?;
@@ -395,7 +397,7 @@ impl UiCommandsState {
             return encode(&OKResult { ok: true });
         }
         let exists = self
-            .all_commands(files)?
+            .all_commands(builtin_commands)?
             .iter()
             .any(|cmd| cmd.id == args.id);
         if !exists {
@@ -418,16 +420,16 @@ impl UiCommandsState {
         encode(&OKResult { ok: true })
     }
 
-    fn execute_command<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    fn execute_command(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        builtin_commands: &dyn Fn() -> Result<Vec<CommandInfo>, Error>,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: ExecuteCommandArgs = decode(METHOD_COMMANDS_EXECUTE, request)?;
         if args.id.trim().is_empty() {
             return Err(Error("commands.execute: id is required".into()));
         }
-        let all = self.all_commands(files)?;
+        let all = self.all_commands(builtin_commands)?;
         let Some(cmd) = all.iter().find(|cmd| cmd.id == args.id) else {
             return Err(Error(format!(
                 "commands.execute: unknown command {:?}",
@@ -443,21 +445,14 @@ impl UiCommandsState {
         encode(&OKResult { ok: true })
     }
 
-    fn interaction_state<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-        &self,
-        files: &FileWorkspace<O, W, F>,
-    ) -> Result<Vec<u8>, Error> {
-        let in_transaction = files
-            .workspace()
-            .active_document()
-            .and_then(|id| files.workspace().session(id).ok())
-            .is_some_and(|session| session.in_transaction());
+    fn interaction_state(&self, in_transaction: &dyn Fn() -> bool) -> Result<Vec<u8>, Error> {
+        let in_tx = in_transaction();
         let active_tool = self.active_tool.clone();
         encode(&InteractionState {
-            busy: !active_tool.is_empty() || in_transaction,
+            busy: !active_tool.is_empty() || in_tx,
             active_command: String::new(),
             active_tool,
-            in_transaction,
+            in_transaction: in_tx,
         })
     }
 

@@ -39,23 +39,3 @@ fn view_panel() -> RibbonPanelInfo {
         )],
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn presentation_tabs_keep_the_create_storyboard_and_view_panels() {
-        let tabs = tabs();
-        let panels = tabs[0].panels.as_ref().unwrap();
-        assert_eq!(tabs[0].name, "Presentation");
-        assert_eq!(tabs[1].name, "View");
-        assert_eq!(
-            panels
-                .iter()
-                .map(|panel| panel.name.as_str())
-                .collect::<Vec<_>>(),
-            ["Create", "Storyboard", "View"]
-        );
-    }
-}

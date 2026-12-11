@@ -2,11 +2,8 @@
 //! Headless session state and wire handlers for `environment.*`, `triad.*`,
 //! `manipulators.*`, and `windows.*` (#4217).
 
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{Error, types::WINDOW_NORMAL, wire::*};
-use oblikovati_model::identity::GuidSource;
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeMap;
 
 /// Built-in environment presets in gallery order (matches Go `renderer.EnvironmentGallery`).
@@ -107,11 +104,11 @@ impl Default for SceneGizmosState {
 }
 
 impl SceneGizmosState {
-    pub(crate) fn dispatch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn dispatch(
         &mut self,
-        files: &mut FileWorkspace<O, W, F>,
-        source: &mut dyn GuidSource,
-        version: &str,
+        list_tabs: &dyn Fn() -> Result<Vec<ViewTabInfo>, Error>,
+        activate_tab: &mut dyn FnMut(u64) -> Result<(), Error>,
+        close_tab: &mut dyn FnMut(u64, bool) -> Result<(), Error>,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
@@ -132,9 +129,19 @@ impl SceneGizmosState {
             METHOD_WINDOWS_LIST_FRAMES => Some(encode(&ListViewFramesResult {
                 frames: Some(vec![self.frame.clone()]),
             })),
-            METHOD_WINDOWS_LIST_TABS => Some(list_tabs(files)),
-            METHOD_WINDOWS_ACTIVATE_TAB => Some(activate_tab(files, request)),
-            METHOD_WINDOWS_CLOSE_TAB => Some(close_tab(files, source, version, request)),
+            METHOD_WINDOWS_LIST_TABS => {
+                Some(list_tabs().and_then(|tabs| encode(&ListViewTabsResult { tabs: Some(tabs) })))
+            }
+            METHOD_WINDOWS_ACTIVATE_TAB => Some(
+                decode::<ActivateViewTabArgs>(METHOD_WINDOWS_ACTIVATE_TAB, request)
+                    .and_then(|args| activate_tab(args.document))
+                    .and_then(|()| encode(&OKResult { ok: true })),
+            ),
+            METHOD_WINDOWS_CLOSE_TAB => Some(
+                decode::<CloseViewTabArgs>(METHOD_WINDOWS_CLOSE_TAB, request)
+                    .and_then(|args| close_tab(args.document, args.force))
+                    .and_then(|()| encode(&OKResult { ok: true })),
+            ),
             _ => None,
         }
     }
@@ -223,64 +230,4 @@ impl SceneGizmosState {
         }
         encode(&OKResult { ok: true })
     }
-}
-
-fn list_tabs<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
-) -> Result<Vec<u8>, Error> {
-    let mut tabs = Vec::new();
-    for id in files.workspace().documents() {
-        let info = files
-            .document_info(*id)
-            .map_err(|error| Error(error.to_string()))?;
-        tabs.push(ViewTabInfo {
-            document: info.id,
-            title: info.name,
-            active: info.active,
-            dirty: info.dirty,
-        });
-    }
-    encode(&ListViewTabsResult { tabs: Some(tabs) })
-}
-
-fn activate_tab<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: ActivateViewTabArgs = decode(METHOD_WINDOWS_ACTIVATE_TAB, request)?;
-    if !files.workspace().documents().contains(&args.document) {
-        return Err(Error(format!(
-            "windows.activateTab: no open document with id {}",
-            args.document
-        )));
-    }
-    files
-        .activate(args.document)
-        .map_err(|error| Error(error.to_string()))?;
-    encode(&OKResult { ok: true })
-}
-
-fn close_tab<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    source: &mut dyn GuidSource,
-    version: &str,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: CloseViewTabArgs = decode(METHOD_WINDOWS_CLOSE_TAB, request)?;
-    if !files.workspace().documents().contains(&args.document) {
-        return Err(Error(format!(
-            "windows.closeTab: no open document with id {}",
-            args.document
-        )));
-    }
-    if args.force {
-        files
-            .close_discarding_changes(args.document)
-            .map_err(|error| Error(error.to_string()))?;
-    } else {
-        files
-            .close_saving_changes(args.document, version, source)
-            .map_err(|error| Error(error.to_string()))?;
-    }
-    encode(&OKResult { ok: true })
 }
