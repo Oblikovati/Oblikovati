@@ -23,8 +23,10 @@ use oblikovati_bdd::{
     surfacing_state::resolve_bdd_feature, write_bdd_run_report,
 };
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{path::Path, sync::Mutex};
 use tempfile::TempDir;
+
+static DISPLAY_LOCK: Mutex<()> = Mutex::new(());
 
 fn call(proc: &AppProcess, method: &str, body: Value) -> Value {
     let raw = serde_json::to_vec(&body).expect("encode wire args");
@@ -59,6 +61,7 @@ fn verify_vulkan_capture(proc: &AppProcess, png_path: &Path) {
 
 #[test]
 fn wave4_surfacing_live_workflow_save_reopen_and_capture() {
+    let _guard = DISPLAY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let tmp = TempDir::new().expect("tempdir");
     let mut proc = AppProcess::spawn(LaunchMode::from_env(), &[]).expect("spawn live oblikovati");
     #[cfg(target_os = "linux")]
@@ -237,6 +240,7 @@ fn wave4_surfacing_live_workflow_save_reopen_and_capture() {
 
 #[test]
 fn wave4_surfacing_integration_feature_runs_live_when_available() {
+    let _guard = DISPLAY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let feature = resolve_bdd_feature("features/advanced-surfacing/integration.feature")
         .expect("resolve advanced-surfacing integration.feature");
     let Some(feature_path) = feature else {
@@ -246,6 +250,7 @@ fn wave4_surfacing_integration_feature_runs_live_when_available() {
         BddWorld::cucumber()
             .max_concurrent_scenarios(1)
             .with_writer(writer::Basic::stdout().summarized().normalized())
+            .with_default_cli()
             .fail_on_skipped()
             .after(|_, _, _, _, world| {
                 Box::pin(async move {
