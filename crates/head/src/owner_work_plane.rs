@@ -12,7 +12,6 @@ use oblikovati_model::{
         FeatureId,
         work_axis::{WorkAxisReference, WorkAxisReferenceExt},
         work_geometry::WorkPlaneDisplaySettings,
-        work_plane::WorkPlaneOrigin,
     },
     quantity::Dimension,
     sketch::SketchPlane,
@@ -335,9 +334,9 @@ pub(in crate::owner) fn preview_datum_plane(
 
 fn origin_kind_plane(kind: GuiOriginPlaneKind) -> SketchPlane {
     match kind {
-        GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY.plane(),
-        GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ.plane(),
-        GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ.plane(),
+        GuiOriginPlaneKind::Xy => oblikovati_model::sketch::SketchPlane::xy(),
+        GuiOriginPlaneKind::Xz => oblikovati_model::sketch::SketchPlane::xz(),
+        GuiOriginPlaneKind::Yz => oblikovati_model::sketch::SketchPlane::yz(),
     }
 }
 

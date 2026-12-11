@@ -58,7 +58,7 @@ fn resolve_freeform_plane(
     reference: &WorkPlaneReference,
 ) -> Result<SketchPlane, String> {
     match reference {
-        WorkPlaneReference::Origin(origin) => Ok(origin.plane()),
+        WorkPlaneReference::Origin(origin) => Ok(crate::sketch::SketchPlane::from_origin(*origin)),
         WorkPlaneReference::Feature(id) => datums.plane(*id).map_err(|cause| cause.to_string()),
         WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
             resolve_body_face(bodies, lineage, backend, face).map_err(|cause| cause.to_string())

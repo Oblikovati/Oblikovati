@@ -4,7 +4,6 @@
 
 mod assets;
 mod codec;
-mod color_scheme;
 mod package_codec;
 mod slice;
 mod storage_assets;
@@ -19,6 +18,6 @@ pub use assets::{
     TextureRepeat,
 };
 pub use codec::AssetCodec;
-pub use color_scheme::ColorSchemeRegistry;
+pub use oblikovati_command_core::ColorSchemeRegistry;
 pub use slice::AssetCommandSlice;
 pub use wire::{AssetChange, AssetWireService};

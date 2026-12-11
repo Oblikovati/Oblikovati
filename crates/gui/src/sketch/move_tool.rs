@@ -3,7 +3,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 const REJECTION_POPUP: &str = "Move could not be completed";
 const DIM_RELAX_POPUP: &str = "Relax Dimensions";

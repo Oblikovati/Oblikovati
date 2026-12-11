@@ -140,7 +140,7 @@ pub(crate) fn parse_deviation_mm(text: &str) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::GuiAuthoringContext;
-    use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
+    use oblikovati_foundation::WorkPlaneOrigin;
 
     #[test]
     fn parse_deviation_mm_accepts_comma_and_dot_formats() {

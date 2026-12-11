@@ -29,7 +29,10 @@ fn vertex_align_to_yz_plane_translates_vertex_onto_plane() {
         .expect("expected corner vertex hit");
     assert!((picked[0] - (-3.75)).abs() < 1e-6);
 
-    let yz = AlignPlaneFrame::from_sketch_plane(&WorkPlaneOrigin::YZ.plane(), "YZ Plane");
+    let yz = AlignPlaneFrame::from_sketch_plane(
+        &oblikovati_model::sketch::SketchPlane::yz(),
+        "YZ Plane",
+    );
     let tx = compute_vertex_align_transform(picked, &yz, false);
     let moved = tx.apply_point(picked);
     assert!(
@@ -49,7 +52,10 @@ fn symmetry_plane_pick_and_align_to_xz_plane_rotates_normal() {
         .expect("expected length symmetry plane hit");
     assert_eq!(picked.frame.label, "Length Symmetry");
 
-    let xz = AlignPlaneFrame::from_sketch_plane(&WorkPlaneOrigin::XZ.plane(), "XZ Plane");
+    let xz = AlignPlaneFrame::from_sketch_plane(
+        &oblikovati_model::sketch::SketchPlane::xz(),
+        "XZ Plane",
+    );
     let tx = compute_plane_align_transform(&picked.frame, &xz, false);
     let aligned_n = tx.apply_dir(picked.frame.normal);
     assert!((dot3(aligned_n, xz.normal) - 1.0).abs() < 1e-6);

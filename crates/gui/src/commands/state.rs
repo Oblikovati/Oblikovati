@@ -30,7 +30,7 @@ pub struct GuiCommandState {
     /// Camera magnification as a percentage of the default camera scale.
     pub viewport_zoom_percent: Option<u64>,
     pub document_units: Option<oblikovati_api::wire::DocumentUnitsInfo>,
-    pub ui_scale: Option<oblikovati_model::ui_scale::UiScaleOptions>,
+    pub ui_scale: Option<oblikovati_command_core::UiScaleOptions>,
     pub dimension_labels: Vec<crate::GuiDimensionLabel>,
     pub dimension_draft: Option<crate::GuiDimensionDraft>,
     pub sketch_selection: oblikovati_model::sketch_presentation::ViewportSketchSelection,
@@ -82,7 +82,7 @@ pub struct GuiCommandState {
     pub drawing_projections: std::collections::BTreeMap<u64, GuiDrawingProjection>,
     /// Whether the active drawing uses frozen saved views.
     pub drawing_updates_deferred: bool,
-    pub prompts: oblikovati_model::application_prompts::PromptPreferences,
+    pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
     /// Completion of a specific project file request, with the registered location or error.
     pub project_file_result: Option<(u64, Result<String, String>)>,
@@ -289,8 +289,8 @@ pub struct GuiCommandState {
     /// The command the canvas menu offers to run again.
     pub repeat_command: Option<crate::GuiSketchRepeat>,
     pub line_command: Option<crate::GuiLineCommandMenu>,
-    pub sketch_options: Option<oblikovati_model::application_options::SketchApplicationOptions>,
-    pub part_options: Option<oblikovati_model::application_options::PartApplicationOptions>,
+    pub sketch_options: Option<oblikovati_command_core::SketchApplicationOptions>,
+    pub part_options: Option<oblikovati_command_core::PartApplicationOptions>,
     /// A sketch is open with no command running: the canvas offers its own menu.
     pub sketch_at_ready: bool,
     /// Whether all 2D sketch constraint glyphs are currently shown (F8 / Show Constraints).
@@ -325,7 +325,7 @@ pub struct GuiCommandState {
     pub sketch_text_field_sources: Option<std::sync::Arc<crate::GuiSketchTextFieldSources>>,
     pub sketch_text_editor_fields: Option<std::sync::Arc<crate::GuiSketchTextEditorFields>>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
-    pub origin_visibility: oblikovati_model::origin_visibility::OriginVisibility,
+    pub origin_visibility: oblikovati_command_core::OriginVisibility,
     /// Active Work Point construction workflow state and grounded triad projection.
     pub work_point: Option<crate::GuiWorkPointState>,
     /// Visible evaluated Work Points projected into framebuffer pixels.

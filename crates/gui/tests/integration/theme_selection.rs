@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{drawn_text, view_tab};
+use oblikovati_command_core::ThemeLibrary;
 use oblikovati_gui::*;
-use oblikovati_model::theme::ThemeLibrary;
 fn theme_request(library: &ThemeLibrary) -> GuiFrameRequest {
     GuiFrameRequest {
         extent: [1920, 600],
@@ -83,7 +83,7 @@ fn view_theme_picker_emits_owner_action_and_next_snapshot_restyles_draws() {
 }
 
 fn verify_colour_picker(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest) {
-    let mut registry = oblikovati_model::color_scheme::ColorSchemeRegistry::default();
+    let mut registry = oblikovati_command_core::ColorSchemeRegistry::default();
     request.commands.color_scheme = Some(GuiColorSchemeState::from_registry(&registry).unwrap());
     engine.frame(request).unwrap();
     assert!(click_label(engine, request, "Default").is_empty());

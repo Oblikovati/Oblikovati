@@ -47,7 +47,6 @@ mod sketch_frame_freshness;
 mod sketch_placement;
 mod sketch_point_projection;
 mod sketch_settings;
-mod theme;
 mod unit_display;
 mod work_plane_display;
 mod work_plane_flip;

@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn vertical_edge_loop_shifts_with_location_and_doubles_for_both_sides() {
         let spec = default_box_spec();
-        let plane = WorkPlaneOrigin::XY.plane();
+        let plane = oblikovati_model::sketch::SketchPlane::xy();
         let (verts, quads) = build_box_control_cage(&spec);
         let to_world = |p: [f64; 3]| local_to_world(&plane, spec.center_cm, p);
         let edges = extract_cage_edges(&verts, &quads, to_world);
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn invalid_location_is_rejected() {
         let spec = default_box_spec();
-        let plane = WorkPlaneOrigin::XY.plane();
+        let plane = oblikovati_model::sketch::SketchPlane::xy();
         let (verts, quads) = build_box_control_cage(&spec);
         let to_world = |p: [f64; 3]| local_to_world(&plane, spec.center_cm, p);
         assert!(

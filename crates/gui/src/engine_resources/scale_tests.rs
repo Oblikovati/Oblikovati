@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::ui_scale::UiScaleOptions;
+use oblikovati_command_core::UiScaleOptions;
 fn scale_request(font: f32, backing: f32) -> GuiFrameRequest {
     GuiFrameRequest {
         extent: [(1440. * backing) as u32, (900. * backing) as u32],

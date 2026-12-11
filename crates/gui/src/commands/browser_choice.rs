@@ -118,7 +118,7 @@ pub enum GuiBrowserChoice {
     HoverDatumFeature(Option<oblikovati_foundation::DatumFeatureId>),
     /// Change one built-in origin item's document-owned visibility.
     OriginVisible {
-        item: oblikovati_model::origin_visibility::OriginItem,
+        item: oblikovati_command_core::OriginItem,
         visible: bool,
     },
     /// Toggle a feature row in the browser's multi-selection without clearing sketches.

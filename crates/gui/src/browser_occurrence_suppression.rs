@@ -2,7 +2,7 @@
 //! Modal notice shown before suppressing or restoring an assembly occurrence.
 use crate::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::application_prompts::PromptFrequency;
+use oblikovati_command_core::PromptFrequency;
 
 pub(crate) const TITLE: &str = "Suppression";
 const WARNING_COLOR: [f32; 4] = [0.96, 0.78, 0.18, 1.0];

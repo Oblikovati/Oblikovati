@@ -110,14 +110,14 @@ impl GuiIconCache {
         Ok(Self {
             masks: BTreeMap::new(),
             prepared: None,
-            defaults: role_colors(oblikovati_model::theme::ThemeDefinition::dark()?.palette()),
+            defaults: role_colors(oblikovati_command_core::ThemeDefinition::dark()?.palette()),
             default_identity_mode: 0,
             resources: GuiTextureResources::new(font, [])?,
             presentation: GuiRibbonIcons::new()?,
         })
     }
     /// Retain the startup palette when a frame has no theme snapshot; example: `cache.set_theme(theme)`.
-    pub(crate) fn set_theme(&mut self, theme: &oblikovati_model::theme::ThemeDefinition) {
+    pub(crate) fn set_theme(&mut self, theme: &oblikovati_command_core::ThemeDefinition) {
         self.defaults = role_colors(theme.palette());
         self.default_identity_mode = identity_mode(theme.palette());
     }
@@ -318,7 +318,7 @@ impl GuiIconCache {
         Ok(masks)
     }
 }
-fn identity_mode(palette: &oblikovati_model::theme::ThemePalette) -> usize {
+fn identity_mode(palette: &oblikovati_command_core::ThemePalette) -> usize {
     let background = &palette[&TOKEN_CHROME_WINDOW_BG];
     let lightness = background.r.max(background.g).max(background.b);
     if lightness < 0.01 {
@@ -341,7 +341,7 @@ fn physical_edges(request: &GuiFrameRequest) -> Result<[u32; 2], String> {
     }
     Ok(edges.map(|edge| edge as u32))
 }
-fn role_colors(palette: &oblikovati_model::theme::ThemePalette) -> [[f32; 4]; 4] {
+fn role_colors(palette: &oblikovati_command_core::ThemePalette) -> [[f32; 4]; 4] {
     let tokens = [
         TOKEN_ICON_BACKGROUND,
         TOKEN_ICON_TERTIARY,

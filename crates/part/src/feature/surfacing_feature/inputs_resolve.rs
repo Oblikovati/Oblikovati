@@ -7,10 +7,8 @@ use super::inputs::SurfacingGeometryRef;
 use super::sketch_curves::{extract_sketch2d_curves, extract_spatial_sketch_curves};
 use crate::document_sketch::DocumentSketchId;
 use crate::feature::{
-    AuthoredFeature, FeatureId,
-    non_parametric_base::BrepBodyModel,
-    work_geometry::WorkGeometryDefinition,
-    work_plane::{WorkPlaneOrigin, WorkPlaneResolver},
+    AuthoredFeature, FeatureId, non_parametric_base::BrepBodyModel,
+    work_geometry::WorkGeometryDefinition, work_plane::WorkPlaneResolver,
 };
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curves::NurbsCurve3D;
@@ -146,15 +144,15 @@ pub fn resolve_work_plane_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
     }
     match plane_name.to_ascii_lowercase().as_str() {
         "xy plane" | "xy" => {
-            let p = WorkPlaneOrigin::XY.plane();
+            let p = crate::sketch::SketchPlane::xy();
             return Ok((p.recipe().origin, p.normal()));
         }
         "yz plane" | "yz" => {
-            let p = WorkPlaneOrigin::YZ.plane();
+            let p = crate::sketch::SketchPlane::yz();
             return Ok((p.recipe().origin, p.normal()));
         }
         "xz plane" | "xz" => {
-            let p = WorkPlaneOrigin::XZ.plane();
+            let p = crate::sketch::SketchPlane::xz();
             return Ok((p.recipe().origin, p.normal()));
         }
         _ => {}

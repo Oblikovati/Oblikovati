@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_api::types::{self, Rgba, ThemeKind, ThemeToken};
-use oblikovati_model::theme::{ThemeDefinition, ThemeLibrary, theme_tokens};
+use oblikovati_command_core::{ThemeDefinition, ThemeLibrary, theme_tokens};
+use oblikovati_foundation as _;
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use xml as _;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GoThemeOracle {
@@ -39,13 +41,13 @@ fn legacy_imports_match_every_go_token_channel_hex_value_and_public_contract() {
     assert_eq!(theme_tokens().cloned().collect::<Vec<_>>(), expected.tokens);
     let actual = [
         ThemeDefinition::from_xml(
-            include_bytes!("../../assets/themes/dark.xml"),
+            include_bytes!("../assets/themes/dark.xml"),
             "Dark",
             types::THEME_DARK,
         )
         .unwrap(),
         ThemeDefinition::from_xml(
-            include_bytes!("../../assets/themes/light.xml"),
+            include_bytes!("../assets/themes/light.xml"),
             "Light",
             types::THEME_LIGHT,
         )
@@ -203,7 +205,7 @@ fn cloned_customs_keep_direct_and_derived_xml_edits_independent() {
 }
 #[test]
 fn unknown_xml_attributes_namespaces_comments_and_text_survive_an_edit() {
-    let input = include_str!("../../assets/themes/dark.xml")
+    let input = include_str!("../assets/themes/dark.xml")
         .replace("<bpy>", "<bpy xmlns:v=\"urn:vendor\" vendor_root=\"kept\">")
         .replace(
             "</bpy>",
@@ -234,7 +236,7 @@ fn unknown_xml_attributes_namespaces_comments_and_text_survive_an_edit() {
 }
 #[test]
 fn malformed_snapshots_keep_mapped_values_and_first_child_mapping_is_preserved() {
-    let dark = include_str!("../../assets/themes/dark.xml");
+    let dark = include_str!("../assets/themes/dark.xml");
     let input = dark.replace(
         "</bpy>",
         "<oblikovati_tokens name=\"\" chrome.text=\"wrong\" ignored=\"#ffffff\"/></bpy>",
@@ -303,7 +305,7 @@ fn loaded_customs_are_unique_owned_snapshots_and_unknown_tokens_are_visible() {
             a: 1.
         }
     );
-    let dark = include_bytes!("../../assets/themes/dark.xml");
+    let dark = include_bytes!("../assets/themes/dark.xml");
     assert!(ThemeDefinition::from_xml(dark, "", types::THEME_CUSTOM).is_err());
     assert!(ThemeDefinition::from_xml(dark, "Name", ThemeKind("unknown".into())).is_err());
     assert!(ThemeDefinition::from_xml(b"<bpy>", "Name", types::THEME_CUSTOM).is_err());

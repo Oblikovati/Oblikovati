@@ -9,6 +9,14 @@ use std::{collections::BTreeSet, error::Error, fmt, sync::Arc};
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct DatumFeatureId(pub u64);
 
+/// Origin construction frames, independent of collection positions or wire strings.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum WorkPlaneOrigin {
+    XY,
+    XZ,
+    YZ,
+}
+
 impl fmt::Debug for DatumFeatureId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("FeatureId").field(&self.0).finish()
