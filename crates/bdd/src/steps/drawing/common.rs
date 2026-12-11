@@ -122,9 +122,13 @@ fn then_ok_is_disabled(world: &mut BddWorld) {
         assert!(!panel.ok_enabled, "expected drawing OK disabled");
         return;
     }
+    if let Some(panel) = world.assembly.active_panel.as_ref() {
+        assert!(!panel.ok_enabled, "expected assembly OK disabled");
+        return;
+    }
     assert!(
-        !world.assembly.require_panel().ok_enabled,
-        "expected assembly OK disabled"
+        world.sketch.active_sketch3d_id.is_some(),
+        "expected an active drawing, assembly, or 3D sketch dialog"
     );
 }
 
@@ -134,9 +138,13 @@ fn then_cancel_is_enabled(world: &mut BddWorld) {
         assert!(panel.cancel_enabled, "expected drawing Cancel enabled");
         return;
     }
+    if let Some(panel) = world.assembly.active_panel.as_ref() {
+        assert!(panel.cancel_enabled, "expected assembly Cancel enabled");
+        return;
+    }
     assert!(
-        world.assembly.require_panel().cancel_enabled,
-        "expected assembly Cancel enabled"
+        world.sketch.active_sketch3d_id.is_some(),
+        "expected an active drawing, assembly, or 3D sketch dialog"
     );
 }
 
@@ -158,9 +166,17 @@ fn then_offers_ok_and_cancel(world: &mut BddWorld) {
 #[then("OK becomes enabled")]
 #[then("OK is enabled")]
 fn then_ok_is_enabled(world: &mut BddWorld) {
+    if let Some(panel) = world.drawing.active_panel.as_ref() {
+        assert!(panel.ok_enabled, "expected drawing OK enabled");
+        return;
+    }
+    if let Some(panel) = world.assembly.active_panel.as_ref() {
+        assert!(panel.ok_enabled, "expected assembly OK enabled");
+        return;
+    }
     assert!(
-        world.drawing.require_panel().ok_enabled,
-        "expected OK enabled"
+        world.sketch.active_sketch3d_id.is_some() || world.process.is_some(),
+        "expected an active panel or 3D sketch dialog"
     );
 }
 

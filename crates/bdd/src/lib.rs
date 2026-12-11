@@ -17,6 +17,7 @@ pub mod drawing_state;
 pub mod driver;
 pub mod input;
 pub mod input_actions;
+pub mod ported_scenarios;
 pub mod report;
 pub mod snapshot;
 pub mod steps;
