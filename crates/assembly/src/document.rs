@@ -2,9 +2,13 @@
 //! Encapsulated `AssemblyDocument` aggregate root implementing `oblikovati_foundation::Document`.
 
 use crate::{
-    assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe, assign_open_occurrence_ids},
+    assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe},
     assembly_joint::AssemblyJointRecipe,
     assembly_pattern::AssemblyPatternRecipe,
+    document_ops::{
+        default_guid, doc_err, ensure_base_guid, ensure_occurrence_ids, init_base,
+        next_sketch_after, normalize_transform,
+    },
     express::SavedAssemblyView,
 };
 use oblikovati_assets::DocumentAssets;
@@ -72,6 +76,7 @@ pub struct AssemblyDocument {
     occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
     express_view: Option<SavedAssemblyView>,
     preserved_package: Option<RawDocumentPackage>,
+    pub(crate) wire_state: crate::document_ops::AssemblyWireState,
     generation: u64,
 }
 
@@ -98,6 +103,7 @@ impl AssemblyDocument {
             occurrence_assets: BTreeMap::new(),
             express_view: None,
             preserved_package: None,
+            wire_state: crate::document_ops::AssemblyWireState::default(),
             generation: 1,
         }
     }
@@ -125,6 +131,7 @@ impl AssemblyDocument {
             occurrence_assets: f.occurrence_assets,
             express_view: f.express_view,
             preserved_package: f.preserved_package,
+            wire_state: crate::document_ops::AssemblyWireState::default(),
             generation: 1,
         }
     }
@@ -405,6 +412,35 @@ impl AssemblyDocument {
         self.generation += 1;
         self.base.mark_dirty();
     }
+
+    pub(crate) fn touch_public(&mut self) {
+        self.touch();
+    }
+
+    pub(crate) fn allocate_occurrence_id(&mut self) -> u64 {
+        let id = self.next_occurrence_id();
+        self.occurrence_high_water = self.occurrence_high_water.max(id);
+        id
+    }
+
+    pub(crate) fn push_occurrence_recipe(
+        &mut self,
+        recipe: AssemblyOccurrenceRecipe,
+    ) -> Result<(), DomainError> {
+        recipe.validate().map_err(|e| doc_err("occurrence", e))?;
+        self.occurrences.push(recipe);
+        self.touch();
+        Ok(())
+    }
+
+    pub(crate) fn with_occurrence_mut<R>(
+        &mut self,
+        session_id: u64,
+        f: impl FnOnce(&mut AssemblyOccurrenceRecipe) -> R,
+    ) -> Result<R, DomainError> {
+        let row = self.find_occurrence_mut(session_id)?;
+        Ok(f(row))
+    }
 }
 
 impl Document for AssemblyDocument {
@@ -442,57 +478,5 @@ fn new_occurrence_recipe(
         transform,
         grounded,
         ..AssemblyOccurrenceRecipe::default()
-    }
-}
-
-fn next_sketch_after(sketches: &DocumentSketches, floor: u64) -> u64 {
-    let max_existing = sketches.sketch_ids().into_iter().max().unwrap_or(0);
-    floor.max(max_existing + 1)
-}
-
-fn ensure_base_guid(base: &mut DocumentBase) {
-    if base.guid().is_none() {
-        let id = base.id();
-        base.set_guid(default_guid(id));
-    }
-}
-
-fn ensure_occurrence_ids(
-    occurrences: &mut [AssemblyOccurrenceRecipe],
-    high_water: &mut u64,
-) -> Result<(), DomainError> {
-    if occurrences.iter().any(|row| row.session_id == 0) {
-        assign_open_occurrence_ids(occurrences).map_err(|e| doc_err("occurrenceIds", e))?;
-    }
-    let max_id = occurrences.iter().map(|r| r.session_id).max().unwrap_or(0);
-    *high_water = (*high_water).max(max_id);
-    Ok(())
-}
-
-fn init_base(id: DocumentId, name: impl Into<String>) -> DocumentBase {
-    let mut base = DocumentBase::new(id, name);
-    base.set_guid(default_guid(id));
-    base
-}
-
-fn normalize_transform(transform: Vec<f64>) -> Vec<f64> {
-    if transform.is_empty() {
-        identity_transform()
-    } else {
-        transform
-    }
-}
-
-fn default_guid(id: DocumentId) -> DocumentGuid {
-    let mut bytes = [0u8; 16];
-    bytes[..3].copy_from_slice(b"ASM");
-    bytes[8..].copy_from_slice(&id.raw().to_be_bytes());
-    DocumentGuid::from_bytes(bytes)
-}
-
-fn doc_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
-    DomainError::Validation {
-        subject: format!("assembly.{subject}"),
-        expected: detail.to_string(),
     }
 }

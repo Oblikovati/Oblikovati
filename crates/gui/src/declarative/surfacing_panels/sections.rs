@@ -376,7 +376,7 @@ fn build_f03_sections(kind: K) -> Vec<PanelSection> {
     }
 }
 
-pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+pub(crate) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
     PanelSection {
         id: id.into(),
         title: title.into(),
@@ -385,7 +385,7 @@ pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) ->
     }
 }
 
-pub(super) fn selector(
+pub(crate) fn selector(
     id: &str,
     label: &str,
     kind: SelectorKind,
@@ -402,7 +402,7 @@ pub(super) fn selector(
     }
 }
 
-pub(super) fn quantity(
+pub(crate) fn quantity(
     id: &str,
     label: &str,
     dimension: Dimension,
@@ -417,7 +417,7 @@ pub(super) fn quantity(
     }
 }
 
-pub(super) fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
+pub(crate) fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
@@ -427,7 +427,7 @@ pub(super) fn choice(id: &str, label: &str, options: &[&str], selected: &str) ->
     }
 }
 
-pub(super) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+pub(crate) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     PanelControlSpec::Toggle {
         id: id.into(),
         label: label.into(),

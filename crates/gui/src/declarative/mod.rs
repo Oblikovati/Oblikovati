@@ -5,6 +5,7 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
@@ -17,6 +18,7 @@ pub mod property_panel;
 pub mod software_update;
 pub mod surfacing_panels;
 
+pub use assembly_panels::AssemblyPanelKind;
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,
