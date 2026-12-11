@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real pointer interaction for the feature row and its model-state control (#4128).
 use super::*;
+use crate::declarative::view_models::part_views::GuiModelStateMembers as ModelStateMembers;
 use crate::{GuiInputEvent, GuiPointerButton, input::apply_input};
 use oblikovati_foundation::DatumFeatureId as FeatureId;
-use oblikovati_model::model_state::ModelStateMembers;
 
 struct FeatureRowFixture {
     context: crate::test_context::TestContext,

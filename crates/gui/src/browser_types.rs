@@ -24,13 +24,13 @@ pub struct GuiModelBrowser {
     pub document_guid: Option<oblikovati_foundation::DocumentGuid>,
     pub has_origin: bool,
     /// Part members owned by the document, including its active member.
-    pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
+    pub model_states: Option<crate::declarative::view_models::part_views::GuiModelStateMembers>,
     /// Authored iPart factory table, if present on this part document.
-    pub ipart_factory: Option<oblikovati_model::ipart_factory::IpartFactory>,
+    pub ipart_factory: Option<crate::declarative::view_models::ipart::GuiIpartFactory>,
     /// Document parameters offered in the iPart Author Parameters tab.
     pub ipart_parameters: Vec<crate::GuiIpartParameterCandidate>,
     /// Persisted part views, including the active row and stored display settings.
-    pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
+    pub part_design_views: Option<crate::declarative::view_models::part_views::GuiPartDesignViews>,
     pub sketches: Vec<GuiBrowserSketch>,
     pub analyses: Vec<crate::GuiBrowserAnalysis>,
     /// Definitions and their placed instances, in authored order.

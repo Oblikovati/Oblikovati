@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate and accept a custom annotation ratio for a part view (#4118).
 use super::*;
+use crate::declarative::view_models::part_views::GuiPartDesignView as PartDesignView;
 use crate::dockable_window::DockableWindow;
 use oblikovati_api::{
     contract::PartDesignView as _,
@@ -9,7 +10,6 @@ use oblikovati_api::{
         PartAnnotationScale,
     },
 };
-use oblikovati_model::part_design_view::PartDesignView;
 
 #[derive(Debug, Default)]
 pub(crate) struct PartViewScaleDialog {

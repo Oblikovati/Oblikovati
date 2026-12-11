@@ -14,7 +14,18 @@ pub(in crate::owner) fn populate_ipart_browser(
     browser: &mut GuiModelBrowser,
     snapshot: &DocumentSnapshot,
 ) {
-    browser.ipart_factory = snapshot.ipart_factory.clone();
+    browser.model_states = snapshot
+        .model_states
+        .as_ref()
+        .map(crate::runtime::gui_dto_bridge::model_states_to_gui);
+    browser.part_design_views = snapshot
+        .part_design_views
+        .as_ref()
+        .map(crate::runtime::gui_dto_bridge::part_design_views_to_gui);
+    browser.ipart_factory = snapshot
+        .ipart_factory
+        .as_ref()
+        .map(crate::runtime::gui_dto_bridge::ipart_factory_to_gui);
     browser.ipart_parameters = collect_ipart_parameters(snapshot);
 }
 
@@ -131,6 +142,7 @@ impl_desktop_owner! {
         match action {
             GuiIpartAction::Open => Ok(false),
             GuiIpartAction::Commit { document, factory } => {
+                let factory = crate::runtime::gui_dto_bridge::ipart_factory_from_gui(*factory);
                 factory.validate()?;
                 let label = {
                     let session = self.workspace_session(document)?;
@@ -145,7 +157,7 @@ impl_desktop_owner! {
                     .map_err(|cause| cause.to_string())?
                     .run(label, |snapshot, _| {
                         apply_active_member_to_snapshot(snapshot, &factory)?;
-                        snapshot.ipart_factory = Some((*factory).clone());
+                        snapshot.ipart_factory = Some(factory.clone());
                         Ok::<(), String>(())
                     })
                     .map_err(|cause| cause.to_string())?;
@@ -153,6 +165,7 @@ impl_desktop_owner! {
                 Ok(true)
             }
             GuiIpartAction::SetScope { document, scope } => {
+                let scope = crate::runtime::gui_dto_bridge::ipart_edit_scope_from_gui(scope);
                 self.files
                     .commands(document)
                     .map_err(|cause| cause.to_string())?

@@ -2,10 +2,12 @@
 //! Generate Shape, Promote Shape, and Report dockable dialogs (#3918).
 use super::types::{GuiShapeGeneratorAction, GuiShapeGeneratorState};
 use crate::GuiShellAction;
-use imgui::Ui;
-use oblikovati_model::shape_generator::{
-    PromoteDestination, ReportFormat, ReportOptions, ReportScope, StudyRunOutcome,
+use crate::declarative::view_models::shape_generator::{
+    GuiPromoteDestination as PromoteDestination, GuiReportFormat as ReportFormat,
+    GuiReportOptions as ReportOptions, GuiReportScope as ReportScope,
+    GuiStudyRunOutcome as StudyRunOutcome,
 };
+use imgui::Ui;
 
 #[derive(Clone, Debug)]
 pub(super) struct GenerateShapeDialogState {

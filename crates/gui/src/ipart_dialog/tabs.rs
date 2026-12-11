@@ -2,9 +2,11 @@
 //! Category tabs (Parameters, Properties, Suppression, Other) for iPart Author.
 use super::IpartTab;
 use crate::GuiModelBrowser;
+use crate::declarative::view_models::ipart::{
+    GuiIpartColumnKind as IpartColumnKind, GuiIpartFactory as IpartFactory,
+};
 use imgui::Ui;
 use oblikovati_foundation::{DESIGN_TRACKING, SUMMARY_INFORMATION};
-use oblikovati_model::ipart_factory::{IpartColumnKind, IpartFactory};
 use std::collections::BTreeMap;
 
 const STANDARD_PROPERTIES: &[(&str, &str)] = &[

@@ -5,6 +5,9 @@ pub mod assembly;
 pub mod assembly_bom;
 pub mod assembly_dialogs;
 pub mod expr_syntax;
+pub mod ipart;
+pub mod part_views;
+pub mod shape_generator;
 pub mod sketch;
 pub mod spatial;
 #[cfg(test)]

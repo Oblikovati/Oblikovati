@@ -12,7 +12,7 @@ impl ModelStateEdit {
     fn request(
         &mut self,
         document: u64,
-        states: &oblikovati_model::model_state::ModelStateMembers,
+        states: &crate::declarative::view_models::part_views::GuiModelStateMembers,
     ) {
         self.core
             .request(document, states.list().iter().map(|row| row.id));
@@ -20,7 +20,7 @@ impl ModelStateEdit {
     pub(super) fn observe(
         &mut self,
         document: Option<u64>,
-        states: &oblikovati_model::model_state::ModelStateMembers,
+        states: &crate::declarative::view_models::part_views::GuiModelStateMembers,
     ) {
         self.core.observe(document, || {
             states
@@ -37,8 +37,8 @@ impl ModelStateEdit {
         &mut self,
         ui: &Ui,
         document: Option<u64>,
-        member: &oblikovati_model::model_state::ModelStateMember,
-        states: &oblikovati_model::model_state::ModelStateMembers,
+        member: &crate::declarative::view_models::part_views::GuiModelStateMember,
+        states: &crate::declarative::view_models::part_views::GuiModelStateMembers,
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
         let Some((accept, cancel)) = self.core.input(
@@ -107,8 +107,8 @@ impl BrowserTree<'_> {
             checked_representation(self.ui, &format!("<{}>", active.name));
         }
         self.ui.same_line_with_spacing(0., 8.);
-        let all =
-            states.edit_scope() == oblikovati_model::model_state::ModelStateEditScope::AllMembers;
+        let all = states.edit_scope()
+            == crate::declarative::view_models::part_views::GuiModelStateEditScope::AllMembers;
         if self.ui.small_button(if all {
             "All##state-scope"
         } else {
@@ -168,7 +168,7 @@ impl BrowserTree<'_> {
     }
     pub(super) fn model_state_menu(
         &self,
-        states: &oblikovati_model::model_state::ModelStateMembers,
+        states: &crate::declarative::view_models::part_views::GuiModelStateMembers,
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {

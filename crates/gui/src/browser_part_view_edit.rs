@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Inline part-view names retain their draft across duplicate-name choices (#4118).
 use super::*;
+use crate::declarative::view_models::part_views::{
+    GuiPartDesignView as PartDesignView, GuiPartDesignViews as PartDesignViews,
+};
 use oblikovati_api::contract::PartDesignView as _;
-use oblikovati_model::part_design_view::{PartDesignView, PartDesignViews};
 
 #[derive(Debug, Default)]
 pub(crate) struct PartViewEdit {
