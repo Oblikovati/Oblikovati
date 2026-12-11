@@ -108,10 +108,17 @@ impl BddWorld {
         }
     }
 
-    /// Launch a fresh live native `oblikovati` process and verify its OS window mapped.
+    /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
         let mode = LaunchMode::from_env();
+        if documents.is_empty()
+            && let Some((proc, win)) = crate::process_pool::take_reusable(mode)
+        {
+            self.shell.os_window = win;
+            self.process = Some(proc);
+            return Ok(());
+        }
         let proc = AppProcess::spawn(mode, documents)?;
         #[cfg(target_os = "linux")]
         if mode == LaunchMode::LiveWindowTcp {
@@ -129,23 +136,28 @@ impl BddWorld {
         crate::snapshot::pinned_fixture_path(&self.checkout_root, relative)
     }
 
-    /// Copy a pinned fixture (preserving sibling fixture tree for assembly references) into a
+    /// Copy a pinned fixture (preserving sibling fixture subdir for multi-file assemblies) into a
     /// disposable per-scenario temporary directory.
     pub fn copy_pinned_fixture(&mut self, relative: &str) -> Result<PathBuf, String> {
         let source = self.pinned_fixture(relative)?;
-        let fixtures_root = self.checkout_root.join("fixtures");
+        let fixtures_cad = self.checkout_root.join("fixtures").join("cad");
         let dir = self.ensure_scratch_dir()?;
-        if let Ok(rel_under_fixtures) = source.strip_prefix(&fixtures_root) {
-            let dest_fixtures = dir.join("fixtures");
-            if !dest_fixtures.exists() {
-                copy_dir_recursive(&fixtures_root, &dest_fixtures)?;
+        if let Ok(rel) = source.strip_prefix(&fixtures_cad)
+            && rel.components().count() >= 2
+            && let Some(first_dir) = rel.components().next()
+        {
+            let sub_src = fixtures_cad.join(first_dir);
+            let sub_dst = dir.join("fixtures").join("cad").join(first_dir);
+            if !sub_dst.exists() {
+                copy_dir_recursive(&sub_src, &sub_dst)?;
             }
-            return Ok(dest_fixtures.join(rel_under_fixtures));
+            return Ok(dir.join("fixtures").join("cad").join(rel));
         }
-        let name = source
-            .file_name()
-            .ok_or_else(|| format!("fixture {relative:?}: missing filename"))?;
-        let dest = dir.join(name);
+        let dest = dir.join(relative);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("create dir {}: {e}", parent.display()))?;
+        }
         std::fs::copy(&source, &dest).map_err(|e| {
             format!(
                 "copy fixture {} -> {}: {e}",
@@ -217,6 +229,14 @@ impl BddWorld {
     #[cfg(target_os = "linux")]
     pub fn type_text(&mut self, text: &str) -> Result<(), String> {
         crate::input::NativeOsInput::x11_type_text(&mut self.provenance, text)
+    }
+
+    /// Return the live child process to the thread-local pool for reuse after closing documents.
+    pub fn recycle_app(&mut self) {
+        if let Some(proc) = self.process.take() {
+            let win = self.shell.os_window.take();
+            crate::process_pool::park_reusable(proc, win);
+        }
     }
 
     /// Verify acceptance provenance and gracefully shut down the child process.

@@ -15,6 +15,7 @@ mod binary_locator;
 pub mod driver;
 pub mod input;
 pub mod input_actions;
+mod process_pool;
 pub mod report;
 pub mod snapshot;
 pub mod steps;
@@ -168,7 +169,7 @@ fn finalize_world(world: Option<&mut BddWorld>) {
         w.provenance
             .verify_acceptance()
             .expect("acceptance provenance must contain zero synthetic input");
-        w.shutdown_app();
+        w.recycle_app();
     }
 }
 
