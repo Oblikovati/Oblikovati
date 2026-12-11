@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The 2D Sketch Circular Pattern dockable tool window and range warning modal.
+use crate::declarative::view_models::sketch::GuiSketchPatternBoundaryMode as SketchPatternBoundaryMode;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
-use oblikovati_model::sketch::SketchPatternBoundaryMode;
 
 pub(crate) const CIRCULAR_PATTERN_WINDOW_TITLE: &str = "Circular Pattern###sketch-circular-pattern";
 const RANGE_WARNING_POPUP: &str = "Invalid Expression";

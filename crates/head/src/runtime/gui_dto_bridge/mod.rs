@@ -2,7 +2,9 @@
 //! Boundary conversions between `oblikovati-gui` view-model DTOs and legacy/domain types (#4308).
 
 mod assembly_dialogs;
+mod sketch;
 pub(crate) use assembly_dialogs::*;
+pub(crate) use sketch::*;
 
 use oblikovati_gui::declarative::view_models::{
     GuiAssemblyJointType, GuiAssemblyRelationshipKind, GuiCopyComponentStatus, GuiJointDialogTab,

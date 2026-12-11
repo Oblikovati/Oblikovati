@@ -228,8 +228,11 @@ fn selection_has_its_own_enablement_and_requires_a_current_row() {
 
 #[test]
 fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
+    use crate::declarative::view_models::sketch::{
+        GuiSketchRectangularPattern as SketchRectangularPattern,
+        GuiSketchRectangularPatternDefinition as SketchRectangularPatternDefinition,
+    };
     use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
-    use oblikovati_model::sketch::{SketchRectangularPattern, SketchRectangularPatternDefinition};
     use std::collections::BTreeSet;
     let mut browser = sample_state().browser.unwrap();
     browser.block_definitions.push("Rib".into());

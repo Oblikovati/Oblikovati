@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Floating 2D Sketch Equation Curve panel, unit-warning details window, and GUI actions.
+use crate::declarative::view_models::sketch::{
+    GuiSketchEquationCoordinateSystem as SketchEquationCoordinateSystem,
+    GuiSketchEquationRepresentation as SketchEquationRepresentation,
+};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, StyleColor, Ui, WindowFlags};
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
-use oblikovati_model::sketch::{SketchEquationCoordinateSystem, SketchEquationRepresentation};
 
 /// Which input field is currently focused in the 2D Equation Curve panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

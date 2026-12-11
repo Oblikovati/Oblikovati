@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and action types for 2D Sketch Image workflows.
+use crate::declarative::view_models::sketch::GuiSketchImageOrientation as SketchImageOrientation;
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
-use oblikovati_model::document_sketch::SketchImageOrientation;
 
 /// File-type filter advertised in the Sketch Image Open dialog.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

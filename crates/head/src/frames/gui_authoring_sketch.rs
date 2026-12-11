@@ -237,7 +237,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             *direction,
             second_distance.as_deref(),
         ),
-        GuiShellAction::ToggleSketchFormat(format) => owner.toggle_sketch_format_from_gui(*format),
+        GuiShellAction::ToggleSketchFormat(format) => owner.toggle_sketch_format_from_gui(
+            crate::runtime::gui_dto_bridge::sketch_curve_format_from_gui(*format),
+        ),
         GuiShellAction::SketchGeometryFormat(action) => {
             owner.apply_sketch_geometry_format_from_gui(action)
         }
@@ -247,21 +249,27 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::DeleteSketchSelection => owner.delete_sketch_selection_from_gui(),
         GuiShellAction::Dimension(action) => owner.dimension_tool_from_gui(action),
-        GuiShellAction::PreviewSketchPattern(request) => {
-            owner.preview_sketch_pattern_from_gui(request.clone())
-        }
+        GuiShellAction::PreviewSketchPattern(request) => owner.preview_sketch_pattern_from_gui(
+            request
+                .clone()
+                .map(crate::runtime::gui_dto_bridge::rect_pattern_request_from_gui),
+        ),
         GuiShellAction::SketchPatternPickMode(mode) => {
             owner.sketch_pattern_pick_mode_from_gui(mode.clone())
         }
-        GuiShellAction::CreateSketchPattern(request) => {
-            owner.create_sketch_pattern_from_gui(request.clone())
-        }
-        GuiShellAction::PreviewSketchPatternEdit { pattern, request } => {
-            owner.preview_sketch_pattern_edit_from_gui(*pattern, request.clone())
-        }
-        GuiShellAction::EditSketchPattern { pattern, request } => {
-            owner.edit_sketch_pattern_from_gui(*pattern, request.clone())
-        }
+        GuiShellAction::CreateSketchPattern(request) => owner.create_sketch_pattern_from_gui(
+            crate::runtime::gui_dto_bridge::rect_pattern_request_from_gui(request.clone()),
+        ),
+        GuiShellAction::PreviewSketchPatternEdit { pattern, request } => owner
+            .preview_sketch_pattern_edit_from_gui(
+                *pattern,
+                crate::runtime::gui_dto_bridge::rect_pattern_request_from_gui(request.clone()),
+            ),
+        GuiShellAction::EditSketchPattern { pattern, request } => owner
+            .edit_sketch_pattern_from_gui(
+                *pattern,
+                crate::runtime::gui_dto_bridge::rect_pattern_request_from_gui(request.clone()),
+            ),
         GuiShellAction::SketchMove(action) => owner.sketch_move_from_gui(*action),
         GuiShellAction::SketchCopy(action) => owner.sketch_copy_from_gui(*action),
         GuiShellAction::SketchRotate(action) => owner.sketch_rotate_from_gui(action.clone()),

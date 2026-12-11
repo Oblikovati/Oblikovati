@@ -49,8 +49,8 @@ pub(super) fn draft_from_model(
         } else {
             style.h_align.clone()
         },
-        direction: layout.direction,
-        position: layout.position,
+        direction: crate::runtime::gui_dto_bridge::geometry_text_direction_to_gui(layout.direction),
+        position: crate::runtime::gui_dto_bridge::geometry_text_position_to_gui(layout.position),
         fit_to_path: layout.fit_to_path,
         offset_mm,
         stretch_percent,
@@ -61,7 +61,12 @@ pub(super) fn draft_from_model(
             stacked_fractions: style.stacked_fractions.clone(),
             linked_fields: style.linked_fields.clone(),
         }),
-        character_runs: layout.character_runs.clone(),
+        character_runs: layout
+            .character_runs
+            .iter()
+            .cloned()
+            .map(crate::runtime::gui_dto_bridge::geometry_text_run_to_gui)
+            .collect(),
         nested_format_open: false,
         nested_format_draft: None,
     }
@@ -100,13 +105,20 @@ pub(super) fn build_model_payload(
     };
     let layout = SketchGeometryTextLayout {
         path: active.path,
-        direction: fields.direction,
-        position: fields.position,
+        direction: crate::runtime::gui_dto_bridge::geometry_text_direction_from_gui(
+            fields.direction,
+        ),
+        position: crate::runtime::gui_dto_bridge::geometry_text_position_from_gui(fields.position),
         fit_to_path: fields.fit_to_path,
         offset_cm: offset_mm / 10.0,
         stretch_percent,
         start_angle_rad: start_angle_deg.to_radians(),
-        character_runs: fields.character_runs.clone(),
+        character_runs: fields
+            .character_runs
+            .iter()
+            .cloned()
+            .map(crate::runtime::gui_dto_bridge::geometry_text_run_from_gui)
+            .collect(),
     };
     Ok((style, layout))
 }

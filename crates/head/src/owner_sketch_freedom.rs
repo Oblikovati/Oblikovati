@@ -54,7 +54,7 @@ impl_desktop_owner! {
             .into_iter()
             .map(|indicator| GuiFreedomIndicator {
                 entity: indicator.entity,
-                kind: indicator.kind,
+                kind: crate::runtime::gui_dto_bridge::freedom_indicator_kind_to_gui(indicator.kind),
                 position: indicator.position,
                 axes: indicator.axes,
                 pixel: None,

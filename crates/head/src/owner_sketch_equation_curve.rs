@@ -264,8 +264,12 @@ impl_desktop_owner! {
             ));
         Some(GuiSketchEquationCurveStatus {
             editing_entity: tool.editing_entity,
-            representation: tool.representation,
-            coordinate_system: tool.coordinate_system,
+            representation: crate::runtime::gui_dto_bridge::sketch_equation_rep_to_gui(
+                tool.representation,
+            ),
+            coordinate_system: crate::runtime::gui_dto_bridge::sketch_equation_coord_to_gui(
+                tool.coordinate_system,
+            ),
             expr_a: tool.expr_a.clone(),
             expr_b: tool.expr_b.clone(),
             expr_a_display,
@@ -371,11 +375,13 @@ impl_desktop_owner! {
         };
         match action {
             Act::SetRepresentation(repr) => {
+                let repr = crate::runtime::gui_dto_bridge::sketch_equation_rep_from_gui(repr);
                 tool.representation = repr;
                 self.sketch_memory.equation.representation = repr;
                 tool.reset_for_mode();
             }
             Act::SetCoordinateSystem(coords) => {
+                let coords = crate::runtime::gui_dto_bridge::sketch_equation_coord_from_gui(coords);
                 tool.coordinate_system = coords;
                 self.sketch_memory.equation.coordinate_system = coords;
                 tool.reset_for_mode();

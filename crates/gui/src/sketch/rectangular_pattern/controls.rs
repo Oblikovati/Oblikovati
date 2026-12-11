@@ -3,9 +3,9 @@
 use super::types::GuiSketchPatternPickMode;
 use super::validation::{parse_count, spacing_is_valid};
 use super::{InvalidField, PatternToolStage, RectangularPatternDialog};
+use crate::declarative::view_models::sketch::GuiSketchPatternBoundaryInclusion as SketchPatternBoundaryInclusion;
 use crate::{GuiCommandState, GuiInspectAction, GuiShellAction};
 use imgui::{Key, StyleColor, Ui};
-use oblikovati_model::sketch::SketchPatternBoundaryInclusion;
 
 const RED_TEXT: [f32; 4] = [0.95, 0.22, 0.22, 1.0];
 const RANGE_WARNING_TEXT: &str = "The expression evaluates out of the expected range";

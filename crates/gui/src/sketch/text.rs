@@ -61,14 +61,14 @@ pub struct GuiSketchTextFieldSources {
 pub struct GuiSketchTextEditorFields {
     pub authored: String,
     pub fields: Vec<SketchTextField>,
-    pub projection: oblikovati_model::sketch::SketchTextFieldProjection,
+    pub projection: crate::declarative::view_models::sketch::GuiSketchTextFieldProjection,
 }
 
 impl GuiSketchTextEditorFields {
     fn for_draft(
         &self,
         draft: &GuiSketchTextDraft,
-    ) -> Option<&oblikovati_model::sketch::SketchTextFieldProjection> {
+    ) -> Option<&crate::declarative::view_models::sketch::GuiSketchTextFieldProjection> {
         (self.authored == draft.content
             && draft.formatting.linked_fields.as_ref() == Some(&self.fields))
         .then_some(&self.projection)

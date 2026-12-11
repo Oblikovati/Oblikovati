@@ -42,13 +42,13 @@ impl MarkingEntry {
     fn is_checked(&self, state: &GuiCommandState) -> bool {
         match self.action {
             Some(GuiShellAction::ToggleSketchFormat(
-                oblikovati_model::sketch::SketchCurveFormat::Construction,
+                crate::declarative::view_models::sketch::GuiSketchCurveFormat::Construction,
             )) => state
                 .sketch_context
                 .as_ref()
                 .is_some_and(|context| context.construction),
             Some(GuiShellAction::ToggleSketchFormat(
-                oblikovati_model::sketch::SketchCurveFormat::Centerline,
+                crate::declarative::view_models::sketch::GuiSketchCurveFormat::Centerline,
             )) => state
                 .sketch_context
                 .as_ref()

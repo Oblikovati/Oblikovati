@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::sketch::SketchTextFieldSpan;
+use crate::declarative::view_models::sketch::GuiSketchTextFieldSpan as SketchTextFieldSpan;
 
 fn adjacent_fields() -> SketchTextFieldProjection {
     SketchTextFieldProjection {

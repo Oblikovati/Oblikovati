@@ -2,7 +2,9 @@
 use super::*;
 use GuiShellAction::{PlaceSketchTool as Place, ToggleSketchFormat as Toggle};
 use GuiSketchTool as Tool;
-use oblikovati_model::sketch::SketchCurveFormat::{Centerline, Construction};
+use oblikovati_gui::declarative::view_models::sketch::GuiSketchCurveFormat::{
+    Centerline, Construction,
+};
 fn format_ribbon_fixture(scale: f32) -> (GuiFrameEngine, GuiFrameRequest) {
     let (mut engine, mut request) = expanded_sketch_ribbon(scale);
     request.commands.sketch_format_available = true;
