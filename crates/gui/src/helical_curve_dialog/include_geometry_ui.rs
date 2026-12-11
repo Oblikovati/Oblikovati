@@ -19,13 +19,15 @@ pub(super) fn draw_plus_marker(ui: &Ui, line: &GuiSpatialLineState, area: Worksp
         .clamp(area.left + 12.0, (area.right - 12.0).max(area.left + 12.0));
     let cy = (mouse[1] + PLUS_OFFSET[1])
         .clamp(area.top + 12.0, (area.bottom - 12.0).max(area.top + 12.0));
-    let draw = ui.get_foreground_draw_list();
-    draw.add_line([cx - PLUS_ARM, cy], [cx + PLUS_ARM, cy], PLUS_COLOR)
-        .thickness(2.0)
-        .build();
-    draw.add_line([cx, cy - PLUS_ARM], [cx, cy + PLUS_ARM], PLUS_COLOR)
-        .thickness(2.0)
-        .build();
+    {
+        let draw = ui.get_foreground_draw_list();
+        draw.add_line([cx - PLUS_ARM, cy], [cx + PLUS_ARM, cy], PLUS_COLOR)
+            .thickness(2.0)
+            .build();
+        draw.add_line([cx, cy - PLUS_ARM], [cx, cy + PLUS_ARM], PLUS_COLOR)
+            .thickness(2.0)
+            .build();
+    }
     crate::widget_abi::window_position(ui, [cx + 6.0, cy - 8.0], imgui::Condition::Always);
     let flags = WindowFlags::NO_DECORATION
         | WindowFlags::ALWAYS_AUTO_RESIZE
