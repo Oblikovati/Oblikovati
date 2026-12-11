@@ -65,6 +65,12 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::SubdBridge
         | K::SubdToNurbs
         | K::SubdAlignToCurve => super::sections_f08_f13::build_f10_sections(kind),
+        K::NurbsToMesh
+        | K::MeshSmooth
+        | K::MeshReduce
+        | K::MeshHoleFill
+        | K::MeshOffset
+        | K::FitNurbsFromMesh => super::sections_f08_f13::build_f11_sections(kind),
     }
 }
 

@@ -106,6 +106,40 @@ impl<
             Ok(None)
         }
     }
+
+    fn add_surfacing_operation(
+        &mut self,
+        requested_name: Option<String>,
+        def: oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition,
+    ) -> Result<Option<(u64, String, String)>, String> {
+        let document = self
+            .files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "features.add: no active document".to_string())?;
+        let prefix = def.recipe().operation.default_feature_prefix();
+        let kind = def.recipe().operation.browser_kind_name().to_owned();
+        let existing = self
+            .workspace_snapshot(document)?
+            .work_geometry
+            .features()
+            .len();
+        let name = requested_name
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| format!("{prefix}{}", existing + 1));
+        let mut commands = self
+            .files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?;
+        let fid = commands
+            .run(&format!("Add {kind}"), |snap, ids| {
+                snap.create_surfacing_feature(&name, def.clone(), ids)
+                    .map_err(|e| e.to_string())
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.part_scenes.invalidate_presentation();
+        Ok(Some((fid.0, name, kind)))
+    }
 }
 
 #[cfg(test)]

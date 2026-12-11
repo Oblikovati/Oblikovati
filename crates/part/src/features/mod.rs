@@ -35,6 +35,7 @@ mod wire_surfacing_cv;
 mod wire_surfacing_fillets;
 mod wire_surfacing_inspect;
 mod wire_surfacing_locators;
+mod wire_surfacing_mesh;
 mod wire_surfacing_primary;
 mod wire_surfacing_subd;
 mod wire_surfacing_trim;
