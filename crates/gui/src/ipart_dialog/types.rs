@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for Create iPart / Edit iPart Table (#3918).
+use crate::declarative::view_models::ipart::{
+    GuiIpartEditScope as IpartEditScope, GuiIpartFactory as IpartFactory,
+};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::ipart_factory::{IpartEditScope, IpartFactory};
 
 /// One document parameter offered on the iPart Author Parameters tab.
 #[derive(Clone, Debug, PartialEq, Eq)]

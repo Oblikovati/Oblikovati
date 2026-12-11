@@ -5,8 +5,10 @@ use super::types::{
     GuiLoadDraft, GuiShapeGeneratorAction, GuiShapeGeneratorPickMode, GuiShapeGeneratorState,
 };
 use crate::GuiShellAction;
+use crate::declarative::view_models::shape_generator::{
+    GuiStudyLoad as StudyLoad, GuiStudyLoadKind as StudyLoadKind,
+};
 use imgui::Ui;
-use oblikovati_model::shape_generator::{StudyLoad, StudyLoadKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum LoadDialogKind {

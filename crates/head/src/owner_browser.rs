@@ -163,9 +163,7 @@ fn populate_browser(
         usize,
     ) -> GuiBrowserSketch,
 ) -> Result<(), String> {
-    browser.model_states = snapshot.model_states.clone();
     super::owner_blend::owner_ipart::populate_ipart_browser(browser, snapshot);
-    browser.part_design_views = snapshot.part_design_views.clone();
     owner_browser_blocks::populate_browser_blocks(browser, snapshot)?;
     browser.rectangular_patterns = browser_rectangular_patterns(snapshot);
     browser.sketches = snapshot

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and shell action types for Shape Generator (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::shape_generator::{
-    PreserveRegionShape, PromoteDestination, ReportOptions, ShapeGeneratorMeshSettings,
-    ShapeGeneratorSettings, ShapeGeneratorStudy, StudyConstraintKind, StudyLoadKind,
-    StudyReadiness, StudyRunOutcome,
+use crate::declarative::view_models::shape_generator::{
+    GuiPreserveRegionShape as PreserveRegionShape, GuiPromoteDestination as PromoteDestination,
+    GuiReportOptions as ReportOptions, GuiShapeGeneratorMeshSettings as ShapeGeneratorMeshSettings,
+    GuiShapeGeneratorSettings as ShapeGeneratorSettings,
+    GuiShapeGeneratorStudy as ShapeGeneratorStudy, GuiStudyConstraintKind as StudyConstraintKind,
+    GuiStudyLoadKind as StudyLoadKind, GuiStudyReadiness as StudyReadiness,
+    GuiStudyRunOutcome as StudyRunOutcome,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
 
 /// Active geometry picking target while a Shape Generator dialog is open.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,7 +78,7 @@ pub struct GuiShapeGeneratorState {
 impl Default for GuiShapeGeneratorState {
     fn default() -> Self {
         let study = ShapeGeneratorStudy::default();
-        let readiness = oblikovati_model::shape_generator::evaluate_readiness(&study, 0);
+        let readiness = crate::declarative::view_models::shape_generator::default_study_readiness();
         Self {
             active: false,
             intro_open: false,

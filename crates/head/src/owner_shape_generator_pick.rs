@@ -108,11 +108,16 @@ pub(super) fn compute_glyphs(
         result_displayed: study.result.is_some(),
         ..Default::default()
     };
+    let preview_loads: Vec<_> = sg
+        .load_preview
+        .iter()
+        .map(|d| crate::runtime::gui_dto_bridge::sg_load_kind_from_gui(d.kind.clone()))
+        .collect();
     let all_loads = study
         .loads
         .iter()
         .map(|l| &l.kind)
-        .chain(sg.load_preview.iter().map(|d| &d.kind));
+        .chain(preview_loads.iter());
     for kind in all_loads {
         match kind {
             StudyLoadKind::Force {

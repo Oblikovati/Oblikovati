@@ -2,8 +2,12 @@
 //! Boundary conversions between `oblikovati-gui` view-model DTOs and legacy/domain types (#4308).
 
 mod assembly_dialogs;
+mod part_meta;
+mod shape_generator;
 mod sketch;
 pub(crate) use assembly_dialogs::*;
+pub(crate) use part_meta::*;
+pub(crate) use shape_generator::*;
 pub(crate) use sketch::*;
 
 use oblikovati_gui::declarative::view_models::{

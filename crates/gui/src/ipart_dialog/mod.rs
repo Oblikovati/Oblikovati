@@ -6,10 +6,10 @@ mod tabs;
 pub mod types;
 
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::declarative::view_models::ipart::GuiIpartFactory as IpartFactory;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::ipart_factory::IpartFactory;
 pub use types::{GuiIpartAction, GuiIpartParameterCandidate};
 
 pub(crate) const IPART_WINDOW_TITLE: &str = "iPart Author";
@@ -52,7 +52,7 @@ impl IpartDialog {
         for col in &factory.columns {
             if matches!(
                 col.kind,
-                oblikovati_model::ipart_factory::IpartColumnKind::Other { .. }
+                crate::declarative::view_models::ipart::GuiIpartColumnKind::Other { .. }
             ) {
                 self.selection
                     .other_rename_buffers

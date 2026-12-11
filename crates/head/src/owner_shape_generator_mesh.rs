@@ -44,7 +44,7 @@ pub(crate) fn build_overlay_triangles(
         if region.display_glyph {
             let draft = GuiPreserveRegionDraft {
                 name: region.name.clone(),
-                shape: region.shape,
+                shape: crate::runtime::gui_dto_bridge::sg_preserve_shape_to_gui(region.shape),
                 face_ref: region.face_ref.clone(),
                 center: region.center,
                 normal: region.normal,
@@ -68,13 +68,15 @@ pub(crate) fn build_overlay_triangles(
         }
     }
     if let Some(draft) = drafts.constraint {
-        push_constraint_glyph(&mut tris, &draft.kind);
+        let kind = crate::runtime::gui_dto_bridge::sg_constraint_kind_from_gui(draft.kind.clone());
+        push_constraint_glyph(&mut tris, &kind);
     }
     for c in &study.constraints {
         push_constraint_glyph(&mut tris, &c.kind);
     }
     if let Some(draft) = drafts.load {
-        push_load_glyph(&mut tris, &draft.kind, bbox_center);
+        let kind = crate::runtime::gui_dto_bridge::sg_load_kind_from_gui(draft.kind.clone());
+        push_load_glyph(&mut tris, &kind, bbox_center);
     }
     for load in &study.loads {
         push_load_glyph(&mut tris, &load.kind, bbox_center);
@@ -131,7 +133,7 @@ pub(crate) fn build_result_stl_triangles(
 fn push_preserve_region(tris: &mut Vec<ViewportTriangle>, draft: &GuiPreserveRegionDraft) {
     let r = (draft.radius_mm * 0.1).max(0.15);
     let len = (draft.length_mm * 0.1).max(0.2);
-    match draft.shape {
+    match crate::runtime::gui_dto_bridge::sg_preserve_shape_from_gui(draft.shape) {
         PreserveRegionShape::Cylinder => {
             let axis = normalize_or_z(draft.normal);
             let (u, v) = ortho_basis(axis);

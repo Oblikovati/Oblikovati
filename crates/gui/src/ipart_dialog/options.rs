@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient iPart Options modal for part-number and member-name generation controls.
+use crate::declarative::view_models::ipart::GuiIpartNamingOptions as IpartNamingOptions;
 use imgui::Ui;
-use oblikovati_model::ipart_factory::IpartNamingOptions;
 
 pub(super) const OPTIONS_TITLE: &str = "iPart Options";
 

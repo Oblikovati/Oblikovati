@@ -180,7 +180,7 @@ fn place_block_requires_the_definition_and_an_editable_sketch() {
 #[test]
 fn model_state_labels_reject_nul_before_browser_adoption() {
     let mut browser = sample_state().browser.unwrap();
-    let mut states = oblikovati_model::model_state::ModelStateMembers::default();
+    let mut states = crate::declarative::view_models::part_views::GuiModelStateMembers::default();
     assert!(states.insert(2, "bad\0state").is_err());
     states.insert(2, "Valid State").unwrap();
     browser.model_states = Some(states);

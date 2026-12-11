@@ -63,10 +63,13 @@ impl_desktop_owner! {
             active,
             intro_open,
             solid_body_count,
-            study,
+            study: crate::runtime::gui_dto_bridge::sg_study_to_gui(&study),
             mesh_visible: sg.mesh_visible,
-            readiness,
-            last_run: sg.last_run.clone(),
+            readiness: crate::runtime::gui_dto_bridge::sg_readiness_to_gui(readiness),
+            last_run: sg
+                .last_run
+                .as_ref()
+                .map(crate::runtime::gui_dto_bridge::sg_run_outcome_to_gui),
             notice: sg.notice.clone(),
             pick_seq: sg.pick_seq,
             picked_face: sg.picked_face.clone(),
@@ -128,7 +131,7 @@ impl_desktop_owner! {
                     .studies
                     .entry(document)
                     .or_default();
-                study.settings = settings;
+                study.settings = crate::runtime::gui_dto_bridge::sg_settings_from_gui(settings);
                 Ok(true)
             }
             GuiShapeGeneratorAction::PreviewPreserveRegion(draft) => {
@@ -143,7 +146,7 @@ impl_desktop_owner! {
                 study.preserve_regions.push(PreserveRegionEntry {
                     id,
                     name: draft.name,
-                    shape: draft.shape,
+                    shape: crate::runtime::gui_dto_bridge::sg_preserve_shape_from_gui(draft.shape),
                     face_ref: draft.face_ref,
                     center: draft.center,
                     normal: draft.normal,
@@ -191,7 +194,8 @@ impl_desktop_owner! {
                     .studies
                     .entry(document)
                     .or_default();
-                study.mesh_settings = settings;
+                study.mesh_settings =
+                    crate::runtime::gui_dto_bridge::sg_mesh_settings_from_gui(settings);
                 Ok(true)
             }
             GuiShapeGeneratorAction::PreviewConstraint(draft) => {
@@ -206,7 +210,7 @@ impl_desktop_owner! {
                 study.constraints.push(StudyConstraint {
                     id,
                     name: draft.name,
-                    kind: draft.kind,
+                    kind: crate::runtime::gui_dto_bridge::sg_constraint_kind_from_gui(draft.kind),
                 });
                 sg.constraint_preview = None;
                 sg.pick_mode = GuiShapeGeneratorPickMode::None;
@@ -225,13 +229,13 @@ impl_desktop_owner! {
                     && let Some(existing) = study.loads.iter_mut().find(|l| l.id == edit_id)
                 {
                     existing.name = draft.name;
-                    existing.kind = draft.kind;
+                    existing.kind = crate::runtime::gui_dto_bridge::sg_load_kind_from_gui(draft.kind);
                 } else {
                     let id = study.allocate_id();
                     study.loads.push(StudyLoad {
                         id,
                         name: draft.name,
-                        kind: draft.kind,
+                        kind: crate::runtime::gui_dto_bridge::sg_load_kind_from_gui(draft.kind),
                     });
                 }
                 sg.load_preview = None;
@@ -243,8 +247,13 @@ impl_desktop_owner! {
             GuiShapeGeneratorAction::CommitPromoteShape {
                 destination,
                 stl_path,
-            } => self.promote_shape_generator_result(document, destination, &stl_path),
+            } => self.promote_shape_generator_result(
+                document,
+                crate::runtime::gui_dto_bridge::sg_promote_dest_from_gui(destination),
+                &stl_path,
+            ),
             GuiShapeGeneratorAction::GenerateReport(options) => {
+                let options = crate::runtime::gui_dto_bridge::sg_report_options_from_gui(options);
                 self.generate_shape_generator_report(document, &options)
             }
             GuiShapeGeneratorAction::SetPickMode(mode) => {
