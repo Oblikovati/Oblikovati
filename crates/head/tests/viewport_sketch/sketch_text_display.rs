@@ -3,7 +3,7 @@ use super::*;
 use oblikovati_api::types::SketchTextStyle;
 use oblikovati_model::parameter::ParameterCollection;
 use oblikovati_model::sketch::SketchText2D;
-use oblikovati_viewport::ViewportSketchPreview;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 
 const ANCHOR: [f64; 2] = [-3., -1.];
 const WORKING_SCALE: f64 = 0.1;
@@ -66,7 +66,7 @@ fn linked_geometry() -> Sketch2D {
 }
 
 fn draw_linked_text(
-    view: &mut oblikovati_viewport::Viewport,
+    view: &mut Viewport,
     authored: &Sketch2D,
     parameters: &ParameterCollection<u64>,
 ) -> Vec<u8> {

@@ -4,6 +4,7 @@ use super::{MoveStage, SketchMoveState};
 use crate::HeadSketchEdit;
 use oblikovati_api::{client::Client, wire::TransformSketchArgs};
 use oblikovati_gui::{GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     application_prompts::ApplicationPrompt,
     sketch::{
@@ -11,7 +12,6 @@ use oblikovati_model::{
     },
 };
 use oblikovati_session::SketchStretchOptions;
-use oblikovati_viewport::ViewportSketchPreview;
 use std::collections::BTreeSet;
 
 fn selected_points(geometry: &Sketch2D, entities: &[SketchEntityId]) -> BTreeSet<SketchEntityId> {

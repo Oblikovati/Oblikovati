@@ -2,8 +2,9 @@
 //! Direct constraint-preserving 2D sketch point drag backed by certified affine KKT optima.
 use crate::{HeadSketchEdit, HeadWindow};
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId, SketchPoint2D};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_session::{SessionSketchDragCommit, SessionSketchDragPreview};
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportSketchPreview};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 
 const DRAG_THRESHOLD_PX: i32 = 4;
 

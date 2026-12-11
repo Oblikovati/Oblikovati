@@ -458,7 +458,9 @@ macro_rules! forward_owner_sketch_work {
         fn sketch_edit(&self) -> Option<$crate::HeadSketchEdit> {
             self.$owner.sketch_edit()
         }
-        fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
+        fn sketch_preview(
+            &self,
+        ) -> Option<oblikovati_model::sketch_presentation::ViewportSketchPreview> {
             self.$owner.sketch_preview()
         }
         fn take_sketch_scene(&mut self) -> Result<Option<$crate::HeadSketchSceneUpdate>, String> {

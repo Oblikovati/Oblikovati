@@ -60,6 +60,22 @@ impl ViewportSketchPalette {
     pub fn projected(&self) -> &Rgba {
         &self.projected
     }
+    /// Colour for transient sketch preview strokes.
+    pub fn preview(&self) -> &Rgba {
+        &self.preview
+    }
+    /// Colour for selected sketch entities and sketches.
+    pub fn selected(&self) -> &Rgba {
+        &self.selected
+    }
+    /// Colour for hovered candidate sketch entities and points.
+    pub fn candidate(&self) -> &Rgba {
+        &self.candidate
+    }
+    /// Colour for sketch curvature inspection combs.
+    pub fn curvature(&self) -> &Rgba {
+        &self.curvature
+    }
 }
 
 fn rgb_u8(r: u8, g: u8, b: u8) -> Rgba {

@@ -12,12 +12,13 @@ pub(in crate::owner) use helpers::{
     fit_point_owner, hit_active_spline_handle, resolve_context_direct_pick, spline_context_for,
 };
 use oblikovati_gui::{GuiSplineAction, GuiSplineTensionDialog};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     history::SketchSplinePropertyEdit,
     sketch::{SketchEntityId, SketchSplineHandleMode},
 };
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
-use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
+use oblikovati_viewport::ViewportEvent;
 
 /// Active repeating Insert Point tool for one interpolation spline.
 pub(crate) struct SketchInsertPointState {

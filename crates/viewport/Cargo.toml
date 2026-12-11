@@ -13,9 +13,6 @@ requires-display = true
 oblikovati-api.workspace = true
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-command-core = { path = "../command-core" }
-oblikovati-solve = { path = "../solve" }
-oblikovati-model = { path = "../model" }
-oblikovati-martensite = { path = "../martensite" }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
 martensite-vulkan.workspace = true
@@ -52,7 +49,6 @@ rustix = { version = "=1.1.6", features = ["event", "fs", "pipe"] }
 test-support = []
 
 [dev-dependencies]
-oblikovati-model = { path = "../model", features = ["test-support"] }
 oblikovati-viewport = { path = ".", features = ["test-support"] }
 
 [lints.rust]

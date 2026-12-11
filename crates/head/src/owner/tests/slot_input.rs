@@ -341,7 +341,9 @@ fn preview_packet_contains_current_plane_and_owned_recipe() {
         .unwrap();
     let packet = owner.sketch_preview().unwrap();
     assert_eq!(packet.plane(), SketchPlane::xy());
-    let oblikovati_viewport::ViewportSketchPreview::Recipe { ref recipe, .. } = packet else {
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Recipe { ref recipe, .. } =
+        packet
+    else {
         panic!("expected standalone recipe");
     };
     assert_eq!(recipe, owner.placement_preview().unwrap());

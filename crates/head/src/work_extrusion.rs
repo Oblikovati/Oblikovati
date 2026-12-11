@@ -37,7 +37,7 @@ macro_rules! work_extrusion {
             _: [[f64; 3]; 2],
             _: [i32; 2],
             _: f64,
-        ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+        ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>, String> {
             Ok(None)
         }
 
@@ -76,7 +76,7 @@ macro_rules! forward_extrusion_profile_work {
             line: [[f64; 3]; 2],
             pixel: [i32; 2],
             perimeter_tolerance: f64,
-        ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+        ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>, String> {
             self.$owner
                 .hover_extrude_profile(selection, line, pixel, perimeter_tolerance)
         }

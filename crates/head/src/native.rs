@@ -42,7 +42,9 @@ pub struct NativeHeadWindow {
     #[doc(hidden)]
     pub sketch_scene: Option<crate::HeadSketchSceneUpdate>,
     #[doc(hidden)]
-    pub glyph_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
+    pub sketch_overlay: crate::runtime::sketch_overlay::HeadSketchOverlayController,
+    #[doc(hidden)]
+    pub glyph_hover: Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>,
     glyph_target: Option<(
         oblikovati_model::document_sketch::DocumentSketchId,
         oblikovati_model::sketch::SketchConstraintId,
@@ -52,7 +54,7 @@ pub struct NativeHeadWindow {
         Vec<oblikovati_gui::GuiConstraintCandidate>,
     )>,
     #[doc(hidden)]
-    pub tool_hover: Option<oblikovati_viewport::ViewportSketchFeedback>,
+    pub tool_hover: Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>,
     presented_spatial_source: Option<((u64, u64), [u64; 3])>,
     datum_declines: Vec<(oblikovati_model::feature::FeatureId, String)>,
     navigation: crate::navigation::DesktopNavigation,

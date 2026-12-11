@@ -244,7 +244,7 @@ pub trait HeadWindow {
     }
     fn set_sketch_preview(
         &mut self,
-        preview: Option<&oblikovati_viewport::ViewportSketchPreview>,
+        preview: Option<&oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     ) -> Result<bool, String> {
         if preview.is_none() {
             return Ok(false);
@@ -258,7 +258,7 @@ pub trait HeadWindow {
     /// Update transient tool feedback; example: `window.set_tool_candidate(None)?` on exit.
     fn set_tool_candidate(
         &mut self,
-        _: Option<&oblikovati_viewport::ViewportSketchHover>,
+        _: Option<&oblikovati_model::sketch_presentation::ViewportSketchHover>,
     ) -> Result<bool, String> {
         Ok(false)
     }
@@ -266,12 +266,12 @@ pub trait HeadWindow {
     /// Publish authored or derived feedback; example: `window.set_tool_feedback(None)?`.
     fn set_tool_feedback(
         &mut self,
-        feedback: Option<&oblikovati_viewport::ViewportSketchFeedback>,
+        feedback: Option<&oblikovati_model::sketch_presentation::ViewportSketchFeedback>,
     ) -> Result<bool, String> {
         match feedback {
-            Some(oblikovati_viewport::ViewportSketchFeedback::Entities(hover)) => {
-                self.set_tool_candidate(Some(hover))
-            }
+            Some(oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities(
+                hover,
+            )) => self.set_tool_candidate(Some(hover)),
             None => self.set_tool_candidate(None),
             Some(point) => Err(format!(
                 "sketch feedback {point:?}: expected a derived-point capable window"

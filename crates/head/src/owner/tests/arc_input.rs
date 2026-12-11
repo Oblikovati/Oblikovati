@@ -109,7 +109,10 @@ fn placement_packet_retains_the_document_solver_policy() {
         ],
     );
     let packet = owner.sketch_preview().unwrap();
-    let oblikovati_viewport::ViewportSketchPreview::Recipe { solve_options, .. } = packet else {
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Recipe {
+        solve_options, ..
+    } = packet
+    else {
         panic!("expected standalone recipe");
     };
     assert_eq!(solve_options, options);

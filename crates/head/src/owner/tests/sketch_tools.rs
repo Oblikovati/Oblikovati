@@ -185,7 +185,7 @@ fn circular_gui_choices_refuse_invalid_working_unit_scales() {
 
 #[test]
 fn multi_stage_gui_tools_publish_viewport_preview_on_intermediate_pointer_move() {
-    use oblikovati_viewport::ViewportSketchPreview;
+    use oblikovati_model::sketch_presentation::ViewportSketchPreview;
     let tools = [
         GuiSketchTool::ThreePointArc,
         GuiSketchTool::CenterPointArc,

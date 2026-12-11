@@ -73,7 +73,7 @@ fn native_sketch_palette_restyles_existing_curves_points_and_previews_without_ch
 }
 fn verify_palette_refresh(
     view: &mut Viewport,
-    geometry: &oblikovati_viewport::ViewportSketchDisplay,
+    geometry: &oblikovati_model::sketch_presentation::ViewportSketchDisplay,
 ) {
     assert!(
         !view
@@ -160,10 +160,12 @@ fn native_selection_restyles_only_committed_sketches_and_survives_refresh() {
     let before = view.redraw().unwrap();
     assert!(colour_count(&before, [255, 0, 0]) > 10);
     assert!(
-        view.set_sketch_selection(&oblikovati_viewport::ViewportSketchSelection {
-            sketches: vec![geometry.sketch, geometry.sketch],
-            ..Default::default()
-        })
+        view.set_sketch_selection(
+            &oblikovati_model::sketch_presentation::ViewportSketchSelection {
+                sketches: vec![geometry.sketch, geometry.sketch],
+                ..Default::default()
+            }
+        )
         .unwrap()
     );
     let selected = view.redraw().unwrap();
@@ -174,10 +176,12 @@ fn native_selection_restyles_only_committed_sketches_and_survives_refresh() {
     verify_selected_refresh(&mut view, &geometry);
     super::sketch_display::close_display(&runtime, &mut view);
     assert!(
-        view.set_sketch_selection(&oblikovati_viewport::ViewportSketchSelection {
-            sketches: vec![],
-            ..Default::default()
-        })
+        view.set_sketch_selection(
+            &oblikovati_model::sketch_presentation::ViewportSketchSelection {
+                sketches: vec![],
+                ..Default::default()
+            }
+        )
         .is_err()
     );
 }
@@ -207,14 +211,16 @@ fn selection_palette(selected: [f32; 3]) -> ViewportSketchPalette {
 }
 fn verify_selected_refresh(
     view: &mut Viewport,
-    geometry: &oblikovati_viewport::ViewportSketchDisplay,
+    geometry: &oblikovati_model::sketch_presentation::ViewportSketchDisplay,
 ) {
     assert!(
         !view
-            .set_sketch_selection(&oblikovati_viewport::ViewportSketchSelection {
-                sketches: vec![geometry.sketch],
-                ..Default::default()
-            })
+            .set_sketch_selection(
+                &oblikovati_model::sketch_presentation::ViewportSketchSelection {
+                    sketches: vec![geometry.sketch],
+                    ..Default::default()
+                }
+            )
             .unwrap()
     );
     assert!(
@@ -230,10 +236,12 @@ fn verify_selected_refresh(
     assert!(colour_count(&view.redraw().unwrap(), [0, 0, 255]) > 10);
     view.set_sketch_palette(&selection_palette([0., 0., 1.]))
         .unwrap();
-    view.set_sketch_selection(&oblikovati_viewport::ViewportSketchSelection {
-        sketches: vec![],
-        ..Default::default()
-    })
+    view.set_sketch_selection(
+        &oblikovati_model::sketch_presentation::ViewportSketchSelection {
+            sketches: vec![],
+            ..Default::default()
+        },
+    )
     .unwrap();
     assert!(colour_count(&view.redraw().unwrap(), [255, 0, 0]) > 10);
 }
@@ -254,10 +262,12 @@ fn native_selection_uses_sketch_identity_and_restyles_selected_theme_colours() {
     view.set_sketch_palette(&selection_palette([0., 0., 1.]))
         .unwrap();
     view.set_sketch_display(&[first.clone(), second]).unwrap();
-    view.set_sketch_selection(&oblikovati_viewport::ViewportSketchSelection {
-        sketches: vec![first.sketch],
-        ..Default::default()
-    })
+    view.set_sketch_selection(
+        &oblikovati_model::sketch_presentation::ViewportSketchSelection {
+            sketches: vec![first.sketch],
+            ..Default::default()
+        },
+    )
     .unwrap();
     assert_selection_colours(&mut view, [0, 0, 255]);
     view.set_sketch_palette(&selection_palette([0., 1., 1.]))
@@ -274,7 +284,7 @@ fn assert_selection_colours(view: &mut Viewport, selected: [u8; 3]) {
 #[test]
 fn individual_curve_and_hidden_endpoint_highlights_keep_other_entities_unselected() {
     use oblikovati_model::sketch::SketchEntityId as Id;
-    use oblikovati_viewport::ViewportSketchSelection;
+    use oblikovati_model::sketch_presentation::ViewportSketchSelection;
     let (runtime, mut view) = super::sketch_display::open_display("Entity selection");
     let geometry = super::sketch_display::packet();
     view.set_sketch_palette(&selection_palette([0., 0., 1.]))

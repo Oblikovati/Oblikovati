@@ -50,7 +50,7 @@ pub(crate) struct SketchPlacementState {
     pub tool: crate::SketchPlacementTool,
     pub preview: Option<SketchPlacementRecipe>,
     pub stage_preview: Option<SketchPlacementRecipe>,
-    pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
+    pub resolved_preview: Option<oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
     #[cfg(any(unix, windows, target_arch = "wasm32"))]

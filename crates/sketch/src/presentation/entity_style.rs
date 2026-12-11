@@ -1,59 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Entity-level color, line style, and line weight resolution for sketch display.
-use crate::ViewportSketchDisplay;
-use martensite_tkservice::aspect::AspectTypeOfLine;
-use oblikovati_api::types::Rgba;
-use oblikovati_martensite::planar_curve::sketch::SketchDisplayEntity;
+//! Entity-level color, line style, and line weight resolution for sketch display (#4308).
 
-pub(super) fn entity_color_for(
-    sketch: &ViewportSketchDisplay,
-    entity: oblikovati_model::sketch::SketchEntityId,
-    selected: bool,
-    is_text: bool,
-    instance_color: Option<&oblikovati_api::types::Color>,
-    palette: &crate::ViewportSketchPalette,
-    show_format: bool,
-) -> Rgba {
-    if selected {
-        return palette.selected.clone();
-    }
-    if let Some(color) = instance_color {
-        return super::api_color(color);
-    }
-    if show_format
-        && let Some(color) = sketch
-            .geometry
-            .entity_format_overrides()
-            .get(&entity)
-            .map(|format| &format.override_color)
-            .filter(|color| color.source == oblikovati_api::types::OVERRIDE_COLOR_SOURCE)
-    {
-        return super::api_color(color);
-    }
-    if let Some(color) = &sketch.line_color {
-        return color.clone();
-    }
-    if is_text {
-        return palette.geometry.clone();
-    }
-    match sketch.entity_states.get(&entity) {
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::Projected) => {
-            palette.projected.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::Construction) => {
-            palette.construction.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::OverConstrained) => {
-            palette.over_constrained.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::FullyConstrained) => {
-            palette.fully_constrained.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::UnderConstrained) | None => {
-            palette.geometry.clone()
-        }
-    }
-}
+use super::types::{SketchLineStyle, SketchOverlayPalette, ViewportSketchDisplay};
+use crate::kernel::planar_curve::sketch::SketchDisplayEntity;
+use crate::sketch::{SketchEntityConstraintState, SketchEntityId, uniform_sketch_text_color};
+use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, Rgba, SketchTextStyle};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct BlockLineOverride<'a> {
@@ -63,13 +14,44 @@ pub(super) struct BlockLineOverride<'a> {
     pub definition_line_weight: Option<f32>,
 }
 
-#[cfg(test)]
-pub(super) fn entity_line_style(
+pub(super) fn entity_color_for(
     sketch: &ViewportSketchDisplay,
-    entity: &SketchDisplayEntity,
+    entity: SketchEntityId,
+    selected: bool,
+    is_text: bool,
+    instance_color: Option<&Color>,
+    palette: &SketchOverlayPalette,
     show_format: bool,
-) -> AspectTypeOfLine {
-    entity_line_style_with_override(sketch, entity, show_format, None)
+) -> Rgba {
+    if selected {
+        return palette.selected.clone();
+    }
+    if let Some(color) = instance_color {
+        return api_color(color);
+    }
+    if show_format
+        && let Some(color) = sketch
+            .geometry
+            .entity_format_overrides()
+            .get(&entity)
+            .map(|format| &format.override_color)
+            .filter(|color| color.source == OVERRIDE_COLOR_SOURCE)
+    {
+        return api_color(color);
+    }
+    if let Some(color) = &sketch.line_color {
+        return color.clone();
+    }
+    if is_text {
+        return palette.geometry.clone();
+    }
+    match sketch.entity_states.get(&entity) {
+        Some(SketchEntityConstraintState::Projected) => palette.projected.clone(),
+        Some(SketchEntityConstraintState::Construction) => palette.construction.clone(),
+        Some(SketchEntityConstraintState::OverConstrained) => palette.over_constrained.clone(),
+        Some(SketchEntityConstraintState::FullyConstrained) => palette.fully_constrained.clone(),
+        Some(SketchEntityConstraintState::UnderConstrained) | None => palette.geometry.clone(),
+    }
 }
 
 pub(super) fn entity_line_style_with_override(
@@ -77,7 +59,7 @@ pub(super) fn entity_line_style_with_override(
     entity: &SketchDisplayEntity,
     show_format: bool,
     block_override: Option<BlockLineOverride<'_>>,
-) -> AspectTypeOfLine {
+) -> SketchLineStyle {
     if show_format {
         if let Some(line) = block_override
             .and_then(|o| o.instance_line_type)
@@ -107,44 +89,32 @@ pub(super) fn entity_line_style_with_override(
     curve_role_line_style(entity.construction, entity.centerline)
 }
 
-pub(in crate::renderer) fn curve_role_line_style(
-    construction: bool,
-    centerline: bool,
-) -> AspectTypeOfLine {
+pub(super) fn curve_role_line_style(construction: bool, centerline: bool) -> SketchLineStyle {
     if centerline {
-        return AspectTypeOfLine::Dotdash;
+        return SketchLineStyle::DotDash;
     }
     if construction {
-        return AspectTypeOfLine::Dash;
+        return SketchLineStyle::Dash;
     }
-    AspectTypeOfLine::Solid
+    SketchLineStyle::Solid
 }
 
 pub(super) fn format_line_style(
     name: &str,
     construction: bool,
     centerline: bool,
-) -> AspectTypeOfLine {
+) -> SketchLineStyle {
     let lower = name.to_ascii_lowercase();
     match lower.as_str() {
         "" | "default" | "by layer" | "continuous" => {
             curve_role_line_style(construction, centerline)
         }
-        "dashed" | "hidden" | "dash space" => AspectTypeOfLine::Dash,
-        "dot" | "dotted" => AspectTypeOfLine::Dot,
-        _ if lower.starts_with("dashed") || lower.starts_with("hidden") => AspectTypeOfLine::Dash,
-        _ if lower.starts_with("dot") => AspectTypeOfLine::Dot,
-        _ => AspectTypeOfLine::Dotdash,
+        "dashed" | "hidden" | "dash space" => SketchLineStyle::Dash,
+        "dot" | "dotted" => SketchLineStyle::Dot,
+        _ if lower.starts_with("dashed") || lower.starts_with("hidden") => SketchLineStyle::Dash,
+        _ if lower.starts_with("dot") => SketchLineStyle::Dot,
+        _ => SketchLineStyle::DotDash,
     }
-}
-
-#[cfg(test)]
-pub(super) fn entity_line_width(
-    sketch: &ViewportSketchDisplay,
-    entity: &SketchDisplayEntity,
-    show_format: bool,
-) -> f64 {
-    entity_line_width_with_override(sketch, entity, show_format, None)
 }
 
 pub(super) fn entity_line_width_with_override(
@@ -176,4 +146,26 @@ pub(super) fn entity_line_width_with_override(
         .map_or(1.0, |weight| {
             (1.0 + f64::from(weight) * 2.0).clamp(1.0, 10.0)
         })
+}
+
+pub(super) fn sketch_text_color(style: &SketchTextStyle) -> Result<Option<&Color>, String> {
+    let runs = style.formatting_runs.as_deref().unwrap_or_default();
+    uniform_sketch_text_color(&style.content, runs).ok_or_else(|| {
+        "sketch text color: expected one color until per-run glyph layout is available (Martensite #576)".into()
+    })
+}
+
+pub(super) fn geometry_text_color(style: &SketchTextStyle) -> Option<&Color> {
+    let runs = style.formatting_runs.as_deref().unwrap_or_default();
+    uniform_sketch_text_color(&style.content, runs)
+        .unwrap_or_else(|| runs.iter().find_map(|run| run.color.as_deref()))
+}
+
+pub(super) fn api_color(color: &Color) -> Rgba {
+    Rgba {
+        r: f32::from(color.r) / 255.0,
+        g: f32::from(color.g) / 255.0,
+        b: f32::from(color.b) / 255.0,
+        a: color.opacity as f32,
+    }
 }

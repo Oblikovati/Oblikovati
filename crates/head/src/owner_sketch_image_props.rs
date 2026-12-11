@@ -149,7 +149,7 @@ pub(crate) fn project_sketch_point(
 pub(crate) fn image_boundary_preview(
     plane: oblikovati_model::sketch::SketchPlane,
     rects: &[[[f64; 2]; 4]],
-) -> Option<oblikovati_viewport::ViewportSketchPreview> {
+) -> Option<oblikovati_model::sketch_presentation::ViewportSketchPreview> {
     let mut geometry = oblikovati_model::sketch::Sketch2D::default();
     let mut members = Vec::new();
     let mut next_id = 900_000u64;
@@ -170,11 +170,13 @@ pub(crate) fn image_boundary_preview(
             members.push(lid);
         }
     }
-    Some(oblikovati_viewport::ViewportSketchPreview::Resolved {
-        plane,
-        geometry: Box::new(geometry),
-        members,
-    })
+    Some(
+        oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+            plane,
+            geometry: Box::new(geometry),
+            members,
+        },
+    )
 }
 
 /// Measure a clicked sketch image boundary edge as a formatted length row, if hit.

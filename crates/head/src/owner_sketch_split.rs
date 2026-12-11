@@ -8,7 +8,8 @@ use oblikovati_martensite::planar_curve::sketch::{
     SketchSplitPlan, default_split_options, plan_sketch_split,
 };
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId, SketchPlane};
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportSketchPreview};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::{ViewportEvent, ViewportInput};
 
 const SPLIT_PROMPT: &str = "Split: Select curve to split";
 

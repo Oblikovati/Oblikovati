@@ -1,18 +1,88 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use super::sketch_marker::SketchPointGlyph;
 use super::sketch_vertices;
+use crate::{ViewportLineStyle, ViewportPlaneFrame, ViewportPointStyle, ViewportSketchPrimitive};
 use martensite_tkernel::{
     quantity::{Color, ColorRgba, ColorSpace},
     standard::Handle,
 };
 use martensite_tkservice::{aspect::AspectTypeOfLine, graphic3d::*};
 use martensite_tkv3d::v3d::V3dViewer;
-use oblikovati_model::sketch::SketchPlane;
+
 pub(super) struct SketchStructure(pub(super) Handle<Graphic3dStructure>);
 impl Drop for SketchStructure {
     fn drop(&mut self) {
         self.0.remove();
     }
 }
+
+pub(super) fn build_primitive(
+    viewer: &V3dViewer,
+    primitive: &ViewportSketchPrimitive,
+) -> Result<SketchStructure, String> {
+    match primitive {
+        ViewportSketchPrimitive::Point2D {
+            plane,
+            position,
+            style,
+            color,
+            transient,
+        } => point(viewer, *plane, *position, glyph(*style), color, *transient),
+        ViewportSketchPrimitive::Point3D {
+            position,
+            style,
+            color,
+            transient,
+        } => point_3d(viewer, *position, glyph(*style), color, *transient),
+        ViewportSketchPrimitive::Paths2D {
+            plane,
+            paths,
+            color,
+            line_style,
+            width,
+            transient,
+        } => curve_paths_styled(
+            viewer,
+            *plane,
+            paths,
+            color,
+            line_kind(*line_style),
+            *width,
+            *transient,
+        ),
+        ViewportSketchPrimitive::Paths3D {
+            paths,
+            color,
+            line_style,
+            width,
+            transient,
+        } => curve_paths_3d_styled(
+            viewer,
+            paths,
+            color,
+            line_kind(*line_style),
+            *width,
+            *transient,
+        ),
+    }
+}
+
+fn glyph(style: ViewportPointStyle) -> SketchPointGlyph {
+    match style {
+        ViewportPointStyle::Dot => SketchPointGlyph::Dot,
+        ViewportPointStyle::Cross => SketchPointGlyph::Cross,
+    }
+}
+
+fn line_kind(style: ViewportLineStyle) -> AspectTypeOfLine {
+    match style {
+        ViewportLineStyle::Solid => AspectTypeOfLine::Solid,
+        ViewportLineStyle::Dash => AspectTypeOfLine::Dash,
+        ViewportLineStyle::Dot => AspectTypeOfLine::Dot,
+        ViewportLineStyle::DotDash => AspectTypeOfLine::Dotdash,
+    }
+}
+
 pub(super) fn grouped_structure(
     viewer: &V3dViewer,
     transient: bool,
@@ -28,43 +98,10 @@ pub(super) fn grouped_structure(
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
     Ok((structure, group))
 }
-pub(super) fn curve(
-    viewer: &V3dViewer,
-    plane: SketchPlane,
-    points: &[[f64; 2]],
-    color: &oblikovati_api::types::Rgba,
-    kind: AspectTypeOfLine,
-    transient: bool,
-) -> Result<SketchStructure, String> {
-    curve_styled(viewer, plane, points, color, kind, 1., transient)
-}
-
-pub(super) fn curve_styled(
-    viewer: &V3dViewer,
-    plane: SketchPlane,
-    points: &[[f64; 2]],
-    color: &oblikovati_api::types::Rgba,
-    kind: AspectTypeOfLine,
-    width: f64,
-    transient: bool,
-) -> Result<SketchStructure, String> {
-    curve_paths_styled(viewer, plane, &[points], color, kind, width, transient)
-}
-
-pub(super) fn curve_paths<P: AsRef<[[f64; 2]]>>(
-    viewer: &V3dViewer,
-    plane: SketchPlane,
-    paths: &[P],
-    color: &oblikovati_api::types::Rgba,
-    kind: AspectTypeOfLine,
-    transient: bool,
-) -> Result<SketchStructure, String> {
-    curve_paths_styled(viewer, plane, paths, color, kind, 1., transient)
-}
 
 pub(super) fn curve_paths_styled<P: AsRef<[[f64; 2]]>>(
     viewer: &V3dViewer,
-    plane: SketchPlane,
+    plane: ViewportPlaneFrame,
     paths: &[P],
     color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
@@ -115,7 +152,7 @@ pub(super) fn curve_paths_3d_styled<P: AsRef<[[f64; 3]]>>(
 pub(super) fn point_3d(
     viewer: &V3dViewer,
     position: [f64; 3],
-    glyph: super::sketch_marker::SketchPointGlyph,
+    glyph: SketchPointGlyph,
     color: &oblikovati_api::types::Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
@@ -128,9 +165,9 @@ pub(super) fn point_3d(
 
 pub(super) fn point(
     viewer: &V3dViewer,
-    plane: SketchPlane,
+    plane: ViewportPlaneFrame,
     point: [f64; 2],
-    glyph: super::sketch_marker::SketchPointGlyph,
+    glyph: SketchPointGlyph,
     color: &oblikovati_api::types::Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
@@ -143,7 +180,7 @@ pub(super) fn point(
 
 pub(super) fn marker_aspect(
     group: &Handle<dyn Graphic3dGroup>,
-    glyph: super::sketch_marker::SketchPointGlyph,
+    glyph: SketchPointGlyph,
     color: &oblikovati_api::types::Rgba,
 ) -> Result<(), String> {
     let rgba = srgb_rgba(color)?;

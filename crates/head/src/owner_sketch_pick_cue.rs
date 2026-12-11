@@ -135,7 +135,7 @@ impl_desktop_owner! {
     }
     pub(super) fn ready_hover_feedback(
         &self,
-    ) -> Option<oblikovati_viewport::ViewportSketchFeedback> {
+    ) -> Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback> {
         if let Some(context) = self.sketch_memory.context.as_ref()
             && let Some(glyph) = context.glyph
             && let Some(mark) = self
@@ -144,8 +144,8 @@ impl_desktop_owner! {
                 .find(|mark| mark.sketch == context.sketch && mark.constraint == glyph)
             && !mark.related.is_empty()
         {
-            return Some(oblikovati_viewport::ViewportSketchFeedback::Entities(
-                oblikovati_viewport::ViewportSketchHover {
+            return Some(oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities(
+                oblikovati_model::sketch_presentation::ViewportSketchHover {
                     sketch: context.sketch,
                     entities: mark.related,
                 },
@@ -156,8 +156,8 @@ impl_desktop_owner! {
             && self.gui_sketch_pick_cue().is_some()
             && let SketchPickTarget::Entity(entity) = cue.target
         {
-            return Some(oblikovati_viewport::ViewportSketchFeedback::Entities(
-                oblikovati_viewport::ViewportSketchHover {
+            return Some(oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities(
+                oblikovati_model::sketch_presentation::ViewportSketchHover {
                     sketch: cue.edit.sketch,
                     entities: vec![entity],
                 },

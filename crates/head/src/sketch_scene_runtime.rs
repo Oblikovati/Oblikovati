@@ -2,9 +2,11 @@
 use super::HeadSketchSceneUpdate;
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_model::history::DocumentSnapshot;
+use oblikovati_model::sketch_presentation::{
+    ViewportSketchBlock, ViewportSketchCurvature, ViewportSketchDisplay,
+};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
-use oblikovati_viewport::{ViewportSketchBlock, ViewportSketchCurvature, ViewportSketchDisplay};
 use std::borrow::Cow;
 pub(crate) type ActiveCurvature = Option<(DocumentSketchId, Vec<ViewportSketchCurvature>)>;
 #[derive(Default)]
@@ -294,7 +296,17 @@ fn collect_sketches_with_wrapped(
                         curvature: Vec::new(),
                         line_color: sketch.line_style().color.map(line_color),
                         entity_states,
-                        wrapped_cylinder: Some(cyl),
+                        wrapped_cylinder: Some(
+                            oblikovati_model::sketch_presentation::WrappedCylinderFrame {
+                                origin: cyl.origin,
+                                axis: cyl.axis,
+                                radial: cyl.radial,
+                                radius: cyl.radius,
+                                seam_angle: cyl.seam_angle,
+                                v_bounds: cyl.v_bounds,
+                                outward_normal_forward: cyl.outward_normal_forward,
+                            },
+                        ),
                     });
                 }
                 None => update.plane_declines.push((

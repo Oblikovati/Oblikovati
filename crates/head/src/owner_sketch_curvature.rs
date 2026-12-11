@@ -3,7 +3,7 @@
 use crate::HeadSketchEdit;
 use oblikovati_gui::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatureSliders};
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
-use oblikovati_viewport::ViewportSketchCurvature;
+use oblikovati_model::sketch_presentation::ViewportSketchCurvature;
 use std::collections::BTreeMap;
 
 const START: GuiCurvatureSliders = GuiCurvatureSliders {

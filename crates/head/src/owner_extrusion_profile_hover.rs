@@ -3,9 +3,8 @@
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::{GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick};
 use oblikovati_martensite::SketchProfilePickTarget;
-use oblikovati_viewport::{
-    ViewportScene, ViewportSketchFeedback, ViewportSketchHover, ViewportTriangle,
-};
+use oblikovati_model::sketch_presentation::{ViewportSketchFeedback, ViewportSketchHover};
+use oblikovati_viewport::{ViewportScene, ViewportTriangle};
 
 /// Translucent green prehighlight fill for hovered sketch profile regions.
 pub(crate) const PROFILE_HOVER_PREHIGHLIGHT: [f32; 4] = [34. / 255., 197. / 255., 94. / 255., 0.35];

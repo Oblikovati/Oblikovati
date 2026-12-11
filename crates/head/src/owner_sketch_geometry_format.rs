@@ -93,7 +93,7 @@ impl_desktop_owner! {
     pub(in super::super) fn gui_sketch_selection_state(
         &self,
         session: &oblikovati_session::DocumentSession<O>,
-    ) -> oblikovati_viewport::ViewportSketchSelection {
+    ) -> oblikovati_model::sketch_presentation::ViewportSketchSelection {
         let hide_format = !session.snapshot().sketches.show_format();
         browser_selection::gui_sketch_selection(
             session,

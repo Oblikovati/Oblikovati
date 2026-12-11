@@ -132,11 +132,11 @@ pub(in crate::owner) fn build_viewport_sketch_selection(
     picks: &[SketchPick],
     formats_hidden: bool,
     hidden_spline_polygons: &[(DocumentSketchId, SketchEntityId)],
-) -> oblikovati_viewport::ViewportSketchSelection {
+) -> oblikovati_model::sketch_presentation::ViewportSketchSelection {
     let spline_handles_hidden = picks
         .iter()
         .any(|pick| matches!(pick.target(), SketchPickTarget::Dimension(_)));
-    oblikovati_viewport::ViewportSketchSelection {
+    oblikovati_model::sketch_presentation::ViewportSketchSelection {
         sketches,
         entities: picks
             .iter()

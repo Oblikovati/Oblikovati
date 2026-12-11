@@ -5,8 +5,8 @@ use oblikovati_gui::{
     GuiPromptMode, GuiSketchStretchDimPolicy, GuiSketchStretchGeomPolicy, GuiStretchPromptFrequency,
 };
 use oblikovati_model::sketch::{Sketch2D, SketchConstraintId, SketchEntityId};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_session::SketchStretchOptions;
-use oblikovati_viewport::ViewportSketchPreview;
 
 /// Inspect driving dimensions and external geometric constraints affecting the selected entities.
 pub(super) fn inspect_stretch_constraints_for_geometry(

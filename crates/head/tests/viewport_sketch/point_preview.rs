@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::sketch_display::{close_display, open_display};
 use super::*;
+use oblikovati_model::sketch_presentation::{ViewportSketchDisplay, ViewportSketchPreview};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe, SketchPlane},
 };
-use oblikovati_viewport::{ViewportSketchDisplay, ViewportSketchPreview};
 #[test]
 fn transient_point_uses_the_same_marker_pixels_as_the_committed_point() {
     verify_point_role_pixels(false);

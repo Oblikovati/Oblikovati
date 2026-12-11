@@ -19,7 +19,7 @@ impl HeadWindow for PlacementEventWindow {
 
     fn set_sketch_preview(
         &mut self,
-        preview: Option<&oblikovati_viewport::ViewportSketchPreview>,
+        preview: Option<&oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     ) -> Result<bool, String> {
         self.native.set_sketch_preview(preview)
     }
@@ -319,7 +319,7 @@ fn native_escape_clears_outline_without_editing_document() {
 #[test]
 fn native_preview_recovery_removes_only_the_preview_failure_notice() {
     let mut window = NativeHeadWindow::open().unwrap();
-    let preview = oblikovati_viewport::ViewportSketchPreview::Recipe {
+    let preview = oblikovati_model::sketch_presentation::ViewportSketchPreview::Recipe {
         solve_options: Default::default(),
         plane: SketchPlane::xy(),
         recipe: SketchPlacementRecipe::straight_slot([[0., 0.], [5., 0.]], 2.).unwrap(),

@@ -15,7 +15,7 @@ pub trait HeadSketchWork {
         &mut self,
         _: [i32; 2],
         _: &dyn crate::HeadWindow,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchHover>, String> {
+    ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchHover>, String> {
         Ok(None)
     }
     /// Resolve authored or derived pointer feedback; example: `work.sketch_tool_feedback(pixel, window)?`.
@@ -23,9 +23,10 @@ pub trait HeadSketchWork {
         &mut self,
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
-        self.sketch_tool_candidate(pixel, window)
-            .map(|candidate| candidate.map(oblikovati_viewport::ViewportSketchFeedback::Entities))
+    ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>, String> {
+        self.sketch_tool_candidate(pixel, window).map(|candidate| {
+            candidate.map(oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities)
+        })
     }
     /// Save accepted Part options; example: `work.set_part_options_from_gui(options)`.
     fn set_part_options_from_gui(
@@ -481,7 +482,9 @@ pub trait HeadSketchWork {
     fn sketch_edit(&self) -> Option<crate::HeadSketchEdit> {
         None
     }
-    fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
+    fn sketch_preview(
+        &self,
+    ) -> Option<oblikovati_model::sketch_presentation::ViewportSketchPreview> {
         None
     }
     crate::work_sketch_geometry_format::sketch_geometry_format_work_methods!();

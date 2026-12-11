@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn preview_refusal_clears_stale_geometry_and_reports_without_stopping() {
-    let packet = oblikovati_viewport::ViewportSketchPreview::Recipe {
+    let packet = oblikovati_model::sketch_presentation::ViewportSketchPreview::Recipe {
         solve_options: Default::default(),
         plane: oblikovati_model::sketch::SketchPlane::xy(),
         recipe: oblikovati_model::sketch::SketchPlacementRecipe::straight_slot(
@@ -37,7 +37,7 @@ struct RefusingPreviewWindow {
 impl HeadWindow for RefusingPreviewWindow {
     fn set_sketch_preview(
         &mut self,
-        preview: Option<&oblikovati_viewport::ViewportSketchPreview>,
+        preview: Option<&oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     ) -> Result<bool, String> {
         if preview.is_some() {
             return Err("sample budget exceeded".into());

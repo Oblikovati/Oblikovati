@@ -4,6 +4,7 @@ use crate::{HeadSketchEdit, sketch_tool::SketchToolState};
 use oblikovati_gui::{
     GuiSketchCircularPatternAction, GuiSketchCircularPatternStage, GuiSketchCircularPatternStatus,
 };
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     history::SketchCircularPatternRequest,
     sketch::{
@@ -11,7 +12,6 @@ use oblikovati_model::{
         SketchPatternBoundaryMode,
     },
 };
-use oblikovati_viewport::ViewportSketchPreview;
 use std::collections::BTreeSet;
 
 #[path = "owner_sketch_circular_pattern_edit.rs"]

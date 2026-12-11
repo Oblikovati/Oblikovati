@@ -4,12 +4,12 @@ mod overlay;
 #[path = "owner_sketch_pattern_pick.rs"]
 mod pick;
 use oblikovati_model::history::SketchRectangularPatternRequest;
-use oblikovati_viewport::ViewportSketchPreview;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 pub(in crate::owner) use pick::SketchPatternOwnerUi;
 pub(in crate::owner) type PatternPreview = (
     crate::HeadSketchEdit,
     u64,
-    oblikovati_viewport::ViewportSketchPreview,
+    oblikovati_model::sketch_presentation::ViewportSketchPreview,
 );
 
 impl_desktop_owner! {

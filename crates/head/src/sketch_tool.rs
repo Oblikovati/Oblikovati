@@ -185,7 +185,7 @@ impl SketchToolState {
     ) -> Option<(
         crate::HeadSketchEdit,
         u64,
-        &Option<oblikovati_viewport::ViewportSketchPreview>,
+        &Option<oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     )> {
         match self {
             Self::Move(tool) => Some((tool.edit, tool.generation, &tool.preview)),

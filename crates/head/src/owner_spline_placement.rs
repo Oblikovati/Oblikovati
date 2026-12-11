@@ -4,9 +4,9 @@ use super::super::*;
 use crate::{HeadWindow, placement_input::SketchPlacementState};
 use oblikovati_api::types::SPLINE_FIT_SMOOTH;
 use oblikovati_model::sketch::{SketchPointInput, SketchPrimitiveCreation, SketchSplineKind};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-    ViewportSketchPreview,
 };
 
 const DOUBLE_CLICK_REACH: i32 = 4;

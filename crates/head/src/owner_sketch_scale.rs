@@ -6,7 +6,7 @@ use oblikovati_gui::{
     GuiSketchScaleDimPolicy, GuiSketchScaleGeomPolicy, GuiSketchScaleStage, GuiSketchScaleStatus,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchEntityId};
-use oblikovati_viewport::ViewportSketchPreview;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 #[path = "owner_sketch_scale_constraints.rs"]
 mod constraints;
 #[path = "owner_sketch_scale_input.rs"]

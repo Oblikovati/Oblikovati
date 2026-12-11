@@ -8,7 +8,8 @@ use oblikovati_martensite::planar_curve::sketch::{default_extend_options, plan_s
 use oblikovati_model::sketch::{
     Sketch2D, SketchEntityId, SketchExtendEdit, SketchLineEnd, SketchPlane,
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportSketchPreview};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::{ViewportEvent, ViewportInput};
 
 const EXTEND_PROMPT: &str = "Extend: Select curve to extend (hold Ctrl to select boundary)";
 

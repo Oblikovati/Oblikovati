@@ -336,8 +336,7 @@ impl Viewport {
         self.redraw_current_layers()
     }
     fn redraw_current_layers(&mut self) -> Result<bool, String> {
-        let preview = self.live()?.preview_source();
-        self.set_sketch_preview(preview.as_ref())?;
+        self.refresh_sketch_preview()?;
         self.refresh_sketch_display()?;
         let result = self.live()?.renderer.try_present();
         self.checked_gui_result(result, "redraw")

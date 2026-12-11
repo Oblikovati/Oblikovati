@@ -336,7 +336,7 @@ pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
     formats_hidden: bool,
     hidden_spline_polygons: &[(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)],
-) -> oblikovati_viewport::ViewportSketchSelection {
+) -> oblikovati_model::sketch_presentation::ViewportSketchSelection {
     let picks = session.selected_editor_picks();
     let mut selection = super::sketch_tools_gui::sketch_spline::cv::build_viewport_sketch_selection(
         session.selected_browser_sketches(),

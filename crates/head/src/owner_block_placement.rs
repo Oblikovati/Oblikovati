@@ -3,7 +3,8 @@
 use super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_api::{client::Client, wire::AddSketchBlockArgs};
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportSketchPreview};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 
 pub(crate) struct SketchBlockPlacement {
     pub edit: HeadSketchEdit,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use oblikovati_model::sketch_presentation::ViewportSketchDisplay;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{
@@ -7,7 +8,7 @@ use oblikovati_model::{
         SketchSplineKind,
     },
 };
-use oblikovati_viewport::{ViewportNavigation, ViewportSketchDisplay};
+use oblikovati_viewport::ViewportNavigation;
 #[path = "block_display.rs"]
 mod block_display;
 #[path = "sketch_text_display.rs"]
@@ -75,13 +76,13 @@ fn curvature_overlay_updates_and_clears_without_changing_the_sketch() {
     view.set_sketch_display(std::slice::from_ref(&source))
         .unwrap();
     let baseline = view.redraw().unwrap();
-    source
-        .curvature
-        .push(oblikovati_viewport::ViewportSketchCurvature {
+    source.curvature.push(
+        oblikovati_model::sketch_presentation::ViewportSketchCurvature {
             entity: Id(2),
             intervals: 16,
             envelope_ratio: 0.25,
-        });
+        },
+    );
     view.set_sketch_display(std::slice::from_ref(&source))
         .unwrap();
     let sparse = view.redraw().unwrap();
@@ -337,7 +338,7 @@ fn fit_bounds_follow_displayed_sketch_geometry_and_clear_with_it() {
         "bounds {bounds:?}"
     );
     assert!(bounds[1][1] >= 3., "bounds {bounds:?}");
-    let preview = oblikovati_viewport::ViewportSketchPreview::Recipe {
+    let preview = oblikovati_model::sketch_presentation::ViewportSketchPreview::Recipe {
         solve_options: Default::default(),
         plane: SketchPlane::xy(),
         recipe: oblikovati_model::sketch::SketchPlacementRecipe::straight_slot(

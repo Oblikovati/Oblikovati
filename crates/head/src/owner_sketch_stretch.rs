@@ -7,8 +7,8 @@ use oblikovati_gui::{
     GuiSketchStretchStage, GuiSketchStretchStatus, GuiStretchPromptFrequency,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchEntityId};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_session::selection::SelectionClickMode;
-use oblikovati_viewport::ViewportSketchPreview;
 #[path = "owner_sketch_stretch_constraints.rs"]
 mod constraints;
 #[path = "owner_sketch_stretch_input.rs"]

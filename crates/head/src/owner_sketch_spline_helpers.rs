@@ -7,8 +7,8 @@ use oblikovati_model::sketch::{
     PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId, SketchPlane,
     SketchSplineHandleMode, SketchSplineKind,
 };
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_session::selection::SketchPickTarget;
-use oblikovati_viewport::ViewportSketchPreview;
 
 pub(in crate::owner) fn natural_handle_endpoint(
     geometry: &Sketch2D,

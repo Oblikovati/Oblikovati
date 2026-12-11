@@ -7,12 +7,13 @@ use oblikovati_gui::{
     GuiSketchTextAction, GuiSketchTextDraft, GuiSketchTextEditorFields, GuiSketchTextFieldSources,
     GuiSketchTextFormatting, GuiSketchTextPresetId,
 };
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     identity::DocumentGuid,
     sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchText2D},
 };
-use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
+use oblikovati_viewport::ViewportEvent;
 use std::sync::{Arc, OnceLock};
 
 #[path = "owner_sketch_text_activation.rs"]
