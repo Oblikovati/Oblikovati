@@ -23,6 +23,8 @@ mod slices;
 #[cfg(test)]
 mod slices_tests;
 mod tolerances;
+#[cfg(test)]
+mod wire_reps_tests;
 
 // --- Narrow Public Bounded-Context Facade (17 items <= 30 ceiling) ---
 pub use assembly::{

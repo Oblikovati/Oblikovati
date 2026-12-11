@@ -441,6 +441,15 @@ impl AssemblyDocument {
         let row = self.find_occurrence_mut(session_id)?;
         Ok(f(row))
     }
+
+    pub(crate) fn occurrences_and_wire_mut(
+        &mut self,
+    ) -> (
+        &mut Vec<AssemblyOccurrenceRecipe>,
+        &mut crate::document_ops::AssemblyWireState,
+    ) {
+        (&mut self.occurrences, &mut self.wire_state)
+    }
 }
 
 impl Document for AssemblyDocument {
