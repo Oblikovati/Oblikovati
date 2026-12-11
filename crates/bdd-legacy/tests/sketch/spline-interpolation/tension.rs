@@ -255,9 +255,6 @@ fn escape_and_redo(world: &mut ApplicationWorld) {
 
 #[when("the user accepts with the green check")]
 fn accept_with_green_check(world: &mut ApplicationWorld) {
-    if super::super::assembly_constraint_dialog::handle_accept_green_check(world) {
-        return;
-    }
     click_run(world, "OK");
 }
 

@@ -365,10 +365,8 @@ fn select_as_part(world: &mut ApplicationWorld) {
 }
 #[when("I choose OK")]
 fn choose_ok(world: &mut ApplicationWorld) {
-    if !super::assembly_in_place_component::handle_ok(world) {
-        world.click_text("OK");
-        world.pump(Vec::new());
-    }
+    world.click_text("OK");
+    world.pump(Vec::new());
     world.pump(Vec::new());
 }
 #[then("the solid is displayed with the Black appearance")]

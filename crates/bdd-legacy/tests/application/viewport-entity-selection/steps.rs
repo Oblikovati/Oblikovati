@@ -160,10 +160,6 @@ fn standard_face_context_menu(world: &mut ApplicationWorld) {
 
 #[then("a radial shortcut menu appears near the pointer")]
 fn radial_face_context_menu(world: &mut ApplicationWorld) {
-    if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
-        super::assembly_occurrence_selection::assert_assembly_radial_menu(world);
-        return;
-    }
     if world.state().active_spatial_sketch.is_some() {
         world.expect_text("Finish 3D Sketch");
         return;
