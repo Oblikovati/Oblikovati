@@ -19,7 +19,7 @@ pub type NativeDesktopOwner = crate::DesktopOwner<
     crate::DesktopObservations,
     NativeOwnerWake,
 >;
-#[cfg(any(all(test, not(target_os = "macos")), feature = "test-support"))]
+#[cfg(all(test, not(target_os = "macos")))]
 pub fn native_owner(wake: ViewportWake) -> Result<NativeDesktopOwner, String> {
     native_owner_at(wake, &preferences::native_config_directory()?)
 }
@@ -73,10 +73,10 @@ pub fn native_owner_at(
         u64::from(std::process::id()),
     )))
 }
-#[cfg(any(all(test, not(target_os = "macos")), feature = "test-support"))]
+#[cfg(all(test, not(target_os = "macos")))]
 #[doc(hidden)]
 pub type NativeScriptDesktop = crate::DesktopScripts<NativeDesktopOwner>;
-#[cfg(any(all(test, not(target_os = "macos")), feature = "test-support"))]
+#[cfg(all(test, not(target_os = "macos")))]
 pub fn native_script_owner(wake: ViewportWake) -> Result<NativeScriptDesktop, String> {
     let owner = native_owner(wake)?;
     Ok(crate::DesktopScripts::new(
