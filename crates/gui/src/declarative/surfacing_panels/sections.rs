@@ -53,6 +53,12 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::DraftAnalysis
         | K::ZebraAnalysis
         | K::ContinuityCheck => super::sections_f08_f13::build_f08_sections(kind),
+        K::DeviationMap
+        | K::PointLocator
+        | K::CurveCurvatureLocator
+        | K::SurfaceContinuityLocator
+        | K::MeasureDistance
+        | K::MinMaxGap => super::sections_f08_f13::build_f09_sections(kind),
     }
 }
 

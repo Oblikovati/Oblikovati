@@ -42,6 +42,11 @@ pub(crate) fn dispatch_extended(
     {
         return reply;
     }
+    if let Some(reply) =
+        crate::features::wire_surfacing_locators::try_dispatch_locators(doc, eval, method, json)
+    {
+        return reply;
+    }
     match method {
         METHOD_BREP_LIST
         | METHOD_BREP_CREATE_PRIMITIVE

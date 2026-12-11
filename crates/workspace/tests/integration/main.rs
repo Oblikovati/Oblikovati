@@ -18,6 +18,7 @@ mod surfacing_f05_fillets_host;
 mod surfacing_f06_trim_extend_host;
 mod surfacing_f07_align_rebuild_host;
 mod surfacing_f08_diagnostics_host;
+mod surfacing_f09_locators_host;
 mod surfacing_p0_host;
 mod unified_inventory;
 mod wrapped_cylinder_host;
