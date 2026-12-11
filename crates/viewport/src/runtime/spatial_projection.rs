@@ -2,26 +2,26 @@
 use super::Viewport;
 use crate::ViewportSpatialPreview;
 use martensite_tkmath::gp::Point3;
-use oblikovati_model::spatial_sketch::SpatialSketchPoint;
 
 const SPATIAL_POINT_PICK_RADIUS: i64 = 7;
 
 impl Viewport {
     /// Pick one displayed authored point, refusing overlapping markers within the pick radius.
-    /// Example: `view.spatial_point_hit(sketch.points(), pointer)?`.
-    pub fn spatial_point_hit(
+    /// Example: `view.spatial_point_hit(sketch.points(), |p| p.position, pointer)?`.
+    pub fn spatial_point_hit<T: Copy>(
         &self,
-        points: &[SpatialSketchPoint],
+        points: &[T],
+        position_of: impl Fn(T) -> [f64; 3],
         pixel: [i32; 2],
-    ) -> Result<Option<SpatialSketchPoint>, String> {
+    ) -> Result<Option<T>, String> {
         let extent = self.require_projection_extent()?;
         if !inside(pixel, extent) {
             return Ok(None);
         }
         let live = self.live()?;
         let camera = live.view.camera();
-        let mut hits = points.iter().copied().filter(|point| {
-            let position = point.position.map(|value| f64::from(value as f32));
+        let mut hits = points.iter().copied().filter(|&point| {
+            let position = position_of(point).map(|value| f64::from(value as f32));
             let [x, y, z] = position;
             let depth = camera.project(&Point3::new(x, y, z)).z();
             (-1. ..=1.).contains(&depth)

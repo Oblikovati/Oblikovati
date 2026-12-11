@@ -279,6 +279,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &[
                 "oblikovati-api",
                 "oblikovati-foundation",
+                "oblikovati-command-core",
                 "oblikovati-martensite",
                 "oblikovati-model",
                 "oblikovati-solve",

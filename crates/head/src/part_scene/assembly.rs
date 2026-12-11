@@ -272,6 +272,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
     for AssemblySceneSource<'_, O, W, F>
 {
     type Output = HeadSceneUpdate;
+    type Occurrence = AssemblyOccurrenceRecipe;
     fn empty(&mut self) -> Self::Output {
         self.scenes.empty()
     }
@@ -287,6 +288,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
             .clone()
             .ok_or_else(|| format!("document {owner}: expected an assembly"))?;
         Ok((session.generation(), occurrences))
+    }
+    fn is_occurrence_visible(&self, occurrence: &AssemblyOccurrenceRecipe) -> bool {
+        !occurrence.suppressed && !occurrence.hidden && !occurrence.virtual_
+    }
+    fn occurrence_name<'a>(&self, occurrence: &'a AssemblyOccurrenceRecipe) -> &'a str {
+        &occurrence.name
     }
     fn component(&self, owner: u64, occurrence: &AssemblyOccurrenceRecipe) -> Result<u64, String> {
         component_document(self.files, owner, occurrence)

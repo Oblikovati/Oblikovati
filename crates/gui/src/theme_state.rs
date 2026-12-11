@@ -29,9 +29,9 @@ impl GuiThemeState {
                 .map(|theme| theme.name().into())
                 .collect(),
             palette: library.active().palette().clone(),
-            sketch_palette: oblikovati_viewport::ViewportSketchPalette::from_theme(
-                library.active(),
-            ),
+            sketch_palette: oblikovati_viewport::ViewportSketchPalette::from_tokens(|token| {
+                library.active().color(token)
+            }),
             revision: library.revision(),
         }
     }
@@ -97,7 +97,9 @@ mod tests {
         assert_eq!(after.palette(), library.active().palette());
         assert_eq!(
             after.sketch_palette(),
-            &oblikovati_viewport::ViewportSketchPalette::from_theme(library.active())
+            &oblikovati_viewport::ViewportSketchPalette::from_tokens(|token| {
+                library.active().color(token)
+            })
         );
     }
 }

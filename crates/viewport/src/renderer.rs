@@ -67,9 +67,7 @@ impl RenderView {
             renderer,
             background: None,
             sketch_selection: Default::default(),
-            sketch_palette: crate::ViewportSketchPalette::from_theme(
-                &oblikovati_model::theme::ThemeDefinition::dark()?,
-            ),
+            sketch_palette: crate::ViewportSketchPalette::dark_default(),
             structures: Vec::new(),
             mesh_debug: Default::default(),
             diagnostic_shader: None,

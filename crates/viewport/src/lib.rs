@@ -23,7 +23,7 @@ pub use input::{
     ViewportButton, ViewportInput, ViewportKey, ViewportModifiers, ViewportNavigation,
 };
 pub use keyboard::ViewportPhysicalKey;
-pub use oblikovati_model::viewport_keyboard_keys;
+pub use oblikovati_command_core::viewport_keyboard_keys;
 mod presentation;
 mod scene_placement;
 mod section_clip;

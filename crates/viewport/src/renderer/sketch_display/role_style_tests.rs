@@ -100,7 +100,7 @@ fn entity_color_uses_distinct_constraint_and_role_state_colors() {
         theme::ThemeDefinition,
     };
     let theme = ThemeDefinition::dark().unwrap();
-    let palette = crate::ViewportSketchPalette::from_theme(&theme);
+    let palette = crate::ViewportSketchPalette::from_tokens(|t| theme.color(t));
     let mut entity_states = std::collections::BTreeMap::new();
     entity_states.insert(
         SketchEntityId(1),
