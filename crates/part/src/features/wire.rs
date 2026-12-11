@@ -212,6 +212,10 @@ fn route_add_modify_kind(
         "subdSurface" | "surfaceFromSubdiv" | "convertFreeformToNurbs" => {
             crate::features::wire_surfacing_subd::wire_add_surfacing_subd(doc, kind, p)
         }
+        "meshSurface" | "nurbsToMesh" | "meshSmooth" | "meshReduce" | "meshHoleFill"
+        | "meshOffset" | "fitNurbsFromMesh" => {
+            crate::features::wire_surfacing_mesh::wire_add_surfacing_mesh(doc, kind, p)
+        }
         other => Err(wire_err(
             "add feature kind",
             format!("supported kind, got {other:?}"),

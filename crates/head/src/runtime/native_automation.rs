@@ -196,6 +196,11 @@ impl NativeAutomation {
         {
             return reply;
         }
+        if let Some(reply) =
+            super::surfacing_wire::try_dispatch_runtime_surfacing(req, &payload, owner)
+        {
+            return reply;
+        }
         dispatch_window_caller(req, &payload, window, owner)
     }
 

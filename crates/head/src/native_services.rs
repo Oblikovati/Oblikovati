@@ -246,6 +246,13 @@ impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> ScriptDocumentOwner
         self.owner
             .certified_sketch_drag(sketch_index, entities, delta_user, commit)
     }
+    fn add_surfacing_operation(
+        &mut self,
+        requested_name: Option<String>,
+        def: oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition,
+    ) -> Result<Option<(u64, String, String)>, String> {
+        self.owner.add_surfacing_operation(requested_name, def)
+    }
 }
 
 impl<D: ScriptDocumentOwner, W: DispatchWakeup + 'static> crate::HeadSketchWork

@@ -306,5 +306,35 @@ pub(super) const fn panel_meta(kind: K) -> (&'static str, &'static str, &'static
             "SubD Align to Curve",
             "Select SubD boundary edge loop and target 3D curve",
         ),
+        K::NurbsToMesh => (
+            "Surfacing.NurbsToMesh",
+            "NURBS to Mesh",
+            "Select NURBS surfaces and specify chordal tessellation tolerance",
+        ),
+        K::MeshSmooth => (
+            "Surfacing.MeshSmooth",
+            "Mesh Smooth",
+            "Select triangle mesh and tune Taubin smoothing weight and iterations",
+        ),
+        K::MeshReduce => (
+            "Surfacing.MeshReduce",
+            "Mesh Reduce",
+            "Select triangle mesh and specify target triangle count or ratio",
+        ),
+        K::MeshHoleFill => (
+            "Surfacing.MeshHoleFill",
+            "Mesh Hole Fill",
+            "Select mesh boundary loops to close with tangent or curvature fairing",
+        ),
+        K::MeshOffset => (
+            "Surfacing.MeshOffset",
+            "Mesh Offset",
+            "Select triangle mesh and specify signed normal offset distance",
+        ),
+        K::FitNurbsFromMesh => (
+            "Surfacing.FitNurbsFromMesh",
+            "Fit NURBS from Mesh",
+            "Select scan mesh region and specify target UV degrees and deviation limit",
+        ),
     }
 }

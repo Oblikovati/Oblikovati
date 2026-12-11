@@ -82,6 +82,13 @@ pub enum SurfacingPanelKind {
     SubdBridge,
     SubdToNurbs,
     SubdAlignToCurve,
+    // F11 (#4258): Hybrid Mesh Processing, Scan Repair & Mesh-to-NURBS
+    NurbsToMesh,
+    MeshSmooth,
+    MeshReduce,
+    MeshHoleFill,
+    MeshOffset,
+    FitNurbsFromMesh,
 }
 
 impl SurfacingPanelKind {
@@ -147,6 +154,12 @@ impl SurfacingPanelKind {
         Self::SubdBridge,
         Self::SubdToNurbs,
         Self::SubdAlignToCurve,
+        Self::NurbsToMesh,
+        Self::MeshSmooth,
+        Self::MeshReduce,
+        Self::MeshHoleFill,
+        Self::MeshOffset,
+        Self::FitNurbsFromMesh,
     ];
 
     /// Canonical command ID for this surfacing panel.
