@@ -203,6 +203,30 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(warnings)
     }
 
+    /// Save a copy of an open document to `destination` without changing its live path or identity.
+    pub(crate) fn save_document_copy(
+        &mut self,
+        id: DocumentId,
+        destination: &Path,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<Vec<SaveWarning>, WorkspaceError> {
+        let name = save_as_display_name(self.state.require_document(id)?, destination);
+        let snap = self.state.linked_part_snapshot(id);
+        let doc = self.state.require_document(id)?;
+        let (_identity, bytes, warnings) = encode_for_save(
+            doc,
+            destination,
+            name.as_deref(),
+            version,
+            guids,
+            &mut self.files,
+            snap.as_deref(),
+        )?;
+        let _ = commit_bytes(&mut self.files, destination, &bytes)?;
+        Ok(warnings)
+    }
+
     /// Switch active document focus and emit [`DomainEvent::ActiveDocumentChanged`].
     pub fn set_active_document(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
         self.state.set_active_document(id)

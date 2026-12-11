@@ -5,7 +5,9 @@ use crate::session::{DocumentSession, HistoryLabel, PresentationDocument};
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_assets::DocumentAssets;
 use oblikovati_drawing::DrawingDocument;
-use oblikovati_foundation::{DocumentGuid, DocumentId, DocumentKind, DomainError, FileIdentity};
+use oblikovati_foundation::{
+    Document, DocumentGuid, DocumentId, DocumentKind, DocumentMetadata, DomainError, FileIdentity,
+};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_part::PartDocument;
 use std::path::{Path, PathBuf};
@@ -176,6 +178,28 @@ impl OpenDocument {
         match self {
             Self::Drawing(s) => Some(s),
             _ => None,
+        }
+    }
+
+    pub(crate) fn metadata(&self) -> &DocumentMetadata {
+        match self {
+            Self::Part(s) => s.document().base().metadata(),
+            Self::Assembly(s) => s.document().base().metadata(),
+            Self::Drawing(s) => s.document().base().metadata(),
+            Self::Presentation(s) => s.document().base().metadata(),
+        }
+    }
+
+    pub(crate) fn edit_metadata<R>(
+        &mut self,
+        label: &str,
+        f: impl FnOnce(&mut DocumentMetadata) -> Result<R, DomainError>,
+    ) -> Result<(R, Option<u64>), DomainError> {
+        match self {
+            Self::Part(s) => s.edit_atomic(label, |d| f(d.base_mut().metadata_mut())),
+            Self::Assembly(s) => s.edit_atomic(label, |d| f(d.base_mut().metadata_mut())),
+            Self::Drawing(s) => s.edit_atomic(label, |d| f(d.base_mut().metadata_mut())),
+            Self::Presentation(s) => s.edit_atomic(label, |d| f(d.base_mut().metadata_mut())),
         }
     }
 
