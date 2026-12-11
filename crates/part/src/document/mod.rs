@@ -4,6 +4,7 @@
 mod invariants;
 mod model_states;
 mod mutations;
+pub(crate) mod sketch3d_state;
 mod surfacing_state;
 
 use crate::{
@@ -45,6 +46,7 @@ pub(crate) struct PartExtras {
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
+    pub(crate) sketch3d: sketch3d_state::WireSketch3dState,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,
