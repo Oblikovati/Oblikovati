@@ -7,6 +7,8 @@ mod sections;
 mod sections_f04_f07;
 mod sections_f08_f13;
 
+pub(crate) use sections::{choice, quantity, section, selector, toggle};
+
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 
 /// Declarative Class-A Surfacing tool panels rendered by [`super::GenericPropertyPanel`].

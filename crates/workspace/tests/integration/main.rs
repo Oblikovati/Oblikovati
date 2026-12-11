@@ -6,6 +6,7 @@ use serde as _;
 use serde_yaml_ng as _;
 
 mod advanced_sketch_shapes;
+mod assembly_wave2_host;
 mod cross_document_propagation;
 mod cube_journey_host;
 mod desktop_helpers;

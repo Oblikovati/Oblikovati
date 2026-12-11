@@ -1,15 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canonical wire method routing for all `ASSEMBLY_COMMAND_METHODS` and occurrence queries.
 
-use crate::{assembly::AssemblyOccurrenceRecipe, document::AssemblyDocument};
+use crate::{
+    assembly::AssemblyOccurrenceRecipe,
+    document::AssemblyDocument,
+    slices::{wire_occurrences, wire_patterns, wire_relations},
+};
 use oblikovati_api::wire::{
-    GroundOccurrenceArgs, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES,
-    METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
-    METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE,
-    METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM, OccurrenceInfo, OccurrenceResult,
-    OccurrencesResult, PlaceByDefinitionArgs, PlaceByDefinitionBatchArgs,
-    PlaceByDefinitionBatchResult, PlaceOccurrenceArgs, RemoveOccurrenceArgs, ReplaceOccurrenceArgs,
-    SuppressOccurrenceArgs, TransformOccurrenceArgs,
+    GroundOccurrenceArgs, METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_EXPORT,
+    METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH, METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE, METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT, METHOD_ASSEMBLY_CONSTRAINTS_DELETE,
+    METHOD_ASSEMBLY_CONSTRAINTS_HEALTH, METHOD_ASSEMBLY_CONSTRAINTS_LIST,
+    METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, METHOD_ASSEMBLY_CONSTRAINTS_SOLVE,
+    METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_JOINTS_ADD_BALL,
+    METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL, METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
+    METHOD_ASSEMBLY_JOINTS_ADD_RIGID, METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
+    METHOD_ASSEMBLY_JOINTS_ADD_SLIDER, METHOD_ASSEMBLY_JOINTS_DELETE, METHOD_ASSEMBLY_JOINTS_LIST,
+    METHOD_ASSEMBLY_JOINTS_SET_FLIP, METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
+    METHOD_ASSEMBLY_JOINTS_SET_STATE, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_OCCURRENCES,
+    METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
+    METHOD_ASSEMBLY_PATTERN_DELETE, METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
+    METHOD_ASSEMBLY_PATTERN_LIST, METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED, METHOD_ASSEMBLY_PLACE,
+    METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
+    METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
+    METHOD_ASSEMBLY_SET_FLEXIBLE, METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
+    METHOD_ASSEMBLY_SET_VISIBLE, METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM,
+    OccurrenceInfo, OccurrenceResult, OccurrencesResult, PlaceByDefinitionArgs,
+    PlaceByDefinitionBatchArgs, PlaceByDefinitionBatchResult, PlaceOccurrenceArgs,
+    RemoveOccurrenceArgs, ReplaceOccurrenceArgs, SuppressOccurrenceArgs, TransformOccurrenceArgs,
 };
 use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
@@ -26,19 +46,71 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
     METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
 ];
 
+/// Extended Wave 2 Assembly wire methods (virtual, state, options, copy/mirror, BOM,
+/// constraints, joints, and patterns; #4302).
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 38] = [
+    METHOD_ASSEMBLY_ADD_VIRTUAL,
+    METHOD_ASSEMBLY_SET_VISIBLE,
+    METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
+    METHOD_ASSEMBLY_SET_FLEXIBLE,
+    METHOD_ASSEMBLY_OPTIONS_GET,
+    METHOD_ASSEMBLY_OPTIONS_SET,
+    METHOD_ASSEMBLY_COPY,
+    METHOD_ASSEMBLY_MIRROR,
+    METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
+    METHOD_ASSEMBLY_BOM_VIEW,
+    METHOD_ASSEMBLY_BOM_EXPORT,
+    METHOD_ASSEMBLY_CONSTRAINTS_LIST,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
+    METHOD_ASSEMBLY_CONSTRAINTS_DELETE,
+    METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
+    METHOD_ASSEMBLY_CONSTRAINTS_HEALTH,
+    METHOD_ASSEMBLY_CONSTRAINTS_SOLVE,
+    METHOD_ASSEMBLY_JOINTS_LIST,
+    METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
+    METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
+    METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+    METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
+    METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
+    METHOD_ASSEMBLY_JOINTS_ADD_BALL,
+    METHOD_ASSEMBLY_JOINTS_DELETE,
+    METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
+    METHOD_ASSEMBLY_JOINTS_SET_FLIP,
+    METHOD_ASSEMBLY_JOINTS_SET_STATE,
+    METHOD_ASSEMBLY_PATTERN_CREATE,
+    METHOD_ASSEMBLY_PATTERN_LIST,
+    METHOD_ASSEMBLY_PATTERN_DELETE,
+    METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED,
+    METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
+];
+
 /// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
 pub(crate) fn dispatch_query(
     doc: &AssemblyDocument,
     method: &str,
-    _request_json: &str,
+    request_json: &str,
 ) -> Result<String, DomainError> {
-    match method {
-        METHOD_ASSEMBLY_OCCURRENCES => handle_list(doc),
-        other => Err(wire_err(
-            "query",
-            format!("read-only Assembly wire method, got {other:?}"),
-        )),
+    if method == METHOD_ASSEMBLY_OCCURRENCES {
+        return handle_list(doc);
     }
+    if let Some(reply) = wire_occurrences::try_dispatch_query(doc, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = wire_relations::try_dispatch_query(doc, method) {
+        return reply;
+    }
+    if let Some(reply) = wire_patterns::try_dispatch_query(doc, method) {
+        return reply;
+    }
+    Err(wire_err(
+        "query",
+        format!("read-only Assembly wire method, got {method:?}"),
+    ))
 }
 
 /// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`].
@@ -47,6 +119,15 @@ pub(crate) fn dispatch_wire(
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
+    if let Some(reply) = wire_occurrences::try_dispatch_command(doc, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = wire_relations::try_dispatch_command(doc, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = wire_patterns::try_dispatch_command(doc, method, request_json) {
+        return reply;
+    }
     match method {
         METHOD_ASSEMBLY_OCCURRENCES => handle_list(doc),
         METHOD_ASSEMBLY_PLACE => handle_place(doc, request_json),
@@ -141,12 +222,17 @@ fn handle_transform(doc: &mut AssemblyDocument, json: &str) -> Result<String, Do
     encode_occurrence_result(doc, args.id)
 }
 
-fn encode_occurrence_result(doc: &AssemblyDocument, id: u64) -> Result<String, DomainError> {
+pub(super) fn encode_occurrence_result(
+    doc: &AssemblyDocument,
+    id: u64,
+) -> Result<String, DomainError> {
     let occurrence = to_occurrence_info(doc.find_occurrence(id)?)?;
     encode_json(&OccurrenceResult { occurrence })
 }
 
-fn to_occurrence_info(row: &AssemblyOccurrenceRecipe) -> Result<OccurrenceInfo, DomainError> {
+pub(super) fn to_occurrence_info(
+    row: &AssemblyOccurrenceRecipe,
+) -> Result<OccurrenceInfo, DomainError> {
     let mut info = OccurrenceInfo {
         id: row.session_id,
         name: row.name.clone(),
@@ -174,15 +260,15 @@ fn apply_occurrence_flags(info: &mut OccurrenceInfo, row: &AssemblyOccurrenceRec
     info.virtual_ = row.virtual_;
 }
 
-fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
+pub(super) fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
     serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
 }
 
-fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+pub(super) fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
     serde_json::to_string(value).map_err(|e| wire_err("encode", e))
 }
 
-fn wire_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
+pub(super) fn wire_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {
         subject: format!("assembly.wire.{subject}"),
         expected: detail.to_string(),
