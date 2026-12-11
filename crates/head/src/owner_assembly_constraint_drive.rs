@@ -66,13 +66,15 @@ impl_desktop_owner! {
             }
             GuiAssemblyConstraintAction::DriveSetIncrementMode(mode) => {
                 if let Some(d) = self.create_features.assembly_constraint.drive.as_mut() {
-                    d.settings.increment_mode = mode;
+                    d.settings.increment_mode =
+                        crate::runtime::gui_dto_bridge::drive_increment_from_gui(mode);
                 }
                 Ok(false)
             }
             GuiAssemblyConstraintAction::DriveSetRepetitionMode(mode) => {
                 if let Some(d) = self.create_features.assembly_constraint.drive.as_mut() {
-                    d.settings.repetition_mode = mode;
+                    d.settings.repetition_mode =
+                        crate::runtime::gui_dto_bridge::drive_repetition_from_gui(mode);
                 }
                 Ok(false)
             }

@@ -3,6 +3,9 @@
 use crate::assembly_constraint_dialog::types::{
     GuiAssemblyConstraintAction, GuiDriveDialogSnapshot,
 };
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiDriveIncrementMode as DriveIncrementMode, GuiDriveRepetitionMode as DriveRepetitionMode,
+};
 use crate::{
     GuiShellAction,
     application::document_creation::workspaces::WorkspaceArea,
@@ -10,7 +13,6 @@ use crate::{
     dockable_window::DockableWindow,
 };
 use imgui::{Condition, Ui};
-use oblikovati_model::assembly_constraint::{DriveIncrementMode, DriveRepetitionMode};
 
 const DIALOG_TITLE: &str = "Drive";
 

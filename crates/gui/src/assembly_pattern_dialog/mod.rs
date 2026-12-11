@@ -11,6 +11,12 @@ pub use types::{
     GuiBrowserComponentPattern, GuiBrowserComponentPatternElement,
 };
 
+use crate::declarative::view_models::assembly_dialogs::{
+    DEFAULT_CIRCULAR_ANGLE_DEG, DEFAULT_CIRCULAR_COUNT, DEFAULT_RECTANGULAR_COUNT,
+    DEFAULT_RECTANGULAR_SPACING_MM, GuiAssemblyCircularOrientation as AssemblyCircularOrientation,
+    GuiAssemblyCircularPositioning as AssemblyCircularPositioning,
+    GuiAssemblyPatternAxis as AssemblyPatternAxis, GuiAssemblyPatternMode as AssemblyPatternMode,
+};
 use crate::{
     GuiCommandState, GuiShellAction,
     application::document_creation::workspaces::WorkspaceArea,
@@ -18,11 +24,6 @@ use crate::{
     dockable_window::DockableWindow,
 };
 use imgui::Ui;
-use oblikovati_model::assembly_pattern::{
-    AssemblyCircularOrientation, AssemblyCircularPositioning, AssemblyPatternAxis,
-    AssemblyPatternMode, DEFAULT_CIRCULAR_ANGLE_DEG, DEFAULT_CIRCULAR_COUNT,
-    DEFAULT_RECTANGULAR_COUNT, DEFAULT_RECTANGULAR_SPACING_MM,
-};
 
 pub(super) const CREATE_TITLE: &str = "Pattern Component";
 pub(super) const EDIT_TITLE: &str = "Edit Component Pattern";

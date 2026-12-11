@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Secondary modal dialogs for Create In-Place Component: Open Template, Save As, and empty-name alert.
 use super::{AssemblyInPlaceDialog, TemplateChoice};
+use crate::declarative::view_models::assembly_dialogs::EMPTY_COMPONENT_NAME_MESSAGE;
 use crate::{GuiTemplateFolder, GuiTemplateUnits};
 use imgui::Ui;
-use oblikovati_model::assembly_in_place::EMPTY_COMPONENT_NAME_MESSAGE;
 
 pub(super) const EMPTY_NAME_MODAL_TITLE: &str = "Create In-Place Component##empty-name";
 pub(super) const OPEN_TEMPLATE_MODAL_TITLE: &str = "Open Template";
@@ -134,7 +134,7 @@ fn draw_save_as_modal(ui: &Ui, dialog: &mut AssemblyInPlaceDialog) {
         ui.input_text("##save-as-filename", &mut dialog.save_as_filename)
             .build();
         let file_type = match dialog.selected_template_kind() {
-            oblikovati_model::assembly_in_place::InPlaceComponentKind::Assembly => {
+            crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::Assembly => {
                 "Oblikovati Assembly Files (*.oad)"
             }
             _ => "Oblikovati Part Files (*.opd)",

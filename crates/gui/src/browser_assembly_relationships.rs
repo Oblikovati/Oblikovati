@@ -2,9 +2,9 @@
 //! Model browser rendering for assembly relationships, occurrence origin branches, and work planes.
 use crate::assembly_constraint_dialog::{GuiAssemblyConstraintAction, GuiRelationshipEntry};
 use crate::declarative::view_models::GuiAssemblyRelationshipKind as AssemblyRelationshipKind;
+use crate::declarative::view_models::assembly_dialogs::GuiAssemblyConstraintRef as AssemblyConstraintRef;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
 
 const WARN_COLOR: [f32; 4] = [0.95, 0.72, 0.15, 1.0];
 

@@ -2,8 +2,8 @@
 //! Integration tests for nested in-place assembly Return, identity preservation, and undo/redo (#3960).
 use super::*;
 use oblikovati_api::types::Matrix;
+use oblikovati_gui::declarative::view_models::GuiInPlaceComponentKind as InPlaceComponentKind;
 use oblikovati_gui::{GuiAssemblyInPlaceAction, GuiOccurrencePath, GuiShellAction};
-use oblikovati_model::assembly_in_place::InPlaceComponentKind;
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
 
 struct NestedAssemblyFixture {

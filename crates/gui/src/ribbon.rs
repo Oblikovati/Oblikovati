@@ -355,9 +355,9 @@ fn document_ribbon_key(state: &GuiCommandState) -> RibbonKey {
         .and_then(|s| s.editing_occurrence.as_ref())
     {
         return match edit.kind {
-            oblikovati_model::assembly_in_place::InPlaceComponentKind::Part
-            | oblikovati_model::assembly_in_place::InPlaceComponentKind::SheetMetal => PART_RIBBON,
-            oblikovati_model::assembly_in_place::InPlaceComponentKind::Assembly => ASSEMBLY_RIBBON,
+            crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::Part
+            | crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::SheetMetal => PART_RIBBON,
+            crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::Assembly => ASSEMBLY_RIBBON,
         };
     }
     match state.document_type {
@@ -374,7 +374,7 @@ pub(crate) fn active_sheet_metal(state: &GuiCommandState) -> bool {
         .as_ref()
         .and_then(|s| s.editing_occurrence.as_ref())
     {
-        return edit.kind == oblikovati_model::assembly_in_place::InPlaceComponentKind::SheetMetal;
+        return edit.kind == crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::SheetMetal;
     }
     state
         .documents

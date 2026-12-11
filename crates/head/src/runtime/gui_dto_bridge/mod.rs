@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Boundary conversions between `oblikovati-gui` view-model DTOs and legacy/domain types (#4308).
 
+mod assembly_dialogs;
+pub(crate) use assembly_dialogs::*;
+
 use oblikovati_gui::declarative::view_models::{
     GuiAssemblyJointType, GuiAssemblyRelationshipKind, GuiCopyComponentStatus, GuiJointDialogTab,
     GuiJointDriveParameter, GuiJointOriginRef, GuiSpatialAxis, GuiSpatialEquationCoordinateSystem,

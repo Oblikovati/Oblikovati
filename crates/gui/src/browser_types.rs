@@ -238,7 +238,7 @@ pub struct GuiBrowserOccurrence {
     pub virtual_: bool,
     pub bom_default: String,
     pub bom_override: String,
-    pub component_kind: oblikovati_model::assembly_in_place::InPlaceComponentKind,
+    pub component_kind: crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind,
     pub deferred: bool,
     pub error: Option<String>,
     pub relationships: Vec<String>,

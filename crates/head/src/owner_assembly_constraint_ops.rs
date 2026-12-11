@@ -67,7 +67,10 @@ impl_desktop_owner! {
             GuiAssemblyConstraintAction::SelectTab(tab) => {
                 self.restore_constraint_preview(document)?;
                 if let Some(d) = self.create_features.assembly_constraint.dialog.as_mut() {
-                    d.reset_for_type(tab, 0);
+                    d.reset_for_type(
+                        crate::runtime::gui_dto_bridge::constraint_tab_from_gui(tab),
+                        0,
+                    );
                 }
                 Ok(false)
             }
@@ -197,6 +200,7 @@ impl_desktop_owner! {
                 Ok(false)
             }
             GuiAssemblyConstraintAction::PickReference(reference) => {
+                let reference = crate::runtime::gui_dto_bridge::constraint_ref_from_gui(reference);
                 let accepted = self
                     .create_features
                     .assembly_constraint

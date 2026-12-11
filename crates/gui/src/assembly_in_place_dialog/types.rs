@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for Assembly Create In-Place Component and Occurrence Properties.
 use crate::GuiOccurrencePath;
-use oblikovati_model::assembly_in_place::{InPlaceComponentKind, InPlaceReturnAvailability};
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiInPlaceComponentKind as InPlaceComponentKind,
+    GuiInPlaceReturnAvailability as InPlaceReturnAvailability,
+};
 
 /// Actions emitted by Create In-Place Component, browser context menu, Return, and Properties.
 #[derive(Clone, Debug, PartialEq, Eq)]

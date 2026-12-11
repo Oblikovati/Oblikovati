@@ -99,7 +99,9 @@ impl_desktop_owner! {
                     assembly,
                     name,
                     template_path,
-                    template_kind,
+                    template_kind: crate::runtime::gui_dto_bridge::in_place_kind_from_gui(
+                        template_kind,
+                    ),
                     location,
                     default_bom,
                     constrain_to_plane,

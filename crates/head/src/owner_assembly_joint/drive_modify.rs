@@ -32,13 +32,15 @@ impl_desktop_owner! {
             }
             GuiAssemblyJointAction::DriveSetIncrementMode(mode) => {
                 if let Some(d) = self.create_features.assembly_joint.drive.as_mut() {
-                    d.increment_mode = mode;
+                    d.increment_mode =
+                        crate::runtime::gui_dto_bridge::drive_increment_from_gui(mode);
                 }
                 Ok(false)
             }
             GuiAssemblyJointAction::DriveSetRepetitionMode(mode) => {
                 if let Some(d) = self.create_features.assembly_joint.drive.as_mut() {
-                    d.repetition_mode = mode;
+                    d.repetition_mode =
+                        crate::runtime::gui_dto_bridge::drive_repetition_from_gui(mode);
                 }
                 Ok(false)
             }

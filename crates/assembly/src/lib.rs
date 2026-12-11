@@ -4,7 +4,6 @@
 //! backward-compatible `.opd` `AssemblyCodec`, and `FeatureSlice` command registry.
 
 mod assembly;
-mod assembly_bom;
 mod assembly_constraint;
 mod assembly_copy;
 mod assembly_in_place;
@@ -25,11 +24,10 @@ mod slices;
 mod slices_tests;
 mod tolerances;
 
-// --- Narrow Public Bounded-Context Facade (19 items <= 30 ceiling) ---
+// --- Narrow Public Bounded-Context Facade (17 items <= 30 ceiling) ---
 pub use assembly::{
     AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
 };
-pub use assembly_bom::{BomRow, BomViewTab};
 pub use assembly_joint::AssemblyJointRecipe;
 pub use assembly_pattern::AssemblyPatternRecipe;
 pub use codec::AssemblyCodec;
@@ -52,9 +50,6 @@ pub use slices::{
 pub mod legacy {
     pub mod assembly {
         pub use crate::assembly::*;
-    }
-    pub mod assembly_bom {
-        pub use crate::assembly_bom::*;
     }
     pub mod assembly_constraint {
         pub use crate::assembly_constraint::*;

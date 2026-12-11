@@ -98,7 +98,8 @@ impl_desktop_owner! {
                 Ok(false)
             }
             GuiAssemblyMirrorAction::SelectPlane(plane) => {
-                self.create_features.assembly_mirror.plane = plane;
+                self.create_features.assembly_mirror.plane =
+                    plane.map(crate::runtime::gui_dto_bridge::mirror_plane_from_gui);
                 Ok(false)
             }
             GuiAssemblyMirrorAction::Commit(request) => self.commit_assembly_mirror(&request),
@@ -123,7 +124,9 @@ impl_desktop_owner! {
             source_rows.iter().map(|row| row.name.clone()).collect();
 
         for commit_row in &request.rows {
-            if commit_row.status == AssemblyMirrorStatus::Exclude {
+            if crate::runtime::gui_dto_bridge::mirror_status_from_gui(commit_row.status)
+                == AssemblyMirrorStatus::Exclude
+            {
                 continue;
             }
             self.place_mirrored_row(request, &source_rows, commit_row, &mut existing_names)?;
@@ -150,8 +153,10 @@ impl_desktop_owner! {
                 )
             })?;
         let placement = source.placement()?;
-        let reuse = commit_row.status == AssemblyMirrorStatus::Reuse;
-        let transform = mirror_transform(&placement, request.plane, reuse);
+        let reuse = crate::runtime::gui_dto_bridge::mirror_status_from_gui(commit_row.status)
+            == AssemblyMirrorStatus::Reuse;
+        let plane = crate::runtime::gui_dto_bridge::mirror_plane_from_gui(request.plane);
+        let transform = mirror_transform(&placement, plane, reuse);
         let comp_id = self
             .files
             .document_reference(request.document, &source.component)

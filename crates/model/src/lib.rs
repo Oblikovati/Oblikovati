@@ -5,7 +5,7 @@
 pub mod application_options;
 pub mod application_recent;
 pub use oblikovati_assembly::legacy::{
-    assembly, assembly_bom, assembly_constraint, assembly_copy, assembly_in_place, assembly_joint,
+    assembly, assembly_constraint, assembly_copy, assembly_in_place, assembly_joint,
     assembly_mirror, assembly_pattern,
 };
 pub mod assets;
