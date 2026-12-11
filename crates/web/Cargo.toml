@@ -16,14 +16,10 @@ workspace = true
 
 [dependencies]
 oblikovati-api.workspace = true
-oblikovati-automation = { path = "../automation" }
 oblikovati-command-core = { path = "../command-core" }
-oblikovati-drawing = { path = "../drawing" }
-oblikovati-martensite = { path = "../martensite" }
-oblikovati-model = { path = "../model" }
-oblikovati-persistence = { path = "../persistence" }
-oblikovati-session = { path = "../session" }
+oblikovati-foundation = { path = "../foundation" }
 oblikovati-viewport = { path = "../viewport" }
+oblikovati-workspace = { path = "../workspace" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
