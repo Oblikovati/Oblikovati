@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::declarative::view_models::assets::{
+    GuiAppearanceMetadata as AppearanceMetadata, GuiRefractionPreset as RefractionPreset,
+};
 use imgui::Ui;
-use oblikovati_model::assets::{AppearanceMetadata, RefractionPreset};
 
 const PRESETS: [(RefractionPreset, &str); 7] = [
     (RefractionPreset::Air, "Air"),

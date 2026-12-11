@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared Checker sampling for the texture window and rendered appearance preview.
+use crate::declarative::view_models::assets::{
+    GuiAppearanceChecker as AppearanceChecker, GuiTextureRepeat as TextureRepeat,
+};
 use imgui::DrawListMut;
-use oblikovati_model::assets::{AppearanceChecker, TextureRepeat};
 
 pub(crate) struct CheckerSampler {
     pattern: AppearanceChecker,

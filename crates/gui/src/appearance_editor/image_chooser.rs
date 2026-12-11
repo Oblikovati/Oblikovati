@@ -5,9 +5,11 @@ use crate::application::document_saving::folder_browser::{
     file_name_field, file_type_field, full_path,
 };
 use crate::application::file_system::NativeFolders;
+use crate::declarative::view_models::assets::{
+    GuiAppearanceHeightMap as AppearanceHeightMap, GuiAppearanceMetadata as AppearanceMetadata,
+};
 use image::{ImageFormat, ImageReader, Limits, imageops::FilterType};
 use imgui::Ui;
-use oblikovati_model::assets::{AppearanceHeightMap, AppearanceMetadata};
 use std::io::{Cursor, Read};
 use std::{fs::File, path::Path, rc::Rc};
 

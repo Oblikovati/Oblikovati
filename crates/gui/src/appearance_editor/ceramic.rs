@@ -3,8 +3,11 @@
 use super::image_chooser::{HeightMapTarget, ImageChooser};
 use super::optional_effects::{edit_effect_color, section};
 use super::{AppearanceDraft, ColorDialog, base_color};
+use crate::declarative::view_models::assets::{
+    GuiCeramicAppearance as CeramicAppearance, GuiCeramicFinish as CeramicFinish,
+    GuiCeramicKind as CeramicKind,
+};
 use imgui::Ui;
-use oblikovati_model::assets::{CeramicAppearance, CeramicFinish, CeramicKind};
 
 pub(super) fn draw(
     ui: &Ui,
@@ -86,7 +89,7 @@ fn effects(ui: &Ui, ceramic: &mut CeramicAppearance, image_chooser: &mut ImageCh
 
 fn bump_type(
     ui: &Ui,
-    custom: &mut Option<oblikovati_model::assets::AppearanceHeightMap>,
+    custom: &mut Option<crate::declarative::view_models::assets::GuiAppearanceHeightMap>,
     image_chooser: &mut ImageChooser,
 ) {
     let preview = if custom.is_some() { "Custom" } else { "Wavy" };

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Identity tab for the Material Editor.
 use super::MaterialDraft;
+use crate::declarative::view_models::assets::GuiMaterialType as MaterialType;
 use crate::widget_abi;
 use imgui::Ui;
-use oblikovati_model::assets::MaterialType;
 
 #[derive(Default)]
 pub(super) struct IdentityState {

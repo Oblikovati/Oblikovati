@@ -2,12 +2,12 @@
 //! Edit a document material's Identity, Appearance, and Physical properties.
 use crate::appearance_editor::{AppearanceDraft, PreviewOptions};
 use crate::application::model_browser::color_dialog::ColorDialog;
+use crate::declarative::view_models::assets::GuiMaterialMetadata as MaterialMetadata;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAppearanceChange, GuiAssetChoice, GuiCommandState, GuiShellAction, widget_abi};
 use imgui::{Condition, Ui};
 use oblikovati_api::types::{AnisotropicElastic, Mechanical, Thermal};
-use oblikovati_model::assets::MaterialMetadata;
 #[path = "material_editor/appearance.rs"]
 mod appearance;
 #[path = "material_editor/identity.rs"]

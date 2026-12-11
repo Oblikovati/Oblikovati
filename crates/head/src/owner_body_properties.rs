@@ -195,7 +195,9 @@ impl_desktop_owner! {
                 );
                 GuiAppearanceChoice {
                     category: catalog.appearance_category(&id),
-                    appearance_metadata: assets.appearance_metadata(&id).cloned(),
+                    appearance_metadata: assets
+                        .appearance_metadata(&id)
+                        .map(crate::runtime::gui_dto_bridge::appearance_metadata_to_gui),
                     material_data: None,
                     document: assets.appearances().get(&id).is_some() || used.contains(id.as_str()),
                     used: used.contains(id.as_str()),

@@ -4,8 +4,11 @@ use super::height_shading::{HeightShading, height_at};
 use super::{PreviewLight, concrete_shading};
 use crate::GuiAssetChoice;
 use crate::appearance_editor::CheckerSampler;
+use crate::declarative::view_models::assets::{
+    GuiAppearanceHeightMap as AppearanceHeightMap, GuiConcreteAppearance as ConcreteAppearance,
+    GuiGenericAppearanceEffects as GenericAppearanceEffects,
+};
 use imgui::DrawListMut;
-use oblikovati_model::assets::{AppearanceHeightMap, ConcreteAppearance, GenericAppearanceEffects};
 
 pub(super) fn paint(
     draw: &DrawListMut<'_>,
