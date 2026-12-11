@@ -336,5 +336,35 @@ pub(super) const fn panel_meta(kind: K) -> (&'static str, &'static str, &'static
             "Fit NURBS from Mesh",
             "Select scan mesh region and specify target UV degrees and deviation limit",
         ),
+        K::LatticeFfd => (
+            "Surfacing.LatticeFfd",
+            "Lattice FFD",
+            "Select target surface and define 3D lattice control point divisions",
+        ),
+        K::BendDeform => (
+            "Surfacing.BendDeform",
+            "Bend Deform",
+            "Select surface, bend axis, active range, and total bend angle",
+        ),
+        K::TwistDeform => (
+            "Surfacing.TwistDeform",
+            "Twist Deform",
+            "Select surface, twist axis, active range, and twist angle",
+        ),
+        K::TaperDeform => (
+            "Surfacing.TaperDeform",
+            "Taper Deform",
+            "Select surface, taper axis, and linear taper scale factor",
+        ),
+        K::StretchDeform => (
+            "Surfacing.StretchDeform",
+            "Stretch Deform",
+            "Select surface, stretch axis, and positive axial scale ratio",
+        ),
+        K::CanvasMarkup => (
+            "Surfacing.CanvasMarkup",
+            "Canvas Markup",
+            "Attach 2D sketch plane or viewport review markup strokes and notes",
+        ),
     }
 }

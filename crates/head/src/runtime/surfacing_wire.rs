@@ -7,9 +7,9 @@ use crate::scripts::ScriptDocumentOwner;
 use oblikovati_api::wire::{AddFeatureArgs, FeatureInfo, METHOD_FEATURES_ADD};
 use oblikovati_model::{
     feature::surfacing_feature::{
-        SurfacingFeatureDefinition, SurfacingMeshKind, SurfacingOperation,
+        SurfacingDeformKind, SurfacingFeatureDefinition, SurfacingMeshKind, SurfacingOperation,
     },
-    surfacing::mesh::TriangleMesh,
+    surfacing::{mesh::TriangleMesh, primary_surfaces::NurbsSurfacePatch},
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -25,7 +25,8 @@ pub(super) fn try_dispatch_runtime_surfacing<D: ScriptDocumentOwner>(
     }
     let args: AddFeatureArgs = serde_json::from_slice(payload).ok()?;
     let p = args.args.0.as_ref().unwrap_or(&Value::Null);
-    let parsed = parse_mesh_feature(args.kind.as_str(), p)?;
+    let parsed = parse_mesh_feature(args.kind.as_str(), p)
+        .or_else(|| parse_deform_feature(args.kind.as_str(), p))?;
     match parsed.and_then(|(name, def)| commit_surfacing(owner, name, def)) {
         Ok(Some(info)) => encode_feature_info(req.id, info),
         Ok(None) => None,
@@ -141,4 +142,80 @@ struct MeshArgs {
     iterations: u32,
     #[serde(default)]
     factor: f64,
+}
+
+fn default_range_max() -> f64 {
+    1.0
+}
+
+fn parse_deform_feature(
+    kind: &str,
+    p: &Value,
+) -> Option<Result<(Option<String>, SurfacingFeatureDefinition), String>> {
+    if !matches!(
+        kind,
+        "deformSurface"
+            | "latticeFfd"
+            | "bendDeform"
+            | "twistDeform"
+            | "taperDeform"
+            | "stretchDeform"
+    ) {
+        return None;
+    }
+    Some(build_deform_definition(kind, p))
+}
+
+fn build_deform_definition(
+    kind: &str,
+    p: &Value,
+) -> Result<(Option<String>, SurfacingFeatureDefinition), String> {
+    let args: DeformArgs =
+        serde_json::from_value(p.clone()).map_err(|e| format!("{kind}: invalid args: {e}"))?;
+    let raw = if kind == "deformSurface" {
+        args.mode.as_deref().map(str::trim).unwrap_or("bend")
+    } else {
+        kind
+    };
+    let deform_kind = match raw {
+        "latticeFfd" | "lattice" | "ffd" => SurfacingDeformKind::LatticeFfd,
+        "bendDeform" | "bend" => SurfacingDeformKind::Bend,
+        "twistDeform" | "twist" => SurfacingDeformKind::Twist,
+        "taperDeform" | "taper" => SurfacingDeformKind::Taper,
+        "stretchDeform" | "stretch" => SurfacingDeformKind::Stretch,
+        other => return Err(format!("{kind}: unsupported deform mode {other:?}")),
+    };
+    if !args.magnitude.is_finite() || args.axis > 2 || args.range_min >= args.range_max {
+        return Err(format!("{kind}: invalid magnitude, axis, or range"));
+    }
+    let op = SurfacingOperation::DeformSurface {
+        kind: deform_kind,
+        base_surface: args.base_surface,
+        magnitude: args.magnitude,
+        axis: args.axis,
+        range_min: args.range_min,
+        range_max: args.range_max,
+        lattice_counts: args.lattice_counts,
+    };
+    let def = SurfacingFeatureDefinition::new(op).map_err(|e| format!("{kind}: {e}"))?;
+    Ok((args.name, def))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DeformArgs {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default, alias = "operation")]
+    mode: Option<String>,
+    base_surface: NurbsSurfacePatch,
+    magnitude: f64,
+    #[serde(default)]
+    axis: u8,
+    #[serde(default)]
+    range_min: f64,
+    #[serde(default = "default_range_max")]
+    range_max: f64,
+    #[serde(default)]
+    lattice_counts: Option<[usize; 3]>,
 }

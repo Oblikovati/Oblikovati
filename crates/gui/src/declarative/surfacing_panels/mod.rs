@@ -89,6 +89,13 @@ pub enum SurfacingPanelKind {
     MeshHoleFill,
     MeshOffset,
     FitNurbsFromMesh,
+    // F12 (#4259): Deformation Rigs, Paint/Markup & Parametric Scripting
+    LatticeFfd,
+    BendDeform,
+    TwistDeform,
+    TaperDeform,
+    StretchDeform,
+    CanvasMarkup,
 }
 
 impl SurfacingPanelKind {
@@ -160,6 +167,12 @@ impl SurfacingPanelKind {
         Self::MeshHoleFill,
         Self::MeshOffset,
         Self::FitNurbsFromMesh,
+        Self::LatticeFfd,
+        Self::BendDeform,
+        Self::TwistDeform,
+        Self::TaperDeform,
+        Self::StretchDeform,
+        Self::CanvasMarkup,
     ];
 
     /// Canonical command ID for this surfacing panel.

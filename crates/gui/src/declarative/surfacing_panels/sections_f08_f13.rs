@@ -332,3 +332,70 @@ pub(super) fn build_f11_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f12_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::LatticeFfd => vec![section(
+            "lattice_ffd",
+            "3D Free-Form Deformation Lattice",
+            vec![
+                selector("target", "Target Surface", SelectorKind::Face, 1, None),
+                quantity("u_pts", "U Divisions", Dimension::Unitless, "3"),
+                quantity("v_pts", "V Divisions", Dimension::Unitless, "3"),
+                quantity("w_pts", "W Divisions", Dimension::Unitless, "2"),
+                quantity("disp", "Center Displacement", Dimension::Length, "5 mm"),
+            ],
+        )],
+        K::BendDeform => vec![section(
+            "bend_deform",
+            "Global Bend Deformer",
+            vec![
+                selector("target", "Target Surface", SelectorKind::Face, 1, None),
+                choice("axis", "Bend Axis", &["X", "Y", "Z"], "X"),
+                quantity("angle", "Bend Angle", Dimension::Angle, "30 deg"),
+            ],
+        )],
+        K::TwistDeform => vec![section(
+            "twist_deform",
+            "Global Twist Deformer",
+            vec![
+                selector("target", "Target Surface", SelectorKind::Face, 1, None),
+                choice("axis", "Twist Axis", &["X", "Y", "Z"], "X"),
+                quantity("angle", "Twist Angle", Dimension::Angle, "45 deg"),
+            ],
+        )],
+        K::TaperDeform => vec![section(
+            "taper_deform",
+            "Global Taper Deformer",
+            vec![
+                selector("target", "Target Surface", SelectorKind::Face, 1, None),
+                choice("axis", "Taper Axis", &["X", "Y", "Z"], "X"),
+                quantity("factor", "Taper Factor", Dimension::Unitless, "0.25"),
+            ],
+        )],
+        K::StretchDeform => vec![section(
+            "stretch_deform",
+            "Global Stretch Deformer",
+            vec![
+                selector("target", "Target Surface", SelectorKind::Face, 1, None),
+                choice("axis", "Stretch Axis", &["X", "Y", "Z"], "X"),
+                quantity("scale", "Scale Factor", Dimension::Unitless, "1.25"),
+            ],
+        )],
+        K::CanvasMarkup => vec![section(
+            "canvas_markup",
+            "2D Canvas Paint & Review Markup",
+            vec![
+                selector("plane", "Canvas Plane", SelectorKind::WorkPlane, 0, Some(1)),
+                choice(
+                    "brush",
+                    "Brush Tool",
+                    &["Pen", "Highlighter", "Callout", "Eraser"],
+                    "Pen",
+                ),
+                quantity("stroke_px", "Stroke Width", Dimension::Unitless, "3"),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
