@@ -1,24 +1,41 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Persisted state for assembly features, representations, contact sets, and DS joints.
+//! Persisted state for assembly features, representations, contact sets, and DS joints (#4308).
 
-use crate::assembly_api::state::StoredGeomRef;
 use oblikovati_api::{
-    Error,
     types::SectionPlane,
-    wire::{AssemblyFeatureInfo, DSDOFInfo, DSJointInfo, FeatureScalar},
-};
-use oblikovati_model::{
-    history::DocumentSnapshot,
-    resource::{DocumentResource, ResourceContents},
+    wire::{AssemblyFeatureInfo, ConstraintGeomRef, DSDOFInfo, DSJointInfo, FeatureScalar},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-const ASSEMBLY_REPS_STATE_KEY: &str = "__oblikovati_assembly_reps_state__";
+/// Persisted geometry reference pairing an occurrence ID with its topology entity key.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct StoredGeomRef {
+    pub occurrence: u64,
+    pub entity: String,
+}
 
+impl StoredGeomRef {
+    pub(super) fn from_wire(r: &ConstraintGeomRef) -> Self {
+        Self {
+            occurrence: r.occurrence,
+            entity: r.entity.clone(),
+        }
+    }
+
+    pub(super) fn to_wire(&self) -> ConstraintGeomRef {
+        ConstraintGeomRef {
+            occurrence: self.occurrence,
+            entity: self.entity.clone(),
+        }
+    }
+}
+
+/// Complete document-scoped state for Wave 3B assembly features, reps, contact sets, and DS joints.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct AssemblyRepsState {
+pub(crate) struct AssemblyRepsState {
     pub next_feature_id: u64,
     pub features: Vec<StoredAssemblyFeature>,
     pub next_rep_id: u64,
@@ -52,7 +69,7 @@ impl Default for AssemblyRepsState {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredScalar {
+pub(crate) struct StoredScalar {
     pub index: i64,
     pub label: String,
     pub unit: String,
@@ -76,7 +93,7 @@ impl StoredScalar {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredAssemblyFeature {
+pub(crate) struct StoredAssemblyFeature {
     pub id: u64,
     pub kind: String,
     pub name: String,
@@ -89,26 +106,15 @@ pub(super) struct StoredAssemblyFeature {
 
 impl StoredAssemblyFeature {
     pub(super) fn to_wire(&self) -> AssemblyFeatureInfo {
-        let participants = if self.participants.is_empty() {
-            None
-        } else {
-            Some(self.participants.clone())
-        };
-        let participant_paths = if self.participant_paths.is_empty() {
-            None
-        } else {
-            Some(
-                self.participant_paths
-                    .iter()
-                    .map(|p| Some(p.clone()))
-                    .collect(),
-            )
-        };
-        let scalars = if self.scalars.is_empty() {
-            None
-        } else {
-            Some(self.scalars.iter().map(StoredScalar::to_wire).collect())
-        };
+        let participants = (!self.participants.is_empty()).then(|| self.participants.clone());
+        let participant_paths = (!self.participant_paths.is_empty()).then(|| {
+            self.participant_paths
+                .iter()
+                .map(|p| Some(p.clone()))
+                .collect()
+        });
+        let scalars = (!self.scalars.is_empty())
+            .then(|| self.scalars.iter().map(StoredScalar::to_wire).collect());
         AssemblyFeatureInfo {
             id: self.id,
             kind: self.kind.clone(),
@@ -124,7 +130,7 @@ impl StoredAssemblyFeature {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredDesignView {
+pub(crate) struct StoredDesignView {
     pub id: u64,
     pub name: String,
     pub active: bool,
@@ -135,7 +141,7 @@ pub(super) struct StoredDesignView {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredPositional {
+pub(crate) struct StoredPositional {
     pub id: u64,
     pub name: String,
     pub active: bool,
@@ -146,7 +152,7 @@ pub(super) struct StoredPositional {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredLod {
+pub(crate) struct StoredLod {
     pub id: u64,
     pub name: String,
     pub active: bool,
@@ -155,7 +161,7 @@ pub(super) struct StoredLod {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredContactSet {
+pub(crate) struct StoredContactSet {
     pub id: u64,
     pub name: String,
     pub members: Vec<u64>,
@@ -163,7 +169,7 @@ pub(super) struct StoredContactSet {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredDsDof {
+pub(crate) struct StoredDsDof {
     pub rotational: bool,
     pub imposed_motion: String,
     pub value: f64,
@@ -181,7 +187,7 @@ impl StoredDsDof {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredDsJoint {
+pub(crate) struct StoredDsJoint {
     pub id: u64,
     pub kind: String,
     pub name: String,
@@ -201,34 +207,4 @@ impl StoredDsJoint {
             degrees_of_freedom: Some(self.dofs.iter().map(StoredDsDof::to_wire).collect()),
         }
     }
-}
-
-pub(super) fn read_reps_state(snapshot: &DocumentSnapshot) -> Result<AssemblyRepsState, Error> {
-    let Some(resource) = snapshot.resources.get(ASSEMBLY_REPS_STATE_KEY) else {
-        return Ok(AssemblyRepsState::default());
-    };
-    let ResourceContents::Utf8(json) = &resource.contents else {
-        return Err(Error(
-            "assembly reps state resource: expected UTF-8 JSON".into(),
-        ));
-    };
-    serde_json::from_str(json)
-        .map_err(|cause| Error(format!("decode assembly reps state: {cause}")))
-}
-
-pub(super) fn write_reps_state(
-    snapshot: &mut DocumentSnapshot,
-    state: &AssemblyRepsState,
-) -> Result<(), Error> {
-    let json = serde_json::to_string(state)
-        .map_err(|cause| Error(format!("encode assembly reps state: {cause}")))?;
-    snapshot.resources.insert(
-        ASSEMBLY_REPS_STATE_KEY.into(),
-        DocumentResource {
-            kind: "OblikovatiAssemblyRepsState".into(),
-            origin: String::new(),
-            contents: ResourceContents::Utf8(json),
-        },
-    );
-    Ok(())
 }

@@ -7,6 +7,7 @@ mod wire;
 mod wire_occurrences;
 mod wire_patterns;
 mod wire_relations;
+pub(crate) mod wire_reps;
 
 pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 
@@ -96,6 +97,37 @@ impl AssemblyCommandSlice {
         request_json: &str,
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, method, request_json)
+    }
+
+    /// Return the transaction label for a mutating Wave 3B reps method, or `None` for read queries.
+    pub fn reps_tx_label(method: &str) -> Option<&'static str> {
+        wire_reps::tx_label(method)
+    }
+
+    /// Report whether `method` belongs to Wave 3B assembly features, reps, contact sets, or drive.
+    pub fn handles_reps_method(method: &str) -> bool {
+        wire_reps::handles(method)
+    }
+
+    /// Dispatch a Wave 3B assembly feature, rep, contact, DS-joint, or drive method over raw JSON state.
+    pub fn dispatch_reps_json(
+        state_json: &mut Option<String>,
+        occurrences: &mut [AssemblyOccurrenceRecipe],
+        end_of_features: i64,
+        constraints: &mut [(u64, f64)],
+        joints: &mut [(u64, String, u64, f64, f64)],
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire_reps::dispatch_reps_json(
+            state_json,
+            occurrences,
+            end_of_features,
+            constraints,
+            joints,
+            method,
+            request_json,
+        )
     }
 
     /// Dispatch a read-only Assembly wire query without mutating the document.

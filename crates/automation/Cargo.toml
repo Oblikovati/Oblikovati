@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-workspace = { path = "../workspace" }
+oblikovati-assembly = { path = "../assembly" }
 oblikovati-assets = { path = "../assets" }
 oblikovati-drawing = { path = "../drawing" }
 oblikovati-parameters = { path = "../parameters" }

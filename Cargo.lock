@@ -2811,6 +2811,7 @@ name = "oblikovati-automation"
 version = "0.1.0"
 dependencies = [
  "oblikovati-api",
+ "oblikovati-assembly",
  "oblikovati-assets",
  "oblikovati-drawing",
  "oblikovati-foundation",

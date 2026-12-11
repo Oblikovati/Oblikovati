@@ -293,3 +293,75 @@ fn assembly_wave2_declines_invalid_opacity_limits_and_bom_view() {
     );
     assert!(bad_pat.contains("rectangular|circular"), "{bad_pat}");
 }
+
+#[test]
+fn assembly_wave3b_features_reps_contact_and_drive_round_trip_with_undo_on_workspace_host() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = AssemblyGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "assembly", "name": "Wave3bAsm" }),
+    );
+    let a = call(&host, METHOD_ASSEMBLY_ADD_VIRTUAL, json!({ "name": "A:1" }))["occurrence"]["id"]
+        .as_u64()
+        .unwrap();
+    let b = call(&host, METHOD_ASSEMBLY_ADD_VIRTUAL, json!({ "name": "B:1" }))["occurrence"]["id"]
+        .as_u64()
+        .unwrap();
+    let feat = call(
+        &host,
+        METHOD_ASSEMBLY_FEATURES_ADD,
+        json!({ "operation": "difference", "toolMin": [0.0, 0.0, 0.0], "toolMax": [2.0, 2.0, 2.0] }),
+    );
+    assert_eq!(feat["feature"]["kind"], "AssemblyCut");
+    assert_eq!(
+        call(&host, METHOD_ASSEMBLY_FEATURES_LIST, json!({}))["features"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let dv = call(
+        &host,
+        METHOD_DESIGN_REPS_CAPTURE,
+        json!({ "name": "Front" }),
+    );
+    let dv_id = dv["representation"]["id"].as_u64().unwrap();
+    call(
+        &host,
+        METHOD_DESIGN_REPS_SET_VISIBILITY,
+        json!({ "rep": dv_id, "occurrence": b, "visible": false }),
+    );
+    call(&host, METHOD_DESIGN_REPS_ACTIVATE, json!({ "id": dv_id }));
+    assert_eq!(
+        call(&host, METHOD_DESIGN_REPS_LIST, json!({}))["representations"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let cs = call(&host, METHOD_CONTACT_SETS_CREATE, json!({ "name": "Pair" }));
+    let cs_id = cs["contactSet"]["id"].as_u64().unwrap();
+    call(
+        &host,
+        METHOD_CONTACT_SETS_ADD_MEMBER,
+        json!({ "set": cs_id, "occurrence": a }),
+    );
+    call(
+        &host,
+        METHOD_CONTACT_SOLVER_SET_ENABLED,
+        json!({ "enabled": true }),
+    );
+    assert_eq!(
+        call(&host, METHOD_CONTACT_SOLVER_STATUS, json!({}))["solver"]["enabled"],
+        true
+    );
+    // Transactional undo removes the solver toggle cleanly.
+    call(&host, METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(
+        call(&host, METHOD_CONTACT_SOLVER_STATUS, json!({}))["solver"]["enabled"],
+        false
+    );
+}
