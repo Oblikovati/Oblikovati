@@ -5,9 +5,9 @@ use crate::{
     document::PartDocument,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{SurfacingCurveKind, SurfacingOperation},
     },
-    features::wire_helpers::wire_err,
+    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
     surfacing::{
         ContinuityOrder, NurbsCurve3D,
         align_rebuild::{AlignSurfaceOptions, fair_curve_with_tangent_lock, rebuild_curve},
@@ -59,12 +59,7 @@ pub(crate) fn wire_add_surfacing_align(
             ));
         }
     };
-    let prefix = op.default_feature_prefix();
-    let def = SurfacingFeatureDefinition::new(op).map_err(|e| wire_err(kind, e))?;
-    let name = requested
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1));
-    Ok((name, PartFeatureDefinition::Surfacing(Box::new(def))))
+    finalize_surfacing_feature(doc, kind, requested, op)
 }
 
 fn parse_align_surface(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
