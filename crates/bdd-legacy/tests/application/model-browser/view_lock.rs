@@ -32,9 +32,6 @@ fn copied_view_menu(world: &mut ApplicationWorld) {
 }
 #[then("Lock is unchecked")]
 fn lock_menu_unchecked(world: &mut ApplicationWorld) {
-    if super::super::assembly_joint_dialog::handle_lock_unchecked(world) {
-        return;
-    }
     assert!(!world.checked("Lock"));
 }
 #[then("Lock is checked")]
@@ -57,9 +54,6 @@ fn edit_view_unavailable(world: &mut ApplicationWorld) {
 #[when("the user chooses Lock")]
 #[when("the user chooses Lock again")]
 fn choose_lock(world: &mut ApplicationWorld) {
-    if super::super::assembly_joint_dialog::handle_choose_lock_again(world) {
-        return;
-    }
     choose_menu_row(world, "Lock");
 }
 #[then("a lock symbol appears beside the copied view representation")]
