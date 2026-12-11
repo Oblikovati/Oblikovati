@@ -429,9 +429,16 @@ fn picker_extent(
     bounds: Option<[[f64; 3]; 2]>,
 ) -> Option<[[f64; 2]; 2]> {
     let [low, high] = bounds?;
-    // The three named origin planes use positive model axes for their local coordinates.
-    let minimum = plane.to_sketch(low).ok()?;
-    let maximum = plane.to_sketch(high).ok()?;
+    if (0..3)
+        .any(|axis| !low[axis].is_finite() || !high[axis].is_finite() || high[axis] < low[axis])
+    {
+        return None;
+    }
+    // Origin planes are axis-aligned, but XZ uses -Z for local Y so projected bounds can invert.
+    let first = plane.to_sketch(low).ok()?;
+    let second = plane.to_sketch(high).ok()?;
+    let minimum: [f64; 2] = std::array::from_fn(|i| first[i].min(second[i]));
+    let maximum: [f64; 2] = std::array::from_fn(|i| first[i].max(second[i]));
     let span: [f64; 2] = std::array::from_fn(|i| maximum[i] - minimum[i]);
     let longest = span[0].max(span[1]);
     if longest <= 0. || span.iter().any(|s| !s.is_finite() || *s < 0.) {

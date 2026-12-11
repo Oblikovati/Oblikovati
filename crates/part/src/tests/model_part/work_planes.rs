@@ -126,7 +126,7 @@ fn offsets_follow_origin_normals_and_preserve_axes() {
     let parameters = parameters(5.0, Dimension::Length);
     for (origin, expected) in [
         (WorkPlaneOrigin::XY, [0.0, 0.0, 5.0]),
-        (WorkPlaneOrigin::XZ, [0.0, -5.0, 0.0]),
+        (WorkPlaneOrigin::XZ, [0.0, 5.0, 0.0]),
         (WorkPlaneOrigin::YZ, [5.0, 0.0, 0.0]),
     ] {
         let definition = origin_offset(origin, WorkPlaneDistance::Parameter(1));

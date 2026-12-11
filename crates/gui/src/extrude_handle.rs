@@ -339,7 +339,7 @@ mod tests {
     /// ImGui draw list.
     #[test]
     fn symmetric_and_asymmetric_dual_direction_handles_render_without_double_lock_panic() {
-        let mut ctx = imgui::Context::create();
+        let mut ctx = crate::test_context::create();
         ctx.set_ini_filename(None);
         ctx.io_mut().display_size = [1280., 800.];
         ctx.io_mut().display_framebuffer_scale = [1., 1.];

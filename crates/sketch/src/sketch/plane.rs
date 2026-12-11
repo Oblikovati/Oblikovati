@@ -145,9 +145,11 @@ impl SketchPlane {
     pub fn xy() -> Self {
         basis_plane([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
     }
-    /// Use the origin XZ work plane; example: `let plane = SketchPlane::xz();`.
+    /// Use the origin XZ work plane (`+X` right, `-Z` up, `+Y` normal — matching Top view
+    /// so default Positive extrusion grows along `+Y`, consistent with `+X` on YZ and `+Z` on XY).
+    /// Example: `let plane = SketchPlane::xz();`.
     pub fn xz() -> Self {
-        basis_plane([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0])
+        basis_plane([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0])
     }
     /// Use the origin YZ work plane; example: `let plane = SketchPlane::yz();`.
     pub fn yz() -> Self {
@@ -257,7 +259,7 @@ fn frame_normal(x_axis: [f64; 3], y_axis: [f64; 3]) -> Result<[f64; 3], SketchEr
             "sketch plane axes {x_axis:?}, {y_axis:?} cross length {length:?}: expected a finite positive length for a defined normal"
         )));
     }
-    Ok(cross.map(|value| value / length))
+    Ok(cross.map(|value| if value == 0.0 { 0.0 } else { value / length }))
 }
 
 fn same_components<const N: usize>(first: [f64; N], second: [f64; N]) -> bool {

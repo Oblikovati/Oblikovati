@@ -153,7 +153,7 @@ mod tests {
         let top = ViewportCamera::default()
             .facing_sketch(SketchPlane::xz())
             .unwrap();
-        assert_eq!(top.up, [0., 0., 1.]);
+        assert_eq!(top.up, [0., 0., -1.]);
         assert_eq!(top.eye, [0., 20., 0.]);
         let front = ViewportCamera::default()
             .facing_sketch(SketchPlane::xy())

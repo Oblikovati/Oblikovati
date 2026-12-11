@@ -215,7 +215,7 @@ fn restored_sketch_solves_with_zero_dof_and_keeps_document_placement() {
             .position;
         assert!((xy[1] - width).abs() < 1e-8);
         let model = placed.plane(None).unwrap().to_model(xy).unwrap();
-        assert!((model[2] - width).abs() < 1e-8);
+        assert!((model[2] + width).abs() < 1e-8);
         assert_eq!(sketches.sketch_ids(), [1, 2]);
     }
 }
