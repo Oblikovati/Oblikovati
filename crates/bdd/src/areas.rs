@@ -163,6 +163,14 @@ impl BddArea {
                     feature_rel: "assembly-simplify/assembly-simplify.feature",
                     scenario_name: "Simplify requires the assembly to be saved",
                 },
+                PortedScenario {
+                    feature_rel: "assembly-in-place-component/assembly-in-place-component.feature",
+                    scenario_name: "Inspect the in-place component dialog and BOM structures",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-joint-dialog/assembly-joint-dialog.feature",
+                    scenario_name: "Open and cancel Joint before choosing a second origin",
+                },
             ],
             Self::Drawing => &[
                 PortedScenario {
