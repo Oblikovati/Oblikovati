@@ -99,7 +99,7 @@ macro_rules! impl_part_open {
             pub(crate) fn open(
                 &mut self,
                 state: &crate::GuiCommandState,
-                edit: Option<oblikovati_model::feature::FeatureId>,
+                edit: Option<oblikovati_foundation::DatumFeatureId>,
             ) {
                 crate::feature_properties::part_dialog_macros::impl_part_open!(@reset self, state, edit);
                 let ($s, $st, $ed) = (self, state, edit);
@@ -112,7 +112,7 @@ macro_rules! impl_part_open {
             pub(crate) fn open(
                 &mut self,
                 state: &crate::GuiCommandState,
-                edit: Option<oblikovati_model::feature::FeatureId>,
+                edit: Option<oblikovati_foundation::DatumFeatureId>,
                 actions: &mut Vec<crate::GuiShellAction>,
             ) {
                 crate::feature_properties::part_dialog_macros::impl_part_open!(@reset self, state, edit);

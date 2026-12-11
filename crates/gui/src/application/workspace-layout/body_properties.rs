@@ -3,7 +3,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiBrowserBody, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::{Key, Ui};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 const TITLE: &str = "Body Properties";
 const SIZE: [f32; 2] = [520., 340.];

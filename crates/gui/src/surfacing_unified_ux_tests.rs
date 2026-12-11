@@ -10,7 +10,7 @@ use crate::{
     GuiShellAction, GuiSurfacingToolKind, SURFACING_OPTION_BUTTONS, TrimSurfaceOptionsWindow,
     viewport_display_bar_summary,
 };
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 #[test]
 fn unified_properties_panel_buttons_sections_and_zero_demo_defaults() {

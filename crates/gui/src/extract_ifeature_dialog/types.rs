@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for Part Author Extract iFeature (#3918).
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Type of reusable iFeature being extracted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

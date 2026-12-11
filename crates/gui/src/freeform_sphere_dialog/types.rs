@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Sphere (#3918).
 use crate::GuiOriginPlaneKind;
-use oblikovati_model::feature::{FeatureId, work_plane::WorkPlaneReference};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::work_plane::WorkPlaneReference;
 
 /// Active picking target inside the Freeform Sphere dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

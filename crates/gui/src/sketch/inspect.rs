@@ -374,7 +374,7 @@ pub(crate) fn canvas_menu(
         );
         if !crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled)
             && state.marking_menu_display.overflow
-                != oblikovati_model::marking_menu::MarkingMenuOverflow::Full
+                != oblikovati_command_core::MarkingMenuOverflow::Full
         {
             super::project_geometry::context_menu_rows(ui, state, actions);
             return;
@@ -385,7 +385,7 @@ pub(crate) fn canvas_menu(
         } else {
             super::marking_menu::draw(ui, menu, state, actions, icons);
             if state.marking_menu_display.overflow
-                != oblikovati_model::marking_menu::MarkingMenuOverflow::Full
+                != oblikovati_command_core::MarkingMenuOverflow::Full
             {
                 return;
             }

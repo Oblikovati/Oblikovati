@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Emboss Properties panel.
-use oblikovati_model::feature::{FeatureId, sketch_emboss::EmbossType};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::sketch_emboss::EmbossType;
 
 /// Authored Emboss options shown when reopening an existing Emboss feature.
 #[derive(Clone, Debug, PartialEq, Eq)]

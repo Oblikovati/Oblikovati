@@ -25,7 +25,7 @@ pub(super) fn button(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShel
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::feature::FeatureId;
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     fn selected_body() -> GuiCommandState {
         GuiCommandState {

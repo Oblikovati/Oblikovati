@@ -14,15 +14,15 @@ pub struct GuiCommandState {
     pub histories: Vec<oblikovati_api::wire::TransactionHistory>,
     pub selection_filter: Option<crate::GuiSelectionFilter>,
     /// Per-environment marking-menu settings owned by the desktop.
-    pub marking_menus: Option<oblikovati_model::marking_menu::MarkingMenus>,
+    pub marking_menus: Option<oblikovati_command_core::MarkingMenus>,
     /// Marking menu for the current sketch environment.
     pub sketch_marking_menu: Option<oblikovati_api::wire::MarkingMenuView>,
     /// Render sketch marking commands as a classic linear menu.
     pub sketch_classic_menu: bool,
     /// Saved presentation of canvas marking-menu commands.
-    pub marking_menu_display: oblikovati_model::marking_menu::MarkingMenuDisplay,
+    pub marking_menu_display: oblikovati_command_core::MarkingMenuDisplay,
     /// The owner's effective shortcut state for a customization draft.
-    pub keymap: Option<oblikovati_model::keymap::Keymap>,
+    pub keymap: Option<oblikovati_command_core::Keymap>,
     /// Bindable commands currently provided by the desktop owner.
     pub keymap_bindings: Vec<oblikovati_api::wire::BindingInfo>,
     /// Pointer coordinates in the current document’s displayed length unit.
@@ -378,7 +378,7 @@ pub struct GuiCommandState {
     pub sketch_geometry_format: crate::GuiSketchGeometryFormatState,
     pub sketch_entity_format: crate::GuiSketchEntityFormatState,
     /// Active Freeform feature being edited in the Freeform environment, if any.
-    pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
+    pub active_freeform_feature: Option<oblikovati_foundation::DatumFeatureId>,
     /// True when Toggle Smooth has switched the active Freeform display to faceted control-cage view.
     pub freeform_faceted_display: bool,
     /// Whether the active Freeform editing display is currently translucent (#3918).

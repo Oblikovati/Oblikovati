@@ -6,7 +6,7 @@ use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState};
 use imgui::Ui;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Transient draft state for the Redefine Properties panel opened from a Surface context menu.
 pub(super) struct RedefineSurfacePanel {

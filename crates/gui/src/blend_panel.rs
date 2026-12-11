@@ -13,7 +13,7 @@ impl BlendDialog {
     pub(super) fn hydrate_chamfer_v2(
         &mut self,
         state: &GuiCommandState,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
         chamfer: bool,
     ) {
         let pick_seq = state.chamfer_v2_pick.as_ref().map_or(0, |p| p.sequence);

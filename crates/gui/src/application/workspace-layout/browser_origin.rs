@@ -167,10 +167,8 @@ pub(super) fn origin_plane_at_row(row: usize) -> Option<crate::GuiOriginPlaneKin
         .into_iter()
         .find(|plane| plane.label() == label)
 }
-pub(super) fn origin_axis_at_row(
-    row: usize,
-) -> Option<oblikovati_model::feature::work_axis::WorkAxisReference> {
-    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
+pub(super) fn origin_axis_at_row(row: usize) -> Option<oblikovati_foundation::WorkAxisReference> {
+    use oblikovati_foundation::WorkAxisReference::{OriginX, OriginY, OriginZ};
     match *crate::browser::ORIGIN_ROWS.get(row)? {
         "X Axis" => Some(OriginX),
         "Y Axis" => Some(OriginY),
@@ -374,7 +372,7 @@ pub(crate) fn draw_selected_origin(
 fn forward_origin_pick_to_work_point(
     state: &GuiCommandState,
     plane: Option<crate::GuiOriginPlaneKind>,
-    axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    axis: Option<oblikovati_foundation::WorkAxisReference>,
     row: usize,
     actions: &mut Vec<GuiShellAction>,
 ) {
@@ -467,12 +465,12 @@ fn draw_origin_row(
 }
 
 fn forward_origin_pick_to_circular_pattern(
-    picked_axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    picked_axis: Option<oblikovati_foundation::WorkAxisReference>,
     row: usize,
     actions: &mut Vec<GuiShellAction>,
 ) {
     use crate::GuiCircularPatternOriginAxis;
-    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
+    use oblikovati_foundation::WorkAxisReference::{OriginX, OriginY, OriginZ};
     if let Some(axis) = picked_axis {
         let origin_axis = match axis {
             OriginX => Some(GuiCircularPatternOriginAxis::X),

@@ -138,7 +138,7 @@ impl WorkspaceLayout {
     }
     pub(crate) fn take_picked_axis_reference(
         &mut self,
-    ) -> Option<oblikovati_model::feature::work_axis::WorkAxisReference> {
+    ) -> Option<oblikovati_foundation::WorkAxisReference> {
         self.view.picked_axis_reference.take()
     }
     /// Open the Model Browser's tree filter; example: `layout.request_browser_search()`.

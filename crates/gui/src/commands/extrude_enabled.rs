@@ -108,7 +108,7 @@ pub(super) fn commit_draft(
 
 pub(super) fn open_edit(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {
     state.extrude_available
         && state.document.is_some()

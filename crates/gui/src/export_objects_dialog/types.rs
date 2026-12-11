@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI command and state types for Part Author Export Objects (#3918).
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Sort order offered in the Export Objects dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

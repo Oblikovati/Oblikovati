@@ -6,6 +6,7 @@ mod allocation;
 mod attachment;
 mod attribute;
 mod clock;
+mod datum_ref;
 mod datum_refs;
 mod dependency;
 mod diagnostic_shading;
@@ -28,6 +29,8 @@ mod units;
 mod vec3;
 
 #[cfg(test)]
+mod datum_ref_tests;
+#[cfg(test)]
 mod diagnostic_shading_tests;
 #[cfg(test)]
 mod document_tests;
@@ -44,6 +47,7 @@ pub use attribute::{
     ObjectAttribute, ObjectAttributeSet,
 };
 pub use clock::{Instant, system_time_now};
+pub use datum_ref::{DATUM_REF_V2_PREFIX, DatumReference};
 pub use datum_refs::{
     DatumFeatureId, FeatureReadFootprint, FeatureReadKey, SharedCause, WorkAxisReference,
     WorkPlaneFaceReference, WorkPointReference,

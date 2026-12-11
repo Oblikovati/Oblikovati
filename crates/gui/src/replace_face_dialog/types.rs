@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Surface Replace Face Properties panel (#3918).
-use oblikovati_model::feature::{FeatureId, replace_face::ReplaceFaceTarget};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_model::feature::replace_face::ReplaceFaceTarget;
 
 /// Active face-selection target in the Replace Face Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

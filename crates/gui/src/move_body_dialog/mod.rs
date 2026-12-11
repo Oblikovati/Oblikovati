@@ -8,7 +8,7 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiMoveBodyRequest, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::featureargs::{MoveBody, MoveBodyOp};
-use oblikovati_model::feature::{FeatureId, work_axis::WorkAxisReference};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 use types::{
     GuiMoveBodyAxisRef, GuiMoveBodyEntry, GuiMoveBodyEntryKind, GuiMoveBodyEntryOverlay,
     GuiMoveBodyPickKind, GuiMoveBodyPickTarget,

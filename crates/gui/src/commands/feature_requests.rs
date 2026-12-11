@@ -187,7 +187,7 @@ pub struct GuiShellFeatureRequest {
 pub struct GuiMoveBodyRequest {
     pub document: u64,
     pub generation: u64,
-    pub feature: Option<oblikovati_model::feature::FeatureId>,
+    pub feature: Option<oblikovati_foundation::DatumFeatureId>,
     pub body_key: Vec<u8>,
     pub active_entry: usize,
     pub entries_meta: Vec<crate::GuiMoveBodyEntryOverlay>,
@@ -206,7 +206,7 @@ pub struct GuiFilletRequest {
 pub struct GuiFilletEditRequest {
     pub document: u64,
     pub generation: u64,
-    pub feature: oblikovati_model::feature::FeatureId,
+    pub feature: oblikovati_foundation::DatumFeatureId,
     pub radius: String,
 }
 /// A document-scoped extrusion distance draft.
@@ -214,7 +214,7 @@ pub struct GuiFilletEditRequest {
 pub struct GuiExtrudeEditRequest {
     pub generation: Option<u64>,
     pub document: u64,
-    pub feature: oblikovati_model::feature::FeatureId,
+    pub feature: oblikovati_foundation::DatumFeatureId,
     pub distance: String,
     pub second_distance: Option<String>,
     pub taper: Option<String>,

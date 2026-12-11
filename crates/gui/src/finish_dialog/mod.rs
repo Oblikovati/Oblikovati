@@ -5,7 +5,7 @@ mod controls;
 pub mod types;
 
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiFinishAction, GuiFinishEditSeed, GuiFinishPick, GuiFinishPreview, GuiFinishPreviewState,
     GuiFinishRequest, GuiFinishSelectionMode, GuiFinishType,

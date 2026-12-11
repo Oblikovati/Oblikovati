@@ -3,7 +3,7 @@
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiCommandState, GuiParameterEngineering, widget_abi};
 use imgui::{Condition, MouseButton, StyleColor, WindowFlags};
-use oblikovati_model::quantity::{Dimension, Quantity};
+use oblikovati_foundation::{Dimension, Quantity};
 
 const SIDE: f32 = 18.;
 const WINDOW: &str = "##extrude-distance-manipulator";

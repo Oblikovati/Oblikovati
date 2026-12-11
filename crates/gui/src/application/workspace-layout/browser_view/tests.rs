@@ -8,7 +8,7 @@ fn browser(features: &[&str]) -> GuiModelBrowser {
             .iter()
             .enumerate()
             .map(|(index, name)| GuiBrowserFeature {
-                id: oblikovati_model::feature::FeatureId(index as u64 + 1),
+                id: oblikovati_foundation::DatumFeatureId(index as u64 + 1),
                 name: (*name).into(),
                 suppressed: false,
                 extended: None,
@@ -199,7 +199,7 @@ fn matching_a_body_folder_or_body_keeps_its_direct_children() {
     let mut tree = browser(&["Extrude1"]);
     tree.bodies.push(crate::browser::GuiBrowserBody {
         name: "Solid1".into(),
-        feature: oblikovati_model::feature::FeatureId(1),
+        feature: oblikovati_foundation::DatumFeatureId(1),
         key: "body".into(),
         index: 1,
         visible: true,

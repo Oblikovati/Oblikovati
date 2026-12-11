@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Surface Boundary Patch Properties panel (#3918).
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use oblikovati_model::feature::boundary_patch::{
     BoundaryCondition as GuiBoundaryCondition, BoundaryCurveRef as GuiBoundaryCurveRef,
     BoundaryEdgeSet as GuiBoundaryEdgeSet,

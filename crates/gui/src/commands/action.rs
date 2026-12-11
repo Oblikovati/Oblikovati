@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_api::wire::MarkingMenuView;
-use oblikovati_model::marking_menu::MarkingMenuDisplay;
+use oblikovati_command_core::MarkingMenuDisplay;
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiShellAction {
     OpenTeamWebInBrowser(&'static str),
     OpenDocumentFolder(u64),
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
-    SetKeymap(oblikovati_model::keymap::KeymapPreferences),
+    SetKeymap(oblikovati_command_core::KeymapPreferences),
     PlaceSketchBlock(String),
     SketchBlock(crate::GuiSketchBlockAction),
     SelectBlockGeometry(bool),
@@ -187,7 +187,7 @@ pub enum GuiShellAction {
     SaveDocumentAs(oblikovati_api::wire::SaveDocumentAsArgs),
     SelectBrowserFeature {
         document: u64,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     },
     EditFeature {
         document: u64,
@@ -325,7 +325,7 @@ pub enum GuiShellAction {
         key: String,
     },
     StartSketchOn(crate::GuiOriginPlaneKind),
-    StartSketchOnWorkPlane(oblikovati_model::feature::FeatureId),
+    StartSketchOnWorkPlane(oblikovati_foundation::DatumFeatureId),
     SpatialSketch(crate::GuiSpatialSketchAction),
     OpenOffsetPlane,
     WorkAxis(crate::GuiWorkAxisAction),
@@ -376,7 +376,7 @@ pub enum GuiShellAction {
     Unwrap(crate::GuiUnwrapAction),
     OpenFillet,
     OpenMoveBody,
-    OpenMoveBodyEdit(oblikovati_model::feature::FeatureId),
+    OpenMoveBodyEdit(oblikovati_foundation::DatumFeatureId),
     SetMoveBodyPickTarget(crate::GuiMoveBodyPickTarget),
     PreviewMoveBody(Option<GuiMoveBodyRequest>),
     CreateMoveBody(GuiMoveBodyRequest),
@@ -421,12 +421,12 @@ pub enum GuiShellAction {
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),
     OpenShellFeature,
-    OpenShellEdit(oblikovati_model::feature::FeatureId),
+    OpenShellEdit(oblikovati_foundation::DatumFeatureId),
     PreviewShellFeature(Option<GuiShellFeatureRequest>),
     CreateShellFeature(GuiShellFeatureRequest),
     OpenChamfer,
-    OpenFilletEdit(oblikovati_model::feature::FeatureId),
-    OpenChamferEdit(oblikovati_model::feature::FeatureId),
+    OpenFilletEdit(oblikovati_foundation::DatumFeatureId),
+    OpenChamferEdit(oblikovati_foundation::DatumFeatureId),
     PreviewFilletEdit(GuiFilletEditRequest),
     EditFilletRadius(GuiFilletEditRequest),
     PreviewChamferEdit(GuiFilletEditRequest),
@@ -438,7 +438,7 @@ pub enum GuiShellAction {
     CreateFillet(GuiFilletRequest),
     CreateChamfer(GuiFilletRequest),
     /// Reopen an existing extrusion's distance draft.
-    OpenExtrudeEdit(oblikovati_model::feature::FeatureId),
+    OpenExtrudeEdit(oblikovati_foundation::DatumFeatureId),
     /// Commit an existing extrusion's distance through the typed lifecycle operation.
     EditExtrudeDistance(GuiExtrudeEditRequest),
     /// Preview an existing extrusion on a private candidate.

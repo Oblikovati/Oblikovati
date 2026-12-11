@@ -4,7 +4,7 @@ pub(crate) mod draw;
 pub(crate) use draw::draw_ucs_triads;
 
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active interactive placement stage for User Coordinate System authoring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

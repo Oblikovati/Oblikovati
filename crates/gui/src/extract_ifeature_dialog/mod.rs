@@ -9,7 +9,7 @@ use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use modals::{ExtractSaveAsModal, PunchWarningModal, SaveAsOutcome};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiExtractFeatureNode, GuiExtractFeatureParameter, GuiExtractIFeatureAction,
     GuiExtractIFeatureMode, GuiExtractIFeaturePick, GuiExtractIFeatureSaveRequest,

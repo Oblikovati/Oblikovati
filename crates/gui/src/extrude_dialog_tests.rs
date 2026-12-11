@@ -78,7 +78,7 @@ fn extrusion_requires_capability_current_sketch_and_nonempty_distance() {
 #[test]
 fn edit_seed_keeps_its_source_and_new_extrusion_clears_edit_mode() {
     let mut state = part();
-    let feature = oblikovati_model::feature::FeatureId(9);
+    let feature = oblikovati_foundation::DatumFeatureId(9);
     state.browser.as_mut().unwrap().extrusion_edits.insert(
         feature,
         crate::GuiExtrudeEditSeed {
@@ -105,7 +105,8 @@ fn edit_seed_keeps_its_source_and_new_extrusion_clears_edit_mode() {
 #[test]
 fn multibody_boolean_preview_requires_explicit_target_body() {
     use crate::{GuiBrowserBody, GuiExtrudePreview};
-    use oblikovati_model::feature::{FeatureId, sketch_prism::PrismBoolean};
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
+    use oblikovati_model::feature::sketch_prism::PrismBoolean;
     let mut state = part();
     state.document_generation = Some(3);
     let make_preview = |target_body: Option<&str>| {
@@ -165,7 +166,7 @@ fn multibody_boolean_preview_requires_explicit_target_body() {
 fn symmetric_extrude_retains_taper_in_dialog_and_preview() {
     let mut state = part();
     state.document_generation = Some(4);
-    let feature = oblikovati_model::feature::FeatureId(11);
+    let feature = oblikovati_foundation::DatumFeatureId(11);
     state.browser.as_mut().unwrap().extrusion_edits.insert(
         feature,
         crate::GuiExtrudeEditSeed {
@@ -276,7 +277,7 @@ fn fresh_draft_prefers_visible_unconsumed_sketch_and_switches_sketch_on_viewport
     state.document_generation = Some(9);
     let browser = state.browser.as_mut().unwrap();
     browser.sketches[0].visible = false;
-    browser.sketches[0].consumed_by = Some(oblikovati_model::feature::FeatureId(1));
+    browser.sketches[0].consumed_by = Some(oblikovati_foundation::DatumFeatureId(1));
     browser.sketches.push(GuiBrowserSketch {
         id: DocumentSketchId(5),
         inspection: Ok(Default::default()),

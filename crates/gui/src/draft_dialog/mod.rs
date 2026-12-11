@@ -268,8 +268,7 @@ pub(super) fn parting_tool_label(tool: &DraftPartingTool) -> &'static str {
 
 fn parse_browser_parting_plane(reference: &str) -> Option<DraftPartingTool> {
     let trimmed = reference.trim();
-    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
-    {
+    if let Some(id) = oblikovati_foundation::DatumReference::parse_browser_feature_id(trimmed) {
         return Some(DraftPartingTool::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();

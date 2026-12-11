@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed actions, modes, and frame state for Work Point commands (#3918).
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
-use oblikovati_model::feature::{FeatureId, work_axis::WorkAxisReference};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 
 /// Construction mode selected from the 3D Model > Work Features > Point menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

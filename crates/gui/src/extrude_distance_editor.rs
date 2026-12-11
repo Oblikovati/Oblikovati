@@ -4,7 +4,7 @@ use crate::{
     parameters::GuiParameterEditor,
 };
 use imgui::Ui;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 const MENU: &str = "extrude-distance-editor";
 const PARAMETERS: &str = "Available Parameters";

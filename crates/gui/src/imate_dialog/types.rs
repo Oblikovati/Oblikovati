@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Author Create/Edit iMate dialog (#3918).
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use oblikovati_model::feature::imate::{
     IMateAssemblyType as GuiIMateAssemblyType, IMateCategory as GuiIMateCategory,
     IMateMotionType as GuiIMateMotionType, IMateSolution as GuiIMateSolution,

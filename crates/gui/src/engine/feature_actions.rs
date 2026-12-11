@@ -67,7 +67,7 @@ pub(super) fn draw_feature_dialogs(
     ),
     (create, picked_axis): (
         &mut super::create_dialogs::CreateFeatureDialogs,
-        Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+        Option<oblikovati_foundation::WorkAxisReference>,
     ),
     (
         blend,

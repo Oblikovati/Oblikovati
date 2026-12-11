@@ -7,7 +7,7 @@ use crate::dockable_window::DockableWindow;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiStitchAction, GuiStitchEditSeed, GuiStitchFreeEdge, GuiStitchPick, GuiStitchPreview,
     GuiStitchPreviewState, GuiStitchRequest,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Pattern Mirror Properties panel (#3918).
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use oblikovati_model::feature::mirror::{
     MirrorComputeMethod as GuiMirrorComputeMethod, MirrorMode as GuiMirrorMode,
     MirrorOriginPlane as GuiMirrorOriginPlane, MirrorPlaneRef as GuiMirrorPlaneRef,

@@ -426,7 +426,7 @@ impl GuiDimensionValueEditor {
     }
 }
 fn expression_syntax_valid(source: &str) -> bool {
-    let units = oblikovati_model::units::UnitsOfMeasure::default();
+    let units = oblikovati_foundation::UnitsOfMeasure::default();
     oblikovati_model::expression::Expression::parse(source, &units).is_ok()
 }
 

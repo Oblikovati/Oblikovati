@@ -139,7 +139,7 @@ impl GuiFreeformInsertEdgeAction {
 mod tests {
     use super::*;
     use crate::GuiAuthoringContext;
-    use oblikovati_model::feature::FeatureId;
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     fn freeform_state() -> GuiCommandState {
         GuiCommandState {

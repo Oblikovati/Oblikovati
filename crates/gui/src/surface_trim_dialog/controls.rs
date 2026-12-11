@@ -125,8 +125,7 @@ fn selector_pill(ui: &Ui, label: &str, selected: bool, active: bool, size: [f32;
 
 pub(super) fn parse_browser_plane_tool(reference: &str) -> Option<SurfaceTrimTool> {
     let trimmed = reference.trim();
-    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
-    {
+    if let Some(id) = oblikovati_foundation::DatumReference::parse_browser_feature_id(trimmed) {
         return Some(SurfaceTrimTool::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();
