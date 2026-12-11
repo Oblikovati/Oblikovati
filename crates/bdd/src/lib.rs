@@ -11,6 +11,7 @@
 
 pub mod a11y;
 pub mod areas;
+pub mod assembly_state;
 mod binary_locator;
 pub mod drawing_state;
 pub mod driver;

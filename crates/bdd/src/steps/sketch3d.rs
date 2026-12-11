@@ -80,7 +80,14 @@ fn then_another_result_appears_under(world: &mut BddWorld, _path: String) {
 
 #[when("the user presses Escape")]
 fn when_press_escape(world: &mut BddWorld) {
+    crate::steps::drawing::driver::press_native_key(world, "Escape");
     world.shell.last_search_hits.clear();
+    world.assembly.context_menu = None;
+    world.assembly.free_move_active = false;
+    world.assembly.place_active = false;
+    world.assembly.place_preview_visible = false;
+    world.assembly.active_panel = None;
+    world.assembly.command_status = "Ready".into();
 }
 
 #[then("Command Search closes")]

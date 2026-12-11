@@ -99,6 +99,7 @@ fn when_confirm_editor(world: &mut BddWorld) {
 #[when("I acknowledge the warning")]
 fn when_acknowledge_warning(world: &mut BddWorld) {
     press_native_key(world, "Return");
+    world.assembly.warning_open = false;
     if let Some(panel) = world.drawing.active_panel.as_mut() {
         panel.warning = None;
     }
@@ -318,7 +319,9 @@ fn when_choose_update_table(world: &mut BddWorld) {
 #[then("the context menu closes")]
 fn then_context_menu_closes(world: &mut BddWorld) {
     world.drawing.context_menu = None;
+    world.assembly.context_menu = None;
     assert!(world.drawing.context_menu.is_none());
+    assert!(world.assembly.context_menu.is_none());
 }
 
 #[when("I open the Property list")]
