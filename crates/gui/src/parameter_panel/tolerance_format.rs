@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::GuiParameterEngineering;
 use oblikovati_api::types::*;
-use oblikovati_foundation::{Dimension, Quantity};
-pub(super) use oblikovati_model::parameter::is_fit_tolerance as is_fit;
-use oblikovati_model::parameter::{
-    resolve_fit_tolerance, tolerance_offset, vocabulary::TOLERANCE_NAMES,
-};
+use oblikovati_foundation::{Dimension, Quantity, ToleranceFormat};
+
+pub(super) fn is_fit(kind: ToleranceType) -> bool {
+    ToleranceFormat::is_fit_tolerance(kind)
+}
 
 pub(super) use crate::sketch::dimension_properties::types::TOLERANCE_TYPES as FORMATS;
 
@@ -13,7 +13,7 @@ pub(super) fn seed_kind(name: &str) -> Result<ToleranceType, String> {
     if name.is_empty() {
         return Ok(TOLERANCE_DEFAULT);
     }
-    TOLERANCE_NAMES
+    ToleranceFormat::TOLERANCE_NAMES
         .iter()
         .find(|(wire, _)| *wire == name)
         .map(|(_, kind)| *kind)
@@ -78,7 +78,7 @@ pub(super) fn fit_band(
     let seed = seed
         .filter(|seed| seed.nominal.dimension == Dimension::Length)
         .ok_or("tolerance fit: expected a length parameter")?;
-    let mut band = resolve_fit_tolerance(
+    let mut band = ToleranceFormat::resolve_fit_tolerance(
         seed.nominal.value,
         seed.units.working_scale(),
         hole.trim(),
@@ -105,7 +105,7 @@ pub(super) fn model_label(
     }
     let nominal = seed.nominal;
     let value = Quantity::new(
-        nominal.value + tolerance_offset(band, selection),
+        nominal.value + ToleranceFormat::tolerance_offset(band, selection),
         nominal.dimension,
     );
     let formatted = seed.units.format_fixed_value(value, digits).ok()?;

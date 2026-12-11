@@ -143,7 +143,7 @@ pub(crate) fn display_mode_label(mode: DimensionDisplayType) -> &'static str {
 }
 
 pub(crate) fn is_fit_type(kind: ToleranceType) -> bool {
-    oblikovati_model::parameter::is_fit_tolerance(kind)
+    oblikovati_foundation::ToleranceFormat::is_fit_tolerance(kind)
 }
 
 pub(crate) fn is_absolute_limits(kind: ToleranceType) -> bool {

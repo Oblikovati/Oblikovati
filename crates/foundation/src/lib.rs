@@ -15,6 +15,7 @@ mod document;
 mod enclosure;
 mod evaluation;
 mod exact_bindings;
+mod fits;
 mod guid;
 mod identity;
 mod ids;
@@ -24,6 +25,9 @@ mod named_view;
 mod property;
 mod quantity;
 mod resource;
+mod tolerance_format;
+#[cfg(test)]
+mod tolerance_format_tests;
 mod tolerances;
 mod units;
 mod vec3;
@@ -70,6 +74,7 @@ pub use evaluation::{
     SealedCandidate,
 };
 pub use exact_bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
+pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError, SketchReferenceUuid};
 pub use identity::{
     DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,
@@ -94,6 +99,7 @@ pub use property::{
 };
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
+pub use tolerance_format::{StandardToleranceRow, ToleranceFormat};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 pub use units::{
     AngleFormat, DisplayOptions, UnitError, UnitsOfMeasure, angle_ticks, category_name,

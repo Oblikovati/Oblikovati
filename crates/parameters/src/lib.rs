@@ -4,7 +4,6 @@
 
 mod codec;
 mod expression;
-mod fits;
 mod parameter;
 mod slice;
 mod vocabulary;
@@ -17,7 +16,12 @@ pub use codec::{ParameterCodec, RestoredParameters};
 pub use expression::{
     BoundExpression, ConditionalValue, Expression, ExpressionError, conditional_expression,
 };
-pub use fits::{FitBand, FitError, fit_band};
+pub use oblikovati_foundation::{FitBand, FitError};
+
+/// Resolve a supported ISO 286 fit band in millimetres.
+pub fn fit_band(nominal_mm: f64, class: &str) -> Result<FitBand, FitError> {
+    oblikovati_foundation::ToleranceFormat::fit_band(nominal_mm, class)
+}
 pub use parameter::{
     CollectionSettings, CustomPropertyFormat, DerivedTable, DerivedTableHealth,
     DimensionExpressionContext, ParameterAnnotations, ParameterBatchError, ParameterCollection,

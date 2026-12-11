@@ -10,7 +10,7 @@ use oblikovati_api::types::{
     MODEL_VALUE_NOMINAL, TOLERANCE_DEFAULT, TOLERANCE_DEVIATION, TOLERANCE_LIMITS_FITS_SHOW_SIZE,
     TOLERANCE_SYMMETRIC, Tolerance, ToleranceType,
 };
-use oblikovati_model::parameter::{precision_label, resolve_fit_tolerance, tolerance_offset};
+use oblikovati_foundation::ToleranceFormat;
 
 impl GuiDimensionPropertiesDialog {
     pub(super) fn draw_dim_settings(&mut self, ui: &Ui, snap: &GuiDimensionPropertiesSnapshot) {
@@ -35,7 +35,7 @@ impl GuiDimensionPropertiesDialog {
 
     fn draw_precision_combo(&mut self, ui: &Ui, snap: &GuiDimensionPropertiesSnapshot) {
         let eff = self.effective_precision(snap);
-        let label = precision_label(eff);
+        let label = ToleranceFormat::precision_label(eff);
         if let Some(_combo) = ui.begin_combo("Precision", &label) {
             for (digits, text) in PRECISION_CHOICES {
                 if crate::widget_abi::selectable(ui, text, eff == digits, false) && eff != digits {
@@ -55,7 +55,7 @@ impl GuiDimensionPropertiesDialog {
             // dimension-edit-20: selecting Limits/Fits-Show Size Limits previews Upper before Apply.
             self.committed_tolerance.upper
         } else {
-            tolerance_offset(&self.committed_tolerance, self.committed_selection)
+            ToleranceFormat::tolerance_offset(&self.committed_tolerance, self.committed_selection)
         };
         let disp_offset = types::working_to_display(offset, snap.is_angle, snap.working_scale);
         let mut shown = types::format_evaluated_value(
@@ -125,7 +125,8 @@ impl GuiDimensionPropertiesDialog {
         let hole = if self.hole == "N/A" { "" } else { &self.hole };
         let shaft = if self.shaft == "N/A" { "" } else { &self.shaft };
         let nom = types::display_to_working(snap.nominal_display, false, snap.working_scale);
-        let Ok(band) = resolve_fit_tolerance(nom, snap.working_scale, hole, shaft) else {
+        let Ok(band) = ToleranceFormat::resolve_fit_tolerance(nom, snap.working_scale, hole, shaft)
+        else {
             return;
         };
         let up = types::working_to_display(band.upper, false, snap.working_scale);
@@ -282,7 +283,9 @@ impl GuiDimensionPropertiesDialog {
             let hole = if self.hole == "N/A" { "" } else { &self.hole };
             let shaft = if self.shaft == "N/A" { "" } else { &self.shaft };
             let nom = types::display_to_working(snap.nominal_display, false, snap.working_scale);
-            let mut band = resolve_fit_tolerance(nom, snap.working_scale, hole, shaft).ok()?;
+            let mut band =
+                ToleranceFormat::resolve_fit_tolerance(nom, snap.working_scale, hole, shaft)
+                    .ok()?;
             band.type_ = self.tol_type;
             return Some(band);
         }
