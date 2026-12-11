@@ -171,6 +171,42 @@ impl BddArea {
                     feature_rel: "assembly-joint-dialog/assembly-joint-dialog.feature",
                     scenario_name: "Open and cancel Joint before choosing a second origin",
                 },
+                PortedScenario {
+                    feature_rel: "assembly-constraint-dialog/assembly-constraint-dialog.feature",
+                    scenario_name: "Open and cancel constraint setup without geometry",
+                },
+                PortedScenario {
+                    feature_rel: "assembly-constraint-set/assembly-constraint-set.feature",
+                    scenario_name: "Keep requesting the first Constraint Set reference after the captured face and occurrence clicks",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-conflict/common-relationship-conflict.feature",
+                    scenario_name: "Return to placement to edit a conflicting relationship",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-drive/common-relationship-drive.feature",
+                    scenario_name: "Inspect and cancel the shared Drive window",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-edit/common-relationship-edit.feature",
+                    scenario_name: "Cancel a joint edit after a visible component preview",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-other-half/common-relationship-other-half.feature",
+                    scenario_name: "Navigate from a relationship to an occurrence entry",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-placement/common-relationship-placement.feature",
+                    scenario_name: "Open and cancel placement before selecting geometry",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-suppression/common-relationship-suppression.feature",
+                    scenario_name: "Restore a suppressed relationship from its editor",
+                },
+                PortedScenario {
+                    feature_rel: "common-relationship-visibility/common-relationship-visibility.feature",
+                    scenario_name: "Toggle a relationship glyph from the browser",
+                },
             ],
             Self::Drawing => &[
                 PortedScenario {
