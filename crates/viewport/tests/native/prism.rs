@@ -143,7 +143,21 @@ fn prism_scene(snapshot: &oblikovati_martensite::PrismProbeSnapshot) -> Viewport
             angular_error: 0.5,
         })
         .unwrap();
-    ViewportScene::from_prism(&mesh, [0., 0., 1.], [0., 1., 0., 1.]).unwrap()
+    ViewportScene::from_shaded_triangles(
+        [0., 0., 1.],
+        mesh.faces.iter().enumerate().flat_map(|(index, face)| {
+            let has_normals = face.normals.len() == face.triangles.len();
+            face.triangles.iter().enumerate().map(move |(ti, &pts)| {
+                (
+                    pts,
+                    has_normals.then(|| face.normals[ti]),
+                    [0., 1., 0., 1.],
+                    Some(index),
+                )
+            })
+        }),
+    )
+    .unwrap()
 }
 
 fn tilted_frame() -> SketchPlane {

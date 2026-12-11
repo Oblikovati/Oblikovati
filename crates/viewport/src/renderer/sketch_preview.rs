@@ -2,11 +2,11 @@
 use super::sketch_structure::{self, SketchStructure};
 use crate::ViewportSketchPreview;
 use martensite_tkv3d::v3d::V3dViewer;
+use oblikovati_api::types::Rgba;
 use oblikovati_martensite::planar_curve::sketch::{
     SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_placement_preview_with_policy,
     sample_sketch_preview_members,
 };
-use oblikovati_model::theme::Rgba;
 #[derive(Default)]
 pub(super) struct SketchPreviewOverlay {
     pub(super) source: Option<(ViewportSketchPreview, f64)>,

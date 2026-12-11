@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A work-plane overlay is presentation only and is never solid topology.
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 
 /// One evaluated plane's display rectangle and theme colors.
 #[derive(Clone, Debug, PartialEq)]

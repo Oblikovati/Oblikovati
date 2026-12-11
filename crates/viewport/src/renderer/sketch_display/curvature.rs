@@ -4,10 +4,10 @@ use super::{SketchDisplayOverlay, SketchStructure, display_decline, sketch_struc
 use crate::{ViewportSketchCurvature, ViewportSketchDisplay};
 use martensite_tkservice::aspect::AspectTypeOfLine;
 use martensite_tkv3d::v3d::V3dViewer;
+use oblikovati_api::types::Rgba;
 use oblikovati_martensite::planar_curve::{
     PlanarCurvatureStation, sample_planar_curvature, sketch::resolve_sketch_curve,
 };
-use oblikovati_model::theme::Rgba;
 
 impl SketchDisplayOverlay {
     pub(super) fn append_curvature(&mut self, viewer: &V3dViewer, sketch: &ViewportSketchDisplay) {

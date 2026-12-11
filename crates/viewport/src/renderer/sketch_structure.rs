@@ -32,7 +32,7 @@ pub(super) fn curve(
     viewer: &V3dViewer,
     plane: SketchPlane,
     points: &[[f64; 2]],
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
     transient: bool,
 ) -> Result<SketchStructure, String> {
@@ -43,7 +43,7 @@ pub(super) fn curve_styled(
     viewer: &V3dViewer,
     plane: SketchPlane,
     points: &[[f64; 2]],
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
     width: f64,
     transient: bool,
@@ -55,7 +55,7 @@ pub(super) fn curve_paths<P: AsRef<[[f64; 2]]>>(
     viewer: &V3dViewer,
     plane: SketchPlane,
     paths: &[P],
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
     transient: bool,
 ) -> Result<SketchStructure, String> {
@@ -66,7 +66,7 @@ pub(super) fn curve_paths_styled<P: AsRef<[[f64; 2]]>>(
     viewer: &V3dViewer,
     plane: SketchPlane,
     paths: &[P],
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
     width: f64,
     transient: bool,
@@ -81,7 +81,7 @@ pub(super) fn curve_paths_styled<P: AsRef<[[f64; 2]]>>(
 
 pub(super) fn line_aspect(
     group: &Handle<dyn Graphic3dGroup>,
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
     width: f64,
 ) -> Result<(), String> {
@@ -99,7 +99,7 @@ pub(super) fn line_aspect(
 pub(super) fn curve_paths_3d_styled<P: AsRef<[[f64; 3]]>>(
     viewer: &V3dViewer,
     paths: &[P],
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     kind: AspectTypeOfLine,
     width: f64,
     transient: bool,
@@ -116,7 +116,7 @@ pub(super) fn point_3d(
     viewer: &V3dViewer,
     position: [f64; 3],
     glyph: super::sketch_marker::SketchPointGlyph,
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
     let (structure, group) = grouped_structure(viewer, transient)?;
@@ -131,7 +131,7 @@ pub(super) fn point(
     plane: SketchPlane,
     point: [f64; 2],
     glyph: super::sketch_marker::SketchPointGlyph,
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
     let (structure, group) = grouped_structure(viewer, transient)?;
@@ -144,7 +144,7 @@ pub(super) fn point(
 pub(super) fn marker_aspect(
     group: &Handle<dyn Graphic3dGroup>,
     glyph: super::sketch_marker::SketchPointGlyph,
-    color: &oblikovati_model::theme::Rgba,
+    color: &oblikovati_api::types::Rgba,
 ) -> Result<(), String> {
     let rgba = srgb_rgba(color)?;
     let style = Handle::new(super::sketch_marker::theme_marker(rgba, glyph)?);
@@ -155,7 +155,7 @@ pub(super) fn marker_aspect(
     Ok(())
 }
 
-fn srgb_rgba(value: &oblikovati_model::theme::Rgba) -> Result<ColorRgba, String> {
+fn srgb_rgba(value: &oblikovati_api::types::Rgba) -> Result<ColorRgba, String> {
     let color = Color::new(
         f64::from(value.r),
         f64::from(value.g),

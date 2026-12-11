@@ -160,7 +160,7 @@ impl_desktop_owner! {
         } else {
             None
         };
-        let scene = oblikovati_viewport::ViewportScene::from_prism(
+        let scene = crate::part_scene::scene_from_prism(
             &presentation,
             [0., 0., 1.],
             crate::part_scene::NEW_SOLID_PREVIEW,

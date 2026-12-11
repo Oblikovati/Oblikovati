@@ -37,18 +37,14 @@ pub(crate) fn render_part_scene(
     mut style: impl FnMut(&NamedSolid) -> Result<Option<[f32; 4]>, String>,
 ) -> Result<HeadSceneUpdate, String> {
     let mut overlay_tris = Vec::new();
-    let mut presentation = ViewportScene::from_part_evaluation_styled(
-        evaluated,
-        DISPLAY_MESH,
-        [0., 0., 1.],
-        |body| {
+    let mut presentation =
+        scene_from_part_evaluation_styled(evaluated, DISPLAY_MESH, [0., 0., 1.], |body| {
             let color = style(body)?;
             if color.is_some() {
                 push_body_overlays(&mut overlay_tris, body);
             }
             Ok(color)
-        },
-    )?;
+        })?;
     presentation.scene.triangles.extend(overlay_tris);
     Ok(HeadSceneUpdate {
         scene: presentation.scene,
