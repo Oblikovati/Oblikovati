@@ -146,7 +146,6 @@ fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResul
     let kernel = dependency.name.starts_with("martensite-");
     if kernel
         && ![
-            "oblikovati-martensite",
             "oblikovati-viewport",
             "oblikovati-sketch",
             "oblikovati-part",

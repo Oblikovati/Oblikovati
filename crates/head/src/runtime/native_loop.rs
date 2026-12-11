@@ -4,6 +4,7 @@
 
 use super::{
     DesktopRuntime,
+    addin_bridge::NativeAddInBridge,
     wire_server::{AutomationTcpServer, dispatch_wire_request},
 };
 use crate::{HeadOptions, HeadSummary};
@@ -36,13 +37,21 @@ pub fn run_desktop_documents_with_automation(
     let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
     desktop.open_initial_paths(documents)?;
     desktop.run_startup_update_check_if_enabled();
-    let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
+    let (mut view, mut accessibility, _viewport_runtime, wake) = open_native_viewport()?;
+    let mut addins = NativeAddInBridge::start_from_env(wake)?;
     let automation = bind_automation_server(listen)?;
     let mut compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
     let mut resources = desktop.shell().resources().clone();
     let mut state = LoopState::new();
+    let mut loop_result = Ok(());
     while should_continue(&desktop, options, state.summary) {
-        step_desktop_iteration(
+        if let Some(bridge) = addins.as_mut()
+            && let Err(err) = bridge.poll(&mut desktop)
+        {
+            loop_result = Err(err);
+            break;
+        }
+        if let Err(err) = step_desktop_iteration(
             &mut desktop,
             &mut view,
             &mut accessibility,
@@ -51,9 +60,17 @@ pub fn run_desktop_documents_with_automation(
             &mut resources,
             options,
             &mut state,
-        )?;
+        ) {
+            loop_result = Err(err);
+            break;
+        }
     }
+    let finish_result = addins
+        .as_mut()
+        .map_or(Ok(()), |bridge| bridge.finish(&mut desktop));
     view.close();
+    loop_result?;
+    finish_result?;
     Ok(state.summary)
 }
 
@@ -115,6 +132,8 @@ fn step_desktop_iteration(
         state,
     )?;
     pump_window_events(desktop, view, accessibility)?;
+    #[cfg(target_os = "linux")]
+    drain_unix_accessibility_requests(desktop, accessibility);
     #[cfg(target_os = "macos")]
     drain_macos_lifecycle(desktop);
     if desktop.exit_requested() {
@@ -173,6 +192,19 @@ fn pump_window_events(
         desktop.push_viewport_event(event);
     }
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn drain_unix_accessibility_requests(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    accessibility: &PlatformAccessibility,
+) {
+    use crate::accessibility::{actions::FrameRequest, frame::FrameControl};
+    while let Some(req) = accessibility.next_request() {
+        if matches!(req, FrameRequest::Click(FrameControl::Close)) {
+            desktop.push_viewport_event(oblikovati_viewport::ViewportEvent::CloseRequested);
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -272,7 +304,15 @@ type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameA
 type PlatformAccessibility = Option<super::macos_accessibility::MacosFrameAccessibility>;
 
 #[cfg(target_os = "linux")]
-fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+fn open_native_viewport() -> Result<
+    (
+        Viewport,
+        PlatformAccessibility,
+        ViewportRuntime,
+        ViewportWake,
+    ),
+    String,
+> {
     let options = ViewportOptions {
         validation: cfg!(debug_assertions)
             && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
@@ -282,14 +322,23 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
     let runtime = ViewportRuntime::new(options)?;
     let wake = ViewportWake::new()?;
     let view = runtime.open_window("Oblikovati", DEFAULT_WINDOW_EXTENT)?;
+    let a11y_wake = wake.clone();
     let accessibility = crate::accessibility::unix::UnixFrameAccessibility::new(move || {
-        let _ = wake.wake();
+        let _ = a11y_wake.wake();
     });
-    Ok((view, accessibility, runtime))
+    Ok((view, accessibility, runtime, wake))
 }
 
 #[cfg(target_os = "windows")]
-fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+fn open_native_viewport() -> Result<
+    (
+        Viewport,
+        PlatformAccessibility,
+        ViewportRuntime,
+        ViewportWake,
+    ),
+    String,
+> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),
@@ -306,11 +355,19 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
             }),
         );
     })?;
-    Ok((view, adapter, runtime))
+    Ok((view, adapter, runtime, wake))
 }
 
 #[cfg(target_os = "macos")]
-fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+fn open_native_viewport() -> Result<
+    (
+        Viewport,
+        PlatformAccessibility,
+        ViewportRuntime,
+        ViewportWake,
+    ),
+    String,
+> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),
@@ -325,7 +382,7 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
             let _ = signal.wake();
         });
     })?;
-    Ok((view, adapter, runtime))
+    Ok((view, adapter, runtime, wake))
 }
 
 #[cfg(target_os = "linux")]

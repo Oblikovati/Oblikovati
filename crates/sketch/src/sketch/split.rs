@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 
 /// A planned curve split operation expressed in sketch coordinates.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::enum_variant_names)]
 pub enum SketchSplitEdit {
     SplitLine {
         line: SketchEntityId,

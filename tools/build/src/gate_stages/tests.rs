@@ -260,12 +260,6 @@ fn four_stage_gate_runs_in_order_for_headless_display_and_bdd_crates() {
         outcome.crate_coverage_pct.get("oblikovati-head"),
         Some(&88.0)
     );
-    assert_eq!(
-        outcome
-            .crate_coverage_pct
-            .get("oblikovati-head::src/runtime"),
-        Some(&88.0)
-    );
     assert_eq!(outcome.jscpd_duplication_pct, Some(0.75));
 
     let calls = stub.calls.borrow();

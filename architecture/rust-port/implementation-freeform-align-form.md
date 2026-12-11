@@ -11,7 +11,7 @@ feature `Freeform Align Form` (`Refs #3918`).
 - **Dockable Task Dialog (`crates/gui`)**:
   - Implemented dockable `Align Form` Properties dialog in [`crates/gui/src/freeform_align_dialog/`](../../crates/gui/src/freeform_align_dialog/mod.rs) with `Vertex` / `Symmetry Plane` mode buttons, `Geometry` and `Target Plane` selectors, `Flip` toggle, and gated `OK` / `Cancel` footer.
 - **Viewport Picking, Alignment Math & Overlay (`crates/head`)**:
-  - Implemented control-cage vertex picking, displayed symmetry-plane picking, rigid vertex-to-plane and plane-to-plane alignment transforms, live repositioned preview, and runtime per-form committed transform tracking in [`owner_freeform_align.rs`](../../crates/head/src/owner_freeform_align.rs) and [`owner_freeform_align_mesh.rs`](../../crates/head/src/owner_freeform_align_mesh.rs).
+  - Implemented control-cage vertex picking, displayed symmetry-plane picking, rigid vertex-to-plane and plane-to-plane alignment transforms, live repositioned preview, and runtime per-form committed transform tracking in `owner_freeform_align.rs` and `owner_freeform_align_mesh.rs` (later retired with `DesktopOwner` in `#4308`).
   - Kept runtime alignment state in `DesktopOwner` / `FreeformOwnerState` with zero `MAX_PROGRAM_VERSION` / `MAX_SOURCE_VERSION` bumps.
 
 ## Verification

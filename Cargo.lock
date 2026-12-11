@@ -2807,26 +2807,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-automation"
-version = "0.1.0"
-dependencies = [
- "oblikovati-api",
- "oblikovati-assembly",
- "oblikovati-assets",
- "oblikovati-drawing",
- "oblikovati-foundation",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-parameters",
- "oblikovati-persistence",
- "oblikovati-session",
- "oblikovati-solve",
- "oblikovati-workspace",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "oblikovati-bdd"
 version = "0.1.0"
 dependencies = [
@@ -2967,89 +2947,20 @@ dependencies = [
  "accesskit_macos",
  "accesskit_unix",
  "accesskit_windows",
- "flate2",
  "oblikovati-addin-host",
  "oblikovati-api",
- "oblikovati-automation",
  "oblikovati-cli",
  "oblikovati-command-core",
- "oblikovati-drawing",
  "oblikovati-foundation",
  "oblikovati-gui",
  "oblikovati-head",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
  "oblikovati-script",
- "oblikovati-session",
- "oblikovati-solve",
  "oblikovati-viewport",
  "oblikovati-workspace",
  "png 0.17.16",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
-]
-
-[[package]]
-name = "oblikovati-martensite"
-version = "0.1.0"
-dependencies = [
- "martensite-tkbo",
- "martensite-tkbrep",
- "martensite-tkdestep",
- "martensite-tkdestl",
- "martensite-tkernel",
- "martensite-tkfillet",
- "martensite-tkg2d",
- "martensite-tkg3d",
- "martensite-tkgeomalgo",
- "martensite-tkgeombase",
- "martensite-tkhlr",
- "martensite-tkmath",
- "martensite-tkmesh",
- "martensite-tkoffset",
- "martensite-tkprim",
- "martensite-tkservice",
- "martensite-tksketch",
- "martensite-tktopalgo",
- "martensite-tkv3d",
- "martensite-tkxsbase",
- "oblikovati-api",
- "oblikovati-model",
- "oblikovati-part",
- "oblikovati-persistence",
- "oblikovati-session",
- "oblikovati-sketch",
- "oblikovati-solve",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "oblikovati-model"
-version = "0.1.0"
-dependencies = [
- "getrandom",
- "maryada",
- "num-bigint",
- "num-rational",
- "oblikovati-api",
- "oblikovati-assembly",
- "oblikovati-assets",
- "oblikovati-command-core",
- "oblikovati-drawing",
- "oblikovati-foundation",
- "oblikovati-model",
- "oblikovati-parameters",
- "oblikovati-part",
- "oblikovati-sketch",
- "oblikovati-solve",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "uuid",
 ]
 
 [[package]]
@@ -3103,25 +3014,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-persistence"
-version = "0.1.0"
-dependencies = [
- "base64",
- "oblikovati-api",
- "oblikovati-assets",
- "oblikovati-drawing",
- "oblikovati-model",
- "oblikovati-parameters",
- "oblikovati-part",
- "oblikovati-sketch",
- "oblikovati-storage",
- "serde",
- "serde_yaml_ng",
- "tempfile",
- "time",
-]
-
-[[package]]
 name = "oblikovati-script"
 version = "0.1.0"
 dependencies = [
@@ -3131,20 +3023,6 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys",
-]
-
-[[package]]
-name = "oblikovati-session"
-version = "0.1.0"
-dependencies = [
- "oblikovati-api",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-solve",
- "serde",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]

@@ -1,173 +1,36 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Desktop window lifetime and document-owned frame dispatch. Native UI and model display remain open.
-#[cfg(all(test, any(unix, windows)))]
-#[macro_use]
-#[path = "unit_tests/document_fixture_path.rs"]
-mod document_fixture_path;
+//! Oblikovati desktop composition root (`Workspace` + `GuiFrameEngine` + `Viewport` + `AccessKit`).
+
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 mod accessibility;
-#[cfg(any(unix, windows, target_arch = "wasm32", test))]
-mod assembly_producer;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod clock;
-#[cfg(any(unix, windows))]
-#[allow(unsafe_code)]
-mod native_services;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod part_view_display;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod sketch_points_xlsx;
-#[cfg(all(
-    any(test, feature = "test-support"),
-    any(target_os = "linux", target_os = "windows", target_os = "macos")
-))]
-pub(crate) use oblikovati_gui::test_context_lease as test_context;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod view_orientation;
-#[cfg(any(unix, windows))]
-pub use native_services::NativeAddInDesktop;
 #[cfg(any(unix, windows))]
 mod addin_discovery;
 mod arguments;
 #[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub(crate) mod sketch_image_decode;
-pub use arguments::{HeadCommand, HeadOptions, HeadSummary, parse_arguments};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod camera_automation;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod frames;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod viewport_automation;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod window_caller;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use frames::{
-    HeadGuiUpdate, HeadOrientationFitFrame, HeadPresentation, HeadWindow, run_window,
-    run_window_with_owner,
-};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod native;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod navigation;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use native::NativeHeadWindow;
-#[cfg(any(unix, windows))]
-pub use native::{run_native, run_native_documents, run_native_documents_with_automation};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod startup;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use startup::run_window_with_documents;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
 mod capture_png;
 #[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod window_capture;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[macro_use]
-#[path = "work_orientation.rs"]
-mod orientation_work;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[macro_use]
-mod work_datum;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_blend;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_drawing;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_hole;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_inference_scope;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_move_body;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_part_view;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_project;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_shell_feature;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_sketch_geometry_format;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_sweep;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[macro_use]
-mod work_metadata;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[macro_use]
-mod work_appearance;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[macro_use]
-mod work_selection;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_extrusion;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_forwarding;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_forwarding_core;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[path = "work_idle.rs"]
-mod work_idle;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_inspect;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_sketch;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_sketch_forwarding;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_status;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_theme;
+pub mod runtime;
+#[cfg(target_arch = "wasm32")]
+pub mod web_host;
+
+#[cfg(all(
+    test,
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
+))]
+pub(crate) use oblikovati_gui::test_context_lease as test_context;
+
+pub use arguments::{HeadCommand, HeadOptions, HeadSummary, parse_arguments};
 #[cfg(any(unix, windows, target_arch = "wasm32"))]
 pub use capture_png::{NativeWindowCaptureFiles, WindowCaptureFiles};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use window_capture::{DesktopWindowCaptures, WindowCaptureJob};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use work::HeadWork;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use work_sketch::HeadSketchWork;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use work_status::{HeadInvalidation, HeadWorkStatus};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[macro_use]
-mod owner_helpers;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod owner;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod selection_preferences;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use selection_preferences::SelectionPreferenceAccess;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod part_scene;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use owner::surfacing_viewport::{
-    SURFACING_CURVE_COLOR, SURFACING_CURVE_PREVIEW_COLOR, SURFACING_CV_COLOR, SURFACING_HULL_COLOR,
-    SURFACING_ISOPARM_COLOR,
-};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub mod runtime;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-#[doc(hidden)]
-// Legacy T11/T12 quarantine: retained strictly for white-box head/tests harnesses.
-pub use owner::{DesktopCommandNotice, DesktopDispatchOptions, DesktopHistoryAction, DesktopOwner};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use part_scene::{HeadSceneStatus, HeadSceneUpdate};
 #[cfg(any(unix, windows))]
 pub use runtime::run_desktop_documents;
 #[cfg(any(unix, windows, target_arch = "wasm32"))]
 pub use runtime::{DesktopRuntime, DisplayHost};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod observations;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use observations::{DesktopObservations, MissingInterestNotice};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod scripts;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use scripts::{DesktopScripts, ScriptDocumentOwner};
-#[cfg(target_arch = "wasm32")]
-pub mod web_host;
+
 use std::{ffi::OsString, io::Write};
+
 const USAGE: &str = "usage: oblikovati [--frames N] [--] [FILE ...]\n       oblikovati --help\n       oblikovati --version\n\nOpen native documents and .opj projects. The first project is active.\n0 frames runs until the window closes. A positive count bounds a smoke run.";
+
 /// Execute the desktop entry point with injected output; example: `run(&["--help".into()], output)?;`.
 pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     match parse_arguments(arguments)? {
@@ -192,22 +55,27 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
         } => launch_automation_window(options, &listen, &documents),
     }
 }
+
 #[cfg(any(unix, windows))]
 fn launch_documents(options: HeadOptions, documents: &[std::path::PathBuf]) -> Result<(), String> {
     runtime::run_desktop_documents(options, documents).map(|_| ())
 }
+
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_documents(_: HeadOptions, _: &[std::path::PathBuf]) -> Result<(), String> {
     Err("desktop target: expected a Linux, Windows, or macOS desktop".into())
 }
+
 #[cfg(any(unix, windows))]
 fn launch_wire_stdio(documents: &[std::path::PathBuf]) -> Result<(), String> {
     runtime::run_wire_stdio(documents)
 }
+
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_wire_stdio(_: &[std::path::PathBuf]) -> Result<(), String> {
     Err("desktop target: expected a Linux, Windows, or macOS desktop".into())
 }
+
 #[cfg(any(unix, windows))]
 fn launch_automation_window(
     options: HeadOptions,
@@ -216,6 +84,7 @@ fn launch_automation_window(
 ) -> Result<(), String> {
     runtime::run_desktop_documents_with_automation(options, documents, Some(listen)).map(|_| ())
 }
+
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_automation_window(
     _: HeadOptions,
@@ -224,93 +93,8 @@ fn launch_automation_window(
 ) -> Result<(), String> {
     Err("desktop target: expected a Linux, Windows, or macOS desktop".into())
 }
+
 fn write_output(output: &mut dyn Write, text: &str) -> Result<(), String> {
     writeln!(output, "{text}")
         .map_err(|error| format!("head output: expected a writable stream: {error}"))
 }
-
-#[cfg(test)]
-#[path = "unit_tests/fixture_color.rs"]
-mod fixture_color;
-
-#[cfg(all(test, any(unix, windows)))]
-#[path = "unit_tests/drawing_fixture_replay.rs"]
-mod drawing_fixture_replay;
-
-#[cfg(any(
-    all(
-        test,
-        any(
-            target_os = "linux",
-            target_os = "windows",
-            target_os = "macos",
-            target_arch = "wasm32"
-        )
-    ),
-    all(
-        feature = "test-support",
-        any(target_os = "linux", target_os = "windows", target_arch = "wasm32")
-    )
-))]
-#[allow(dead_code)]
-use oblikovati_model::test_sketch_prism as scene_fixture;
-
-#[cfg(any(unix, windows, target_arch = "wasm32", test))]
-#[path = "placement/input.rs"]
-mod placement_input;
-
-#[cfg(test)]
-#[path = "unit_tests/placement_test_inputs.rs"]
-mod placement_test_inputs;
-#[cfg(all(test, any(unix, windows)))]
-#[path = "unit_tests/placement_test_samples.rs"]
-mod placement_test_samples;
-
-mod sketch_edit;
-pub use sketch_edit::HeadSketchEdit;
-
-#[path = "placement/tool.rs"]
-mod placement_tool;
-pub use placement_tool::SketchPlacementTool;
-
-mod datum_scene;
-pub use datum_scene::{HeadDatumPlaneUpdate, HeadWorkAxisSegment};
-mod sketch_scene;
-pub use sketch_scene::HeadSketchSceneUpdate;
-
-// #3795: these private states require the DesktopOwner and placement runtime.
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod sketch_geometric;
-/// Ids of extra document windows, which never collide with a document's own id.
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub(crate) const FIRST_EXTRA_WINDOW: u64 = 1 << 40;
-#[cfg(any(unix, windows, target_arch = "wasm32", test))]
-#[path = "sketch/mod.rs"]
-mod sketch_inspect;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod sketch_tool;
-
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod sketch_dimension;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod sketch_operands;
-
-mod dimension_annotations;
-pub use dimension_annotations::{HeadDimensionAnnotation, HeadDimensionAnnotations};
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-pub use owner::owner_precise_input::HeadConstraintMark;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod owner_rules;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_command_bar;
-#[cfg(any(unix, windows, target_arch = "wasm32"))]
-mod work_rules;
-
-#[cfg(any(test, feature = "test-support"))]
-#[doc(hidden)]
-#[allow(dead_code)]
-pub mod test_memory_files;
-
-#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
-#[path = "unit_tests/isolation.rs"]
-pub(crate) mod test_isolation;

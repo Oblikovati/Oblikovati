@@ -16,10 +16,8 @@ pub struct AssignmentFixture {
 }
 impl AssignmentFixture {
     pub fn new() -> Self {
-        let records: GoAssetRecords = serde_json::from_str(include_str!(
-            "../../../../../persistence/tests/catalog/go-baseline.json"
-        ))
-        .unwrap();
+        let records: GoAssetRecords =
+            serde_json::from_str(include_str!("go-baseline.json")).unwrap();
         let mut materials = AssetCollection::default();
         let mut appearances = AssetCollection::default();
         for record in records.materials {

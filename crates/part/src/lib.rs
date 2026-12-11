@@ -2,6 +2,8 @@
 //! Part Bounded Context: encapsulated `PartDocument` aggregate root, real migrated
 //! `PartFeatureGraph`, lossless `.opd`/`.obk`/`.ipt` `PartCodec`, and single checkpointed
 //! Martensite `PartEvaluationService`.
+// Internal domain/kernel modules stay private behind the 40-item facade (#4308); unit tests exercise them.
+#![allow(dead_code, unused_imports)]
 
 mod codec;
 mod compat_math;
@@ -117,48 +119,3 @@ pub use kernel::{
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use shape_generator::ShapeGeneratorStudy;
-
-/// Temporary narrow bridge for legacy horizontal crates (`model`, `martensite`, `persistence`)
-/// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.
-#[doc(hidden)]
-pub mod legacy {
-    pub mod codec {
-        pub use crate::codec::sections::*;
-    }
-    pub mod design_view {
-        pub use crate::design_view::*;
-    }
-    pub mod eval_source {
-        pub use crate::eval_source::*;
-    }
-    pub mod feature {
-        pub use crate::feature::*;
-    }
-    pub mod ipart_factory {
-        pub use crate::ipart_factory::*;
-    }
-    pub mod kernel {
-        pub use crate::kernel::*;
-    }
-    pub mod model_state {
-        pub use crate::model_state::*;
-    }
-    pub mod origin_visibility {
-        pub use crate::origin_visibility::*;
-    }
-    pub mod prism_name {
-        pub use crate::prism_name::*;
-    }
-    pub mod shape_generator {
-        pub use crate::shape_generator::*;
-    }
-    pub mod sketch_placement {
-        pub use crate::sketch_placement::*;
-    }
-    pub mod sketch_projection {
-        pub use crate::sketch_projection::*;
-    }
-    pub mod surfacing {
-        pub use crate::surfacing::*;
-    }
-}

@@ -2,6 +2,8 @@
 //! Drawing Bounded Context: encapsulated `DrawingDocument` aggregate root, sheets, views,
 //! annotations, styles, exact `martensite-tkhlr` HLR projection over `EvaluatedPart` and
 //! `EvaluatedAssembly`, `.opd` `DrawingCodec`, and `DrawingCommandSlice` registry.
+// Internal domain modules stay private behind the 30-item facade (#4308); unit tests exercise them.
+#![allow(dead_code, unused_imports)]
 
 #[cfg(test)]
 use base64 as _;
@@ -41,12 +43,3 @@ pub use section::SectionProjectionOutput;
 pub use shaded::ShadedDrawingTriangle;
 pub use slice_view::{SliceLineGeometry, build_slice_lines};
 pub use slices::{DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice};
-
-/// Temporary narrow bridge for legacy horizontal crates (`model`, `persistence`, `automation`)
-/// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.
-#[doc(hidden)]
-pub mod legacy {
-    pub mod model {
-        pub use crate::model::*;
-    }
-}
