@@ -38,7 +38,12 @@ impl_desktop_owner! {
                 let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
                     return Ok(false);
                 };
-                self.commit_imported_spatial_points(document, sketch_id, &path, mode)
+                self.commit_imported_spatial_points(
+                    document,
+                    sketch_id,
+                    &path,
+                    crate::runtime::gui_dto_bridge::spatial_point_import_mode_from_gui(mode),
+                )
             }
             _ => Ok(false),
         }

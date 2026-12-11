@@ -99,7 +99,7 @@ impl_desktop_owner! {
                 overlay: Default::default(),
             },
             active_sketch: active_edit.map(|edit| edit.sketch),
-            active_sketch_plane: active_edit.map(|edit| edit.plane),
+            active_sketch_plane: active_edit.map(|edit| crate::native::viewport_plane(edit.plane)),
             sketch_axes: Vec::new(),
             sketch_grid: Default::default(),
             documents: self.gui_document_rows()?,

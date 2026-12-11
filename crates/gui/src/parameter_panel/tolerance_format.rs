@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::GuiParameterEngineering;
 use oblikovati_api::types::*;
+use oblikovati_foundation::{Dimension, Quantity};
 pub(super) use oblikovati_model::parameter::is_fit_tolerance as is_fit;
-use oblikovati_model::{
-    parameter::{resolve_fit_tolerance, tolerance_offset, vocabulary::TOLERANCE_NAMES},
-    quantity::{Dimension, Quantity},
+use oblikovati_model::parameter::{
+    resolve_fit_tolerance, tolerance_offset, vocabulary::TOLERANCE_NAMES,
 };
 
 pub(super) use crate::sketch::dimension_properties::types::TOLERANCE_TYPES as FORMATS;

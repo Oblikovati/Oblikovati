@@ -6,8 +6,8 @@ use oblikovati_gui::{
     GuiOccurrencePath,
 };
 use oblikovati_model::assembly_copy::{
-    CopyComponentNamingRow, CopyComponentStatus, DEFAULT_DISPLAY_NAME_RULE, DEFAULT_FILE_NAME_RULE,
-    apply_naming_rules, proposed_assembly_copy_name,
+    CopyComponentNamingRow, DEFAULT_DISPLAY_NAME_RULE, DEFAULT_FILE_NAME_RULE, apply_naming_rules,
+    proposed_assembly_copy_name,
 };
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
 use std::collections::BTreeMap;
@@ -68,7 +68,7 @@ impl CopyComponentsOwnerState {
             .map(|row| CopyComponentNamingRow {
                 occurrence_name: row.occurrence_name.clone(),
                 source_stem: row.source_stem.clone(),
-                status: row.status,
+                status: crate::runtime::gui_dto_bridge::copy_component_status_from_gui(row.status),
                 output_base_name: row.output_base_name.clone(),
                 display_name: row.display_name.clone(),
             })
@@ -178,10 +178,9 @@ impl_desktop_owner! {
             GuiCopyComponentsAction::Next => {
                 let state = &mut self.create_features.copy_components;
                 if state.active
-                    && state
-                        .rows
-                        .iter()
-                        .any(|row| row.status != CopyComponentStatus::Exclude)
+                    && state.rows.iter().any(|row| {
+                        row.status != oblikovati_gui::declarative::view_models::GuiCopyComponentStatus::Exclude
+                    })
                 {
                     state.refresh_naming();
                     state.stage = GuiCopyComponentsStage::FileNames;
@@ -308,7 +307,7 @@ impl_desktop_owner! {
                 path: path.clone(),
                 occurrence_name,
                 source_stem,
-                status: CopyComponentStatus::Copy,
+                status: oblikovati_gui::declarative::view_models::GuiCopyComponentStatus::Copy,
                 output_base_name: String::new(),
                 display_name: String::new(),
             });
@@ -330,7 +329,9 @@ impl_desktop_owner! {
                 GuiCopyComponentsStage::Status | GuiCopyComponentsStage::FileNames
             ) {
                 for (index, row) in state.rows.iter().enumerate() {
-                    if row.status == CopyComponentStatus::Exclude {
+                    if row.status
+                        == oblikovati_gui::declarative::view_models::GuiCopyComponentStatus::Exclude
+                    {
                         continue;
                     }
                     let color = if state.focused_row == Some(index) {

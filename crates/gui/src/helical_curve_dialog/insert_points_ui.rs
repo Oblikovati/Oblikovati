@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Excel point-data file picker (`Open`) and nested `File Open Options` modal for 3D Sketch Insert -> Points.
+use crate::declarative::view_models::GuiSpatialPointImportMode as SpatialPointImportMode;
 use crate::sketch::points_import_dialog::{
     PointsImportConfig, PointsImportCore, PointsImportEvent,
 };
 use crate::{GuiCommandState, GuiShellAction, GuiSpatialSketchAction};
 use imgui::Ui;
-use oblikovati_model::spatial_sketch::SpatialPointImportMode;
 
 const SPATIAL_POINTS_CHOICES: &[(SpatialPointImportMode, &str)] = &[
     (SpatialPointImportMode::CreatePoints, "Create points"),

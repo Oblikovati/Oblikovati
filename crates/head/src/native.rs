@@ -148,7 +148,7 @@ mod automation_tests;
 #[cfg(all(test, not(target_os = "macos")))]
 mod history_tests;
 mod projection;
-pub(crate) use projection::viewport_plane;
+pub(crate) use projection::{sketch_plane_from_viewport, viewport_plane};
 #[cfg(all(test, not(target_os = "macos")))]
 mod save_tests;
 mod sketch_display;

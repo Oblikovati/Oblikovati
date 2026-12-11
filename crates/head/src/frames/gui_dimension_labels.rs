@@ -16,7 +16,10 @@ pub(super) fn projected_sketch_axes(
     else {
         return Vec::new();
     };
-    let Some(plane) = commands.active_sketch_plane else {
+    let Some(plane) = commands
+        .active_sketch_plane
+        .map(crate::native::sketch_plane_from_viewport)
+    else {
         return Vec::new();
     };
     let half = options.grid_spacing_cm * 20.;
@@ -126,7 +129,10 @@ pub(super) fn project_freedom_indicators(
     window: &dyn HeadWindow,
     commands: &mut oblikovati_gui::GuiCommandState,
 ) {
-    let Some(plane) = commands.active_sketch_plane else {
+    let Some(plane) = commands
+        .active_sketch_plane
+        .map(crate::native::sketch_plane_from_viewport)
+    else {
         commands.freedom_indicators.clear();
         return;
     };

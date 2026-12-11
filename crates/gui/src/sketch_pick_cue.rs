@@ -16,7 +16,7 @@ pub struct GuiPickCueCandidate {
 pub struct GuiSketchPickCue {
     pub pixel: [i32; 2],
     pub text: String,
-    pub plane: oblikovati_model::sketch::SketchPlane,
+    pub plane: oblikovati_viewport::ViewportPlaneFrame,
     pub position: [f64; 2],
     pub candidates: Vec<GuiPickCueCandidate>,
 }

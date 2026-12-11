@@ -4,7 +4,7 @@ use crate::{
     GuiAuthoringContext, GuiBrowserChoice, GuiBrowserSketch, GuiCommandState, GuiModelBrowser,
     GuiShellAction,
 };
-use oblikovati_model::{document_sketch::DocumentSketchId, feature::FeatureId};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
 
 pub(crate) const DELETE_SKETCH_TITLE: &str = "Delete Sketch";
 const WARNING_COLOR: [f32; 4] = [0.96, 0.78, 0.18, 1.0];

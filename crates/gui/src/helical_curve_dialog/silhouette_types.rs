@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state snapshots for 3D Sketch Silhouette Curve authoring.
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 
 /// Active selector inside the Create Silhouette Curve dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

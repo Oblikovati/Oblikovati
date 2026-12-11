@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and action types for Assembly Joints, Drive, Modify, Conflict, and Diagnose.
-use oblikovati_model::assembly_constraint::{DriveIncrementMode, DriveRepetitionMode};
-use oblikovati_model::assembly_joint::{
-    AssemblyJointType, JointDialogTab, JointDriveParameter, JointOriginRef,
+use crate::declarative::view_models::{
+    GuiAssemblyJointType as AssemblyJointType, GuiJointDialogTab as JointDialogTab,
+    GuiJointDriveParameter as JointDriveParameter, GuiJointOriginRef as JointOriginRef,
 };
+use oblikovati_model::assembly_constraint::{DriveIncrementMode, DriveRepetitionMode};
 
 /// Canonical ribbon tooltip metadata for Assemble -> Relationships -> Joint.
 pub const JOINT_TOOLTIP_TITLE: &str = "Joint";

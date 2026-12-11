@@ -4,9 +4,8 @@ use super::project_dwg::{GuiProjectDwgSelectionMode, GuiSketchProjectDwgStatus};
 use super::project_to_3d::GuiSketchProjectTo3dStatus;
 use crate::{GuiCommandState, GuiOriginPlaneKind, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::work_axis::WorkAxisReference,
-    sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DocumentSketchId, SketchLocalEntityId as SketchEntityId, WorkAxisReference,
 };
 
 /// Active mode of the 2D Sketch Project Geometry / Replace Reference / Project DWG / Flat Pattern / Project to 3D tool.

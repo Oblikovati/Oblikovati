@@ -86,7 +86,10 @@ pub(super) fn projected_sketch_grid(
     else {
         return GuiSketchGrid::default();
     };
-    let Some(plane) = commands.active_sketch_plane else {
+    let Some(plane) = commands
+        .active_sketch_plane
+        .map(crate::native::sketch_plane_from_viewport)
+    else {
         return GuiSketchGrid::default();
     };
     let (step_x, step_y, major_every) = grid_parameters(options, commands);
@@ -193,7 +196,10 @@ pub(super) fn project_sketch_doctor_highlight(
     window: &dyn HeadWindow,
     commands: &mut oblikovati_gui::GuiCommandState,
 ) {
-    let Some(plane) = commands.active_sketch_plane else {
+    let Some(plane) = commands
+        .active_sketch_plane
+        .map(crate::native::sketch_plane_from_viewport)
+    else {
         return;
     };
     let Some(highlight) = commands.sketch_doctor.highlight.as_mut() else {

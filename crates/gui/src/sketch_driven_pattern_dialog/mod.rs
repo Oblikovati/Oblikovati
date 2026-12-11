@@ -5,8 +5,8 @@ pub mod types;
 
 use crate::feature_properties::SessionPresets;
 use crate::{GuiCommandState, GuiShellAction};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::FeatureId, sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 pub use types::{
     GuiSketchDrivenPatternAction, GuiSketchDrivenPatternAutoPoints,

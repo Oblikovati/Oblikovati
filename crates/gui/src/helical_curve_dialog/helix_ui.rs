@@ -5,7 +5,7 @@ use super::line_types::GuiSpatialLineState;
 use super::types::{GuiHelicalCurveDefinition, GuiSpatialSketchAction};
 use crate::GuiShellAction;
 use imgui::Ui;
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 
 /// End condition dropdown choice on the Helix Ends tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -350,9 +350,7 @@ impl super::HelicalCurveDialog {
         let axis_start = self.axis_start?;
         let axis_end = self.axis_end?;
         let start_point = self.start_point.or_else(|| {
-            oblikovati_model::spatial_sketch::SpatialSketchHelix::default_start_point(
-                axis_start, axis_end, 1.0,
-            )
+            crate::declarative::view_models::default_helix_start_point(axis_start, axis_end, 1.0)
         })?;
         Some(super::GuiHelicalCurveRequest {
             document,

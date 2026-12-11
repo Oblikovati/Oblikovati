@@ -2,8 +2,10 @@
 //! ImGui controls for the Place Joint / Edit Joint property window.
 use crate::GuiShellAction;
 use crate::assembly_joint_dialog::types::{GuiAssemblyJointAction, GuiJointDialogSnapshot};
+use crate::declarative::view_models::{
+    GuiAssemblyJointType as AssemblyJointType, GuiJointDialogTab as JointDialogTab,
+};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::assembly_joint::{AssemblyJointType, JointDialogTab};
 
 const ERR_COLOR: [f32; 4] = [0.95, 0.25, 0.25, 1.0];
 

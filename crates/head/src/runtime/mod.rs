@@ -6,6 +6,7 @@
 pub mod display_host;
 mod drawing_canvas;
 mod events;
+pub(crate) mod gui_dto_bridge;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;

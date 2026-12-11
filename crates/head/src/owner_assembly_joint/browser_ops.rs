@@ -103,9 +103,16 @@ pub(super) fn drive_snapshot(d: &ActiveJointDriveDraft) -> GuiJointDriveSnapshot
     GuiJointDriveSnapshot {
         relationship_id: d.relationship_id,
         relationship_name: d.relationship_name.clone(),
-        joint_type: d.joint_type,
-        available_parameters: d.available_parameters.clone(),
-        selected_parameter: d.selected_parameter,
+        joint_type: crate::runtime::gui_dto_bridge::joint_type_to_gui(d.joint_type),
+        available_parameters: d
+            .available_parameters
+            .iter()
+            .copied()
+            .map(crate::runtime::gui_dto_bridge::joint_drive_param_to_gui)
+            .collect(),
+        selected_parameter: crate::runtime::gui_dto_bridge::joint_drive_param_to_gui(
+            d.selected_parameter,
+        ),
         start_text: d.start_text.clone(),
         end_text: d.end_text.clone(),
         position_value: d.position_value,
@@ -143,7 +150,7 @@ pub(super) fn modify_snapshot(m: &ActiveJointModifyDraft) -> GuiJointModifySnaps
         && (!show_linear || !m.linear_invalid);
     GuiJointModifySnapshot {
         relationship_id: m.relationship_id,
-        joint_type: m.joint_type,
+        joint_type: crate::runtime::gui_dto_bridge::joint_type_to_gui(m.joint_type),
         show_gap,
         gap_text: m.gap_text.clone(),
         gap_invalid: m.gap_invalid,
