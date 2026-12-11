@@ -47,6 +47,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) update_channel: UpdateChannel,
     pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
     pub(crate) derived_links: crate::host::DerivedLinksState,
+    pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
 }
 
@@ -72,6 +73,7 @@ impl WorkspaceState {
             update_channel: UPDATE_CHANNEL_STABLE,
             document_sub_types: BTreeMap::new(),
             derived_links: crate::host::DerivedLinksState::default(),
+            host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
         };
         state.sync_catalog_state();

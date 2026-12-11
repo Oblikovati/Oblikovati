@@ -29,6 +29,8 @@ mod coverage_unit_tests;
 #[cfg(test)]
 mod host_unit_tests;
 #[cfg(test)]
+mod wave8d5_tests;
+#[cfg(test)]
 mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;

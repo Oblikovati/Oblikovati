@@ -4,9 +4,14 @@
 
 mod assembly_derive;
 mod assembly_drawing;
+mod clients_and_exchange;
 pub(crate) use assembly_derive::DerivedLinksState;
+pub(crate) use documents_lifecycle::HostExtState;
 mod commands_camera;
 mod documents;
+mod documents_files;
+mod documents_lifecycle;
+mod documents_metadata;
 mod params_assets;
 mod part_body;
 mod sketch;
@@ -89,6 +94,9 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
         insert_all(&mut methods, documents::METHODS);
+        insert_all(&mut methods, documents_metadata::METHODS);
+        insert_all(&mut methods, documents_lifecycle::METHODS);
+        insert_all(&mut methods, clients_and_exchange::METHODS);
         insert_all(&mut methods, updater::METHODS);
         insert_all(&mut methods, ParameterWireService::QUERY_METHODS);
         insert_all(&mut methods, params_assets::MUTATION_METHODS);
@@ -127,6 +135,17 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut guids = self.guids.borrow_mut();
         let reply = if let Some(res) =
             documents::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
+            res
+        } else if let Some(res) =
+            documents_metadata::try_dispatch(&mut ws.state, *guids, method, request)
+        {
+            res
+        } else if let Some(res) =
+            documents_lifecycle::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
+            res
+        } else if let Some(res) = clients_and_exchange::try_dispatch(&mut ws.state, method, request)
         {
             res
         } else if let Some(res) =

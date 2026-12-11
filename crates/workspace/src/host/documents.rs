@@ -28,6 +28,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_TRANSACTION_REDO,
     METHOD_TRANSACTION_STATE,
     METHOD_TRANSACTION_HISTORY,
+    METHOD_TRANSACTION_JUMP_TO,
 ];
 
 pub(super) fn try_dispatch<F: DocumentFiles>(
@@ -304,7 +305,7 @@ pub(super) fn resolve_doc_id(ws: &WorkspaceState, raw: u64) -> Result<DocumentId
     DocumentId::new(raw).map_err(|e| Error(e.to_string()))
 }
 
-fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Error> {
+pub(super) fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Error> {
     let doc = ws
         .document(id)
         .ok_or_else(|| Error(format!("document {}: not found", id.raw())))?;
