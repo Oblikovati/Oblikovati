@@ -3240,6 +3240,7 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "oblikovati-api",
  "oblikovati-command-core",
+ "oblikovati-foundation",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-solve",

@@ -49,9 +49,7 @@ fn one_array_preserves_each_triangles_winding_and_flat_normal() {
 
 #[test]
 fn diagnostic_shader_emits_calibrated_colors_across_all_modes() {
-    use oblikovati_model::surfacing::diagnostics::{
-        DiagnosticShaderMode, DraftClassification, ZebraColorScheme, zebra_band_rgba,
-    };
+    use oblikovati_foundation::{DiagnosticShaderMode, DraftClassification, ZebraColorScheme};
 
     let camera = ViewportCamera {
         eye: [0.0, 0.0, 20.0],
@@ -73,12 +71,12 @@ fn diagnostic_shader_emits_calibrated_colors_across_all_modes() {
     assert!(
         flat_zebra
             .iter()
-            .any(|t| t.color == zebra_band_rgba(true, ZebraColorScheme::BlackWhite))
+            .any(|t| t.color == ZebraColorScheme::BlackWhite.band_rgba(true))
     );
     assert!(
         flat_zebra
             .iter()
-            .any(|t| t.color == zebra_band_rgba(false, ZebraColorScheme::BlackWhite))
+            .any(|t| t.color == ZebraColorScheme::BlackWhite.band_rgba(false))
     );
 
     // 2. Curved triangle with varying normals under Zebra produces screen-space bands.
@@ -132,7 +130,7 @@ fn diagnostic_shader_emits_calibrated_colors_across_all_modes() {
 
 #[test]
 fn diagnostic_shader_preserves_unshaded_overlay_colors() {
-    use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode;
+    use oblikovati_foundation::DiagnosticShaderMode;
 
     let camera = ViewportCamera {
         eye: [0.0, 0.0, 20.0],

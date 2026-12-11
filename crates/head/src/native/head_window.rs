@@ -307,14 +307,16 @@ impl HeadWindow for NativeHeadWindow {
         plane: oblikovati_model::sketch::SketchPlane,
         points: &[[f64; 2]],
     ) -> Result<Vec<[i32; 2]>, String> {
-        self.view.sketch_pixels(plane, points)
+        self.view
+            .sketch_pixels(super::projection::viewport_plane(plane), points)
     }
     fn sketch_pixel_results(
         &self,
         plane: oblikovati_model::sketch::SketchPlane,
         points: &[[f64; 2]],
     ) -> Result<Vec<Result<[i32; 2], String>>, String> {
-        self.view.sketch_pixel_results(plane, points)
+        self.view
+            .sketch_pixel_results(super::projection::viewport_plane(plane), points)
     }
     fn sketch_pixel(
         &self,

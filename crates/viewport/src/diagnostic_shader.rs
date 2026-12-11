@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Calibrated viewport diagnostic shader consuming `oblikovati-model::surfacing::diagnostics`
+//! Calibrated viewport diagnostic shader consuming `oblikovati-foundation` diagnostic shading
 //! (`VISUAL-ANALYSIS-MATH.md`, Milestone M49 P3, #4255 / #4261).
 
 use crate::{ViewportCamera, ViewportTriangle};
-use oblikovati_model::surfacing::diagnostics::{
+use oblikovati_foundation::{
     ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig, IsophoteConfig,
-    LightTunnelConfig, OrientationConfig, ZebraShaderConfig, eval_clay_ao_rgba,
-    eval_curvature_color_rgba, eval_draft_angle_rgba, eval_isophote_rgba, eval_light_tunnel_rgba,
-    eval_orientation_rgba, eval_zebra_screen_coord, zebra_band_rgba,
+    LightTunnelConfig, OrientationConfig, ZebraColorScheme, ZebraShaderConfig,
 };
 
 const GEOM_EPS: f64 = 1e-12;
@@ -82,37 +80,39 @@ impl ViewportDiagnosticShader {
         let normal = centroid_normal(tri);
         match self.mode {
             DiagnosticShaderMode::Zebra => tri.color,
-            DiagnosticShaderMode::HighlightLines | DiagnosticShaderMode::LightTunnel => {
-                eval_light_tunnel_rgba(normal, view_dir, &self.light_tunnel).unwrap_or(tri.color)
-            }
-            DiagnosticShaderMode::Isophote => {
-                eval_isophote_rgba(normal, view_dir, &self.isophote).unwrap_or(tri.color)
-            }
+            DiagnosticShaderMode::HighlightLines | DiagnosticShaderMode::LightTunnel => self
+                .light_tunnel
+                .eval_rgba(normal, view_dir)
+                .unwrap_or(tri.color),
+            DiagnosticShaderMode::Isophote => self
+                .isophote
+                .eval_rgba(normal, view_dir)
+                .unwrap_or(tri.color),
             DiagnosticShaderMode::GaussianCurvature => {
                 let (_, _, _, k) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(k, true, &self.curvature)
+                self.curvature.eval_rgba(k, true)
             }
             DiagnosticShaderMode::MeanCurvature => {
                 let (_, _, h, _) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(h, false, &self.curvature)
+                self.curvature.eval_rgba(h, false)
             }
             DiagnosticShaderMode::MinCurvature => {
                 let (k1, _, _, _) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(k1, false, &self.curvature)
+                self.curvature.eval_rgba(k1, false)
             }
             DiagnosticShaderMode::MaxCurvature => {
                 let (_, k2, _, _) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(k2, false, &self.curvature)
+                self.curvature.eval_rgba(k2, false)
             }
-            DiagnosticShaderMode::DraftAngle => {
-                eval_draft_angle_rgba(normal, &self.draft).unwrap_or(tri.color)
-            }
-            DiagnosticShaderMode::Orientation => {
-                eval_orientation_rgba(normal, view_dir, &self.orientation).unwrap_or(tri.color)
-            }
-            DiagnosticShaderMode::ClayAo => {
-                eval_clay_ao_rgba(normal, view_dir, None, &self.clay_ao).unwrap_or(tri.color)
-            }
+            DiagnosticShaderMode::DraftAngle => self.draft.eval_rgba(normal).unwrap_or(tri.color),
+            DiagnosticShaderMode::Orientation => self
+                .orientation
+                .eval_rgba(normal, view_dir)
+                .unwrap_or(tri.color),
+            DiagnosticShaderMode::ClayAo => self
+                .clay_ao
+                .eval_rgba(normal, view_dir, None)
+                .unwrap_or(tri.color),
         }
     }
 
@@ -133,7 +133,9 @@ impl ViewportDiagnosticShader {
             }
             let normals = vertex_normals(tri);
             let coords = [0, 1, 2].map(|i| {
-                eval_zebra_screen_coord(normals[i], view_dir, view_up, &self.zebra).unwrap_or(0.0)
+                self.zebra
+                    .eval_screen_coord(normals[i], view_dir, view_up)
+                    .unwrap_or(0.0)
                     * ZEBRA_CYCLES_PER_REPEAT
                     * repeats
             });
@@ -166,7 +168,7 @@ fn slice_zebra_triangle(
     tri: &ViewportTriangle,
     cycle_coords: [f32; 3],
     duty: f32,
-    scheme: oblikovati_model::surfacing::diagnostics::ZebraColorScheme,
+    scheme: ZebraColorScheme,
     out: &mut Vec<ViewportTriangle>,
 ) {
     let verts = [0, 1, 2].map(|i| BandVertex {
@@ -184,7 +186,7 @@ fn slice_zebra_triangle(
     let cyc_max = max_c.floor() as i64;
     if (cyc_max - cyc_min) * 2 > MAX_BANDS_PER_TRIANGLE {
         let phase = min_c.rem_euclid(1.0);
-        let color = zebra_band_rgba(phase < duty, scheme);
+        let color = scheme.band_rgba(phase < duty);
         out.push(ViewportTriangle { color, ..*tri });
         return;
     }
@@ -196,7 +198,7 @@ fn slice_zebra_triangle(
             &verts,
             base,
             split,
-            zebra_band_rgba(true, scheme),
+            scheme.band_rgba(true),
             tri.face_index,
             out,
         );
@@ -204,7 +206,7 @@ fn slice_zebra_triangle(
             &verts,
             split,
             next,
-            zebra_band_rgba(false, scheme),
+            scheme.band_rgba(false),
             tri.face_index,
             out,
         );

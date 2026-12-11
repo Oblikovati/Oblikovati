@@ -69,7 +69,8 @@ impl NativeHeadWindow {
             self.sketch_view = Some((edit, None));
             return Ok(false);
         }
-        self.view.set_camera(basis.facing_sketch(edit.plane)?)?;
+        self.view
+            .set_camera(basis.facing_sketch(super::projection::viewport_plane(edit.plane))?)?;
         self.sketch_view = Some((edit, Some(basis)));
         self.navigation = Default::default();
         Ok(true)

@@ -24,6 +24,8 @@ pub use input::{
 };
 pub use keyboard::ViewportPhysicalKey;
 pub use oblikovati_command_core::viewport_keyboard_keys;
+mod plane_frame;
+pub use plane_frame::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 mod presentation;
 mod scene_placement;
 mod section_clip;

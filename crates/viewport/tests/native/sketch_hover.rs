@@ -61,7 +61,9 @@ fn candidate_palette() -> ViewportSketchPalette {
 }
 
 fn green_near(view: &Viewport, image: &ViewportCapture, point: [f64; 2]) -> bool {
-    let [x, y] = view.sketch_pixel(SketchPlane::xy(), point).unwrap();
+    let [x, y] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), point)
+        .unwrap();
     (-2..=2).any(|dy| {
         (-2..=2).any(|dx| {
             let at = ((y + dy) as usize * image.extent[0] as usize + (x + dx) as usize) * 4;

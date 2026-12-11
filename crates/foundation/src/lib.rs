@@ -8,6 +8,7 @@ mod attribute;
 mod clock;
 mod datum_refs;
 mod dependency;
+mod diagnostic_shading;
 mod diagnostics;
 mod document;
 mod enclosure;
@@ -26,6 +27,8 @@ mod tolerances;
 mod units;
 mod vec3;
 
+#[cfg(test)]
+mod diagnostic_shading_tests;
 #[cfg(test)]
 mod document_tests;
 #[cfg(test)]
@@ -46,6 +49,11 @@ pub use datum_refs::{
     WorkPlaneFaceReference, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
+pub use diagnostic_shading::{
+    ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig, DraftAngleSample,
+    DraftClassification, IsophoteConfig, LightTunnelConfig, OrientationConfig, ZebraColorScheme,
+    ZebraDirection, ZebraShaderConfig,
+};
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
 pub use document::{
     CheckpointId, Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory,
