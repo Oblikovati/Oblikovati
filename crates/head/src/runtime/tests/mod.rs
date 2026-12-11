@@ -227,16 +227,19 @@ fn desktop_runtime_module_has_zero_martensite_or_legacy_desktop_owner_references
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            !source.contains("oblikovati_martensite"),
-            "{} must not import oblikovati_martensite",
-            path.display()
-        );
-        assert!(
-            !source.contains("DesktopOwner"),
-            "{} must not reference legacy DesktopOwner",
-            path.display()
-        );
+        for forbidden in [
+            "oblikovati_martensite",
+            "oblikovati_automation",
+            "oblikovati_session",
+            "oblikovati_persistence",
+            "DesktopOwner",
+        ] {
+            assert!(
+                !source.contains(forbidden),
+                "{} must not reference legacy {forbidden}",
+                path.display()
+            );
+        }
     }
 }
 

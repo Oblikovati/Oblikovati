@@ -19,6 +19,7 @@ mod workspace_catalog;
 mod workspace_desktop;
 mod workspace_edits;
 mod workspace_io;
+mod workspace_sample;
 mod workspace_state;
 mod workspace_tool_commit;
 
@@ -26,6 +27,8 @@ mod workspace_tool_commit;
 mod coverage_unit_tests;
 #[cfg(test)]
 mod host_unit_tests;
+#[cfg(test)]
+mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
@@ -46,3 +49,4 @@ pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarni
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
+pub use workspace_sample::WorkspaceParameterRow;

@@ -4,6 +4,7 @@
 mod invariants;
 mod model_states;
 mod mutations;
+mod sample;
 pub(crate) mod sketch3d_state;
 mod surfacing_state;
 

@@ -246,7 +246,7 @@ impl NativeAutomation {
             return None;
         }
         let args: ExecuteCommandArgs =
-            oblikovati_automation::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, payload).ok()?;
+            oblikovati_workspace::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, payload).ok()?;
         if args.id != "Help.CheckForUpdates" {
             return None;
         }
@@ -294,7 +294,7 @@ fn dispatch_merged_ui_search<D: ScriptDocumentOwner>(
 ) -> WireResponse {
     use oblikovati_api::wire::{METHOD_UI_SEARCH, SearchCommandsArgs, SearchCommandsResult};
     let args: SearchCommandsArgs =
-        match oblikovati_automation::decode_wire_arguments(METHOD_UI_SEARCH, payload) {
+        match oblikovati_workspace::decode_wire_arguments(METHOD_UI_SEARCH, payload) {
             Ok(args) => args,
             Err(err) => return WireResponse::err(req.id, err.to_string()),
         };
@@ -360,12 +360,12 @@ fn parse_capture_request(method: &str, payload: &[u8]) -> Option<Result<(String,
     };
     match method {
         METHOD_VIEWPORT_CAPTURE => Some(
-            oblikovati_automation::decode_wire_arguments::<CaptureViewportArgs>(method, payload)
+            oblikovati_workspace::decode_wire_arguments::<CaptureViewportArgs>(method, payload)
                 .map(|args| (args.path, false))
                 .map_err(|err| err.to_string()),
         ),
         METHOD_VIEWPORT_CAPTURE_WINDOW => Some(
-            oblikovati_automation::decode_wire_arguments::<CaptureWindowArgs>(method, payload)
+            oblikovati_workspace::decode_wire_arguments::<CaptureWindowArgs>(method, payload)
                 .map(|args| (args.path, true))
                 .map_err(|err| err.to_string()),
         ),
