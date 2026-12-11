@@ -30,7 +30,7 @@ fn palette(opacity: f32) -> ViewportSketchPalette {
             },
         )
         .unwrap();
-    ViewportSketchPalette::from_theme(&theme)
+    ViewportSketchPalette::from_tokens(|t| theme.color(t))
 }
 fn colour_count(capture: &ViewportCapture, expected: [u8; 3]) -> usize {
     capture
@@ -142,7 +142,7 @@ fn verify_srgb_channels(view: &mut Viewport) {
             },
         )
         .unwrap();
-    view.set_sketch_palette(&ViewportSketchPalette::from_theme(&theme))
+    view.set_sketch_palette(&ViewportSketchPalette::from_tokens(|t| theme.color(t)))
         .unwrap();
     assert!(colour_count(&view.redraw().unwrap(), [128, 64, 191]) > 10);
 }
@@ -203,7 +203,7 @@ fn selection_palette(selected: [f32; 3]) -> ViewportSketchPalette {
             )
             .unwrap();
     }
-    ViewportSketchPalette::from_theme(&theme)
+    ViewportSketchPalette::from_tokens(|t| theme.color(t))
 }
 fn verify_selected_refresh(
     view: &mut Viewport,

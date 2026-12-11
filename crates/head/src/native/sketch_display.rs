@@ -41,7 +41,8 @@ impl NativeHeadWindow {
         if self.displayed_spatial_scope(document, generation).is_none() {
             return Ok(None);
         }
-        self.view.spatial_point_hit(points, pixel)
+        self.view
+            .spatial_point_hit(points, |point| point.position, pixel)
     }
 
     pub(super) fn set_displayed_spatial_preview(

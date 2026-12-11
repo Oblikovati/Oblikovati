@@ -57,7 +57,7 @@ fn candidate_palette() -> ViewportSketchPalette {
             )
             .unwrap();
     }
-    ViewportSketchPalette::from_theme(&theme)
+    ViewportSketchPalette::from_tokens(|t| theme.color(t))
 }
 
 fn green_near(view: &Viewport, image: &ViewportCapture, point: [f64; 2]) -> bool {

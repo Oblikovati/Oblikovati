@@ -11,6 +11,7 @@ publish.workspace = true
 requires-display = true
 [dependencies]
 oblikovati-api.workspace = true
+oblikovati-command-core = { path = "../command-core" }
 oblikovati-solve = { path = "../solve" }
 oblikovati-model = { path = "../model" }
 oblikovati-martensite = { path = "../martensite" }
