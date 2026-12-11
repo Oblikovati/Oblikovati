@@ -168,3 +168,18 @@ fn windows_ci_disables_kache_caps_build_jobs_and_bounds_nextest_timeouts() {
         3
     );
 }
+
+#[test]
+fn non_linux_ci_runs_behavior_ledger_on_ubuntu_and_publish_stages_per_platform_feeds() {
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    assert!(ci.contains("behavior-ledger:"));
+    assert!(ci.contains(
+        "inputs.platform != '' && inputs.platform != 'all' && inputs.platform != 'linux'"
+    ));
+    assert!(ci.contains("cargo xtask bdd check"));
+
+    let publish = include_str!("../../../.github/workflows/publish.yml");
+    assert!(publish.contains("cp \"dist/update-manifest-$PLATFORM.json\""));
+    assert!(publish.contains("cp \"dist/update-manifest-$PLATFORM.json.sig\""));
+    assert!(publish.contains("cp \"dist/release-manifest-$PLATFORM.json\""));
+}

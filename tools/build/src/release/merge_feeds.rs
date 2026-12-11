@@ -186,24 +186,47 @@ fn parse_release_manifest(path: &Path) -> BuildResult<ReleaseManifest> {
 
 pub(crate) fn merge_update_manifests(manifests: &[UpdateManifest]) -> BuildResult<UpdateManifest> {
     let newest = select_newest_update_manifest(manifests)?;
-    let mut artifacts = Vec::new();
+    let mut by_key: BTreeMap<(String, String, String), UpdateArtifact> = BTreeMap::new();
     for item in manifests {
         for art in &item.artifacts {
-            artifacts.push(stamp_artifact_version(art, &item.product_version));
+            let stamped = stamp_artifact_version(art, &item.product_version);
+            insert_newest_artifact(&mut by_key, stamped)?;
         }
     }
-    artifacts.sort_by(|a, b| {
-        (&a.platform, &a.arch, &a.install_kind, &a.url).cmp(&(
-            &b.platform,
-            &b.arch,
-            &b.install_kind,
-            &b.url,
-        ))
-    });
+    let artifacts = by_key.into_values().collect();
     Ok(UpdateManifest {
         artifacts,
         ..newest.clone()
     })
+}
+
+fn insert_newest_artifact(
+    by_key: &mut BTreeMap<(String, String, String), UpdateArtifact>,
+    candidate: UpdateArtifact,
+) -> BuildResult<()> {
+    let key = (
+        candidate.platform.clone(),
+        candidate.arch.clone(),
+        candidate.install_kind.clone(),
+    );
+    if let Some(existing) = by_key.get(&key)
+        && !is_newer_artifact(&candidate, existing)?
+    {
+        return Ok(());
+    }
+    by_key.insert(key, candidate);
+    Ok(())
+}
+
+fn is_newer_artifact(candidate: &UpdateArtifact, existing: &UpdateArtifact) -> BuildResult<bool> {
+    match (
+        candidate.product_version.as_deref(),
+        existing.product_version.as_deref(),
+    ) {
+        (Some(cand), Some(prev)) => Ok(compare_product_versions(cand, prev)? == Ordering::Greater),
+        (Some(_), None) => Ok(true),
+        _ => Ok(false),
+    }
 }
 
 fn stamp_artifact_version(art: &UpdateArtifact, version: &str) -> UpdateArtifact {

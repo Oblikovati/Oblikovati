@@ -260,9 +260,6 @@ fn run_native_sequence(root: &Path, runner: &dyn Runner, ci_mode: bool) -> Build
     let secondary = nextest::is_secondary_partition(nextest::configured_partition().as_deref());
     if !secondary {
         quality::run(root, runner, "lint")?;
-        if ci_mode {
-            quality::gate_behavior_ledger(root, runner)?;
-        }
     }
     quality::run(root, runner, "build")?;
     if ci_mode {
