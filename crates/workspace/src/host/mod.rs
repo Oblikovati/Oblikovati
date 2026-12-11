@@ -2,7 +2,9 @@
 //! Unified headless `WorkspaceHost` implementing `oblikovati_api::client::Caller`
 //! with zero optional modeling builders.
 
+mod assembly_derive;
 mod assembly_drawing;
+pub(crate) use assembly_derive::DerivedLinksState;
 mod commands_camera;
 mod documents;
 mod params_assets;
@@ -98,6 +100,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
         insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
+        insert_all(&mut methods, assembly_derive::METHODS);
         insert_all(&mut methods, &DRAWING_COMMAND_METHODS);
         insert_all(&mut methods, assembly_drawing::EXTRA_METHODS);
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
@@ -124,6 +127,10 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut guids = self.guids.borrow_mut();
         let reply = if let Some(res) =
             documents::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
+            res
+        } else if let Some(res) =
+            assembly_derive::try_dispatch(&mut ws.state, *guids, self.version, method, request)
         {
             res
         } else {

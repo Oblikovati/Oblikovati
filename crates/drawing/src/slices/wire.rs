@@ -8,6 +8,9 @@ use crate::{
         wire_annotations_ext::{try_dispatch_annotations_or_sketches, try_dispatch_read_only_ext},
         wire_derived_views::{handle_add_detail, handle_add_projected, handle_add_section},
         wire_dimensions::{handle_list_dimensions, try_dispatch_dimensions},
+        wire_parity::{
+            try_dispatch_query as try_parity_query, try_dispatch_wire as try_parity_wire,
+        },
         wire_sheets::{dispatch_sheet_wire, dispatch_style_or_annotation},
         wire_views_ext::{handle_view_curves, try_dispatch_views_ext},
     },
@@ -90,6 +93,9 @@ pub(crate) fn dispatch_query(
     if let Some(reply) = try_dispatch_read_only_ext(doc, method, request_json) {
         return reply;
     }
+    if let Some(reply) = try_parity_query(doc, source_part, method, request_json) {
+        return reply;
+    }
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
@@ -118,6 +124,9 @@ pub(crate) fn dispatch_wire(
         return reply;
     }
     if let Some(reply) = try_dispatch_annotations_or_sketches(doc, method, request_json) {
+        return reply;
+    }
+    if let Some(reply) = try_parity_wire(doc, source_part, method, request_json) {
         return reply;
     }
     dispatch_style_or_annotation(doc, source_part, method, request_json)

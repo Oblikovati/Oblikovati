@@ -102,7 +102,7 @@ fn try_constraint_command(
     })
 }
 
-fn add_constraint(
+pub(super) fn add_constraint(
     doc: &mut AssemblyDocument,
     kind: &str,
     prefix: &str,
@@ -318,7 +318,10 @@ fn mutate_joint_by_id(
     .ok_or_else(|| wire_err(method, format!("existing joint id, got {id}")))
 }
 
-fn validate_geom_ref(doc: &AssemblyDocument, r: &ConstraintGeomRef) -> Result<(), DomainError> {
+pub(super) fn validate_geom_ref(
+    doc: &AssemblyDocument,
+    r: &ConstraintGeomRef,
+) -> Result<(), DomainError> {
     if r.occurrence == 0 {
         return Ok(());
     }

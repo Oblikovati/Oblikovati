@@ -364,4 +364,49 @@ fn assembly_wave3b_features_reps_contact_and_drive_round_trip_with_undo_on_works
         call(&host, METHOD_CONTACT_SOLVER_STATUS, json!({}))["solver"]["enabled"],
         false
     );
+
+    // Cross-document mirrorIntoPart, deriveCreate, shrinkwrapCreate, deriveStatus, deriveUpdate, deriveBreakLink.
+    let mirrored = call(
+        &host,
+        METHOD_ASSEMBLY_MIRROR_INTO_PART,
+        json!({ "sources": [a], "origin": [0.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0] }),
+    );
+    assert_eq!(mirrored["created"].as_array().unwrap().len(), 1);
+    let asm_id = call(&host, METHOD_DOCUMENTS_LIST, json!({}))["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["type"] == "assembly")
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "DerivedTarget" }),
+    );
+    let drv = call(
+        &host,
+        METHOD_ASSEMBLY_DERIVE_CREATE,
+        json!({ "source": asm_id }),
+    );
+    let fid = drv["id"].as_u64().unwrap();
+    let sw = call(
+        &host,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        json!({ "source": asm_id, "removeStyle": 0, "envelopeStyle": 0 }),
+    );
+    assert!(sw["id"].as_u64().unwrap() > fid);
+    let st = call(&host, METHOD_ASSEMBLY_DERIVE_STATUS, json!({ "id": fid }));
+    assert_eq!(st["linked"], true);
+    let upd = call(&host, METHOD_ASSEMBLY_DERIVE_UPDATE, json!({ "id": fid }));
+    assert_eq!(upd["outOfDate"], false);
+    let broken = call(
+        &host,
+        METHOD_ASSEMBLY_DERIVE_BREAK_LINK,
+        json!({ "id": fid }),
+    );
+    assert_eq!(broken["id"], fid);
+    let st2 = call(&host, METHOD_ASSEMBLY_DERIVE_STATUS, json!({ "id": fid }));
+    assert_eq!(st2["linked"], false);
 }

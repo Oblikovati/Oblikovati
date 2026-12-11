@@ -416,7 +416,7 @@ fn annotation_table_or_dim_details(
     }
 }
 
-fn list_sheets_result(doc: &DrawingDocument) -> Result<ListSheetsResult, DomainError> {
+pub(super) fn list_sheets_result(doc: &DrawingDocument) -> Result<ListSheetsResult, DomainError> {
     let active = doc.active_sheet();
     let sheets = doc
         .sheets()
@@ -430,7 +430,10 @@ fn list_sheets_result(doc: &DrawingDocument) -> Result<ListSheetsResult, DomainE
     })
 }
 
-fn to_sheet_info(sheet: &DrawingSheetRecipe, active: bool) -> Result<SheetInfo, DomainError> {
+pub(super) fn to_sheet_info(
+    sheet: &DrawingSheetRecipe,
+    active: bool,
+) -> Result<SheetInfo, DomainError> {
     let [size, orientation, _] = sheet.paper_spelling().map_err(|e| wire_err("sheet", e))?;
     let [width_mm, height_mm] = sheet.dimensions_mm().map_err(|e| wire_err("sheet", e))?;
     Ok(SheetInfo {
