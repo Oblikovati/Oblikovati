@@ -195,13 +195,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
 /// Return the engineering offset from nominal, in document working units.
 /// Example: `tolerance_offset(&band, MODEL_VALUE_UPPER)`.
 pub fn tolerance_offset(tolerance: &Tolerance, selection: ModelValueType) -> f64 {
-    match selection {
-        MODEL_VALUE_UPPER => tolerance.upper,
-        MODEL_VALUE_LOWER => tolerance.lower,
-        // Keep the Go arithmetic order. A non-finite result is refused by model_value.
-        MODEL_VALUE_MEDIAN => (tolerance.upper + tolerance.lower) / 2.0,
-        _ => 0.0,
-    }
+    oblikovati_foundation::ToleranceFormat::tolerance_offset(tolerance, selection)
 }
 
 fn validate_band<Id>(
