@@ -1,33 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compiled legacy white-box Cucumber BDD runner across `application`, `sketch`, `solid-model`,
-//! `assembly`, `drawing`, and `sketch3d` pending migration into `crates/bdd` (#4298).
+//! Retired legacy BDD target: all seven areas (`drawing`, `assembly`, `sketch3d`,
+//! `advanced-surfacing`, `solid-model`, `sketch`, `application`) now run exclusively in
+//! strict black-box `crates/bdd`. This empty shell is scheduled for deletion in Wave 8 (#4308).
 
-#[cfg(target_os = "linux")]
-#[allow(unused_imports)]
-pub use oblikovati_head::{
-    DesktopCommandNotice, DesktopDispatchOptions, DesktopObservations, DesktopOwner,
-    DesktopScripts, DesktopWindowCaptures, HeadConstraintMark, HeadDatumPlaneUpdate,
-    HeadDimensionAnnotation, HeadDimensionAnnotations, HeadGuiUpdate, HeadOptions,
-    HeadOrientationFitFrame, HeadPresentation, HeadSceneUpdate, HeadSketchEdit,
-    HeadSketchSceneUpdate, HeadSketchWork, HeadSummary, HeadWindow, HeadWork, HeadWorkStatus,
-    NativeAddInDesktop, NativeHeadWindow, ScriptDocumentOwner, run_window, run_window_with_owner,
-};
-
-#[cfg(target_os = "linux")]
-#[allow(unused_imports)]
-pub use oblikovati_head::legacy_bdd_bridge::{
-    NativeWindowCaptureFiles, WindowCaptureFiles, capture_png, drawing_fixture_replay, frames,
-    owner, part_scene, part_view_display, scene_fixture, sketch_geometric, sketch_image_decode,
-    startup, test_context, view_orientation, work, work_sketch,
-};
-
-#[cfg(target_os = "linux")]
-#[path = "."]
-pub mod native {
-    #[allow(unused_imports)]
-    pub use oblikovati_head::legacy_bdd_bridge::native::*;
-
-    #[allow(dead_code)]
-    #[path = "native_gui_loop.rs"]
-    pub mod gui_loop_tests;
+#[test]
+fn legacy_bdd_suites_are_retired_to_black_box_bdd_crate() {
+    // All 30,000+ compiled Cucumber step bindings now live in `crates/bdd` (#4301-#4307).
 }
