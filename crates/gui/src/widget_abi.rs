@@ -121,7 +121,7 @@ unsafe extern "C" {
 pub(crate) fn shade_linked_text(
     _: &Ui,
     label: &std::ffi::CStr,
-    projection: &oblikovati_model::sketch::SketchTextFieldProjection,
+    projection: &crate::declarative::view_models::sketch::GuiSketchTextFieldProjection,
 ) {
     let (mut scanned, mut line_start, mut row) = (0, 0, 0);
     for field in &projection.fields {

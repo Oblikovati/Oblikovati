@@ -84,7 +84,7 @@ fn browser_circular_patterns(
             rows.push(oblikovati_gui::GuiBrowserCircularPattern {
                 sketch: sketch.id(),
                 ordinal: index + 1,
-                pattern: pattern.clone(),
+                pattern: crate::runtime::gui_dto_bridge::circular_pattern_to_gui(pattern.clone()),
             });
         }
     }

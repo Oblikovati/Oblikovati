@@ -396,7 +396,7 @@ fn browser_rectangular_patterns(
             rows.push(oblikovati_gui::GuiBrowserRectangularPattern {
                 sketch: sketch.id(),
                 ordinal: index + 1,
-                pattern: pattern.clone(),
+                pattern: crate::runtime::gui_dto_bridge::rect_pattern_to_gui(pattern.clone()),
                 spacing,
             });
         }

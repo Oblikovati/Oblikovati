@@ -134,9 +134,10 @@ impl_desktop_owner! {
             GuiSketchCircularPatternAction::SelectBoundary => {
                 self.set_circular_pattern_stage(GuiSketchCircularPatternStage::Boundary)
             }
-            GuiSketchCircularPatternAction::SetBoundaryMode(mode) => {
-                self.set_circular_pattern_boundary_mode(mode)
-            }
+            GuiSketchCircularPatternAction::SetBoundaryMode(mode) => self
+                .set_circular_pattern_boundary_mode(
+                    crate::runtime::gui_dto_bridge::sketch_pattern_boundary_mode_from_gui(mode),
+                ),
             GuiSketchCircularPatternAction::SelectBasePoint => {
                 self.set_circular_pattern_stage(GuiSketchCircularPatternStage::BasePoint)
             }
@@ -377,7 +378,9 @@ impl_desktop_owner! {
             symmetric: tool.symmetric,
             expanded: tool.expanded,
             has_boundary,
-            boundary_mode: tool.boundary_mode,
+            boundary_mode: crate::runtime::gui_dto_bridge::sketch_pattern_boundary_mode_to_gui(
+                tool.boundary_mode,
+            ),
             has_base_point: tool.base_point.is_some(),
             ok_enabled,
             range_warning: tool.range_warning.clone(),

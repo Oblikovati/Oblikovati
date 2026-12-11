@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep the content selection when the user works with the adjacent editor controls.
 use super::{GuiSketchTextDraft, GuiSketchTextFieldSources};
+use crate::declarative::view_models::sketch::GuiSketchTextFieldProjection as SketchTextFieldProjection;
 use crate::widget_abi::MultilineCallbackData;
 use imgui::Ui;
-use oblikovati_model::sketch::SketchTextFieldProjection;
 use std::ops::Range;
 
 #[path = "text_character_ranges.rs"]

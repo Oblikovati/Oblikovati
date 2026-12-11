@@ -40,7 +40,7 @@ impl_desktop_owner! {
         Some(Arc::new(GuiSketchTextEditorFields {
             authored: style.content,
             fields: style.linked_fields?,
-            projection,
+            projection: crate::runtime::gui_dto_bridge::text_field_projection_to_gui(projection),
         }))
     }
 

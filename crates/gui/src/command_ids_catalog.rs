@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canonical command-ID to `GuiShellAction` dispatch table covering the Go Command Manual
 //! and Unified Surfacing commands.
+use crate::declarative::view_models::sketch::GuiSketchCurveFormat as SketchCurveFormat;
 use crate::{
     GuiAdvancedSurfacingAction as Surf, GuiAssemblyConstraintAction, GuiAssemblyFreeMoveAction,
     GuiAssemblyJointAction, GuiAssemblyMirrorAction, GuiAssemblyPatternAction,
@@ -20,7 +21,6 @@ use crate::{
     GuiSurfaceTrimAction, GuiSweepAction, GuiTemplateKind, GuiTemplateUnits,
     GuiThickenOffsetAction, GuiThreadAction, GuiViewCommand, GuiWorkPlaneAction, GuiWorkPlaneMode,
 };
-use oblikovati_model::sketch::SketchCurveFormat;
 
 pub(crate) fn resolve_command_id(id: &str) -> Option<GuiShellAction> {
     resolve_sketch(id)

@@ -2,12 +2,12 @@
 //! Insert one authored placeholder for each live document field.
 use super::text_field_projection::inferred_byte_edit;
 use super::{GuiSketchTextDraft, GuiSketchTextFieldSources, character_ranges, text_fraction};
+use crate::declarative::view_models::sketch::SKETCH_TEXT_FILE_NAME_LABEL as FILENAME;
 use imgui::Ui;
 use oblikovati_api::types::{
     SKETCH_TEXT_FIELD_FILE_NAME, SKETCH_TEXT_FIELD_MODEL_PARAMETER, SKETCH_TEXT_FIELD_PLACEHOLDER,
     SketchTextField,
 };
-use oblikovati_model::sketch::SKETCH_TEXT_FILE_NAME_LABEL as FILENAME;
 use std::ops::Range;
 
 const DECIMALS: [&str; 9] = [

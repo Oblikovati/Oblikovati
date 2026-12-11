@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Red degrees-of-freedom display arrows and canvas context menu toggle for 2D sketches.
+use crate::declarative::view_models::sketch::GuiFreedomIndicatorKind as FreedomIndicatorKind;
 use crate::{GuiCommandState, GuiFrameRequest, GuiInspectAction, GuiShellAction};
 use imgui::Ui;
 use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
-use oblikovati_model::sketch::FreedomIndicatorKind;
 
 /// One degrees-of-freedom indicator on the active edited sketch.
 #[derive(Clone, Debug, PartialEq)]

@@ -20,7 +20,9 @@ pub(super) const WIDTH: TextNumberSpec = TextNumberSpec {
     label: "Width (%)",
     title: "Text Width",
     message: "Width is out of the expected range. Enter a positive width.",
-    accepts: |width| oblikovati_model::sketch::sketch_text_width_factor(width).is_some(),
+    accepts: |width| {
+        crate::declarative::view_models::sketch::sketch_text_width_factor(width).is_some()
+    },
 };
 
 #[derive(Default)]

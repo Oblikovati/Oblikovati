@@ -250,7 +250,9 @@ impl_desktop_owner! {
             image: image_id,
             use_mask: image.use_mask,
             chroma_key: default_key,
-            orientation: image.orientation,
+            orientation: crate::runtime::gui_dto_bridge::sketch_image_orientation_to_gui(
+                image.orientation,
+            ),
             chroma_dialog: None,
         });
         Ok(true)
@@ -268,11 +270,13 @@ impl_desktop_owner! {
             .workspace()
             .active_document()
             .ok_or_else(|| "image orientation: expected an active document".to_string())?;
+        let current =
+            crate::runtime::gui_dto_bridge::sketch_image_orientation_from_gui(props.orientation);
         let next = match action {
-            GuiSketchImageOrientationAction::UpperLeft => props.orientation.rotate_ccw(),
-            GuiSketchImageOrientationAction::UpperRight => props.orientation.rotate_cw(),
-            GuiSketchImageOrientationAction::LowerLeft => props.orientation.flip_vertical(),
-            GuiSketchImageOrientationAction::LowerRight => props.orientation.flip_horizontal(),
+            GuiSketchImageOrientationAction::UpperLeft => current.rotate_ccw(),
+            GuiSketchImageOrientationAction::UpperRight => current.rotate_cw(),
+            GuiSketchImageOrientationAction::LowerLeft => current.flip_vertical(),
+            GuiSketchImageOrientationAction::LowerRight => current.flip_horizontal(),
         };
         self.files
             .commands(document)
@@ -287,7 +291,8 @@ impl_desktop_owner! {
             })
             .map_err(|e| e.to_string())?;
         if let Some(live) = self.sketch_memory.image.properties.as_mut() {
-            live.orientation = next;
+            live.orientation =
+                crate::runtime::gui_dto_bridge::sketch_image_orientation_to_gui(next);
         }
         Ok(true)
     }

@@ -362,7 +362,7 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         keywords: "",
         action: || {
             GuiShellAction::ToggleSketchFormat(
-                oblikovati_model::sketch::SketchCurveFormat::Construction,
+                crate::declarative::view_models::sketch::GuiSketchCurveFormat::Construction,
             )
         },
     },

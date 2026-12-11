@@ -4,17 +4,16 @@ mod controls;
 pub mod types;
 pub(crate) mod validation;
 
+use crate::declarative::view_models::sketch::{
+    GuiSketchPatternBoundaryInclusion as SketchPatternBoundaryInclusion,
+    GuiSketchRectangularPatternBoundary as SketchRectangularPatternBoundary,
+    GuiSketchRectangularPatternOptions as SketchRectangularPatternOptions,
+    GuiSketchRectangularPatternRequest as SketchRectangularPatternRequest, axis_factor,
+};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
-use oblikovati_model::{
-    history::SketchRectangularPatternRequest,
-    sketch::{
-        SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
-        SketchRectangularPatternOptions, axis_factor,
-    },
-};
 use std::collections::BTreeSet;
 use types::{GuiSketchPatternPickMode, GuiSketchPatternPickPayload};
 use validation::{

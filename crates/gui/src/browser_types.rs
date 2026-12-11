@@ -249,7 +249,7 @@ pub struct GuiBrowserOccurrence {
 pub struct GuiBrowserRectangularPattern {
     pub sketch: DocumentSketchId,
     pub ordinal: usize,
-    pub pattern: oblikovati_model::sketch::SketchRectangularPattern,
+    pub pattern: crate::declarative::view_models::sketch::GuiSketchRectangularPattern,
     pub spacing: Result<[String; 2], String>,
 }
 /// Circular sketch pattern identity and browser ordinal.
@@ -257,7 +257,7 @@ pub struct GuiBrowserRectangularPattern {
 pub struct GuiBrowserCircularPattern {
     pub sketch: DocumentSketchId,
     pub ordinal: usize,
-    pub pattern: oblikovati_model::sketch::SketchCircularPattern,
+    pub pattern: crate::declarative::view_models::sketch::GuiSketchCircularPattern,
 }
 /// A placed block's document identity and browser caption.
 #[derive(Clone, Debug, PartialEq)]
