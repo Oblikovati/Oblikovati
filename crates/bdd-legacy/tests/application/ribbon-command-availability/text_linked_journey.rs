@@ -1,11 +1,77 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exercise live Text fields against a real dimension, through document save and reopen.
-use super::super::super::sketch::dimension_label_overlap::{
-    accept_dimension_digits, create_midpoint_dimensions, edit_dimension_with_mouse,
-    open_dimension_with_mouse,
-};
 use super::*;
+use crate::native::gui_loop_tests::application_bdd::x11_input;
+use oblikovati_head::HeadWork as _;
 use text_format_choices::{choose_format, reopen_text_sketch_from_file};
+
+pub(super) fn create_midpoint_dimensions(world: &mut ApplicationWorld, length: &str, scale: f32) {
+    world.start_sketch_on("YZ Plane");
+    place_midpoint_dimensions(world, length);
+    let options = oblikovati_model::ui_scale::UiScaleOptions::new(scale, 1.).unwrap();
+    world.app().owner.set_ui_scale_from_gui(options).unwrap();
+    world.pump(Vec::new());
+}
+
+pub(super) fn place_midpoint_dimensions(world: &mut ApplicationWorld, length: &str) {
+    x11_input::focus_window();
+    world.pump(Vec::new());
+    world.choose_from_flyout("Line", "Midpoint Line");
+    world.expect_status("Select midpoint of line");
+    let origin = world.sketch_pixel_of([0., 0.]);
+    x11_input::click(origin);
+    world.pump(Vec::new());
+    world.expect_status("Select end of line");
+    x11_input::type_digits(length);
+    world.pump(Vec::new());
+    x11_input::press_keysym(0xff09);
+    world.pump(Vec::new());
+    x11_input::type_digits("30");
+    world.pump(Vec::new());
+    x11_input::press_keysym(0xff0d);
+    world.pump(Vec::new());
+    x11_input::press_escape();
+    world.pump(Vec::new());
+}
+
+fn edit_dimension_with_mouse(
+    world: &mut ApplicationWorld,
+    label: &str,
+    expected_name: &str,
+    replacement: &str,
+) {
+    open_dimension_with_mouse(world, label, expected_name);
+    accept_dimension_digits(world, replacement);
+}
+
+fn open_dimension_with_mouse(world: &mut ApplicationWorld, label: &str, expected_name: &str) {
+    let position = world.exact_run_center(label);
+    x11_input::click(position);
+    x11_input::click(position);
+    world.pump(Vec::new());
+    let text = world.window_text("Edit Dimension");
+    let current_value = label
+        .parse::<f64>()
+        .expect("expected a numeric dimension label");
+    let name_and_value = ["mm", "deg"].map(|unit| format!("{expected_name}{current_value}{unit}"));
+    let edit_header = format!("EditDimension:{expected_name}");
+    assert!(
+        text.split_whitespace().any(|word| word == expected_name
+            || word == edit_header
+            || name_and_value.iter().any(|entry| entry == word)),
+        "{label}: expected {expected_name:?} editor, got {text:?}"
+    );
+}
+
+fn accept_dimension_digits(world: &mut ApplicationWorld, replacement: &str) {
+    for digit in replacement.bytes() {
+        assert!(digit.is_ascii_digit(), "expected ASCII digit, got {digit}");
+        x11_input::press_keysym(u32::from(digit));
+        world.pump(Vec::new());
+    }
+    x11_input::press_keysym(0xff0d);
+    world.pump(Vec::new());
+}
 
 #[test]
 fn native_mixed_text_fields_follow_dimension_history_and_file_reopen() {

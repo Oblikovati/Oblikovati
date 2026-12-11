@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Save and reopen authored and resolved Sketch Text in the same desktop session.
-use super::super::super::sketch::dimension_label_overlap::place_midpoint_dimensions;
+use super::text_linked_journey::place_midpoint_dimensions;
 use super::*;
 use oblikovati_api::{
     client::Client,
