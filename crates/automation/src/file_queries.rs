@@ -134,7 +134,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
                 .map_err(|error| Error(error.to_string()))?;
             let key = crate::ribbon::key_for_document(document);
             return if method == METHOD_COMMANDS_LIST {
-                encode(&crate::commands_list::list(key))
+                encode(&oblikovati_workspace::WorkspaceWireExtensions::list_ribbon_commands(key))
             } else {
                 encode(&crate::ribbon::list(key))
             };

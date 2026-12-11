@@ -29,6 +29,7 @@ mod surfacing_p0_host;
 mod unified_inventory;
 mod wire_ext_coverage;
 mod wire_ext_shell_ui;
+mod wire_ext_shell_ui_extended;
 mod wire_ext_views_styles;
 mod wire_ext_w3a;
 mod wrapped_cylinder_host;

@@ -15,6 +15,7 @@ mod sketch_queries;
 mod sketch_shapes;
 mod transactions;
 mod updater;
+mod wire_shell;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -102,16 +103,42 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         methods.insert(REPL_WIRE_METHOD.into());
         insert_all(&mut methods, commands_camera::METHODS);
         crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
+        insert_all(
+            &mut methods,
+            crate::wire_extensions::WorkspaceWireExtensions::KEYMAP_METHODS,
+        );
+        insert_all(
+            &mut methods,
+            crate::wire_extensions::WorkspaceWireExtensions::MARKING_MENU_METHODS,
+        );
+        insert_all(
+            &mut methods,
+            &crate::wire_extensions::WorkspaceWireExtensions::THEME_QUERY_METHODS,
+        );
         methods.into_iter().collect()
     }
 
     fn dispatch(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         let mut ws = self.workspace.borrow_mut();
         let mut guids = self.guids.borrow_mut();
-        if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
-            return res;
+        let reply = if let Some(res) =
+            documents::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
+            res
+        } else {
+            dispatch_state(&mut ws.state, method, request)
+        };
+        match &reply {
+            Ok(_) => ws
+                .state
+                .wire_extensions
+                .record_log("info", method, true, String::new()),
+            Err(err) => ws
+                .state
+                .wire_extensions
+                .record_log("error", method, false, err.0.clone()),
         }
-        dispatch_state(&mut ws.state, method, request)
+        reply
     }
 }
 
@@ -133,6 +160,9 @@ fn dispatch_state(
         return res;
     }
     if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = wire_shell::try_dispatch(ws, method, request) {
         return res;
     }
     let docs = WorkspaceDocView {

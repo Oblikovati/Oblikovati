@@ -24,7 +24,7 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_command_core::{CATALOG_WIRE_METHODS, REPL_WIRE_METHOD};
+use oblikovati_command_core::REPL_WIRE_METHOD;
 use oblikovati_foundation::DocumentId;
 
 // tol:numerical — minimum squared norm for non-degenerate camera look and up vectors.
@@ -74,10 +74,7 @@ pub(super) fn try_dispatch(
     if method == REPL_WIRE_METHOD {
         return Some(command_line_submit(ws, request));
     }
-    if method == METHOD_UI_SEARCH {
-        return Some(ui_search(ws, request));
-    }
-    if CATALOG_WIRE_METHODS.contains(&method) {
+    if matches!(method, METHOD_COMMANDS_LIST | METHOD_COMMANDS_EXECUTE) {
         return Some(dispatch_catalog(ws, method, request));
     }
     try_view(ws, method, request)
@@ -100,18 +97,31 @@ fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     ws.events_mut().publish(DomainEvent::CommandStarted {
         command_id: args.id.clone(),
     });
-    let outcome = ws.catalog().execute(&args);
+    let outcome = if ws.wire_extensions.has_custom_command(&args.id) {
+        let builtin = ws.catalog().list().commands.unwrap_or_default();
+        let list_builtin = || Ok(builtin.clone());
+        let no_tx = || false;
+        ws.wire_extensions
+            .dispatch_ui_commands(&list_builtin, &no_tx, METHOD_COMMANDS_EXECUTE, request)
+            .transpose()
+            .map(|_| ())
+    } else if ws.wire_extensions.is_builtin_disabled(&args.id) {
+        Err(Error(format!(
+            "commands.execute: command {:?} is disabled",
+            args.id
+        )))
+    } else {
+        ws.catalog()
+            .execute(&args)
+            .map(|_| ())
+            .map_err(|e| Error(e.to_string()))
+    };
     ws.events_mut().publish(DomainEvent::CommandEnded {
         command_id: args.id.clone(),
         committed: outcome.is_ok(),
     });
-    let _ = outcome.map_err(|e| Error(e.to_string()))?;
+    outcome?;
     ok_reply()
-}
-
-fn ui_search(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: SearchCommandsArgs = decode_wire_arguments(METHOD_UI_SEARCH, request)?;
-    encode_wire_reply(&ws.catalog().search(&args))
 }
 
 fn command_line_submit(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

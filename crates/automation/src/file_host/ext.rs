@@ -3,7 +3,6 @@
 use super::*;
 use std::collections::BTreeMap;
 
-mod browser_panes;
 mod documents_ext;
 mod files_api;
 mod work_surfaces;
@@ -33,11 +32,8 @@ pub const WORK_SURFACE_METHODS: [&str; 4] = [
 ];
 
 /// Add-in browser pane methods wired on `FileHost`.
-pub const BROWSER_METHODS: [&str; 3] = [
-    METHOD_BROWSER_LIST_PANES,
-    METHOD_BROWSER_SET_PANE,
-    METHOD_BROWSER_DELETE_PANE,
-];
+pub const BROWSER_METHODS: [&str; 3] =
+    oblikovati_workspace::WorkspaceWireExtensions::BROWSER_METHODS;
 
 pub(super) struct FileHostExtState {
     pub(super) sketch_ext: crate::sketches::ext_state::SketchExtState,
@@ -45,7 +41,6 @@ pub(super) struct FileHostExtState {
     pub(super) shell_ui: crate::shell_ui_api::ShellUiState,
     pub(super) w3a: crate::w3a::Wave3aState,
     sub_types: Vec<DocumentSubTypeInfo>,
-    browser_panes: Vec<BrowserPaneSpec>,
     replaced_refs: BTreeMap<(String, String), String>,
     work_surface_visibility: BTreeMap<(u64, String), bool>,
 }
@@ -58,7 +53,6 @@ impl Default for FileHostExtState {
             shell_ui: Default::default(),
             w3a: Default::default(),
             sub_types: documents_ext::default_sub_types(),
-            browser_panes: Vec::new(),
             replaced_refs: BTreeMap::new(),
             work_surface_visibility: BTreeMap::new(),
         }
@@ -195,15 +189,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     req,
                 )
             })),
-            METHOD_BROWSER_LIST_PANES => Some(browser_panes::list_panes(&self.ext.browser_panes)),
-            METHOD_BROWSER_SET_PANE => Some(
-                decode(method, request)
-                    .and_then(|req| browser_panes::set_pane(&mut self.ext.browser_panes, req)),
-            ),
-            METHOD_BROWSER_DELETE_PANE => Some(
-                decode(method, request)
-                    .and_then(|req| browser_panes::delete_pane(&mut self.ext.browser_panes, req)),
-            ),
             _ if crate::assembly_reps_api::handles(method) => {
                 Some(crate::assembly_reps_api::apply(self.files, method, request))
             }

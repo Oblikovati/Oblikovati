@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::{decode, encode};
+use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_model::keymap::Keymap;
+use oblikovati_command_core::Keymap;
 
 pub(crate) const METHODS: [&str; 7] = [
     METHOD_KEYMAP_LIST,
@@ -53,46 +53,4 @@ fn reset(map: &mut Keymap, method: &str, request: &[u8]) -> Result<Vec<u8>, Erro
 }
 fn success() -> Result<Vec<u8>, Error> {
     encode(&OKResult { ok: true })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use oblikovati_api::client::{Caller, Client};
-    use oblikovati_model::keymap::KeymapAction;
-    use std::cell::RefCell;
-
-    struct KeymapCaller(RefCell<Keymap>);
-    impl Caller for KeymapCaller {
-        fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
-            apply(&mut self.0.borrow_mut(), method, request)
-        }
-    }
-    #[test]
-    fn typed_client_reads_and_changes_the_same_catalog() {
-        let action = KeymapAction::builtin("edit.undo", "Undo", "Ctrl+Z", &[]).unwrap();
-        let client = Client::new(KeymapCaller(RefCell::new(
-            Keymap::new(vec![action]).unwrap(),
-        )));
-        client
-            .keymap()
-            .set_chord(&SetChordArgs {
-                action_id: "edit.undo".into(),
-                chord: "Ctrl+U".into(),
-            })
-            .unwrap();
-        let bindings = client.keymap().list().unwrap().bindings.unwrap();
-        assert_eq!(bindings[0].chord, "Ctrl+U");
-        let saved = client.keymap().export().unwrap();
-        client.keymap().reset_all().unwrap();
-        assert_eq!(
-            client.keymap().list().unwrap().bindings.unwrap()[0].chord,
-            "Ctrl+Z"
-        );
-        client.keymap().import(&saved).unwrap();
-        assert_eq!(
-            client.keymap().list().unwrap().bindings.unwrap()[0].chord,
-            "Ctrl+U"
-        );
-    }
 }

@@ -206,7 +206,6 @@ pub fn parameter_detail(
 }
 mod checkpoint_replay;
 pub use checkpoint_replay::edit_with_owner as edit_part_with_checkpoints;
-mod commands_list;
 mod document_sketch_settings;
 mod end_of_part;
 pub mod feature_args_schema;
@@ -325,7 +324,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver> Caller for SessionQueryHost<'
                 sketch_inference::query_inference_preferences(self.workspace)
             }
             METHOD_RIBBON_LIST => encode(&ribbon::list(ribbon::key_for_document(None))),
-            METHOD_COMMANDS_LIST => encode(&commands_list::list(ribbon::key_for_document(None))),
+            METHOD_COMMANDS_LIST => encode(
+                &oblikovati_workspace::WorkspaceWireExtensions::list_ribbon_commands(
+                    ribbon::key_for_document(None),
+                ),
+            ),
             METHOD_FEATURES_LIST => encode(&ListFeatureKindsResult {
                 kinds: Some(feature_args_schema::feature_kind_infos()),
             }),
@@ -438,8 +441,6 @@ mod body_commands;
 mod body_queries;
 mod brep_host;
 mod inventory;
-mod keymap;
-mod marking_menu;
 mod non_parametric_base;
 mod part_sketch_continuity;
 mod part_topology;

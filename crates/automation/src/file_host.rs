@@ -129,7 +129,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
         if let Some(reply) = context.ext_dispatch(method, request) {
             return reply;
         }
-        if crate::marking_menu::METHODS.contains(&method) {
+        if oblikovati_workspace::WorkspaceWireExtensions::MARKING_MENU_METHODS.contains(&method) {
             let FileContext {
                 marking_menus,
                 marking_store,
@@ -141,7 +141,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
                 ))
             })?;
             let mut candidate = menus.clone();
-            let reply = crate::marking_menu::apply(&mut candidate, method, request)?;
+            let reply = oblikovati_workspace::WorkspaceWireExtensions::apply_marking_menu(
+                &mut candidate,
+                method,
+                request,
+            )?;
             if method == METHOD_UI_SET_MARKING_MENU {
                 if let Some(store) = marking_store.as_deref_mut() {
                     store.save(&candidate).map_err(Error)?;
@@ -150,7 +154,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             }
             return Ok(reply);
         }
-        if crate::keymap::METHODS.contains(&method) {
+        if oblikovati_workspace::WorkspaceWireExtensions::KEYMAP_METHODS.contains(&method) {
             let FileContext {
                 keymap,
                 keymap_store,
@@ -162,7 +166,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
                 ))
             })?;
             let mut candidate = keymap.clone();
-            let reply = crate::keymap::apply(&mut candidate, method, request)?;
+            let reply = oblikovati_workspace::WorkspaceWireExtensions::apply_keymap(
+                &mut candidate,
+                method,
+                request,
+            )?;
             if method != METHOD_KEYMAP_LIST && method != METHOD_KEYMAP_EXPORT {
                 if let Some(store) = keymap_store.as_deref_mut() {
                     store.set_keymap(&candidate.export()).map_err(Error)?;
