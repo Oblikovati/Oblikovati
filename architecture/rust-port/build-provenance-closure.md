@@ -95,3 +95,21 @@ No current check establishes all these conditions. In particular, a pinned
 runner hash binds bytes between the build observation and run; it does not show
 that the bytes were built from approved inputs. No native UI acceptance result
 or reusable receipt is claimed by this document.
+
+## Implemented Verifier Boundary (#3978)
+
+`tools/bdd/provenance_policy.py` and `tools/bdd/provenance_attestation.py` implement
+the external trust policy parser and Ed25519 attestation verifier wired into
+`tools/bdd/behavior_evidence.py` (`verify_receipt`) and `tools/bdd/behavior_cli.py`
+(`--trust-policy PATH`):
+
+- Without an external `--trust-policy`, or for receipts without an `attestation`
+  artifact, `verify_receipt` continues to fail closed with `StaleEvidence` so
+  historical and self-asserted receipts are never promoted.
+- With an external trust policy, the verifier enforces schema version, builder
+  key allowlist, revocation, UTC validity window, Ed25519 signature over canonical
+  payload bytes, approved immutable build/runtime image digests, platform and
+  renderer match, isolation flags, forbidden compiler override rejection
+  (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `RUSTC_WRAPPER`, `CARGO_TARGET_*`),
+  `Cargo.lock` digest match, built-to-executed runner/desktop digest match, and
+  scenario/report/capture SHA-256 bindings.
