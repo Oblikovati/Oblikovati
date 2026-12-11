@@ -8,6 +8,8 @@ use oblikovati_foundation::DocumentId;
 use oblikovati_part::{AnalyticBodyProperties, PartFeatureKind, PartFeatureSlice};
 
 const METHOD_FEATURES_PERF: &str = "features.perf";
+const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
+const METHOD_SURFACE_WORLD_TO_UV: &str = "surface.worldToUv";
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_FEATURES_LIST,
@@ -60,19 +62,56 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_WORK_POINTS_LIST,
     METHOD_BODY_LIST,
     METHOD_BODY_DELETE,
+    METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE,
     METHOD_BODY_PHYSICAL_PROPS,
+    METHOD_BODY_RANGE_BOX,
+    METHOD_BODY_IS_POINT_INSIDE,
+    METHOD_BODY_VALIDATE,
+    METHOD_BODY_CALCULATE_FACETS,
+    METHOD_BODY_EXISTING_FACETS,
+    METHOD_BODY_FACET_TOLERANCES,
+    METHOD_BODY_CALCULATE_STROKES,
+    METHOD_BODY_EXISTING_STROKES,
+    METHOD_BODY_STROKE_TOLERANCES,
+    METHOD_BODY_SHELLS,
+    METHOD_BODY_WIRES,
+    METHOD_BODY_CONVEXITY_EDGES,
+    METHOD_BODY_BIND_TRANSIENT_KEY,
     METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BODY_EDGE_GEOMETRY,
     METHOD_BODY_FACE_EVALUATE,
     METHOD_BODY_EDGE_EVALUATE,
     METHOD_BODY_LOCATE_USING_POINT,
+    METHOD_BODY_FIND_USING_RAY,
     METHOD_BODY_MINIMUM_DISTANCE,
+    METHOD_FACE_CALCULATE_FACETS,
+    METHOD_FACE_CALCULATE_STROKES,
+    METHOD_ANALYSIS_MASS_PROPERTIES,
+    METHOD_ANALYSIS_MEASURE,
+    METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_ANALYSIS_CONTINUITY,
+    METHOD_SURFACE_CONTINUITY,
+    METHOD_SURFACE_WORLD_TO_UV,
+    METHOD_WIRE_OFFSET_PLANAR,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
     METHOD_INSPECT_DEVIATION_MAP,
     METHOD_BREP_LIST,
     METHOD_BREP_CREATE_PRIMITIVE,
     METHOD_BREP_CREATE_FROM_DEFINITION,
+    METHOD_BREP_TO_DEFINITION,
     METHOD_BREP_DESCRIBE,
+    METHOD_BREP_COPY,
+    METHOD_BREP_TRANSFORM,
+    METHOD_BREP_BOOLEAN,
     METHOD_BREP_DELETE,
+    METHOD_BREP_DELETE_FACES,
+    METHOD_BREP_SECTION_WITH_PLANE,
+    METHOD_BREP_SILHOUETTE,
+    METHOD_BREP_OFFSET_FACES,
+    METHOD_BREP_RULED_SURFACE,
+    METHOD_BREP_IMPRINT,
+    METHOD_BREP_IDENTICAL_BODIES,
     METHOD_WORK_SURFACES_LIST,
     METHOD_WORK_SURFACES_GET,
     METHOD_WORK_SURFACES_RENAME,
@@ -128,6 +167,9 @@ pub(super) fn try_dispatch(
     if method == METHOD_BODY_PHYSICAL_PROPS {
         return Some(body_properties(ws, request));
     }
+    if method == METHOD_ANALYSIS_MASS_PROPERTIES {
+        return Some(analysis_mass_properties(ws, request));
+    }
     if method == METHOD_MODEL_PHYSICAL_PROPERTIES {
         return Some(model_physical_properties(ws));
     }
@@ -169,6 +211,17 @@ fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
         .map_err(|e| Error(e.to_string()))?;
     let result = convert_mass_properties(&props, density)?;
     encode_wire_reply(&result)
+}
+
+fn analysis_mass_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
+    let id = active_part_id(ws)?;
+    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let props = evaluated
+        .solid_body_properties(0)
+        .map_err(|e| Error(e.to_string()))?;
+    encode_wire_reply(&convert_mass_properties(&props, density)?)
 }
 
 fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {

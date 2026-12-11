@@ -407,3 +407,31 @@ fn wave8d6b_sketch_blocks_media_move_text_and_spline() {
     );
     assert_eq!(handle.handle_id, sp.entity_id);
 }
+
+#[test]
+fn wave8d7_workspace_host_mass_properties_and_parity_floor() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SystemGuidSource;
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+    let supported = WorkspaceHost::<MemoryDocumentFiles>::supported_methods();
+    assert!(
+        supported.len() >= 675,
+        "expected >= 675 supported methods, got {}",
+        supported.len()
+    );
+
+    let (sk0, _) = open_part_with_rectangle(&host);
+    let _: FeatureInfo = call_ok(
+        &host,
+        METHOD_FEATURES_ADD,
+        &json!({ "kind": "extrude", "args": { "sketchIndex": sk0, "distance": "10 mm" } }),
+    );
+    let mass: MassPropertiesResult = call_ok(
+        &host,
+        METHOD_ANALYSIS_MASS_PROPERTIES,
+        &json!({ "densityGCm3": 2.7, "accuracy": "high" }),
+    );
+    assert!(mass.volume_mm3 > 400.0 && mass.mass_g > 1.0);
+    let health: ModelHealthResult = call_ok(&host, METHOD_ANALYSIS_MODEL_HEALTH, &json!({}));
+    assert_eq!(health.overall, "healthy");
+}
