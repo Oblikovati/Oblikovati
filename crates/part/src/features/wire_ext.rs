@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended Part wire handlers: transient B-Rep, non-parametric base, stitch, body & surface queries.
 
+#[path = "wire_analysis_surface.rs"]
+mod wire_analysis_surface;
+#[path = "wire_body_queries.rs"]
+mod wire_body_queries;
+#[path = "wire_brep_ext.rs"]
+mod wire_brep_ext;
+
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -65,6 +72,15 @@ pub(crate) fn dispatch_extended(
         return reply;
     }
     if let Some(reply) = crate::features::wire_freeform::try_dispatch(doc, eval, method, json) {
+        return reply;
+    }
+    if let Some(reply) = wire_body_queries::try_dispatch(doc, eval, method, json) {
+        return reply;
+    }
+    if let Some(reply) = wire_brep_ext::try_dispatch(doc, eval, method, json) {
+        return reply;
+    }
+    if let Some(reply) = wire_analysis_surface::try_dispatch(doc, eval, method, json) {
         return reply;
     }
     match method {
@@ -200,7 +216,7 @@ fn handle_body_list(
         .evaluation()
         .ordered_body_slots()
         .enumerate()
-        .map(|(index, ((fid, _), solid))| build_body_info(index, fid, solid, &evaluated))
+        .map(|(index, ((fid, _), solid))| build_body_info(doc, index, fid, solid, &evaluated))
         .collect();
     encode_json(&BodyListResult {
         bodies: Some(bodies?),
@@ -221,23 +237,30 @@ pub(super) fn body_key_and_topo<'a>(
     Ok((key, topo))
 }
 
-fn build_body_info(
+pub(super) fn build_body_info(
+    doc: &PartDocument,
     index: usize,
     feature_id: crate::feature::FeatureId,
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(solid, evaluated, "body.list")?;
+    let key = hex_key(raw_key);
+    let name = doc
+        .body_name(&key)
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("Body{}", feature_id.0));
+    let visible = doc.work_surface_visible(&key);
     Ok(BodyInfo {
         index: index as i64,
-        name: format!("Body{}", feature_id.0),
+        name,
         solid: topo.solid,
-        visible: true,
+        visible,
         shells: topo.shells as i64,
         faces: topo.faces as i64,
         edges: topo.edges as i64,
         vertices: topo.vertices as i64,
-        key: hex_key(raw_key),
+        key,
         ..BodyInfo::default()
     })
 }
