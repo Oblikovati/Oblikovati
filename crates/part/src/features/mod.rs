@@ -28,6 +28,8 @@ mod wire;
 mod wire_cut_edges;
 mod wire_ext;
 mod wire_helpers;
+mod wire_sketch3d;
+mod wire_sketch3d_ops;
 mod wire_surfacing;
 mod wire_surfacing_align;
 mod wire_surfacing_curves;

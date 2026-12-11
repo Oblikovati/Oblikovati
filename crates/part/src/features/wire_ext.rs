@@ -52,6 +52,9 @@ pub(crate) fn dispatch_extended(
     {
         return reply;
     }
+    if let Some(reply) = crate::features::wire_sketch3d::try_dispatch_sketch3d(doc, method, json) {
+        return reply;
+    }
     match method {
         METHOD_BREP_LIST
         | METHOD_BREP_CREATE_PRIMITIVE

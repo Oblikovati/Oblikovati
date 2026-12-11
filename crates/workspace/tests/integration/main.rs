@@ -13,6 +13,7 @@ mod desktop_helpers;
 mod drawing_wire_parity;
 mod review_b1_b2;
 mod review_b3_b5;
+mod sketch3d_wave3_host;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;
 mod surfacing_f05_fillets_host;
