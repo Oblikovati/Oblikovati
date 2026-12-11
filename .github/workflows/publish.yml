@@ -160,9 +160,10 @@ jobs:
             done
           else
             mkdir -p "dist-site/releases/$CHANNEL/$PLATFORM"
-            for file in update-manifest.json update-manifest.json.sig release-manifest.json checksums.txt; do
-              cp "dist/$file" "dist-site/releases/$CHANNEL/$PLATFORM/$file"
-            done
+            cp "dist/update-manifest-$PLATFORM.json" "dist-site/releases/$CHANNEL/$PLATFORM/update-manifest.json"
+            cp "dist/update-manifest-$PLATFORM.json.sig" "dist-site/releases/$CHANNEL/$PLATFORM/update-manifest.json.sig"
+            cp "dist/release-manifest-$PLATFORM.json" "dist-site/releases/$CHANNEL/$PLATFORM/release-manifest.json"
+            cp "dist/checksums.txt" "dist-site/releases/$CHANNEL/$PLATFORM/checksums.txt"
             cargo xtask release merge-feeds "$CHANNEL" --site-dir dist-site
           fi
           if [ "$PLATFORM" = "all" ] || [ "$PLATFORM" = "linux" ]; then
