@@ -2,6 +2,7 @@
 //! Constraint policy evaluation, angle parsing, preview, and commit for 2D Sketch Rotate.
 use super::{RotateStage, SketchRotateState};
 use oblikovati_gui::{GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     parameter::ParameterCollection,
     quantity::Dimension,
@@ -9,7 +10,6 @@ use oblikovati_model::{
         Sketch2D, SketchConstraintId, SketchCopyOperation, SketchEntityId, SketchSelectionTransform,
     },
 };
-use oblikovati_viewport::ViewportSketchPreview;
 
 /// Return geometric constraints that block rotating the selected entities rigidly.
 pub(super) fn blocking_rotate_constraints(

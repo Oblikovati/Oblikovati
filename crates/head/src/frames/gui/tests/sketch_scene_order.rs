@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A model change within an input batch precedes new hover display (#4051).
 use super::*;
-use oblikovati_viewport::{ViewportButton, ViewportSketchFeedback};
+use oblikovati_model::sketch_presentation::ViewportSketchFeedback;
+use oblikovati_viewport::ViewportButton;
 use std::{cell::RefCell, rc::Rc};
 
 type Trace = Rc<RefCell<Vec<&'static str>>>;

@@ -63,8 +63,9 @@ fn each_accepted_segment_is_one_history_step_and_only_the_pending_one_stays_priv
         accepted.lines()[1].endpoints[0],
         "the chain shares its vertex"
     );
-    let oblikovati_viewport::ViewportSketchPreview::Resolved {
-        geometry: preview, ..
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+        geometry: preview,
+        ..
     } = owner.sketch_preview().unwrap()
     else {
         panic!("expected inferred Line preview")
@@ -158,8 +159,9 @@ fn inferred_line_preview_matches_the_committed_graph() {
             motion([100, 99]),
         ],
     );
-    let oblikovati_viewport::ViewportSketchPreview::Resolved {
-        geometry: preview, ..
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+        geometry: preview,
+        ..
     } = owner.sketch_preview().unwrap().clone()
     else {
         panic!("expected inferred Line preview")

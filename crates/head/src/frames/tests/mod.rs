@@ -255,7 +255,7 @@ struct FakeHeadWork {
     close_answers: VecDeque<bool>,
     calls: Vec<&'static str>,
     fail_finish: bool,
-    preview: Option<oblikovati_viewport::ViewportSketchPreview>,
+    preview: Option<oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     resolved_events: Vec<ViewportEvent>,
 }
 impl crate::HeadWork for FakeHeadWork {
@@ -461,7 +461,9 @@ mod edit_framing;
 mod sketch_display;
 
 impl crate::HeadSketchWork for FakeHeadWork {
-    fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
+    fn sketch_preview(
+        &self,
+    ) -> Option<oblikovati_model::sketch_presentation::ViewportSketchPreview> {
         self.preview.clone()
     }
 }

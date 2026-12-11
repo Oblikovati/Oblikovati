@@ -30,7 +30,7 @@ fn failure_update() -> crate::HeadSketchSceneUpdate {
     geometry
         .add_line(SketchEntityId(2), [SketchEntityId(1); 2])
         .unwrap();
-    let packet = oblikovati_viewport::ViewportSketchDisplay {
+    let packet = oblikovati_model::sketch_presentation::ViewportSketchDisplay {
         text_declines: Vec::new(),
         working_scale: 1.,
         sketch: DocumentSketchId(4),

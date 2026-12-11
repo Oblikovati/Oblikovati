@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_model::document_sketch::DocumentSketchId;
-use oblikovati_viewport::ViewportSketchDisplay;
+use oblikovati_model::sketch_presentation::ViewportSketchDisplay;
 /// Authoring presentation is independent of solid feature evaluation and active edit state.
 #[derive(Clone, Debug)]
 pub struct HeadSketchSceneUpdate {

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_api::types::{Rgba, TOKEN_SKETCH_CANDIDATE, TOKEN_SKETCH_GEOMETRY};
+use oblikovati_model::sketch_presentation::{
+    ViewportSketchDisplay, ViewportSketchFeedback, ViewportSketchHover,
+};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{Sketch2D, SketchEntityId as Id, SketchPlane},
     theme::ThemeDefinition,
 };
-use oblikovati_viewport::{
-    ViewportSketchDisplay, ViewportSketchFeedback, ViewportSketchHover, ViewportSketchPalette,
-};
+use oblikovati_viewport::ViewportSketchPalette;
 
 fn parallel_lines(offset: f64) -> ViewportSketchDisplay {
     let mut geometry = Sketch2D::default();

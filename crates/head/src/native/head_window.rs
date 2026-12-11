@@ -152,13 +152,13 @@ impl HeadWindow for NativeHeadWindow {
     }
     fn set_tool_candidate(
         &mut self,
-        hover: Option<&oblikovati_viewport::ViewportSketchHover>,
+        hover: Option<&oblikovati_model::sketch_presentation::ViewportSketchHover>,
     ) -> Result<bool, String> {
         self.update_tool_hover(hover)
     }
     fn set_tool_feedback(
         &mut self,
-        feedback: Option<&oblikovati_viewport::ViewportSketchFeedback>,
+        feedback: Option<&oblikovati_model::sketch_presentation::ViewportSketchFeedback>,
     ) -> Result<bool, String> {
         self.update_tool_feedback(feedback)
     }
@@ -285,9 +285,9 @@ impl HeadWindow for NativeHeadWindow {
     }
     fn set_sketch_preview(
         &mut self,
-        preview: Option<&oblikovati_viewport::ViewportSketchPreview>,
+        preview: Option<&oblikovati_model::sketch_presentation::ViewportSketchPreview>,
     ) -> Result<bool, String> {
-        let changed = self.view.set_sketch_preview(preview)?;
+        let changed = self.sketch_overlay.set_preview(&mut self.view, preview)?;
         if preview.is_none()
             || !matches!(
                 self.command_notice,

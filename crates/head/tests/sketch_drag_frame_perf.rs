@@ -13,12 +13,10 @@ use oblikovati_head::{
     run_window_with_owner,
 };
 use oblikovati_model::sketch::SketchPlane;
+use oblikovati_model::sketch_presentation::{ViewportSketchFeedback, ViewportSketchPreview};
 use oblikovati_persistence::file_access::NativeDocumentFiles;
 use oblikovati_session::files::FileWorkspace;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportSketchFeedback,
-    ViewportSketchPreview,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 use std::time::{Duration, Instant};
 
 const WARMUP_FRAMES: usize = 4;

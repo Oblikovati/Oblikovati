@@ -153,7 +153,7 @@ fn verify_private_chain_preview(
     document: u64,
     request: &SketchLineChainCreation,
     original: &ViewportCapture,
-) -> oblikovati_viewport::ViewportSketchPreview {
+) -> oblikovati_model::sketch_presentation::ViewportSketchPreview {
     let session = owner.documents().workspace().session(document).unwrap();
     let before = session.snapshot().sketches.clone();
     let marks = session.history().sketch_reservations();
@@ -182,7 +182,7 @@ fn verify_failed_preview_preserves_overlay(
     window: &mut NativeHeadWindow,
     document: u64,
     request: &SketchLineChainCreation,
-    preview: &oblikovati_viewport::ViewportSketchPreview,
+    preview: &oblikovati_model::sketch_presentation::ViewportSketchPreview,
     visible: &ViewportCapture,
 ) {
     assert!(
@@ -208,7 +208,8 @@ fn verify_failed_preview_preserves_overlay(
             .is_err()
     );
     let mut malformed = preview.clone();
-    let oblikovati_viewport::ViewportSketchPreview::Resolved { members, .. } = &mut malformed
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved { members, .. } =
+        &mut malformed
     else {
         panic!("expected document result");
     };
@@ -219,9 +220,11 @@ fn verify_failed_preview_preserves_overlay(
 fn verify_preview_geometry_adoption(
     owner: &NativeDesktopOwner,
     document: u64,
-    preview: &oblikovati_viewport::ViewportSketchPreview,
+    preview: &oblikovati_model::sketch_presentation::ViewportSketchPreview,
 ) {
-    let oblikovati_viewport::ViewportSketchPreview::Resolved { geometry, .. } = preview else {
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved { geometry, .. } =
+        preview
+    else {
         panic!("expected document result");
     };
     let committed = owner

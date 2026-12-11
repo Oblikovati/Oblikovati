@@ -6,7 +6,8 @@ use oblikovati_gui::{
     GuiPrecisePoint, GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchEntityId};
-use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::ViewportEvent;
 #[path = "owner_sketch_move_constraints.rs"]
 mod constraints;
 #[path = "owner_sketch_move_input.rs"]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Owner-level 2D sketch direct point drag: certified preview/commit parity, cancel, undo/redo, and declines.
 use super::{slot_input::deliver, *};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::RecipeReservations,
@@ -8,7 +9,6 @@ use oblikovati_model::{
 };
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportModifiers,
-    ViewportSketchPreview,
 };
 
 fn edit_owner_with_sketch(

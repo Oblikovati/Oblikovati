@@ -47,7 +47,7 @@ macro_rules! desktop_selection_work {
             line: [[f64; 3]; 2],
             pixel: [i32; 2],
             perimeter_tolerance: f64,
-        ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+        ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>, String> {
             self.hover_extrude_profile(selection, line, pixel, perimeter_tolerance)
         }
         fn clear_extrude_profile_hover(&mut self) -> bool {

@@ -26,5 +26,7 @@ mod scripts_native;
 mod selection_filter;
 #[cfg(target_os = "linux")]
 mod sketch_drag_frame_perf;
+#[cfg(target_os = "linux")]
+mod viewport_sketch;
 #[cfg(windows)]
 mod windows_subsystem;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_model::sketch::{SketchPlacementRecipe, SketchPlane};
-use oblikovati_viewport::ViewportSketchPreview;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 pub(super) fn packet() -> ViewportSketchPreview {
     ViewportSketchPreview::Recipe {
         solve_options: Default::default(),

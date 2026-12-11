@@ -7,9 +7,8 @@ use oblikovati_gui::GuiEquationCurveField;
 use oblikovati_model::sketch::{
     Sketch2D, SketchEntityId, SketchEquationCurve2D, evaluate_sketch_equation_curve,
 };
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportSketchPreview,
-};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportKey};
 
 impl_desktop_owner! {
     /// Process viewport input while the 2D Equation Curve panel is open.

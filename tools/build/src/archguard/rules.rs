@@ -272,7 +272,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
         "oblikovati-build",
         host_rule(&["oblikovati-script"], &[], false, true),
     ),
-    // Legacy martensite/model/solve retired in T10; CAD domain crates forbidden.
+    // Pure rendering viewport: zero legacy crate deps and zero CAD domain deps (#4308).
     (
         "oblikovati-viewport",
         host_rule(
@@ -280,9 +280,6 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-api",
                 "oblikovati-foundation",
                 "oblikovati-command-core",
-                "oblikovati-martensite",
-                "oblikovati-model",
-                "oblikovati-solve",
             ],
             &[],
             true,

@@ -18,7 +18,7 @@ impl_desktop_owner! {
     pub(super) fn resolved_point_preview(
         &self,
         tool: &SketchPlacementState,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchPreview>, String> {
+    ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchPreview>, String> {
         let Some(position) = tool.pointer_position() else {
             return Ok(None);
         };

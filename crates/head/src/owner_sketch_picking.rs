@@ -41,7 +41,7 @@ impl_desktop_owner! {
         &self,
         pixel: [i32; 2],
         window: &dyn HeadWindow,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+    ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>, String> {
         if self.sketch_tool.is_none() {
             return Ok(self.ready_hover_feedback());
         }
@@ -64,8 +64,8 @@ impl_desktop_owner! {
         if !self.tool_accepts_candidate(edit, hit.entity)? {
             return Ok(None);
         }
-        Ok(Some(oblikovati_viewport::ViewportSketchFeedback::Entities(
-            oblikovati_viewport::ViewportSketchHover {
+        Ok(Some(oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities(
+            oblikovati_model::sketch_presentation::ViewportSketchHover {
                 sketch: edit.sketch,
                 entities: vec![hit.entity],
             },

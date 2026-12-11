@@ -4,11 +4,11 @@ use super::copy_tests::{
     verify_retained_profile_and_undo,
 };
 use super::*;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     history::SketchPlacementFieldLock,
     sketch::{SketchPlacementRecipe, SketchPlane},
 };
-use oblikovati_viewport::ViewportSketchPreview;
 #[test]
 fn native_chain_recipe_preview_commits_last_length_and_reopens_shared_vertices() {
     for closed in [false, true] {

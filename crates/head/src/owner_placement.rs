@@ -70,7 +70,7 @@ impl_desktop_owner! {
     pub(super) fn resolved_placement_preview(
         &mut self,
         tool: &crate::placement_input::SketchPlacementState,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchPreview>, String> {
+    ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchPreview>, String> {
         if tool.tool == crate::SketchPlacementTool::Line {
             let Some(input) = tool.line_input() else {
                 return Ok(None);
@@ -235,7 +235,7 @@ impl_desktop_owner! {
         document: u64,
         sketch: DocumentSketchId,
         input: &SketchLineChainCreation,
-    ) -> Result<oblikovati_viewport::ViewportSketchPreview, String> {
+    ) -> Result<oblikovati_model::sketch_presentation::ViewportSketchPreview, String> {
         self.try_preview_sketch_line_chain(document, sketch, input)
             .map_err(PlacementFailure::message)
     }
@@ -244,7 +244,7 @@ impl_desktop_owner! {
         document: u64,
         sketch: DocumentSketchId,
         input: &SketchLineChainCreation,
-    ) -> Result<oblikovati_viewport::ViewportSketchPreview, PlacementFailure> {
+    ) -> Result<oblikovati_model::sketch_presentation::ViewportSketchPreview, PlacementFailure> {
         let plane = self
             .resolve_edit(document, sketch)
             .map_err(PlacementFailure::Other)?
@@ -257,7 +257,7 @@ impl_desktop_owner! {
         let preview = session
             .preview_inferred_sketch_line_chain(sketch, input)
             .map_err(line_failure)?;
-        Ok(oblikovati_viewport::ViewportSketchPreview::Resolved {
+        Ok(oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
             plane,
             geometry: Box::new(preview.geometry),
             members: preview.members,
@@ -301,8 +301,8 @@ impl_desktop_owner! {
 pub(super) fn placement_preview_packet(
     plane: oblikovati_model::sketch::SketchPlane,
     preview: oblikovati_session::SketchPlacementPreview,
-) -> oblikovati_viewport::ViewportSketchPreview {
-    oblikovati_viewport::ViewportSketchPreview::Resolved {
+) -> oblikovati_model::sketch_presentation::ViewportSketchPreview {
+    oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
         plane,
         geometry: Box::new(preview.geometry),
         members: preview.members,

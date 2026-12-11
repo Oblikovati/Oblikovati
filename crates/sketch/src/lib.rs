@@ -7,6 +7,7 @@
 mod codec;
 mod document_sketch;
 mod kernel;
+mod presentation;
 mod reservations;
 mod settings;
 mod sketch;
@@ -121,6 +122,9 @@ pub mod legacy {
     }
     pub mod planar_spline {
         pub use crate::kernel::planar_spline::*;
+    }
+    pub mod presentation {
+        pub use crate::presentation::*;
     }
     pub mod projection {
         pub use crate::kernel::projection::*;

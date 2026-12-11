@@ -8,6 +8,7 @@ use crate::{HeadSketchEdit, sketch_tool::SketchToolState};
 use oblikovati_gui::{
     GuiEquationCurveField, GuiSketchEquationCurveAction, GuiSketchEquationCurveStatus,
 };
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{
@@ -16,7 +17,6 @@ use oblikovati_model::{
         evaluate_sketch_equation_curve, format_bound_with_unit,
     },
 };
-use oblikovati_viewport::ViewportSketchPreview;
 
 /// Session-scoped 2D Equation Curve settings remembered across invocations.
 #[derive(Clone, Debug)]

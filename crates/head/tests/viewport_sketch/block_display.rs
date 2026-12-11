@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_model::document_sketch::SketchBlockInstance;
-use oblikovati_viewport::{ViewportSketchBlock, ViewportSketchSelection};
+use oblikovati_model::sketch_presentation::{ViewportSketchBlock, ViewportSketchSelection};
 
 fn block_packet() -> ViewportSketchDisplay {
     let mut geometry = Sketch2D::default();

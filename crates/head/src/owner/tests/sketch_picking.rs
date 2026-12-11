@@ -253,7 +253,7 @@ fn move_candidate_follows_geometry_selection_stage_without_selecting() {
     let candidate = owner.sketch_tool_candidate([50, 0], &window).unwrap();
     assert!(matches!(
         candidate,
-        Some(oblikovati_viewport::ViewportSketchHover { .. })
+        Some(oblikovati_model::sketch_presentation::ViewportSketchHover { .. })
     ));
     assert_eq!(selection(&mut owner).count, 0);
     deliver(&mut owner, &[button([50, 0], true)]);

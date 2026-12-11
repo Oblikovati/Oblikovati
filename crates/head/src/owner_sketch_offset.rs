@@ -7,8 +7,8 @@ use oblikovati_gui::{
     GuiSketchOffsetStatus,
 };
 use oblikovati_model::sketch::SketchEntityId;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_session::sketch_offset_math::{plan_sketch_offset, pointer_offset_distance};
-use oblikovati_viewport::ViewportSketchPreview;
 
 pub(super) const SELECT_CURVE_PROMPT: &str = "Offset: Select curve to offset";
 pub(super) const SELECT_MORE_PROMPT: &str =

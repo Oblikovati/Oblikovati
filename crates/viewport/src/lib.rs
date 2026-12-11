@@ -177,8 +177,12 @@ mod gui_render;
 ))]
 pub use gui_render::{GuiFrameCompiler, compile_gui_frame};
 
-mod sketch_preview;
-pub use sketch_preview::ViewportSketchPreview;
+mod sketch_overlay;
+pub use sketch_overlay::{
+    ViewportLineStyle, ViewportPointStyle, ViewportSketchOverlay, ViewportSketchOverlaySource,
+    ViewportSketchPreviewSource, ViewportSketchPrimitive, ViewportSketchRenderDecline,
+    ViewportSketchRenderItem,
+};
 mod spatial_preview;
 pub use spatial_preview::ViewportSpatialPreview;
 
@@ -197,12 +201,6 @@ mod sketch_camera;
     target_arch = "wasm32"
 ))]
 pub use camera_transition::ViewportCameraTransition;
-
-mod sketch_display;
-pub use sketch_display::{
-    ViewportSketchBlock, ViewportSketchCurvature, ViewportSketchDecline, ViewportSketchDisplay,
-    ViewportSketchFeedback, ViewportSketchHover, ViewportSketchSelection,
-};
 
 mod sketch_palette;
 pub use sketch_palette::ViewportSketchPalette;

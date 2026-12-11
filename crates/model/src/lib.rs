@@ -42,6 +42,7 @@ pub mod surfacing;
 
 pub mod document_sketch;
 pub mod sketch;
+pub use oblikovati_sketch::legacy::presentation as sketch_presentation;
 pub mod spatial_sketch;
 
 pub mod sketch_settings;

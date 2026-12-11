@@ -28,13 +28,13 @@ impl NativeHeadWindow {
             .and_then(|scene| scene.source)
             .map(|(document, _)| document)
             == commands.document;
-        let empty = oblikovati_viewport::ViewportSketchSelection::default();
+        let empty = oblikovati_model::sketch_presentation::ViewportSketchSelection::default();
         let selected = if matching_document {
             &commands.sketch_selection
         } else {
             &empty
         };
-        self.view.set_sketch_selection(selected)
+        self.sketch_overlay.set_selection(&mut self.view, selected)
     }
 
     pub(super) fn apply_navigation_inputs(

@@ -5,6 +5,7 @@ use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::SketchRectangularPatternRequest as PatReq,
     sketch::{SketchConstraintId, SketchEntityId as Eid, SketchPlane},
+    sketch_presentation::{ViewportSketchFeedback, ViewportSketchHover, ViewportSketchPreview},
 };
 impl<
     O: TransactionObserver,
@@ -22,12 +23,12 @@ impl<
         &mut self,
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchHover>, String> {
+    ) -> Result<Option<ViewportSketchHover>, String> {
         self.resolve_tool_candidate(pixel, window).map(|feedback| {
             feedback.and_then(|value| match value {
-                oblikovati_viewport::ViewportSketchFeedback::Entities(hover) => Some(hover),
-                oblikovati_viewport::ViewportSketchFeedback::Point { .. }
-                | oblikovati_viewport::ViewportSketchFeedback::BlockMember { .. } => None,
+                ViewportSketchFeedback::Entities(hover) => Some(hover),
+                ViewportSketchFeedback::Point { .. }
+                | ViewportSketchFeedback::BlockMember { .. } => None,
             })
         })
     }
@@ -35,7 +36,7 @@ impl<
         &mut self,
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+    ) -> Result<Option<ViewportSketchFeedback>, String> {
         self.resolve_tool_candidate(pixel, window)
     }
     fn set_part_options_from_gui(
@@ -479,7 +480,7 @@ impl<
     fn sketch_edit(&self) -> Option<crate::HeadSketchEdit> {
         self.active_sketch_edit()
     }
-    fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
+    fn sketch_preview(&self) -> Option<ViewportSketchPreview> {
         self.build_sketch_preview()
     }
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {

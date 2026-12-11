@@ -18,8 +18,10 @@ fn point_tool_preview_uses_the_same_authored_role_and_geometry_as_commit() {
                 .points()
                 .is_empty()
         );
-        let oblikovati_viewport::ViewportSketchPreview::Resolved {
-            geometry, members, ..
+        let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+            geometry,
+            members,
+            ..
         } = owner.sketch_preview().unwrap()
         else {
             panic!("expected Point preview resolved through model authoring");
@@ -44,8 +46,10 @@ fn point_format_toggle_refreshes_the_stationary_pointer_preview_before_commit() 
     deliver(&mut owner, &[motion([30, 40])]);
     for center in [true, false, true] {
         owner.toggle_center_point_format_from_gui().unwrap();
-        let oblikovati_viewport::ViewportSketchPreview::Resolved {
-            geometry, members, ..
+        let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+            geometry,
+            members,
+            ..
         } = owner.sketch_preview().unwrap()
         else {
             panic!("expected resolved preview after role toggle");
@@ -69,8 +73,10 @@ fn point_tool_preview_uses_the_same_acquired_vertex_as_click() {
         .place_sketch_tool_from_gui(oblikovati_gui::GuiSketchTool::Point)
         .unwrap();
     deliver(&mut owner, &[motion([31, 40])]);
-    let oblikovati_viewport::ViewportSketchPreview::Resolved {
-        geometry, members, ..
+    let oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+        geometry,
+        members,
+        ..
     } = owner.sketch_preview().unwrap()
     else {
         panic!("expected an acquired Point preview");

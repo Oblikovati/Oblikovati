@@ -244,8 +244,10 @@ fn solved_preview_has_commit_geometry_and_does_not_reserve_live_identities() {
         .high_water();
     enter_expression(&mut owner, "size", ViewportPhysicalKey::Tab);
     enter_expression(&mut owner, "size", ViewportPhysicalKey::Tab);
-    let Some(oblikovati_viewport::ViewportSketchPreview::Resolved {
-        geometry, members, ..
+    let Some(oblikovati_model::sketch_presentation::ViewportSketchPreview::Resolved {
+        geometry,
+        members,
+        ..
     }) = owner.sketch_preview()
     else {
         panic!("locked rectangle: expected solved private preview");

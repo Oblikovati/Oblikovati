@@ -3,13 +3,12 @@
 use crate::owner::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::{GuiSketchPolygonAction, GuiSketchPolygonMode, GuiSketchPolygonStatus};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{SketchPlacementRecipe, SketchPolygonSeed},
 };
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportSketchPreview,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportKey};
 
 const MIN_SIDES: i64 = 3;
 const MAX_SIDES: i64 = 120;

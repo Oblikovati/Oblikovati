@@ -6,7 +6,7 @@ use oblikovati_gui::{
     GuiSketchRotateStage, GuiSketchRotateStatus,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchEntityId};
-use oblikovati_viewport::ViewportSketchPreview;
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 #[path = "owner_sketch_rotate_constraints.rs"]
 mod constraints;
 #[path = "owner_sketch_rotate_input.rs"]

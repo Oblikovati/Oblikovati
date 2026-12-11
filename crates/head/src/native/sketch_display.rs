@@ -61,21 +61,21 @@ impl NativeHeadWindow {
 impl NativeHeadWindow {
     pub(super) fn update_tool_hover(
         &mut self,
-        hover: Option<&oblikovati_viewport::ViewportSketchHover>,
+        hover: Option<&oblikovati_model::sketch_presentation::ViewportSketchHover>,
     ) -> Result<bool, String> {
         let feedback = hover
             .cloned()
-            .map(oblikovati_viewport::ViewportSketchFeedback::Entities);
+            .map(oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities);
         self.update_tool_feedback(feedback.as_ref())
     }
     pub(super) fn update_tool_feedback(
         &mut self,
-        feedback: Option<&oblikovati_viewport::ViewportSketchFeedback>,
+        feedback: Option<&oblikovati_model::sketch_presentation::ViewportSketchFeedback>,
     ) -> Result<bool, String> {
         let next = feedback.cloned();
         let changed = self
-            .view
-            .set_sketch_feedback(self.glyph_hover.as_ref().or(next.as_ref()))?;
+            .sketch_overlay
+            .set_feedback(&mut self.view, self.glyph_hover.as_ref().or(next.as_ref()))?;
         self.tool_hover = next;
         Ok(changed)
     }
@@ -90,13 +90,14 @@ impl NativeHeadWindow {
         if changed {
             self.view.set_spatial_preview(None)?;
             self.presented_spatial_source = None;
-            self.view.set_sketch_feedback(None)?;
+            self.sketch_overlay.set_feedback(&mut self.view, None)?;
             self.glyph_hover = None;
             self.glyph_target = None;
             self.glyph_candidates = None;
             self.tool_hover = None;
         }
-        self.view.set_sketch_display(&update.sketches)?;
+        self.sketch_overlay
+            .set_display(&mut self.view, &update.sketches)?;
         if changed {
             self.refresh_presentation_bounds()?;
         }
@@ -117,16 +118,16 @@ impl NativeHeadWindow {
         let next = hover
             .filter(|value| !value.related.is_empty())
             .map(|value| {
-                oblikovati_viewport::ViewportSketchFeedback::Entities(
-                    oblikovati_viewport::ViewportSketchHover {
+                oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities(
+                    oblikovati_model::sketch_presentation::ViewportSketchHover {
                         sketch: value.sketch,
                         entities: value.related.clone(),
                     },
                 )
             });
         let changed = self
-            .view
-            .set_sketch_feedback(next.as_ref().or(self.tool_hover.as_ref()))?;
+            .sketch_overlay
+            .set_feedback(&mut self.view, next.as_ref().or(self.tool_hover.as_ref()))?;
         self.glyph_hover = next;
         Ok(changed)
     }
@@ -139,8 +140,8 @@ impl NativeHeadWindow {
     /// Example: `window.sketch_display_declines()?` to identify unsupported entities.
     pub fn sketch_display_declines(
         &self,
-    ) -> Result<&[oblikovati_viewport::ViewportSketchDecline], String> {
-        self.view.sketch_display_declines()
+    ) -> Result<Vec<oblikovati_model::sketch_presentation::ViewportSketchDecline>, String> {
+        self.sketch_overlay.declines(&self.view)
     }
     pub(super) fn sketch_display_title(&self) -> Result<String, String> {
         let Some(scene) = self
@@ -156,7 +157,7 @@ impl NativeHeadWindow {
             scene.sketches.len(),
             scene.plane_declines.len() + scene.block_declines.len() + declines.len()
         );
-        append_failure_names(&mut title, scene, declines);
+        append_failure_names(&mut title, scene, &declines);
         Ok(title)
     }
 }
@@ -164,7 +165,7 @@ impl NativeHeadWindow {
 fn append_failure_names(
     title: &mut String,
     scene: &crate::HeadSketchSceneUpdate,
-    declines: &[oblikovati_viewport::ViewportSketchDecline],
+    declines: &[oblikovati_model::sketch_presentation::ViewportSketchDecline],
 ) {
     if let Some((sketch, cause)) = scene.plane_declines.first() {
         title.push_str(&format!(" - sketch {}: {cause}", sketch.0));

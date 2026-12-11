@@ -4,13 +4,13 @@ use super::{ScaleStage, SketchScaleState};
 use oblikovati_gui::{
     GuiPromptMode, GuiScalePromptFrequency, GuiSketchScaleDimPolicy, GuiSketchScaleGeomPolicy,
 };
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
 use oblikovati_model::{
     parameter::ParameterCollection,
     quantity::Dimension,
     sketch::{PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId},
 };
 use oblikovati_session::SketchScaleOptions;
-use oblikovati_viewport::ViewportSketchPreview;
 use std::collections::BTreeSet;
 
 /// Inspect driving dimensions and external geometric constraints affecting the selected entities.

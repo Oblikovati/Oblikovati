@@ -10,7 +10,8 @@ use oblikovati_gui::GuiSketchCircularPatternStage;
 use oblikovati_model::sketch::{
     Sketch2D, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryRegion,
 };
-use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::ViewportEvent;
 
 impl_desktop_owner! {
     pub(in crate::owner::sketch_interaction) fn process_sketch_circular_pattern(

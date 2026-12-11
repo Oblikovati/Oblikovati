@@ -246,7 +246,7 @@ impl_desktop_owner! {
         edit: crate::HeadSketchEdit,
         pixel: [i32; 2],
         window: &dyn HeadWindow,
-    ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+    ) -> Result<Option<oblikovati_model::sketch_presentation::ViewportSketchFeedback>, String> {
         if let Some(SketchToolState::Measure(tool)) = self.sketch_tool.as_ref()
             && !self.sketch_context_valid(edit.document, edit.sketch, tool.generation)
         {
@@ -259,21 +259,21 @@ impl_desktop_owner! {
             _ => false,
         });
         Ok(pick.map(|pick| match pick {
-            MeasurePick::Curve(entity) => oblikovati_viewport::ViewportSketchFeedback::Entities(
-                oblikovati_viewport::ViewportSketchHover {
+            MeasurePick::Curve(entity) => oblikovati_model::sketch_presentation::ViewportSketchFeedback::Entities(
+                oblikovati_model::sketch_presentation::ViewportSketchHover {
                     sketch: edit.sketch,
                     entities: vec![entity],
                 },
             ),
             MeasurePick::BlockCurve { instance, member } => {
-                oblikovati_viewport::ViewportSketchFeedback::BlockMember {
+                oblikovati_model::sketch_presentation::ViewportSketchFeedback::BlockMember {
                     sketch: edit.sketch,
                     instance,
                     member,
                 }
             }
             MeasurePick::Point(position) | MeasurePick::Middle(position) => {
-                oblikovati_viewport::ViewportSketchFeedback::Point {
+                oblikovati_model::sketch_presentation::ViewportSketchFeedback::Point {
                     sketch: edit.sketch,
                     position,
                 }

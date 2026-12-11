@@ -20,7 +20,7 @@ fn unsupported_window_accepts_clear_but_refuses_committed_sketches() {
     assert!(window.calls.is_empty());
 }
 fn nonempty_update() -> crate::HeadSketchSceneUpdate {
-    let packet = oblikovati_viewport::ViewportSketchDisplay {
+    let packet = oblikovati_model::sketch_presentation::ViewportSketchDisplay {
         text_declines: Vec::new(),
         working_scale: 1.,
         sketch: oblikovati_model::document_sketch::DocumentSketchId(3),

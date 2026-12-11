@@ -5,7 +5,8 @@ use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_api::{client::Client, wire::TransformSketchArgs};
 use oblikovati_gui::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus};
 use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
+use oblikovati_model::sketch_presentation::ViewportSketchPreview;
+use oblikovati_viewport::ViewportEvent;
 
 #[path = "owner_sketch_copy_extras.rs"]
 mod extras;
