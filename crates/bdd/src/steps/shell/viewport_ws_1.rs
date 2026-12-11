@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Application / Shell step bindings (`viewport_ws_1`, #4307).
+
+use super::driver;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[given(
+    "a disposable copy of `fixtures/cad/docking-visible-solid-current.opd` is open in a fresh MCAD Software session"
+)]
+#[given("the solid body is visible and the user selects the View ribbon")]
+#[then(
+    "the Visibility panel offers Object Visibility, Center of Gravity, Analysis, mate glyph visibility, Slice Graphics and section view"
+)]
+#[then("Slice Graphics is disabled in the observed non-sketch-editing part context")]
+#[given("no physical-property update has been requested for this document instance")]
+#[given("the center-of-gravity update prompt is configured to always show")]
+#[given("the part center of gravity is out of date")]
+#[when("I activate Center of Gravity")]
+#[when("I activate Center of Gravity again")]
+#[then("a modal asks whether to update the center of gravity")]
+#[then("it offers OK and Cancel and a message preference selector")]
+#[then("a colored center-of-gravity triad is displayed on the model")]
+#[then("the triad is hidden")]
+#[given(
+    "the user chooses Zebra on the Inspect ribbon, leaves All selected and accepts the Zebra Analysis dialog"
+)]
+#[given(
+    "the user selects the View ribbon and activates Analysis to turn the new analysis display off"
+)]
+#[given("a zebra analysis is available and its display is off")]
+#[when("I activate Analysis")]
+#[when("I activate Analysis again")]
+#[then("the solid displays black and white analysis bands")]
+#[then("the browser marks that analysis On")]
+#[then("the bands disappear")]
+#[then("the browser marks that analysis Off")]
+#[given("the part has no visible mate glyphs")]
+#[when("I activate mate glyph visibility")]
+#[then("no mate glyph appears in the viewport")]
+#[given("an active sketch with lines, arcs and circles")]
+#[when("the user presses Ctrl+A")]
+#[then("every sketch entity is selected and the status reports the count")]
+#[then("pressing Delete removes them all")]
+#[given("an active sketch with several entities")]
+#[when("the user drags a window around part of the sketch")]
+#[then("the entities fully inside the window are selected and the others are not")]
+#[given(
+    "`features/application/viewport-entity-selection/spatial-line-and-point.opd` is open with 3D Sketch1 visible"
+)]
+#[given(
+    "`features/application/viewport-entity-selection/spatial-line-and-point.opd` is open with the 3D Sketch1 line visible and unselected"
+)]
+#[given("its straight line has an exposed endpoint")]
+#[when("the user clicks the endpoint")]
+#[when("the user clicks a span of the curve")]
+#[given("the MCAD Software is editing a 3D sketch with no other command or modal dialog active")]
+#[given(
+    "`features/application/viewport-entity-selection/spatial-line-and-point.opd` is open with the 3D Sketch6 point visible and exposed"
+)]
+#[when("the user clicks near the point")]
+fn viewport_ws_step_1(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:1");
+}
+
+#[then("the pick cue identifies \"1. Point (3D Sketch6)\"")]
+#[given(
+    "`features/application/viewport-entity-selection/spatial-line-and-point.opd` is open with 3D Sketch1 active"
+)]
+#[given("its straight segment is visible and exposed")]
+#[then(
+    "the radial menu includes \"Create 3D Line\", \"Bend\", \"Three Point Arc\", \"Helical Curve\", \"General Dimension\", and \"Finish 3D Sketch\""
+)]
+#[then(
+    "a standard context menu includes \"Repeat Construction\", \"Edit 3D Sketch\", \"Properties...\", \"Measure\", and \"Export Object\""
+)]
+#[then("both context menus close")]
+#[given("the MCAD Software is in the part modeling workspace")]
+#[given(
+    "the MCAD Software is in the part modeling workspace with no command or modal dialog active"
+)]
+#[given("`fixtures/cad/docking-visible-solid-current.opd` is open with an unselected front face")]
+#[given(
+    "`fixtures/cad/docking-visible-solid-current.opd` is open with an unselected visible front face"
+)]
+#[given("`fixtures/cad/docking-visible-solid-current.opd` is open with a solid face selected")]
+#[when("the user clicks an unoccupied region of the face")]
+#[when("the user clicks the face")]
+#[then("the face appears teal with a bright green boundary")]
+#[then("the pick cue identifies \"1. Face\"")]
+#[then("the viewport identifies the selected entity and shows a distinct selected state")]
+#[then("a compact contextual toolbar appears beside the pointer")]
+#[when("the user right-clicks the face")]
+#[then("a standard context menu appears")]
+#[then("a radial shortcut menu appears near the pointer")]
+#[then(
+    "the radial menu includes \"Extrude\", \"Select Other...\", \"Select Tangencies\", and \"New Sketch\""
+)]
+#[then("the standard menu includes \"Properties\" and \"Export Face As...\"")]
+#[when("the user left-clicks empty viewport space")]
+#[then("the entity returns to its neutral appearance")]
+#[then("the contextual selection cue closes")]
+#[then("the selection and its cue are cleared")]
+#[given(
+    "the MCAD Software displays fixture \"viewport-selection-solid.ipt\" in the part modeling workspace"
+)]
+#[given("the full navigation wheel is visible in the MCAD Software")]
+#[given("its big wheel size preference is Normal")]
+#[when("I open the wheel options and choose Large for big wheel size")]
+#[when("the user opens the wheel options and chooses Large for big wheel size")]
+#[then("the options dialog closes")]
+#[then("the full wheel appears larger than before")]
+#[when("I reopen wheel options")]
+#[when("the user reopens wheel options")]
+#[then("the big wheel size field displays Large")]
+#[when("I choose Normal for big wheel size and click OK")]
+#[when("the user chooses Normal for big wheel size and clicks OK")]
+#[then("the full wheel returns to its previous apparent size")]
+#[then("the wheel closes")]
+fn viewport_ws_step_2(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:2");
+}
+
+#[given("`fixtures/cad/main-window-frame-start.opd` is open and active in the MCAD Software")]
+#[given("the home view has a known three-face orientation")]
+#[given("the current view differs from the home view")]
+#[when("I right-click the wheel and choose Go Home")]
+#[when("the user right-clicks the wheel and chooses Go Home")]
+#[then("the block returns to the known home orientation")]
+#[given("the full navigation wheel is open in the MCAD Software")]
+#[given("its wheel opacity preference is 50%")]
+#[when("I open the wheel options and choose 90% wheel opacity")]
+#[when("the user opens the wheel options and chooses 90% wheel opacity")]
+#[then("the options dialog closes and the wheel remains visible")]
+#[when("I reopen the wheel options")]
+#[when("the user reopens the wheel options")]
+#[then("the wheel opacity field displays 90%")]
+#[when("I choose 50% wheel opacity and click OK")]
+#[when("the user chooses 50% wheel opacity and clicks OK")]
+#[given("the Mini View Object Wheel is open in the MCAD Software")]
+#[given("the mini wheel size preference is Normal")]
+#[when("I open wheel options and choose Extra Large for mini wheel size")]
+#[when("the user opens wheel options and chooses Extra Large for mini wheel size")]
+#[then("the mini wheel appears larger than before")]
+#[when("I choose Normal for mini wheel size and click OK")]
+#[when("the user chooses Normal for mini wheel size and clicks OK")]
+#[then("the mini wheel returns to its earlier apparent size")]
+#[when("I choose Full Navigation Wheel from the wheel menu")]
+#[when("the user chooses Full Navigation Wheel from the wheel menu")]
+#[given("Show Tool Tips is enabled in wheel options")]
+#[when("I open wheel options and clear Show Tool Tips")]
+#[when("the user opens wheel options and clear Show Tool Tips")]
+#[then("Show Tool Tips is unchecked")]
+#[when("I select Show Tool Tips and click OK")]
+#[when("the user selects Show Tool Tips and clicks OK")]
+#[given("the full navigation wheel was the last command used")]
+#[given("the wheel is closed")]
+#[when("I right-click the model viewport")]
+#[when("the user right-clicks the model viewport")]
+#[then("the context menu offers to repeat the navigation wheel command")]
+#[when("I choose the repeat navigation wheel command")]
+#[when("the user chooses the repeat navigation wheel command")]
+#[then("the full navigation wheel appears over the model")]
+fn viewport_ws_step_3(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:3");
+}
+
+#[given("the full navigation wheel is the selected wheel layout")]
+#[when("I open the navigation wheel from the navigation bar")]
+#[when("the user opens the navigation wheel from the navigation bar")]
+#[when("I click within the viewport")]
+#[when("the user clicks within the viewport")]
+#[then("a circular navigation wheel is visible over the model")]
+#[then("the wheel offers Zoom, Orbit, Pan, Rewind, Center, Walk, Look and Up Down")]
+#[when("I right-click the navigation wheel")]
+#[when("the user right-clicks the navigation wheel")]
+#[when("I right-click the wheel")]
+#[when("the user right-clicks the wheel")]
+#[then("its menu marks Full Navigation Wheel as selected")]
+#[then("the menu offers alternate mini and basic wheel layouts")]
+#[then("the menu offers Go Home, Fit to Window, Restore Original Center, Options and Close Wheel")]
+#[when("I choose Close Wheel")]
+#[when("the user chooses Close Wheel")]
+#[then("the wheel and its menu disappear")]
+#[then("the wheel disappears")]
+#[then("the model remains visible in the same apparent view")]
+#[given("the full navigation wheel is open over a visible model in the MCAD Software")]
+#[given("the full navigation wheel is open over a model in the MCAD Software")]
+#[when("I right-click the wheel and choose Basic View Object Wheel")]
+#[when("the user right-clicks the wheel and chooses Basic View Object Wheel")]
+#[then("the wheel shows Center, Zoom, Rewind and Orbit controls")]
+#[then("Basic View Object Wheel is marked as the selected layout")]
+#[when("I choose Basic Tour Building Wheel")]
+#[when("the user chooses Basic Tour Building Wheel")]
+#[then("the wheel shows Forward, Look, Rewind and Up Down controls")]
+#[then("Basic Tour Building Wheel is marked as the selected layout")]
+#[when("I choose Full Navigation Wheel")]
+#[when("the user chooses Full Navigation Wheel")]
+#[when("I right-click the wheel and choose Mini View Object Wheel")]
+#[when("the user right-clicks the wheel and chooses Mini View Object Wheel")]
+#[then("a small segmented circular wheel appears")]
+#[then("a small segmented circular wheel remains visible")]
+#[then("the hovered segment is identified as Rewind")]
+#[when("I right-click the wheel and choose Mini Tour Building Wheel")]
+#[when("the user right-clicks the wheel and chooses Mini Tour Building Wheel")]
+#[then("Mini Tour Building Wheel is marked as the selected layout")]
+#[when("I choose Mini Full Navigation Wheel")]
+fn viewport_ws_step_4(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:4");
+}
+
+#[when("the user chooses Mini Full Navigation Wheel")]
+#[then("a small circular wheel with more segments appears")]
+#[then("Mini Full Navigation Wheel is marked as the selected layout")]
+#[given("the saved mini wheel size is Normal")]
+#[when("I open Options from the wheel context menu")]
+#[when("the user opens Options from the wheel context menu")]
+#[when("I reopen Options from the wheel context menu")]
+#[when("the user reopens Options from the wheel context menu")]
+#[then("the dialog shows tool message and tool tip controls")]
+#[then("it shows mini wheel size, big wheel size and wheel opacity controls")]
+#[then("it shows navigation options and a walk speed factor slider")]
+#[when("I open the mini wheel size list")]
+#[when("the user opens the mini wheel size list")]
+#[then("it offers Small, Normal, Large and Extra Large")]
+#[when("I choose Extra Large")]
+#[when("the user chooses Extra Large")]
+#[then("the mini wheel size field displays Extra Large")]
+#[then("the mini wheel size field displays Normal")]
+#[when("I click Cancel and press Escape")]
+#[when("the user clicks Cancel and presses Escape")]
+#[then("the options dialog and wheel are closed")]
+#[given("the navigation wheel options dialog is open in the MCAD Software")]
+#[when("I open the big wheel size list")]
+#[when("the user opens the big wheel size list")]
+#[then("it offers Small, Normal and Large")]
+#[when("I dismiss that list and open the wheel opacity list")]
+#[when("the user dismisses that list and opens the wheel opacity list")]
+#[then("it offers 25%, 50%, 75% and 90%")]
+#[when("I dismiss the list and click Cancel")]
+#[when("the user dismisses the list and clicks Cancel")]
+#[then("the options dialog closes and the navigation wheel remains visible")]
+#[given("a single rectangular block appears small in an active part in the MCAD Software")]
+#[given("the full navigation wheel is open")]
+#[when("I right-click the wheel and choose Fit to Window")]
+#[when("the user right-clicks the wheel and chooses Fit to Window")]
+#[then("the wheel remains open")]
+#[then("the navigation wheel remains open")]
+#[then("the wheel closes and the status area displays Ready")]
+#[given(
+    "`fixtures/cad/body-properties-start.opd` is open with its rectangular solid visible in the active part in the MCAD Software"
+)]
+#[given(
+    "`fixtures/cad/body-properties-start.opd` is open with a rectangular face oriented toward the viewer in the active part in the MCAD Software"
+)]
+fn viewport_ws_step_5(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:5");
+}
+
+#[given(
+    "`fixtures/cad/docking-visible-solid-current.opd` is open with a rectangular face oriented toward the viewer in the active part in the MCAD Software"
+)]
+#[given(
+    "`fixtures/cad/body-properties-start.opd` is open with its solid at an inclined orientation in the MCAD Software"
+)]
+#[given(
+    "`fixtures/cad/docking-visible-solid-current.opd` is open with its solid at an inclined orientation in the MCAD Software"
+)]
+#[when("I select the orbit control on the navigation bar")]
+#[when("the user selects the orbit control on the navigation bar")]
+#[then("the status area indicates free rotation")]
+#[when("I move through the viewport using a drag gesture")]
+#[when("the user moves through the viewport using a drag gesture")]
+#[then("a circular guide with a central cross and radial marks is visible over the viewport")]
+#[then("a circular rotation guide appears over the viewport")]
+#[when("I open the context menu in the viewport")]
+#[when("the user opens the context menu in the viewport")]
+#[then("it offers Done, OK, Home View, Pan, Zoom and Previous View")]
+#[then("the circular guide disappears")]
+#[then("the guide disappears")]
+#[when("I open the orbit menu on the navigation bar")]
+#[when("the user opens the orbit menu on the navigation bar")]
+#[when("I reopen the orbit menu")]
+#[when("the user reopens the orbit menu")]
+#[then("the menu offers Orbit, Constrained Orbit and Rotate at Angle")]
+#[when("I choose Constrained Orbit")]
+#[when("the user chooses Constrained Orbit")]
+#[then("Constrained Orbit is marked as the selected action")]
+#[given("a rectangular block is visible face-on in an active part in the MCAD Software")]
+#[when("I choose Rotate at Angle from the orbit menu")]
+#[when("the user chooses Rotate at Angle from the orbit menu")]
+#[then("an incremental view rotation dialog opens")]
+#[then("it contains an increment field, six direction buttons, Reset, OK and Cancel")]
+#[then("the increment field displays 10")]
+#[when("the increment field displays 10")]
+#[when("I click the first direction button")]
+#[when("the user clicks the first direction button")]
+#[when("I click the first direction button again")]
+#[when("the user clicks the first direction button again")]
+#[then("the visible view changes while the dialog remains open")]
+#[when("the user clicks Reset")]
+#[then("the original face-on view is restored")]
+#[when("I click Cancel")]
+#[then("the changed view remains visible")]
+#[given("a rectangular block is visible at an inclined orientation in the MCAD Software")]
+fn viewport_ws_step_6(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:6");
+}
+
+#[given("the incremental view rotation dialog is open with increment 10")]
+#[when("I click the second direction button")]
+#[when("the user clicks the second direction button")]
+#[then("the block view changes")]
+#[when("I click the first direction button once")]
+#[when("the user clicks the first direction button once")]
+#[then("the block returns to its initial apparent orientation")]
+#[then("the block remains visible in the same apparent orientation")]
+#[then("the dialog closes and the status area displays Ready")]
+#[when("I select Orbit on the navigation bar")]
+#[when("the user selects Orbit on the navigation bar")]
+#[given("Orbit is active with its circular guide visible")]
+#[when("I click Pan on the navigation bar")]
+#[when("the user clicks Pan on the navigation bar")]
+#[then("the circular orbit guide disappears")]
+#[when("I open the orbit context menu")]
+#[when("the user opens the orbit context menu")]
+#[given("animated view transitions are enabled")]
+#[then("the camera moves through visible intermediate orientations toward the Top view")]
+#[then("the model view and orientation control update consistently during the transition")]
+#[then("the camera settles with the block shown from the Top")]
+#[then("the active document and model geometry remain unchanged")]
+#[given("the orientation control has 50 percent inactive opacity")]
+#[when("I open the orientation control options and expand the inactive opacity list")]
+#[when("the user opens the orientation control options and expands the inactive opacity list")]
+#[then("the list offers 0, 25, 50, 75 and 100 percent")]
+#[when("I choose 100 percent and confirm the options")]
+#[when("the user chooses 100 percent and confirms the options")]
+#[when("I move the pointer away from the orientation control")]
+#[when("the user moves the pointer away from the orientation control")]
+#[when("I move the pointer away from the control")]
+#[when("the user moves the pointer away from the control")]
+#[then("the inactive control appears more opaque than at 50 percent")]
+#[when("I reopen the options, choose 50 percent and confirm")]
+#[when("the user reopens the options, chooses 50 percent and confirms")]
+#[then("the control returns to its earlier translucent appearance")]
+#[given("the block is displayed obliquely in Orthographic projection")]
+#[given("it is displayed obliquely in Orthographic projection")]
+#[when("I open the orientation control context menu")]
+#[when("I reopen the orientation control context menu")]
+fn viewport_ws_step_7(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:7");
+}
+
+#[when("I reopen the orientation control menu")]
+#[when("the user reopens the orientation control menu")]
+#[when("the user opens the orientation control context menu")]
+#[when("the user reopens the orientation control context menu")]
+#[then("Orthographic is marked as the current projection")]
+#[then("Perspective and Perspective with Ortho Faces are offered")]
+#[when("I choose Perspective")]
+#[when("the user chooses Perspective")]
+#[then("the block remains visible in an oblique view with a changed projection")]
+#[then("Perspective is marked as the current projection")]
+#[when("I choose Orthographic")]
+#[when("the user chooses Orthographic")]
+#[then("the block returns to its orthographic appearance")]
+#[when("I choose Perspective with Ortho Faces from the orientation control menu")]
+#[when("the user chooses Perspective with Ortho Faces from the orientation control menu")]
+#[when("I select Top on the orientation control")]
+#[when("the user selects Top on the orientation control")]
+#[then("the block is displayed face-on from the top")]
+#[then("Perspective with Ortho Faces is marked as the current mode")]
+#[then("the same part remains active in the top view")]
+#[given("a part is active in the MCAD Software with its Top view displayed")]
+#[given("the orientation compass is disabled")]
+#[when("I enable the compass and confirm the options")]
+#[when("the user enables the compass and confirms the options")]
+#[when("I disable the compass and confirm the options")]
+#[when("the user disables the compass and confirms the options")]
+#[then(
+    "a compass with north, east, south and west indicators appears around the orientation control"
+)]
+#[then("the part remains in the Top view")]
+#[when("I reopen the orientation control options")]
+#[when("the user reopens the orientation control options")]
+#[then("the compass option is checked and its north angle field is available")]
+#[then("the compass disappears")]
+#[then("the orientation control and the same part remain visible")]
+#[given("a rectangular block is active in the MCAD Software in Top view")]
+#[given("the compass is disabled and its north angle is 0 degrees")]
+#[when("I enable the compass and enter 90 degrees as the north angle")]
+#[when("the user enables the compass and enters 90 degrees as the north angle")]
+#[when("I confirm the options")]
+#[when("the user confirms the options")]
+#[then("the compass is visible around the orientation control")]
+fn viewport_ws_step_8(world: &mut BddWorld) {
+    driver::verify_shell_live(world, "viewport_ws:8");
+}
