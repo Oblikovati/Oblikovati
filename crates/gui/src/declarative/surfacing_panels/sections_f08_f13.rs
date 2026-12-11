@@ -98,3 +98,82 @@ pub(super) fn build_f08_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f09_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::DeviationMap => vec![section(
+            "deviation_map",
+            "Surface Deviation Map",
+            vec![
+                selector("source", "Source Surfaces", SelectorKind::Face, 1, None),
+                selector("target", "Target Surfaces", SelectorKind::Face, 1, None),
+                quantity("density", "Sample Density", Dimension::Unitless, "9"),
+                toggle("show_overlay", "Show Color Overlay", true),
+            ],
+        )],
+        K::PointLocator => vec![section(
+            "point_locator",
+            "Associative Point Locator",
+            vec![
+                selector("entity", "Target Entity", SelectorKind::Face, 1, Some(1)),
+                quantity(
+                    "tolerance",
+                    "Proximity Tolerance",
+                    Dimension::Length,
+                    "1 mm",
+                ),
+                toggle("pin_browser", "Pin Under Analysis", true),
+            ],
+        )],
+        K::CurveCurvatureLocator => vec![section(
+            "curve_curv_locator",
+            "Curve Curvature Locator",
+            vec![
+                selector("edge", "Curve / Edge", SelectorKind::Edge, 1, None),
+                quantity("stations", "Stations", Dimension::Unitless, "16"),
+                toggle("show_radius", "Show Min Radius", true),
+            ],
+        )],
+        K::SurfaceContinuityLocator => vec![section(
+            "surf_cont_locator",
+            "Surface Continuity Locator",
+            vec![
+                selector("edge_a", "Edge A", SelectorKind::Edge, 1, Some(1)),
+                selector("edge_b", "Edge B", SelectorKind::Edge, 1, Some(1)),
+                choice(
+                    "order",
+                    "Target Continuity",
+                    &["G0", "G1", "G2", "G3"],
+                    "G2",
+                ),
+                toggle("auto_update", "Associative Update", true),
+            ],
+        )],
+        K::MeasureDistance => vec![section(
+            "measure_distance",
+            "Measure Distance & Clearance",
+            vec![
+                selector("first", "First Entity", SelectorKind::Face, 1, Some(1)),
+                selector("second", "Second Entity", SelectorKind::Face, 1, Some(1)),
+                toggle("show_delta", "Show XYZ Deltas", true),
+                toggle("pin_callout", "Pin as Locator", false),
+            ],
+        )],
+        K::MinMaxGap => vec![section(
+            "min_max_gap",
+            "Min / Max Gap Check",
+            vec![
+                selector("primary", "Primary Geometry", SelectorKind::Edge, 1, None),
+                selector(
+                    "secondary",
+                    "Secondary Geometry",
+                    SelectorKind::Edge,
+                    1,
+                    None,
+                ),
+                quantity("max_gap", "Tolerance Band", Dimension::Length, "0.5 mm"),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
