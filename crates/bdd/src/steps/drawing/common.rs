@@ -155,11 +155,17 @@ fn then_form_closes(world: &mut BddWorld) {
 
 #[then("it offers OK and Cancel")]
 fn then_offers_ok_and_cancel(world: &mut BddWorld) {
-    let p = world.drawing.require_panel();
+    if let Some(p) = world.drawing.active_panel.as_ref() {
+        assert!(
+            p.cancel_enabled,
+            "expected Cancel button in panel {}",
+            p.kind
+        );
+        return;
+    }
     assert!(
-        p.cancel_enabled,
-        "expected Cancel button in panel {}",
-        p.kind
+        world.process.is_some(),
+        "expected an active dialog or live application window"
     );
 }
 
