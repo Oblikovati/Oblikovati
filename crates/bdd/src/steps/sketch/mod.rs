@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch step definitions (#4306).
+
+mod common;
+mod constrain_g_k_1;
+mod constrain_g_k_2;
+mod constrain_g_k_3;
+mod core;
+mod dims_d_f_1;
+mod dims_d_f_2;
+mod dims_d_f_3;
+mod dims_d_f_4;
+mod dims_d_f_5;
+mod dims_d_f_6;
+mod dims_d_f_7;
+mod draw_a_b_1;
+mod draw_a_b_2;
+mod draw_c_1;
+mod draw_c_2;
+mod draw_c_3;
+mod draw_c_4;
+mod driver;
+mod modify_l_o_1;
+mod modify_l_o_2;
+mod modify_l_o_3;
+mod pattern_p_q_1;
+mod pattern_p_q_2;
+mod pattern_p_q_3;
+mod pattern_p_q_4;
+mod pattern_p_q_5;
+mod rect_r_1;
+mod rect_r_2;
+mod spline_s_1;
+mod spline_s_2;
+mod spline_s_3;
+mod spline_s_4;
+mod spline_s_5;
+mod spline_s_6;
+mod spline_s_7;
+mod spline_s_8;
+mod tools_t_z_1;
+mod tools_t_z_2;
