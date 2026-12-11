@@ -38,6 +38,9 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    pub(crate) datum_visibility: BTreeMap<u64, bool>,
+    pub(crate) sketch_settings: oblikovati_api::types::SketchSettings,
+    pub(crate) freeform_cages: BTreeMap<u64, crate::features::wire_freeform::FreeformCageState>,
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
@@ -250,6 +253,68 @@ impl PartDocument {
             model_states: Some(self.extras.model_states.clone()),
             ipart_factory: self.extras.ipart_factory.clone(),
         }
+    }
+
+    pub(crate) fn model_states_mut(&mut self) -> &mut ModelStateMembers {
+        &mut self.extras.model_states
+    }
+
+    pub(crate) fn design_views_mut(&mut self) -> &mut PartDesignViews {
+        &mut self.extras.design_views
+    }
+
+    pub(crate) fn project_active_model_state(&mut self) -> Result<(), DomainError> {
+        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    pub(crate) fn rename_feature(
+        &mut self,
+        id: crate::feature::FeatureId,
+        name: &str,
+    ) -> Result<(), DomainError> {
+        self.features
+            .rename(id, name)
+            .map_err(|e| validation_err("rename feature", e))?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    pub(crate) fn set_datum_visible(&mut self, id: u64, visible: bool) {
+        self.extras.datum_visibility.insert(id, visible);
+        self.bump_generation();
+    }
+
+    pub(crate) fn sketch_settings(&self) -> &oblikovati_api::types::SketchSettings {
+        &self.extras.sketch_settings
+    }
+
+    pub(crate) fn set_sketch_settings(&mut self, settings: oblikovati_api::types::SketchSettings) {
+        self.extras.sketch_settings = settings;
+        self.bump_generation();
+    }
+
+    pub(crate) fn freeform_cages(
+        &self,
+    ) -> &BTreeMap<u64, crate::features::wire_freeform::FreeformCageState> {
+        &self.extras.freeform_cages
+    }
+
+    pub(crate) fn freeform_cages_mut(
+        &mut self,
+    ) -> &mut BTreeMap<u64, crate::features::wire_freeform::FreeformCageState> {
+        self.bump_generation();
+        &mut self.extras.freeform_cages
+    }
+
+    pub(crate) fn allocate_id_wire(&mut self) -> Result<u64, DomainError> {
+        self.allocate_id()
+    }
+
+    pub(crate) fn mark_mutated(&mut self) {
+        self.bump_generation();
     }
 
     pub(super) fn allocate_id(&mut self) -> Result<u64, DomainError> {

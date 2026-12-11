@@ -256,3 +256,33 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
     );
     assert_eq!(closed.closed, 2);
 }
+
+#[test]
+fn wave8d6a_workspace_host_model_physical_props_and_part_parity() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SystemGuidSource;
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+    let _: DocumentInfo = call_ok(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        &json!({"type": "part", "name": "BoxPart"}),
+    );
+    let sk: CreateSketchResult = call_ok(&host, METHOD_SKETCH_CREATE, &json!({"plane": "XY"}));
+    let _: serde_json::Value = call_ok(
+        &host,
+        METHOD_SKETCH_RECTANGLE,
+        &json!({"sketchIndex": sk.sketch_index, "width": "20 mm", "height": "20 mm"}),
+    );
+    let _: serde_json::Value = call_ok(
+        &host,
+        METHOD_FEATURES_ADD,
+        &json!({"kind": "extrude", "args": {"sketchIndex": sk.sketch_index, "distance": "20 mm"}}),
+    );
+    let phys: oblikovati_api::types::PhysicalProperties =
+        call_ok(&host, METHOD_MODEL_PHYSICAL_PROPERTIES, &json!({}));
+    assert!(phys.volume > 0.0 && phys.area > 0.0);
+    let tree: ModelTreeResult = call_ok(&host, METHOD_MODEL_TREE, &json!({}));
+    assert_eq!(tree.bodies, 1);
+    let states: ModelStatesResult = call_ok(&host, METHOD_MODEL_STATES_LIST, &json!({}));
+    assert_eq!(states.model_states.unwrap().len(), 1);
+}

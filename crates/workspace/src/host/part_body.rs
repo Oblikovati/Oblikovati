@@ -3,15 +3,53 @@
 
 use super::{decode_wire_arguments, encode_wire_reply};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
-use oblikovati_api::{Error, contract::Material, wire::*};
+use oblikovati_api::{Error, contract::Material, types::PhysicalProperties, wire::*};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{AnalyticBodyProperties, PartFeatureKind, PartFeatureSlice};
+
+const METHOD_FEATURES_PERF: &str = "features.perf";
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_FEATURES_LIST,
     METHOD_FEATURES_ADD,
     METHOD_FEATURES_GET,
     METHOD_FEATURES_EDIT,
+    METHOD_FEATURES_DELETE,
+    METHOD_FEATURES_RENAME,
+    METHOD_FEATURES_REORDER,
+    METHOD_FEATURES_SET_SUPPRESSED,
+    METHOD_FEATURES_DEPENDENCIES,
+    METHOD_FEATURES_PERF,
+    METHOD_MODEL_TREE,
+    METHOD_MODEL_PHYSICAL_PROPERTIES,
+    METHOD_MODEL_STATES_LIST,
+    METHOD_MODEL_STATES_CREATE,
+    METHOD_MODEL_STATES_RENAME,
+    METHOD_MODEL_STATES_COPY,
+    METHOD_MODEL_STATES_ACTIVATE,
+    METHOD_MODEL_STATES_DELETE,
+    METHOD_MODEL_STATES_GET_TABLE,
+    METHOD_MODEL_STATES_SET_TABLE,
+    METHOD_MODEL_STATES_VERIFY_TABLE,
+    METHOD_PART_DESIGN_VIEWS_LIST,
+    METHOD_PART_DESIGN_VIEWS_COPY,
+    METHOD_PART_DESIGN_VIEWS_RENAME,
+    METHOD_PART_DESIGN_VIEWS_ACTIVATE,
+    METHOD_PART_DESIGN_VIEWS_CAPTURE_CAMERA,
+    METHOD_PART_DESIGN_VIEWS_GET_CAMERA,
+    METHOD_PART_DESIGN_VIEWS_SET_OPTIONS,
+    METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY,
+    METHOD_PART_DESIGN_VIEWS_SET_COLLECTION_VISIBILITY,
+    METHOD_DOCUMENT_GET_END_OF_PART,
+    METHOD_DOCUMENT_SET_END_OF_PART,
+    METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+    METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
+    METHOD_FREEFORM_SET_LEVEL,
+    METHOD_FREEFORM_MOVE_VERTICES,
+    METHOD_FREEFORM_CREASE_EDGES,
+    METHOD_FREEFORM_GET_CAGE,
+    METHOD_FREEFORM_CONVERT_TO_NURBS,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,
@@ -90,6 +128,9 @@ pub(super) fn try_dispatch(
     if method == METHOD_BODY_PHYSICAL_PROPS {
         return Some(body_properties(ws, request));
     }
+    if method == METHOD_MODEL_PHYSICAL_PROPERTIES {
+        return Some(model_physical_properties(ws));
+    }
     if method == METHOD_BODY_FACE_GEOMETRY {
         return Some(body_face_geometry(ws, request));
     }
@@ -128,6 +169,27 @@ fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
         .map_err(|e| Error(e.to_string()))?;
     let result = convert_mass_properties(&props, density)?;
     encode_wire_reply(&result)
+}
+
+fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
+    let id = active_part_id(ws)?;
+    let density = resolve_density(ws, id, 0.0, "")?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let props = evaluated
+        .solid_body_properties(0)
+        .map_err(|e| Error(e.to_string()))?;
+    let mass = convert_mass_properties(&props, density)?;
+    encode_wire_reply(&PhysicalProperties {
+        mass: mass.mass_g,
+        volume: mass.volume_mm3 / 1000.0,
+        area: mass.surface_area_mm2 / 100.0,
+        density: mass.density_g_cm3,
+        centroid: [
+            mass.centroid_x_mm / 10.0,
+            mass.centroid_y_mm / 10.0,
+            mass.centroid_z_mm / 10.0,
+        ],
+    })
 }
 
 fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
