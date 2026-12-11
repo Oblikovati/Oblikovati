@@ -59,6 +59,12 @@ pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
         | K::SurfaceContinuityLocator
         | K::MeasureDistance
         | K::MinMaxGap => super::sections_f08_f13::build_f09_sections(kind),
+        K::SubdPrimitive
+        | K::SubdExtrude
+        | K::SubdCrease
+        | K::SubdBridge
+        | K::SubdToNurbs
+        | K::SubdAlignToCurve => super::sections_f08_f13::build_f10_sections(kind),
     }
 }
 

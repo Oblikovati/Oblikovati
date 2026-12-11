@@ -177,3 +177,86 @@ pub(super) fn build_f09_sections(kind: K) -> Vec<PanelSection> {
         _ => Vec::new(),
     }
 }
+
+pub(super) fn build_f10_sections(kind: K) -> Vec<PanelSection> {
+    match kind {
+        K::SubdPrimitive => vec![section(
+            "subd_primitive",
+            "SubD Control Cage",
+            vec![
+                choice(
+                    "shape",
+                    "Primitive Shape",
+                    &["Box", "Quadball", "Cylinder", "Torus", "Plane"],
+                    "Box",
+                ),
+                quantity(
+                    "subdiv_levels",
+                    "Subdivision Levels",
+                    Dimension::Unitless,
+                    "2",
+                ),
+                toggle("smooth_cage", "Display Limit Surface", true),
+            ],
+        )],
+        K::SubdExtrude => vec![section(
+            "subd_extrude",
+            "Extrude SubD Faces",
+            vec![
+                selector("faces", "SubD Faces", SelectorKind::Face, 1, None),
+                quantity("distance", "Extrude Distance", Dimension::Length, "10 mm"),
+                quantity("segments", "Segments", Dimension::Unitless, "1"),
+            ],
+        )],
+        K::SubdCrease => vec![section(
+            "subd_crease",
+            "SubD Edge / Vertex Crease",
+            vec![
+                selector("edges", "Cage Edges", SelectorKind::Edge, 1, None),
+                quantity("sharpness", "Crease Weight", Dimension::Unitless, "0.75"),
+                toggle("hard_crease", "Infinite Sharpness", false),
+            ],
+        )],
+        K::SubdBridge => vec![section(
+            "subd_bridge",
+            "Bridge SubD Loops",
+            vec![
+                selector("loop_a", "Edge Loop A", SelectorKind::Edge, 1, None),
+                selector("loop_b", "Edge Loop B", SelectorKind::Edge, 1, None),
+                quantity("spans", "Bridge Spans", Dimension::Unitless, "2"),
+                toggle("twist_align", "Auto-Align Twist", true),
+            ],
+        )],
+        K::SubdToNurbs => vec![section(
+            "subd_to_nurbs",
+            "Convert SubD to NURBS",
+            vec![
+                selector(
+                    "cage",
+                    "SubD / Freeform Body",
+                    SelectorKind::Body,
+                    1,
+                    Some(1),
+                ),
+                quantity("levels", "Refinement Levels", Dimension::Unitless, "1"),
+                toggle("preserve_creases", "Preserve Sharp Creases", true),
+            ],
+        )],
+        K::SubdAlignToCurve => vec![section(
+            "subd_align_curve",
+            "Align SubD Loop to Curve",
+            vec![
+                selector("subd_loop", "SubD Edge Loop", SelectorKind::Edge, 1, None),
+                selector(
+                    "guide_curve",
+                    "Target 3D Curve",
+                    SelectorKind::Edge,
+                    1,
+                    Some(1),
+                ),
+                choice("continuity", "Boundary Order", &["G0", "G1", "G2"], "G1"),
+            ],
+        )],
+        _ => Vec::new(),
+    }
+}
