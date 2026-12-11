@@ -5,7 +5,10 @@ use oblikovati_api::{
     json::EmptyObject,
     wire::{AddCustomTableArgs, DeleteAnnotationArgs},
 };
-use oblikovati_gui::{GuiDocumentTemplate, GuiTemplateKind, GuiTemplateUnits};
+use oblikovati_gui::{
+    GuiDocumentTemplate, GuiTemplateKind, GuiTemplateUnits,
+    declarative::view_models::drawing::GuiDrawingAnnotationDefinition,
+};
 use oblikovati_model::drawing::DrawingAnnotationDefinition;
 
 #[test]
@@ -69,7 +72,17 @@ fn drawing_custom_table_round_trips_ragged_rows() {
     drop(client);
     let state = owner.gui_command_state().unwrap();
     assert!(state.drawing_projections[&reopened].error.is_none());
+    let model_doc = owner
+        .documents()
+        .workspace()
+        .session(reopened)
+        .unwrap()
+        .snapshot()
+        .drawing
+        .as_ref()
+        .unwrap();
     assert_table_cells(
+        &model_doc.sheets()[0].annotations[0],
         &state.drawing_documents[&reopened].sheets()[0].annotations[0],
         &request,
     );
@@ -89,13 +102,17 @@ fn table_input() -> AddCustomTableArgs {
     }
 }
 
-fn assert_table_cells(annotation: &DrawingAnnotationDefinition, request: &AddCustomTableArgs) {
-    let DrawingAnnotationDefinition::CustomTable { headers, rows, .. } = annotation else {
-        panic!("expected a persisted table, got {annotation:?}");
+fn assert_table_cells(
+    model_annotation: &DrawingAnnotationDefinition,
+    gui_annotation: &GuiDrawingAnnotationDefinition,
+    request: &AddCustomTableArgs,
+) {
+    let DrawingAnnotationDefinition::CustomTable { headers, rows, .. } = model_annotation else {
+        panic!("expected a persisted table, got {model_annotation:?}");
     };
     assert_eq!(Some(headers), request.headers.as_ref());
     assert_eq!(Some(rows), request.rows.as_ref());
-    let table = annotation.authored_table_presentation().unwrap();
+    let table = gui_annotation.authored_table_presentation().unwrap();
     assert_eq!(table.lines[0].start, [80., 180.]);
     assert_eq!(table.lines[0].end, [152., 180.]);
     assert_eq!(table.lines.last().unwrap().end, [152., 148.]);

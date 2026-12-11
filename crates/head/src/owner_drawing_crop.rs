@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection post-processing for drawing crop views and view sketches.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_drawing::apply_view_crop;
 use oblikovati_gui::{
     GuiDrawingCropAction, GuiDrawingCropBoundary, GuiDrawingCropCreateRequest,
@@ -30,7 +31,7 @@ impl_desktop_owner! {
         self.require_editable_drawing(request.drawing)?;
         let spec = DrawingCropSpec {
             name: String::new(),
-            boundary: request.boundary.clone(),
+            boundary: request.boundary.clone().from_gui(),
             source_sketch: request.source_sketch.clone(),
             display_cut_lines: request.display_cut_lines,
         };
@@ -115,7 +116,7 @@ impl_desktop_owner! {
                             active,
                             &request.view_name,
                             sketch_name,
-                            request.entities.clone(),
+                            request.entities.clone().from_gui(),
                         )
                         .map_err(|cause| cause.to_string())
                 } else {
@@ -125,7 +126,7 @@ impl_desktop_owner! {
                             &request.view_name,
                             DrawingViewSketchSpec {
                                 name: String::new(),
-                                entities: request.entities.clone(),
+                                entities: request.entities.clone().from_gui(),
                             },
                         )
                         .map(|_| ())

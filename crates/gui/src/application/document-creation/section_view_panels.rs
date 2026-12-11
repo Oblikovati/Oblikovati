@@ -2,16 +2,17 @@
 //! ImGui panel renderers for Section View creation, properties, arrowhead, and sketch dialogs.
 use super::super::base_view_dialog::{SCALE_PRESETS, STYLES};
 use super::{ArrowheadEnd, SectionStage, SectionViewDialog, empty_props_edit, parse_positive_mm};
+use crate::declarative::view_models::drawing::{
+    DEFAULT_SECTION_DEPTH_MM, GuiSectionArrowheadStyle as SectionArrowheadStyle,
+    GuiSectionCutEdges as SectionCutEdges, GuiSectionDepthMode as SectionDepthMode,
+    GuiSectionMethod as SectionMethod, format_scale,
+};
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest,
     GuiShellAction,
 };
 use imgui::{Key, Ui};
-use oblikovati_model::drawing::{
-    DEFAULT_SECTION_DEPTH_MM, SectionArrowheadStyle, SectionCutEdges, SectionDepthMode,
-    SectionMethod, format_scale,
-};
 
 const LINE_MENU_POPUP: &str = "##drawing-section-line-create-menu";
 const DEPTH_MODES: [(&str, SectionDepthMode); 2] = [

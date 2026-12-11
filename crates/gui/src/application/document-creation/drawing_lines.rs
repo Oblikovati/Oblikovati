@@ -72,7 +72,7 @@ fn projected_line_width(
 pub(super) fn draw_table(
     ui: &imgui::Ui,
     list: &imgui::DrawListMut<'_>,
-    table: &oblikovati_model::drawing::DrawingTablePresentation,
+    table: &crate::declarative::view_models::drawing::GuiDrawingTablePresentation,
     [minimum, maximum]: [[f32; 2]; 2],
     dimensions: [f64; 2],
 ) {

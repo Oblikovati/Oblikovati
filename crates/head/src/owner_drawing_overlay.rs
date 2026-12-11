@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for creating, editing, and deleting drawing Overlay views.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_gui::{
     GuiDrawingOverlayAction, GuiDrawingOverlayCreateRequest, GuiDrawingOverlayDeleteRequest,
     GuiDrawingOverlayEditRequest,
@@ -33,7 +34,7 @@ impl_desktop_owner! {
             show_label: request.show_label,
             label_format: request.label_format.clone(),
             style: request.style,
-            layer: request.layer,
+            layer: request.layer.from_gui(),
         };
         self.run_active_drawing_command(request.drawing, "Overlay View", |drawing, active| {
             drawing
@@ -58,7 +59,7 @@ impl_desktop_owner! {
             show_label: Some(request.show_label),
             label_format: Some(request.label_format.clone()),
             style: Some(request.style),
-            layer: Some(request.layer),
+            layer: Some(request.layer.from_gui()),
         };
         self.files
             .commands(request.drawing)

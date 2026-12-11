@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser row and context menu for general tables (Edit, Update, Table, Rotate).
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument,
+    GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition,
+};
 use crate::{GuiDrawingDimensionAction, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{DrawingDocument, DrawingGeneralTableDefinition};
 
 /// Find the general table matching a browser row label on `branch`.
 pub(crate) fn find_table<'a>(

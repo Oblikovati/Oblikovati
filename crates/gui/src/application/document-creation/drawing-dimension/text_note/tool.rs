@@ -3,10 +3,10 @@
 use super::format_text_dialog::{
     TextNoteFormatDraft, TextNoteFormatOutcome, TextNoteFormatTextDialog,
 };
+use crate::declarative::view_models::drawing::GuiDrawingTextNoteDefinition as DrawingTextNoteDefinition;
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingTextNoteDefinition;
 
 pub(crate) const PLACED_TEXT_NOTE_MENU: &str = "##drawing-text-note-placed-menu";
 const PROMPT_LOCATION_OR_CORNERS: &str = "Specify a location or two corners";

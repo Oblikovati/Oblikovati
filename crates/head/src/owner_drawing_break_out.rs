@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection post-processing for drawing Break Out operations.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_drawing::build_break_out_boundaries;
 use oblikovati_gui::{
     GuiDrawingBreakOutAction, GuiDrawingBreakOutBoundary, GuiDrawingBreakOutCreateRequest,
@@ -28,9 +29,9 @@ impl_desktop_owner! {
         self.require_editable_drawing(request.drawing)?;
         let spec = DrawingBreakOutSpec {
             name: String::new(),
-            boundary: request.boundary.clone(),
+            boundary: request.boundary.clone().from_gui(),
             source_sketch: request.source_sketch.clone(),
-            depth_mode: request.depth_mode,
+            depth_mode: request.depth_mode.from_gui(),
             depth_mm: request.depth_mm,
             depth_point_mm: request.depth_point_mm,
             target_part: request.target_part.clone(),
@@ -51,7 +52,7 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         self.require_editable_drawing(request.drawing)?;
         let edit = DrawingBreakOutEdit {
-            depth_mode: Some(request.depth_mode),
+            depth_mode: Some(request.depth_mode.from_gui()),
             depth_mm: Some(request.depth_mm),
             depth_point_mm: Some(request.depth_point_mm),
             target_part: Some(request.target_part.clone()),

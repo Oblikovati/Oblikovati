@@ -2,10 +2,12 @@
 //! Sheet coordinate conversion and hit testing for drawing views, detail fences, and parent edges.
 use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
 use super::drawing_lines::screen_point;
+use crate::declarative::view_models::drawing::{
+    GuiDetailFenceShape as DetailFenceShape, GuiDrawingDocument as DrawingDocument,
+};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
 use oblikovati_api::types::{DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_SECTION};
-use oblikovati_model::drawing::{DetailFenceShape, DrawingDocument};
 
 pub(super) fn handle_auxiliary_sheet_input(
     ui: &Ui,
@@ -67,9 +69,9 @@ pub(super) fn screen_to_sheet_mm(
 }
 
 fn parent_view<'a>(
-    sheet: &'a oblikovati_model::drawing::DrawingSheetRecipe,
-    view: &oblikovati_model::drawing::DrawingBaseViewDefinition,
-) -> Option<&'a oblikovati_model::drawing::DrawingBaseViewDefinition> {
+    sheet: &'a crate::declarative::view_models::drawing::GuiDrawingSheetRecipe,
+    view: &crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition,
+) -> Option<&'a crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition> {
     view.parent_view
         .as_deref()
         .and_then(|name| sheet.views.iter().find(|v| v.name == name))

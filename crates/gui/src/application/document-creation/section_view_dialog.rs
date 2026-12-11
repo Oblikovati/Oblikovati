@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive Section View creation, Edit Section Properties, Change Arrowhead, and Sketch state.
-use super::base_view_dialog::STYLES;
-use super::drawing_section_overlay::SectionLinePreview;
-use crate::dockable_window::DockableWindow;
+use super::{base_view_dialog::STYLES, drawing_section_overlay::SectionLinePreview};
 use crate::{
     GuiCommandState, GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest,
     GuiDrawingSectionViewRequest, GuiShellAction,
+    declarative::view_models::drawing::{
+        DEFAULT_SECTION_DEPTH_MM, GuiSectionArrowheadStyle as SectionArrowheadStyle,
+        GuiSectionCutEdges as SectionCutEdges, GuiSectionDepthMode as SectionDepthMode,
+        GuiSectionMethod as SectionMethod, format_scale, next_section_identifier,
+    },
+    dockable_window::DockableWindow,
 };
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DEFAULT_SECTION_DEPTH_MM, SectionArrowheadStyle, SectionCutEdges, SectionDepthMode,
-    SectionMethod, format_scale, next_section_identifier,
-};
 
 #[path = "section_view_panels.rs"]
 mod panels;
@@ -481,7 +481,10 @@ pub(super) fn empty_props_edit(
 fn find_section_spec(
     state: &GuiCommandState,
     view_name: &str,
-) -> Option<(u64, oblikovati_model::drawing::DrawingSectionSpec)> {
+) -> Option<(
+    u64,
+    crate::declarative::view_models::drawing::GuiDrawingSectionSpec,
+)> {
     let drawing_id = state.document?;
     let drawing = state.drawing_documents.get(&drawing_id)?;
     let sheet = &drawing.sheets()[drawing.active_sheet()];

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Style and Standard Editor and New Local Style dialog for drawing dimension styles.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionStyle as DrawingDimensionStyle, GuiDrawingLinearUnit as DrawingLinearUnit,
+    GuiDrawingToleranceMethod as DrawingToleranceMethod,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingDimensionStyle, DrawingLinearUnit, DrawingToleranceMethod};
 
 pub(crate) const STYLE_EDITOR_WINDOW: &str = "Style and Standard Editor";
 pub(crate) const NEW_LOCAL_STYLE_WINDOW: &str = "New Local Style";

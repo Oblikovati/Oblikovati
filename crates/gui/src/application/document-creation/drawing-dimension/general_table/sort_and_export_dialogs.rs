@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Sort Table, Export Table, and Export Options dialogs for drawing general tables.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition,
+    GuiTableSortKey as TableSortKey,
+};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingGeneralTableDefinition, TableSortKey};
 
 pub(crate) const SORT_TABLE_WINDOW: &str = "Sort Table###drawing-general-table-sort";
 pub(crate) const EXPORT_TABLE_WINDOW: &str = "Export Table###drawing-general-table-export";

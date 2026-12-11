@@ -259,6 +259,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     part_store: Option<Box<dyn oblikovati_model::application_options::PartPreferenceAccess>>,
     sketch_construction: oblikovati_martensite::planar_curve::MartensiteSketchConstruction,
     wrapped_cylinder_drag: Option<owner_wrapped_cylinder::WrappedCylinderPointDrag>,
+    copied_drawing_sheet: Option<oblikovati_model::drawing::DrawingSheetRecipe>,
     rules: crate::owner_rules::DesktopRuleStore,
 }
 impl<
@@ -337,6 +338,7 @@ impl<
             drawing_projection_access:
                 oblikovati_automation::drawing_projection::DrawingProjectionService,
             drawing_view_preview: None,
+            copied_drawing_sheet: None,
             extrusion_access: None,
             fillet_access: None,
             loft_selection: None,

@@ -89,3 +89,25 @@ macro_rules! bridge_enum {
     };
 }
 pub(super) use bridge_enum;
+
+macro_rules! bridge_struct {
+    ($model:path => $gui:path { copy: [$($cf:ident),* $(,)?], map: [$($mf:ident),* $(,)?] $(,)? }) => {
+        impl $crate::runtime::gui_dto_bridge::feature::ToGui<$gui> for $model {
+            fn to_gui(self) -> $gui {
+                $gui {
+                    $($cf: self.$cf,)*
+                    $($mf: $crate::runtime::gui_dto_bridge::feature::ToGui::to_gui(self.$mf),)*
+                }
+            }
+        }
+        impl $crate::runtime::gui_dto_bridge::feature::FromGui<$model> for $gui {
+            fn from_gui(self) -> $model {
+                $model {
+                    $($cf: self.$cf,)*
+                    $($mf: $crate::runtime::gui_dto_bridge::feature::FromGui::from_gui(self.$mf),)*
+                }
+            }
+        }
+    };
+}
+pub(super) use bridge_struct;

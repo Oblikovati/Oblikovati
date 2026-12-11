@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive Break View dialog for creating and editing drawing view breaks.
 use super::drawing_break_overlay::BreakGuidePreview;
+use crate::declarative::view_models::drawing::{
+    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS,
+    GuiDrawingBreakOrientation as DrawingBreakOrientation,
+    GuiDrawingBreakStyle as DrawingBreakStyle,
+};
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDrawingBreakAction, GuiDrawingBreakCreateRequest,
     GuiDrawingBreakEditRequest, GuiShellAction,
 };
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakOrientation,
-    DrawingBreakStyle,
-};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) enum BreakStage {

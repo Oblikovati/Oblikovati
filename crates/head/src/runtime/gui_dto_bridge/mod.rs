@@ -3,6 +3,7 @@
 
 mod assembly_dialogs;
 mod assets;
+mod drawing;
 pub(crate) mod feature;
 mod part_meta;
 mod shape_generator;

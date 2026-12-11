@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for creating and editing drawing detail views.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
 use oblikovati_automation::drawing_projection::{project_evaluated_part, sample_shaded_triangles};
 use oblikovati_drawing::{
@@ -40,8 +41,8 @@ impl_desktop_owner! {
         };
         let spec = DrawingDetailSpec {
             identifier: request.identifier.trim().to_owned(),
-            fence_shape: request.fence_shape,
-            cutout_shape: request.cutout_shape,
+            fence_shape: request.fence_shape.from_gui(),
+            cutout_shape: request.cutout_shape.from_gui(),
             fence_center_mm: request.fence_center_mm,
             fence_extents_mm: request.fence_extents_mm,
             attach_fence: request.attach_fence,
@@ -122,8 +123,8 @@ impl_desktop_owner! {
                         active,
                         &request.view_name,
                         DrawingDetailPropertiesEdit {
-                            fence_shape: Some(request.fence_shape),
-                            cutout_shape: Some(request.cutout_shape),
+                            fence_shape: Some(request.fence_shape.from_gui()),
+                            cutout_shape: Some(request.cutout_shape.from_gui()),
                             attach_fence: Some(request.attach_fence),
                             full_boundary: Some(request.full_boundary),
                             connection_line: Some(request.connection_line),

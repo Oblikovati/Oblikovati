@@ -3,7 +3,10 @@ use super::{
     LINE_COLOR,
     drawing_lines::{clip_segment, screen_point},
 };
-use oblikovati_model::drawing::{DrawingAnnotationDefinition, DrawingCenterlines};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
+    GuiDrawingCenterlines as DrawingCenterlines,
+};
 
 pub(super) fn draw(
     ui: &imgui::Ui,
@@ -33,12 +36,17 @@ pub(super) fn draw(
                 );
             }
             if let Some(surface) = annotation.surface_texture_presentation() {
-                draw_segments(list, surface.segments_mm, position, dimensions);
+                draw_segments(
+                    list,
+                    surface.segments_mm.iter().copied(),
+                    position,
+                    dimensions,
+                );
                 center_text(
                     ui,
                     list,
                     position(surface.text_center_mm),
-                    surface.roughness,
+                    &surface.roughness,
                 );
             }
             if let Some(datum) = annotation.datum_feature_presentation() {
@@ -47,23 +55,28 @@ pub(super) fn draw(
                 if a.into_iter().chain(b).chain(c).all(f32::is_finite) {
                     list.add_triangle(a, b, c, LINE_COLOR).filled(true).build();
                 }
-                center_text(ui, list, position(datum.text_center_mm), datum.letter);
+                center_text(ui, list, position(datum.text_center_mm), &datum.letter);
             }
             if let Some(note) = annotation.note_presentation() {
-                draw_segments(list, note.leader_segments_mm, position, dimensions);
+                draw_segments(
+                    list,
+                    note.leader_segments_mm.iter().copied(),
+                    position,
+                    dimensions,
+                );
                 let origin = position(note.anchor_mm);
                 if origin.iter().all(|coordinate| coordinate.is_finite()) {
-                    list.add_text(origin, LINE_COLOR, note.text);
+                    list.add_text(origin, LINE_COLOR, &note.text);
                 }
             }
             if let Some(tag) = annotation.revision_tag_presentation() {
                 draw_segments(list, tag.segments_mm, position, dimensions);
-                center_text(ui, list, position(tag.text_center_mm), tag.text);
+                center_text(ui, list, position(tag.text_center_mm), &tag.text);
             }
             if let Some(cloud) = annotation.revision_cloud_presentation() {
                 let segments = cloud.visible_segments(dimensions, mm_per_pixel);
                 draw_segments(list, segments, position, dimensions);
-                center_text(ui, list, position(cloud.label_center_mm()), cloud.tag);
+                center_text(ui, list, position(cloud.label_center_mm()), &cloud.tag);
             }
         }
     });

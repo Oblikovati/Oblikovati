@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner transactions for drawing general text notes and referenced model parameter collection.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_gui::{GuiDrawingDimensionAction, GuiDrawingModelParameter, GuiDrawingModelSource};
 use oblikovati_model::{
     parameter::{ParameterValue, kind_name},
@@ -13,7 +14,7 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         match action {
             GuiDrawingDimensionAction::CreateTextNote { drawing, text_note } => {
-                let def = (**text_note).clone();
+                let def = (**text_note).clone().from_gui();
                 self.run_active_drawing_command(*drawing, "Text", |doc, active| {
                     doc.add_text_note(active, def.clone())
                         .map(|_| ())
@@ -21,7 +22,7 @@ impl_desktop_owner! {
                 })
             }
             GuiDrawingDimensionAction::UpdateTextNote { drawing, text_note } => {
-                let def = (**text_note).clone();
+                let def = (**text_note).clone().from_gui();
                 self.run_active_drawing_command(*drawing, "Edit Text", |doc, active| {
                     doc.update_text_note(active, def.clone())
                         .map_err(|cause| cause.to_string())

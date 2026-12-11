@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command requests and actions for drawing view crops and view-owned drawing sketches.
-use oblikovati_model::drawing::{DrawingCropBoundary, DrawingViewSketchEntity};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingCropBoundary as DrawingCropBoundary,
+    GuiDrawingViewSketchEntity as DrawingViewSketchEntity,
+};
 
 /// Request to attach or replace a crop boundary on a drawing view.
 #[derive(Clone, Debug, PartialEq)]

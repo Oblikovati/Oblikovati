@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Format Text dialog for editing a drawing dimension member's text template.
+use crate::declarative::view_models::drawing::GuiDrawingDimensionDefinition as DrawingDimensionDefinition;
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingDimensionDefinition;
 
 pub(crate) const DIM_FORMAT_TEXT_WINDOW: &str = "Format Text###drawing-dim-format-text";
 const WINDOW_WIDTH: f32 = 420.0;

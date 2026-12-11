@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Primitive draw helpers (text, stacked tolerances, frames, arrowheads, grips) for drawing dimensions.
-use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingArrowheadStyle, DrawingDimensionStyle, DrawingInspectionShape, FormattedDrawingDimension,
+use crate::declarative::view_models::drawing::{
+    GuiDrawingArrowheadStyle as DrawingArrowheadStyle,
+    GuiDrawingDimensionStyle as DrawingDimensionStyle,
+    GuiDrawingInspectionShape as DrawingInspectionShape,
+    GuiFormattedDrawingDimension as FormattedDrawingDimension,
 };
+use imgui::Ui;
 
 pub(super) fn draw_formatted_text(
     ui: &Ui,

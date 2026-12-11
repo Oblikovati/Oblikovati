@@ -311,16 +311,12 @@ impl GuiIpartFactory {
 }
 
 fn sanitize_stem(base_name: &str) -> String {
-    let trimmed = base_name.trim();
-    let stem = trimmed
+    let raw = base_name.trim();
+    let stem = raw
         .strip_suffix(".opd")
-        .or_else(|| trimmed.strip_suffix(".OPD"))
-        .unwrap_or(trimmed);
-    if stem.is_empty() {
-        "Part".into()
-    } else {
-        stem.to_owned()
-    }
+        .or_else(|| raw.strip_suffix(".OPD"))
+        .unwrap_or(raw);
+    if stem.is_empty() { "Part" } else { stem }.to_owned()
 }
 
 fn format_generated_name(
@@ -331,11 +327,12 @@ fn format_generated_name(
     digits: u8,
     row_index: usize,
 ) -> String {
-    let number = start.saturating_add((row_index as u32).saturating_mul(increment.max(1)));
-    let width = usize::from(digits.clamp(1, 8));
+    let seq = start.saturating_add((row_index as u32).saturating_mul(increment.max(1)));
+    let pad = usize::from(digits.clamp(1, 8));
+    let num = format!("{seq:0pad$}");
     if prefix.is_empty() {
-        format!("{number:0width$}")
+        num
     } else {
-        format!("{prefix}{separator}{number:0width$}")
+        format!("{prefix}{separator}{num}")
     }
 }

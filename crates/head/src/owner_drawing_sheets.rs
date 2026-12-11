@@ -101,9 +101,29 @@ impl_desktop_owner! {
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
-            GuiDrawingSheetAction::PasteSheet { drawing, source } => {
+            GuiDrawingSheetAction::CopySheet {
+                drawing,
+                sheet_index,
+            } => {
+                let snapshot = self.workspace_snapshot(*drawing)?;
+                let doc = snapshot
+                    .drawing
+                    .as_ref()
+                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                let sheet = doc
+                    .sheets()
+                    .get(*sheet_index)
+                    .cloned()
+                    .ok_or_else(|| format!("sheet index {sheet_index}: out of range"))?;
+                self.copied_drawing_sheet = Some(sheet);
+                Ok(true)
+            }
+            GuiDrawingSheetAction::PasteSheet { drawing } => {
                 self.require_editable_drawing(*drawing)?;
-                let copied = (**source).clone();
+                let copied = self
+                    .copied_drawing_sheet
+                    .clone()
+                    .ok_or_else(|| "drawing sheet clipboard: expected a copied sheet".to_owned())?;
                 self.files
                     .commands(*drawing)
                     .map_err(|cause| cause.to_string())?

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser branches derived from the authored sheets and views.
-use oblikovati_model::drawing::{DrawingDocument, DrawingSheetRecipe};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument, GuiDrawingSheetRecipe as DrawingSheetRecipe,
+};
 
 pub(crate) type DrawingBranch = (String, Vec<String>);
 
@@ -41,9 +43,9 @@ fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
             }),
     );
     rows.extend(sheet.annotations.iter().map(|annotation| match annotation {
-        oblikovati_model::drawing::DrawingAnnotationDefinition::GeneralTable(table) => {
-            table.browser_label()
-        }
+        crate::declarative::view_models::drawing::GuiDrawingAnnotationDefinition::GeneralTable(
+            table,
+        ) => table.browser_label(),
         _ => annotation.name().to_owned(),
     }));
     (sheet.name.clone(), rows)
@@ -371,7 +373,7 @@ pub(crate) fn title_block_row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::drawing::DrawingBaseViewDefinition;
+    use crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition;
     #[test]
     fn tree_follows_the_authored_sheets_and_views() {
         let mut drawing = DrawingDocument::new();

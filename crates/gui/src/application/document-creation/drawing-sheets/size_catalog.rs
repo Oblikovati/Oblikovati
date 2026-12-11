@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Standard and custom drawing sheet size catalog and unit formatting for Edit Sheet.
+use crate::declarative::view_models::drawing::GuiDrawingSheetRecipe as DrawingSheetRecipe;
 use oblikovati_api::types::{
     SHEET_SIZE_A0, SHEET_SIZE_A1, SHEET_SIZE_A2, SHEET_SIZE_A3, SHEET_SIZE_A4, SHEET_SIZE_ANSI_A,
     SHEET_SIZE_ANSI_B, SHEET_SIZE_ANSI_C, SHEET_SIZE_ANSI_D, SHEET_SIZE_ANSI_E, SHEET_SIZE_CUSTOM,
     SheetSize,
 };
-use oblikovati_model::drawing::DrawingSheetRecipe;
 
 pub(super) const MM_PER_INCH: f64 = 25.4;
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for drawing general dimensions and local dimension styles.
+use crate::runtime::gui_dto_bridge::FromGui;
 use oblikovati_gui::GuiDrawingDimensionAction;
 
 impl_desktop_owner! {
@@ -9,7 +10,7 @@ impl_desktop_owner! {
     ) -> Result<bool, String> {
         match action {
             GuiDrawingDimensionAction::Create { drawing, dimension } => {
-                let dim = (**dimension).clone();
+                let dim = (**dimension).clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "General Dimension", |doc, active| {
                     doc.add_drawing_dimension(active, dim)
                         .map(|_| ())
@@ -20,7 +21,7 @@ impl_desktop_owner! {
                 drawing,
                 dimensions,
             } => {
-                let batch = dimensions.clone();
+                let batch = dimensions.clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Baseline Dimension", |doc, active| {
                     for mut dim in batch {
                         dim.name = doc.next_dimension_name(active);
@@ -31,7 +32,7 @@ impl_desktop_owner! {
                 })
             }
             GuiDrawingDimensionAction::Update { drawing, dimension } => {
-                let dim = (**dimension).clone();
+                let dim = (**dimension).clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Edit Dimension", |doc, active| {
                     doc.update_drawing_dimension(active, dim)
                         .map_err(|cause| cause.to_string())
@@ -42,7 +43,7 @@ impl_desktop_owner! {
                 label,
                 dimensions,
             } => {
-                let batch = dimensions.clone();
+                let batch = dimensions.clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, label, |doc, active| {
                     doc.update_drawing_dimensions(active, batch)
                         .map_err(|cause| cause.to_string())
@@ -61,8 +62,8 @@ impl_desktop_owner! {
                 origin,
                 dimensions,
             } => {
-                let origin = (**origin).clone();
-                let batch = dimensions.clone();
+                let origin = (**origin).clone().from_gui();
+                let batch = dimensions.clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Ordinate Dimension", |doc, active| {
                     let origin_name = doc
                         .add_ordinate_origin(active, origin)
@@ -81,8 +82,8 @@ impl_desktop_owner! {
                 origin,
                 dimensions,
             } => {
-                let maybe_origin = origin.as_deref().cloned();
-                let batch = dimensions.clone();
+                let maybe_origin = origin.as_deref().cloned().from_gui();
+                let batch = dimensions.clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Ordinate Dimension Set", |doc, active| {
                     let new_origin_name = match maybe_origin {
                         Some(orig) => Some(
@@ -105,7 +106,7 @@ impl_desktop_owner! {
                 })
             }
             GuiDrawingDimensionAction::CreateOrdinate { drawing, dimension } => {
-                let dim = (**dimension).clone();
+                let dim = (**dimension).clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Ordinate Dimension", |doc, active| {
                     doc.add_ordinate_dimension(active, dim)
                         .map(|_| ())
@@ -113,7 +114,7 @@ impl_desktop_owner! {
                 })
             }
             GuiDrawingDimensionAction::UpdateOrdinate { drawing, dimension } => {
-                let dim = (**dimension).clone();
+                let dim = (**dimension).clone().from_gui();
                 self.edit_active_drawing_sheet(
                     *drawing,
                     "Edit Ordinate Dimension",
@@ -128,7 +129,7 @@ impl_desktop_owner! {
                 label,
                 dimensions,
             } => {
-                let batch = dimensions.clone();
+                let batch = dimensions.clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, label, |doc, active| {
                     doc.update_ordinate_dimensions(active, batch)
                         .map_err(|cause| cause.to_string())
@@ -163,7 +164,7 @@ impl_desktop_owner! {
                 )
             }
             GuiDrawingDimensionAction::SaveStyle { drawing, style } => {
-                let style = (**style).clone();
+                let style = (**style).clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Edit Dimension Style", |doc, _| {
                     doc.save_dimension_style(style)
                         .map_err(|cause| cause.to_string())
@@ -188,7 +189,7 @@ impl_desktop_owner! {
                 drawing,
                 leader_text,
             } => {
-                let def = (**leader_text).clone();
+                let def = (**leader_text).clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Leader Text", |doc, active| {
                     doc.add_leader_text(active, def)
                         .map(|_| ())
@@ -199,7 +200,7 @@ impl_desktop_owner! {
                 drawing,
                 leader_text,
             } => {
-                let def = (**leader_text).clone();
+                let def = (**leader_text).clone().from_gui();
                 self.edit_active_drawing_sheet(*drawing, "Edit Leader Text", |doc, active| {
                     doc.update_leader_text(active, def)
                         .map_err(|cause| cause.to_string())

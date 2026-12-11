@@ -420,42 +420,47 @@ pub enum GuiMaterialType {
 }
 
 impl GuiMaterialType {
+    const TABLE: [(Self, &'static str); 14] = [
+        (Self::Plastic, "Plastic"),
+        (Self::Metal, "Metal"),
+        (Self::Wood, "Wood"),
+        (Self::Glass, "Glass"),
+        (Self::Ceramic, "Ceramic"),
+        (Self::Stone, "Stone"),
+        (Self::Liquid, "Liquid"),
+        (Self::Gas, "Gas"),
+        (Self::Masonry, "Masonry"),
+        (Self::Textile, "Textile"),
+        (Self::PaintCoating, "Paint/Coating"),
+        (Self::Earth, "Earth"),
+        (Self::Generic, "Generic"),
+        (Self::Concrete, "Concrete"),
+    ];
+
     /// All choices offered by the Material Editor Identity Type dropdown.
     pub const ALL: [Self; 14] = [
-        Self::Plastic,
-        Self::Metal,
-        Self::Wood,
-        Self::Glass,
-        Self::Ceramic,
-        Self::Stone,
-        Self::Liquid,
-        Self::Gas,
-        Self::Masonry,
-        Self::Textile,
-        Self::PaintCoating,
-        Self::Earth,
-        Self::Generic,
-        Self::Concrete,
+        Self::TABLE[0].0,
+        Self::TABLE[1].0,
+        Self::TABLE[2].0,
+        Self::TABLE[3].0,
+        Self::TABLE[4].0,
+        Self::TABLE[5].0,
+        Self::TABLE[6].0,
+        Self::TABLE[7].0,
+        Self::TABLE[8].0,
+        Self::TABLE[9].0,
+        Self::TABLE[10].0,
+        Self::TABLE[11].0,
+        Self::TABLE[12].0,
+        Self::TABLE[13].0,
     ];
 
     /// Display label for this material type, e.g. `GuiMaterialType::PaintCoating.label()`.
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Plastic => "Plastic",
-            Self::Metal => "Metal",
-            Self::Wood => "Wood",
-            Self::Glass => "Glass",
-            Self::Ceramic => "Ceramic",
-            Self::Stone => "Stone",
-            Self::Liquid => "Liquid",
-            Self::Gas => "Gas",
-            Self::Masonry => "Masonry",
-            Self::Textile => "Textile",
-            Self::PaintCoating => "Paint/Coating",
-            Self::Earth => "Earth",
-            Self::Generic => "Generic",
-            Self::Concrete => "Concrete",
-        }
+        Self::TABLE
+            .iter()
+            .find(|(k, _)| *k == self)
+            .map_or("Generic", |(_, l)| *l)
     }
 }
 

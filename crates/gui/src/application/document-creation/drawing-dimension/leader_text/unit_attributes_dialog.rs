@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Edit Unit Attributes dialog for inspecting and overriding leader note unit settings.
+use crate::declarative::view_models::drawing::GuiDrawingLeaderTextDefinition as DrawingLeaderTextDefinition;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingLeaderTextDefinition;
 
 pub(crate) const LEADER_UNIT_ATTRIBUTES_WINDOW: &str =
     "Edit Unit Attributes###drawing-leader-unit-attributes";

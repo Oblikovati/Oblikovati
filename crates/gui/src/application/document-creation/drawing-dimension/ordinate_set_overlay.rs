@@ -2,11 +2,13 @@
 //! Overlay helpers for Ordinate Dimension Set: origin hit-testing, group grips, and continuous running display.
 use super::super::drawing_lines::screen_point;
 use super::draw_primitives::{draw_arrowhead, draw_grip};
-use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingArrowheadStyle, DrawingDocument, DrawingOrdinateAxis, DrawingOrdinateDimension,
-    DrawingOrdinateOrigin,
+use crate::declarative::view_models::drawing::{
+    GuiDrawingArrowheadStyle as DrawingArrowheadStyle, GuiDrawingDocument as DrawingDocument,
+    GuiDrawingOrdinateAxis as DrawingOrdinateAxis,
+    GuiDrawingOrdinateDimension as DrawingOrdinateDimension,
+    GuiDrawingOrdinateOrigin as DrawingOrdinateOrigin,
 };
+use imgui::Ui;
 
 const ORIGIN_HIT_RADIUS_PX: f32 = 24.0;
 const RUNNING_ORIGIN_RADIUS_PX: f32 = 4.0;

@@ -8,9 +8,9 @@ use super::tool::{
     ACTIVE_CONTEXT_MENU, ArrowheadEnd, GeneralDimensionStage, GeneralDimensionTool,
     PLACED_CONTEXT_MENU, find_dimension,
 };
+use crate::declarative::view_models::drawing::GuiDrawingDimensionDefinition as DrawingDimensionDefinition;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingDimensionDefinition;
 
 const PRECISION_MENU_LABELS: [&str; 9] = [
     "0",

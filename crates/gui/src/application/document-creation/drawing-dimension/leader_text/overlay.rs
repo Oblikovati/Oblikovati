@@ -5,11 +5,13 @@ use super::super::super::drawing_sheet_hit_test::screen_to_sheet_mm;
 use super::super::draw_primitives::{draw_arrowhead, draw_grip, resolve_arrow, unit_dir};
 use super::super::pick::hit_test_drawing_edge;
 use super::tool::{LeaderTextStage, LeaderTextTool};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingArrowheadStyle as DrawingArrowheadStyle,
+    GuiDrawingDimensionStyle as DrawingDimensionStyle, GuiDrawingDocument as DrawingDocument,
+    GuiDrawingLeaderTextDefinition as DrawingLeaderTextDefinition,
+};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{
-    DrawingArrowheadStyle, DrawingDimensionStyle, DrawingDocument, DrawingLeaderTextDefinition,
-};
 
 const LEADER_COLOR: [f32; 4] = [0.10, 0.12, 0.16, 1.0];
 const PREVIEW_COLOR: [f32; 4] = [0.12, 0.48, 0.88, 1.0];

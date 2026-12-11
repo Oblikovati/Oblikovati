@@ -69,8 +69,8 @@ pub struct GuiDetailViewRequest {
     pub identifier: String,
     pub scale: f64,
     pub style: String,
-    pub fence_shape: oblikovati_model::drawing::DetailFenceShape,
-    pub cutout_shape: oblikovati_model::drawing::DetailCutoutShape,
+    pub fence_shape: crate::declarative::view_models::drawing::GuiDetailFenceShape,
+    pub cutout_shape: crate::declarative::view_models::drawing::GuiDetailCutoutShape,
     pub fence_center_mm: [f64; 2],
     pub fence_extents_mm: [f64; 2],
     pub center: [f64; 2],
@@ -84,8 +84,8 @@ pub struct GuiDetailViewRequest {
 pub struct GuiDetailPropertiesEditRequest {
     pub drawing: u64,
     pub view_name: String,
-    pub fence_shape: oblikovati_model::drawing::DetailFenceShape,
-    pub cutout_shape: oblikovati_model::drawing::DetailCutoutShape,
+    pub fence_shape: crate::declarative::view_models::drawing::GuiDetailFenceShape,
+    pub cutout_shape: crate::declarative::view_models::drawing::GuiDetailCutoutShape,
     pub attach_fence: bool,
     pub full_boundary: bool,
     pub connection_line: bool,
@@ -233,8 +233,8 @@ pub struct GuiAuxiliaryGuide {
 pub struct GuiDrawingBreakBoundary {
     pub view_name: String,
     pub break_name: String,
-    pub style: oblikovati_model::drawing::DrawingBreakStyle,
-    pub orientation: oblikovati_model::drawing::DrawingBreakOrientation,
+    pub style: crate::declarative::view_models::drawing::GuiDrawingBreakStyle,
+    pub orientation: crate::declarative::view_models::drawing::GuiDrawingBreakOrientation,
     pub polylines: Vec<Vec<[f64; 2]>>,
 }
 /// Sheet-space closed polyline describing a view's authored Break Out boundary.
@@ -295,7 +295,7 @@ pub struct GuiDrawingProjection {
     pub staged_preview_bounds_mm: Vec<[[f64; 2]; 2]>,
     pub preview_scale: Option<f64>,
     pub auxiliary_guide: Option<GuiAuxiliaryGuide>,
-    pub parts_lists: Vec<oblikovati_model::drawing::DrawingPartsListPresentation>,
+    pub parts_lists: Vec<crate::declarative::view_models::drawing::GuiDrawingPartsListPresentation>,
     pub model_sources: Vec<GuiDrawingModelSource>,
     pub error: Option<String>,
 }

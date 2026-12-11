@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive Detail View creation and Detail View Properties editing dialogs.
 use super::base_view_dialog::{SCALE_PRESETS, STYLES};
+use crate::declarative::view_models::drawing::{
+    GuiDetailCutoutShape as DetailCutoutShape, GuiDetailFenceShape as DetailFenceShape,
+    format_scale, next_detail_identifier,
+};
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDetailPropertiesEditRequest, GuiDetailViewRequest, GuiShellAction,
 };
 use imgui::{Key, Ui};
-use oblikovati_model::drawing::{
-    DetailCutoutShape, DetailFenceShape, format_scale, next_detail_identifier,
-};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) enum DetailStage {

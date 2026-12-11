@@ -10,10 +10,10 @@ use super::pick::{
     build_dimension_from_edges,
 };
 use super::style_editor::DimensionStyleEditorDialog;
+use crate::declarative::view_models::drawing::GuiDrawingDimensionDefinition as DrawingDimensionDefinition;
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingDimensionDefinition;
 
 pub(crate) const ACTIVE_CONTEXT_MENU: &str = "##drawing-general-dim-context-menu";
 pub(crate) const PLACED_CONTEXT_MENU: &str = "##drawing-placed-dim-context-menu";

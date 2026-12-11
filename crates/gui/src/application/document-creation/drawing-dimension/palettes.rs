@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Change Arrowhead palette and Move Dimension warning dialog.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingArrowheadStyle as DrawingArrowheadStyle,
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingArrowheadStyle, DrawingDimensionDefinition};
 
 pub(crate) const CHANGE_ARROWHEAD_WINDOW: &str = "Change Arrowhead";
 pub(crate) const MOVE_DIMENSION_ERROR_WINDOW: &str = "Move Dimension to New View";
