@@ -142,9 +142,12 @@ impl NativeHeadWindow {
             generations: self.view.projection_generations(),
             plane,
         };
-        let [u, v] = self
-            .status_projection
-            .coordinates(key, || self.view.sketch_point([x, y], plane).ok().flatten())?;
+        let [u, v] = self.status_projection.coordinates(key, || {
+            self.view
+                .sketch_point([x, y], super::projection::viewport_plane(plane))
+                .ok()
+                .flatten()
+        })?;
         let one_cm = convert_value(1., "cm", &units.length_unit).ok()?;
         // The projected plane is in the viewport's physical centimetres.
         Some([u * one_cm, v * one_cm])

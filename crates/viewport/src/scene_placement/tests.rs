@@ -16,13 +16,12 @@ fn scene() -> ViewportScene {
 #[test]
 fn places_a_copy_with_row_major_rotation_and_translation() {
     let source = scene();
-    let occurrence = oblikovati_model::assembly::AssemblyOccurrenceRecipe {
-        transform: vec![
+    let placement = Matrix {
+        cells: [
             0., -1., 0., 10., 1., 0., 0., 20., 0., 0., 1., 30., 0., 0., 0., 1.,
         ],
-        ..Default::default()
     };
-    let placed = source.placed(&occurrence.placement().unwrap()).unwrap();
+    let placed = source.placed(&placement).unwrap();
     assert_eq!(
         placed.triangles[0].positions,
         [[10., 21., 30.], [9., 20., 30.], [10., 20., 31.]]

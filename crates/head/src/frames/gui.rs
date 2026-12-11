@@ -334,8 +334,9 @@ pub(super) fn dispatch_action(
             let plane = owner
                 .look_at_selection_plane()?
                 .ok_or("look at: expected a selected planar reference")?;
+            let frame = crate::native::viewport_plane(plane);
             return window
-                .set_view_camera_recorded(window.view_camera()?.facing_planar_reference(plane)?);
+                .set_view_camera_recorded(window.view_camera()?.facing_planar_reference(frame)?);
         }
         GuiShellAction::ViewCommand(command) => {
             return authoring::view_command(window, owner, command);

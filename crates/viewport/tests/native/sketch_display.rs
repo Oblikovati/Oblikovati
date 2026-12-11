@@ -140,7 +140,9 @@ fn committed_sketches_participate_in_fit_and_resample_after_zoom_resize() {
         .unwrap();
     view.navigate(ViewportNavigation::Fit { margin: 0.1 })
         .unwrap();
-    let center = view.sketch_pixel(SketchPlane::xy(), [1000., 0.]).unwrap();
+    let center = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [1000., 0.])
+        .unwrap();
     assert!(
         (0..320).contains(&center[0]) && (0..240).contains(&center[1]),
         "{center:?}"
@@ -172,7 +174,9 @@ fn verify_zoom_resize(view: &mut Viewport) {
     assert!(resized.overlay_generation > zoomed.overlay_generation);
 }
 fn verify_standalone_point(view: &Viewport, capture: &ViewportCapture) {
-    let [x, y] = view.sketch_pixel(SketchPlane::xy(), [0., 5.]).unwrap();
+    let [x, y] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [0., 5.])
+        .unwrap();
     let lit = (-5..=5)
         .flat_map(|dy| (-5..=5).map(move |dx| (x + dx, y + dy)))
         .filter(|(x, y)| {
@@ -236,8 +240,12 @@ fn display_lit_count(view: &mut Viewport, packet: &ViewportSketchDisplay) -> usi
     horizontal_lit_count(view, &capture)
 }
 fn horizontal_lit_count(view: &Viewport, capture: &ViewportCapture) -> usize {
-    let [left, y] = view.sketch_pixel(SketchPlane::xy(), [-2., 0.]).unwrap();
-    let [right, _] = view.sketch_pixel(SketchPlane::xy(), [2., 0.]).unwrap();
+    let [left, y] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [-2., 0.])
+        .unwrap();
+    let [right, _] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [2., 0.])
+        .unwrap();
     (left..right)
         .filter(|x| {
             (-1..=1).any(|dy| {
@@ -302,7 +310,9 @@ fn spline_packet() -> ViewportSketchDisplay {
 }
 
 fn lit_near(view: &Viewport, capture: &ViewportCapture, position: [f64; 2]) -> bool {
-    let [x, y] = view.sketch_pixel(SketchPlane::xy(), position).unwrap();
+    let [x, y] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), position)
+        .unwrap();
     (-2..=2).any(|dy| {
         (-2..=2).any(|dx| {
             let at = ((y + dy) as usize * capture.extent[0] as usize + (x + dx) as usize) * 4;

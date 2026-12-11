@@ -3,7 +3,7 @@ use super::*;
 
 fn key(camera: u64, surface: u64) -> ProjectionKey {
     ProjectionKey {
-        plane: SketchPlane::xy(),
+        plane: ViewportPlaneFrame::xy(),
         camera,
         surface,
     }
@@ -22,7 +22,7 @@ fn exact_points_plane_camera_and_surface_are_required() {
         cache
             .get(
                 ProjectionKey {
-                    plane: SketchPlane::xz(),
+                    plane: ViewportPlaneFrame::xz(),
                     ..key(1, 2)
                 },
                 &points

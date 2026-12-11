@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::sketch::SketchPlane;
+use crate::ViewportPlaneFrame as SketchPlane;
 
 #[test]
 fn explicit_projection_synchronization_observes_resize_and_refreshes_camera() {

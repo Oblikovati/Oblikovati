@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use martensite_tkmath::gp::Point3;
-use oblikovati_model::sketch::SketchPlane;
 impl Viewport {
     /// Read the camera and surface revisions that govern viewport projection.
     /// Example: `view.projection_generations()` keys a screen-coordinate display cache.
@@ -10,11 +10,11 @@ impl Viewport {
     }
 
     /// Map a framebuffer pixel to the unsnapped sketch plane; edge-on planes return `None`.
-    /// Example: `view.sketch_point([320,240], SketchPlane::xy())?`.
+    /// Example: `view.sketch_point([320,240], ViewportPlaneFrame::xy())?`.
     pub fn sketch_point(
         &self,
         pixel: [i32; 2],
-        plane: SketchPlane,
+        plane: ViewportPlaneFrame,
     ) -> Result<Option<[f64; 2]>, String> {
         self.require_projection_pixel(pixel)?;
         let [x, y, z, dx, dy, dz] = self
@@ -23,11 +23,10 @@ impl Viewport {
             .convert_with_proj(pixel[0], pixel[1])
             .map_err(|cause| format!("viewport pixel {pixel:?}: {cause}"))?;
         // UI conditioning only: retain Go aa8297d1 screenToSketch's DefaultTolerance.
-        oblikovati_martensite::sketch_projection(
-            plane,
+        plane.project_ray(
             [x, y, z],
             [dx, dy, dz],
-            oblikovati_martensite::SKETCH_PROJECTION_MIN_NORMAL_COSINE,
+            VIEWPORT_PROJECTION_MIN_NORMAL_COSINE,
         )
     }
     /// The line of sight through a pixel: a point on it, and its direction into the view.
@@ -44,16 +43,20 @@ impl Viewport {
         Ok([[x, y, z], [dx, dy, dz]])
     }
     /// Project a sketch point to the kernel's integer framebuffer pixel convention.
-    /// Example: `view.sketch_pixel(SketchPlane::xy(), [2.,3.])?` for a witness endpoint.
-    pub fn sketch_pixel(&self, plane: SketchPlane, point: [f64; 2]) -> Result<[i32; 2], String> {
-        let model = plane.to_model(point).map_err(|cause| cause.to_string())?;
+    /// Example: `view.sketch_pixel(ViewportPlaneFrame::xy(), [2.,3.])?` for a witness endpoint.
+    pub fn sketch_pixel(
+        &self,
+        plane: ViewportPlaneFrame,
+        point: [f64; 2],
+    ) -> Result<[i32; 2], String> {
+        let model = plane.to_model(point)?;
         self.model_pixel(model)
     }
     /// Project a batch against one checked drawable extent.
     /// Example: `view.sketch_pixels(plane, &points)?` for one pick pass.
     pub fn sketch_pixels(
         &self,
-        plane: SketchPlane,
+        plane: ViewportPlaneFrame,
         points: &[[f64; 2]],
     ) -> Result<Vec<[i32; 2]>, String> {
         if points.is_empty() {
@@ -78,13 +81,13 @@ impl Viewport {
     }
     fn project_sketch_points(
         &self,
-        plane: SketchPlane,
+        plane: ViewportPlaneFrame,
         points: &[[f64; 2]],
     ) -> Result<Vec<[i32; 2]>, String> {
         points
             .iter()
             .map(|point| {
-                let model = plane.to_model(*point).map_err(|cause| cause.to_string())?;
+                let model = plane.to_model(*point)?;
                 self.model_pixel_checked_extent(model)
             })
             .collect()
@@ -93,7 +96,7 @@ impl Viewport {
     /// Example: `view.sketch_pixel_results(plane, &points)?` for ordered picks.
     pub fn sketch_pixel_results(
         &self,
-        plane: SketchPlane,
+        plane: ViewportPlaneFrame,
         points: &[[f64; 2]],
     ) -> Result<Vec<Result<[i32; 2], String>>, String> {
         if points.is_empty() {
@@ -105,7 +108,6 @@ impl Viewport {
             .map(|point| {
                 plane
                     .to_model(*point)
-                    .map_err(|cause| cause.to_string())
                     .and_then(|model| self.model_pixel_checked_extent(model))
             })
             .collect();

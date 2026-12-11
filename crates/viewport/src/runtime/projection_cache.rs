@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bounded reuse of exact point batches for one viewport camera and surface (#4035).
-use oblikovati_model::sketch::SketchPlane;
+use crate::ViewportPlaneFrame;
 use std::collections::VecDeque;
 
 // Retain point, curve-witness and glyph batches during sketch interaction (#4035).
@@ -12,7 +12,7 @@ const MAX_POINTS: usize =
 
 #[derive(Clone, Copy)]
 pub(super) struct ProjectionKey {
-    pub(super) plane: SketchPlane,
+    pub(super) plane: ViewportPlaneFrame,
     pub(super) camera: u64,
     pub(super) surface: u64,
 }
@@ -65,7 +65,7 @@ impl ProjectionBatch {
     fn matches(&self, key: ProjectionKey, points: &[[f64; 2]]) -> bool {
         self.key.camera == key.camera
             && self.key.surface == key.surface
-            && self.key.plane.same_recipe(key.plane)
+            && self.key.plane.same_bits(key.plane)
             && same_point_bits(&self.points, points)
     }
 }

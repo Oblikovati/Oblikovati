@@ -64,8 +64,12 @@ fn verify_invalid_and_resize(view: &mut Viewport, packet: &ViewportSketchPreview
 }
 
 fn verify_line_styles(view: &Viewport, capture: &ViewportCapture, baseline: &ViewportCapture) {
-    let [left, y] = view.sketch_pixel(SketchPlane::xy(), [-4., 0.]).unwrap();
-    let [right, _] = view.sketch_pixel(SketchPlane::xy(), [4., 0.]).unwrap();
+    let [left, y] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [-4., 0.])
+        .unwrap();
+    let [right, _] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [4., 0.])
+        .unwrap();
     let lit: Vec<_> = (left..right)
         .map(|x| (-1..=1).any(|dy| pixel_changed(capture, baseline, x, y + dy)))
         .collect();
@@ -74,7 +78,9 @@ fn verify_line_styles(view: &Viewport, capture: &ViewportCapture, baseline: &Vie
         lit.iter().any(|lit| !*lit),
         "construction line lacks native dashes"
     );
-    let [_, y] = view.sketch_pixel(SketchPlane::xy(), [0., 2.]).unwrap();
+    let [_, y] = view
+        .sketch_pixel(oblikovati_viewport::ViewportPlaneFrame::xy(), [0., 2.])
+        .unwrap();
     assert!(
         (left..right).all(|x| (-1..=1).any(|dy| pixel_changed(capture, baseline, x, y + dy))),
         "boundary line has gaps"
