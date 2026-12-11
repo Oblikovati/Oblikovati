@@ -205,3 +205,38 @@ fn bdd_run_report_writes_and_roundtrips_json_summary() {
         serde_json::from_str(&std::fs::read_to_string(&out_path).unwrap()).unwrap();
     assert_eq!(decoded, report);
 }
+
+#[test]
+fn surfacing_bdd_root_strict_mode_and_flag_parsing_fail_closed() {
+    use crate::surfacing_state::{
+        parse_strict_flag, resolve_bdd_feature_with, resolve_bdd_root_with,
+    };
+    use std::ffi::OsStr;
+
+    assert!(!parse_strict_flag(None));
+    assert!(!parse_strict_flag(Some(OsStr::new(""))));
+    assert!(!parse_strict_flag(Some(OsStr::new("0"))));
+    assert!(!parse_strict_flag(Some(OsStr::new("false"))));
+    assert!(!parse_strict_flag(Some(OsStr::new("NO"))));
+    assert!(parse_strict_flag(Some(OsStr::new("1"))));
+    assert!(parse_strict_flag(Some(OsStr::new("true"))));
+    assert!(parse_strict_flag(Some(OsStr::new("yes"))));
+
+    let missing = Path::new("/nonexistent/mcad-scenarios-strict-check");
+    let err = resolve_bdd_root_with(None, missing, true).unwrap_err();
+    assert!(err.contains("OBK_BDD_STRICT=1"), "got: {err}");
+    assert_eq!(resolve_bdd_root_with(None, missing, false).unwrap(), None);
+
+    let explicit_err = resolve_bdd_root_with(Some(missing), missing, false).unwrap_err();
+    assert!(explicit_err.contains("OBK_BDD_ROOT is set"));
+
+    let valid_dir = std::env::temp_dir();
+    let feat_err = resolve_bdd_feature_with(
+        Some(&valid_dir),
+        &valid_dir,
+        true,
+        "features/advanced-surfacing/does-not-exist.feature",
+    )
+    .unwrap_err();
+    assert!(feat_err.contains("BDD file not found"), "got: {feat_err}");
+}

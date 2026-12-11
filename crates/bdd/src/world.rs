@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Decomposed Cucumber `BddWorld` replacing the monolithic 50+ field `ApplicationWorld`.
 
-pub use crate::{assembly_state::AssemblyBddState, drawing_state::DrawingBddState};
+pub use crate::{
+    assembly_state::AssemblyBddState, drawing_state::DrawingBddState,
+    surfacing_state::SurfacingBddState,
+};
 use crate::{
     driver::{AppProcess, LaunchMode, WireCaller},
     input::{InputChannelProvenance, InputProvenanceLedger, OsWindowInfo},
@@ -60,6 +63,7 @@ pub struct BddWorld {
     pub part: PartBddState,
     pub assembly: AssemblyBddState,
     pub drawing: DrawingBddState,
+    pub surfacing: SurfacingBddState,
 }
 
 impl fmt::Debug for BddWorld {
@@ -72,6 +76,7 @@ impl fmt::Debug for BddWorld {
             .field("part", &self.part)
             .field("assembly", &self.assembly)
             .field("drawing", &self.drawing)
+            .field("surfacing", &self.surfacing)
             .finish()
     }
 }
@@ -91,6 +96,7 @@ impl BddWorld {
             part: PartBddState::default(),
             assembly: AssemblyBddState::default(),
             drawing: DrawingBddState::default(),
+            surfacing: SurfacingBddState::default(),
         }
     }
 

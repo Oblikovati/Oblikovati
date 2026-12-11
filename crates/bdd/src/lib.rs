@@ -21,6 +21,7 @@ pub mod ported_scenarios;
 pub mod report;
 pub mod snapshot;
 pub mod steps;
+pub mod surfacing_state;
 pub mod wait;
 pub mod world;
 

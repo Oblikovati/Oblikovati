@@ -7,3 +7,4 @@ pub mod part;
 pub mod shell;
 pub mod sketch;
 pub mod sketch3d;
+pub mod surfacing;
