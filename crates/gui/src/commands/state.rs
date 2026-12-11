@@ -33,7 +33,7 @@ pub struct GuiCommandState {
     pub ui_scale: Option<oblikovati_command_core::UiScaleOptions>,
     pub dimension_labels: Vec<crate::GuiDimensionLabel>,
     pub dimension_draft: Option<crate::GuiDimensionDraft>,
-    pub sketch_selection: oblikovati_model::sketch_presentation::ViewportSketchSelection,
+    pub sketch_selection: oblikovati_command_core::ViewportSketchSelection,
     /// Selected sketch dimensional constraints `(sketch_id, constraint_id)` for highlight and menus.
     pub selected_sketch_dimensions: Vec<(u64, u64)>,
     /// Effective sketch authoring settings for the active document.
@@ -56,7 +56,7 @@ pub struct GuiCommandState {
     pub sketch_pattern_created: Option<(u64, bool)>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
-    pub active_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
+    pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     /// The current sketch plane, used to project display-only axes.
     pub active_sketch_plane: Option<oblikovati_model::sketch::SketchPlane>,
     /// Sketch axes projected into framebuffer pixels by the desktop frame.
@@ -481,7 +481,7 @@ pub struct GuiCommandState {
     pub assembly_pattern_pick: Option<crate::GuiAssemblyPatternPick>,
     pub assembly_pattern_origin_pick: Option<(u64, crate::GuiAssemblyPatternOriginPick)>,
     pub assembly_pattern_preview: Option<crate::GuiAssemblyPatternPreview>,
-    pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
+    pub active_spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
     pub context_helix: Option<(DocumentSketchId, SketchEntityId)>,

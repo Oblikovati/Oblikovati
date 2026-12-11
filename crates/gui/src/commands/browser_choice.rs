@@ -63,7 +63,7 @@ pub enum GuiBrowserChoice {
     ShowFeatureDimensions(Option<oblikovati_foundation::DatumFeatureId>),
     /// Whether a sketch shows its dimensions while it is visible.
     SketchDimensionsShown {
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
     Root,
@@ -125,7 +125,7 @@ pub enum GuiBrowserChoice {
     ToggleFeatureSelection(oblikovati_foundation::DatumFeatureId),
     /// Delete one or more browser-selected sketches and/or features in one undoable step.
     DeleteItems {
-        sketches: Vec<oblikovati_model::document_sketch::DocumentSketchId>,
+        sketches: Vec<oblikovati_foundation::DocumentSketchId>,
         features: Vec<oblikovati_foundation::DatumFeatureId>,
     },
 }

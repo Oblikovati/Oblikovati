@@ -345,7 +345,7 @@ impl super::HelicalCurveDialog {
     pub(super) fn current_request(
         &self,
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
     ) -> Option<super::GuiHelicalCurveRequest> {
         let axis_start = self.axis_start?;
         let axis_end = self.axis_end?;

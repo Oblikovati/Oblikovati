@@ -3,7 +3,7 @@
 use super::GuiSplineAction;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::sketch::SketchEntityId;
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 
 /// Curve- or polygon-segment-level control-vertex spline properties in the sketch context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

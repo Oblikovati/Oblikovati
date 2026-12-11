@@ -18,12 +18,12 @@ pub enum GuiShellAction {
     CreateSketchBlock(String),
     ExplodeSketchBlock {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
     },
     ExplodeSketchContext {
         token: u64,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
     },
     SetDocumentUnits {
         document: u64,
@@ -111,15 +111,15 @@ pub enum GuiShellAction {
     SketchPatternPickMode(Option<crate::GuiSketchPatternPickMode>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
     OpenSketchPattern {
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        pattern: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        pattern: oblikovati_foundation::SketchLocalEntityId,
     },
     PreviewSketchPatternEdit {
-        pattern: oblikovati_model::sketch::SketchEntityId,
+        pattern: oblikovati_foundation::SketchLocalEntityId,
         request: oblikovati_model::history::SketchRectangularPatternRequest,
     },
     EditSketchPattern {
-        pattern: oblikovati_model::sketch::SketchEntityId,
+        pattern: oblikovati_foundation::SketchLocalEntityId,
         request: oblikovati_model::history::SketchRectangularPatternRequest,
     },
     LineCommand(crate::GuiLineCommand),
@@ -135,23 +135,23 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     DeleteContextConstraintGlyph {
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: oblikovati_foundation::SketchConstraintId,
     },
     SelectSketchContextCandidate {
         token: u64,
-        entity: oblikovati_model::sketch::SketchEntityId,
+        entity: oblikovati_foundation::SketchLocalEntityId,
     },
     SelectSketchContextDimension {
         token: u64,
-        dimension: oblikovati_model::sketch::SketchConstraintId,
+        dimension: oblikovati_foundation::SketchConstraintId,
     },
     SelectContextConstraintGlyph {
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: oblikovati_foundation::SketchConstraintId,
     },
     HideContextConstraintGlyph {
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: oblikovati_foundation::SketchConstraintId,
     },
     SetContextConstraintGlyphs {
         token: u64,
@@ -195,7 +195,7 @@ pub enum GuiShellAction {
     },
     SetSketchLineStyle {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         style: GuiSketchLineStyle,
     },
     BrowserChoice {
@@ -260,23 +260,23 @@ pub enum GuiShellAction {
     },
     SelectBrowserSketch {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         toggle: bool,
     },
     SelectBrowserBlock {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
         toggle: bool,
     },
     SetSketchVisibility {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         visible: bool,
     },
     EditSketch {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
     },
     Parameter {
         mutation: GuiParameterMutation,
@@ -446,7 +446,7 @@ pub enum GuiShellAction {
     /// Commit the chosen sketch profile through the document owner.
     Extrude {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         profile: i64,
         distance: String,
         second_distance: Option<String>,

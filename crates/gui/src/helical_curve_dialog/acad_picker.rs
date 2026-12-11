@@ -4,7 +4,7 @@ use crate::application::document_saving::folder_browser::FileTypeList;
 use crate::feature_properties::file_picker::FilePickerCore;
 use crate::{GuiCommandState, GuiShellAction, GuiSpatialSketchAction, widget_abi};
 use imgui::Ui;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 pub(crate) const ACAD_PICKER_TITLE: &str = "Open";
 

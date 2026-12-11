@@ -2,7 +2,7 @@
 //! Pick modes, pick payloads, and viewport overlay data for 2D Sketch Rectangular Pattern.
 use crate::GuiFrameRequest;
 use imgui::Ui;
-use oblikovati_model::sketch::SketchEntityId;
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 
 /// Active viewport pick target for the 2D Sketch Rectangular Pattern dialog.
 #[derive(Clone, Debug, PartialEq)]

@@ -91,3 +91,28 @@ pub trait PartPreferenceAccess {
     /// Persist before publication; example: `preferences.set_part_options(options)?`.
     fn set_part_options(&mut self, options: PartApplicationOptions) -> Result<(), String>;
 }
+
+/// Match canonical document sketch defaults rather than zero-value API DTO fields (#3772).
+///
+/// Example: `let defaults = default_sketch_settings();`
+pub fn default_sketch_settings() -> oblikovati_api::types::SketchSettings {
+    oblikovati_api::types::SketchSettings {
+        infer_constraints: true,
+        auto_apply_constraints: true,
+        constraint_priority: oblikovati_api::types::PRIORITY_HORIZONTAL_VERTICAL,
+        x_snap_spacing: 0.1,
+        y_snap_spacing: 0.1,
+        snaps_per_minor_grid: 1,
+        minor_lines_per_major_grid_line: 10,
+        persist_inferred_constraints: true,
+        display_constraints_on_creation: true,
+        edit_dimensions_when_created: true,
+        over_constrained_behavior: oblikovati_api::types::OVER_CONSTRAINED_APPLY_DRIVEN,
+        enable_relax_mode: false,
+        keep_dimensions_with_equation_in_relax_mode: true,
+        custom_inference_types: false,
+        inference_types: Default::default(),
+        custom_relax_types: false,
+        relax_types: Default::default(),
+    }
+}

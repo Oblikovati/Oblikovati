@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 pub(super) fn open(state: &GuiCommandState) -> bool {
     let available_context = state.authoring == GuiAuthoringContext::Part

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Retain an extrusion request through its active source sketch.
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 #[derive(Default)]
 pub(super) struct PendingExtrude {

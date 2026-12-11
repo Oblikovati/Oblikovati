@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared GUI state and actions for 2D sketch block creation, placement, editing, and properties.
 use crate::{GuiCommandState, GuiSketchTool};
-use oblikovati_model::sketch::SketchEntityId;
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 
 /// Block-specific GUI actions dispatched to the document owner.
 #[derive(Clone, Debug, PartialEq, Eq)]

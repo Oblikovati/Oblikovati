@@ -2,7 +2,7 @@
 //! Model browser child rows for 3D sketch projected and silhouette curves.
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 fn with_sketch_browser(
     ui: &Ui,

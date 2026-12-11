@@ -116,7 +116,7 @@ fn block_browser_entries_require_a_valid_owner_definition_and_identity() {
         .block_instances
         .push(crate::GuiBrowserBlockInstance {
             sketch: DocumentSketchId(7),
-            id: oblikovati_model::sketch::SketchEntityId(8),
+            id: oblikovati_foundation::SketchLocalEntityId(8),
             definition: "Rib".into(),
             ordinal: 1,
             style: Default::default(),
@@ -128,7 +128,7 @@ fn block_browser_entries_require_a_valid_owner_definition_and_identity() {
     browser.block_instances[0].definition = "Missing".into();
     assert!(browser.validate().is_err());
     browser.block_instances[0].definition = "Rib".into();
-    browser.block_instances[0].id = oblikovati_model::sketch::SketchEntityId(0);
+    browser.block_instances[0].id = oblikovati_foundation::SketchLocalEntityId(0);
     assert!(browser.validate().is_err());
 }
 
@@ -143,7 +143,7 @@ fn block_browser_selection_requires_a_current_instance_and_idle_sketch() {
         .block_instances
         .push(crate::GuiBrowserBlockInstance {
             sketch: DocumentSketchId(7),
-            id: oblikovati_model::sketch::SketchEntityId(8),
+            id: oblikovati_foundation::SketchLocalEntityId(8),
             definition: "Rib".into(),
             ordinal: 1,
             style: Default::default(),
@@ -151,7 +151,7 @@ fn block_browser_selection_requires_a_current_instance_and_idle_sketch() {
     let action = GuiShellAction::SelectBrowserBlock {
         document: 1,
         sketch: DocumentSketchId(7),
-        instance: oblikovati_model::sketch::SketchEntityId(8),
+        instance: oblikovati_foundation::SketchLocalEntityId(8),
         toggle: false,
     };
     assert!(action.enabled(&state));
@@ -228,9 +228,8 @@ fn selection_has_its_own_enablement_and_requires_a_current_row() {
 
 #[test]
 fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
-    use oblikovati_model::sketch::{
-        SketchEntityId, SketchRectangularPattern, SketchRectangularPatternDefinition,
-    };
+    use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
+    use oblikovati_model::sketch::{SketchRectangularPattern, SketchRectangularPatternDefinition};
     use std::collections::BTreeSet;
     let mut browser = sample_state().browser.unwrap();
     browser.block_definitions.push("Rib".into());

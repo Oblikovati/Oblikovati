@@ -263,7 +263,7 @@ pub struct GuiBrowserCircularPattern {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiBrowserBlockInstance {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub definition: String,
     pub ordinal: u64,
     pub style: crate::GuiSketchLineStyle,
@@ -272,7 +272,7 @@ pub struct GuiBrowserBlockInstance {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserCurveOnFace {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
     pub closed: bool,
     pub link_broken: bool,
@@ -281,14 +281,14 @@ pub struct GuiBrowserCurveOnFace {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserProjectedCurve {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
 }
 /// One associative 2D-to-3D projection child listed under its owning 3D sketch (e.g. `Project from Sketch3`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserProjected2dSketch {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub label: String,
     pub selected: bool,
 }
@@ -296,14 +296,14 @@ pub struct GuiBrowserProjected2dSketch {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserSilhouetteCurve {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
 }
 /// One 2D sketch Equation Curve child row in the Model browser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GuiBrowserEquationCurve {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
 }
 /// Stable sketch identity paired with its current canonical API inspection or local decline.

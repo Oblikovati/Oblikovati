@@ -69,10 +69,7 @@ impl ExtrudeDialog {
         false
     }
 
-    pub(super) fn await_profile_pick(
-        &mut self,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    ) {
+    pub(super) fn await_profile_pick(&mut self, sketch: oblikovati_foundation::DocumentSketchId) {
         self.sketch = None;
         self.profile = 0;
         self.additional_profiles.clear();
@@ -214,11 +211,7 @@ impl ExtrudeDialog {
             && (self.profile == region || self.additional_profiles.contains(&i64::from(region)))
     }
 
-    fn add_region(
-        &mut self,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        region: i32,
-    ) {
+    fn add_region(&mut self, sketch: oblikovati_foundation::DocumentSketchId, region: i32) {
         if self.sketch != Some(sketch) {
             self.sketch = Some(sketch);
             self.profile = region;
@@ -229,11 +222,7 @@ impl ExtrudeDialog {
         }
     }
 
-    fn toggle_region(
-        &mut self,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        region: i32,
-    ) {
+    fn toggle_region(&mut self, sketch: oblikovati_foundation::DocumentSketchId, region: i32) {
         if self.sketch != Some(sketch) || !self.has_selected_region(region) {
             self.add_region(sketch, region);
             return;
@@ -256,7 +245,7 @@ impl ExtrudeDialog {
 
 pub(super) fn preferred_initial_sketch(
     browser: &crate::GuiModelBrowser,
-) -> Option<oblikovati_model::document_sketch::DocumentSketchId> {
+) -> Option<oblikovati_foundation::DocumentSketchId> {
     browser
         .selected_sketches
         .iter()
@@ -274,7 +263,7 @@ pub(super) fn preferred_initial_sketch(
 
 fn preferred_visible_sketch(
     browser: &crate::GuiModelBrowser,
-) -> Option<oblikovati_model::document_sketch::DocumentSketchId> {
+) -> Option<oblikovati_foundation::DocumentSketchId> {
     browser
         .sketches
         .iter()

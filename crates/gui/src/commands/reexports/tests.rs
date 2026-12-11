@@ -49,7 +49,7 @@ fn sketch_commands_follow_the_active_document_and_edit_context() {
 
 #[test]
 fn placement_entry_refuses_ambiguous_or_unavailable_sketches() {
-    use oblikovati_model::document_sketch::DocumentSketchId;
+    use oblikovati_foundation::DocumentSketchId;
     let sketch = crate::GuiBrowserSketch {
         id: DocumentSketchId(5),
         inspection: Ok(Default::default()),
@@ -186,7 +186,7 @@ fn express_assembly_offers_full_load_but_refuses_edits_and_save() {
 #[test]
 fn sketch_context_choice_requires_current_offered_identity() {
     use crate::{GuiSketchCandidate, GuiSketchContext};
-    use oblikovati_model::sketch::SketchEntityId;
+    use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
     let entity = SketchEntityId(4);
     let mut state = GuiCommandState {
         sketch_at_ready: true,
@@ -215,7 +215,7 @@ fn sketch_context_choice_requires_current_offered_identity() {
 #[test]
 fn explode_context_requires_the_current_block_and_token() {
     use crate::GuiSketchContext;
-    use oblikovati_model::sketch::SketchEntityId;
+    use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
     let instance = SketchEntityId(7);
     let mut state = GuiCommandState {
         sketch_at_ready: true,
@@ -238,7 +238,7 @@ fn explode_context_requires_the_current_block_and_token() {
 #[test]
 fn glyph_context_actions_require_the_captured_token_and_relation() {
     use crate::GuiSketchContext;
-    use oblikovati_model::sketch::SketchConstraintId;
+    use oblikovati_foundation::SketchConstraintId;
     let glyph = SketchConstraintId(4);
     let mut state = GuiCommandState {
         sketch_at_ready: true,
@@ -266,7 +266,7 @@ fn glyph_context_actions_require_the_captured_token_and_relation() {
 
 #[test]
 fn overlap_selection_requires_an_offered_relation_and_current_context() {
-    use oblikovati_model::sketch::SketchConstraintId;
+    use oblikovati_foundation::SketchConstraintId;
     let mut state = GuiCommandState {
         sketch_at_ready: true,
         sketch_context: Some(crate::GuiSketchContext {

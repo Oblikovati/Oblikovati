@@ -5,7 +5,7 @@ use super::*;
 pub(super) fn explode_context(
     state: &GuiCommandState,
     token: u64,
-    instance: oblikovati_model::sketch::SketchEntityId,
+    instance: oblikovati_foundation::SketchLocalEntityId,
 ) -> bool {
     state.sketch_at_ready
         && !state.transaction_open
@@ -42,8 +42,8 @@ pub(super) fn create_block(state: &GuiCommandState, name: &str) -> bool {
 pub(super) fn select_browser_block(
     state: &GuiCommandState,
     document: u64,
-    sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    instance: oblikovati_model::sketch::SketchEntityId,
+    sketch: oblikovati_foundation::DocumentSketchId,
+    instance: oblikovati_foundation::SketchLocalEntityId,
 ) -> bool {
     state.document == Some(document)
         && state.authoring == GuiAuthoringContext::Sketch
@@ -60,7 +60,7 @@ pub(super) fn select_browser_block(
 pub(super) fn glyph_context(
     state: &GuiCommandState,
     token: u64,
-    expected: Option<oblikovati_model::sketch::SketchConstraintId>,
+    expected: Option<oblikovati_foundation::SketchConstraintId>,
 ) -> bool {
     state.sketch_at_ready
         && state.sketch_context.as_ref().is_some_and(|context| {
@@ -82,7 +82,7 @@ pub(super) fn glyph_context(
 pub(super) fn context_candidate(
     state: &GuiCommandState,
     token: u64,
-    entity: oblikovati_model::sketch::SketchEntityId,
+    entity: oblikovati_foundation::SketchLocalEntityId,
 ) -> bool {
     state.sketch_at_ready
         && state.sketch_context.as_ref().is_some_and(|context| {
@@ -93,7 +93,7 @@ pub(super) fn context_candidate(
 pub(super) fn context_dimension(
     state: &GuiCommandState,
     token: u64,
-    dimension: oblikovati_model::sketch::SketchConstraintId,
+    dimension: oblikovati_foundation::SketchConstraintId,
 ) -> bool {
     state.sketch_at_ready
         && state.sketch_context.as_ref().is_some_and(|context| {
@@ -177,8 +177,8 @@ pub(super) fn settings_available(state: &GuiCommandState, document: u64) -> bool
 
 pub(super) fn open_pattern(
     state: &GuiCommandState,
-    sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pattern: oblikovati_model::sketch::SketchEntityId,
+    sketch: oblikovati_foundation::DocumentSketchId,
+    pattern: oblikovati_foundation::SketchLocalEntityId,
 ) -> bool {
     state.sketch_pattern_available
         && state.sketch_at_ready

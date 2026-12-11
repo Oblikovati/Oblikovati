@@ -2,7 +2,7 @@
 //! Placed sketch block instance rows and their context menus under a sketch row.
 use super::{BrowserView, GuiBrowserBlockInstance, GuiCommandState, GuiShellAction, StyleColor};
 use imgui::Ui;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 pub(super) fn block_instances(
     ui: &Ui,

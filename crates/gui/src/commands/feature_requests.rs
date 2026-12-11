@@ -95,7 +95,7 @@ pub struct GuiDetailPropertiesEditRequest {
 pub struct GuiExtrudePreview {
     pub generation: Option<u64>,
     pub document: u64,
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
     pub profile: i64,
     pub additional_profiles: Vec<i64>,
     pub distance: String,
@@ -113,7 +113,7 @@ pub struct GuiExtrudeProfilePick {
     pub request: u64,
     pub document: u64,
     pub generation: u64,
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
 }
 /// One certified viewport pick result for Extrude profile selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,7 +127,7 @@ pub struct GuiExtrudeProfileHit {
 pub struct GuiExtrudeProfileHover {
     pub document: u64,
     pub generation: u64,
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
     pub pixel: [i32; 2],
     pub regions: Vec<i32>,
     pub is_loop: bool,
