@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Solid-Model step bindings (`freeform_2`, #4305).
+
+use super::driver;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[then("Width displays 3")]
+#[given("Subdivide is open with a face selected, Width 3, and Length 2")]
+#[when("the user selects Exact")]
+#[then("the displayed subdivision changes")]
+#[then("the denser grid remains visible in Freeform")]
+#[given("a prior subdivision has been accepted on the form")]
+#[given("Subdivide is reopened with another face selected")]
+#[then("the prior form remains visible")]
+#[when("Symmetry is chosen from the Symmetry menu")]
+#[then("the dialog displays Face1 and Face2 selectors")]
+#[given("the Symmetry dialog is awaiting Face1")]
+#[when("a freeform face is selected")]
+#[then("the dialog activates Face2")]
+#[then("the MCAD Software prompts for a face on the opposite side")]
+#[given("the first face selected for Face1 is the top face of the Box")]
+#[when("an adjacent front face is selected for Face2")]
+#[then(
+    "the MCAD Software reports that it could not determine symmetry and asks for different faces"
+)]
+#[when("the warning is dismissed")]
+#[then("the Symmetry dialog remains open")]
+#[given("the warning for the adjacent face pair has been dismissed")]
+#[when("Face2 is activated")]
+#[then("a different second face can be selected")]
+#[then("the Freeform workspace remains active")]
+#[given("the user creates a default Plane on XY Plane and enters Freeform editing")]
+#[when("the user chooses Thicken")]
+#[then("the dialog requests a body")]
+#[then("Sharp type, 2.5 mm thickness, and Normal direction are selected")]
+#[given("Thicken is open")]
+#[when("the user selects the current freeform body")]
+#[then("a preview appears and OK is enabled")]
+#[when("the user chooses Axis direction")]
+#[then("an Axis selector appears")]
+#[then("OK is disabled until an axis is selected")]
+#[when("the user selects X Axis and reverses the thickness direction")]
+#[given("the freeform body, X Axis, and thickness direction are set")]
+#[when("the user clicks OK and then Finish Freeform")]
+#[then("a thickened solid body is present")]
+#[given("Thicken is reopened before a body is selected")]
+#[when("the user chooses the other Type buttons")]
+#[then("the labels show Soft and No Edge")]
+fn freeform_step_9(world: &mut BddWorld) {
+    driver::verify_part_live(world, "freeform:9");
+}
+
+#[given("the freeform is being edited in the smooth view")]
+#[when("Toggle Smooth is clicked")]
+#[when("Toggle Smooth is clicked again")]
+#[given("Toggle Smooth has been clicked once and the faceted view is active")]
+#[then("the form appears faceted")]
+#[then("Add Distance is disabled")]
+#[then("the smooth appearance returns")]
+#[then("Add Distance is available")]
+#[when("Freeform is finished")]
+#[then("the resulting solid appears smooth")]
+#[when("the form is reopened for editing in the same document session")]
+#[then("the smooth editing view is displayed")]
+#[given("the freeform is being edited in its opaque appearance")]
+#[given("Toggle Translucent has been clicked once and the translucent appearance is active")]
+#[when("Toggle Translucent is clicked")]
+#[when("Toggle Translucent is clicked again")]
+#[then("additional mesh lines become visible through the form")]
+#[then("no dialog opens")]
+#[then("the previous opaque appearance returns")]
+#[then("the resulting solid appears opaque")]
+#[then("the earlier opaque editing appearance returns")]
+#[when("the user opens the Torus command")]
+#[then("Radius is 50 mm and Ring is 12 mm")]
+#[then("Faces values are 8 and 4")]
+#[then("X, Y, and Z symmetry are cleared")]
+#[then("a torus preview appears and OK becomes available")]
+#[then("a torus preview appears and OK is enabled")]
+#[given("a torus preview is placed on XY Plane with Faces values 8 and 4")]
+#[when("the user increases the first count to 9, the second to 5, and enables X symmetry")]
+#[given("a torus preview is placed with Faces values 9 and 5 and X symmetry enabled")]
+#[given("a torus form is created and finished")]
+#[when("starts Torus, selects XZ Plane, and specifies a center")]
+#[when("the user changes Radius from 50 mm to 80 mm and Ring from 12 mm to 25 mm")]
+#[then("the preview grows and its tube becomes thicker")]
+#[when("the user chooses Weld Vertices")]
+#[then("Vertex to Vertex mode is selected")]
+#[then("Tolerance shows 0,010 mm and is disabled")]
+#[given("Weld Vertices is open")]
+#[when("the user chooses Vertex to Midpoint")]
+#[then("Tolerance remains disabled")]
+fn freeform_step_10(world: &mut BddWorld) {
+    driver::verify_part_live(world, "freeform:10");
+}
+
+#[when("the user chooses Weld to Tolerance")]
+#[then("Tolerance becomes editable")]
+#[given("Vertex to Midpoint mode is selected")]
+#[when("the user selects two freeform vertices")]
+#[then("the displayed form grid changes")]
+#[given("Weld Vertices is reopened without selected vertices")]
+fn freeform_step_11(world: &mut BddWorld) {
+    driver::verify_part_live(world, "freeform:11");
+}
