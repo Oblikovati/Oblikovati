@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Modulate local preview lighting using procedural or embedded height differences.
-use oblikovati_model::assets::{AppearanceHeightMap, CeramicAppearance, GenericAppearanceEffects};
+use crate::declarative::view_models::assets::{
+    GuiAppearanceHeightMap as AppearanceHeightMap, GuiCeramicAppearance as CeramicAppearance,
+    GuiGenericAppearanceEffects as GenericAppearanceEffects,
+};
 
 #[derive(Default)]
 pub(super) struct HeightShading<'a> {

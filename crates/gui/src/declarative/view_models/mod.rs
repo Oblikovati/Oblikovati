@@ -4,6 +4,7 @@
 pub mod assembly;
 pub mod assembly_bom;
 pub mod assembly_dialogs;
+pub mod assets;
 pub mod expr_syntax;
 pub mod ipart;
 pub mod part_views;

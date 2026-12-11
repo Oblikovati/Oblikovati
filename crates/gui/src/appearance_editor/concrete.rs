@@ -3,8 +3,11 @@
 use super::image_chooser::{HeightMapTarget, ImageChooser};
 use super::optional_effects::{choice, edit_effect_color, section};
 use super::{AppearanceDraft, ColorDialog, base_color};
+use crate::declarative::view_models::assets::{
+    GuiConcreteAppearance as ConcreteAppearance, GuiConcreteFinish as ConcreteFinish,
+    GuiConcreteSealant as ConcreteSealant,
+};
 use imgui::Ui;
-use oblikovati_model::assets::{ConcreteAppearance, ConcreteFinish, ConcreteSealant};
 
 pub(super) fn draw(
     ui: &Ui,
@@ -105,7 +108,10 @@ fn weathering(ui: &Ui, concrete: &mut ConcreteAppearance, chooser: &mut ImageCho
     });
 }
 
-fn image_name(ui: &Ui, map: Option<&oblikovati_model::assets::AppearanceHeightMap>) {
+fn image_name(
+    ui: &Ui,
+    map: Option<&crate::declarative::view_models::assets::GuiAppearanceHeightMap>,
+) {
     ui.same_line_with_spacing(0., 14.);
     ui.text(map.map_or("No image selected", |value| value.name()));
 }

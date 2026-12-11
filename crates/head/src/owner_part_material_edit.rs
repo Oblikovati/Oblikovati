@@ -25,7 +25,10 @@ pub(super) fn commit_material_edit(
     record.anisotropic = edit.anisotropic.clone();
     asset.edit(record)?;
     let mut changed = assets.embed_material(&asset)?;
-    assets.set_material_metadata(&edit.id, edit.metadata.clone())?;
+    assets.set_material_metadata(
+        &edit.id,
+        crate::runtime::gui_dto_bridge::material_metadata_from_gui(&edit.metadata),
+    )?;
     if let Some(appearance_edit) = &edit.appearance_edit {
         changed |= commit_appearance(assets, appearance_edit)?;
     }

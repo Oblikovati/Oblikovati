@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit a document appearance draft and apply it through the owning Part.
 use crate::application::model_browser::color_dialog::{self, ColorAnswer, ColorDialog};
+use crate::declarative::view_models::assets::GuiAppearanceMetadata as AppearanceMetadata;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAssetChoice, GuiCommandState, GuiShellAction, widget_abi};
 use imgui::{Condition, Ui};
-use oblikovati_model::assets::AppearanceMetadata;
 #[path = "appearance_editor/ceramic.rs"]
 mod ceramic;
 #[path = "appearance_editor/concrete.rs"]

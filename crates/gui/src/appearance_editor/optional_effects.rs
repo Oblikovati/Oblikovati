@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Disclosure and enablement for the remaining Generic appearance effects.
+use crate::declarative::view_models::assets::GuiAppearanceMetadata as AppearanceMetadata;
 use imgui::Ui;
-use oblikovati_model::assets::AppearanceMetadata;
 
 pub(super) fn draw_reflectivity(ui: &Ui, metadata: &mut AppearanceMetadata) {
     let _id = ui.push_id("reflectivity");

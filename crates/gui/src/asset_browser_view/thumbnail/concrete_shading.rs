@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sample concrete tooling and weathering on the editor and browser preview surfaces.
 use super::height_shading::{height_at, slope};
-use oblikovati_model::assets::{ConcreteAppearance, ConcreteFinish, ConcreteSealant};
+use crate::declarative::view_models::assets::{
+    GuiConcreteAppearance as ConcreteAppearance, GuiConcreteFinish as ConcreteFinish,
+    GuiConcreteSealant as ConcreteSealant,
+};
 
 pub(super) fn shade(concrete: &ConcreteAppearance, [x, y]: [f32; 2], light: f32) -> f32 {
     let grooves = match concrete.finish {

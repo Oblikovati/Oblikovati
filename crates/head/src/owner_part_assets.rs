@@ -98,7 +98,10 @@ impl_desktop_owner! {
                         mechanical: asset.mechanical(),
                         thermal: asset.thermal(),
                         anisotropic: asset.anisotropic(),
-                        metadata: document.material_metadata(&id).cloned().unwrap_or_default(),
+                        metadata: document
+                            .material_metadata(&id)
+                            .map(crate::runtime::gui_dto_bridge::material_metadata_to_gui)
+                            .unwrap_or_default(),
                     }),
                     id,
                 }
@@ -355,16 +358,19 @@ fn commit_appearance_edit(
     if let Some(value) = highlights {
         record.specular.weight = f32::from(*value) / 255.;
     }
-    if let Some(metal) = metadata
+    let converted_metadata = metadata
         .as_deref()
+        .map(crate::runtime::gui_dto_bridge::appearance_metadata_from_gui);
+    if let Some(metal) = converted_metadata
+        .as_ref()
         .and_then(|metadata| metadata.metal.as_ref())
     {
         record.specular.roughness_anisotropy = f32::from(metal.finish.anisotropy()) / 255.;
     }
     asset.edit(record)?;
     let embedded = assets.embed_appearance(&asset)?;
-    if let Some(metadata) = metadata.as_deref() {
-        assets.set_appearance_metadata(id, metadata.clone())?;
+    if let Some(metadata) = converted_metadata {
+        assets.set_appearance_metadata(id, metadata)?;
     }
     Ok(embedded)
 }
