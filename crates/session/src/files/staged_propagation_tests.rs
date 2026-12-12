@@ -98,14 +98,7 @@ fn prepared_reader_uses_candidate_without_updating_the_live_documents() {
     candidate.parameters.set_expression(1, "2 cm").unwrap();
     let staged = host.staged_derived_snapshots(source, candidate).unwrap();
     assert_eq!(width(staged.get(&target).unwrap()), 2.0);
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        1.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        1.0
-    );
+    assert_source_target_widths(&host, source, target, 1.0);
 }
 
 #[test]
@@ -115,15 +108,19 @@ fn refused_reader_preparation_leaves_source_and_reader_unchanged() {
     candidate.parameters.set_expression(1, "2 cm").unwrap();
     host.commands(target).unwrap().begin("busy").unwrap();
     assert!(host.staged_derived_snapshots(source, candidate).is_err());
+    assert_source_target_widths(&host, source, target, 1.0);
+    host.commands(target).unwrap().abort().unwrap();
+}
+
+fn assert_source_target_widths(host: &Host, source: u64, target: u64, expected: f64) {
     assert_eq!(
         width(host.workspace.session(source).unwrap().snapshot()),
-        1.0
+        expected
     );
     assert_eq!(
         width(host.workspace.session(target).unwrap().snapshot()),
-        1.0
+        expected
     );
-    host.commands(target).unwrap().abort().unwrap();
 }
 
 #[test]
@@ -149,14 +146,7 @@ fn workspace_publishes_a_linked_source_and_reader_together() {
             },
         )
         .unwrap();
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        2.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        2.0
-    );
+    assert_source_target_widths(&host, source, target, 2.0);
     assert_eq!(
         host.workspace.session(source).unwrap().undo_labels(),
         ["Edit Model State Table"]
@@ -192,14 +182,7 @@ fn workspace_refresh_failure_keeps_linked_documents_unchanged() {
         host.workspace.session(target).unwrap().generation(),
         target_generation
     );
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        1.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        1.0
-    );
+    assert_source_target_widths(&host, source, target, 1.0);
 }
 
 fn prism_package(name: &str, source: bool) -> DocumentPackage {
@@ -322,16 +305,15 @@ fn failed_linked_solid_replay_preserves_both_real_solids() {
         |_, (), _| Ok(()),
     );
     assert!(result.is_err());
-    assert_eq!(
-        host.workspace.session(source).unwrap().generation(),
-        source_generation
+    assert_generations_and_volumes(
+        &host,
+        source,
+        target,
+        source_generation,
+        target_generation,
+        24.0,
+        24.0,
     );
-    assert_eq!(
-        host.workspace.session(target).unwrap().generation(),
-        target_generation
-    );
-    assert!((part_volume(&host, source) - 24.0).abs() < 1e-8);
-    assert!((part_volume(&host, target) - 24.0).abs() < 1e-8);
 }
 
 fn change_master(host: &mut Host, source: u64, expression: &str) {
@@ -373,6 +355,27 @@ fn linked_real_solids_follow_atomic_undo_and_redo() {
     assert!((part_volume(&host, target) - 36.0).abs() < 1e-8);
 }
 
+fn assert_generations_and_volumes(
+    host: &Host,
+    source: u64,
+    target: u64,
+    source_generation: u64,
+    target_generation: u64,
+    source_vol: f64,
+    target_vol: f64,
+) {
+    assert_eq!(
+        host.workspace.session(source).unwrap().generation(),
+        source_generation
+    );
+    assert_eq!(
+        host.workspace.session(target).unwrap().generation(),
+        target_generation
+    );
+    assert!((part_volume(host, source) - source_vol).abs() < 1e-8);
+    assert!((part_volume(host, target) - target_vol).abs() < 1e-8);
+}
+
 #[test]
 fn refused_linked_undo_preserves_history_and_both_real_solids() {
     use oblikovati_model::history::PreparedNavigation;
@@ -385,16 +388,15 @@ fn refused_linked_undo_preserves_history_and_both_real_solids() {
         host.navigate_named_prepared(source, None, PreparedNavigation::Undo)
             .is_err()
     );
-    assert_eq!(
-        host.workspace.session(source).unwrap().generation(),
-        source_generation
+    assert_generations_and_volumes(
+        &host,
+        source,
+        target,
+        source_generation,
+        target_generation,
+        36.0,
+        12.0,
     );
-    assert_eq!(
-        host.workspace.session(target).unwrap().generation(),
-        target_generation
-    );
-    assert!((part_volume(&host, source) - 36.0).abs() < 1e-8);
-    assert!((part_volume(&host, target) - 12.0).abs() < 1e-8);
     assert_eq!(
         host.workspace
             .session(source)
@@ -420,16 +422,15 @@ fn refused_linked_redo_preserves_history_and_both_real_solids() {
         host.navigate_named_prepared(source, None, PreparedNavigation::Redo)
             .is_err()
     );
-    assert_eq!(
-        host.workspace.session(source).unwrap().generation(),
-        source_generation
+    assert_generations_and_volumes(
+        &host,
+        source,
+        target,
+        source_generation,
+        target_generation,
+        24.0,
+        12.0,
     );
-    assert_eq!(
-        host.workspace.session(target).unwrap().generation(),
-        target_generation
-    );
-    assert!((part_volume(&host, source) - 24.0).abs() < 1e-8);
-    assert!((part_volume(&host, target) - 12.0).abs() < 1e-8);
     assert_eq!(
         host.workspace
             .session(source)

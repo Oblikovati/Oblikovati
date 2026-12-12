@@ -51,27 +51,8 @@ fn view_session(locked: bool, reject: bool) -> DocumentSession<ViewObserver> {
             ..Default::default()
         })
         .unwrap();
-    let snapshot = DocumentSnapshot {
-        work_geometry: Default::default(),
-        sketches: Default::default(),
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
-        assets: Default::default(),
-        model_states: None,
-        ipart_factory: None,
-        assembly: None,
-        drawing: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: Some(views),
-        sketch_settings: None,
-        parameters: oblikovati_model::parameter::ParameterCollection::new(Default::default()),
-        properties: Default::default(),
-    };
+    let mut snapshot = crate::tests::empty_test_snapshot();
+    snapshot.part_design_views = Some(views);
     let ids = RecipeIdAllocator::restore(Some(6), &[6]).unwrap();
     DocumentSession::new(
         1,
@@ -79,19 +60,37 @@ fn view_session(locked: bool, reject: bool) -> DocumentSession<ViewObserver> {
         ViewObserver { reject },
     )
 }
-#[test]
-fn unlocked_view_retains_visibility_and_camera_when_switching() {
-    let mut session = view_session(false, false);
-    let available = BTreeSet::from(["aa".into()]);
+fn hide_and_activate(session: &mut DocumentSession<ViewObserver>, available: &BTreeSet<String>) {
     session
-        .set_part_view_body_visibility(&["aa".into()], &available, false)
+        .set_part_view_body_visibility(&["aa".into()], available, false)
         .unwrap();
     let prepared = session
-        .prepare_part_view_activation(6, camera(), &available)
+        .prepare_part_view_activation(6, camera(), available)
         .unwrap();
     session
         .commit_part_view_activation(prepared, camera())
         .unwrap();
+}
+
+fn assert_primary_hidden_empty(session: &DocumentSession<ViewObserver>) {
+    assert!(
+        session
+            .snapshot()
+            .part_design_views
+            .as_ref()
+            .unwrap()
+            .get(1)
+            .unwrap()
+            .hidden_body_keys()
+            .is_empty()
+    );
+}
+
+#[test]
+fn unlocked_view_retains_visibility_and_camera_when_switching() {
+    let mut session = view_session(false, false);
+    let available = BTreeSet::from(["aa".into()]);
+    hide_and_activate(&mut session, &available);
     let views = session.snapshot().part_design_views.as_ref().unwrap();
     assert_eq!(views.active().unwrap().id(), 6);
     assert_eq!(views.get(1).unwrap().hidden_body_keys(), &available);
@@ -102,15 +101,7 @@ fn unlocked_view_retains_visibility_and_camera_when_switching() {
 fn locked_view_discards_transient_visibility_and_camera_when_switching() {
     let mut session = view_session(true, false);
     let available = BTreeSet::from(["aa".into()]);
-    session
-        .set_part_view_body_visibility(&["aa".into()], &available, false)
-        .unwrap();
-    let prepared = session
-        .prepare_part_view_activation(6, camera(), &available)
-        .unwrap();
-    session
-        .commit_part_view_activation(prepared, camera())
-        .unwrap();
+    hide_and_activate(&mut session, &available);
     let views = session.snapshot().part_design_views.as_ref().unwrap();
     assert!(views.get(1).unwrap().hidden_body_keys().is_empty());
     assert!(views.get(1).unwrap().camera().is_none());
@@ -253,17 +244,7 @@ fn unresolved_body_keys_do_not_change_view_or_display() {
             .is_err()
     );
     assert!(session.body_visible("aa"));
-    assert!(
-        session
-            .snapshot()
-            .part_design_views
-            .as_ref()
-            .unwrap()
-            .get(1)
-            .unwrap()
-            .hidden_body_keys()
-            .is_empty()
-    );
+    assert_primary_hidden_empty(&session);
     session
         .set_part_view_body_visibility(&["aa".into()], &available, false)
         .unwrap();
@@ -285,17 +266,7 @@ fn vetoed_unlocked_visibility_edit_restores_the_live_body_set() {
             .is_err()
     );
     assert!(session.body_visible("aa"));
-    assert!(
-        session
-            .snapshot()
-            .part_design_views
-            .as_ref()
-            .unwrap()
-            .get(1)
-            .unwrap()
-            .hidden_body_keys()
-            .is_empty()
-    );
+    assert_primary_hidden_empty(&session);
 }
 
 #[test]

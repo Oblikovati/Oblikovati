@@ -13,7 +13,7 @@ use oblikovati_model::{
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::collections::BTreeSet;
 
-const ZERO_COLLAPSE_FACTOR: f64 = 1e-4;
+const ZERO_COLLAPSE_FACTOR: f64 = 1e-4; // tol:geom non-zero collapse scale factor to keep degenerate geometry finite
 
 /// Policy options applied when previewing or committing a 2D Sketch Scale.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -27,6 +27,11 @@ pub struct SketchScaleOptions {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Preview a 2D Sketch Scale with the same recompute as commit, without changing history.
     /// Example: `session.preview_sketch_scale(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.preview_sketch_scale(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?;
+    /// ```
     pub fn preview_sketch_scale(
         &self,
         sketch: DocumentSketchId,
@@ -49,17 +54,17 @@ impl<O: TransactionObserver> DocumentSession<O> {
                     Some(reservations),
                 )
             },
-            |snapshot, _| {
-                Ok(SketchTransformPreview {
-                    geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
-                    members: entities.to_vec(),
-                })
-            },
+            |snapshot, _| sketch_transform_preview(snapshot, sketch, entities),
         )
     }
 
     /// Commit a 2D Sketch Scale in one atomic history step.
     /// Example: `session.scale_sketch_entities(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.scale_sketch_entities(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?;
+    /// ```
     pub fn scale_sketch_entities(
         &mut self,
         sketch: DocumentSketchId,
@@ -122,6 +127,26 @@ fn apply_sketch_scale(
             solve_options,
         );
     }
+    apply_scale_with_factor(
+        snapshot,
+        sketch,
+        geometry,
+        entities,
+        (base, factor),
+        scale_options,
+        solve_options,
+    )
+}
+
+fn apply_scale_with_factor(
+    snapshot: &mut DocumentSnapshot,
+    sketch: DocumentSketchId,
+    mut geometry: Sketch2D,
+    entities: &[SketchEntityId],
+    (base, factor): ([f64; 2], f64),
+    scale_options: &SketchScaleOptions,
+    solve_options: SolveOptions,
+) -> Result<Vec<SketchEntityId>, SketchError> {
     let driving_params = driving_length_parameters(&geometry, entities);
     if scale_options.relax_dimensions {
         relax_length_parameters(
@@ -172,31 +197,15 @@ fn apply_zero_scale(
         snapshot.sketches.replace_geometry(sketch, geometry)?;
         return Ok(Vec::new());
     }
-    let driving_params = driving_length_parameters(&geometry, &remaining);
-    if scale_options.relax_dimensions {
-        relax_length_parameters(
-            snapshot,
-            &driving_params,
-            ZERO_COLLAPSE_FACTOR,
-            scale_options.relax_non_equation_only,
-        )?;
-    }
-    let transform = SketchSelectionTransform::Scale {
-        base,
-        factor: ZERO_COLLAPSE_FACTOR,
-    };
-    let selected = geometry.transform_entities(&remaining, transform)?;
-    let solved = solve_scaled_geometry(
+    apply_scale_with_factor(
         snapshot,
         sketch,
-        &geometry,
-        &selected,
-        transform,
+        geometry,
+        &remaining,
+        (base, ZERO_COLLAPSE_FACTOR),
+        scale_options,
         solve_options,
-        !driving_params.is_empty(),
-    )?;
-    snapshot.sketches.replace_geometry(sketch, solved)?;
-    Ok(selected)
+    )
 }
 
 fn solve_scaled_geometry(
@@ -209,7 +218,7 @@ fn solve_scaled_geometry(
     allow_unpinned_fallback: bool,
 ) -> Result<Sketch2D, SketchError> {
     let projected = snapshot.resolve_sketch_projected_points(sketch)?;
-    let pinned = pinned_anchors(&projected, geometry, selected, transform)?;
+    let pinned = pinned_anchors(&projected, geometry, selected, transform, "scale")?;
     if let Ok(solved) =
         geometry.solve_with_grounded_points(&snapshot.parameters, &pinned, solve_options, || false)
         && solved.numerical().termination == SolveTermination::Converged
@@ -232,11 +241,12 @@ fn solve_scaled_geometry(
     )))
 }
 
-fn pinned_anchors(
+pub(crate) fn pinned_anchors(
     projected: &[SketchPoint2D],
     geometry: &Sketch2D,
     selected: &[SketchEntityId],
     transform: SketchSelectionTransform,
+    kind: &str,
 ) -> Result<Vec<SketchPoint2D>, SketchError> {
     let mut anchors = projected.to_vec();
     for id in selected {
@@ -244,7 +254,7 @@ fn pinned_anchors(
         if let Some(reference) = anchors.iter().find(|anchor| anchor.id == *id) {
             if reference.position != target.position {
                 return Err(SketchError::Definition(format!(
-                    "scale transform {transform:?} point {id:?}: expected projected position {:?}, received {:?}",
+                    "{kind} transform {transform:?} point {id:?}: expected projected position {:?}, received {:?}",
                     reference.position, target.position
                 )));
             }
@@ -343,6 +353,24 @@ fn relax_length_parameters(
             updates.push((id, format!("{scaled:.6} {unit_suffix}")));
         }
     }
+    apply_relaxed_parameters(snapshot, updates)
+}
+
+pub(crate) fn sketch_transform_preview(
+    snapshot: &DocumentSnapshot,
+    sketch: DocumentSketchId,
+    entities: &[SketchEntityId],
+) -> Result<SketchTransformPreview, SketchError> {
+    Ok(SketchTransformPreview {
+        geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
+        members: entities.to_vec(),
+    })
+}
+
+pub(crate) fn apply_relaxed_parameters(
+    snapshot: &mut DocumentSnapshot,
+    updates: Vec<(u64, String)>,
+) -> Result<(), SketchError> {
     for (id, expression) in updates {
         snapshot
             .parameters
