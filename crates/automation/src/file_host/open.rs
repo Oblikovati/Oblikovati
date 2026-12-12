@@ -58,7 +58,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
     }
 
     fn open_express_path(&mut self, path: &Path, visible: bool) -> Result<u64, Error> {
-        let limits = self.assembly_display_limits.ok_or_else(|| {
+        let limits = self.aux.assembly_display_limits.ok_or_else(|| {
             Error("express assembly display limits: expected an injected display policy".into())
         })?;
         let producer = self.express_producer()?;
@@ -82,7 +82,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
     }
 
     fn express_producer(&mut self) -> Result<String, Error> {
-        if let Some(producer) = &self.assembly_producer {
+        if let Some(producer) = &self.aux.assembly_producer {
             return producer.clone().map_err(Error);
         }
         let backend = self.part_topology.as_deref_mut().ok_or_else(|| {

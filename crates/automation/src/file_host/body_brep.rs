@@ -17,6 +17,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             let mut changed = false;
             for body in bodies {
                 if let Some(cid) = self
+                    .aux
                     .unified_ux
                     .as_ref()
                     .collection_id_for_body(doc_id, &body.key)
@@ -63,7 +64,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 self.files,
                 &mut self.part_update,
                 &mut self.part_topology,
-                &mut self.facet_cache,
+                &mut self.aux.facet_cache,
                 method,
                 request,
             )
@@ -84,7 +85,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 self.files,
                 &mut self.part_update,
                 &mut self.part_topology,
-                &mut self.transient_brep,
+                &mut self.aux.transient_brep,
                 method,
                 request,
             )

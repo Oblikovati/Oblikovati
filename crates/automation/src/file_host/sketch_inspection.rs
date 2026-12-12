@@ -41,10 +41,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         };
         let workspace = self.files.workspace();
         let editing = self
+            .aux
             .sketch_edit
             .as_ref()
             .and_then(|edit| edit.current(workspace));
         let focused = self
+            .aux
             .sketch_edit
             .as_ref()
             .and_then(|edit| edit.focused_identity(workspace));

@@ -52,6 +52,11 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) max_constraint_residual: f64,
     pub(crate) kkt_residual: f64,
     pub(crate) tolerance: f64,
+    pub(crate) parameter_updates: Vec<(String, String)>,
+    pub(crate) dimension_changes: Vec<oblikovati_api::wire::SketchMoveDimensionChange>,
+    pub(crate) geometric_changes: Vec<oblikovati_api::wire::SketchMoveGeometricChange>,
+    pub(crate) requires_dim_approval: bool,
+    pub(crate) requires_geom_approval: bool,
 }
 
 /// Non-generic core state backing [`crate::Workspace`].
@@ -75,7 +80,6 @@ pub(crate) struct WorkspaceState {
     pub(crate) express_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
-    pub(crate) last_sketch_drag_preview: Option<PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
 }
 
@@ -102,7 +106,6 @@ impl WorkspaceState {
             express_documents: BTreeSet::new(),
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
-            last_sketch_drag_preview: None,
             next_move_token: 0,
         };
         state.sync_catalog_state();

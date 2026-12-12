@@ -47,9 +47,11 @@ impl<F: DocumentFiles> Workspace<F> {
     /// # Example
     /// ```no_run
     /// # use std::path::Path;
+    /// # use oblikovati_foundation::GuidSource;
     /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let _ws = Workspace::new(MemoryDocumentFiles::default());
-    /// let _path = Path::new("/tmp/asm.oad");
+    /// fn open_express(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut dyn GuidSource) {
+    ///     let _ = ws.open_document_with_options(Path::new("/mem/asm.oad"), true, "0.170.0", guids);
+    /// }
     /// ```
     pub fn open_document_with_options(
         &mut self,
@@ -68,8 +70,11 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_foundation::{DocumentId, GuidSource};
     /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let _ws = Workspace::new(MemoryDocumentFiles::default());
+    /// fn upgrade(ws: &mut Workspace<MemoryDocumentFiles>, id: DocumentId, guids: &mut dyn GuidSource) {
+    ///     let _ = ws.load_full_document(id, "0.170.0", guids);
+    /// }
     /// ```
     pub fn load_full_document(
         &mut self,
@@ -106,8 +111,11 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_foundation::DocumentId;
     /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let _ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = DocumentId::new(1).unwrap();
+    /// let _ = ws.stage_express_view(id, "a".repeat(64), "b".repeat(64), Vec::new());
     /// ```
     pub fn stage_express_view(
         &mut self,

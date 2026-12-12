@@ -44,13 +44,44 @@ pub struct CertifiedConstrainedDrag {
     tolerance: f64,
 }
 
+/// Named decline diagnostic returned by [`Sketch2D::certify_constrained_drag_details`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CertifiedDragDecline {
+    label: &'static str,
+    detail: String,
+}
+
+impl CertifiedDragDecline {
+    /// Return the stable machine-readable decline category label.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Err(d)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = d.label(); }
+    /// ```
+    pub fn label(&self) -> &'static str {
+        self.label
+    }
+
+    /// Return the human-readable decline explanation.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Err(d)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = d.detail(); }
+    /// ```
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+}
+
 impl CertifiedConstrainedDrag {
     /// Read the verified candidate sketch.
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.candidate(); }
     /// ```
     pub fn candidate(&self) -> &Sketch2D {
         &self.candidate
@@ -60,8 +91,8 @@ impl CertifiedConstrainedDrag {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.into_candidate(); }
     /// ```
     pub fn into_candidate(self) -> Sketch2D {
         self.candidate
@@ -71,19 +102,50 @@ impl CertifiedConstrainedDrag {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.kind(); }
     /// ```
     pub fn kind(&self) -> CertifiedDragKind {
         self.kind
+    }
+
+    /// Read the stable certification kind label (`"GlobalAffine"`, `"ExactFeasibleTarget"`, or `"LocalStrictMinimum"`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.kind_label(); }
+    /// ```
+    pub fn kind_label(&self) -> &'static str {
+        match self.kind {
+            CertifiedDragKind::GlobalAffine => "GlobalAffine",
+            CertifiedDragKind::ExactFeasibleTarget => "ExactFeasibleTarget",
+            CertifiedDragKind::LocalStrictMinimum { .. } => "LocalStrictMinimum",
+        }
+    }
+
+    /// Read the minimum reduced-Hessian eigenvalue when certified as a strict local minimum.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.min_reduced_eigenvalue(); }
+    /// ```
+    pub fn min_reduced_eigenvalue(&self) -> Option<f64> {
+        match self.kind {
+            CertifiedDragKind::LocalStrictMinimum {
+                min_reduced_eigenvalue,
+            } => Some(min_reduced_eigenvalue),
+            _ => None,
+        }
     }
 
     /// Read the verified maximum constraint residual on the stored binary64 sketch.
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.max_constraint_residual(); }
     /// ```
     pub fn max_constraint_residual(&self) -> f64 {
         self.max_constraint_residual
@@ -93,8 +155,8 @@ impl CertifiedConstrainedDrag {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.kkt_residual(); }
     /// ```
     pub fn kkt_residual(&self) -> f64 {
         self.kkt_residual
@@ -104,8 +166,8 @@ impl CertifiedConstrainedDrag {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// if let Ok(Ok(c)) = oblikovati_sketch::Sketch2D::default().certify_constrained_drag_details(&params, &[], &[]) { let _ = c.tolerance(); }
     /// ```
     pub fn tolerance(&self) -> f64 {
         self.tolerance
@@ -154,8 +216,12 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_foundation::UnitsOfMeasure;
+    /// # use oblikovati_parameters::ParameterCollection;
     /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let sketch = Sketch2D::default();
+    /// let params = ParameterCollection::new(UnitsOfMeasure::default());
+    /// let _res = sketch.certify_constrained_drag_candidate(&params, &[], &[]);
     /// ```
     pub fn certify_constrained_drag_candidate(
         &self,
@@ -173,24 +239,25 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_foundation::UnitsOfMeasure;
+    /// # use oblikovati_parameters::ParameterCollection;
     /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let sketch = Sketch2D::default();
+    /// let params = ParameterCollection::new(UnitsOfMeasure::default());
+    /// let _res = sketch.certify_constrained_drag_details(&params, &[], &[]);
     /// ```
-    #[allow(clippy::type_complexity)]
     pub fn certify_constrained_drag_details(
         &self,
         parameters: &ParameterCollection<u64>,
         anchors: &[SketchPoint2D],
         targets: &[SketchPoint2D],
-    ) -> Result<
-        Result<(Sketch2D, &'static str, Option<f64>, f64, f64, f64), (&'static str, String)>,
-        SketchError,
-    > {
+    ) -> Result<Result<CertifiedConstrainedDrag, CertifiedDragDecline>, SketchError> {
         match self.certify_constrained_point_drag_default(parameters, anchors, targets)? {
-            ConstrainedDragOutcome::Certified(cert) => Ok(Ok(pack_certified_details(*cert))),
-            ConstrainedDragOutcome::Declined(decline) => {
-                Ok(Err((drag_decline_label(&decline), format!("{decline:?}"))))
-            }
+            ConstrainedDragOutcome::Certified(cert) => Ok(Ok(*cert)),
+            ConstrainedDragOutcome::Declined(decline) => Ok(Err(CertifiedDragDecline {
+                label: drag_decline_label(&decline),
+                detail: format!("{decline:?}"),
+            })),
         }
     }
 
@@ -198,8 +265,12 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_foundation::UnitsOfMeasure;
+    /// # use oblikovati_parameters::ParameterCollection;
     /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let sketch = Sketch2D::default();
+    /// let params = ParameterCollection::new(UnitsOfMeasure::default());
+    /// let _outcome = sketch.certify_constrained_point_drag_default(&params, &[], &[]);
     /// ```
     pub fn certify_constrained_point_drag_default(
         &self,
@@ -221,8 +292,9 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let _sketch = Sketch2D::default();
+    /// let params = oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// let limits = oblikovati_solve::affine_preference::AffineLimits { max_order: 64, max_bits: 4096 };
+    /// let _outcome = oblikovati_sketch::Sketch2D::default().certify_constrained_point_drag(&params, &[], &[], Default::default(), limits, || false);
     /// ```
     pub fn certify_constrained_point_drag(
         &self,
@@ -251,22 +323,6 @@ impl Sketch2D {
             SketchDragOutcome::Declined(decline) => Ok(ConstrainedDragOutcome::Declined(decline)),
         }
     }
-}
-
-fn pack_certified_details(
-    cert: CertifiedConstrainedDrag,
-) -> (Sketch2D, &'static str, Option<f64>, f64, f64, f64) {
-    let (label, eig) = match cert.kind() {
-        CertifiedDragKind::GlobalAffine => ("GlobalAffine", None),
-        CertifiedDragKind::ExactFeasibleTarget => ("ExactFeasibleTarget", None),
-        CertifiedDragKind::LocalStrictMinimum {
-            min_reduced_eigenvalue,
-        } => ("LocalStrictMinimum", Some(min_reduced_eigenvalue)),
-    };
-    let residual = cert.max_constraint_residual();
-    let kkt = cert.kkt_residual();
-    let tol = cert.tolerance();
-    (cert.into_candidate(), label, eig, residual, kkt, tol)
 }
 
 fn promotes_to_nonlinear(decline: &SketchDragDecline) -> bool {

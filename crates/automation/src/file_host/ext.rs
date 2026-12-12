@@ -70,7 +70,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         let reply = crate::part_view_display::activate(
             self.files,
             &mut self.part_topology,
-            &mut self.part_view_display,
+            &mut self.aux.part_view_display,
             decode(METHOD_PART_DESIGN_VIEWS_ACTIVATE, request)?,
         )?;
         if let Ok(doc_id) = crate::part_owner::active_part(self.files)
@@ -81,7 +81,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 .as_ref()
                 .and_then(|v| v.active())
         {
-            self.unified_ux
+            self.aux
+                .unified_ux
                 .as_mut()
                 .sync_active_view_collections(doc_id, active.hidden_collection_ids());
         }
@@ -188,6 +189,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 Some(crate::assembly_reps_api::apply(self.files, method, request))
             }
             _ => self
+                .aux
                 .unified_ux
                 .as_mut()
                 .dispatch(
@@ -212,10 +214,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                         self.files,
                         self.source,
                         self.version,
-                        &mut self.transient_brep,
-                        self.keymap.as_deref(),
-                        self.sketch_preferences.is_some(),
-                        self.part_preferences.is_some(),
+                        &mut self.aux.transient_brep,
+                        self.aux.keymap.as_deref(),
+                        self.aux.sketch_preferences.is_some(),
+                        self.aux.part_preferences.is_some(),
                         method,
                         request,
                     )

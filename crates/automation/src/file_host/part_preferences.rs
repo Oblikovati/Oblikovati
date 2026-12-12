@@ -11,10 +11,10 @@ use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     pub(super) fn list_owned_option_groups(&self) -> Result<Vec<u8>, Error> {
         let mut groups = Vec::new();
-        if self.sketch_preferences.is_some() {
+        if self.aux.sketch_preferences.is_some() {
             groups.push(OPTION_GROUP_SKETCH.into());
         }
-        if self.part_preferences.is_some() {
+        if self.aux.part_preferences.is_some() {
             groups.push(OPTION_GROUP_PART.into());
         }
         if groups.is_empty() {
@@ -47,7 +47,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let store = self.part_preferences.as_deref_mut().ok_or_else(|| {
+        let store = self.aux.part_preferences.as_deref_mut().ok_or_else(|| {
             Error(format!(
                 "part option call {method:?}: expected an injected application preference owner"
             ))

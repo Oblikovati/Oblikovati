@@ -228,9 +228,7 @@ impl WorkspaceDependencies {
     /// let _svc = deps.part_service_mut(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn part_service_mut(&mut self, id: DocumentId) -> &mut PartEvaluationService {
-        self.part_services.entry(id).or_insert_with(|| {
-            PartEvaluationService::with_policy(oblikovati_drawing::modelling_policy())
-        })
+        self.part_services.entry(id).or_default()
     }
 
     /// Evaluate `doc` and cache its immutable `Arc<EvaluatedPart>` snapshot.
@@ -258,8 +256,9 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_workspace::WorkspaceDependencies;
-    /// let _deps = WorkspaceDependencies::new();
+    /// fn eval(deps: &mut oblikovati_workspace::WorkspaceDependencies, id: oblikovati_foundation::DocumentId, doc: &oblikovati_assembly::AssemblyDocument) {
+    ///     let _ = deps.evaluate_assembly(id, doc);
+    /// }
     /// ```
     pub fn evaluate_assembly(
         &mut self,
@@ -277,8 +276,14 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_workspace::WorkspaceDependencies;
-    /// let _deps = WorkspaceDependencies::new();
+    /// fn eval_express(
+    ///     deps: &mut oblikovati_workspace::WorkspaceDependencies,
+    ///     id: oblikovati_foundation::DocumentId,
+    ///     doc: &oblikovati_assembly::AssemblyDocument,
+    ///     view: &oblikovati_assembly::SavedAssemblyView,
+    /// ) {
+    ///     let _ = deps.evaluate_assembly_express(id, doc, view);
+    /// }
     /// ```
     pub fn evaluate_assembly_express(
         &mut self,
@@ -296,8 +301,9 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_workspace::WorkspaceDependencies;
-    /// let _deps = WorkspaceDependencies::new();
+    /// fn load_full(deps: &mut oblikovati_workspace::WorkspaceDependencies, id: oblikovati_foundation::DocumentId, doc: &oblikovati_assembly::AssemblyDocument) {
+    ///     let _ = deps.load_full_assembly(id, doc);
+    /// }
     /// ```
     pub fn load_full_assembly(
         &mut self,

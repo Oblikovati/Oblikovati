@@ -218,6 +218,144 @@ impl Sketch2D {
         }
         Self::from_recipe(&recipe)
     }
+
+    /// List `(dim_index, constraint_id, parameter_id)` for driving dimensions touching `points`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.driving_dimensions_touching(&[]).is_empty());
+    /// ```
+    pub fn driving_dimensions_touching(&self, points: &[SketchEntityId]) -> Vec<(usize, u64, u64)> {
+        self.dimensional_constraints()
+            .enumerate()
+            .filter(|(_, (c, _))| !self.dimension_is_reference(c.id).unwrap_or(false))
+            .filter(|(_, (c, _))| self.relation_touches_points(&c.relation, points))
+            .map(|(idx, (c, pid))| (idx, c.id.0, pid))
+            .collect()
+    }
+
+    /// List `(geom_index, constraint_id, kind, entity_ids)` for owned geometric constraints touching `points`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.geometric_constraints_touching(&[]).is_empty());
+    /// ```
+    pub fn geometric_constraints_touching(
+        &self,
+        points: &[SketchEntityId],
+    ) -> Vec<(usize, u64, &'static str, Vec<u64>)> {
+        self.geometric_constraints()
+            .enumerate()
+            .filter(|(_, c)| self.relation_touches_points(&c.relation, points))
+            .map(|(idx, c)| {
+                let ids = self
+                    .constraint_points(&c.relation)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|id| id.0)
+                    .collect();
+                (idx, c.id.0, constraint_kind_label(&c.relation), ids)
+            })
+            .collect()
+    }
+
+    /// Measure one owned dimensional constraint by raw ID, returning `(value, dimension)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch2D::default(); let _ = s.measure_dimension_raw(1);
+    /// ```
+    pub fn measure_dimension_raw(
+        &self,
+        constraint_id: u64,
+    ) -> Result<(f64, crate::quantity::Dimension), SketchError> {
+        let q = self.measure_dimension(SketchConstraintId(constraint_id))?;
+        Ok((q.value, q.dimension))
+    }
+
+    /// Remove one owned geometric (`dimensional == false`) or dimensional constraint by raw ID.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.remove_constraint_raw(1, false);
+    /// ```
+    pub fn remove_constraint_raw(
+        &mut self,
+        constraint_id: u64,
+        dimensional: bool,
+    ) -> Result<(), SketchError> {
+        let id = SketchConstraintId(constraint_id);
+        if dimensional {
+            self.remove_dimensional_constraint(id).map(|_| ())
+        } else {
+            self.remove_geometric_constraint(id).map(|_| ())
+        }
+    }
+
+    /// Clone this sketch with point coordinates updated from `source` while retaining all constraints.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch2D::default(); let _ = s.with_point_positions_from(&s);
+    /// ```
+    pub fn with_point_positions_from(&self, source: &Self) -> Result<Self, SketchError> {
+        let mut recipe = self.recipe();
+        for pt in &mut recipe.points {
+            if let Ok(updated) = source.point(pt.id) {
+                pt.position = updated.position;
+            }
+        }
+        Self::from_recipe(&recipe)
+    }
+
+    fn relation_touches_points(
+        &self,
+        relation: &PlanarConstraint,
+        targets: &[SketchEntityId],
+    ) -> bool {
+        if let Ok(pts) = self.constraint_points(relation)
+            && pts.iter().any(|p| targets.contains(p))
+        {
+            return true;
+        }
+        match *relation {
+            PlanarConstraint::Radius { curve, .. } | PlanarConstraint::Diameter { curve, .. } => {
+                self.circle(curve)
+                    .is_ok_and(|c| targets.contains(&c.center))
+                    || targets.contains(&curve)
+            }
+            _ => false,
+        }
+    }
+}
+
+fn constraint_kind_label(relation: &PlanarConstraint) -> &'static str {
+    use PlanarConstraint as C;
+    match relation {
+        C::Coincident { .. } => "coincident",
+        C::Horizontal { .. } | C::LineHorizontal { .. } => "horizontal",
+        C::Vertical { .. } | C::LineVertical { .. } => "vertical",
+        C::Fix { .. } | C::FixCircle { .. } => "fix",
+        C::Ground { .. } => "ground",
+        C::Midpoint { .. } | C::ArcMidpoint { .. } => "midpoint",
+        C::PointOnLine { .. } => "pointOnLine",
+        C::PointOnCircularCurve { .. } => "pointOnCircle",
+        C::Concentric { .. } => "concentric",
+        C::EqualRadius { .. } => "equalRadius",
+        C::Symmetric { .. } => "symmetric",
+        C::Smooth { .. } => "smooth",
+        C::Lines { relation, .. } => line_relation_label(*relation),
+        _ => "geometric",
+    }
+}
+
+fn line_relation_label(relation: super::LineRelation) -> &'static str {
+    match relation {
+        super::LineRelation::Parallel => "parallel",
+        super::LineRelation::Perpendicular => "perpendicular",
+        super::LineRelation::Collinear => "collinear",
+        super::LineRelation::EqualLength => "equal",
+    }
 }
 
 impl SketchPlane {

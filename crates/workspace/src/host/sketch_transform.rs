@@ -55,7 +55,7 @@ fn build_exact_op(
         }
         "mirror" => Ok(ExactTransformOp::Mirror(SketchEntityId(args.mirror_line))),
         other => Err(Error(format!(
-            "sketch.transform op {other:?}: expected move, rotate, copy, mirror, drag, or dragPreview"
+            "sketch.transform op {other:?}: expected move, rotate, copy, or mirror"
         ))),
     }
 }

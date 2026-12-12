@@ -19,6 +19,9 @@ use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_sketch::SketchEntityId;
 use serde::{Serialize, de::DeserializeOwned};
 
+#[path = "sketch_drag_policy_tests.rs"]
+mod policy_tests;
+
 struct DragTestGuids(u64);
 impl GuidSource for DragTestGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -71,15 +74,16 @@ fn setup_part(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut DragTestGuids
     .unwrap();
 }
 
-#[test]
-fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_undo() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = DragTestGuids(1);
-    setup_part(&mut ws, &mut guids);
-
+fn setup_fixed_horizontal_line(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut DragTestGuids,
+    p0: [f64; 2],
+    p1: [f64; 2],
+) -> (i64, Vec<u64>) {
+    setup_part(ws, guids);
     let sk: CreateSketchResult = call_wire(
-        &mut ws,
-        &mut guids,
+        ws,
+        guids,
         METHOD_SKETCH_CREATE,
         &CreateSketchArgs {
             plane: "XY".into(),
@@ -88,50 +92,49 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
     )
     .unwrap();
     let line: AddSketchEntityResult = call_wire(
-        &mut ws,
-        &mut guids,
+        ws,
+        guids,
         METHOD_SKETCH_ADD_ENTITY,
         &AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "line".into(),
-            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![40.0, 0.0])]),
+            points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
             ..Default::default()
         },
     )
     .unwrap();
     let pts = line.point_i_ds.unwrap();
-    let _: serde_json::Value = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_SKETCH_ADD_CONSTRAINT,
-        &AddConstraintArgs {
-            sketch_index: sk.sketch_index,
-            kind: "fix".into(),
-            entities: Some(vec![pts[0]]),
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    let _: serde_json::Value = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_SKETCH_ADD_CONSTRAINT,
-        &AddConstraintArgs {
-            sketch_index: sk.sketch_index,
-            kind: "horizontal".into(),
-            entities: Some(vec![line.entity_id]),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    for (kind, entities) in [("fix", vec![pts[0]]), ("horizontal", vec![line.entity_id])] {
+        let _: serde_json::Value = call_wire(
+            ws,
+            guids,
+            METHOD_SKETCH_ADD_CONSTRAINT,
+            &AddConstraintArgs {
+                sketch_index: sk.sketch_index,
+                kind: kind.into(),
+                entities: Some(entities),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    }
+    (sk.sketch_index, pts)
+}
 
-    let before = read_point_cm(&ws, sk.sketch_index, pts[1]);
+#[test]
+fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_undo() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = DragTestGuids(1);
+    let (sketch_index, pts) =
+        setup_fixed_horizontal_line(&mut ws, &mut guids, [0.0, 0.0], [40.0, 0.0]);
+
+    let before = read_point_cm(&ws, sketch_index, pts[1]);
     let plan: PlanSketchMoveResult = call_wire(
         &mut ws,
         &mut guids,
         METHOD_SKETCH_PLAN_MOVE,
         &PlanSketchMoveArgs {
-            sketch_index: sk.sketch_index,
+            sketch_index,
             entities: Some(vec![pts[1]]),
             vector: Some(vec![20.0, 30.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
@@ -144,7 +147,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
     assert!(plan.geometric.unwrap_or_default().is_empty());
 
     // Planning is strictly read-only.
-    assert_eq!(read_point_cm(&ws, sk.sketch_index, pts[1]), before);
+    assert_eq!(read_point_cm(&ws, sketch_index, pts[1]), before);
 
     // Certified preview exposes exact scope, solved coordinates, and residual bounds.
     let preview = ws.preview_pending_sketch_move(&plan.token).unwrap();
@@ -171,7 +174,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
     )
     .unwrap();
     assert!(committed.committed);
-    let after = read_point_cm(&ws, sk.sketch_index, pts[1]);
+    let after = read_point_cm(&ws, sketch_index, pts[1]);
     assert_eq!(after, preview_end);
     assert!((after[0] - 6.0).abs() < 1e-6 && after[1].abs() < 1e-6);
 
@@ -197,7 +200,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
         &serde_json::json!({}),
     )
     .unwrap();
-    assert_eq!(read_point_cm(&ws, sk.sketch_index, pts[1]), before);
+    assert_eq!(read_point_cm(&ws, sketch_index, pts[1]), before);
     let _: serde_json::Value = call_wire(
         &mut ws,
         &mut guids,
@@ -205,7 +208,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
         &serde_json::json!({}),
     )
     .unwrap();
-    assert_eq!(read_point_cm(&ws, sk.sketch_index, pts[1]), after);
+    assert_eq!(read_point_cm(&ws, sketch_index, pts[1]), after);
 }
 
 #[test]

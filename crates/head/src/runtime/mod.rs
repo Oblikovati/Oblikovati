@@ -99,6 +99,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     startup_update_checked: bool,
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -143,6 +144,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             startup_update_checked: false,
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            last_drawing_click: None,
             producer_digest,
         })
     }
@@ -277,6 +279,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
     /// ```
     pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
+        if self.edit_drawing_view_by_feature_id(feature_id)? {
+            return Ok(());
+        }
         let doc_id = self
             .workspace
             .active_document_id()
@@ -303,6 +308,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         if self.try_builtin_workspace_command(command_id)? {
+            return Ok(());
+        }
+        if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
+            self.open_drawing_panel(kind, ToolLaunchMode::Create);
             return Ok(());
         }
         if let Ok(spec) = self
@@ -381,6 +390,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
+        }
+        for action in &output.actions {
+            self.handle_shell_action(action);
         }
         Ok(output)
     }

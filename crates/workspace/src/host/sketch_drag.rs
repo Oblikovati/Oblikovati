@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified constraint-preserving 2D sketch drag and move wire handlers (`#4171`).
 //!
-//! Routes `sketch.planMove` / `sketch.commitMove` (and `sketch.transform` `"drag"` / `"dragPreview"`)
-//! through the unified exact-affine + nonlinear KKT/SOSC certificate solver in `oblikovati-sketch`,
-//! while preserving exact rigid/copy `sketch.transform` operations (`move`, `rotate`, `copy`, `mirror`).
+//! Routes `sketch.planMove` / `sketch.commitMove` through the unified exact-affine + nonlinear
+//! KKT/SOSC certificate solver in `oblikovati-sketch`, while `sketch.transform` handles only the
+//! canonical rigid/copy operations (`move`, `rotate`, `copy`, `mirror`).
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch::{active_part, active_part_id, resolve_sketch_id, sketch_err},
+    sketch_drag_policy::{DragEvalContext, PlannedMoveRelaxation, certify_move_with_policies},
     sketch_transform::apply_exact_transform,
 };
 use crate::workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState};
@@ -22,10 +23,11 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_foundation::{Dimension, Document, DocumentId, DomainError};
+use oblikovati_parameters::ParameterCollection;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
 
-/// Certified preview snapshot stored for an active `sketch.planMove` token or `dragPreview` (#4171).
+/// Certified preview snapshot stored for an active `sketch.planMove` token (#4171).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CertifiedMovePreview {
     /// Mathematical certification scope achieved (`GlobalAffine`, `ExactFeasibleTarget`, or `LocalStrictMinimum`).
@@ -57,11 +59,7 @@ impl CertifiedMovePreview {
 
 pub(super) fn sketch_transform(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransformSketchArgs = decode_wire_arguments(METHOD_SKETCH_TRANSFORM, request)?;
-    match args.op.as_str() {
-        "drag" => apply_certified_drag(ws, &args, true),
-        "dragPreview" => apply_certified_drag(ws, &args, false),
-        _ => apply_exact_transform(ws, &args),
-    }
+    apply_exact_transform(ws, &args)
 }
 
 /// Plan a read-only certified affine + nonlinear 2D sketch drag (`sketch.planMove`, #4171).
@@ -69,11 +67,13 @@ pub(super) fn plan_sketch_move(ws: &mut WorkspaceState, request: &[u8]) -> Resul
     let args: PlanSketchMoveArgs = decode_wire_arguments(METHOD_SKETCH_PLAN_MOVE, request)?;
     validate_move_policies(&args.dimension_policy, &args.geometric_policy)?;
     let plan = certify_move_plan(ws, &args)?;
+    let dimensions = plan.dimension_changes.clone();
+    let geometric = plan.geometric_changes.clone();
     let token = store_move_plan(ws, plan);
     encode_wire_reply(&PlanSketchMoveResult {
         token,
-        dimensions: Some(Vec::new()),
-        geometric: Some(Vec::new()),
+        dimensions: Some(dimensions),
+        geometric: Some(geometric),
     })
 }
 
@@ -83,44 +83,58 @@ pub(super) fn commit_sketch_move(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: CommitSketchMoveArgs = decode_wire_arguments(METHOD_SKETCH_COMMIT_MOVE, request)?;
+    let id = validate_pending_commit(ws, &args)?;
     let plan = take_move_plan(ws, &args.token)?;
-    let id = verify_plan_fresh(ws, &plan)?;
-    if plan.changed {
-        let certified = plan.certified;
-        ws.edit_part(id, "Commit Certified Sketch Move", |part| {
-            part.replace_sketch_geometry(plan.sketch, certified)
-        })
-        .map_err(|e| Error(e.to_string()))?;
-    }
+    apply_committed_move_plan(ws, id, plan)?;
     encode_wire_reply(&CommitSketchMoveResult { committed: true })
 }
 
-fn apply_certified_drag(
-    ws: &mut WorkspaceState,
-    args: &TransformSketchArgs,
-    commit: bool,
-) -> Result<Vec<u8>, Error> {
-    let plan = certify_drag_request(
-        ws,
-        args.sketch_index,
-        METHOD_SKETCH_TRANSFORM,
-        args.entities.as_deref(),
-        args.vector.as_deref(),
-    )?;
-    if !commit {
-        ws.last_sketch_drag_preview = Some(plan);
-        return encode_wire_reply(&TransformSketchResult::default());
-    }
-    commit_drag_plan(ws, plan)?;
-    encode_wire_reply(&TransformSketchResult::default())
+fn validate_pending_commit(
+    ws: &WorkspaceState,
+    args: &CommitSketchMoveArgs,
+) -> Result<DocumentId, Error> {
+    let plan = ws.pending_sketch_moves.get(&args.token).ok_or_else(|| {
+        Error(format!(
+            "sketch.commitMove token {:?}: expected an active unused token from sketch.planMove",
+            args.token
+        ))
+    })?;
+    let id = verify_plan_fresh(ws, plan)?;
+    verify_commit_approvals(plan, args)?;
+    Ok(id)
 }
 
-fn commit_drag_plan(ws: &mut WorkspaceState, plan: PendingSketchMovePlan) -> Result<(), Error> {
-    if !plan.changed {
+fn verify_commit_approvals(
+    plan: &PendingSketchMovePlan,
+    args: &CommitSketchMoveArgs,
+) -> Result<(), Error> {
+    if plan.requires_dim_approval && !args.approve_dimensions {
+        return Err(Error(
+            "sketch.commitMove approval required [DimensionApprovalRequired]: pending dimension changes require approveDimensions=true"
+                .into(),
+        ));
+    }
+    if plan.requires_geom_approval && !args.approve_geometric {
+        return Err(Error(
+            "sketch.commitMove approval required [GeometricApprovalRequired]: pending geometric constraint removals require approveGeometric=true"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+fn apply_committed_move_plan(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    plan: PendingSketchMovePlan,
+) -> Result<(), Error> {
+    if !plan.changed && plan.parameter_updates.is_empty() {
         return Ok(());
     }
-    let id = active_part_id(ws)?;
-    ws.edit_part(id, "Drag Sketch Geometry", |part| {
+    ws.edit_part(id, "Commit Certified Sketch Move", |part| {
+        for (name, expression) in &plan.parameter_updates {
+            part.set_parameter_expression(name, expression)?;
+        }
         part.replace_sketch_geometry(plan.sketch, plan.certified)
     })
     .map_err(|e| Error(e.to_string()))?;
@@ -131,32 +145,29 @@ fn certify_move_plan(
     ws: &WorkspaceState,
     args: &PlanSketchMoveArgs,
 ) -> Result<PendingSketchMovePlan, Error> {
-    certify_drag_request(
-        ws,
-        args.sketch_index,
-        METHOD_SKETCH_PLAN_MOVE,
-        args.entities.as_deref(),
-        args.vector.as_deref(),
-    )
-}
-
-fn certify_drag_request(
-    ws: &WorkspaceState,
-    sketch_index: i64,
-    method: &str,
-    entities: Option<&[u64]>,
-    vector: Option<&[f64]>,
-) -> Result<PendingSketchMovePlan, Error> {
     let doc = active_part(ws)?;
-    let sketch = resolve_sketch_id(doc, sketch_index).map_err(domain_err)?;
+    let sketch = resolve_sketch_id(doc, args.sketch_index).map_err(domain_err)?;
     let placed = doc
         .sketches()
         .get(sketch)
         .map_err(|e| Error(e.to_string()))?;
-    let targets = build_drag_targets(doc, placed.geometry(), method, entities, vector)?;
+    let targets = build_drag_targets(
+        doc,
+        placed.geometry(),
+        METHOD_SKETCH_PLAN_MOVE,
+        args.entities.as_deref(),
+        args.vector.as_deref(),
+    )?;
     let anchors = collect_projected_anchors(placed);
-    let cert = run_certified_drag(doc, placed.geometry(), &anchors, &targets, method)?;
-    Ok(build_pending_plan(doc, sketch, placed.geometry(), cert))
+    let ctx = DragEvalContext {
+        doc,
+        geom: placed.geometry(),
+        anchors: &anchors,
+        targets: &targets,
+        method: METHOD_SKETCH_PLAN_MOVE,
+    };
+    let relaxed = certify_move_with_policies(&ctx, &args.dimension_policy, &args.geometric_policy)?;
+    Ok(build_pending_plan(doc, sketch, placed.geometry(), relaxed))
 }
 
 fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
@@ -179,15 +190,15 @@ fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
         .collect()
 }
 
-type DragCertificateTuple = (Sketch2D, CertifiedMoveScope, f64, f64, f64);
+pub(super) type DragCertificateTuple = (Sketch2D, CertifiedMoveScope, f64, f64, f64);
 
 fn build_pending_plan(
     doc: &PartDocument,
     sketch: oblikovati_sketch::DocumentSketchId,
     geom: &Sketch2D,
-    cert: DragCertificateTuple,
+    relaxed: PlannedMoveRelaxation,
 ) -> PendingSketchMovePlan {
-    let (certified, scope, max_constraint_residual, kkt_residual, tolerance) = cert;
+    let (certified, scope, max_constraint_residual, kkt_residual, tolerance) = relaxed.cert;
     let changed = !certified.same_recipe(geom);
     PendingSketchMovePlan {
         doc_id: doc.base().id(),
@@ -199,6 +210,11 @@ fn build_pending_plan(
         max_constraint_residual,
         kkt_residual,
         tolerance,
+        parameter_updates: relaxed.parameter_updates,
+        dimension_changes: relaxed.dimension_changes,
+        geometric_changes: relaxed.geometric_changes,
+        requires_dim_approval: relaxed.requires_dim_approval,
+        requires_geom_approval: relaxed.requires_geom_approval,
     }
 }
 
@@ -280,23 +296,30 @@ fn verify_plan_fresh(
     Ok(id)
 }
 
-fn run_certified_drag(
-    doc: &PartDocument,
+pub(super) fn run_certified_drag(
+    params: &ParameterCollection<u64>,
     geom: &Sketch2D,
     anchors: &[SketchPoint2D],
     targets: &[SketchPoint2D],
     method: &str,
 ) -> Result<DragCertificateTuple, Error> {
     match geom
-        .certify_constrained_drag_details(doc.parameters(), anchors, targets)
+        .certify_constrained_drag_details(params, anchors, targets)
         .map_err(|e| Error(e.to_string()))?
     {
-        Ok((candidate, label, eig, max_res, kkt_res, tol)) => {
-            let scope = parse_move_scope(label, eig);
-            Ok((candidate, scope, max_res, kkt_res, tol))
+        Ok(cert) => {
+            let scope = parse_move_scope(cert.kind_label(), cert.min_reduced_eigenvalue());
+            let (max_res, kkt_res, tol) = (
+                cert.max_constraint_residual(),
+                cert.kkt_residual(),
+                cert.tolerance(),
+            );
+            Ok((cert.into_candidate(), scope, max_res, kkt_res, tol))
         }
-        Err((label, detail)) => Err(Error(format!(
-            "{method} certified drag declined [{label}]: {detail}"
+        Err(decline) => Err(Error(format!(
+            "{method} certified drag declined [{}]: {}",
+            decline.label(),
+            decline.detail()
         ))),
     }
 }
