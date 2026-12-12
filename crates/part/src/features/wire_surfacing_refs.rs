@@ -17,7 +17,7 @@ use crate::{
         non_parametric_base::BrepBodyModel,
         part::PartFeatureDefinition,
         surfacing_feature::{
-            SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
+            CurveEditRecipe, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
             SurfacingOperation, resolve_curve_ref, resolve_surface_body_ref,
         },
     },
@@ -51,11 +51,26 @@ pub(super) fn finalize_with_refs(
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
+    finalize_with_curve_recipe(doc, kind, requested, op, input_refs, None)
+}
+
+/// Validate, bind IDs, attach an optional associative [`CurveEditRecipe`], and construct a surfacing feature.
+pub(super) fn finalize_with_curve_recipe(
+    doc: &PartDocument,
+    kind: &str,
+    requested: Option<String>,
+    op: SurfacingOperation,
+    input_refs: SurfacingInputRefs,
+    curve_recipe: Option<CurveEditRecipe>,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
     let prefix = op.default_feature_prefix();
     let snap = doc.to_eval_snapshot();
-    let def = SurfacingFeatureDefinition::new_with_refs(op, input_refs)
+    let mut def = SurfacingFeatureDefinition::new_with_refs(op, input_refs)
         .map_err(|e| wire_err(kind, e))?
         .with_bound_ids(&snap);
+    if let Some(recipe) = curve_recipe {
+        def = def.with_curve_edit_recipe(recipe);
+    }
     let name = requested
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1));

@@ -11,15 +11,16 @@ use crate::{
     feature::{
         part::PartFeatureDefinition,
         surfacing_feature::{
-            SurfacingCurveKind, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
+            CurveEditRecipe, SurfacingCurveKind, SurfacingGeometryRef, SurfacingInputRefs,
+            SurfacingOperation,
         },
     },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
-            eval_scalar_expr_or, finalize_with_refs, opt_bool, opt_f64, opt_name, opt_serde,
-            opt_usize, parse_continuity_str, resolve_canonical_target_surface,
+            eval_scalar_expr_or, finalize_with_curve_recipe, opt_bool, opt_f64, opt_name,
+            opt_serde, opt_usize, parse_continuity_str, resolve_canonical_target_surface,
             resolve_required_curve, resolve_surface_field, resolve_surface_input, single_body_refs,
         },
     },
@@ -38,7 +39,12 @@ use oblikovati_api::wire::featureargs::{
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-type ParsedSurfacing = (Option<String>, SurfacingOperation, SurfacingInputRefs);
+type ParsedSurfacing = (
+    Option<String>,
+    SurfacingOperation,
+    SurfacingInputRefs,
+    Option<CurveEditRecipe>,
+);
 
 /// Parse `features.add` for F07 continuity align, rebuild, fairing, and curve-edit kinds.
 pub(crate) fn wire_add_surfacing_align(
@@ -47,7 +53,7 @@ pub(crate) fn wire_add_surfacing_align(
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (requested, op, refs) = match kind {
+    let (requested, op, refs, recipe) = match kind {
         KIND_ALIGN_SURFACE => parse_align_surface(doc, eval, p)?,
         KIND_REBUILD_SURFACE => parse_rebuild_surface(doc, eval, p)?,
         KIND_FAIR_SURFACE => parse_fair_surface(doc, eval, p)?,
@@ -64,7 +70,7 @@ pub(crate) fn wire_add_surfacing_align(
             ));
         }
     };
-    finalize_with_refs(doc, kind, requested, op, refs)
+    finalize_with_curve_recipe(doc, kind, requested, op, refs, recipe)
 }
 
 fn parse_align_surface(
@@ -99,7 +105,7 @@ fn parse_align_surface(
         body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
         ..Default::default()
     };
-    Ok((opt_name(p), op, refs))
+    Ok((opt_name(p), op, refs, None))
 }
 
 fn resolve_align_side(
@@ -238,7 +244,7 @@ fn parse_rebuild_surface(
         non_rational: args.non_rational,
         max_deviation,
     };
-    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref), None))
 }
 
 fn validate_rebuild_spans(spans_u: i64, spans_v: i64) -> Result<(usize, usize), DomainError> {
@@ -303,7 +309,7 @@ fn parse_fair_surface(
         smooth_v: args.smooth_v.as_deref().copied().unwrap_or(true),
         edge_influence,
     };
-    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref), None))
 }
 
 fn parse_fair_smoothing(
@@ -347,7 +353,7 @@ fn parse_reverse_curve(
         kind: SurfacingCurveKind::ReverseCurve,
         curve: reverse_curve(&resolved.curve),
     };
-    Ok((opt_name(p), op, single_curve_refs(resolved.geom_ref)))
+    Ok((opt_name(p), op, single_curve_refs(resolved.geom_ref), None))
 }
 
 fn parse_rebuild_curve(
@@ -366,7 +372,13 @@ fn parse_rebuild_curve(
         kind: SurfacingCurveKind::RebuildCurve,
         curve: rebuilt.curve,
     };
-    Ok((opt_name(p), op, single_curve_refs(resolved.geom_ref)))
+    let recipe = CurveEditRecipe::Rebuild { degree, spans };
+    Ok((
+        opt_name(p),
+        op,
+        single_curve_refs(resolved.geom_ref),
+        Some(recipe),
+    ))
 }
 
 fn parse_fair_curve(
@@ -384,7 +396,17 @@ fn parse_fair_curve(
         kind: SurfacingCurveKind::FairCurve,
         curve: faired,
     };
-    Ok((opt_name(p), op, single_curve_refs(resolved.geom_ref)))
+    let recipe = CurveEditRecipe::Fair {
+        smoothing_factor: factor,
+        iterations,
+        lock_end_tangents: lock,
+    };
+    Ok((
+        opt_name(p),
+        op,
+        single_curve_refs(resolved.geom_ref),
+        Some(recipe),
+    ))
 }
 
 fn parse_planarize_curve(
@@ -401,7 +423,16 @@ fn parse_planarize_curve(
         kind: SurfacingCurveKind::PlanarizeCurve,
         curve: flat,
     };
-    Ok((opt_name(p), op, single_curve_refs(resolved.geom_ref)))
+    let recipe = CurveEditRecipe::Planarize {
+        plane_origin: origin,
+        plane_normal: normal,
+    };
+    Ok((
+        opt_name(p),
+        op,
+        single_curve_refs(resolved.geom_ref),
+        Some(recipe),
+    ))
 }
 
 fn single_curve_refs(geom_ref: Option<SurfacingGeometryRef>) -> SurfacingInputRefs {

@@ -2,7 +2,46 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
+use crate::surfacing::blend_curve::BlendBetweenCurvesOptions;
 use serde::{Deserialize, Serialize};
+
+/// Associative recompute recipe persisted alongside `SurfacingOperation::Curve3D` so
+/// `resolve_with_snapshot` recomputes `blendCurve`, `rebuildCurve`, `fairCurve`,
+/// `planarizeCurve`, and `sectionCurve` from live upstream parent geometry (#4250, #4254).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "op",
+    content = "params",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum CurveEditRecipe {
+    Blend {
+        options: BlendBetweenCurvesOptions,
+    },
+    Rebuild {
+        degree: usize,
+        spans: usize,
+    },
+    Fair {
+        smoothing_factor: f64,
+        iterations: usize,
+        lock_end_tangents: bool,
+    },
+    Planarize {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plane_origin: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plane_normal: Option<[f64; 3]>,
+    },
+    Section {
+        plane_origin: [f64; 3],
+        plane_normal: [f64; 3],
+        degree: usize,
+        samples: usize,
+    },
+}
 
 /// Curve authoring / editing tool kind stored on `SurfacingOperation::Curve3D`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

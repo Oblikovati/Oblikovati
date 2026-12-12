@@ -10,12 +10,14 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingCurveKind, SurfacingInputRefs, SurfacingOperation},
+        surfacing_feature::{
+            CurveEditRecipe, SurfacingCurveKind, SurfacingInputRefs, SurfacingOperation,
+        },
     },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            ResolvedCurveInput, collect_refs, eval_scalar_expr_or, finalize_with_refs,
+            ResolvedCurveInput, collect_refs, eval_scalar_expr_or, finalize_with_curve_recipe,
             is_empty_ref, opt_f64, opt_name, opt_str, opt_usize, opt_vec3, parse_canonical_points,
             parse_continuity_str, resolve_curve_input, resolve_required_curve,
             resolve_target_surface, single_body_refs,
@@ -37,7 +39,12 @@ use oblikovati_api::wire::featureargs::{
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-type ParsedSurfacing = (Option<String>, SurfacingOperation, SurfacingInputRefs);
+type ParsedSurfacing = (
+    Option<String>,
+    SurfacingOperation,
+    SurfacingInputRefs,
+    Option<CurveEditRecipe>,
+);
 
 /// Parse `features.add` for F03 curve kinds (`curve3d`, `cvCurve`, `editPointCurve`, `sectionCurve`, `keypointCurve`, `blendCurve`).
 pub(crate) fn wire_add_surfacing_curve(
@@ -46,7 +53,7 @@ pub(crate) fn wire_add_surfacing_curve(
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (requested, op, refs) = match kind {
+    let (requested, op, refs, recipe) = match kind {
         "curve3d" => parse_curve3d(doc, eval, None, p)?,
         KIND_CV_CURVE => parse_curve3d(doc, eval, Some("cv"), p)?,
         KIND_EDIT_POINT_CURVE => parse_curve3d(doc, eval, Some("editPoint"), p)?,
@@ -62,7 +69,7 @@ pub(crate) fn wire_add_surfacing_curve(
             ));
         }
     };
-    finalize_with_refs(doc, kind, requested, op, refs)
+    finalize_with_curve_recipe(doc, kind, requested, op, refs, recipe)
 }
 
 fn parse_curve3d(
@@ -106,7 +113,7 @@ fn build_cv_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
         kind: SurfacingCurveKind::CvCurve,
         curve,
     };
-    Ok((opt_name(p), op, SurfacingInputRefs::default()))
+    Ok((opt_name(p), op, SurfacingInputRefs::default(), None))
 }
 
 fn build_edit_point_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
@@ -123,7 +130,7 @@ fn build_edit_point_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
         kind: SurfacingCurveKind::EditPointCurve,
         curve,
     };
-    Ok((opt_name(p), op, SurfacingInputRefs::default()))
+    Ok((opt_name(p), op, SurfacingInputRefs::default(), None))
 }
 
 fn resolve_curve_degree(raw: i64, point_count: usize, label: &str) -> Result<usize, DomainError> {
@@ -152,7 +159,18 @@ fn build_section_curve(
         kind: SurfacingCurveKind::SectionCurve,
         curve,
     };
-    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
+    let recipe = CurveEditRecipe::Section {
+        plane_origin: origin,
+        plane_normal: normal,
+        degree,
+        samples,
+    };
+    Ok((
+        opt_name(p),
+        op,
+        single_body_refs(base.geom_ref),
+        Some(recipe),
+    ))
 }
 
 fn parse_keypoint_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
@@ -176,7 +194,7 @@ fn parse_keypoint_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
         kind: SurfacingCurveKind::KeypointCurve,
         curve,
     };
-    Ok((opt_name(p), op, SurfacingInputRefs::default()))
+    Ok((opt_name(p), op, SurfacingInputRefs::default(), None))
 }
 
 fn build_keypoint_line(p: &Value) -> Result<NurbsCurve3D, DomainError> {
@@ -241,7 +259,8 @@ fn parse_blend_curve(
         sketch_curve_refs: collect_refs([a.geom_ref, b.geom_ref]),
         ..Default::default()
     };
-    Ok((opt_name(p), op, refs))
+    let recipe = CurveEditRecipe::Blend { options: opts };
+    Ok((opt_name(p), op, refs, Some(recipe)))
 }
 
 fn resolve_blend_side(

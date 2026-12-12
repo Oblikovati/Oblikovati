@@ -54,6 +54,8 @@ mod tests;
 #[cfg(test)]
 mod wire_plane_ref_tests;
 #[cfg(test)]
+mod wire_surfacing_assoc_tests;
+#[cfg(test)]
 mod wire_surfacing_dto_tests;
 
 use crate::{
