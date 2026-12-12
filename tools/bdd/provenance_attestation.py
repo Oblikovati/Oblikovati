@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Ed25519 attestation signing and verification for native BDD provenance (#3978)."""
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import base64
@@ -30,6 +31,20 @@ _DOMAIN_PREFIX = b"oblikovati-bdd-attestation-v1\n"
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 _ENVELOPE_KEYS = frozenset({"schema", "key_id", "payload", "signature_b64"})
 _VALID_CARGO_SCOPES = frozenset({"workspace", "ancestor", "cargo_home"})
+
+
+@dataclass(frozen=True)
+class AttestationCheckInput:
+    """Inputs required to verify one signed builder attestation against a TrustPolicy (#3978)."""
+
+    root: Path
+    receipt: Mapping[str, object]
+    envelope: object
+    policy: TrustPolicy
+    row: Mapping[str, object]
+    source_revision: str
+    app_commit: str
+    now_utc: datetime | None = None
 
 
 def canonical_payload_bytes(payload: Mapping[str, object]) -> bytes:
@@ -119,6 +134,15 @@ def _check_build_environment(root: Path, payload: Mapping[str, object]) -> None:
     _check_required_toolchain_audit(payload)
 
 
+def _verify_cargo_config_content(content: object, path: str, scope: str, digest: str) -> None:
+    if not isinstance(content, str):
+        raise ValueError(f"attestation cargo_configs content for {path!r}: expected UTF-8 string")
+    actual = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    if actual != digest:
+        raise ValueError(f"attestation cargo_configs sha256 {digest!r}: expected content digest {actual!r}")
+    validate_cargo_config_toml(content, path, scope)
+
+
 def _check_attested_cargo_config_entry(
     entry: object, committed_digests: frozenset[str]
 ) -> tuple[str, str]:
@@ -131,12 +155,7 @@ def _check_attested_cargo_config_entry(
     digest = _require_sha256_hex(entry, "sha256", "attestation.cargo_configs")
     content = entry.get("content")
     if content is not None:
-        if not isinstance(content, str):
-            raise ValueError(f"attestation cargo_configs content for {path!r}: expected UTF-8 string")
-        actual = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        if actual != digest:
-            raise ValueError(f"attestation cargo_configs sha256 {digest!r}: expected content digest {actual!r}")
-        validate_cargo_config_toml(content, path, scope)
+        _verify_cargo_config_content(content, path, scope, digest)
     elif scope != "workspace" or digest not in committed_digests:
         raise ValueError(f"attestation cargo_configs {path!r} ({scope}): missing verifiable Cargo config content")
     return scope, digest
@@ -200,6 +219,20 @@ def _check_builder_policy_match(
         raise ValueError(f"attestation renderer {payload.get('renderer')!r}: expected receipt renderer match")
 
 
+def _check_execution_binding(
+    payload: Mapping[str, object], runner_sha: str, desktop_sha: str
+) -> None:
+    execution = payload.get("execution")
+    if not isinstance(execution, dict):
+        raise ValueError(f"attestation execution {execution!r}: expected execution observation object")
+    if execution.get("runner_sha256") != runner_sha:
+        raise ValueError(f"attestation execution runner_sha256: mismatch against built runner {runner_sha!r}")
+    if execution.get("desktop_sha256") != desktop_sha:
+        raise ValueError(f"attestation execution desktop_sha256: mismatch against built desktop {desktop_sha!r}")
+    _check_required_running_image(execution, "runner_running_image", runner_sha)
+    _check_required_running_image(execution, "desktop_running_image", desktop_sha)
+
+
 def _check_build_and_runner_binding(
     root: Path, payload: Mapping[str, object], app_commit: str
 ) -> None:
@@ -213,15 +246,7 @@ def _check_build_and_runner_binding(
         raise ValueError(f"attestation cargo_lock_sha256 {recorded_lock!r}: expected {actual_lock!r}")
     runner_sha = _require_sha256_hex(payload, "runner_sha256", "attestation")
     desktop_sha = _require_sha256_hex(payload, "desktop_sha256", "attestation")
-    execution = payload.get("execution")
-    if not isinstance(execution, dict):
-        raise ValueError(f"attestation execution {execution!r}: expected execution observation object")
-    if execution.get("runner_sha256") != runner_sha:
-        raise ValueError(f"attestation execution runner_sha256: mismatch against built runner {runner_sha!r}")
-    if execution.get("desktop_sha256") != desktop_sha:
-        raise ValueError(f"attestation execution desktop_sha256: mismatch against built desktop {desktop_sha!r}")
-    _check_required_running_image(execution, "runner_running_image", runner_sha)
-    _check_required_running_image(execution, "desktop_running_image", desktop_sha)
+    _check_execution_binding(payload, runner_sha, desktop_sha)
 
 
 def _check_required_running_image(
@@ -271,50 +296,34 @@ def _check_scenario_and_artifacts(
         raise ValueError("attestation capture_sha256s: mismatch against receipt captures")
 
 
-def verify_attestation_envelope(
-    root: Path,
-    receipt: Mapping[str, object],
-    envelope: object,
-    policy: TrustPolicy,
-    row: Mapping[str, object],
-    source_revision: str,
-    app_commit: str,
-    now_utc: datetime | None = None,
-) -> None:
-    """Verify a signed builder attestation against an external TrustPolicy (#3978)."""
+def _parse_envelope_header(
+    envelope: object, expected_schema: str
+) -> tuple[str, str, dict[str, object]]:
     if not isinstance(envelope, dict) or set(envelope) != _ENVELOPE_KEYS:
         raise ValueError(f"attestation envelope: expected keys {sorted(_ENVELOPE_KEYS)}")
-    if envelope["schema"] != policy.attestation_schema:
-        raise ValueError(f"attestation schema {envelope['schema']!r}: expected {policy.attestation_schema!r}")
+    if envelope["schema"] != expected_schema:
+        raise ValueError(f"attestation schema {envelope['schema']!r}: expected {expected_schema!r}")
     key_id = require_nonempty_str(envelope, "key_id", "attestation")
     signature_b64 = require_nonempty_str(envelope, "signature_b64", "attestation")
     payload = envelope["payload"]
     if not isinstance(payload, dict):
         raise ValueError(f"attestation payload {payload!r}: expected JSON object")
-    issued_at = parse_utc_timestamp(payload.get("issued_at"), "attestation.issued_at")
-    check_time = now_utc or datetime.now(timezone.utc)
-    authority = _check_authority(policy, key_id, issued_at, check_time)
-    _verify_ed25519(authority.public_key_pem, canonical_payload_bytes(payload), signature_b64)
-    _check_build_environment(root, payload)
-    _check_builder_policy_match(authority, payload, receipt)
-    _check_build_and_runner_binding(root, payload, app_commit)
-    _check_scenario_and_artifacts(payload, receipt, row, source_revision)
+    return key_id, signature_b64, payload
 
 
-def verify_provenance(
-    root: Path,
-    receipt: Mapping[str, object],
-    envelope: object,
-    policy: TrustPolicy,
-    row: Mapping[str, object],
-    source_revision: str,
-    app_commit: str,
-    now_utc: datetime | None = None,
-) -> None:
-    """Fail-closed provenance verification entrypoint (#3978); example: verify_provenance(root, receipt, env, policy, row, rev, commit)."""
-    verify_attestation_envelope(
-        root, receipt, envelope, policy, row, source_revision, app_commit, now_utc
+def verify_attestation_envelope(check: AttestationCheckInput) -> None:
+    """Verify a signed builder attestation against an external TrustPolicy (#3978); example: verify_attestation_envelope(AttestationCheckInput(root, receipt, env, policy, row, rev, commit))."""
+    key_id, signature_b64, payload = _parse_envelope_header(
+        check.envelope, check.policy.attestation_schema
     )
+    issued_at = parse_utc_timestamp(payload.get("issued_at"), "attestation.issued_at")
+    check_time = check.now_utc or datetime.now(timezone.utc)
+    authority = _check_authority(check.policy, key_id, issued_at, check_time)
+    _verify_ed25519(authority.public_key_pem, canonical_payload_bytes(payload), signature_b64)
+    _check_build_environment(check.root, payload)
+    _check_builder_policy_match(authority, payload, check.receipt)
+    _check_build_and_runner_binding(check.root, payload, check.app_commit)
+    _check_scenario_and_artifacts(payload, check.receipt, check.row, check.source_revision)
 
 
 def summarize_verified_attestation(envelope: Mapping[str, object]) -> dict[str, object]:
@@ -323,9 +332,7 @@ def summarize_verified_attestation(envelope: Mapping[str, object]) -> dict[str, 
     if not isinstance(payload, Mapping):
         raise ValueError(f"attestation payload {payload!r}: expected JSON object")
     toolchain = payload.get("toolchain")
-    tools = sorted(str(name) for name in toolchain) if isinstance(toolchain, Mapping) else []
     cargo_configs = payload.get("cargo_configs")
-    config_count = len(cargo_configs) if isinstance(cargo_configs, list) else 0
     return {
         "schema": envelope.get("schema"),
         "key_id": envelope.get("key_id"),
@@ -336,8 +343,8 @@ def summarize_verified_attestation(envelope: Mapping[str, object]) -> dict[str, 
         "source_commit": payload.get("source_commit"),
         "runner_sha256": payload.get("runner_sha256"),
         "desktop_sha256": payload.get("desktop_sha256"),
-        "cargo_config_count": config_count,
-        "toolchain_tools": tools,
+        "cargo_config_count": len(cargo_configs) if isinstance(cargo_configs, list) else 0,
+        "toolchain_tools": sorted(str(name) for name in toolchain) if isinstance(toolchain, Mapping) else [],
     }
 
 

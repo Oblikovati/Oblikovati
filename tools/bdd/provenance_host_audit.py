@@ -242,13 +242,7 @@ def inspect_toolchain_binary(
     identity, prefix = _read_regular_file_identity(realpath, follow_symlinks=False)
     if prefix.startswith(b"#!"):
         raise ValueError(f"PATH toolchain {tool!r} at {entry_path}: script wrapper shim detected")
-    return {
-        "tool": tool,
-        "path": str(entry_path),
-        "realpath": str(realpath),
-        "sha256": identity["sha256"],
-        "is_symlink": entry_path.is_symlink(),
-    }
+    return {"tool": tool, "path": str(entry_path), "realpath": str(realpath), "sha256": identity["sha256"], "is_symlink": entry_path.is_symlink()}
 
 
 def _parse_path_directories(path_env: str) -> list[Path]:
@@ -288,19 +282,13 @@ def _scan_path_directory(
             discovered[tool] = inspect_toolchain_binary(candidate, tool, allowed_prefixes)
 
 
-def record_clean_binary_provenance(
+def _format_binary_provenance(
     binary_path: Path,
-    workspace_root: Path,
-    env: Mapping[str, str],
-    cargo_home: Path | None = None,
-    allowed_tool_prefixes: tuple[Path, ...] | None = None,
+    realpath: Path,
+    identity: Mapping[str, object],
+    cargo_configs: list[dict[str, object]],
+    toolchain: dict[str, dict[str, object]],
 ) -> dict[str, object]:
-    """Audit build environment, Cargo configs, and PATH, then record binary SHA-256 provenance (#3978)."""
-    check_clean_build_env(env)
-    cargo_configs = audit_cargo_configs(workspace_root, env=env, cargo_home=cargo_home)
-    toolchain = audit_path_toolchain(env.get("PATH", ""), allowed_prefixes=allowed_tool_prefixes)
-    realpath = binary_path.resolve(strict=True)
-    identity, _ = _read_regular_file_identity(binary_path, follow_symlinks=False)
     return {
         "binary_path": str(binary_path),
         "binary_realpath": str(realpath),
@@ -312,6 +300,32 @@ def record_clean_binary_provenance(
         "toolchain": toolchain,
         "clean_env_verified": True,
     }
+
+
+def record_clean_binary_provenance(
+    binary_path: Path,
+    workspace_root: Path,
+    env: Mapping[str, str],
+    cargo_home: Path | None = None,
+    allowed_tool_prefixes: tuple[Path, ...] | None = None,
+) -> dict[str, object]:
+    """Audit build environment, Cargo configs, and PATH, then record binary SHA-256 (#3978); example: record_clean_binary_provenance(Path('oblikovati'), Path('.'), env)."""
+    check_clean_build_env(env)
+    cargo_configs = audit_cargo_configs(workspace_root, env=env, cargo_home=cargo_home)
+    toolchain = audit_path_toolchain(env.get("PATH", ""), allowed_prefixes=allowed_tool_prefixes)
+    realpath = binary_path.resolve(strict=True)
+    identity, _ = _read_regular_file_identity(binary_path, follow_symlinks=False)
+    return _format_binary_provenance(binary_path, realpath, identity, cargo_configs, toolchain)
+
+
+def verify_on_disk_binary_identity(binary_path: Path, expected_sha256: str) -> dict[str, object]:
+    """Verify a non-symlink binary on disk matches expected SHA-256 (#3966); example: verify_on_disk_binary_identity(Path('oblikovati'), expected_sha)."""
+    disk, _ = _read_regular_file_identity(binary_path, follow_symlinks=False)
+    if disk["sha256"] != expected_sha256:
+        raise ValueError(
+            f"on-disk binary {binary_path} SHA-256 {disk['sha256']!r}: expected {expected_sha256!r}"
+        )
+    return disk
 
 
 def inspect_running_image(pid: int, proc_root: Path = Path("/proc")) -> dict[str, object]:
@@ -334,30 +348,76 @@ def inspect_running_image(pid: int, proc_root: Path = Path("/proc")) -> dict[str
     }
 
 
+def child_process_ids(parent_pid: int, proc_root: Path = Path("/proc")) -> list[int]:
+    """List direct child PIDs of a live Linux process via procfs (#3966); example: child_process_ids(os.getpid())."""
+    task_dir = proc_root / str(parent_pid) / "task"
+    if sys.platform != "linux" or not task_dir.is_dir():
+        return []
+    pids: set[int] = set()
+    for children_file in task_dir.glob("*/children"):
+        _collect_child_pids_file(children_file, pids)
+    return sorted(pids)
+
+
+def _collect_child_pids_file(children_file: Path, pids: set[int]) -> None:
+    try:
+        tokens = children_file.read_text(encoding="utf-8").split()
+    except OSError:
+        return
+    for token in tokens:
+        if token.isdigit() and int(token) > 0:
+            pids.add(int(token))
+
+
 def verify_running_image_identity(
-    pid: int,
-    expected_binary: Path,
-    expected_sha256: str,
-    proc_root: Path = Path("/proc"),
+    pid: int, expected_binary: Path, expected_sha256: str, proc_root: Path = Path("/proc")
 ) -> dict[str, object]:
-    """Verify /proc/<pid>/exe matches expected binary dev, inode, and SHA-256 (#3966); example: verify_running_image_identity(pid, path, sha)."""
+    """Verify /proc/<pid>/exe matches expected binary dev, inode, and SHA-256 (#3966); example: verify_running_image_identity(proc.pid, Path('/bin/runner'), expected_sha)."""
     running = inspect_running_image(pid, proc_root=proc_root)
     if running["deleted"]:
-        raise ValueError(
-            f"running image pid {pid} ({running['exe_link']!r}): executable was deleted or replaced on disk"
-        )
+        raise ValueError(f"running image pid {pid} ({running['exe_link']!r}): executable was deleted or replaced on disk")
     if running["sha256"] != expected_sha256:
-        raise ValueError(
-            f"running image pid {pid} SHA-256 {running['sha256']!r}: expected {expected_sha256!r}"
-        )
-    disk, _ = _read_regular_file_identity(expected_binary, follow_symlinks=False)
-    if disk["sha256"] != expected_sha256:
-        raise ValueError(
-            f"on-disk binary {expected_binary} SHA-256 {disk['sha256']!r}: expected {expected_sha256!r}"
-        )
+        raise ValueError(f"running image pid {pid} SHA-256 {running['sha256']!r}: expected {expected_sha256!r}")
+    disk = verify_on_disk_binary_identity(expected_binary, expected_sha256)
     if (running["dev"], running["inode"]) != (disk["dev"], disk["inode"]):
         raise ValueError(
             f"running image pid {pid} identity ({running['dev']}, {running['inode']}): "
             f"expected on-disk ({disk['dev']}, {disk['inode']}) for {expected_binary}"
         )
     return running
+
+
+def verify_desktop_binary_image(
+    desktop_binary: Path,
+    expected_sha256: str,
+    desktop_pid: int | None = None,
+    proc_root: Path = Path("/proc"),
+) -> dict[str, object]:
+    """Verify desktop binary on disk and, when live, its /proc/<pid>/exe identity (#3966); example: verify_desktop_binary_image(Path('oblikovati'), sha, desktop_pid=pid)."""
+    disk = verify_on_disk_binary_identity(desktop_binary, expected_sha256)
+    if desktop_pid is None:
+        return {"path": str(desktop_binary), "pid": None, "deleted": False, **disk}
+    return verify_running_image_identity(desktop_pid, desktop_binary, expected_sha256, proc_root=proc_root)
+
+
+def find_live_desktop_child_pid(
+    runner_pid: int, desktop_binary: Path, proc_root: Path = Path("/proc")
+) -> int | None:
+    """Find a live child PID spawned for desktop_binary (#3966); example: find_live_desktop_child_pid(pid, Path('oblikovati'))."""
+    expected_real = str(desktop_binary.resolve())
+    expected_name = desktop_binary.name
+    for child_pid in child_process_ids(runner_pid, proc_root=proc_root):
+        if _child_matches_desktop(child_pid, expected_real, expected_name, proc_root):
+            return child_pid
+    return None
+
+
+def _child_matches_desktop(
+    child_pid: int, expected_real: str, expected_name: str, proc_root: Path
+) -> bool:
+    try:
+        exe_link = os.readlink(proc_root / str(child_pid) / "exe")
+    except OSError:
+        return False
+    clean_link = exe_link.removesuffix(" (deleted)")
+    return clean_link == expected_real or Path(clean_link).name == expected_name
