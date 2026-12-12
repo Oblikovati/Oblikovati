@@ -218,7 +218,7 @@ fn solve_scaled_geometry(
     allow_unpinned_fallback: bool,
 ) -> Result<Sketch2D, SketchError> {
     let projected = snapshot.resolve_sketch_projected_points(sketch)?;
-    let pinned = pinned_anchors(&projected, geometry, selected, transform, "scale")?;
+    let pinned = pinned_anchors(&projected, geometry, selected, transform, "scale transform")?;
     if let Ok(solved) =
         geometry.solve_with_grounded_points(&snapshot.parameters, &pinned, solve_options, || false)
         && solved.numerical().termination == SolveTermination::Converged
@@ -254,7 +254,7 @@ pub(crate) fn pinned_anchors(
         if let Some(reference) = anchors.iter().find(|anchor| anchor.id == *id) {
             if reference.position != target.position {
                 return Err(SketchError::Definition(format!(
-                    "{kind} transform {transform:?} point {id:?}: expected projected position {:?}, received {:?}",
+                    "{kind} {transform:?} point {id:?}: expected its projected position {:?}, received {:?}",
                     reference.position, target.position
                 )));
             }

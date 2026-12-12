@@ -167,8 +167,13 @@ fn solve_stretched_geometry(
     solve_options: SolveOptions,
 ) -> Result<Sketch2D, SketchError> {
     let projected = snapshot.resolve_sketch_projected_points(sketch)?;
-    let pinned =
-        crate::sketch_scale::pinned_anchors(&projected, geometry, selected, transform, "stretch")?;
+    let pinned = crate::sketch_scale::pinned_anchors(
+        &projected,
+        geometry,
+        selected,
+        transform,
+        "stretch transform",
+    )?;
     let solved =
         geometry.solve_with_grounded_points(&snapshot.parameters, &pinned, solve_options, || false);
     if let Ok(solved) = solved
