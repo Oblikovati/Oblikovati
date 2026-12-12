@@ -8,16 +8,19 @@ use oblikovati_api::types::{
     DRAWING_VIEW_DETAIL, DRAWING_VIEW_OVERLAY, DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION,
     DRAWING_VIEW_SLICE, DrawingViewType,
 };
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::FeatureId;
 use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
+use std::time::{Duration, Instant};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(500);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(501);
+const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(400);
+const DOUBLE_CLICK_RADIUS_PX: i32 = 5;
 
 /// Typed location and declarative panel target for an existing drawing view on a sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,9 +46,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_drawing_panel(DrawingPanelKind::BaseView, ToolLaunchMode::Create);
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
-        self.shell.open_property_panel(kind.panel_spec(mode));
+        let spec = self.resolve_drawing_panel_spec(kind, mode);
+        self.shell.open_property_panel(spec);
         self.drawing_canvas.activate(kind);
         self.status_message = kind.canvas_prompt().to_owned();
+    }
+
+    fn resolve_drawing_panel_spec(
+        &mut self,
+        kind: DrawingPanelKind,
+        mode: ToolLaunchMode,
+    ) -> PropertyPanelSpec {
+        // Obtain the panel spec from the registered `oblikovati-drawing` vertical slice via `Workspace`.
+        if let Ok(spec) = self
+            .workspace
+            .start_command_in_repl(kind.command_id(), mode)
+        {
+            return spec;
+        }
+        let title = match mode {
+            ToolLaunchMode::Create => kind.title().to_owned(),
+            ToolLaunchMode::Edit { .. } => format!("Edit {}", kind.title()),
+        };
+        PropertyPanelSpec::new(kind.command_id(), title)
     }
 
     /// Replace the active sheet's view hitboxes for drawing canvas selection and double-click edit.
@@ -71,17 +94,55 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _res = rt.edit_drawing_view("Front");
     /// ```
     pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingViewEditTarget, String> {
-        let doc = active_drawing_document(&self.workspace)?;
-        let target = resolve_view_edit_target(doc, view_name)?;
-        let target_id = sequential_view_feature_id(doc, target, view_name)?;
-        self.shell.open_property_panel(
-            target
-                .panel_kind
-                .panel_spec(ToolLaunchMode::Edit { target_id }),
-        );
-        self.drawing_canvas.activate(target.panel_kind);
+        let (target, target_id) = {
+            let doc = active_drawing_document(&self.workspace)?;
+            let target = resolve_view_edit_target(doc, view_name)?;
+            let target_id = sequential_view_feature_id(doc, target, view_name)?;
+            (target, target_id)
+        };
+        self.open_drawing_panel(target.panel_kind, ToolLaunchMode::Edit { target_id });
         self.status_message = format!("Editing drawing view {view_name}");
         Ok(target)
+    }
+
+    pub(super) fn edit_drawing_view_by_feature_id(
+        &mut self,
+        feature_id: FeatureId,
+    ) -> Result<bool, String> {
+        let Some(doc) = self
+            .workspace
+            .active_document()
+            .and_then(OpenDocument::as_drawing)
+            .map(|s| s.document())
+        else {
+            return Ok(false);
+        };
+        let Some(view_name) = find_view_name_by_ordinal(doc, feature_id.raw()) else {
+            return Ok(false);
+        };
+        let _ = self.edit_drawing_view(&view_name)?;
+        Ok(true)
+    }
+
+    pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
+        if self.popup_open || active_drawing_document(&self.workspace).is_err() {
+            return false;
+        }
+        let double_click = self.record_drawing_click(position);
+        let sheet = [f64::from(position[0]), f64::from(position[1])];
+        self.handle_drawing_canvas_click(sheet, double_click)
+            .is_some()
+    }
+
+    fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {
+        let now = Instant::now();
+        let double = self.last_drawing_click.is_some_and(|(prev, ts)| {
+            now.saturating_duration_since(ts) <= DOUBLE_CLICK_WINDOW
+                && (prev[0] - position[0]).abs() <= DOUBLE_CLICK_RADIUS_PX
+                && (prev[1] - position[1]).abs() <= DOUBLE_CLICK_RADIUS_PX
+        });
+        self.last_drawing_click = (!double).then_some((position, now));
+        double
     }
 
     /// Route one sheet-space click or double-click through [`oblikovati_gui::DrawingCanvasInteraction`].
@@ -118,6 +179,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _action = rt.cancel_drawing_panel();
     /// ```
     pub fn cancel_drawing_panel(&mut self) -> DrawingCanvasAction {
+        let _ = self.workspace.escape_command_line();
         self.shell.close_property_panel();
         let action = self.drawing_canvas.cancel();
         self.status_message = "Ready".into();
@@ -176,6 +238,15 @@ fn active_drawing_document<F: DocumentFiles>(
         .and_then(OpenDocument::as_drawing)
         .map(|session| session.document())
         .ok_or_else(|| "edit drawing view: expected an active Drawing document".to_owned())
+}
+
+fn find_view_name_by_ordinal(doc: &DrawingDocument, ordinal: u64) -> Option<String> {
+    let target_idx = usize::try_from(ordinal.checked_sub(1)?).ok()?;
+    doc.sheets()
+        .iter()
+        .flat_map(|sheet| sheet.views.iter())
+        .nth(target_idx)
+        .map(|view| view.name.clone())
 }
 
 fn resolve_view_edit_target(

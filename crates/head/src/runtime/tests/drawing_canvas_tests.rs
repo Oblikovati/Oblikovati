@@ -231,3 +231,140 @@ fn start_sketch_on_plane_supports_origin_and_custom_work_planes() {
     let err = rt.start_sketch_on_plane("NoSuchPlane").unwrap_err();
     assert!(err.contains("NoSuchPlane"), "{err}");
 }
+
+#[test]
+fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_handlers() {
+    use oblikovati_foundation::FeatureId;
+    use oblikovati_gui::{
+        DeclarativeGuiEvent, GuiDrawingSectionAction, GuiOriginPlaneKind, GuiShellAction,
+    };
+    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    let mut guids = DesktopGuidSource::default();
+
+    // 1. Part document: GuiShellAction::StartSketchOn & StartSketchOnWorkPlane route to start_sketch_on_plane.
+    rt.workspace_mut()
+        .create_document(DocumentKind::Part, "ShellSketchPart", "0.170.0", &mut guids)
+        .unwrap();
+    rt.handle_shell_action(&GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy));
+    assert_eq!(rt.status_message(), "Started sketch on XY");
+    rt.handle_shell_action(&GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xz));
+    assert_eq!(rt.status_message(), "Started sketch on XZ");
+
+    let wp_req = serde_json::to_vec(&CreateWorkPlaneArgs {
+        kind: WORK_PLANE_OFFSET.0.into(),
+        refs: Some(vec![WORK_REF_XY_PLANE.to_owned()]),
+        offset: "10 mm".into(),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut no_cap = || Err("no capture".to_owned());
+    let wp_bytes = rt
+        .dispatch_wire(METHOD_WORK_PLANES_CREATE, &wp_req, &mut no_cap)
+        .unwrap();
+    let created_wp: CreateWorkPlaneResult = serde_json::from_slice(&wp_bytes).unwrap();
+    let wp_num: u64 = created_wp
+        .ref_
+        .strip_prefix("plane/")
+        .unwrap()
+        .parse()
+        .unwrap();
+    rt.handle_shell_action(&GuiShellAction::StartSketchOnWorkPlane(
+        oblikovati_model::feature::FeatureId(wp_num),
+    ));
+    assert!(rt.status_message().contains("Started sketch on plane/"));
+
+    // 2. Drawing document: ExecuteCommand, EditFeature, Viewport clicks, and Drawing shell actions.
+    let doc_id = rt
+        .workspace_mut()
+        .create_document(
+            DocumentKind::Drawing,
+            "ActionDrawing",
+            "0.170.0",
+            &mut guids,
+        )
+        .unwrap();
+    rt.workspace_mut()
+        .edit_drawing(doc_id, "Set Model Reference", |doc| {
+            doc.set_model_reference("part.opd")
+                .map_err(|e| DomainError::Validation {
+                    subject: "drawing".into(),
+                    expected: e.to_string(),
+                })
+        })
+        .unwrap();
+    add_named_view(
+        &mut rt,
+        doc_id,
+        "Front",
+        DRAWING_VIEW_BASE,
+        None,
+        [120.0, 140.0],
+    );
+    add_section_view(&mut rt, doc_id, "Section A-A", "Front", [240.0, 60.0]);
+    rt.set_drawing_view_hitboxes(vec![
+        DrawingViewHitBox {
+            name: "Front".into(),
+            min_mm: [80.0, 100.0],
+            max_mm: [160.0, 180.0],
+        },
+        DrawingViewHitBox {
+            name: "Section A-A".into(),
+            min_mm: [200.0, 20.0],
+            max_mm: [280.0, 100.0],
+        },
+    ]);
+
+    // DeclarativeGuiEvent::ExecuteCommand -> open_drawing_panel (via slice spec, zero gui panel_spec).
+    rt.handle_gui_event(&DeclarativeGuiEvent::ExecuteCommand(
+        "Drawing.BaseView".into(),
+    ));
+    assert_eq!(rt.active_drawing_panel(), Some(DrawingPanelKind::BaseView));
+    assert_eq!(
+        rt.shell()
+            .property_panel()
+            .active_spec()
+            .unwrap()
+            .command_id,
+        "Drawing.BaseView"
+    );
+
+    // DeclarativeGuiEvent::EditFeature -> edit_drawing_view (2nd view = Section A-A).
+    rt.handle_gui_event(&DeclarativeGuiEvent::EditFeature(
+        FeatureId::new(2).unwrap(),
+    ));
+    assert_eq!(
+        rt.active_drawing_panel(),
+        Some(DrawingPanelKind::SectionView)
+    );
+    assert_eq!(rt.status_message(), "Editing drawing view Section A-A");
+
+    // Escape closes active drawing panel cleanly.
+    rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    assert_eq!(rt.active_drawing_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
+
+    // GuiShellAction::DrawingSection -> open_drawing_panel(SectionView).
+    rt.handle_shell_action(&GuiShellAction::DrawingSection(
+        GuiDrawingSectionAction::Preview(None),
+    ));
+    assert_eq!(
+        rt.active_drawing_panel(),
+        Some(DrawingPanelKind::SectionView)
+    );
+
+    // Viewport left double-click on Front hitbox -> handle_drawing_canvas_click -> edit_drawing_view("Front").
+    let click = ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Left,
+        pressed: true,
+        position: [120, 140],
+        modifiers: ViewportModifiers::default(),
+    });
+    rt.push_viewport_event(click);
+    rt.push_viewport_event(click);
+    let _ = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert_eq!(rt.active_drawing_panel(), Some(DrawingPanelKind::BaseView));
+    assert_eq!(rt.status_message(), "Editing drawing view Front");
+}
