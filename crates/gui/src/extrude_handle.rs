@@ -7,7 +7,7 @@ use oblikovati_model::quantity::{Dimension, Quantity};
 
 const SIDE: f32 = 18.;
 const WINDOW: &str = "##extrude-distance-manipulator";
-const MIN_ARROW_AXIS_PX: f32 = 1e-3;
+const MIN_ARROW_AXIS_PX: f32 = 1e-3; // tol:screen-px guard against zero-length projected axis
 const END_ON_MIN_AXIS_SQ_PX: f32 = 64.;
 const SECONDARY_MIN_AXIS_SQ_PX: f32 = 16.;
 const END_ON_GUIDE_LENGTH_PX: f32 = 48.;
@@ -125,23 +125,28 @@ impl DistanceHandle {
         label: String,
     ) -> Option<String> {
         widget_abi::button(ui, "##distance-a-tip", [SIDE; 2]);
-        if ui.is_item_activated()
-            && let Some((points, ratio, eng)) = proj
-        {
-            self.drag = Some(Drag::begin(
-                session,
-                points,
-                ui.io().mouse_pos,
-                ratio,
-                eng,
-                label,
-            ));
-        }
+        self.begin_drag_if_activated(ui, session, proj, label);
         let changed = self.drag.as_mut().and_then(|d| d.update(ui.io().mouse_pos));
         if !ui.is_mouse_down(MouseButton::Left) {
             self.drag = None;
         }
         changed
+    }
+
+    fn begin_drag_if_activated(
+        &mut self,
+        ui: &imgui::Ui,
+        session: (u64, u64),
+        proj: Option<ProjectedHandle<'_>>,
+        label: String,
+    ) {
+        if !ui.is_item_activated() {
+            return;
+        }
+        if let Some((points, ratio, eng)) = proj {
+            let drag = Drag::begin(session, points, ui.io().mouse_pos, ratio, eng, label);
+            self.drag = Some(drag);
+        }
     }
 }
 

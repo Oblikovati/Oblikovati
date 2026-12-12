@@ -88,6 +88,20 @@ fn draw_marking_menu_entries(
         actions,
     );
     menu_action(ui, "Undo", GuiShellAction::Undo, actions);
+    draw_construction_toggle(ui, line, actions);
+    spatial_menu(
+        ui,
+        "Finish 3D Sketch",
+        GuiSpatialSketchAction::Finish,
+        actions,
+    );
+}
+
+fn draw_construction_toggle(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let construction = line.include_geometry.selected_curve_construction;
     if ui
         .menu_item_config("Construction")
@@ -98,15 +112,19 @@ fn draw_marking_menu_entries(
             GuiSpatialSketchAction::ToggleConstruction,
         ));
     }
-    spatial_menu(
-        ui,
-        "Finish 3D Sketch",
-        GuiSpatialSketchAction::Finish,
-        actions,
-    );
 }
 
 fn draw_curve_context_top_entries(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    draw_repeat_include_entry(ui, line, actions);
+    draw_placeholder_items(ui, &["Select Other...", "Copy", "Edit 3D Sketch"]);
+    draw_curve_constraint_entries(ui, actions);
+}
+
+fn draw_repeat_include_entry(
     ui: &Ui,
     line: &GuiSpatialLineState,
     actions: &mut Vec<GuiShellAction>,
@@ -122,26 +140,16 @@ fn draw_curve_context_top_entries(
             actions,
         );
     }
-    draw_placeholder_items(ui, &["Select Other...", "Copy", "Edit 3D Sketch"]);
-    spatial_menu(
-        ui,
-        "Delete Constraints",
-        GuiSpatialSketchAction::DeleteSelectedConstraints,
-        actions,
-    );
+}
+
+fn draw_curve_constraint_entries(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    let delete = GuiSpatialSketchAction::DeleteSelectedConstraints;
+    spatial_menu(ui, "Delete Constraints", delete, actions);
     let _ = ui.menu_item("Insert Point");
-    spatial_menu(
-        ui,
-        "Show All Constraints",
-        GuiSpatialSketchAction::ToggleShowConstraints(true),
-        actions,
-    );
-    spatial_menu(
-        ui,
-        "Show Constraints",
-        GuiSpatialSketchAction::StartShowConstraints,
-        actions,
-    );
+    let show_all = GuiSpatialSketchAction::ToggleShowConstraints(true);
+    spatial_menu(ui, "Show All Constraints", show_all, actions);
+    let show = GuiSpatialSketchAction::StartShowConstraints;
+    spatial_menu(ui, "Show Constraints", show, actions);
 }
 
 fn draw_curve_context_link_entries(
@@ -151,18 +159,10 @@ fn draw_curve_context_link_entries(
     curve: SketchEntityId,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    spatial_menu(
-        ui,
-        "Properties...",
-        GuiSpatialSketchAction::OpenIncludedCurveProperties { sketch, curve },
-        actions,
-    );
-    menu_action(
-        ui,
-        "Measure",
-        GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
-        actions,
-    );
+    let open_props = GuiSpatialSketchAction::OpenIncludedCurveProperties { sketch, curve };
+    spatial_menu(ui, "Properties...", open_props, actions);
+    let measure = GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure);
+    menu_action(ui, "Measure", measure, actions);
     draw_break_link_item(ui, line, sketch, curve, actions);
     draw_placeholder_items(ui, &["Export Object", "Find in Browser", "Previous View"]);
     menu_action(ui, "Home View", GuiShellAction::Home, actions);
