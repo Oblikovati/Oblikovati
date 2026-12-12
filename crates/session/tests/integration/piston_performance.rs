@@ -28,12 +28,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-// Release builds enforce the 10s #4217 cold-open budget; unoptimized debug/llvm-cov
-// workspace builds evaluate piston.opd in ~15s on origin/rust (132e448cd).
-#[cfg(not(debug_assertions))]
 const COLD_OPEN_LIMIT: Duration = Duration::from_secs(10);
-#[cfg(debug_assertions)]
-const COLD_OPEN_LIMIT: Duration = Duration::from_secs(30);
 const INCREMENTAL_ADD_LIMIT: Duration = Duration::from_secs(2);
 
 struct QuietDocument;
