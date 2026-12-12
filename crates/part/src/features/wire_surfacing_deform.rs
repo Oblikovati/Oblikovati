@@ -9,12 +9,13 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingDeformKind, SurfacingInputRefs, SurfacingOperation},
+        surfacing_feature::{SurfacingDeformKind, SurfacingOperation},
     },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            collect_refs, finalize_with_refs, opt_name, parse_scalar_number, resolve_surface_field,
+            finalize_with_refs, opt_name, parse_scalar_number, resolve_target_surface,
+            single_body_refs,
         },
     },
 };
@@ -40,15 +41,7 @@ pub(crate) fn wire_add_surfacing_deform(
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let params = parse_and_validate_deform(doc, kind, p)?;
-    let base = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetBodyKey", "targetFaceKey", "referenceKey", "bodyKey"],
-        kind,
-    )?;
+    let base = resolve_target_surface(doc, eval, p, kind)?;
     let op = SurfacingOperation::DeformSurface {
         kind: params.deform_kind,
         base_surface: base.patch,
@@ -58,11 +51,7 @@ pub(crate) fn wire_add_surfacing_deform(
         range_max: params.range_max,
         lattice_counts: params.lattice_counts,
     };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([base.geom_ref]),
-        ..Default::default()
-    };
-    finalize_with_refs(doc, kind, opt_name(p), op, refs)
+    finalize_with_refs(doc, kind, opt_name(p), op, single_body_refs(base.geom_ref))
 }
 
 fn parse_and_validate_deform(

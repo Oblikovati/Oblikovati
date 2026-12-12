@@ -136,29 +136,37 @@ fn kind_label(kind: ShapeEnum) -> &'static str {
 }
 
 fn entity_tolerance(entity: &Shape, kind: ShapeEnum, operation: &str) -> Result<f64, String> {
-    let tolerance = match kind {
-        ShapeEnum::Vertex => {
-            BRepTool::vertex_tolerance(&topods::vertex(entity).map_err(|error| error.to_string())?)
-        }
-        ShapeEnum::Edge => {
-            BRepTool::edge_tolerance(&topods::edge(entity).map_err(|error| error.to_string())?)
-        }
-        ShapeEnum::Face => {
-            BRepTool::face_tolerance(&topods::face(entity).map_err(|error| error.to_string())?)
-        }
-        _ => {
-            return Err(format!(
-                "{operation} tolerance kind {kind:?}: expected vertex, edge or face"
-            ));
-        }
-    }
-    .map_err(|error| error.to_string())?;
+    let tolerance = read_raw_entity_tolerance(entity, kind, operation)?;
     if !tolerance.is_finite() || tolerance < 0. {
         return Err(format!(
             "{operation} {kind:?} tolerance {tolerance}: expected finite nonnegative value"
         ));
     }
     Ok(tolerance)
+}
+
+fn read_raw_entity_tolerance(
+    entity: &Shape,
+    kind: ShapeEnum,
+    operation: &str,
+) -> Result<f64, String> {
+    let raw = match kind {
+        ShapeEnum::Vertex => {
+            BRepTool::vertex_tolerance(&topods::vertex(entity).map_err(|e| e.to_string())?)
+        }
+        ShapeEnum::Edge => {
+            BRepTool::edge_tolerance(&topods::edge(entity).map_err(|e| e.to_string())?)
+        }
+        ShapeEnum::Face => {
+            BRepTool::face_tolerance(&topods::face(entity).map_err(|e| e.to_string())?)
+        }
+        _ => {
+            return Err(format!(
+                "{operation} tolerance kind {kind:?}: expected vertex, edge or face"
+            ));
+        }
+    };
+    raw.map_err(|error| error.to_string())
 }
 
 fn require_budget(

@@ -55,23 +55,25 @@ impl BlendNamedTopology {
     ) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
         let input = self.source_topology(history, document)?;
         super::super::solid_boolean::build_boolean_candidate_with_properties(
-            BlendInputTopology {
-                body: &input.body,
-                source: input.entities,
-                source_bodies: input.body_keys,
-                body_parent: self.active_body.clone(),
-                primary_body: self.primary_body.clone(),
-                inherited_deleted: self.deleted.clone(),
-                inherited_splits: self.splits.clone(),
-                resolution: self.resolution,
+            super::super::solid_boolean::BooleanCandidateSpec {
+                input: BlendInputTopology {
+                    body: &input.body,
+                    source: input.entities,
+                    source_bodies: input.body_keys,
+                    body_parent: self.active_body.clone(),
+                    primary_body: self.primary_body.clone(),
+                    inherited_deleted: self.deleted.clone(),
+                    inherited_splits: self.splits.clone(),
+                    resolution: self.resolution,
+                },
+                history,
+                document,
+                tools,
+                kind,
+                operation,
+                cached_before: self.cached_properties(),
+                cached_face_volumes: self.cached_face_volumes.as_deref(),
             },
-            history,
-            document,
-            tools,
-            kind,
-            operation,
-            self.cached_properties(),
-            self.cached_face_volumes.as_deref(),
         )
     }
 }

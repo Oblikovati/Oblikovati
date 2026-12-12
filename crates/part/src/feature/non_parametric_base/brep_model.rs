@@ -265,23 +265,24 @@ fn convert_bspline_curve_2d(src: &oblikovati_api::types::BSplineCurve2dDef) -> B
     }
 }
 
+fn convert_poles3(raw: Option<&[oblikovati_api::types::Point]>) -> Vec<BsplinePoint3> {
+    raw.unwrap_or(&[])
+        .iter()
+        .map(|p| BsplinePoint3 {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        })
+        .collect()
+}
+
 fn convert_bspline_surface(src: &oblikovati_api::types::BSplineSurfaceDef) -> BsplineSurfaceModel {
     BsplineSurfaceModel {
         degree_u: src.degree_u as i32,
         degree_v: src.degree_v as i32,
         poles_u: src.poles_u as i32,
         poles_v: src.poles_v as i32,
-        poles: src
-            .poles
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .map(|p| BsplinePoint3 {
-                x: p.x,
-                y: p.y,
-                z: p.z,
-            })
-            .collect(),
+        poles: convert_poles3(src.poles.as_deref()),
         weights: src.weights.clone(),
         knots_u: src.knots_u.clone().unwrap_or_default(),
         knots_v: src.knots_v.clone().unwrap_or_default(),
@@ -332,36 +333,38 @@ fn convert_loop(lp: &oblikovati_api::types::BrepLoopDef) -> BrepLoopModel {
     }
 }
 
+fn convert_surface(s: &oblikovati_api::types::BrepSurfaceDef) -> BrepSurfaceModel {
+    BrepSurfaceModel {
+        kind: s.kind.clone(),
+        origin: s.origin.clone(),
+        normal: s.normal.clone(),
+        axis: s.axis.clone(),
+        radius: s.radius,
+        half_angle: s.half_angle,
+        major_radius: s.major_radius,
+        minor_radius: s.minor_radius,
+        bspline: s.b_spline.as_deref().map(convert_bspline_surface),
+    }
+}
+
 fn convert_face(f: &oblikovati_api::types::BrepFaceDef) -> BrepFaceModel {
+    let loops = map_opt_slice(f.loops.as_deref(), convert_loop);
+    let curves_on_surface = map_opt_slice(f.curves_on_surface.as_deref(), convert_bspline_curve_2d);
     BrepFaceModel {
-        surface: BrepSurfaceModel {
-            kind: f.surface.kind.clone(),
-            origin: f.surface.origin.clone(),
-            normal: f.surface.normal.clone(),
-            axis: f.surface.axis.clone(),
-            radius: f.surface.radius,
-            half_angle: f.surface.half_angle,
-            major_radius: f.surface.major_radius,
-            minor_radius: f.surface.minor_radius,
-            bspline: f.surface.b_spline.as_deref().map(convert_bspline_surface),
-        },
+        surface: convert_surface(&f.surface),
         param_reversed: f.param_reversed,
-        loops: f
-            .loops
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .map(convert_loop)
-            .collect(),
-        curves_on_surface: f
-            .curves_on_surface
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .map(convert_bspline_curve_2d)
-            .collect(),
+        loops,
+        curves_on_surface,
         associative_id: f.associative_id as i32,
     }
+}
+
+fn map_opt_slice<T, U>(raw: Option<&[T]>, f: impl Fn(&T) -> U) -> Vec<U> {
+    raw.unwrap_or(&[]).iter().map(f).collect()
+}
+
+fn convert_i32_slice(raw: Option<&[i64]>) -> Vec<i32> {
+    raw.unwrap_or(&[]).iter().map(|&i| i as i32).collect()
 }
 
 fn convert_lump(lump: &oblikovati_api::types::BrepLumpDef) -> BrepLumpModel {
@@ -371,13 +374,7 @@ fn convert_lump(lump: &oblikovati_api::types::BrepLumpDef) -> BrepLumpModel {
         .unwrap_or(&[])
         .iter()
         .map(|sh| BrepShellModel {
-            faces: sh
-                .faces
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .map(|&i| i as i32)
-                .collect(),
+            faces: convert_i32_slice(sh.faces.as_deref()),
         })
         .collect();
     let wires = lump
@@ -386,13 +383,7 @@ fn convert_lump(lump: &oblikovati_api::types::BrepLumpDef) -> BrepLumpModel {
         .unwrap_or(&[])
         .iter()
         .map(|w| BrepWireModel {
-            edges: w
-                .edges
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .map(|&i| i as i32)
-                .collect(),
+            edges: convert_i32_slice(w.edges.as_deref()),
         })
         .collect();
     BrepLumpModel { shells, wires }
@@ -402,34 +393,10 @@ impl From<&oblikovati_api::types::BrepBodyDefinition> for BrepBodyModel {
     fn from(src: &oblikovati_api::types::BrepBodyDefinition) -> Self {
         Self {
             solid: src.solid,
-            vertices: src
-                .vertices
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .map(convert_vertex)
-                .collect(),
-            edges: src
-                .edges
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .map(convert_edge)
-                .collect(),
-            faces: src
-                .faces
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .map(convert_face)
-                .collect(),
-            lumps: src
-                .lumps
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .map(convert_lump)
-                .collect(),
+            vertices: map_opt_slice(src.vertices.as_deref(), convert_vertex),
+            edges: map_opt_slice(src.edges.as_deref(), convert_edge),
+            faces: map_opt_slice(src.faces.as_deref(), convert_face),
+            lumps: map_opt_slice(src.lumps.as_deref(), convert_lump),
         }
     }
 }

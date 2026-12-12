@@ -194,22 +194,81 @@ fn route_add_modify_kind(
     }
 }
 
+const PRIMARY_SURFACING_KINDS: &[&str] = &[
+    "rail",
+    "square",
+    "surfaceRevolve",
+    "surfacePrimitive",
+    "setPlanar",
+    featureargs::KIND_SURFACE_OFFSET,
+];
+const ALIGN_SURFACING_KINDS: &[&str] = &[
+    featureargs::KIND_ALIGN_SURFACE,
+    featureargs::KIND_REBUILD_SURFACE,
+    featureargs::KIND_FAIR_SURFACE,
+    "reverseCurve",
+    "rebuildCurve",
+    "fairCurve",
+    "planarizeCurve",
+];
+const CURVE_SURFACING_KINDS: &[&str] = &[
+    "curve3d",
+    featureargs::KIND_CV_CURVE,
+    featureargs::KIND_EDIT_POINT_CURVE,
+    "sectionCurve",
+    "keypointCurve",
+    featureargs::KIND_BLEND_CURVE,
+];
+const MESH_SURFACING_KINDS: &[&str] = &[
+    "meshSurface",
+    "nurbsToMesh",
+    "meshSmooth",
+    "meshReduce",
+    "meshHoleFill",
+    "meshOffset",
+    "fitNurbsFromMesh",
+];
+const DEFORM_SURFACING_KINDS: &[&str] = &[
+    featureargs::KIND_DEFORM,
+    "deformSurface",
+    "latticeFfd",
+    "bendDeform",
+    "twistDeform",
+    "taperDeform",
+    "stretchDeform",
+];
+
 fn route_add_surfacing_kind(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    match kind {
+    if let Some(res) = try_route_surfacing_core(doc, eval, kind, p) {
+        return res;
+    }
+    if ALIGN_SURFACING_KINDS.contains(&kind) {
+        return crate::features::wire_surfacing_align::wire_add_surfacing_align(doc, eval, kind, p);
+    }
+    if CURVE_SURFACING_KINDS.contains(&kind) {
+        return crate::features::wire_surfacing_curves::wire_add_surfacing_curve(
+            doc, eval, kind, p,
+        );
+    }
+    route_add_surfacing_advanced_kind(doc, eval, kind, p)
+}
+
+fn try_route_surfacing_core(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    kind: &str,
+    p: &Value,
+) -> Option<Result<(String, PartFeatureDefinition), DomainError>> {
+    Some(match kind {
         "skin" | featureargs::KIND_CV_SCULPT => {
             crate::features::wire_surfacing::wire_add_surfacing(doc, eval, kind, p)
         }
-        "rail"
-        | "square"
-        | "surfaceRevolve"
-        | "surfacePrimitive"
-        | "setPlanar"
-        | featureargs::KIND_SURFACE_OFFSET => {
+        k if PRIMARY_SURFACING_KINDS.contains(&k) => {
             crate::features::wire_surfacing_primary::wire_add_surfacing_primary(doc, eval, kind, p)
         }
         featureargs::KIND_SURFACE_FILLET | "freeformBlend" | "flange" => {
@@ -218,25 +277,8 @@ fn route_add_surfacing_kind(
         "trimSurface" | "untrimSurface" | "extendSurface" => {
             crate::features::wire_surfacing_trim::wire_add_surfacing_trim(doc, eval, kind, p)
         }
-        featureargs::KIND_ALIGN_SURFACE
-        | featureargs::KIND_REBUILD_SURFACE
-        | featureargs::KIND_FAIR_SURFACE
-        | "reverseCurve"
-        | "rebuildCurve"
-        | "fairCurve"
-        | "planarizeCurve" => {
-            crate::features::wire_surfacing_align::wire_add_surfacing_align(doc, eval, kind, p)
-        }
-        "curve3d"
-        | featureargs::KIND_CV_CURVE
-        | featureargs::KIND_EDIT_POINT_CURVE
-        | "sectionCurve"
-        | "keypointCurve"
-        | featureargs::KIND_BLEND_CURVE => {
-            crate::features::wire_surfacing_curves::wire_add_surfacing_curve(doc, eval, kind, p)
-        }
-        _ => route_add_surfacing_advanced_kind(doc, eval, kind, p),
-    }
+        _ => return None,
+    })
 }
 
 fn route_add_surfacing_advanced_kind(
@@ -249,17 +291,10 @@ fn route_add_surfacing_advanced_kind(
         "subdSurface" | "surfaceFromSubdiv" | "convertFreeformToNurbs" => {
             crate::features::wire_surfacing_subd::wire_add_surfacing_subd(doc, kind, p)
         }
-        "meshSurface" | "nurbsToMesh" | "meshSmooth" | "meshReduce" | "meshHoleFill"
-        | "meshOffset" | "fitNurbsFromMesh" => {
+        k if MESH_SURFACING_KINDS.contains(&k) => {
             crate::features::wire_surfacing_mesh::wire_add_surfacing_mesh(doc, kind, p)
         }
-        featureargs::KIND_DEFORM
-        | "deformSurface"
-        | "latticeFfd"
-        | "bendDeform"
-        | "twistDeform"
-        | "taperDeform"
-        | "stretchDeform" => {
+        k if DEFORM_SURFACING_KINDS.contains(&k) => {
             crate::features::wire_surfacing_deform::wire_add_surfacing_deform(doc, eval, kind, p)
         }
         other => Err(wire_err(

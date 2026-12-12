@@ -191,12 +191,7 @@ fn handle_pattern_element_suppress(
 ) -> Result<String, DomainError> {
     let args: SetPatternElementSuppressedArgs =
         decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS, json)?;
-    let el_idx = usize::try_from(args.element).map_err(|_| {
-        wire_err(
-            METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
-            format!("non-negative element, got {}", args.element),
-        )
-    })?;
+    let el_idx = parse_element_index(args.element)?;
     let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
     doc.set_occurrence_suppressed(occ_id, args.suppressed)?;
     let updated = doc
@@ -206,10 +201,19 @@ fn handle_pattern_element_suppress(
         .ok_or_else(|| {
             wire_err(
                 METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
-                format!("existing pattern id, got {}", args.pattern),
+                format!("pattern {}", args.pattern),
             )
         })?;
     encode_json(&updated)
+}
+
+fn parse_element_index(element: i64) -> Result<usize, DomainError> {
+    usize::try_from(element).map_err(|_| {
+        wire_err(
+            METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
+            format!("non-negative element, got {element}"),
+        )
+    })
 }
 
 fn pattern_element_occurrence(
@@ -330,26 +334,14 @@ fn circular_transforms(
 }
 
 fn rotation_about_axis(u: [f64; 3], theta: f64) -> [f64; 16] {
-    let (c, s) = (theta.cos(), theta.sin());
-    let omc = 1.0 - c;
+    let (c, s, omc) = (theta.cos(), theta.sin(), 1.0 - theta.cos());
     let [x, y, z] = u;
+    let r0 = [c + x * x * omc, x * y * omc - z * s, x * z * omc + y * s];
+    let r1 = [y * x * omc + z * s, c + y * y * omc, y * z * omc - x * s];
+    let r2 = [z * x * omc - y * s, z * y * omc + x * s, c + z * z * omc];
     [
-        c + x * x * omc,
-        x * y * omc - z * s,
-        x * z * omc + y * s,
-        0.0,
-        y * x * omc + z * s,
-        c + y * y * omc,
-        y * z * omc - x * s,
-        0.0,
-        z * x * omc - y * s,
-        z * y * omc + x * s,
-        c + z * z * omc,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
+        r0[0], r0[1], r0[2], 0.0, r1[0], r1[1], r1[2], 0.0, r2[0], r2[1], r2[2], 0.0, 0.0, 0.0,
+        0.0, 1.0,
     ]
 }
 

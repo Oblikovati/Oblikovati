@@ -226,25 +226,17 @@ fn add_projected_curve(
     next_synth_id: &mut u64,
 ) -> Result<(), String> {
     if let Some(line) = spatial.line(id) {
-        let [a, b] = line.endpoints;
-        ensure_pt(spatial, a, plane, sketch, added_pts)?;
-        ensure_pt(spatial, b, plane, sketch, added_pts)?;
-        return sketch.add_line(id, [a, b]).map_err(|e| e.to_string());
+        return add_projected_line(spatial, id, line.endpoints, plane, sketch, added_pts);
     }
-    if let Some(arc) = spatial.arcs().iter().find(|arc| arc.id == id) {
-        ensure_pt(spatial, arc.center, plane, sketch, added_pts)?;
-        ensure_pt(spatial, arc.start, plane, sketch, added_pts)?;
-        ensure_pt(spatial, arc.end, plane, sketch, added_pts)?;
-        let ccw = dot(arc.normal, plane.normal()) >= 0.0;
-        return sketch
-            .add_arc(id, arc.center, [arc.start, arc.end], ccw)
-            .map_err(|e| e.to_string());
+    if let Some(arc_idx) = spatial.arcs().iter().position(|arc| arc.id == id) {
+        return add_projected_arc(spatial, arc_idx, plane, sketch, added_pts);
     }
     if let Some(circle) = spatial.circle(id) {
         let center_id = SketchEntityId(*next_synth_id);
         *next_synth_id += 1;
-        let uv = project_2d(circle.center, plane);
-        sketch.add_point(center_id, uv).map_err(|e| e.to_string())?;
+        sketch
+            .add_point(center_id, project_2d(circle.center, plane))
+            .map_err(|e| e.to_string())?;
         return sketch
             .add_circle(id, center_id, circle.radius)
             .map_err(|e| e.to_string());
@@ -252,6 +244,38 @@ fn add_projected_curve(
     Err(format!(
         "spatial sketch curve {id:?}: unsupported coplanar curve"
     ))
+}
+
+fn add_projected_line(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+    [a, b]: [SketchEntityId; 2],
+    plane: SketchPlane,
+    sketch: &mut Sketch2D,
+    added_pts: &mut BTreeSet<u64>,
+) -> Result<(), String> {
+    ensure_pt(spatial, a, plane, sketch, added_pts)?;
+    ensure_pt(spatial, b, plane, sketch, added_pts)?;
+    sketch.add_line(id, [a, b]).map_err(|e| e.to_string())
+}
+
+fn add_projected_arc(
+    spatial: &SpatialSketch,
+    arc_idx: usize,
+    plane: SketchPlane,
+    sketch: &mut Sketch2D,
+    added_pts: &mut BTreeSet<u64>,
+) -> Result<(), String> {
+    let Some(arc) = spatial.arcs().get(arc_idx) else {
+        return Err(format!("spatial sketch arc index {arc_idx} out of range"));
+    };
+    ensure_pt(spatial, arc.center, plane, sketch, added_pts)?;
+    ensure_pt(spatial, arc.start, plane, sketch, added_pts)?;
+    ensure_pt(spatial, arc.end, plane, sketch, added_pts)?;
+    let ccw = dot(arc.normal, plane.normal()) >= 0.0;
+    sketch
+        .add_arc(arc.id, arc.center, [arc.start, arc.end], ccw)
+        .map_err(|e| e.to_string())
 }
 
 fn ensure_pt(

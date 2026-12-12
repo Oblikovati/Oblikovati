@@ -34,17 +34,25 @@ pub(super) fn build_spatial_spine(
     let mut edges = Vec::with_capacity(traversal.len());
     for member in traversal {
         let edge = build_spatial_edge(spatial, *member)?;
-        let joined = add_spatial_edge(&mut maker, member.curve, &edge)?;
-        edges.push((member.curve, joined));
+        edges.push((
+            member.curve,
+            add_spatial_edge(&mut maker, member.curve, &edge)?,
+        ));
     }
-    let wire = maker.wire().map_err(|cause| {
+    let wire = finish_spine_wire(&maker)?;
+    Ok(NativePath { wire, edges })
+}
+
+fn finish_spine_wire(
+    maker: &BRepBuilderAPIMakeWire,
+) -> Result<martensite_tkbrep::topods::Wire, EvaluationFailure> {
+    maker.wire().map_err(|cause| {
         Phase::Sweep.native(
             Entity::Body,
             "spatial sweep spine: expected a connected 3D wire".into(),
             cause,
         )
-    })?;
-    Ok(NativePath { wire, edges })
+    })
 }
 
 fn add_spatial_edge(
@@ -133,19 +141,7 @@ fn build_arc_edge(
     let arc = &spatial.arcs()[arc_idx];
     let center = require_point(spatial, arc.center, arc.id)?;
     let start = require_point(spatial, arc.start, arc.id)?;
-    let u = [
-        start[0] - center[0],
-        start[1] - center[1],
-        start[2] - center[2],
-    ];
-    let frame = Axis2::with_x_direction(
-        Point3::new(center[0], center[1], center[2]),
-        Direction3::new(arc.normal[0], arc.normal[1], arc.normal[2])
-            .map_err(|cause| sweep_failure("expected valid 3D arc plane normal", cause))?,
-        Direction3::new(u[0], u[1], u[2])
-            .map_err(|cause| sweep_failure("expected valid 3D arc start direction", cause))?,
-    )
-    .map_err(|cause| sweep_failure("expected valid 3D arc coordinate frame", cause))?;
+    let frame = arc_coordinate_frame(center, start, arc.normal)?;
     let circ = Circle3::new(frame, arc.radius)
         .map_err(|cause| sweep_failure("expected valid 3D arc circle", cause))?;
     let mut edge = BRepBuilderAPIMakeEdge::from_circ_params(circ, 0.0, arc.sweep_radians)
@@ -155,6 +151,24 @@ fn build_arc_edge(
         edge.reverse();
     }
     Ok(edge)
+}
+
+fn arc_coordinate_frame(
+    center: [f64; 3],
+    start: [f64; 3],
+    normal: [f64; 3],
+) -> Result<Axis2, EvaluationFailure> {
+    let u = [
+        start[0] - center[0],
+        start[1] - center[1],
+        start[2] - center[2],
+    ];
+    let n_dir = Direction3::new(normal[0], normal[1], normal[2])
+        .map_err(|cause| sweep_failure("expected valid 3D arc plane normal", cause))?;
+    let x_dir = Direction3::new(u[0], u[1], u[2])
+        .map_err(|cause| sweep_failure("expected valid 3D arc start direction", cause))?;
+    Axis2::with_x_direction(Point3::new(center[0], center[1], center[2]), n_dir, x_dir)
+        .map_err(|cause| sweep_failure("expected valid 3D arc coordinate frame", cause))
 }
 
 fn sample_freeform_curve(
@@ -193,21 +207,30 @@ fn sample_derived_curve(
     if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
         return require_min_samples(id, proj.projected_points.clone());
     }
-    if let Some(cof) = spatial.curves_on_face().iter().find(|c| c.id == id) {
-        let pts = cof
-            .fit_points
-            .iter()
-            .map(|&pt_id| require_point(spatial, pt_id, id))
-            .collect::<Result<Vec<_>, _>>()?;
+    if let Some(pts) = sample_curve_on_face(spatial, id)? {
         return require_min_samples(id, pts);
     }
     Err(invalid_curve(
         id,
         &format!(
-            "spatial sweep curve {id:?}: expected a supported curve in 3D sketch {:?}",
+            "spatial sweep curve {id:?}: unsupported curve in {:?}",
             spatial.id()
         ),
     ))
+}
+
+fn sample_curve_on_face(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
+    let Some(cof) = spatial.curves_on_face().iter().find(|c| c.id == id) else {
+        return Ok(None);
+    };
+    cof.fit_points
+        .iter()
+        .map(|&p| require_point(spatial, p, id))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 fn require_min_samples(

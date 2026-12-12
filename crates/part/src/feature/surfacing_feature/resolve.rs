@@ -345,6 +345,16 @@ fn refresh_surface_op_inputs(
             refresh_single_surface(base_surface, ctx)?;
         }
         SurfacingOperation::Flange { spec } => refresh_single_surface(&mut spec.base_surface, ctx)?,
+        _ => return refresh_surface_pair_op_inputs(op, ctx),
+    }
+    Ok(true)
+}
+
+fn refresh_surface_pair_op_inputs(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<bool, String> {
+    match op {
         SurfacingOperation::SurfaceFillet { spec } => {
             ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
         }

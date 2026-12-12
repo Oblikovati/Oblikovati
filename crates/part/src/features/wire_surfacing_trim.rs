@@ -17,7 +17,7 @@ use crate::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name, opt_serde, opt_usize,
-            resolve_curve_value, resolve_surface_field,
+            resolve_curve_value, resolve_surface_field, resolve_target_surface, single_body_refs,
         },
     },
     surfacing::{
@@ -57,22 +57,13 @@ fn parse_trim_surface(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
-    let resolved = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        "trimSurface",
-    )?;
+    let resolved = resolve_target_surface(doc, eval, p, "trimSurface")?;
     let (tool, curve_refs) = parse_trim_tool(doc, eval, p)?;
-    let keep = parse_keep_region(p)?;
     let op = SurfacingOperation::TrimSurface {
         base_surface: resolved.patch,
         base_body: resolved.body.map(Box::new),
         tool,
-        keep,
+        keep: parse_keep_region(p)?,
     };
     let refs = SurfacingInputRefs {
         body_refs: collect_refs([resolved.geom_ref]),
@@ -98,25 +89,42 @@ fn parse_trim_tool(
     let tool_val = p
         .get("tool")
         .ok_or_else(|| wire_err("trimSurface.tool", "uvLoop|curve3D|plane tool"))?;
-    if tool_val.get("kind").and_then(Value::as_str) == Some("curve3D")
-        && let Some(params) = tool_val.get("params")
-        && let Some(cref) = params.get("curveRef").or_else(|| params.get("curve"))
-        && cref.get("controlPoints").is_none()
-    {
-        let resolved = resolve_curve_value(doc, eval, cref, "trimSurface.tool.curve")?;
-        let direction = opt_serde(params, "direction");
-        return Ok((
-            SurfaceTrimTool::Curve3D {
-                curve: resolved.curve,
-                direction,
-            },
-            collect_refs([resolved.geom_ref]),
-        ));
+    if let Some(resolved) = try_parse_curve3d_trim_tool(doc, eval, tool_val)? {
+        return Ok(resolved);
     }
     let tool: SurfaceTrimTool =
         serde_json::from_value(tool_val.clone()).map_err(|e| wire_err("trimSurface.tool", e))?;
     Ok((tool, Vec::new()))
 }
+
+fn try_parse_curve3d_trim_tool(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    tool_val: &Value,
+) -> Result<Option<(SurfaceTrimTool, Vec<SurfacingGeometryRef>)>, DomainError> {
+    if tool_val.get("kind").and_then(Value::as_str) != Some("curve3D") {
+        return Ok(None);
+    }
+    let Some(params) = tool_val.get("params") else {
+        return Ok(None);
+    };
+    let Some(cref) = params
+        .get("curveRef")
+        .or_else(|| params.get("curve"))
+        .filter(|c| c.get("controlPoints").is_none())
+    else {
+        return Ok(None);
+    };
+    let resolved = resolve_curve_value(doc, eval, cref, "trimSurface.tool.curve")?;
+    let tool = SurfaceTrimTool::Curve3D {
+        curve: resolved.curve,
+        direction: opt_serde(params, "direction"),
+    };
+    Ok(Some((tool, collect_refs([resolved.geom_ref]))))
+}
+
+const UNTRIM_REF_FIELDS: &[&str] = &["baseRef", "targetRef", "body"];
+const UNTRIM_KEY_FIELDS: &[&str] = &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"];
 
 fn parse_untrim_surface(
     doc: &mut PartDocument,
@@ -124,42 +132,44 @@ fn parse_untrim_surface(
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
     let face_index = opt_usize(p, "faceIndex").unwrap_or(0);
-    if let Some(body_val) = p.get("body").filter(|v| v.get("lumps").is_some()) {
-        let body: BrepBodyModel = serde_json::from_value(body_val.clone())
-            .map_err(|e| wire_err("untrimSurface.body", e))?;
-        return Ok((
-            opt_name(p),
-            SurfacingOperation::UntrimSurface {
-                body: Box::new(body),
-                face_index,
-            },
-            SurfacingInputRefs::default(),
-        ));
+    let (body, refs) = resolve_untrim_body(doc, eval, p)?;
+    let op = SurfacingOperation::UntrimSurface {
+        body: Box::new(body),
+        face_index,
+    };
+    Ok((opt_name(p), op, refs))
+}
+
+fn resolve_untrim_body(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(BrepBodyModel, SurfacingInputRefs), DomainError> {
+    if let Some(body) = parse_inline_untrim_body(p)? {
+        return Ok((body, SurfacingInputRefs::default()));
     }
     let resolved = resolve_surface_field(
         doc,
         eval,
         p,
-        &["baseRef", "targetRef", "body"],
+        UNTRIM_REF_FIELDS,
         "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
+        UNTRIM_KEY_FIELDS,
         "untrimSurface",
     )?;
     let body = resolved
         .body
         .unwrap_or_else(|| resolved.patch.to_brep_body_model());
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([resolved.geom_ref]),
-        ..Default::default()
+    Ok((body, single_body_refs(resolved.geom_ref)))
+}
+
+fn parse_inline_untrim_body(p: &Value) -> Result<Option<BrepBodyModel>, DomainError> {
+    let Some(body_val) = p.get("body").filter(|v| v.get("lumps").is_some()) else {
+        return Ok(None);
     };
-    Ok((
-        opt_name(p),
-        SurfacingOperation::UntrimSurface {
-            body: Box::new(body),
-            face_index,
-        },
-        refs,
-    ))
+    serde_json::from_value(body_val.clone())
+        .map(Some)
+        .map_err(|e| wire_err("untrimSurface.body", e))
 }
 
 fn parse_extend_surface(
@@ -168,15 +178,7 @@ fn parse_extend_surface(
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
     let (distance, percent) = parse_extend_amounts(p)?;
-    let resolved = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        "extendSurface",
-    )?;
+    let resolved = resolve_target_surface(doc, eval, p, "extendSurface")?;
     let op = SurfacingOperation::ExtendSurface {
         base_surface: resolved.patch,
         edge: opt_serde(p, "edge").unwrap_or(SurfaceBoundaryEdge::UMax),
@@ -185,11 +187,7 @@ fn parse_extend_surface(
         mode: opt_serde(p, "mode").unwrap_or(ExtendMode::Linear),
         merge: opt_bool(p, "merge").unwrap_or(false),
     };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([resolved.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
+    Ok((opt_name(p), op, single_body_refs(resolved.geom_ref)))
 }
 
 fn parse_extend_amounts(p: &Value) -> Result<(Option<f64>, Option<f64>), DomainError> {

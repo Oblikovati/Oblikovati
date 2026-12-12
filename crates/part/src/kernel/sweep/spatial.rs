@@ -37,19 +37,11 @@ fn build_spatial_pipe_shell(
     spine_wire: &martensite_tkbrep::topods::Wire,
     resolution: PrismResolution,
 ) -> Result<BRepOffsetAPIMakePipeShell, EvaluationFailure> {
-    let mut pipe = BRepOffsetAPIMakePipeShell::new(spine_wire)
-        .map_err(|cause| sweep_failure("expected pipe shell builder for 3D spatial path", cause))?;
-    pipe.set_mode_frenet(false)
-        .map_err(|cause| sweep_failure("expected corrected Frenet trihedron", cause))?;
-    let tol3d = (resolution.maximum_tolerance * 0.1).clamp(
-        crate::tolerances::CONFUSION_TOL,
-        crate::tolerances::PLANARITY_SEW_TOL,
-    );
-    pipe.set_tolerance(tol3d, tol3d, crate::tolerances::SWEEP_ANGULAR_TOL);
+    let mut pipe = init_spatial_pipe(spine_wire, resolution)?;
     pipe.add(profile_wire.as_ref(), false, false)
-        .map_err(|cause| sweep_failure("expected profile section on 3D spatial path", cause))?;
+        .map_err(|c| sweep_failure("expected profile section on 3D spatial path", c))?;
     pipe.build(&ProgressRange::default())
-        .map_err(|cause| sweep_failure("expected completed 3D spatial sweep", cause))?;
+        .map_err(|c| sweep_failure("expected completed 3D spatial sweep", c))?;
     if !pipe.is_done() {
         return Err(Phase::Sweep.refused(
             Kind::InvalidResult,
@@ -57,6 +49,22 @@ fn build_spatial_pipe_shell(
             format!("3D spatial sweep did not complete: {:?}", pipe.get_status()),
         ));
     }
+    Ok(pipe)
+}
+
+fn init_spatial_pipe(
+    spine_wire: &martensite_tkbrep::topods::Wire,
+    resolution: PrismResolution,
+) -> Result<BRepOffsetAPIMakePipeShell, EvaluationFailure> {
+    let mut pipe = BRepOffsetAPIMakePipeShell::new(spine_wire)
+        .map_err(|c| sweep_failure("expected pipe shell builder for 3D spatial path", c))?;
+    pipe.set_mode_frenet(false)
+        .map_err(|c| sweep_failure("expected corrected Frenet trihedron", c))?;
+    let tol3d = (resolution.maximum_tolerance * 0.1).clamp(
+        crate::tolerances::CONFUSION_TOL,
+        crate::tolerances::PLANARITY_SEW_TOL,
+    );
+    pipe.set_tolerance(tol3d, tol3d, crate::tolerances::SWEEP_ANGULAR_TOL);
     Ok(pipe)
 }
 
@@ -109,24 +117,32 @@ fn append_side_faces(
     spine_edges: &[(SketchEntityId, Edge)],
 ) -> Result<(), EvaluationFailure> {
     if generated.len() != spine_edges.len() {
-        return Err(Phase::History.refused(
-            Kind::IncompleteHistory,
-            Entity::SketchEntity(profile.0),
-            format!(
-                "3D spatial sweep: expected {} side face(s) for profile edge {profile:?}, got {}",
-                spine_edges.len(),
-                generated.len()
-            ),
+        return Err(side_face_count_error(
+            profile,
+            spine_edges.len(),
+            generated.len(),
         ));
     }
-    for ((path_id, _), side) in spine_edges.iter().zip(generated.iter()) {
-        faces.push((
+    faces.extend(spine_edges.iter().zip(generated).map(|((path, _), side)| {
+        (
             SweepFaceRole::Side {
                 profile,
-                path: *path_id,
+                path: *path,
             },
             side.clone(),
-        ));
-    }
+        )
+    }));
     Ok(())
+}
+
+fn side_face_count_error(
+    profile: SketchEntityId,
+    expected: usize,
+    got: usize,
+) -> EvaluationFailure {
+    Phase::History.refused(
+        Kind::IncompleteHistory,
+        Entity::SketchEntity(profile.0),
+        format!("3D spatial sweep: expected {expected} side face(s) for profile edge {profile:?}, got {got}"),
+    )
 }

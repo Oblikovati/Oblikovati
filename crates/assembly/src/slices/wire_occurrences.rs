@@ -78,27 +78,29 @@ fn handle_set_state(doc: &mut AssemblyDocument, json: &str) -> Result<String, Do
             format!("finite value in [0.0, 1.0], got {op}"),
         ));
     }
-    doc.edit_occurrence_by_id(args.id, |row| {
-        if let Some(v) = args.transparent.as_deref() {
-            row.transparent = *v;
-        }
-        if let Some(v) = args.opacity.as_deref() {
-            row.opacity = *v;
-        }
-        if let Some(v) = args.enabled.as_deref() {
-            row.disabled = !*v;
-        }
-        if let Some(v) = args.excluded.as_deref() {
-            row.excluded = *v;
-        }
-        if let Some(v) = args.reference.as_deref() {
-            row.reference = *v;
-        }
-        if let Some(v) = args.contact_set.as_deref() {
-            row.contact_set = *v;
-        }
-    })?;
+    doc.edit_occurrence_by_id(args.id, |row| apply_occurrence_state(row, &args))?;
     encode_occurrence_result(doc, args.id)
+}
+
+fn apply_occurrence_state(row: &mut AssemblyOccurrenceRecipe, args: &SetOccurrenceStateArgs) {
+    if let Some(v) = args.transparent.as_deref() {
+        row.transparent = *v;
+    }
+    if let Some(v) = args.opacity.as_deref() {
+        row.opacity = *v;
+    }
+    if let Some(v) = args.enabled.as_deref() {
+        row.disabled = !*v;
+    }
+    if let Some(v) = args.excluded.as_deref() {
+        row.excluded = *v;
+    }
+    if let Some(v) = args.reference.as_deref() {
+        row.reference = *v;
+    }
+    if let Some(v) = args.contact_set.as_deref() {
+        row.contact_set = *v;
+    }
 }
 
 fn handle_set_flexible(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -199,19 +201,24 @@ fn build_bom_rows(
             format!("structured|partsOnly, got {:?}", view.0),
         ));
     }
-    let mut order: Vec<(String, String)> = Vec::new();
-    let mut grouped: BTreeMap<(String, String), (String, i64)> = BTreeMap::new();
-    for occ in doc.occurrences() {
-        let structure = effective_bom_structure(occ);
-        if occ.suppressed || occ.excluded || occ.reference || structure == "reference" {
+    let (order, mut grouped) = group_bom_occurrences(doc.occurrences());
+    Ok(order
+        .into_iter()
+        .enumerate()
+        .filter_map(|(idx, key)| make_bom_row(idx, key, &mut grouped))
+        .collect())
+}
+
+type BomKey = (String, String);
+type BomGroupMap = BTreeMap<BomKey, (String, i64)>;
+
+fn group_bom_occurrences(occurrences: &[AssemblyOccurrenceRecipe]) -> (Vec<BomKey>, BomGroupMap) {
+    let mut order = Vec::new();
+    let mut grouped: BomGroupMap = BTreeMap::new();
+    for occ in occurrences {
+        let Some(key) = bom_occurrence_key(occ) else {
             continue;
-        }
-        let pn = if !occ.virtual_part_number.is_empty() {
-            occ.virtual_part_number.clone()
-        } else {
-            base_part_number(&occ.name)
         };
-        let key = (pn, structure);
         if let Some(entry) = grouped.get_mut(&key) {
             entry.1 += 1;
         } else {
@@ -219,22 +226,33 @@ fn build_bom_rows(
             grouped.insert(key, (occ.virtual_description.clone(), 1));
         }
     }
-    Ok(order
-        .into_iter()
-        .enumerate()
-        .filter_map(|(idx, key)| {
-            let (desc, qty) = grouped.remove(&key)?;
-            Some(BOMRowInfo {
-                item_number: (idx + 1) as i64,
-                part_number: key.0,
-                description: desc,
-                structure: structure_from_spelling(&key.1),
-                quantity: qty,
-                properties: None,
-                children: None,
-            })
-        })
-        .collect())
+    (order, grouped)
+}
+
+fn bom_occurrence_key(occ: &AssemblyOccurrenceRecipe) -> Option<BomKey> {
+    let structure = effective_bom_structure(occ);
+    if occ.suppressed || occ.excluded || occ.reference || structure == "reference" {
+        return None;
+    }
+    let pn = if !occ.virtual_part_number.is_empty() {
+        occ.virtual_part_number.clone()
+    } else {
+        base_part_number(&occ.name)
+    };
+    Some((pn, structure))
+}
+
+fn make_bom_row(idx: usize, key: BomKey, grouped: &mut BomGroupMap) -> Option<BOMRowInfo> {
+    let (description, quantity) = grouped.remove(&key)?;
+    Some(BOMRowInfo {
+        item_number: (idx + 1) as i64,
+        part_number: key.0,
+        description,
+        structure: structure_from_spelling(&key.1),
+        quantity,
+        properties: None,
+        children: None,
+    })
 }
 
 fn render_bom_csv(rows: &[BOMRowInfo], extra_cols: &[String]) -> String {

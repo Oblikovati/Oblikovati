@@ -146,31 +146,33 @@ pub fn eval_curvature_color_rgba(
 }
 
 fn radius_limit_hue(k: f64, config: &CurvatureColorConfig) -> Option<f64> {
-    let radius = if !k.is_finite() || k.abs() <= SINGULARITY_TOL {
-        f64::INFINITY
-    } else {
-        1.0 / k.abs()
-    };
-    if let Some(limit) = config
-        .min_radius_limit
-        .filter(|l| l.is_finite() && *l > 0.0)
-    {
+    let radius = curvature_radius(k);
+    if let Some(limit) = positive_limit(config.min_radius_limit) {
         return Some(if radius < limit {
             CURVATURE_MAX_HUE_DEG
         } else {
             CURVATURE_ZERO_HUE_DEG
         });
     }
-    config
-        .max_radius_limit
-        .filter(|l| l.is_finite() && *l > 0.0)
-        .map(|limit| {
-            if radius > limit {
-                0.0
-            } else {
-                CURVATURE_ZERO_HUE_DEG
-            }
-        })
+    positive_limit(config.max_radius_limit).map(|limit| {
+        if radius > limit {
+            0.0
+        } else {
+            CURVATURE_ZERO_HUE_DEG
+        }
+    })
+}
+
+fn curvature_radius(k: f64) -> f64 {
+    if !k.is_finite() || k.abs() <= SINGULARITY_TOL {
+        f64::INFINITY
+    } else {
+        1.0 / k.abs()
+    }
+}
+
+fn positive_limit(raw: Option<f64>) -> Option<f64> {
+    raw.filter(|l| l.is_finite() && *l > 0.0)
 }
 
 /// Convert HSV (`hue_deg` in `[0, 360)`, `sat` and `val` in `[0, 1]`) to RGBA with alpha `1.0`.

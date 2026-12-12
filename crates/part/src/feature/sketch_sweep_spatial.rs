@@ -39,6 +39,10 @@ pub(super) fn validate_spatial_path(
 
 /// Check if `id` resolves to any non-construction 3D path curve in `spatial`.
 pub(super) fn is_regular_spatial_sweep_curve(spatial: &SpatialSketch, id: SketchEntityId) -> bool {
+    is_analytic_or_freeform_curve(spatial, id) || is_derived_spatial_curve(spatial, id)
+}
+
+fn is_analytic_or_freeform_curve(spatial: &SpatialSketch, id: SketchEntityId) -> bool {
     spatial.helix(id).is_some()
         || spatial
             .lines()
@@ -53,10 +57,13 @@ pub(super) fn is_regular_spatial_sweep_curve(spatial: &SpatialSketch, id: Sketch
             .equation_curves()
             .iter()
             .any(|e| e.id == id && !e.construction)
-        || spatial
-            .included_curves()
-            .iter()
-            .any(|c| c.id == id && !c.construction)
+}
+
+fn is_derived_spatial_curve(spatial: &SpatialSketch, id: SketchEntityId) -> bool {
+    spatial
+        .included_curves()
+        .iter()
+        .any(|c| c.id == id && !c.construction)
         || spatial.projected_curves().iter().any(|c| c.id == id)
         || spatial
             .intersection_curves()

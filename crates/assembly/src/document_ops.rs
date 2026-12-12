@@ -78,21 +78,9 @@ impl AssemblyDocument {
                 expected: "non-empty string".into(),
             });
         }
-        let cells = if transform.len() == 16 {
-            transform
-        } else {
-            identity_transform()
-        };
         let id = self.allocate_occurrence_id();
-        let recipe = AssemblyOccurrenceRecipe {
-            session_id: id,
-            name: trimmed.to_owned(),
-            transform: cells,
-            virtual_: true,
-            virtual_part_number: part_number,
-            virtual_structure: structure,
-            ..AssemblyOccurrenceRecipe::default()
-        };
+        let recipe =
+            build_virtual_recipe(id, trimmed.to_owned(), part_number, structure, transform);
         self.push_occurrence_recipe(recipe)?;
         Ok(id)
     }
@@ -188,6 +176,29 @@ pub(crate) fn default_guid(id: DocumentId) -> DocumentGuid {
     bytes[..3].copy_from_slice(b"ASM");
     bytes[8..].copy_from_slice(&id.raw().to_be_bytes());
     DocumentGuid::from_bytes(bytes)
+}
+
+fn build_virtual_recipe(
+    session_id: u64,
+    name: String,
+    part_number: String,
+    structure: String,
+    transform: Vec<f64>,
+) -> AssemblyOccurrenceRecipe {
+    let cells = if transform.len() == 16 {
+        transform
+    } else {
+        identity_transform()
+    };
+    AssemblyOccurrenceRecipe {
+        session_id,
+        name,
+        transform: cells,
+        virtual_: true,
+        virtual_part_number: part_number,
+        virtual_structure: structure,
+        ..AssemblyOccurrenceRecipe::default()
+    }
 }
 
 pub(crate) fn doc_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {

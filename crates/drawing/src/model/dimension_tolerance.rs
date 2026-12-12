@@ -91,11 +91,6 @@ impl DrawingDimensionDefinition {
     }
 
     fn apply_fit_tolerance(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
-        let (fit_up_mm, fit_lo_mm) =
-            iso_hole_fit_deviations_mm(&self.hole_fit, self.model_value_mm);
-        let fit_up = ctx.style.linear_unit.from_mm(fit_up_mm);
-        let fit_lo = ctx.style.linear_unit.from_mm(fit_lo_mm);
-        let (prec, tol_prec) = (ctx.prec, ctx.tol_prec);
         match self.tolerance_method {
             DrawingToleranceMethod::LimitsFitsStacked => stacked_formatted(
                 ctx.nominal.clone(),
@@ -110,25 +105,43 @@ impl DrawingDimensionDefinition {
                 false,
                 ctx.inspection_shape,
             ),
-            DrawingToleranceMethod::LimitsFitsShowSize => stacked_formatted(
-                format!("{} {}", ctx.nominal, self.hole_fit),
-                format!("{:.prec$}", ctx.nominal_val + fit_up),
-                format!("{:.prec$}", ctx.nominal_val + fit_lo),
-                true,
-                false,
-                ctx.inspection_shape,
-            ),
-            _ => stacked_formatted(
-                format!("{} {}", ctx.nominal, self.hole_fit),
-                format_signed(fit_up, tol_prec),
-                format_signed(fit_lo, tol_prec),
-                true,
-                false,
-                ctx.inspection_shape,
-            ),
+            _ => self.apply_fit_deviations(ctx),
         }
     }
+
+    fn apply_fit_deviations(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
+        let (up_mm, lo_mm) = iso_hole_fit_deviations_mm(&self.hole_fit, self.model_value_mm);
+        let (up, lo) = (
+            ctx.style.linear_unit.from_mm(up_mm),
+            ctx.style.linear_unit.from_mm(lo_mm),
+        );
+        let primary = format!("{} {}", ctx.nominal, self.hole_fit);
+        let (top, bot) = if self.tolerance_method == DrawingToleranceMethod::LimitsFitsShowSize {
+            let prec = ctx.prec;
+            (
+                format!("{:.prec$}", ctx.nominal_val + up),
+                format!("{:.prec$}", ctx.nominal_val + lo),
+            )
+        } else {
+            (
+                format_signed(up, ctx.tol_prec),
+                format_signed(lo, ctx.tol_prec),
+            )
+        };
+        stacked_formatted(primary, top, bot, true, false, ctx.inspection_shape)
+    }
 }
+
+const ISO_IT6_BANDS_MM: &[(f64, f64)] = &[
+    (3.0, 0.006),
+    (6.0, 0.008),
+    (10.0, 0.009),
+    (18.0, 0.011),
+    (30.0, 0.013),
+    (50.0, 0.016),
+    (80.0, 0.019),
+    (120.0, 0.022),
+];
 
 /// Approximate ISO 286 hole fit deviations `(upper_mm, lower_mm)` for common designations.
 ///
@@ -139,17 +152,7 @@ impl DrawingDimensionDefinition {
 /// assert!(upper > 0.0 && lower == 0.0);
 /// ```
 pub fn iso_hole_fit_deviations_mm(designation: &str, nominal_mm: f64) -> (f64, f64) {
-    const BANDS: &[(f64, f64)] = &[
-        (3.0, 0.006),
-        (6.0, 0.008),
-        (10.0, 0.009),
-        (18.0, 0.011),
-        (30.0, 0.013),
-        (50.0, 0.016),
-        (80.0, 0.019),
-        (120.0, 0.022),
-    ];
-    let it_base = BANDS
+    let it_base = ISO_IT6_BANDS_MM
         .iter()
         .find(|&&(upper, _)| nominal_mm <= upper)
         .map_or(0.025, |&(_, v)| v);

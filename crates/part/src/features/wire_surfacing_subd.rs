@@ -73,22 +73,42 @@ fn parse_convert_freeform(
     } else {
         resolve_freeform_cage(doc, kind, &args)?
     };
+    build_validated_subd_op(
+        kind,
+        args.name,
+        vertices,
+        faces,
+        args.subdiv_levels,
+        args.edge_creases,
+        args.vertex_creases,
+    )
+}
+
+fn build_validated_subd_op(
+    kind: &str,
+    name: Option<String>,
+    vertices: Vec<[f64; 3]>,
+    faces: Vec<Vec<usize>>,
+    subdiv_levels: usize,
+    edge_creases: Vec<SubdEdgeCrease>,
+    vertex_creases: BTreeMap<usize, f64>,
+) -> Result<(Option<String>, SurfacingOperation), DomainError> {
     validate_subd_params(
         kind,
         &vertices,
         &faces,
-        args.subdiv_levels,
-        &args.edge_creases,
-        &args.vertex_creases,
+        subdiv_levels,
+        &edge_creases,
+        &vertex_creases,
     )?;
     Ok((
-        args.name,
+        name,
         SurfacingOperation::SubdSurface {
             vertices,
             faces,
-            subdiv_levels: args.subdiv_levels,
-            edge_creases: args.edge_creases,
-            vertex_creases: args.vertex_creases,
+            subdiv_levels,
+            edge_creases,
+            vertex_creases,
         },
     ))
 }
@@ -100,27 +120,36 @@ fn resolve_freeform_cage(
     kind: &str,
     args: &ConvertFreeformWireArgs,
 ) -> Result<SubdCageTuple, DomainError> {
-    let feature_name = args
+    let name = args
         .freeform_feature
         .as_deref()
         .or(args.source_feature.as_deref())
         .or(args.feature.as_deref())
         .ok_or_else(|| wire_err(kind, "freeformFeature name or vertices+faces cage"))?;
+    let def = find_freeform_feature(doc, kind, name)?;
+    let cage =
+        freeform_to_subd_cage(&doc.to_eval_snapshot(), def).map_err(|e| wire_err(kind, e))?;
+    Ok((cage.vertices, cage.faces))
+}
+
+fn find_freeform_feature<'a>(
+    doc: &'a PartDocument,
+    kind: &str,
+    name: &str,
+) -> Result<&'a crate::feature::freeform::FreeformDefinition, DomainError> {
     let record = doc
         .features()
         .features()
         .iter()
-        .find(|f| f.name() == feature_name)
-        .ok_or_else(|| wire_err(kind, format!("existing Freeform feature {feature_name:?}")))?;
+        .find(|f| f.name() == name)
+        .ok_or_else(|| wire_err(kind, format!("existing Freeform feature {name:?}")))?;
     let PartFeatureDefinition::Freeform(def) = record.definition() else {
         return Err(wire_err(
             kind,
-            format!("Freeform feature, but {feature_name:?} is not Freeform"),
+            format!("Freeform feature, but {name:?} is not Freeform"),
         ));
     };
-    let cage =
-        freeform_to_subd_cage(&doc.to_eval_snapshot(), def).map_err(|e| wire_err(kind, e))?;
-    Ok((cage.vertices, cage.faces))
+    Ok(def)
 }
 
 fn validate_subd_params(

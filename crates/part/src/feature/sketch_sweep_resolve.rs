@@ -175,26 +175,32 @@ fn validate_curves<'a>(
     source: &ResolvedDocumentSketch<'_>,
     curves: impl Iterator<Item = &'a SketchDirectedCurve>,
 ) -> Result<(), SketchSweepError> {
+    for curve in curves {
+        validate_single_curve(source, curve.curve)?;
+    }
+    Ok(())
+}
+
+fn validate_single_curve(
+    source: &ResolvedDocumentSketch<'_>,
+    entity_id: crate::sketch::SketchEntityId,
+) -> Result<(), SketchSweepError> {
     let owner = source.sketch.id();
     let index = source.sketch.geometry().read_index();
-    for curve in curves {
-        let geometry = index
-            .entity(curve.curve)
-            .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
-        let construction = index
-            .is_construction(curve.curve)
-            .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
-        if construction
-            || matches!(
-                geometry,
-                OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_)
-            )
-        {
-            return Err(SketchSweepError::Definition(format!(
-                "sweep sketch {owner:?} entity {:?}: expected a non-construction curve",
-                curve.curve
-            )));
-        }
+    let geometry = index
+        .entity(entity_id)
+        .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
+    let construction = index
+        .is_construction(entity_id)
+        .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
+    let non_curve = matches!(
+        geometry,
+        OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_)
+    );
+    if construction || non_curve {
+        return Err(SketchSweepError::Definition(format!(
+            "sweep sketch {owner:?} entity {entity_id:?}: expected a non-construction curve"
+        )));
     }
     Ok(())
 }

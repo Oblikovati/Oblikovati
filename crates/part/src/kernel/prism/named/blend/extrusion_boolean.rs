@@ -74,23 +74,25 @@ impl NamedPrismSnapshot {
     ) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
         let body = self.body_reference_key(history, document)?.to_vec();
         super::solid_boolean::build_boolean_candidate_with_properties(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source: self.blend_sources(history, document)?,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
+            super::solid_boolean::BooleanCandidateSpec {
+                input: BlendInputTopology {
+                    body: &self.snapshot.shape,
+                    source: self.blend_sources(history, document)?,
+                    source_bodies: vec![body.clone()],
+                    body_parent: body.clone(),
+                    primary_body: body,
+                    inherited_deleted: Vec::new(),
+                    inherited_splits: Default::default(),
+                    resolution: self.certification.as_ref().map(|value| value.resolution),
+                },
+                history,
+                document,
+                tools,
+                kind,
+                operation,
+                cached_before: None,
+                cached_face_volumes: None,
             },
-            history,
-            document,
-            tools,
-            kind,
-            operation,
-            None,
-            None,
         )
     }
     pub(in crate::kernel::prism::named) fn boolean_tool(

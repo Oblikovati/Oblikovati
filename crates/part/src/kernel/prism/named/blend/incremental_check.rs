@@ -320,21 +320,12 @@ fn accumulate_incremental_faces(
         let face = result_faces
             .find_key(index)
             .map_err(|cause| format!("{context}: result face {index}: {cause}"))?;
-        let Some(face_props) =
+        let Some(props) =
             resolve_face_volume_props(face, cached_map, cached_entries, xy_plane, flags)
         else {
-            let full = crate::kernel::checked_shape::analytic_properties(result, context)
-                .map_err(|cause| cause.to_string())?;
-            return Ok((full, Arc::new(FaceVolumeCache::default())));
+            return fallback_full_properties(result, context);
         };
-        total
-            .add(&face_props, 1.0)
-            .map_err(|cause| format!("{context}: accumulate face volume: {cause}"))?;
-        next_entries.push(FaceVolumeEntry {
-            shape: face.clone(),
-            orientation: face.orientation(),
-            props: face_props,
-        });
+        record_face_volume(&mut total, &mut next_entries, face, props, context)?;
     }
     let properties = crate::kernel::analytic_body::geometry_integrals(&total, context)?;
     Ok((
@@ -343,6 +334,33 @@ fn accumulate_incremental_faces(
             entries: next_entries,
         }),
     ))
+}
+
+fn record_face_volume(
+    total: &mut GProps,
+    next_entries: &mut Vec<FaceVolumeEntry>,
+    face: &Shape,
+    props: GProps,
+    context: &str,
+) -> Result<(), String> {
+    total
+        .add(&props, 1.0)
+        .map_err(|cause| format!("{context}: accumulate face volume: {cause}"))?;
+    next_entries.push(FaceVolumeEntry {
+        shape: face.clone(),
+        orientation: face.orientation(),
+        props,
+    });
+    Ok(())
+}
+
+fn fallback_full_properties(
+    result: &Shape,
+    context: &str,
+) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
+    let full = crate::kernel::checked_shape::analytic_properties(result, context)
+        .map_err(|cause| cause.to_string())?;
+    Ok((full, Arc::new(FaceVolumeCache::default())))
 }
 
 fn resolve_face_volume_props(

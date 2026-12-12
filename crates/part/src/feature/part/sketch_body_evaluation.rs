@@ -118,23 +118,14 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature_id: FeatureId,
         definition: &SketchPrismDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let resolve_face =
-            |reference: &_| resolve_body_face(&self.bodies, &self.body_lineage, backend, reference);
-        let resolver = crate::feature::work_geometry::DatumFaceResolver {
-            datums: &self.datums,
-            resolve_face: &resolve_face,
+        let resolved = self.resolve_standalone_prism_input(snapshot, backend, definition);
+        let input = match resolved {
+            Ok(input) => input,
+            Err(err) => {
+                return self
+                    .evaluate_surface_extent_prism(snapshot, backend, feature_id, definition, err);
+            }
         };
-        let input =
-            match definition.resolve_with_datums(snapshot, &self.datums, &resolver, |_, _| {
-                Err("through-all extent: expected Cut against a current target body".into())
-            }) {
-                Ok(input) => input,
-                Err(planar_err) => {
-                    return self.evaluate_surface_extent_prism(
-                        snapshot, backend, feature_id, definition, planar_err,
-                    );
-                }
-            };
         if !input.additional_outputs.is_empty() {
             return self.store_multi_output_prism(backend, feature_id, input);
         }
@@ -142,6 +133,26 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .evaluate_prism(feature_id, input)
             .map_err(PartFeatureFailure::Kernel)?;
         self.register_single_body(feature_id, body)
+    }
+
+    fn resolve_standalone_prism_input<'a>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        definition: &'a SketchPrismDefinition,
+    ) -> Result<
+        crate::feature::sketch_prism::ResolvedSketchPrism<'a>,
+        crate::feature::sketch_prism::SketchPrismError,
+    > {
+        let resolve_face =
+            |reference: &_| resolve_body_face(&self.bodies, &self.body_lineage, backend, reference);
+        let resolver = crate::feature::work_geometry::DatumFaceResolver {
+            datums: &self.datums,
+            resolve_face: &resolve_face,
+        };
+        definition.resolve_with_datums(snapshot, &self.datums, &resolver, |_, _| {
+            Err("through-all extent: expected Cut against a current target body".into())
+        })
     }
 
     fn evaluate_surface_extent_prism(
