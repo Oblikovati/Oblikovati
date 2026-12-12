@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 from behavior_evidence import verify_receipt
-from provenance_attestation import (
+from provenance_host_audit import (
     audit_cargo_configs,
     audit_path_toolchain,
     inspect_running_image,

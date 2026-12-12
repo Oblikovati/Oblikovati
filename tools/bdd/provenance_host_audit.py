@@ -101,40 +101,51 @@ def _deduplicate_existing_paths(candidates: list[tuple[Path, str]]) -> list[tupl
     return found
 
 
-def _check_cargo_build_table(parsed_toml: Mapping[str, object], path: Path) -> None:
+def _check_cargo_build_table(parsed_toml: Mapping[str, object], label: str) -> None:
     build = parsed_toml.get("build")
     if not isinstance(build, dict):
         return
     for key in sorted(_FORBIDDEN_BUILD_KEYS):
         if key in build:
-            raise ValueError(f"Cargo config {path}: forbidden [build].{key} override ({build[key]!r})")
+            raise ValueError(f"Cargo config {label}: forbidden [build].{key} override ({build[key]!r})")
 
 
 def _check_target_entry(
-    target_name: str, table: Mapping[str, object], forbidden: frozenset[str], path: Path
+    target_name: str, table: Mapping[str, object], forbidden: frozenset[str], label: str
 ) -> None:
     for key in sorted(forbidden):
         if key in table:
             raise ValueError(
-                f"Cargo config {path} [target.{target_name}]: forbidden {key} override ({table[key]!r})"
+                f"Cargo config {label} [target.{target_name}]: forbidden {key} override ({table[key]!r})"
             )
 
 
-def _check_cargo_target_tables(parsed_toml: Mapping[str, object], path: Path, scope: str) -> None:
+def _check_cargo_target_tables(parsed_toml: Mapping[str, object], label: str, scope: str) -> None:
     targets = parsed_toml.get("target")
     if not isinstance(targets, dict):
         return
     forbidden = _FORBIDDEN_TARGET_KEYS | (frozenset({"rustflags"}) if scope != "workspace" else frozenset())
     for target_name, table in sorted(targets.items()):
         if isinstance(table, dict):
-            _check_target_entry(str(target_name), table, forbidden, path)
+            _check_target_entry(str(target_name), table, forbidden, label)
 
 
-def _check_cargo_env_table(parsed_toml: Mapping[str, object], path: Path) -> None:
+def _check_cargo_env_table(parsed_toml: Mapping[str, object], label: str) -> None:
     env_table = parsed_toml.get("env")
     if isinstance(env_table, dict) and env_table:
         keys = sorted(str(k) for k in env_table)
-        raise ValueError(f"Cargo config {path}: forbidden [env] overrides {keys!r}")
+        raise ValueError(f"Cargo config {label}: forbidden [env] overrides {keys!r}")
+
+
+def validate_cargo_config_toml(content: str, label: str, scope: str = "workspace") -> None:
+    """Validate Cargo config TOML text against wrapper, linker, runner, and env overrides; example: validate_cargo_config_toml('[net]\\noffline=true', 'config.toml')."""
+    try:
+        parsed = tomllib.loads(content)
+    except tomllib.TOMLDecodeError as error:
+        raise ValueError(f"Cargo config {label}: expected valid UTF-8 TOML ({error})") from error
+    _check_cargo_build_table(parsed, label)
+    _check_cargo_target_tables(parsed, label, scope)
+    _check_cargo_env_table(parsed, label)
 
 
 def inspect_cargo_config_file(path: Path, scope: str = "workspace") -> dict[str, object]:
@@ -143,13 +154,24 @@ def inspect_cargo_config_file(path: Path, scope: str = "workspace") -> dict[str,
         raise ValueError(f"Cargo config {path}: expected a regular non-symlink file")
     raw = path.read_bytes()
     try:
-        parsed = tomllib.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
         raise ValueError(f"Cargo config {path}: expected valid UTF-8 TOML ({error})") from error
-    _check_cargo_build_table(parsed, path)
-    _check_cargo_target_tables(parsed, path, scope)
-    _check_cargo_env_table(parsed, path)
-    return {"path": str(path), "scope": scope, "sha256": hashlib.sha256(raw).hexdigest()}
+    validate_cargo_config_toml(text, str(path), scope)
+    return {
+        "path": str(path),
+        "scope": scope,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "content": text,
+    }
+
+
+def audit_workspace_cargo_configs(workspace_root: Path) -> list[dict[str, object]]:
+    """Audit only committed workspace .cargo configs without inspecting host ancestors; example: audit_workspace_cargo_configs(Path('.'))."""
+    root = workspace_root.resolve()
+    candidates = [(root / ".cargo" / name, "workspace") for name in ("config.toml", "config")]
+    discovered = _deduplicate_existing_paths(candidates)
+    return [inspect_cargo_config_file(path, scope=scope) for path, scope in discovered]
 
 
 def audit_cargo_configs(

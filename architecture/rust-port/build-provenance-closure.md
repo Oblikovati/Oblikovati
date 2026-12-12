@@ -111,9 +111,15 @@ Ed25519 attestation verifier wired into `tools/bdd/capture_cli.py`,
 - With an external trust policy, the verifier enforces schema version, builder
   key allowlist, revocation, UTC validity window, Ed25519 signature over canonical
   payload bytes, approved immutable build/runtime image digests, platform and
-  renderer match, isolation and `clean_env_verified` flags, Cargo config audits,
+  renderer match, isolation and `clean_env_verified` flags, attested build
+  `cargo_configs` payload records and committed workspace Cargo config digests,
   required toolchain digests (`rustc`, `cargo`), forbidden compiler override
   rejection (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `RUSTC_WRAPPER`,
   `CARGO_TARGET_*`), `Cargo.lock` digest match, built-to-executed runner/desktop
   digest and running-image dev/inode/SHA-256 identity match (#3966), and
   scenario/report/capture SHA-256 bindings.
+- `tools/bdd/capture_cli.py` audits host provenance before and after execution,
+  verifies the live child `/proc/<pid>/exe` image via
+  `verify_running_image_identity` when bound to `--runner-binary`, verifies the
+  produced receipt against `--attestation` + `--trust-policy`, and emits the
+  verified `attestation` and `running_image` summaries in capture output.

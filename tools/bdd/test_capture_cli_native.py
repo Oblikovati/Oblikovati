@@ -2,15 +2,26 @@
 """Exercise the native runner's report ownership boundary."""
 
 import contextlib
+import hashlib
 import io
+import json
 import subprocess
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from capture_cli import NativeCargoRun
+from behavior_capture import CaptureRequest
+from capture_cli import (
+    NativeCargoRun,
+    build_capture_output,
+    load_capture_attestation_inputs,
+    verify_capture_attestation_result,
+)
+from provenance_attestation import sign_attestation
+from test_provenance_attestation import AttestedFixture, NOW, generate_ed25519_keypair
 
 
 class FakeCargoProcess:
@@ -325,6 +336,102 @@ class NativeCargoRunTests(unittest.TestCase):
                 NativeCargoRun(root, "application", poisoned_commit, FakeCargoProcess)(
                     reports, {"OBK_BDD_REPORTS": str(reports)}
                 )
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux /proc/<pid>/exe capture verification test")
+    def test_native_cargo_run_verifies_live_child_running_image_identity(self) -> None:
+        sleep_src = Path(shutil.which("sleep") or "/usr/bin/sleep").resolve()
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            reports = tmp / "reports"
+            reports.mkdir()
+            runner_bin = tmp / "attested-runner"
+            shutil.copy2(sleep_src, runner_bin)
+            runner_bin.chmod(0o755)
+            expected_sha = hashlib.sha256(runner_bin.read_bytes()).hexdigest()
+
+            def launch_live(_command: list[str], **_options: object) -> subprocess.Popen[str]:
+                return subprocess.Popen(
+                    [str(runner_bin), "0.5"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+
+            runner = NativeCargoRun(
+                Path(self.repo.name),
+                "application",
+                self.commit,
+                launch=launch_live,
+                expected_running_binary=(runner_bin, expected_sha),
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                status = runner(reports, {"OBK_BDD_REPORTS": str(reports)})
+            self.assertEqual(status, 0)
+            self.assertIsNotNone(runner.last_running_image)
+            assert runner.last_running_image is not None
+            self.assertEqual(runner.last_running_image["sha256"], expected_sha)
+            self.assertFalse(runner.last_running_image["deleted"])
+
+            bad_reports = tmp / "bad-reports"
+            bad_reports.mkdir()
+            bad_runner = NativeCargoRun(
+                Path(self.repo.name),
+                "application",
+                self.commit,
+                launch=launch_live,
+                expected_running_binary=(runner_bin, "0" * 64),
+            )
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                bad_runner(bad_reports, {"OBK_BDD_REPORTS": str(bad_reports)})
+
+    def test_capture_attestation_inputs_and_verified_output_summary(self) -> None:
+        priv, pub = generate_ed25519_keypair()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            fx = AttestedFixture(root, priv, pub)
+            policy_path = root / "policy.json"
+            policy_path.write_text(json.dumps(fx.policy_dict()), encoding="utf-8")
+            envelope = sign_attestation(fx.payload(), priv, "ci-builder-linux-1")
+            att_path = root / "attestation.json"
+            att_path.write_text(json.dumps(envelope), encoding="utf-8")
+            fake_bin = root / "runner"
+            fake_bin.write_bytes(b"\x7fELF")
+
+            with self.assertRaisesRegex(ValueError, "requires both"):
+                load_capture_attestation_inputs(att_path, None, None)
+            with self.assertRaisesRegex(ValueError, "requires both"):
+                load_capture_attestation_inputs(None, policy_path, None)
+            with self.assertRaisesRegex(ValueError, "--runner-binary requires both"):
+                load_capture_attestation_inputs(None, None, fake_bin)
+
+            loaded_env, loaded_policy, binding = load_capture_attestation_inputs(
+                att_path, policy_path, fake_bin
+            )
+            self.assertEqual(binding, (fake_bin, "e" * 64))
+
+            request = CaptureRequest(
+                root,
+                root,
+                root / "out",
+                fx.evidence.row,
+                "source",
+                "app",
+                "Linux",
+                "Vulkan",
+                None,
+            )
+            summary = verify_capture_attestation_result(
+                root, request, fx.base_receipt_ref, loaded_env, loaded_policy, now_utc=NOW
+            )
+            output = build_capture_output(
+                fx.base_receipt_ref,
+                summary,
+                {"pid": 1234, "sha256": "e" * 64, "deleted": False},
+            )
+            self.assertFalse(output["historical_only"])
+            self.assertEqual(output["attestation"]["key_id"], "ci-builder-linux-1")
+            self.assertEqual(output["attestation"]["runner_sha256"], "e" * 64)
+            self.assertEqual(output["running_image"]["sha256"], "e" * 64)
 
 
 if __name__ == "__main__":
