@@ -110,13 +110,13 @@ fn check_scenario(
         return;
     }
     for row in rows {
-        let expanded: Vec<Step> = scenario
-            .steps
-            .iter()
-            .map(|step| expand_step(step, &row))
-            .collect();
+        let expanded = expand_scenario_steps(&scenario.steps, &row);
         check_steps(&expanded, collection, summary, samples);
     }
+}
+
+fn expand_scenario_steps(steps: &[Step], row: &[(String, String)]) -> Vec<Step> {
+    steps.iter().map(|step| expand_step(step, row)).collect()
 }
 
 fn example_rows(scenario: &Scenario) -> Vec<Vec<(String, String)>> {
@@ -164,17 +164,26 @@ fn check_steps(
     samples: &mut BTreeSet<String>,
 ) {
     for step in steps {
-        summary.step_count += 1;
-        match collection.find(step) {
-            Ok(Some(_)) => summary.bound_steps += 1,
-            Ok(None) => {
-                summary.unbound_steps += 1;
-                record_unbound_sample(step, samples);
-            }
-            Err(_) => {
-                summary.ambiguous_steps += 1;
-                record_unbound_sample(step, samples);
-            }
+        classify_step(step, collection, summary, samples);
+    }
+}
+
+fn classify_step(
+    step: &Step,
+    collection: &Collection<BddWorld>,
+    summary: &mut StepBindingSummary,
+    samples: &mut BTreeSet<String>,
+) {
+    summary.step_count += 1;
+    match collection.find(step) {
+        Ok(Some(_)) => summary.bound_steps += 1,
+        Ok(None) => {
+            summary.unbound_steps += 1;
+            record_unbound_sample(step, samples);
+        }
+        Err(_) => {
+            summary.ambiguous_steps += 1;
+            record_unbound_sample(step, samples);
         }
     }
 }

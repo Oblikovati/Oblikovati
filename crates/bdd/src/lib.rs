@@ -51,7 +51,10 @@ pub use world::{
 };
 
 use cucumber::{World as _, WriterExt as _, gherkin::Scenario, writer, writer::Stats};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
 
 /// Run all ported pinned `MCAD-Scenarios` for `area`, enforcing `OBK_BDD_REQUIRE_PINNED=1`.
 ///
@@ -148,44 +151,76 @@ fn run_single_pinned_feature(
     feature_path: &Path,
     expected_scenario: Option<&str>,
 ) -> Result<(), String> {
-    let expected = expected_scenario.map(str::to_owned);
-    let writer = futures::executor::block_on(async move {
-        BddWorld::cucumber()
-            .max_concurrent_scenarios(1)
-            .with_writer(writer::Basic::stdout().summarized().normalized())
-            .with_default_cli()
-            .fail_on_skipped()
-            .after(|_, _, _, _, world| Box::pin(async move { finalize_world(world) }))
-            .filter_run(feature_path, move |_, _, sc| {
-                scenario_matches(sc, expected.as_deref())
-            })
-            .await
-    });
-    if let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from) {
-        let bin = resolve_oblikovati_binary().unwrap_or_default();
-        let summary = BddRunReport::new(
-            area,
-            feature_path,
-            expected_scenario,
-            writer.passed_steps(),
-            writer.failed_steps(),
-            writer.skipped_steps(),
-            writer.parsing_errors(),
-            &bin,
-            Vec::new(),
-        );
-        write_bdd_run_report(&report_dir, &summary)?;
+    let provenance_err = Arc::new(Mutex::new(None));
+    let writer = execute_cucumber_feature(feature_path, expected_scenario, &provenance_err);
+    maybe_write_run_report(area, feature_path, expected_scenario, &writer)?;
+    if let Ok(mut guard) = provenance_err.lock()
+        && let Some(err) = guard.take()
+    {
+        return Err(err);
     }
     validate_cucumber_outcome(area, &writer)
 }
 
-fn finalize_world(world: Option<&mut BddWorld>) {
-    if let Some(w) = world {
-        w.provenance
-            .verify_acceptance()
-            .expect("acceptance provenance must contain zero synthetic input");
-        w.recycle_app();
+fn execute_cucumber_feature(
+    feature_path: &Path,
+    expected_scenario: Option<&str>,
+    provenance_err: &Arc<Mutex<Option<String>>>,
+) -> impl Stats<BddWorld> {
+    let expected = expected_scenario.map(str::to_owned);
+    let err_slot = Arc::clone(provenance_err);
+    let runner = BddWorld::cucumber()
+        .max_concurrent_scenarios(1)
+        .with_writer(writer::Basic::stdout().summarized().normalized())
+        .with_default_cli()
+        .fail_on_skipped()
+        .after(move |_, _, _, _, world| finalize_world_fut(world, Arc::clone(&err_slot)));
+    futures::executor::block_on(runner.filter_run(feature_path, move |_, _, sc| {
+        scenario_matches(sc, expected.as_deref())
+    }))
+}
+
+fn finalize_world_fut(
+    world: Option<&mut BddWorld>,
+    provenance_err: Arc<Mutex<Option<String>>>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + '_>> {
+    Box::pin(async move { finalize_world(world, &provenance_err) })
+}
+
+fn maybe_write_run_report(
+    area: BddArea,
+    feature_path: &Path,
+    expected_scenario: Option<&str>,
+    writer: &impl Stats<BddWorld>,
+) -> Result<(), String> {
+    let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from) else {
+        return Ok(());
+    };
+    let bin = resolve_oblikovati_binary().unwrap_or_default();
+    let summary = BddRunReport::new(
+        area,
+        feature_path,
+        expected_scenario,
+        writer.passed_steps(),
+        writer.failed_steps(),
+        writer.skipped_steps(),
+        writer.parsing_errors(),
+        &bin,
+        Vec::new(),
+    );
+    write_bdd_run_report(&report_dir, &summary).map(|_| ())
+}
+
+fn finalize_world(world: Option<&mut BddWorld>, provenance_err: &Mutex<Option<String>>) {
+    let Some(w) = world else {
+        return;
+    };
+    if let Err(err) = w.provenance.verify_acceptance()
+        && let Ok(mut guard) = provenance_err.lock()
+    {
+        *guard = Some(err);
     }
+    w.recycle_app();
 }
 
 fn scenario_matches(sc: &Scenario, expected: Option<&str>) -> bool {

@@ -27,6 +27,31 @@ pub struct PortedScenario {
     pub scenario_name: &'static str,
 }
 
+const PORTED_APPLICATION: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "body-properties/body-properties.feature",
+    scenario_name: "Update unavailable physical properties for a solid body",
+}];
+const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "degrees-of-freedom/scenario.feature",
+    scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
+}];
+const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "projection-fixtures/projection-fixtures.feature",
+    scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
+}];
+const PORTED_ASSEMBLY: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "assembly-document-basics/assembly-document-basics.feature",
+    scenario_name: "Switch between open assembly documents with unique tab names",
+}];
+const PORTED_DRAWING: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "sheets/sheets.feature",
+    scenario_name: "Add a sheet and activate the first sheet",
+}];
+const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "smooth-g2/smooth-g2.feature",
+    scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
+}];
+
 impl BddArea {
     /// All six first-class BDD areas — zero areas skipped, including `solid-model`.
     pub const ALL: [Self; 6] = [
@@ -86,30 +111,12 @@ impl BddArea {
     /// ```
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {
-            Self::Application => &[PortedScenario {
-                feature_rel: "body-properties/body-properties.feature",
-                scenario_name: "Update unavailable physical properties for a solid body",
-            }],
-            Self::Sketch => &[PortedScenario {
-                feature_rel: "degrees-of-freedom/scenario.feature",
-                scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
-            }],
-            Self::SolidModel => &[PortedScenario {
-                feature_rel: "projection-fixtures/projection-fixtures.feature",
-                scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
-            }],
-            Self::Assembly => &[PortedScenario {
-                feature_rel: "assembly-document-basics/assembly-document-basics.feature",
-                scenario_name: "Switch between open assembly documents with unique tab names",
-            }],
-            Self::Drawing => &[PortedScenario {
-                feature_rel: "sheets/sheets.feature",
-                scenario_name: "Add a sheet and activate the first sheet",
-            }],
-            Self::Sketch3d => &[PortedScenario {
-                feature_rel: "smooth-g2/smooth-g2.feature",
-                scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
-            }],
+            Self::Application => PORTED_APPLICATION,
+            Self::Sketch => PORTED_SKETCH,
+            Self::SolidModel => PORTED_SOLID_MODEL,
+            Self::Assembly => PORTED_ASSEMBLY,
+            Self::Drawing => PORTED_DRAWING,
+            Self::Sketch3d => PORTED_SKETCH3D,
         }
     }
 }
@@ -187,9 +194,13 @@ fn collect_features(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
             path.display()
         ));
     }
-    for entry in fs::read_dir(path).map_err(|e| format!("read {}: {e}", path.display()))? {
+    collect_directory_features(path, out)
+}
+
+fn collect_directory_features(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    for entry in fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))? {
         let child = entry
-            .map_err(|e| format!("iterate {}: {e}", path.display()))?
+            .map_err(|e| format!("iterate {}: {e}", dir.display()))?
             .path();
         collect_features(&child, out)?;
     }
@@ -241,6 +252,13 @@ pub fn write_step_binding_diagnostic(
     Ok(report)
 }
 
+fn stringify_paths(files: &[PathBuf]) -> Vec<String> {
+    files
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
 fn build_diagnostic(
     area: BddArea,
     checkout_root: &Path,
@@ -251,10 +269,7 @@ fn build_diagnostic(
         area: area.as_str().to_owned(),
         runner: "oblikovati-bdd",
         pinned_checkout: checkout_root.to_string_lossy().into_owned(),
-        feature_files: files
-            .iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect(),
+        feature_files: stringify_paths(files),
         scenario_count: summary.scenario_count,
         step_count: summary.step_count,
         bound_steps: summary.bound_steps,
