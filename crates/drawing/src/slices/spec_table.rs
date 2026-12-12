@@ -4,6 +4,10 @@
 use super::{
     DrawingCommandKind,
     spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+    spec_table_views::{
+        AUXILIARY_VIEW_SPEC, BREAK_OUT_VIEW_SPEC, BREAK_VIEW_SPEC, OVERLAY_VIEW_SPEC,
+        SLICE_VIEW_SPEC,
+    },
 };
 use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
@@ -20,18 +24,33 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 
-pub(super) const fn spec_for(kind: DrawingCommandKind) -> &'static DrawingSliceSpec {
-    match kind {
-        DrawingCommandKind::BaseView => &BASE_VIEW_SPEC,
-        DrawingCommandKind::ProjectedView => &PROJECTED_VIEW_SPEC,
-        DrawingCommandKind::SectionView => &SECTION_VIEW_SPEC,
-        DrawingCommandKind::DetailView => &DETAIL_VIEW_SPEC,
-        DrawingCommandKind::AddSheet => &ADD_SHEET_SPEC,
-        DrawingCommandKind::SetModelReference => &MODEL_REF_SPEC,
-        DrawingCommandKind::AddNote => &NOTE_SPEC,
-        DrawingCommandKind::AddCenterline => &CENTERLINE_SPEC,
-        DrawingCommandKind::SetStandard => &STANDARD_SPEC,
+const ALL_SPECS: [(DrawingCommandKind, &'static DrawingSliceSpec); DrawingCommandKind::ALL.len()] = [
+    (DrawingCommandKind::BaseView, &BASE_VIEW_SPEC),
+    (DrawingCommandKind::ProjectedView, &PROJECTED_VIEW_SPEC),
+    (DrawingCommandKind::SectionView, &SECTION_VIEW_SPEC),
+    (DrawingCommandKind::DetailView, &DETAIL_VIEW_SPEC),
+    (DrawingCommandKind::AuxiliaryView, &AUXILIARY_VIEW_SPEC),
+    (DrawingCommandKind::BreakView, &BREAK_VIEW_SPEC),
+    (DrawingCommandKind::BreakOutView, &BREAK_OUT_VIEW_SPEC),
+    (DrawingCommandKind::SliceView, &SLICE_VIEW_SPEC),
+    (DrawingCommandKind::OverlayView, &OVERLAY_VIEW_SPEC),
+    (DrawingCommandKind::AddSheet, &ADD_SHEET_SPEC),
+    (DrawingCommandKind::SetModelReference, &MODEL_REF_SPEC),
+    (DrawingCommandKind::AddNote, &NOTE_SPEC),
+    (DrawingCommandKind::AddCenterline, &CENTERLINE_SPEC),
+    (DrawingCommandKind::SetStandard, &STANDARD_SPEC),
+];
+
+const _: () = {
+    let mut i = 0;
+    while i < ALL_SPECS.len() {
+        assert!(ALL_SPECS[i].0 as usize == i);
+        i += 1;
     }
+};
+
+pub(super) const fn spec_for(kind: DrawingCommandKind) -> &'static DrawingSliceSpec {
+    ALL_SPECS[kind as usize].1
 }
 
 const BASE_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
