@@ -17,13 +17,13 @@ fn command_interface_rejects_ambiguous_input_and_prints_versions() {
 }
 
 #[test]
-fn ci_native_source_delegates_linux_bdd_harness_to_ubuntu_ci_jobs() {
+fn ci_native_source_runs_behavior_ledger_in_native_ci_sequence() {
     let source = include_str!("lib.rs");
     let (_, body) = source
         .split_once("fn run_native_sequence")
         .expect("run_native_sequence definition");
     assert!(
-        !body.contains("gate_behavior_ledger"),
-        "ci-native runs on Windows and macOS where Linux-only O_NOATIME/O_NOFOLLOW tools/bdd tests fail"
+        body.contains("gate_behavior_ledger"),
+        "ci-native must run gate_behavior_ledger on its own runner without extra Ubuntu jobs (#4343)"
     );
 }

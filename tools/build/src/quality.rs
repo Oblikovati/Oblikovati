@@ -334,15 +334,20 @@ pub(crate) fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildRes
         .to_str()
         .ok_or_else(|| format!("ledger generator {tool:?}: expected UTF-8 executable path"))?;
     let python = if cfg!(windows) { "python" } else { "python3" };
-    execute(
-        runner,
+    verify_python_for_ledger(root, runner, python)?;
+    let output = runner.output_env(
         root,
-        &[
-            python,
-            "-c",
-            "import sys; assert sys.version_info >= (3, 11), f'Python {sys.version} does not meet the required Python 3.11'",
-        ],
+        python,
+        &["-B", "tools/bdd/behavior_cli.py", "check"],
+        &[("OBK_SCENARIO_LEDGER_TOOL", executable)],
     )?;
+    print!("{output}");
+    Ok(())
+}
+
+fn verify_python_for_ledger(root: &Path, runner: &dyn Runner, python: &str) -> BuildResult<()> {
+    const CHECK_PY311: &str = "import sys; assert sys.version_info >= (3, 11), f'Python {sys.version} does not meet the required Python 3.11'";
+    execute(runner, root, &[python, "-c", CHECK_PY311])?;
     // `tools/bdd` unit tests exercise Linux/POSIX `O_NOFOLLOW`/`O_NOATIME` sealed capture and
     // source export; skip them on Windows while still running `behavior_cli.py check` (#4320).
     if cfg!(unix) {
@@ -360,13 +365,6 @@ pub(crate) fn gate_behavior_ledger(root: &Path, runner: &dyn Runner) -> BuildRes
             ],
         )?;
     }
-    let output = runner.output_env(
-        root,
-        python,
-        &["-B", "tools/bdd/behavior_cli.py", "check"],
-        &[("OBK_SCENARIO_LEDGER_TOOL", executable)],
-    )?;
-    print!("{output}");
     Ok(())
 }
 
