@@ -82,15 +82,30 @@ fn parse_align_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_ALIGN_SURFACE, e))?;
     let master = resolve_align_side(doc, eval, p, &args, true)?;
     let slave = resolve_align_side(doc, eval, p, &args, false)?;
-    let op = SurfacingOperation::AlignSurface {
-        master_surface: master.patch,
+    let op = build_align_op(doc, p, &args, master.patch, slave.patch)?;
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
+        ..Default::default()
+    };
+    Ok((opt_name(p), op, refs, None))
+}
+
+fn build_align_op(
+    doc: &PartDocument,
+    p: &Value,
+    args: &AlignSurface,
+    master_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    slave_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> Result<SurfacingOperation, DomainError> {
+    Ok(SurfacingOperation::AlignSurface {
+        master_surface,
         master_edge: parse_boundary_edge(
             &args.master_edge_key,
             p,
             "masterEdge",
             SurfaceBoundaryEdge::UMax,
         ),
-        slave_surface: slave.patch,
+        slave_surface,
         slave_edge: parse_boundary_edge(
             &args.slave_edge_key,
             p,
@@ -99,13 +114,8 @@ fn parse_align_surface(
         ),
         continuity: parse_continuity_str(&args.continuity, "alignSurface.continuity")?,
         gap: opt_f64(p, "gap"),
-        options: parse_align_options(doc, &args, p)?,
-    };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs, None))
+        options: parse_align_options(doc, args, p)?,
+    })
 }
 
 fn resolve_align_side(
@@ -115,7 +125,21 @@ fn resolve_align_side(
     args: &AlignSurface,
     is_master: bool,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
-    let (fid, face_key, label) = if is_master {
+    let (fid, key, label) = align_side_id_and_key(args, is_master);
+    if fid != 0 || !key.is_empty() {
+        let sel = SurfacingEntityRef {
+            feature_id: fid,
+            reference_key: key.to_owned(),
+            ..Default::default()
+        };
+        return resolve_surface_input(doc, eval, &sel, label);
+    }
+    let (refs, id_key, keys) = align_fallback_keys(is_master);
+    resolve_surface_field(doc, eval, p, refs, id_key, keys, label)
+}
+
+fn align_side_id_and_key(args: &AlignSurface, is_master: bool) -> (u64, &str, &'static str) {
+    if is_master {
         (
             args.master_feature_id,
             args.master_face_key.trim(),
@@ -127,17 +151,7 @@ fn resolve_align_side(
             args.slave_face_key.trim(),
             "alignSurface.slave",
         )
-    };
-    if fid != 0 || !face_key.is_empty() {
-        let sel = SurfacingEntityRef {
-            feature_id: fid,
-            reference_key: face_key.to_owned(),
-            ..Default::default()
-        };
-        return resolve_surface_input(doc, eval, &sel, label);
     }
-    let (refs, id_key, keys) = align_fallback_keys(is_master);
-    resolve_surface_field(doc, eval, p, refs, id_key, keys, label)
 }
 
 fn align_fallback_keys(
@@ -223,8 +237,10 @@ fn parse_rebuild_surface(
     let args: RebuildSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_REBUILD_SURFACE, e))?;
     let (u_spans, v_spans) = validate_rebuild_spans(args.spans_u, args.spans_v)?;
-    let u_degree = parse_rebuild_degree(args.degree_u, "rebuildSurface.degreeU")?;
-    let v_degree = parse_rebuild_degree(args.degree_v, "rebuildSurface.degreeV")?;
+    let (u_degree, v_degree) = (
+        parse_rebuild_degree(args.degree_u, "rebuildSurface.degreeU")?,
+        parse_rebuild_degree(args.degree_v, "rebuildSurface.degreeV")?,
+    );
     let max_deviation = parse_opt_length(doc, &args.max_deviation, "rebuildSurface.maxDeviation")?;
     let base = resolve_canonical_target_surface(
         doc,
@@ -282,15 +298,6 @@ fn parse_fair_surface(
 ) -> Result<ParsedSurfacing, DomainError> {
     let args: FairSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FAIR_SURFACE, e))?;
-    let smoothing_factor = parse_fair_smoothing(doc, &args, p)?;
-    let iterations = parse_fair_iterations(args.iterations)?;
-    let edge_influence =
-        eval_scalar_expr_or(doc, &args.edge_influence, 1.0, "fairSurface.edgeInfluence")?;
-    let lock_boundary = if p.get("lockBoundary").is_some() {
-        args.lock_boundary
-    } else {
-        true
-    };
     let base = resolve_canonical_target_surface(
         doc,
         eval,
@@ -300,16 +307,34 @@ fn parse_fair_surface(
         "",
         KIND_FAIR_SURFACE,
     )?;
-    let op = SurfacingOperation::FairSurface {
-        base_surface: base.patch,
-        smoothing_factor,
-        iterations,
-        lock_boundary,
+    let op = build_fair_op(doc, p, &args, base.patch)?;
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref), None))
+}
+
+fn build_fair_op(
+    doc: &PartDocument,
+    p: &Value,
+    args: &FairSurface,
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> Result<SurfacingOperation, DomainError> {
+    Ok(SurfacingOperation::FairSurface {
+        base_surface,
+        smoothing_factor: parse_fair_smoothing(doc, args, p)?,
+        iterations: parse_fair_iterations(args.iterations)?,
+        lock_boundary: if p.get("lockBoundary").is_some() {
+            args.lock_boundary
+        } else {
+            true
+        },
         smooth_u: args.smooth_u.as_deref().copied().unwrap_or(true),
         smooth_v: args.smooth_v.as_deref().copied().unwrap_or(true),
-        edge_influence,
-    };
-    Ok((opt_name(p), op, single_body_refs(base.geom_ref), None))
+        edge_influence: eval_scalar_expr_or(
+            doc,
+            &args.edge_influence,
+            1.0,
+            "fairSurface.edgeInfluence",
+        )?,
+    })
 }
 
 fn parse_fair_smoothing(

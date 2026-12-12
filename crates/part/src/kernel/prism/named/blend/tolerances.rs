@@ -58,6 +58,18 @@ pub(super) fn check_boolean<'a>(
     target_resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<PrismAchievedTolerance, String> {
+    let caps = boolean_tolerance_caps(target, tools, target_resolution, operation)?;
+    // Untouched target entities keep their certified target cap; newly created or widened
+    // entities must satisfy the tighter modified cap derived from the participating tools (#4234).
+    scoped_achieved_tolerance(result, target_snapshot, caps, operation)
+}
+
+fn boolean_tolerance_caps<'a>(
+    target: &Shape,
+    tools: impl Iterator<Item = (&'a Shape, PrismResolution)>,
+    target_resolution: Option<PrismResolution>,
+    operation: &str,
+) -> Result<(f64, f64), String> {
     let target_cap = target_resolution
         .ok_or_else(|| format!("{operation}: expected a certified target resolution"))?
         .validate()?
@@ -69,33 +81,19 @@ pub(super) fn check_boolean<'a>(
         require_budget(measure(tool, operation)?, maximum, operation)?;
         modified_cap = modified_cap.min(maximum);
     }
-    // Untouched target entities keep their certified target cap; newly created or widened
-    // entities must satisfy the tighter modified cap derived from the participating tools (#4234).
+    Ok((target_cap, modified_cap))
+}
+
+fn scoped_achieved_tolerance(
+    result: &Shape,
+    target_snapshot: &TargetTopologySnapshot,
+    caps: (f64, f64),
+    operation: &str,
+) -> Result<PrismAchievedTolerance, String> {
     Ok(PrismAchievedTolerance {
-        vertex: check_scoped(
-            result,
-            target_snapshot,
-            ShapeEnum::Vertex,
-            target_cap,
-            modified_cap,
-            operation,
-        )?,
-        edge: check_scoped(
-            result,
-            target_snapshot,
-            ShapeEnum::Edge,
-            target_cap,
-            modified_cap,
-            operation,
-        )?,
-        face: check_scoped(
-            result,
-            target_snapshot,
-            ShapeEnum::Face,
-            target_cap,
-            modified_cap,
-            operation,
-        )?,
+        vertex: check_scoped(result, target_snapshot, ShapeEnum::Vertex, caps, operation)?,
+        edge: check_scoped(result, target_snapshot, ShapeEnum::Edge, caps, operation)?,
+        face: check_scoped(result, target_snapshot, ShapeEnum::Face, caps, operation)?,
     })
 }
 
@@ -103,8 +101,7 @@ fn check_scoped(
     result: &Shape,
     target_snapshot: &TargetTopologySnapshot,
     kind: ShapeEnum,
-    target_cap: f64,
-    modified_cap: f64,
+    (target_cap, modified_cap): (f64, f64),
     operation: &str,
 ) -> Result<f64, String> {
     let label = kind_label(kind);

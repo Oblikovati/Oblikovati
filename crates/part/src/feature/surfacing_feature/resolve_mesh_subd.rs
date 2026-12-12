@@ -17,8 +17,16 @@ pub(crate) fn patch_to_triangle_mesh(
     nv: usize,
 ) -> TriangleMesh {
     let (nu, nv) = (nu.max(2), nv.max(2));
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
+    let vertices = sample_patch_grid(patch, nu, nv);
+    let triangles = build_grid_triangles(nu, nv);
+    TriangleMesh {
+        vertices,
+        triangles,
+    }
+}
+
+fn sample_patch_grid(patch: &NurbsSurfacePatch, nu: usize, nv: usize) -> Vec<[f64; 3]> {
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
     let mut vertices = Vec::with_capacity(nu * nv);
     for iu in 0..nu {
         let u = u0 + (u1 - u0) * (iu as f64 / (nu - 1) as f64);
@@ -27,11 +35,7 @@ pub(crate) fn patch_to_triangle_mesh(
             vertices.push(patch.eval(u, v));
         }
     }
-    let triangles = build_grid_triangles(nu, nv);
-    TriangleMesh {
-        vertices,
-        triangles,
-    }
+    vertices
 }
 
 fn build_grid_triangles(nu: usize, nv: usize) -> Vec<[usize; 3]> {
@@ -127,11 +131,13 @@ fn find_upstream_mesh(
     Some(mesh)
 }
 
+type CageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
+
 fn find_upstream_subd_cage(
     snapshot: &DocumentSnapshot,
     r: &SurfacingGeometryRef,
     before: Option<FeatureId>,
-) -> Result<Option<(Vec<[f64; 3]>, Vec<Vec<usize>>)>, String> {
+) -> Result<Option<CageTuple>, String> {
     let Some(rec) = locate_upstream_feature(snapshot, r, before) else {
         return Ok(None);
     };
@@ -140,18 +146,24 @@ fn find_upstream_subd_cage(
             let cage = freeform_to_subd_cage(snapshot, def)?;
             Ok(Some((cage.vertices, cage.faces)))
         }
-        WorkGeometryDefinition::Surfacing(def) => {
-            let op = def
-                .resolve_with_snapshot(snapshot, Some(rec.id()))
-                .unwrap_or_else(|_| def.operation().clone());
-            match op {
-                super::SurfacingOperation::SubdSurface {
-                    vertices, faces, ..
-                } => Ok(Some((vertices, faces))),
-                _ => Ok(None),
-            }
-        }
+        WorkGeometryDefinition::Surfacing(def) => Ok(extract_subd_op_cage(snapshot, rec.id(), def)),
         _ => Ok(None),
+    }
+}
+
+fn extract_subd_op_cage(
+    snapshot: &DocumentSnapshot,
+    fid: FeatureId,
+    def: &super::SurfacingFeatureDefinition,
+) -> Option<CageTuple> {
+    let op = def
+        .resolve_with_snapshot(snapshot, Some(fid))
+        .unwrap_or_else(|_| def.operation().clone());
+    match op {
+        super::SurfacingOperation::SubdSurface {
+            vertices, faces, ..
+        } => Some((vertices, faces)),
+        _ => None,
     }
 }
 
@@ -172,9 +184,8 @@ fn locate_upstream_feature<'a>(
     let end = before
         .and_then(|stop| features.iter().position(|f| f.id() == stop))
         .unwrap_or(features.len());
-    let slice = &features[..end];
-    if let Some(fid) = feature_id {
-        return slice.iter().find(|f| f.id() == *fid);
+    match feature_id {
+        Some(fid) => features[..end].iter().find(|f| f.id() == *fid),
+        None => features[..end].iter().find(|f| f.name() == feature),
     }
-    slice.iter().find(|f| f.name() == feature)
 }

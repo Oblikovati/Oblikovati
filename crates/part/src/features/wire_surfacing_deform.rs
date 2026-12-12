@@ -53,16 +53,23 @@ pub(crate) fn wire_add_surfacing_deform(
         &args.target_body_key,
         kind,
     )?;
-    let op = SurfacingOperation::DeformSurface {
+    let op = build_deform_op(params, base.patch);
+    finalize_with_refs(doc, kind, opt_name(p), op, single_body_refs(base.geom_ref))
+}
+
+fn build_deform_op(
+    params: DeformParams,
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> SurfacingOperation {
+    SurfacingOperation::DeformSurface {
         kind: params.deform_kind,
-        base_surface: base.patch,
+        base_surface,
         magnitude: params.magnitude,
         axis: params.axis,
         range_min: params.range_min,
         range_max: params.range_max,
         lattice_counts: params.lattice_counts,
-    };
-    finalize_with_refs(doc, kind, opt_name(p), op, single_body_refs(base.geom_ref))
+    }
 }
 
 fn parse_and_validate_deform(
@@ -72,21 +79,15 @@ fn parse_and_validate_deform(
     args: &Deform,
 ) -> Result<DeformParams, DomainError> {
     let mode = (!args.mode.trim().is_empty()).then_some(args.mode.as_str());
-    let deform_kind = resolve_deform_kind(kind, mode)?;
-    let magnitude = eval_scalar_expr(doc, &args.magnitude, &format!("{kind}.magnitude"))?;
-    let axis = parse_axis_vec(args.axis.as_deref(), kind)?;
-    validate_axis_origin(args.axis_origin.as_deref(), kind)?;
-    let range_min = eval_scalar_expr_or(doc, &args.range_min, 0.0, &format!("{kind}.rangeMin"))?;
-    let range_max = eval_scalar_expr_or(doc, &args.range_max, 1.0, &format!("{kind}.rangeMax"))?;
-    let lattice_counts = parse_lattice_counts(p, args.lattice_counts, kind)?;
     let params = DeformParams {
-        deform_kind,
-        magnitude,
-        axis,
-        range_min,
-        range_max,
-        lattice_counts,
+        deform_kind: resolve_deform_kind(kind, mode)?,
+        magnitude: eval_scalar_expr(doc, &args.magnitude, &format!("{kind}.magnitude"))?,
+        axis: parse_axis_vec(args.axis.as_deref(), kind)?,
+        range_min: eval_scalar_expr_or(doc, &args.range_min, 0.0, &format!("{kind}.rangeMin"))?,
+        range_max: eval_scalar_expr_or(doc, &args.range_max, 1.0, &format!("{kind}.rangeMax"))?,
+        lattice_counts: parse_lattice_counts(p, args.lattice_counts, kind)?,
     };
+    validate_axis_origin(args.axis_origin.as_deref(), kind)?;
     validate_deform_params(kind, &params)?;
     Ok(params)
 }

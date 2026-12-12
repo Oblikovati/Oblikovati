@@ -131,6 +131,15 @@ fn validate_mesh_args(
     if !factor.is_finite() {
         return Err(wire_err(format!("{kind}.factor"), "finite number"));
     }
+    validate_mesh_bounds(kind, mesh_kind, iterations, factor)
+}
+
+fn validate_mesh_bounds(
+    kind: &str,
+    mesh_kind: SurfacingMeshKind,
+    iterations: u32,
+    factor: f64,
+) -> Result<(), DomainError> {
     if iterations > 200 {
         return Err(wire_err(
             format!("{kind}.iterations"),

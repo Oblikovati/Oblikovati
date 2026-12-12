@@ -85,18 +85,8 @@ fn delta_to_offset(
     delta: &CvSculptDelta,
     world_frame: bool,
 ) -> Result<CvSculptOffset, DomainError> {
-    let u_index = usize::try_from(delta.u).map_err(|_| {
-        wire_err(
-            "cvSculpt.deltas.u",
-            format!("non-negative u, got {}", delta.u),
-        )
-    })?;
-    let v_index = usize::try_from(delta.v).map_err(|_| {
-        wire_err(
-            "cvSculpt.deltas.v",
-            format!("non-negative v, got {}", delta.v),
-        )
-    })?;
+    let u_index = parse_cv_index(delta.u, "cvSculpt.deltas.u")?;
+    let v_index = parse_cv_index(delta.v, "cvSculpt.deltas.v")?;
     let raw = resolve_delta_vector(doc, delta)?;
     let delta_uvn = if world_frame {
         world_to_uvn(patch, u_index, v_index, raw)?
@@ -108,6 +98,10 @@ fn delta_to_offset(
         v_index,
         delta_uvn,
     })
+}
+
+fn parse_cv_index(raw: i64, label: &str) -> Result<usize, DomainError> {
+    usize::try_from(raw).map_err(|_| wire_err(label, format!("non-negative index, got {raw}")))
 }
 
 fn resolve_delta_vector(

@@ -259,8 +259,12 @@ fn parse_blend_curve(
         sketch_curve_refs: collect_refs([a.geom_ref, b.geom_ref]),
         ..Default::default()
     };
-    let recipe = CurveEditRecipe::Blend { options: opts };
-    Ok((opt_name(p), op, refs, Some(recipe)))
+    Ok((
+        opt_name(p),
+        op,
+        refs,
+        Some(CurveEditRecipe::Blend { options: opts }),
+    ))
 }
 
 fn resolve_blend_side(

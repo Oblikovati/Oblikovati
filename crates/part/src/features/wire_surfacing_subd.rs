@@ -82,6 +82,10 @@ fn resolve_convert_freeform_input(
     if let Some(name) = opt_freeform_name(p) {
         return resolve_named_freeform_cage(doc, kind, name);
     }
+    resolve_inline_subd_cage(p, kind)
+}
+
+fn resolve_inline_subd_cage(p: &Value, kind: &str) -> Result<SubdCageWithRef, DomainError> {
     let vertices: Vec<[f64; 3]> = opt_serde(p, "vertices").unwrap_or_default();
     let faces: Vec<Vec<usize>> = opt_serde(p, "faces").unwrap_or_default();
     if vertices.is_empty() || faces.is_empty() {
@@ -247,21 +251,27 @@ fn validate_creases(
     edge_creases: &[SubdEdgeCrease],
     vertex_creases: &BTreeMap<usize, f64>,
 ) -> Result<(), DomainError> {
-    for crease in edge_creases {
-        if !crease.sharpness.is_finite() || !(0.0..=1.0).contains(&crease.sharpness) {
-            return Err(wire_err(
-                format!("{kind}.edgeCreases"),
-                format!("sharpness in [0.0, 1.0], got {}", crease.sharpness),
-            ));
-        }
+    for c in edge_creases {
+        validate_sharpness(kind, "edgeCreases", c.sharpness)?;
     }
     for (&v, &sharpness) in vertex_creases {
-        if v >= vert_count || !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
+        if v >= vert_count {
             return Err(wire_err(
                 format!("{kind}.vertexCreases"),
-                format!("valid vertex index with sharpness in [0.0, 1.0], got {v}:{sharpness}"),
+                format!("vertex index < {vert_count}, got {v}"),
             ));
         }
+        validate_sharpness(kind, "vertexCreases", sharpness)?;
+    }
+    Ok(())
+}
+
+fn validate_sharpness(kind: &str, field: &str, sharpness: f64) -> Result<(), DomainError> {
+    if !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
+        return Err(wire_err(
+            format!("{kind}.{field}"),
+            format!("sharpness in [0.0, 1.0], got {sharpness}"),
+        ));
     }
     Ok(())
 }
