@@ -12,7 +12,7 @@ import unittest
 
 from behavior_evidence import StaleEvidence, check_receipt_integrity, verify_receipt
 from behavior_ledger import reconcile_row, summarize
-from provenance_attestation import sign_attestation, verify_provenance
+from provenance_attestation import AttestationCheckInput, sign_attestation, verify_attestation_envelope
 from provenance_policy import ATTESTATION_SCHEMA_V1, TrustPolicy, load_trust_policy, parse_trust_policy
 from test_behavior_evidence import EvidenceFixture
 
@@ -262,7 +262,7 @@ class ProvenanceAttestationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate key_id"):
                 parse_trust_policy(duplicate)
 
-    def test_verify_provenance_rejects_omitted_fields_and_cargo_config_poisoning(self) -> None:
+    def test_verify_attestation_envelope_rejects_omitted_fields_and_cargo_config_poisoning(self) -> None:
         omitted_cases = [
             ("cargo_configs", "cargo_configs"),
             ("toolchain", "toolchain"),
@@ -278,10 +278,11 @@ class ProvenanceAttestationTests(unittest.TestCase):
                 payload = fx.payload()
                 payload.pop(field)
                 envelope = sign_attestation(payload, self.priv_pem, "ci-builder-linux-1")
+                check = AttestationCheckInput(
+                    fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
                 with self.assertRaisesRegex(ValueError, pattern):
-                    verify_provenance(
-                        fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
-                    )
+                    verify_attestation_envelope(check)
 
         for key in ("runner_running_image", "desktop_running_image"):
             with tempfile.TemporaryDirectory() as folder:
@@ -291,10 +292,11 @@ class ProvenanceAttestationTests(unittest.TestCase):
                 execution.pop(key)
                 payload["execution"] = execution
                 envelope = sign_attestation(payload, self.priv_pem, "ci-builder-linux-1")
+                check = AttestationCheckInput(
+                    fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
                 with self.assertRaisesRegex(ValueError, key):
-                    verify_provenance(
-                        fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
-                    )
+                    verify_attestation_envelope(check)
 
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -304,12 +306,13 @@ class ProvenanceAttestationTests(unittest.TestCase):
                 '[build]\nrustc-wrapper = "sccache"\n', encoding="utf-8"
             )
             envelope = sign_attestation(fx.payload(), self.priv_pem, "ci-builder-linux-1")
+            check = AttestationCheckInput(
+                fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+            )
             with self.assertRaisesRegex(ValueError, "rustc-wrapper"):
-                verify_provenance(
-                    fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
-                )
+                verify_attestation_envelope(check)
 
-    def test_verify_provenance_checks_attested_build_cargo_configs_not_verifier_host(self) -> None:
+    def test_verify_attestation_envelope_checks_attested_build_cargo_configs_not_verifier_host(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             outer = Path(folder)
             # Poison the VERIFIER host's ancestor .cargo/config.toml to prove verification
@@ -329,15 +332,19 @@ class ProvenanceAttestationTests(unittest.TestCase):
             # Missing committed workspace config from attested cargo_configs is rejected.
             missing_env = sign_attestation(fx.payload(cargo_configs=[]), self.priv_pem, "ci-builder-linux-1")
             with self.assertRaisesRegex(ValueError, "not attested"):
-                verify_provenance(
-                    fx.root, fx.receipt_data, missing_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                verify_attestation_envelope(
+                    AttestationCheckInput(
+                        fx.root, fx.receipt_data, missing_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                    )
                 )
 
             # Matching clean attested workspace config passes despite verifier host ancestor config.
             clean_entry = {"path": "/builder/repo/.cargo/config.toml", "scope": "workspace", "sha256": clean_sha, "content": clean_toml}
             good_env = sign_attestation(fx.payload(cargo_configs=[clean_entry]), self.priv_pem, "ci-builder-linux-1")
-            verify_provenance(
-                fx.root, fx.receipt_data, good_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+            verify_attestation_envelope(
+                AttestationCheckInput(
+                    fx.root, fx.receipt_data, good_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
             )
 
             # Poisoned builder-side CARGO_HOME config carried in the attestation is rejected.
@@ -352,8 +359,10 @@ class ProvenanceAttestationTests(unittest.TestCase):
                 fx.payload(cargo_configs=[clean_entry, poison_entry]), self.priv_pem, "ci-builder-linux-1"
             )
             with self.assertRaisesRegex(ValueError, "rustc-wrapper"):
-                verify_provenance(
-                    fx.root, fx.receipt_data, poison_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                verify_attestation_envelope(
+                    AttestationCheckInput(
+                        fx.root, fx.receipt_data, poison_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                    )
                 )
 
             # Opaque remote cargo_home entry without content fails closed.
@@ -366,8 +375,10 @@ class ProvenanceAttestationTests(unittest.TestCase):
                 fx.payload(cargo_configs=[clean_entry, opaque_entry]), self.priv_pem, "ci-builder-linux-1"
             )
             with self.assertRaisesRegex(ValueError, "missing verifiable Cargo config content"):
-                verify_provenance(
-                    fx.root, fx.receipt_data, opaque_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                verify_attestation_envelope(
+                    AttestationCheckInput(
+                        fx.root, fx.receipt_data, opaque_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                    )
                 )
 
 

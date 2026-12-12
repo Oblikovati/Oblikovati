@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Mapping
 
-from provenance_attestation import verify_attestation_envelope
+from provenance_attestation import AttestationCheckInput, verify_attestation_envelope
 from provenance_policy import TrustPolicy
 
 
@@ -463,5 +463,5 @@ def verify_receipt(
         raise StaleEvidence("native runner build provenance is unproven (issue #3978)")
     envelope = load_object(check_artifact(root, attestation_ref))
     verify_attestation_envelope(
-        root, receipt, envelope, trust_policy, row, source_revision, app_commit, now_utc
+        AttestationCheckInput(root, receipt, envelope, trust_policy, row, source_revision, app_commit, now_utc)
     )
