@@ -133,7 +133,7 @@ fn dispatch_assembly(
         let doc = ws
             .document(id)
             .and_then(OpenDocument::as_assembly)
-            .expect("checked assembly")
+            .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
             .document();
         let reply = AssemblyCommandSlice::dispatch_query(doc, method, json)
             .map_err(|e| Error(e.to_string()))?;
@@ -162,7 +162,7 @@ fn dispatch_drawing(
         let doc = ws
             .document(id)
             .and_then(OpenDocument::as_drawing)
-            .expect("checked drawing")
+            .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
             .document();
         let reply = DrawingCommandSlice::dispatch_query(doc, source_part.as_deref(), method, json)
             .map_err(|e| Error(e.to_string()))?;

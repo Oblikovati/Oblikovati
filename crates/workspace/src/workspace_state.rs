@@ -22,10 +22,37 @@ use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{Document, DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
+
+pub(crate) type ProducerDigestProvider = Box<dyn FnMut() -> Result<String, String>>;
+
+/// Certification scope achieved by the `#4171` affine + nonlinear drag solver.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CertifiedMoveScope {
+    /// Exact rational affine KKT optimum with interval-verified rounded residuals.
+    GlobalAffine,
+    /// Nonlinear feasible target reached within tolerance.
+    ExactFeasibleTarget,
+    /// Strict local constrained minimum verified by LICQ, KKT stationarity, and positive reduced Hessian.
+    LocalStrictMinimum { min_reduced_eigenvalue: f64 },
+}
+
+/// Read-only certified sketch move plan stored between `sketch.planMove` and `sketch.commitMove` (#4171).
+#[derive(Clone, Debug)]
+pub(crate) struct PendingSketchMovePlan {
+    pub(crate) doc_id: DocumentId,
+    pub(crate) doc_generation: u64,
+    pub(crate) sketch: oblikovati_sketch::DocumentSketchId,
+    pub(crate) certified: oblikovati_sketch::Sketch2D,
+    pub(crate) changed: bool,
+    pub(crate) scope: CertifiedMoveScope,
+    pub(crate) max_constraint_residual: f64,
+    pub(crate) kkt_residual: f64,
+    pub(crate) tolerance: f64,
+}
 
 /// Non-generic core state backing [`crate::Workspace`].
 pub(crate) struct WorkspaceState {
@@ -45,6 +72,10 @@ pub(crate) struct WorkspaceState {
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
+    pub(crate) express_documents: BTreeSet<DocumentId>,
+    pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
+    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) next_move_token: u64,
 }
 
 impl WorkspaceState {
@@ -67,6 +98,10 @@ impl WorkspaceState {
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,
+            express_documents: BTreeSet::new(),
+            producer_digest_provider: None,
+            pending_sketch_moves: BTreeMap::new(),
+            next_move_token: 0,
         };
         state.sync_catalog_state();
         state
@@ -209,10 +244,41 @@ impl WorkspaceState {
                 id.raw()
             )));
         }
-        let removed = self.documents.remove(&id).expect("checked present");
+        let removed = self.documents.remove(&id).ok_or_else(|| {
+            WorkspaceError::NotFound(format!("close document {}: not open", id.raw()))
+        })?;
+        self.express_documents.remove(&id);
         let kind = removed.kind();
         self.after_document_closed(id, kind);
         Ok(kind)
+    }
+
+    pub(crate) fn set_producer_digest_provider(
+        &mut self,
+        provider: impl FnMut() -> Result<String, String> + 'static,
+    ) {
+        self.producer_digest_provider = Some(Box::new(provider));
+    }
+
+    pub(crate) fn resolve_producer_digest(&mut self) -> Result<String, WorkspaceError> {
+        let provider = self.producer_digest_provider.as_mut().ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "express open: no verified assembly producer digest provider configured".into(),
+            )
+        })?;
+        provider().map_err(WorkspaceError::Invalid)
+    }
+
+    pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
+        self.express_documents.contains(&id)
+    }
+
+    pub(crate) fn mark_express(&mut self, id: DocumentId) {
+        self.express_documents.insert(id);
+    }
+
+    pub(crate) fn clear_express(&mut self, id: DocumentId) {
+        self.express_documents.remove(&id);
     }
 
     pub(crate) fn link_documents(

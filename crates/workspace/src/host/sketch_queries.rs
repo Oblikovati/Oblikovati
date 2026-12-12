@@ -332,7 +332,7 @@ pub(super) fn sketch_constraint_status(
     let doc = active_part(ws)?;
     let sid = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
     let result = doc
-        .analyze_sketch_constraints(sid, 1.0e-9)
+        .analyze_sketch_constraints(sid, super::sketch::SKETCH_SOLVE_TOL_CM)
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&result)
 }

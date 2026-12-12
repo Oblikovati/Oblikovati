@@ -55,7 +55,7 @@ fn apply_dimension(
     let index = geom.dimension_parameters().len().saturating_sub(1) as i64;
     doc.replace_sketch_geometry(sketch_id, geom)?;
     let status = doc
-        .analyze_sketch_constraints(sketch_id, 1.0e-9)
+        .analyze_sketch_constraints(sketch_id, super::sketch::SKETCH_SOLVE_TOL_CM)
         .map_err(sketch_err)?;
     Ok(AddDimensionResult {
         index,
