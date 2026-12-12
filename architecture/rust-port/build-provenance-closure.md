@@ -119,7 +119,13 @@ Ed25519 attestation verifier wired into `tools/bdd/capture_cli.py`,
   digest and running-image dev/inode/SHA-256 identity match (#3966), and
   scenario/report/capture SHA-256 bindings.
 - `tools/bdd/capture_cli.py` audits host provenance before and after execution,
-  verifies the live child `/proc/<pid>/exe` image via
-  `verify_running_image_identity` when bound to `--runner-binary`, verifies the
-  produced receipt against `--attestation` + `--trust-policy`, and emits the
-  verified `attestation` and `running_image` summaries in capture output.
+  requires both `--runner-binary` and `--desktop-binary` fail-closed whenever
+  `--attestation` is passed, compiles/locates the real test-runner binary via
+  `compile_native_runner_binary` (`cargo test --no-run --message-format=json`)
+  and launches the compiled test-runner binary directly (never verifying `cargo`
+  as the runner), verifies the live test-runner `/proc/<pid>/exe` image against
+  `runner_sha256` and the `oblikovati` desktop binary both on disk and via
+  `/proc/<pid>/exe` against `desktop_sha256` (`#3966`), verifies the produced
+  receipt against `--attestation` + `--trust-policy`, and emits the verified
+  `attestation`, `running_image`, and `desktop_image` summaries in capture
+  output.
