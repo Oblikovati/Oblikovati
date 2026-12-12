@@ -10,32 +10,6 @@ pub trait ScriptDocumentOwner: HeadWork {
         Self: 'a;
     /// Borrow a caller for one script poll; example: `let host = owner.script_host();`.
     fn script_host(&mut self) -> Self::Host<'_>;
-    /// Create a wrapped cylindrical sketch on a named face key (returns 0-based `sketchIndex`, plane label) (#4187).
-    fn create_wrapped_cylinder_sketch(
-        &mut self,
-        _face_key: Vec<u8>,
-        _seam_angle: f64,
-    ) -> Result<Option<(i64, String)>, String> {
-        Ok(None)
-    }
-    /// Execute a certified constraint-preserving 2D sketch drag or preview (#4171).
-    fn certified_sketch_drag(
-        &mut self,
-        _sketch_index: i64,
-        _entities: &[u64],
-        _delta_user: [f64; 2],
-        _commit: bool,
-    ) -> Result<Option<()>, String> {
-        Ok(None)
-    }
-    /// Commit a validated first-class M49 surfacing feature on the active part (#4258, #4259).
-    fn add_surfacing_operation(
-        &mut self,
-        _requested_name: Option<String>,
-        _def: oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition,
-    ) -> Result<Option<(u64, String, String)>, String> {
-        Ok(None)
-    }
 }
 struct ActiveRuleRun {
     document: u64,
@@ -50,11 +24,6 @@ pub struct DesktopScripts<D> {
 }
 impl<D: ScriptDocumentOwner> DesktopScripts<D> {
     /// Inject the owner and trusted child entry; example: `DesktopScripts::new(owner, engine, ScriptLimits::gui())`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = new(/* ... */);
-    /// ```
     pub fn new(owner: D, engine: IsolatedLuaEngine, limits: ScriptLimits) -> Self {
         Self::with_methods(
             owner,
@@ -64,11 +33,6 @@ impl<D: ScriptDocumentOwner> DesktopScripts<D> {
         )
     }
     /// Inject the configured host inventory; example: `DesktopScripts::with_methods(owner, engine, limits, methods)`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = with_methods(/* ... */);
-    /// ```
     pub fn with_methods(
         owner: D,
         engine: IsolatedLuaEngine,
@@ -82,47 +46,22 @@ impl<D: ScriptDocumentOwner> DesktopScripts<D> {
         }
     }
     /// Borrow native console controls; example: `desktop.console_mut().run(source)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.console_mut(/* ... */);
-    /// ```
     pub fn console_mut(&mut self) -> &mut ScriptConsoleController {
         &mut self.console
     }
     /// Read immutable console state; example: `desktop.console().snapshot()` for a panel.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.console(/* ... */);
-    /// ```
     pub fn console(&self) -> &ScriptConsoleController {
         &self.console
     }
     /// Read document ownership after a script; example: `desktop.document_owner()` for scene publication.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.document_owner(/* ... */);
-    /// ```
     pub fn document_owner(&self) -> &D {
         &self.owner
     }
     /// Borrow document ownership for UI commands; example: `desktop.document_owner_mut().script_host()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.document_owner_mut(/* ... */);
-    /// ```
     pub fn document_owner_mut(&mut self) -> &mut D {
         &mut self.owner
     }
     /// Retire the child before returning model ownership; example: `desktop.into_document_owner()` after a failed window run.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.into_document_owner(/* ... */);
-    /// ```
     pub fn into_document_owner(mut self) -> D {
         self.console.shutdown();
         if self.active_rule.take().is_some() {
@@ -292,31 +231,6 @@ impl<D: ScriptDocumentOwner> ScriptDocumentOwner for DesktopScripts<D> {
         Self: 'a;
     fn script_host(&mut self) -> Self::Host<'_> {
         self.owner.script_host()
-    }
-    fn create_wrapped_cylinder_sketch(
-        &mut self,
-        face_key: Vec<u8>,
-        seam_angle: f64,
-    ) -> Result<Option<(i64, String)>, String> {
-        self.owner
-            .create_wrapped_cylinder_sketch(face_key, seam_angle)
-    }
-    fn certified_sketch_drag(
-        &mut self,
-        sketch_index: i64,
-        entities: &[u64],
-        delta_user: [f64; 2],
-        commit: bool,
-    ) -> Result<Option<()>, String> {
-        self.owner
-            .certified_sketch_drag(sketch_index, entities, delta_user, commit)
-    }
-    fn add_surfacing_operation(
-        &mut self,
-        requested_name: Option<String>,
-        def: oblikovati_model::feature::surfacing_feature::SurfacingFeatureDefinition,
-    ) -> Result<Option<(u64, String, String)>, String> {
-        self.owner.add_surfacing_operation(requested_name, def)
     }
 }
 fn owner_batch_budget(budget: usize, active: bool) -> Result<usize, String> {

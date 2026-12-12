@@ -19,6 +19,17 @@ const DRAWING_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(500);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(501);
 
+/// Typed location and declarative panel target for an existing drawing view on a sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrawingViewEditTarget {
+    /// Zero-based sheet index containing the view.
+    pub sheet_index: usize,
+    /// Zero-based view index within that sheet.
+    pub view_index: usize,
+    /// Declarative drawing panel corresponding to the view type.
+    pub panel_kind: DrawingPanelKind,
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open a declarative Drawing panel in the canonical `GuiFrameEngine` and arm canvas picks.
     ///
@@ -50,7 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.drawing_canvas.set_view_hitboxes(hitboxes);
     }
 
-    /// Open the property panel matching the actual drawing view kind and real `FeatureId` for `view_name`.
+    /// Open the property panel matching the actual drawing view kind for `view_name`.
     ///
     /// # Example
     /// ```no_run
@@ -59,14 +70,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     /// let _res = rt.edit_drawing_view("Front");
     /// ```
-    pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingPanelKind, String> {
+    pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingViewEditTarget, String> {
         let doc = active_drawing_document(&self.workspace)?;
-        let (panel_kind, target_id) = resolve_view_edit_target(doc, view_name)?;
-        self.shell
-            .open_property_panel(panel_kind.panel_spec(ToolLaunchMode::Edit { target_id }));
-        self.drawing_canvas.activate(panel_kind);
+        let target = resolve_view_edit_target(doc, view_name)?;
+        let target_id = sequential_view_feature_id(doc, target, view_name)?;
+        self.shell.open_property_panel(
+            target
+                .panel_kind
+                .panel_spec(ToolLaunchMode::Edit { target_id }),
+        );
+        self.drawing_canvas.activate(target.panel_kind);
         self.status_message = format!("Editing drawing view {view_name}");
-        Ok(panel_kind)
+        Ok(target)
     }
 
     /// Route one sheet-space click or double-click through [`oblikovati_gui::DrawingCanvasInteraction`].
@@ -166,25 +181,50 @@ fn active_drawing_document<F: DocumentFiles>(
 fn resolve_view_edit_target(
     doc: &DrawingDocument,
     view_name: &str,
-) -> Result<(DrawingPanelKind, FeatureId), String> {
-    for (sheet_idx, sheet) in doc.sheets().iter().enumerate() {
-        if let Some((view_idx, view)) = sheet
-            .views
-            .iter()
-            .enumerate()
-            .find(|(_, v)| v.name == view_name)
-        {
-            let panel_kind = panel_kind_for_view_type(view.kind)?;
-            let raw_id = ((sheet_idx as u64) << 16) | ((view_idx as u64) + 1);
-            let target_id = FeatureId::new(raw_id).map_err(|err| {
-                format!("edit drawing view {view_name:?}: invalid feature id {raw_id}: {err}")
-            })?;
-            return Ok((panel_kind, target_id));
-        }
-    }
-    Err(format!(
-        "edit drawing view {view_name:?}: expected an existing view on the active drawing"
-    ))
+) -> Result<DrawingViewEditTarget, String> {
+    let found = find_named_view(doc, view_name).ok_or_else(|| {
+        format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
+    })?;
+    Ok(DrawingViewEditTarget {
+        sheet_index: found.0,
+        view_index: found.1,
+        panel_kind: panel_kind_for_view_type(found.2)?,
+    })
+}
+
+fn find_named_view(
+    doc: &DrawingDocument,
+    view_name: &str,
+) -> Option<(usize, usize, DrawingViewType)> {
+    doc.sheets()
+        .iter()
+        .enumerate()
+        .find_map(|(sheet_idx, sheet)| {
+            let (view_idx, view) = sheet
+                .views
+                .iter()
+                .enumerate()
+                .find(|(_, v)| v.name == view_name)?;
+            Some((sheet_idx, view_idx, view.kind))
+        })
+}
+
+fn sequential_view_feature_id(
+    doc: &DrawingDocument,
+    target: DrawingViewEditTarget,
+    view_name: &str,
+) -> Result<FeatureId, String> {
+    let prior_views: usize = doc
+        .sheets()
+        .iter()
+        .take(target.sheet_index)
+        .map(|sheet| sheet.views.len())
+        .sum();
+    let ordinal = u64::try_from(prior_views + target.view_index + 1)
+        .map_err(|err| format!("edit drawing view {view_name:?}: view ordinal overflow: {err}"))?;
+    FeatureId::new(ordinal).map_err(|err| {
+        format!("edit drawing view {view_name:?}: invalid feature id {ordinal}: {err}")
+    })
 }
 
 fn panel_kind_for_view_type(kind: DrawingViewType) -> Result<DrawingPanelKind, String> {

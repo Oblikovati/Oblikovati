@@ -167,6 +167,24 @@ fn desktop_runtime_opens_drawing_panels_routes_canvas_clicks_and_emits_accesskit
         Some(DrawingPanelKind::SectionView)
     );
 
+    // Direct edit_drawing_view returns typed sheet/view indices and panel kind (no bit-packed FeatureId).
+    assert_eq!(
+        rt.edit_drawing_view("Right").unwrap(),
+        DrawingViewEditTarget {
+            sheet_index: 0,
+            view_index: 1,
+            panel_kind: DrawingPanelKind::ProjectedView,
+        }
+    );
+    assert_eq!(
+        rt.edit_drawing_view("Section A-A").unwrap(),
+        DrawingViewEditTarget {
+            sheet_index: 0,
+            view_index: 2,
+            panel_kind: DrawingPanelKind::SectionView,
+        }
+    );
+
     // Double-clicking an unknown hitbox returns None and sets an explicit error without fabricating a view.
     assert_eq!(rt.handle_drawing_canvas_click([25.0, 25.0], true), None);
     assert!(rt.status_message().contains("MissingView"));
