@@ -391,7 +391,7 @@ fn upsert_feature(
     Ok(())
 }
 
-const ALL_SPECS: [(PartFeatureKind, &'static PartSliceSpec); PartFeatureKind::ALL.len()] = [
+const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()] = [
     (PartFeatureKind::Extrude, &extrude::SPEC),
     (PartFeatureKind::Revolve, &revolve::SPEC),
     (PartFeatureKind::Sweep, &sweep::SPEC),

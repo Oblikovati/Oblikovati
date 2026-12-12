@@ -24,7 +24,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 
-const ALL_SPECS: [(DrawingCommandKind, &'static DrawingSliceSpec); DrawingCommandKind::ALL.len()] = [
+const ALL_SPECS: [(DrawingCommandKind, &DrawingSliceSpec); DrawingCommandKind::ALL.len()] = [
     (DrawingCommandKind::BaseView, &BASE_VIEW_SPEC),
     (DrawingCommandKind::ProjectedView, &PROJECTED_VIEW_SPEC),
     (DrawingCommandKind::SectionView, &SECTION_VIEW_SPEC),
@@ -74,7 +74,7 @@ const BASE_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-const PARENT_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+pub(super) const PARENT_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "derived_view",
     title: "Derived View",
     fields: &[

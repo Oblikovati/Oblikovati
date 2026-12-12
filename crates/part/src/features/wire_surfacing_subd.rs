@@ -27,6 +27,7 @@ use oblikovati_foundation::DomainError;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+type SubdCageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
 type SubdCageWithRef = (Vec<[f64; 3]>, Vec<Vec<usize>>, Option<SurfacingGeometryRef>);
 
 /// Parse `features.add` for F10 SubD kinds (`subdSurface`, `surfaceFromSubdiv`,
@@ -123,13 +124,12 @@ fn extract_cage_from_target(
     geom_ref: Option<&SurfacingGeometryRef>,
     patch: &crate::surfacing::primary_surfaces::NurbsSurfacePatch,
     kind: &str,
-) -> Result<(Vec<[f64; 3]>, Vec<Vec<usize>>), DomainError> {
+) -> Result<SubdCageTuple, DomainError> {
     if let Some(fid) = geom_ref.and_then(SurfacingGeometryRef::bound_feature_id)
         && let Ok(rec) = doc.features().get(fid)
+        && let Some(cage) = extract_cage_from_feature(doc, fid, rec.definition(), kind)?
     {
-        if let Some(cage) = extract_cage_from_feature(doc, fid, rec.definition(), kind)? {
-            return Ok(cage);
-        }
+        return Ok(cage);
     }
     patch_to_quad_cage(patch).map_err(|e| wire_err(kind, e))
 }
@@ -139,7 +139,7 @@ fn extract_cage_from_feature(
     fid: FeatureId,
     def: &PartFeatureDefinition,
     kind: &str,
-) -> Result<Option<(Vec<[f64; 3]>, Vec<Vec<usize>>)>, DomainError> {
+) -> Result<Option<SubdCageTuple>, DomainError> {
     match def {
         PartFeatureDefinition::Freeform(ff) => {
             let cage = freeform_to_subd_cage(&doc.to_eval_snapshot(), ff)

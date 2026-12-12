@@ -50,10 +50,10 @@ fn build_grid_triangles(nu: usize, nv: usize) -> Vec<[usize; 3]> {
     triangles
 }
 
+pub(crate) type CageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
+
 /// Build a quad SubD control cage from a [`NurbsSurfacePatch`]'s CV grid (minimum 2x2 grid).
-pub(crate) fn patch_to_quad_cage(
-    patch: &NurbsSurfacePatch,
-) -> Result<(Vec<[f64; 3]>, Vec<Vec<usize>>), String> {
+pub(crate) fn patch_to_quad_cage(patch: &NurbsSurfacePatch) -> Result<CageTuple, String> {
     let nu = patch.cv_grid.len();
     let nv = patch.cv_grid.first().map_or(0, Vec::len);
     if nu < 2 || nv < 2 {
@@ -130,8 +130,6 @@ fn find_upstream_mesh(
     };
     Some(mesh)
 }
-
-type CageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
 
 fn find_upstream_subd_cage(
     snapshot: &DocumentSnapshot,

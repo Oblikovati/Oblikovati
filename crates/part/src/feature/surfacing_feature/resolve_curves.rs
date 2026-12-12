@@ -119,10 +119,12 @@ fn refresh_section_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Resu
     Ok(())
 }
 
+type SectionPlaneSpec = ([f64; 3], [f64; 3], usize, usize);
+
 fn resolve_section_plane(
     curve: &NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
-) -> Result<Option<([f64; 3], [f64; 3], usize, usize)>, String> {
+) -> Result<Option<SectionPlaneSpec>, String> {
     if let Some(wp_ref) = ctx.work_plane_ref() {
         let (origin, normal) = resolve_work_plane_ref(ctx.snapshot, wp_ref)?;
         return Ok(Some((origin, normal, curve.degree.max(1), 25)));

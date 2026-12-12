@@ -2,7 +2,10 @@
 //! Declarative command-slice specs for Auxiliary, Break, Break Out, Slice, and Overlay
 //! drawing view commands (#4301, #4347).
 
-use super::spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint};
+use super::{
+    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+    spec_table::PARENT_VIEW_SECTIONS,
+};
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{
@@ -12,15 +15,6 @@ use oblikovati_api::{
     },
 };
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
-
-const AUXILIARY_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "derived_view",
-    title: "Derived View",
-    fields: &[
-        FieldBlueprint::selector("parent", "Parent View", SelectorKind::AnyEntity, 1, Some(1)),
-        FieldBlueprint::selector("location", "Placement", SelectorKind::AnyEntity, 1, Some(1)),
-    ],
-}];
 
 const VIEW_MODIFIER_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "view_modifier",
@@ -51,7 +45,7 @@ pub(super) const AUXILIARY_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List auxiliary views"),
         ],
     },
-    sections: AUXILIARY_VIEW_SECTIONS,
+    sections: PARENT_VIEW_SECTIONS,
     primary_quantity_id: None,
 };
 
