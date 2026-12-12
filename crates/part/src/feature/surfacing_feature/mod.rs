@@ -12,6 +12,8 @@ pub mod inputs;
 mod inputs_resolve;
 pub mod kinds;
 mod resolve;
+mod resolve_curves;
+mod resolve_mesh_subd;
 mod resolve_params;
 mod sketch_curves;
 #[cfg(test)]
@@ -27,8 +29,9 @@ pub use inputs::{
     ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,
     resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
 };
-pub use kinds::{SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
+pub use kinds::{CurveEditRecipe, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
 pub use resolve::apply_parameter_expressions;
+pub(crate) use resolve_mesh_subd::{patch_to_quad_cage, patch_to_triangle_mesh};
 
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;
@@ -360,6 +363,8 @@ pub struct SurfacingFeatureRecipe {
     pub operation: SurfacingOperation,
     #[serde(default, skip_serializing_if = "SurfacingInputRefs::is_empty")]
     pub input_refs: SurfacingInputRefs,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve_edit_recipe: Option<CurveEditRecipe>,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -398,10 +403,35 @@ impl SurfacingFeatureDefinition {
             version: 1,
             operation,
             input_refs,
+            curve_edit_recipe: None,
         };
         Ok(Self {
             recipe: std::sync::Arc::new(recipe),
         })
+    }
+
+    /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let def = def.with_curve_edit_recipe(CurveEditRecipe::Rebuild { degree: 3, spans: 4 });
+    /// ```
+    pub fn with_curve_edit_recipe(self, edit: CurveEditRecipe) -> Self {
+        let mut recipe = (*self.recipe).clone();
+        recipe.curve_edit_recipe = Some(edit);
+        Self {
+            recipe: std::sync::Arc::new(recipe),
+        }
+    }
+
+    /// Return the associative [`CurveEditRecipe`] persisted on this feature, if any.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let _recipe = def.curve_edit_recipe();
+    /// ```
+    pub fn curve_edit_recipe(&self) -> Option<&CurveEditRecipe> {
+        self.recipe.curve_edit_recipe.as_ref()
     }
 
     /// Validate and restore a surfacing feature from a persisted `.opd` recipe.

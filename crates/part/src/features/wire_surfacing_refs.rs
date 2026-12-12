@@ -5,6 +5,11 @@
 #[path = "wire_surfacing_refs_lookup.rs"]
 mod lookup;
 
+pub(super) use lookup::{
+    eval_length_expr, eval_scalar_expr, eval_scalar_expr_or, parse_canonical_points,
+    parse_continuity_str, parse_length_value, parse_scalar_length, parse_scalar_number,
+};
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -12,7 +17,7 @@ use crate::{
         non_parametric_base::BrepBodyModel,
         part::PartFeatureDefinition,
         surfacing_feature::{
-            SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
+            CurveEditRecipe, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
             SurfacingOperation, resolve_curve_ref, resolve_surface_body_ref,
         },
     },
@@ -21,7 +26,7 @@ use crate::{
     surfacing::{NurbsCurve3D, primary_surfaces::NurbsSurfacePatch},
 };
 use oblikovati_api::wire::featureargs::SurfacingEntityRef;
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_foundation::DomainError;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -46,11 +51,26 @@ pub(super) fn finalize_with_refs(
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
+    finalize_with_curve_recipe(doc, kind, requested, op, input_refs, None)
+}
+
+/// Validate, bind IDs, attach an optional associative [`CurveEditRecipe`], and construct a surfacing feature.
+pub(super) fn finalize_with_curve_recipe(
+    doc: &PartDocument,
+    kind: &str,
+    requested: Option<String>,
+    op: SurfacingOperation,
+    input_refs: SurfacingInputRefs,
+    curve_recipe: Option<CurveEditRecipe>,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
     let prefix = op.default_feature_prefix();
     let snap = doc.to_eval_snapshot();
-    let def = SurfacingFeatureDefinition::new_with_refs(op, input_refs)
+    let mut def = SurfacingFeatureDefinition::new_with_refs(op, input_refs)
         .map_err(|e| wire_err(kind, e))?
         .with_bound_ids(&snap);
+    if let Some(recipe) = curve_recipe {
+        def = def.with_curve_edit_recipe(recipe);
+    }
     let name = requested
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1));
@@ -84,8 +104,14 @@ pub(super) fn parse_entity_ref(
     Ok(parsed)
 }
 
-/// Resolve a surface field via canonical [`SurfacingEntityRef`], `(id_key, key_fields)`,
-/// or legacy inline `NurbsSurfacePatch` (`cvGrid`) for backward compatibility.
+/// Resolve a surface field with canonical [`SurfacingEntityRef`] as the primary path.
+///
+/// Resolution order guarantees `reads()` provenance is never silently skipped when a parent
+/// reference is supplied:
+/// 1. Explicit `SurfacingEntityRef` object under `ref_keys` (containing `featureId`/`referenceKey`/`bodyKey`).
+/// 2. Flat canonical `(id_key, key_fields)` fields (e.g. `targetFeatureId` + `targetFaceKey`/`targetBodyKey`).
+/// 3. Standalone inline `NurbsSurfacePatch` (`cvGrid`) ONLY when no document parent ref is provided
+///    (used for primitive/standalone authoring without an upstream feature to bind in `reads()`).
 pub(super) fn resolve_surface_field(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -95,23 +121,39 @@ pub(super) fn resolve_surface_field(
     key_fields: &[&str],
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
-    for &k in ref_keys {
-        if let Some(v) = obj.get(k).filter(|v| !v.is_null()) {
-            return resolve_surface_value(doc, eval, v, label);
-        }
+    if let Some(v) = find_entity_ref_value(obj, ref_keys) {
+        let sel = parse_entity_ref(v, label)?;
+        return resolve_surface_input(doc, eval, &sel, label);
     }
-    let built = build_flat_surface_ref(obj, id_key, key_fields)?;
-    resolve_surface_input(doc, eval, &built, label)
+    if let Ok(built) = build_flat_surface_ref(obj, id_key, key_fields) {
+        return resolve_surface_input(doc, eval, &built, label);
+    }
+    if let Some(v) = first_non_null_key(obj, ref_keys) {
+        return resolve_surface_value(doc, eval, v, label);
+    }
+    Err(wire_err(
+        label,
+        "canonical SurfacingEntityRef or (featureId, referenceKey/bodyKey)",
+    ))
 }
 
-/// Resolve a single JSON value as a canonical surface ref or legacy inline `NurbsSurfacePatch`.
+/// Resolve a single JSON value using canonical [`SurfacingEntityRef`] as the primary path.
+///
+/// Standalone inline `NurbsSurfacePatch` payloads (`cvGrid` with NO entity-ref keys) are accepted
+/// strictly for self-contained primitive/standalone authoring that has no upstream document body
+/// to bind in `reads()`. Any value carrying entity-ref keys always resolves through the evaluated
+/// entity table and binds `geom_ref`.
 pub(super) fn resolve_surface_value(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     value: &Value,
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
-    if is_inline_surface_patch(value) {
+    if has_entity_ref_keys(value) {
+        let sel = parse_entity_ref(value, label)?;
+        return resolve_surface_input(doc, eval, &sel, label);
+    }
+    if value.get("cvGrid").is_some() {
         let patch: NurbsSurfacePatch =
             serde_json::from_value(value.clone()).map_err(|e| wire_err(label, e))?;
         return Ok(ResolvedSurfaceInput {
@@ -175,14 +217,21 @@ pub(super) fn resolve_latest_surface_input(
     resolve_surface_input(doc, eval, &selector, label)
 }
 
-/// Resolve a JSON value as a canonical curve ref or legacy inline `NurbsCurve3D`.
+/// Resolve a JSON value using canonical [`SurfacingEntityRef`] as the primary path.
+///
+/// Standalone inline `NurbsCurve3D` (`controlPoints` with NO entity-ref keys) applies only when
+/// authoring from standalone geometry without an upstream document curve to record in `reads()`.
 pub(super) fn resolve_curve_value(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     value: &Value,
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
-    if is_inline_curve(value) {
+    if has_entity_ref_keys(value) {
+        let sel = parse_entity_ref(value, label)?;
+        return resolve_curve_input(doc, eval, &sel, label);
+    }
+    if value.get("controlPoints").is_some() {
         let curve: NurbsCurve3D =
             serde_json::from_value(value.clone()).map_err(|e| wire_err(label, e))?;
         return Ok(ResolvedCurveInput {
@@ -250,70 +299,6 @@ pub(super) fn resolve_curve_input(
     })
 }
 
-/// Parse an optional length number or parameter expression into working units (cm).
-pub(super) fn parse_scalar_length(
-    doc: &PartDocument,
-    p: &Value,
-    key: &str,
-    default: f64,
-) -> Result<f64, DomainError> {
-    let Some(v) = p.get(key).filter(|v| !v.is_null()) else {
-        return Ok(default);
-    };
-    parse_length_value(doc, v, key)
-}
-
-/// Parse a required length number or parameter expression into working units (cm).
-pub(super) fn parse_length_value(
-    doc: &PartDocument,
-    v: &Value,
-    label: &str,
-) -> Result<f64, DomainError> {
-    if let Some(n) = v.as_f64() {
-        return Ok(n);
-    }
-    let expr = v
-        .as_str()
-        .ok_or_else(|| wire_err(label, "number or length expression"))?;
-    let mut qty = doc
-        .parameters()
-        .evaluate_expression(expr.trim())
-        .map_err(|e| wire_err(label, e))?;
-    if qty.dimension == Dimension::Unitless {
-        qty = doc
-            .parameters()
-            .units()
-            .from_preferred(qty.value, Dimension::Length);
-    }
-    Ok(qty.value)
-}
-
-/// Parse an optional unitless number or parameter expression.
-pub(super) fn parse_scalar_number(
-    doc: &PartDocument,
-    p: &Value,
-    key: &str,
-    default: f64,
-    label: &str,
-) -> Result<f64, DomainError> {
-    let Some(v) = p.get(key).filter(|v| !v.is_null()) else {
-        return Ok(default);
-    };
-    if let Some(n) = v.as_f64() {
-        return Ok(n);
-    }
-    let expr = v
-        .as_str()
-        .ok_or_else(|| wire_err(label, "number or scalar expression"))?;
-    if expr.trim().is_empty() {
-        return Ok(default);
-    }
-    doc.parameters()
-        .evaluate_expression(expr.trim())
-        .map(|q| q.value)
-        .map_err(|e| wire_err(label, e))
-}
-
 pub(super) fn opt_name(p: &Value) -> Option<String> {
     opt_str(p, "name").map(str::to_owned)
 }
@@ -349,19 +334,23 @@ pub(super) fn opt_serde<T: DeserializeOwned>(p: &Value, key: &str) -> Option<T> 
     serde_json::from_value(v.clone()).ok()
 }
 
-fn has_entity_ref_keys(v: &Value) -> bool {
+pub(super) fn has_entity_ref_keys(v: &Value) -> bool {
     v.get("featureId").is_some()
         || v.get("referenceKey").is_some()
         || v.get("bodyKey").is_some()
         || v.get("sketchIndex").is_some()
 }
 
-fn is_inline_surface_patch(v: &Value) -> bool {
-    v.get("cvGrid").is_some() && !has_entity_ref_keys(v)
+fn find_entity_ref_value<'a>(obj: &'a Value, keys: &[&str]) -> Option<&'a Value> {
+    keys.iter()
+        .filter_map(|&k| obj.get(k))
+        .find(|v| !v.is_null() && has_entity_ref_keys(v))
 }
 
-fn is_inline_curve(v: &Value) -> bool {
-    v.get("controlPoints").is_some() && !has_entity_ref_keys(v)
+fn first_non_null_key<'a>(obj: &'a Value, keys: &[&str]) -> Option<&'a Value> {
+    keys.iter()
+        .filter_map(|&k| obj.get(k))
+        .find(|v| !v.is_null())
 }
 
 fn build_flat_surface_ref(
@@ -406,11 +395,34 @@ fn extract_flat_keys(obj: &Value, key_fields: &[&str]) -> (String, String) {
     (reference_key, body_key)
 }
 
-fn is_empty_ref(r: &SurfacingEntityRef) -> bool {
+pub(super) fn is_empty_ref(r: &SurfacingEntityRef) -> bool {
     r.feature_id == 0
         && r.reference_key.trim().is_empty()
         && r.body_key.trim().is_empty()
         && r.sketch_index.is_none()
+}
+
+/// Resolve canonical `(feature_id, reference_key, body_key)` first, falling back to `resolve_target_surface`.
+pub(super) fn resolve_canonical_target_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+    feature_id: u64,
+    reference_key: &str,
+    body_key: &str,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
+    let sel = SurfacingEntityRef {
+        feature_id,
+        reference_key: reference_key.trim().to_owned(),
+        body_key: body_key.trim().to_owned(),
+        sketch_index: None,
+        entity_id: 0,
+    };
+    if !is_empty_ref(&sel) {
+        return resolve_surface_input(doc, eval, &sel, label);
+    }
+    resolve_target_surface(doc, eval, p, label)
 }
 
 pub(super) fn resolve_target_surface(
@@ -435,4 +447,20 @@ pub(super) fn single_body_refs(geom_ref: Option<SurfacingGeometryRef>) -> Surfac
         body_refs: collect_refs([geom_ref]),
         ..Default::default()
     }
+}
+
+/// Return `true` when `p` supplies a canonical `(FeatureId, ReferenceKey)` or `SurfacingEntityRef` target.
+pub(super) fn has_target_surface_ref(p: &Value) -> bool {
+    let ref_keys = ["targetRef", "baseRef", "baseSurface"];
+    let flat_keys = [
+        "targetFeatureId",
+        "targetFaceKey",
+        "targetBodyKey",
+        "referenceKey",
+        "bodyKey",
+    ];
+    find_entity_ref_value(p, &ref_keys).is_some()
+        || flat_keys
+            .iter()
+            .any(|k| p.get(k).is_some_and(|v| !v.is_null()))
 }

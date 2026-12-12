@@ -228,41 +228,27 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
 
 fn build_control(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
     match field {
-        FieldBlueprint::Selector {
-            id,
-            label,
-            kind,
-            min_count,
-            max_count,
-        } => selector_control(id, label, kind, (min_count, max_count), values),
-        FieldBlueprint::Quantity {
-            id,
-            label,
-            dimension,
-            default_expr,
-        } => quantity_control(id, label, dimension, default_expr, values),
-        FieldBlueprint::Choice {
-            id,
-            label,
-            options,
-            default_selected,
-            radio,
-        } => choice_control(id, label, options, default_selected, radio, values),
-        FieldBlueprint::Toggle {
-            id,
-            label,
-            default_checked,
-        } => toggle_control(id, label, default_checked, values),
+        FieldBlueprint::Selector { .. } => selector_control(field, values),
+        FieldBlueprint::Quantity { .. } => quantity_control(field, values),
+        FieldBlueprint::Choice { .. } => choice_control(field, values),
+        FieldBlueprint::Toggle { .. } => toggle_control(field, values),
     }
 }
 
 fn selector_control(
-    id: &str,
-    label: &str,
-    kind: SelectorKind,
-    bounds: (usize, Option<usize>),
+    field: FieldBlueprint,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
+    let FieldBlueprint::Selector {
+        id,
+        label,
+        kind,
+        min_count,
+        max_count,
+    } = field
+    else {
+        unreachable!();
+    };
     let selected_count = match values.get(id) {
         Some(PanelValue::Selection(items)) => items.len(),
         _ => 0,
@@ -271,19 +257,25 @@ fn selector_control(
         id: id.into(),
         label: label.into(),
         kind,
-        min_count: bounds.0,
-        max_count: bounds.1,
+        min_count,
+        max_count,
         selected_count,
     }
 }
 
 fn quantity_control(
-    id: &str,
-    label: &str,
-    dimension: Dimension,
-    default_expr: &str,
+    field: FieldBlueprint,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
+    let FieldBlueprint::Quantity {
+        id,
+        label,
+        dimension,
+        default_expr,
+    } = field
+    else {
+        unreachable!();
+    };
     let expression = match values.get(id) {
         Some(PanelValue::Expression(expr)) => expr.clone(),
         _ => default_expr.into(),
@@ -298,32 +290,45 @@ fn quantity_control(
 }
 
 fn choice_control(
-    id: &str,
-    label: &str,
-    options: &[&str],
-    default_selected: &str,
-    radio: bool,
+    field: FieldBlueprint,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
+    let FieldBlueprint::Choice {
+        id,
+        label,
+        options,
+        default_selected,
+        radio,
+    } = field
+    else {
+        unreachable!();
+    };
     let selected = match values.get(id) {
         Some(PanelValue::Choice(choice)) => choice.clone(),
         _ => default_selected.into(),
     };
+    let options = options.iter().map(|s| (*s).into()).collect();
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
-        options: options.iter().map(|s| (*s).into()).collect(),
+        options,
         selected,
         radio,
     }
 }
 
 fn toggle_control(
-    id: &str,
-    label: &str,
-    default_checked: bool,
+    field: FieldBlueprint,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
+    let FieldBlueprint::Toggle {
+        id,
+        label,
+        default_checked,
+    } = field
+    else {
+        unreachable!();
+    };
     let checked = match values.get(id) {
         Some(PanelValue::Toggle(flag)) => *flag,
         _ => default_checked,

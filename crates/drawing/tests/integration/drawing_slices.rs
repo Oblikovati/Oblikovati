@@ -398,3 +398,34 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         DrawingCommandSlice::dispatch_wire(&mut wire_doc, None, METHOD_DRAWING_LIST_SHEETS, "{}")
             .unwrap();
 }
+
+#[test]
+fn all_nine_drawing_view_commands_resolve_clean_panel_specs() {
+    for command_id in [
+        "Drawing.BaseView",
+        "Drawing.ProjectedView",
+        "Drawing.SectionView",
+        "Drawing.DetailView",
+        "Drawing.AuxiliaryView",
+        "Drawing.BreakView",
+        "Drawing.BreakOutView",
+        "Drawing.SliceView",
+        "Drawing.OverlayView",
+    ] {
+        let slice = DrawingCommandSlice::from_command_id(command_id)
+            .unwrap_or_else(|| panic!("missing drawing slice for {command_id}"));
+        let Surface::Provided(panel) = slice.ui_panel_spec() else {
+            panic!("missing ui_panel_spec for {command_id}");
+        };
+        assert_eq!(panel.command_id, command_id);
+        assert!(!panel.sections.is_empty());
+        let edit = DrawingCommandSlice::panel_spec_for_command(
+            command_id,
+            ToolLaunchMode::Edit {
+                target_id: oblikovati_foundation::FeatureId::new(1).unwrap(),
+            },
+        )
+        .expect("edit panel spec");
+        assert!(edit.title.starts_with("Edit "), "{edit:?}");
+    }
+}

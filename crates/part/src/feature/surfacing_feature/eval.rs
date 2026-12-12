@@ -430,6 +430,7 @@ impl SurfacingOperation {
             | Self::AlignSurface { .. }
             | Self::RebuildSurface { .. }
             | Self::FairSurface { .. }
+            | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
             | Self::CvSculpt { .. } => true,
             Self::Curve3D { kind, .. } => matches!(

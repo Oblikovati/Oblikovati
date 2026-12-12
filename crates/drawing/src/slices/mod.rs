@@ -3,6 +3,7 @@
 
 mod spec;
 mod spec_table;
+mod spec_table_views;
 mod tool;
 mod wire;
 mod wire_annotations_ext;
@@ -36,6 +37,11 @@ pub enum DrawingCommandKind {
     ProjectedView,
     SectionView,
     DetailView,
+    AuxiliaryView,
+    BreakView,
+    BreakOutView,
+    SliceView,
+    OverlayView,
     AddSheet,
     SetModelReference,
     AddNote,
@@ -50,6 +56,11 @@ impl DrawingCommandKind {
         Self::ProjectedView,
         Self::SectionView,
         Self::DetailView,
+        Self::AuxiliaryView,
+        Self::BreakView,
+        Self::BreakOutView,
+        Self::SliceView,
+        Self::OverlayView,
         Self::AddSheet,
         Self::SetModelReference,
         Self::AddNote,
@@ -66,6 +77,34 @@ impl DrawingCommandKind {
     /// ```
     pub const fn command_id(self) -> &'static str {
         spec_for(self).meta.command_id
+    }
+
+    /// Resolve a canonical command identifier back into its [`DrawingCommandKind`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::DrawingCommandKind;
+    /// assert_eq!(
+    ///     DrawingCommandKind::from_command_id("Drawing.AuxiliaryView"),
+    ///     Some(DrawingCommandKind::AuxiliaryView)
+    /// );
+    /// ```
+    pub fn from_command_id(command_id: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|kind| kind.command_id() == command_id)
+    }
+
+    /// Return the interactive status-bar prompt for this drawing command slice.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::DrawingCommandKind;
+    /// assert!(!DrawingCommandKind::BaseView.prompt().is_empty());
+    /// ```
+    pub const fn prompt(self) -> &'static str {
+        spec_for(self).meta.prompt
     }
 }
 
@@ -100,6 +139,50 @@ impl DrawingCommandSlice {
             .copied()
             .map(Self::new)
             .collect()
+    }
+
+    /// Resolve a drawing command slice by canonical command identifier (e.g. `"Drawing.BaseView"`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::DrawingCommandSlice;
+    /// assert!(DrawingCommandSlice::from_command_id("Drawing.BreakView").is_some());
+    /// ```
+    pub fn from_command_id(command_id: &str) -> Option<Self> {
+        DrawingCommandKind::from_command_id(command_id).map(Self::new)
+    }
+
+    /// Build the [`PropertyPanelSpec`] for this drawing command in `Create` or `Edit` launch mode.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_drawing::{DrawingCommandKind, DrawingCommandSlice};
+    /// let spec = DrawingCommandSlice::new(DrawingCommandKind::BaseView)
+    ///     .panel_spec(ToolLaunchMode::Create);
+    /// assert_eq!(spec.command_id, "Drawing.BaseView");
+    /// ```
+    pub fn panel_spec(&self, mode: ToolLaunchMode) -> PropertyPanelSpec {
+        build_panel(spec_for(self.kind), mode, &BTreeMap::new())
+    }
+
+    /// Resolve a drawing command identifier directly into its [`PropertyPanelSpec`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_drawing::DrawingCommandSlice;
+    /// let spec = DrawingCommandSlice::panel_spec_for_command(
+    ///     "Drawing.OverlayView",
+    ///     ToolLaunchMode::Create,
+    /// );
+    /// assert!(spec.is_some());
+    /// ```
+    pub fn panel_spec_for_command(
+        command_id: &str,
+        mode: ToolLaunchMode,
+    ) -> Option<PropertyPanelSpec> {
+        Self::from_command_id(command_id).map(|slice| slice.panel_spec(mode))
     }
 
     /// Dispatch any canonical `drawing.*` wire request against a live [`DrawingDocument`].

@@ -289,10 +289,10 @@ fn route_add_surfacing_advanced_kind(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     match kind {
         "subdSurface" | "surfaceFromSubdiv" | "convertFreeformToNurbs" => {
-            crate::features::wire_surfacing_subd::wire_add_surfacing_subd(doc, kind, p)
+            crate::features::wire_surfacing_subd::wire_add_surfacing_subd(doc, eval, kind, p)
         }
         k if MESH_SURFACING_KINDS.contains(&k) => {
-            crate::features::wire_surfacing_mesh::wire_add_surfacing_mesh(doc, kind, p)
+            crate::features::wire_surfacing_mesh::wire_add_surfacing_mesh(doc, eval, kind, p)
         }
         k if DEFORM_SURFACING_KINDS.contains(&k) => {
             crate::features::wire_surfacing_deform::wire_add_surfacing_deform(doc, eval, kind, p)

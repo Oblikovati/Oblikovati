@@ -49,7 +49,7 @@ fn add_line_curve(
         METHOD_FEATURES_ADD,
         &json!({
             "kind": "cvCurve",
-            "args": { "name": name, "degree": 1, "controlPoints": [a, b] }
+            "args": { "name": name, "degree": 1, "points": [a, b] }
         }),
     );
     let key = body_key_for_last(doc, eval);
@@ -186,8 +186,8 @@ fn surfacing_in_place_edits_record_reads_and_supersede_consumed_bodies() {
             "args": {
                 "name": "CrownSculpt",
                 "targetFeatureId": base_id,
-                "targetBodyKey": base_key,
-                "offsets": [{ "uIndex": 1, "vIndex": 1, "deltaUvn": [0.0, 0.0, 0.5] }]
+                "targetFaceKey": base_key,
+                "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 0.5] }]
             }
         }),
     );
@@ -215,11 +215,11 @@ fn surfacing_in_place_edits_record_reads_and_supersede_consumed_bodies() {
             "args": {
                 "name": "Rebuild1",
                 "targetFeatureId": sculpt.id,
-                "targetBodyKey": sculpt_key,
-                "uDegree": 3,
-                "vDegree": 3,
-                "uSpans": 2,
-                "vSpans": 2
+                "targetFaceKey": sculpt_key,
+                "degreeU": 3,
+                "degreeV": 3,
+                "spansU": 2,
+                "spansV": 2
             }
         }),
     );
@@ -247,8 +247,8 @@ fn surfacing_in_place_edits_record_reads_and_supersede_consumed_bodies() {
             "args": {
                 "name": "Fair1",
                 "targetFeatureId": rebuilt.id,
-                "targetBodyKey": rebuilt_key,
-                "smoothingFactor": 0.4,
+                "targetFaceKey": rebuilt_key,
+                "smoothingFactor": "0.4",
                 "iterations": 4
             }
         }),
@@ -270,8 +270,8 @@ fn surfacing_in_place_edits_record_reads_and_supersede_consumed_bodies() {
                 "name": "Bend1",
                 "targetFeatureId": faired.id,
                 "targetBodyKey": fair_key,
-                "magnitude": 15.0,
-                "axis": 0
+                "magnitude": "15.0",
+                "axis": [1.0, 0.0, 0.0]
             }
         }),
     );
@@ -345,7 +345,7 @@ fn surfacing_wire_rejects_empty_refs_and_mismatched_feature_id() {
             "kind": "cvSculpt",
             "args": {
                 "baseSurface": empty_ref,
-                "offsets": [{ "uIndex": 0, "vIndex": 0, "deltaUvn": [0.0, 0.0, 1.0] }]
+                "deltas": [{ "u": 0, "v": 0, "delta": [0.0, 0.0, 1.0] }]
             }
         }),
     );

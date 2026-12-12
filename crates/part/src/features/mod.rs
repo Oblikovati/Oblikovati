@@ -53,6 +53,10 @@ mod edit_tests;
 mod tests;
 #[cfg(test)]
 mod wire_plane_ref_tests;
+#[cfg(test)]
+mod wire_surfacing_assoc_tests;
+#[cfg(test)]
+mod wire_surfacing_dto_tests;
 
 use crate::{
     document::PartDocument,
@@ -387,109 +391,80 @@ fn upsert_feature(
     Ok(())
 }
 
+const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()] = [
+    (PartFeatureKind::Extrude, &extrude::SPEC),
+    (PartFeatureKind::Revolve, &revolve::SPEC),
+    (PartFeatureKind::Sweep, &sweep::SPEC),
+    (PartFeatureKind::Loft, &loft::SPEC),
+    (PartFeatureKind::Fillet, &fillet::SPEC),
+    (PartFeatureKind::Chamfer, &chamfer::SPEC),
+    (PartFeatureKind::Draft, &draft::SPEC),
+    (PartFeatureKind::Hole, &hole::SPEC),
+    (PartFeatureKind::Shell, &shell::SPEC),
+    (PartFeatureKind::ThickenOffset, &thicken_offset::SPEC),
+    (PartFeatureKind::Combine, &combine::SPEC),
+    (PartFeatureKind::Split, &split::SPEC),
+    (PartFeatureKind::DirectEdit, &direct_edit::SPEC),
+    (PartFeatureKind::DeleteFace, &delete_face::SPEC),
+    (PartFeatureKind::ReplaceFace, &replace_face::SPEC),
+    (PartFeatureKind::Sculpt, &sculpt::SPEC),
+    (PartFeatureKind::MoveBody, &move_body::SPEC),
+    (PartFeatureKind::DeleteBody, &delete_body::SPEC),
+    (
+        PartFeatureKind::RectangularPattern,
+        &rectangular_pattern::SPEC,
+    ),
+    (PartFeatureKind::CircularPattern, &circular_pattern::SPEC),
+    (PartFeatureKind::Mirror, &mirror::SPEC),
+    (PartFeatureKind::WorkPlaneOffset, &work_plane::OFFSET_SPEC),
+    (
+        PartFeatureKind::WorkPlaneParallelThroughPoint,
+        &work_plane::PARALLEL_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneThroughThreePoints,
+        &work_plane::THREE_POINTS_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneLineThroughPoint,
+        &work_plane::LINE_POINT_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneNormalToAxis,
+        &work_plane::NORMAL_AXIS_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneAtAngleAboutAxis,
+        &work_plane::ANGLE_AXIS_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneThroughTwoAxes,
+        &work_plane::TWO_AXES_SPEC,
+    ),
+    (PartFeatureKind::WorkAxisLine, &work_axis::LINE_SPEC),
+    (
+        PartFeatureKind::WorkAxisThroughPoints,
+        &work_axis::THROUGH_POINTS_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPointCoordinates,
+        &work_point::COORDINATES_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPointAtReference,
+        &work_point::AT_REFERENCE_SPEC,
+    ),
+];
+
+const _: () = {
+    let mut i = 0;
+    while i < ALL_SPECS.len() {
+        assert!(ALL_SPECS[i].0 as usize == i);
+        i += 1;
+    }
+};
+
 /// Exhaustive compile-time dispatch covering 100% of `PartFeatureKind` variants (zero wildcards).
 pub(crate) const fn spec_for(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    use PartFeatureKind as K;
-    match kind {
-        K::Extrude | K::Revolve | K::Sweep | K::Loft => sketched_spec(kind),
-        K::Fillet
-        | K::Chamfer
-        | K::Draft
-        | K::Hole
-        | K::Shell
-        | K::ThickenOffset
-        | K::Combine
-        | K::Split
-        | K::DirectEdit
-        | K::DeleteFace
-        | K::ReplaceFace
-        | K::Sculpt
-        | K::MoveBody
-        | K::DeleteBody => mod_spec(kind),
-        K::RectangularPattern | K::CircularPattern | K::Mirror => pattern_spec(kind),
-        K::WorkPlaneOffset
-        | K::WorkPlaneParallelThroughPoint
-        | K::WorkPlaneThroughThreePoints
-        | K::WorkPlaneLineThroughPoint
-        | K::WorkPlaneNormalToAxis
-        | K::WorkPlaneAtAngleAboutAxis
-        | K::WorkPlaneThroughTwoAxes
-        | K::WorkAxisLine
-        | K::WorkAxisThroughPoints
-        | K::WorkPointCoordinates
-        | K::WorkPointAtReference => datum_spec(kind),
-    }
-}
-
-const fn datum_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    use PartFeatureKind as K;
-    match kind {
-        K::WorkAxisLine
-        | K::WorkAxisThroughPoints
-        | K::WorkPointCoordinates
-        | K::WorkPointAtReference => axis_point_spec(kind),
-        _ => plane_spec(kind),
-    }
-}
-
-const fn sketched_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    match kind {
-        PartFeatureKind::Extrude => &extrude::SPEC,
-        PartFeatureKind::Revolve => &revolve::SPEC,
-        PartFeatureKind::Sweep => &sweep::SPEC,
-        PartFeatureKind::Loft => &loft::SPEC,
-        _ => unreachable!(),
-    }
-}
-
-const fn mod_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    match kind {
-        PartFeatureKind::Fillet => &fillet::SPEC,
-        PartFeatureKind::Chamfer => &chamfer::SPEC,
-        PartFeatureKind::Draft => &draft::SPEC,
-        PartFeatureKind::Hole => &hole::SPEC,
-        PartFeatureKind::Shell => &shell::SPEC,
-        PartFeatureKind::ThickenOffset => &thicken_offset::SPEC,
-        PartFeatureKind::Combine => &combine::SPEC,
-        PartFeatureKind::Split => &split::SPEC,
-        PartFeatureKind::DirectEdit => &direct_edit::SPEC,
-        PartFeatureKind::DeleteFace => &delete_face::SPEC,
-        PartFeatureKind::ReplaceFace => &replace_face::SPEC,
-        PartFeatureKind::Sculpt => &sculpt::SPEC,
-        PartFeatureKind::MoveBody => &move_body::SPEC,
-        PartFeatureKind::DeleteBody => &delete_body::SPEC,
-        _ => unreachable!(),
-    }
-}
-
-const fn pattern_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    match kind {
-        PartFeatureKind::RectangularPattern => &rectangular_pattern::SPEC,
-        PartFeatureKind::CircularPattern => &circular_pattern::SPEC,
-        PartFeatureKind::Mirror => &mirror::SPEC,
-        _ => unreachable!(),
-    }
-}
-
-const fn plane_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    match kind {
-        PartFeatureKind::WorkPlaneOffset => &work_plane::OFFSET_SPEC,
-        PartFeatureKind::WorkPlaneParallelThroughPoint => &work_plane::PARALLEL_SPEC,
-        PartFeatureKind::WorkPlaneThroughThreePoints => &work_plane::THREE_POINTS_SPEC,
-        PartFeatureKind::WorkPlaneLineThroughPoint => &work_plane::LINE_POINT_SPEC,
-        PartFeatureKind::WorkPlaneNormalToAxis => &work_plane::NORMAL_AXIS_SPEC,
-        PartFeatureKind::WorkPlaneAtAngleAboutAxis => &work_plane::ANGLE_AXIS_SPEC,
-        PartFeatureKind::WorkPlaneThroughTwoAxes => &work_plane::TWO_AXES_SPEC,
-        _ => unreachable!(),
-    }
-}
-
-const fn axis_point_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
-    match kind {
-        PartFeatureKind::WorkAxisLine => &work_axis::LINE_SPEC,
-        PartFeatureKind::WorkAxisThroughPoints => &work_axis::THROUGH_POINTS_SPEC,
-        PartFeatureKind::WorkPointCoordinates => &work_point::COORDINATES_SPEC,
-        PartFeatureKind::WorkPointAtReference => &work_point::AT_REFERENCE_SPEC,
-        _ => unreachable!(),
-    }
+    ALL_SPECS[kind as usize].1
 }

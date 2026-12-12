@@ -9,15 +9,16 @@ use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
     resolve_work_plane_ref,
 };
+use super::resolve_curves::refresh_curve3d;
+use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
 use super::{
-    SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingInputRefs,
+    CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
     SurfacingOperation,
 };
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
-use crate::surfacing::trim_extend::surface_plane_section_curve;
 use std::collections::BTreeSet;
 
 impl SurfacingFeatureDefinition {
@@ -157,6 +158,7 @@ impl SurfacingFeatureDefinition {
                 refs,
                 snapshot: &part,
                 self_id,
+                curve_edit_recipe: self.recipe.curve_edit_recipe.as_ref(),
             };
             refresh_geometry_inputs(&mut op, &ctx)?;
         }
@@ -171,14 +173,15 @@ fn has_geometry_refs(refs: &SurfacingInputRefs) -> bool {
     !refs.sketch_curve_refs.is_empty() || !refs.body_refs.is_empty() || !refs.face_refs.is_empty()
 }
 
-struct ResolveCtx<'a> {
-    refs: &'a SurfacingInputRefs,
-    snapshot: &'a DocumentSnapshot,
-    self_id: Option<FeatureId>,
+pub(super) struct ResolveCtx<'a> {
+    pub(super) refs: &'a SurfacingInputRefs,
+    pub(super) snapshot: &'a DocumentSnapshot,
+    pub(super) self_id: Option<FeatureId>,
+    pub(super) curve_edit_recipe: Option<&'a CurveEditRecipe>,
 }
 
 impl<'a> ResolveCtx<'a> {
-    fn first_surf_ref(&self) -> Option<&'a SurfacingGeometryRef> {
+    pub(super) fn first_surf_ref(&self) -> Option<&'a SurfacingGeometryRef> {
         self.refs
             .body_refs
             .first()
@@ -200,7 +203,7 @@ impl<'a> ResolveCtx<'a> {
         (iter.next(), iter.next())
     }
 
-    fn work_plane_ref(&self) -> Option<&'a SurfacingGeometryRef> {
+    pub(super) fn work_plane_ref(&self) -> Option<&'a SurfacingGeometryRef> {
         self.refs
             .face_refs
             .iter()
@@ -209,7 +212,7 @@ impl<'a> ResolveCtx<'a> {
             .find(|r| matches!(r, SurfacingGeometryRef::WorkPlane { .. }))
     }
 
-    fn resolve_curves(&self) -> Result<Vec<NurbsCurve3D>, String> {
+    pub(super) fn resolve_curves(&self) -> Result<Vec<NurbsCurve3D>, String> {
         self.refs
             .sketch_curve_refs
             .iter()
@@ -224,7 +227,7 @@ impl<'a> ResolveCtx<'a> {
             .collect()
     }
 
-    fn first_curve(&self) -> Result<Option<NurbsCurve3D>, String> {
+    pub(super) fn first_curve(&self) -> Result<Option<NurbsCurve3D>, String> {
         Ok(self.resolve_curves()?.into_iter().next())
     }
 
@@ -394,6 +397,10 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
+        SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
+        SurfacingOperation::SubdSurface {
+            vertices, faces, ..
+        } => refresh_subd_surface(vertices, faces, ctx),
         _ => Ok(()),
     }
 }
@@ -431,39 +438,5 @@ fn refresh_trim_plane(
     let (o, n) = resolve_work_plane_ref(ctx.snapshot, wp)?;
     *origin = o;
     *normal = n;
-    Ok(())
-}
-
-fn refresh_curve3d(
-    kind: SurfacingCurveKind,
-    curve: &mut NurbsCurve3D,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    match kind {
-        SurfacingCurveKind::SectionCurve => refresh_section_curve(curve, ctx),
-        SurfacingCurveKind::ReverseCurve => refresh_reversed_curve(curve, ctx),
-        SurfacingCurveKind::CvCurve
-        | SurfacingCurveKind::EditPointCurve
-        | SurfacingCurveKind::KeypointCurve => refresh_single_curve(curve, ctx),
-        _ => Ok(()),
-    }
-}
-
-fn refresh_section_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let (Some(surf_ref), Some(wp_ref)) = (ctx.first_surf_ref(), ctx.work_plane_ref()) else {
-        return Ok(());
-    };
-    let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, surf_ref, ctx.self_id)?;
-    let (origin, normal) = resolve_work_plane_ref(ctx.snapshot, wp_ref)?;
-    *curve = surface_plane_section_curve(&patch, origin, normal, curve.degree.max(1), 25)
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-fn refresh_reversed_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let Some(c) = ctx.first_curve()? else {
-        return Ok(());
-    };
-    *curve = crate::surfacing::curve_tools::reverse_curve(&c);
     Ok(())
 }
