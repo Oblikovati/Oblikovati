@@ -181,3 +181,60 @@ fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         .expect_err("unknown workPlane id must fail");
     assert!(err_id.to_string().contains("999"), "{err_id}");
 }
+
+#[test]
+fn surfacing_symmetry_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
+    let (mut doc, mut eval, plane_id, _, _) = sample_doc_with_box_and_plane();
+    for plane_ref in [
+        format!("plane/{}", plane_id.0),
+        "MidPlane".into(),
+        "0".into(),
+        "origin/plane/xz".into(),
+        "XY".into(),
+    ] {
+        let req = json!({
+            "enabled": true,
+            "workPlaneRef": plane_ref,
+            "centerlineContinuity": "g1"
+        })
+        .to_string();
+        let res = crate::features::wire_surfacing::try_dispatch_surfacing(
+            &mut doc,
+            &mut eval,
+            oblikovati_api::wire::METHOD_SYMMETRY_SET,
+            &req,
+        )
+        .expect("method dispatched")
+        .unwrap_or_else(|e| panic!("symmetry.set with {plane_ref:?} failed: {e}"));
+        let parsed: serde_json::Value = serde_json::from_str(&res).unwrap();
+        assert_eq!(parsed["enabled"], true);
+    }
+
+    let realize_req = json!({ "workPlaneRef": "MidPlane", "stitch": false }).to_string();
+    let realized = crate::features::wire_surfacing::try_dispatch_surfacing(
+        &mut doc,
+        &mut eval,
+        oblikovati_api::wire::METHOD_SYMMETRY_REALIZE,
+        &realize_req,
+    )
+    .expect("method dispatched")
+    .expect("symmetry.realize on custom work plane name must succeed");
+    let parsed: serde_json::Value = serde_json::from_str(&realized).unwrap();
+    assert!(
+        !parsed["outputs"]["bodyKey"]
+            .as_str()
+            .unwrap_or("")
+            .is_empty()
+    );
+
+    let bad_req = json!({ "enabled": true, "workPlaneRef": "MissingSymPlane" }).to_string();
+    let err = crate::features::wire_surfacing::try_dispatch_surfacing(
+        &mut doc,
+        &mut eval,
+        oblikovati_api::wire::METHOD_SYMMETRY_SET,
+        &bad_req,
+    )
+    .expect("method dispatched")
+    .expect_err("unknown symmetry work plane must fail");
+    assert!(err.to_string().contains("MissingSymPlane"), "{err}");
+}

@@ -8,6 +8,7 @@ use crate::{
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
         FeatureId,
+        hole::HoleOriginPlane,
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
         surfacing_feature::{SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation},
@@ -18,6 +19,7 @@ use crate::{
             work_surfaces_snapshot,
         },
         wire_helpers::wire_err,
+        wire_plane_ref::{ResolvedPlaneRef, resolve_origin_or_work_plane},
         wire_surfacing_cv::parse_cv_sculpt_args,
         wire_surfacing_refs::{finalize_with_refs, opt_name, resolve_curve_value},
     },
@@ -352,10 +354,16 @@ fn resolve_mirror_source_key(
 fn normalize_plane_ref(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        "origin/plane/xz".into()
-    } else {
-        trimmed.to_ascii_lowercase()
+        return "origin/plane/xz".into();
     }
+    let lower = trimmed.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "xy" | "xz" | "yz" | "origin/plane/xy" | "origin/plane/xz" | "origin/plane/yz"
+    ) {
+        return lower;
+    }
+    trimmed.to_owned()
 }
 
 fn resolve_plane_frame(
@@ -363,32 +371,17 @@ fn resolve_plane_frame(
     eval: &mut PartEvaluationService,
     plane_ref: &str,
 ) -> Result<([f64; 3], [f64; 3]), DomainError> {
-    if let Some(frame) = origin_plane_frame(plane_ref) {
-        return Ok(frame);
-    }
-    let id = plane_ref
-        .strip_prefix("plane/")
-        .and_then(|s| s.parse::<u64>().ok())
-        .map(FeatureId)
-        .ok_or_else(|| {
-            wire_err(
-                "workPlaneRef",
-                format!("origin/plane/{{xy,xz,yz}} or plane/<id>, got {plane_ref:?}"),
-            )
-        })?;
-    let evaluated = eval.evaluate(doc)?;
-    let datum = evaluated
-        .datum_plane(id)
-        .map_err(|e| wire_err("workPlaneRef", e))?;
-    Ok((datum.recipe().origin, datum.normal()))
-}
-
-fn origin_plane_frame(plane_ref: &str) -> Option<([f64; 3], [f64; 3])> {
-    match plane_ref {
-        "origin/plane/xy" | "xy" => Some(([0.0; 3], [0.0, 0.0, 1.0])),
-        "origin/plane/xz" | "xz" => Some(([0.0; 3], [0.0, 1.0, 0.0])),
-        "origin/plane/yz" | "yz" => Some(([0.0; 3], [1.0, 0.0, 0.0])),
-        _ => None,
+    match resolve_origin_or_work_plane(doc, plane_ref, "workPlaneRef")? {
+        ResolvedPlaneRef::Origin(HoleOriginPlane::Xy) => Ok(([0.0; 3], [0.0, 0.0, 1.0])),
+        ResolvedPlaneRef::Origin(HoleOriginPlane::Xz) => Ok(([0.0; 3], [0.0, 1.0, 0.0])),
+        ResolvedPlaneRef::Origin(HoleOriginPlane::Yz) => Ok(([0.0; 3], [1.0, 0.0, 0.0])),
+        ResolvedPlaneRef::WorkPlane(id) => {
+            let evaluated = eval.evaluate(doc)?;
+            let datum = evaluated
+                .datum_plane(id)
+                .map_err(|e| wire_err("workPlaneRef", e))?;
+            Ok((datum.recipe().origin, datum.normal()))
+        }
     }
 }
 
