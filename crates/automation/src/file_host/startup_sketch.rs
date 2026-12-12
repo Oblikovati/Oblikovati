@@ -10,12 +10,12 @@ use oblikovati_model::{
 impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'a, O, W, F> {
     /// Share accepted Part settings; example: `host.with_part_preferences(preferences)`.
     pub fn with_part_preferences(mut self, preferences: &'a mut dyn PartPreferenceAccess) -> Self {
-        self.context.get_mut().part_preferences = Some(preferences);
+        self.context.get_mut().aux.part_preferences = Some(preferences);
         self
     }
     /// Supply the current origin projection choice; example: `host.with_startup_projection(true)`.
     pub fn with_startup_projection(mut self, project: bool) -> Self {
-        self.context.get_mut().startup_project_origin = project;
+        self.context.get_mut().aux.startup_project_origin = project;
         self
     }
 }
@@ -28,14 +28,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             return None;
         }
         let plane = self
+            .aux
             .part_preferences
             .as_deref()?
             .part_options()
             .startup_sketch_plane?;
         let project = self
+            .aux
             .sketch_preferences
             .as_deref()
-            .map_or(self.startup_project_origin, |store| {
+            .map_or(self.aux.startup_project_origin, |store| {
                 store.sketch_options().auto_project_origin
             });
         Some(DocumentSketchCreation {

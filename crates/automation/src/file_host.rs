@@ -83,39 +83,16 @@ pub struct FileHost<'a, O: TransactionObserver, W, F> {
     context: RefCell<FileContext<'a, O, W, F>>,
 }
 struct FileContext<'a, O: TransactionObserver, W, F> {
-    marking_menus: Option<&'a mut oblikovati_model::marking_menu::MarkingMenus>,
-    marking_store: Option<&'a mut dyn oblikovati_model::marking_menu::MarkingMenuPreferenceAccess>,
-    keymap: Option<&'a mut oblikovati_model::keymap::Keymap>,
-    keymap_store: Option<&'a mut dyn oblikovati_model::keymap::KeymapPreferenceAccess>,
-    color_schemes: Option<&'a mut oblikovati_model::color_scheme::ColorSchemeRegistry>,
-    themes: Option<&'a oblikovati_model::theme::ThemeLibrary>,
-    window_capture: Option<&'a mut dyn crate::WindowCaptureAccess>,
-    sketch_edit: Option<crate::SketchInspectionEdit>,
     files: &'a mut FileWorkspace<O, W, F>,
     source: &'a mut dyn GuidSource,
     version: &'a str,
     external: Option<&'a mut dyn ExternalAttachmentFiles>,
     observers: Option<&'a mut dyn DocumentObserverFactory<Observer = O>>,
-    sketch_construction: Option<SketchConstructionAccess<'a>>,
-    sketch_corner_construction: Option<(
-        &'a dyn oblikovati_model::sketch::SketchCornerConstruction,
-        oblikovati_model::sketch::SketchConstructionPolicy,
-    )>,
     part_topology: Option<&'a mut dyn crate::PartTopologyAccess<O, W, F>>,
-    part_view_display: Option<&'a mut dyn crate::PartViewDisplayAccess>,
-    assembly_display_limits: Option<(f64, f64)>,
-    assembly_producer: Option<Result<String, String>>,
     part_update: Option<&'a mut dyn crate::PartUpdateAccess<O, W, F>>,
-    extrusion: Option<&'a dyn crate::ExtrudeRegionAccess>,
-    fillet: Option<&'a dyn crate::FilletAccess>,
     drawing_views: Option<&'a dyn crate::DrawingViewProjectionAccess>,
-    sketch_preferences: Option<&'a mut dyn SketchPreferenceAccess>,
-    part_preferences: Option<&'a mut dyn PartPreferenceAccess>,
-    startup_project_origin: bool,
-    transient_brep: crate::brep_host::TransientBrepStore<'a>,
-    unified_ux: crate::unified_ux::UnifiedUxStore<'a>,
-    facet_cache: crate::body_queries::BodyFacetCache,
     ext: ext::FileHostExtState,
+    aux: builders::FileHostAux<'a>,
 }
 mod builders;
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
@@ -130,11 +107,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return reply;
         }
         if crate::marking_menu::METHODS.contains(&method) {
-            let FileContext {
+            let builders::FileHostAux {
                 marking_menus,
                 marking_store,
                 ..
-            } = &mut *context;
+            } = &mut context.aux;
             let menus = marking_menus.as_deref_mut().ok_or_else(|| {
                 Error(format!(
                     "marking menu call {method:?}: expected an injected menu owner"
@@ -151,11 +128,11 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return Ok(reply);
         }
         if crate::keymap::METHODS.contains(&method) {
-            let FileContext {
+            let builders::FileHostAux {
                 keymap,
                 keymap_store,
                 ..
-            } = &mut *context;
+            } = &mut context.aux;
             let keymap = keymap.as_deref_mut().ok_or_else(|| {
                 Error(format!(
                     "keymap call {method:?}: expected an injected application keymap"
@@ -172,7 +149,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return Ok(reply);
         }
         if crate::COLOR_SCHEME_METHODS.contains(&method) {
-            let registry = context.color_schemes.as_deref_mut().ok_or_else(|| Error(format!(
+            let registry = context.aux.color_schemes.as_deref_mut().ok_or_else(|| Error(format!(
                 "color scheme call {method:?}: expected an injected application palette registry"
             )))?;
             return oblikovati_assets::AssetWireService::apply_color_scheme(
@@ -180,7 +157,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             );
         }
         if crate::THEME_QUERY_METHODS.contains(&method) {
-            let library = context.themes.ok_or_else(|| {
+            let library = context.aux.themes.ok_or_else(|| {
                 Error(format!(
                     "theme call {method:?}: expected an injected application theme library"
                 ))
@@ -188,7 +165,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             return crate::ThemeQueryHost::new(library).call(method, request);
         }
         if crate::WINDOW_CAPTURE_METHODS.contains(&method) {
-            return crate::window_capture::apply(&mut context.window_capture, request);
+            return crate::window_capture::apply(&mut context.aux.window_capture, request);
         }
         if APPLICATION_PREFERENCE_METHODS.contains(&method) {
             return context.hud_options(method, request);
@@ -265,10 +242,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             let FileContext {
                 files,
                 part_topology,
-                fillet,
+                aux,
                 ..
             } = &mut *context;
-            return crate::feature_lifecycle::apply(files, part_topology, *fillet, method, request);
+            return crate::feature_lifecycle::apply(
+                files,
+                part_topology,
+                aux.fillet,
+                method,
+                request,
+            );
         }
         context.owned_command(method, request)
     }
@@ -355,7 +338,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             return self.add_feature(request);
         }
         if method == METHOD_FEATURES_SET_SUPPRESSED {
-            return crate::feature_suppression::apply(self.files, self.extrusion, request);
+            return crate::feature_suppression::apply(self.files, self.aux.extrusion, request);
         }
         if method == METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY {
             return crate::part_view_body_visibility::apply(
@@ -367,10 +350,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         if method == METHOD_PART_DESIGN_VIEWS_ACTIVATE {
             return self.activate_part_design_view(request);
         }
-        if method == METHOD_PART_DESIGN_VIEWS_COPY && self.part_view_display.is_some() {
+        if method == METHOD_PART_DESIGN_VIEWS_COPY && self.aux.part_view_display.is_some() {
             return crate::part_view_display::copy(
                 self.files,
-                &mut self.part_view_display,
+                &mut self.aux.part_view_display,
                 self.part_update
                     .as_deref()
                     .map(|owner| owner.resolution_policy())
@@ -423,7 +406,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             let routed = crate::part_view_transactions::apply(
                 self.files,
                 &mut self.part_topology,
-                &mut self.part_view_display,
+                &mut self.aux.part_view_display,
                 method,
                 request,
                 &mut pending_sync,
@@ -450,8 +433,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             return self.lifecycle_command(method, request);
         }
         FileQueryHost::new(self.files)
-            .with_sketch_edit(self.sketch_edit.clone())
-            .with_profile_policy(self.extrusion.and_then(|backend| backend.replay_policy()))
+            .with_sketch_edit(self.aux.sketch_edit.clone())
+            .with_profile_policy(
+                self.aux
+                    .extrusion
+                    .and_then(|backend| backend.replay_policy()),
+            )
             .call(method, request)
     }
 }

@@ -14,7 +14,7 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
         constructor: &'a dyn oblikovati_model::sketch::SketchCornerConstruction,
         policy: SketchConstructionPolicy,
     ) -> Self {
-        self.context.get_mut().sketch_corner_construction = Some((constructor, policy));
+        self.context.get_mut().aux.sketch_corner_construction = Some((constructor, policy));
         self
     }
     /// Supply geometry construction on this owner; example: `host.with_sketch_construction(&backend,policy)`.
@@ -23,7 +23,7 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
         constructor: &'a dyn SketchCircleConstruction,
         policy: SketchConstructionPolicy,
     ) -> Self {
-        self.context.get_mut().sketch_construction = Some(SketchConstructionAccess {
+        self.context.get_mut().aux.sketch_construction = Some(SketchConstructionAccess {
             constructor,
             policy,
         });

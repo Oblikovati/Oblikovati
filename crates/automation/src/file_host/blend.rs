@@ -13,8 +13,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     .map(|owner| owner as &mut dyn crate::PartUpdateAccess<O, W, F>),
             };
         if args.kind == featureargs::KIND_FILLET {
-            return crate::fillet::apply_wire(self.files, self.fillet, replay, args);
+            return crate::fillet::apply_wire(self.files, self.aux.fillet, replay, args);
         }
-        crate::chamfer::apply(self.files, self.fillet, replay, args)
+        crate::chamfer::apply(self.files, self.aux.fillet, replay, args)
     }
 }

@@ -88,17 +88,30 @@ fn apply_sketch_scale(
     req: ScaleRequest<'_>,
     reservations: Option<&mut RecipeReservations<'_>>,
 ) -> Result<Vec<SketchEntityId>, SketchError> {
-    let ScaleRequest {
-        base,
-        factor,
-        options: scale_options,
-        solve_options,
-    } = req;
+    validate_scale_factor(req.factor)?;
+    let geometry = prepare_scale_geometry(snapshot, sketch, entities, req.options, reservations)?;
+    if req.factor == 0.0 {
+        return apply_zero_scale(snapshot, sketch, geometry, entities, req);
+    }
+    apply_scale_with_factor(snapshot, sketch, geometry, entities, req)
+}
+
+fn validate_scale_factor(factor: f64) -> Result<(), SketchError> {
     if !factor.is_finite() || factor < 0.0 {
         return Err(SketchError::Definition(format!(
             "scale factor {factor:?}: expected a finite non-negative scale factor"
         )));
     }
+    Ok(())
+}
+
+fn prepare_scale_geometry(
+    snapshot: &DocumentSnapshot,
+    sketch: DocumentSketchId,
+    entities: &[SketchEntityId],
+    scale_options: &SketchScaleOptions,
+    reservations: Option<&mut RecipeReservations<'_>>,
+) -> Result<Sketch2D, SketchError> {
     let mut geometry = snapshot.sketches.get(sketch)?.geometry().clone();
     for id in &scale_options.remove_constraints {
         if geometry.constraints().iter().any(|c| c.id == *id) {
@@ -110,26 +123,7 @@ fn apply_sketch_scale(
     {
         geometry.detach_shared_points(entities, &mut || ids.allocate_sketch_entity())?;
     }
-    if factor == 0.0 {
-        return apply_zero_scale(
-            snapshot,
-            sketch,
-            geometry,
-            entities,
-            base,
-            scale_options,
-            solve_options,
-        );
-    }
-    apply_scale_with_factor(
-        snapshot,
-        sketch,
-        geometry,
-        entities,
-        (base, factor),
-        scale_options,
-        solve_options,
-    )
+    Ok(geometry)
 }
 
 fn apply_scale_with_factor(
@@ -137,20 +131,21 @@ fn apply_scale_with_factor(
     sketch: DocumentSketchId,
     mut geometry: Sketch2D,
     entities: &[SketchEntityId],
-    (base, factor): ([f64; 2], f64),
-    scale_options: &SketchScaleOptions,
-    solve_options: SolveOptions,
+    req: ScaleRequest<'_>,
 ) -> Result<Vec<SketchEntityId>, SketchError> {
     let driving_params = driving_length_parameters(&geometry, entities);
-    if scale_options.relax_dimensions {
+    if req.options.relax_dimensions {
         relax_length_parameters(
             snapshot,
             &driving_params,
-            factor,
-            scale_options.relax_non_equation_only,
+            req.factor,
+            req.options.relax_non_equation_only,
         )?;
     }
-    let transform = SketchSelectionTransform::Scale { base, factor };
+    let transform = SketchSelectionTransform::Scale {
+        base: req.base,
+        factor: req.factor,
+    };
     let selected = geometry.transform_entities(entities, transform)?;
     let solved = solve_scaled_geometry(
         snapshot,
@@ -158,7 +153,7 @@ fn apply_scale_with_factor(
         &geometry,
         &selected,
         transform,
-        solve_options,
+        req.solve_options,
         !driving_params.is_empty(),
     )?;
     snapshot.sketches.replace_geometry(sketch, solved)?;
@@ -170,9 +165,7 @@ fn apply_zero_scale(
     sketch: DocumentSketchId,
     mut geometry: Sketch2D,
     entities: &[SketchEntityId],
-    base: [f64; 2],
-    scale_options: &SketchScaleOptions,
-    solve_options: SolveOptions,
+    req: ScaleRequest<'_>,
 ) -> Result<Vec<SketchEntityId>, SketchError> {
     let closed_conics: Vec<SketchEntityId> = entities
         .iter()
@@ -191,15 +184,11 @@ fn apply_zero_scale(
         snapshot.sketches.replace_geometry(sketch, geometry)?;
         return Ok(Vec::new());
     }
-    apply_scale_with_factor(
-        snapshot,
-        sketch,
-        geometry,
-        &remaining,
-        (base, ZERO_COLLAPSE_FACTOR),
-        scale_options,
-        solve_options,
-    )
+    let collapsed = ScaleRequest {
+        factor: ZERO_COLLAPSE_FACTOR,
+        ..req
+    };
+    apply_scale_with_factor(snapshot, sketch, geometry, &remaining, collapsed)
 }
 
 fn solve_scaled_geometry(
