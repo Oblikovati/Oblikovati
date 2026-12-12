@@ -13,11 +13,13 @@ pub mod a11y;
 pub mod areas;
 mod binary_locator;
 pub mod driver;
+mod driver_transport;
 pub mod input;
 pub mod input_actions;
 mod process_pool;
 pub mod report;
 pub mod snapshot;
+pub mod step_bindings;
 pub mod steps;
 pub mod wait;
 pub mod world;
@@ -42,6 +44,7 @@ pub use input_actions::{
 };
 pub use report::{BddRunReport, write_bdd_run_report};
 pub use snapshot::{is_strict_pinned, resolve_verified_root};
+pub use step_bindings::{StepBindingSummary, evaluate_step_bindings, evaluate_step_bindings_with};
 pub use wait::{PumpOutcome, PumpTimeoutError, pump_until};
 pub use world::{
     AssemblyBddState, BddWorld, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
@@ -51,6 +54,12 @@ use cucumber::{World as _, WriterExt as _, gherkin::Scenario, writer, writer::St
 use std::path::{Path, PathBuf};
 
 /// Run all ported pinned `MCAD-Scenarios` for `area`, enforcing `OBK_BDD_REQUIRE_PINNED=1`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, run_area_scenarios};
+/// run_area_scenarios(BddArea::Sketch).unwrap();
+/// ```
 pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
     let checkout_root = snapshot::resolve_verified_root()?;
     let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();
@@ -65,6 +74,12 @@ pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
 }
 
 /// Run the fast step-binding diagnostic for `area`, writing `step-bindings.json` to `OBK_BDD_REPORTS`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, run_area_step_diagnostic};
+/// let _diag = run_area_step_diagnostic(BddArea::Sketch).unwrap();
+/// ```
 pub fn run_area_step_diagnostic(area: BddArea) -> Result<StepBindingDiagnostic, String> {
     let checkout_root = snapshot::resolve_verified_root()?;
     let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();

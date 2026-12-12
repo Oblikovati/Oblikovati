@@ -22,6 +22,14 @@ pub struct BddRunReport {
 
 impl BddRunReport {
     /// Construct a version-1 black-box run summary report for `area`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::{BddArea, BddRunReport};
+    /// use std::path::Path;
+    /// let r = BddRunReport::new(BddArea::Sketch, Path::new("a.feature"), None, 1, 0, 0, 0, Path::new("oblikovati"), vec![]);
+    /// assert!(r.passed());
+    /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         area: BddArea,
@@ -49,6 +57,14 @@ impl BddRunReport {
     }
 
     /// True iff at least one step passed and zero steps failed, skipped, or failed parsing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::{BddArea, BddRunReport};
+    /// use std::path::Path;
+    /// let r = BddRunReport::new(BddArea::Sketch, Path::new("a.feature"), None, 0, 1, 0, 0, Path::new("oblikovati"), vec![]);
+    /// assert!(!r.passed());
+    /// ```
     pub fn passed(&self) -> bool {
         self.passed_steps > 0
             && self.failed_steps == 0
@@ -58,6 +74,14 @@ impl BddRunReport {
 }
 
 /// Write `report` as pretty JSON to `<report_dir>/<area>-run-summary.json`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, BddRunReport, write_bdd_run_report};
+/// use std::path::Path;
+/// let r = BddRunReport::new(BddArea::Sketch, Path::new("a.feature"), None, 1, 0, 0, 0, Path::new("oblikovati"), vec![]);
+/// let _out = write_bdd_run_report(Path::new("/tmp/reports"), &r).unwrap();
+/// ```
 pub fn write_bdd_run_report(report_dir: &Path, report: &BddRunReport) -> Result<PathBuf, String> {
     std::fs::create_dir_all(report_dir)
         .map_err(|e| format!("create report dir {}: {e}", report_dir.display()))?;

@@ -299,6 +299,33 @@ class NativeCargoRunTests(unittest.TestCase):
                 )
             self.assertEqual(log.read_text(), "prior evidence\n")
 
+    def test_capture_rejects_poisoned_path_shim_and_workspace_cargo_config(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            reports = Path(folder) / "reports"
+            reports.mkdir()
+            shim_dir = Path(folder) / "bin"
+            shim_dir.mkdir()
+            shim = shim_dir / "rustc"
+            shim.write_bytes(b"#!/bin/sh\nexec /usr/bin/rustc \"$@\"\n")
+            shim.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "script wrapper shim"):
+                NativeCargoRun(Path(self.repo.name), "application", self.commit, FakeCargoProcess)(
+                    reports, {"OBK_BDD_REPORTS": str(reports), "PATH": str(shim_dir)}
+                )
+
+        root = Path(self.repo.name)
+        (root / ".cargo").mkdir(exist_ok=True)
+        (root / ".cargo" / "config.toml").write_text('[build]\nrustc-wrapper = "sccache"\n')
+        self.git("add", ".cargo/config.toml")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "poison config")
+        poisoned_commit = self.git("rev-parse", "HEAD").strip()
+        with tempfile.TemporaryDirectory() as folder:
+            reports = Path(folder)
+            with self.assertRaisesRegex(ValueError, "rustc-wrapper|approved capture setting"):
+                NativeCargoRun(root, "application", poisoned_commit, FakeCargoProcess)(
+                    reports, {"OBK_BDD_REPORTS": str(reports)}
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

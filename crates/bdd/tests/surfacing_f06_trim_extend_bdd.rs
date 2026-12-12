@@ -4,6 +4,9 @@
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+mod common;
+
+use common::call;
 use oblikovati_api::wire::{
     METHOD_DOCUMENTS_CREATE, METHOD_DOCUMENTS_OPEN, METHOD_DOCUMENTS_SAVE_AS, METHOD_FEATURES_ADD,
     METHOD_FEATURES_GET, METHOD_TRANSACTION_REDO, METHOD_TRANSACTION_UNDO,
@@ -11,14 +14,6 @@ use oblikovati_api::wire::{
 use oblikovati_bdd::{AppProcess, LaunchMode};
 use serde_json::{Value, json};
 use tempfile::TempDir;
-
-fn call(proc: &AppProcess, method: &str, payload: Value) -> Value {
-    let raw = serde_json::to_vec(&payload).expect("encode");
-    let reply = proc
-        .call_wire(method, &raw)
-        .unwrap_or_else(|e| panic!("live {method} failed: {e}"));
-    serde_json::from_slice(&reply).expect("decode")
-}
 
 fn planar_patch() -> Value {
     json!({

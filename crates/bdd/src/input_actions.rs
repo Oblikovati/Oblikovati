@@ -2,7 +2,9 @@
 //! Extended native OS pointer (`double_click`, `right_click`, `drag`) and keyboard
 //! (`key_tap`, `key_combo`, `type_text`) actions with strict provenance recording (#4301).
 
-use crate::input::{InputChannelProvenance, InputProvenanceLedger, NativeOsInput};
+use crate::input::NativeOsInput;
+#[cfg(target_os = "linux")]
+use crate::input::{InputChannelProvenance, InputProvenanceLedger};
 #[cfg(target_os = "linux")]
 use crate::input::{x11_connect, xtest_click_button, xtest_move};
 #[cfg(target_os = "linux")]
@@ -19,6 +21,12 @@ pub const KEYSYM_CONTROL_L: u32 = 0xFFE3;
 pub const KEYSYM_ALT_L: u32 = 0xFFE9;
 
 /// Linearly interpolate drag points from `from` to `to` across `steps >= 1` segments.
+///
+/// # Example
+/// ```
+/// use oblikovati_bdd::interpolate_drag_points;
+/// assert_eq!(interpolate_drag_points([0, 0], [10, 0], 2), vec![[5, 0], [10, 0]]);
+/// ```
 pub fn interpolate_drag_points(from: [i16; 2], to: [i16; 2], steps: usize) -> Vec<[i16; 2]> {
     let n = steps.max(1);
     (1..=n)
@@ -32,6 +40,12 @@ pub fn interpolate_drag_points(from: [i16; 2], to: [i16; 2], steps: usize) -> Ve
 }
 
 /// Map a printable ASCII character into `(x11_keysym, needs_shift)`.
+///
+/// # Example
+/// ```
+/// use oblikovati_bdd::ascii_to_keysym;
+/// assert_eq!(ascii_to_keysym('A').unwrap(), (b'A' as u32, true));
+/// ```
 pub fn ascii_to_keysym(ch: char) -> Result<(u32, bool), String> {
     if !ch.is_ascii() || ch.is_ascii_control() {
         return Err(format!("type_text char {ch:?}: expected printable ASCII"));
@@ -66,6 +80,12 @@ pub fn ascii_to_keysym(ch: char) -> Result<(u32, bool), String> {
 
 /// Resolve a symbolic key name (`"Return"`, `"Escape"`, `"Tab"`, `"BackSpace"`, `"Delete"`,
 /// `"Ctrl"`, `"Shift"`, `"Alt"`, or single ASCII character) to an X11 keysym.
+///
+/// # Example
+/// ```
+/// use oblikovati_bdd::{KEYSYM_RETURN, named_key_keysym};
+/// assert_eq!(named_key_keysym("Return").unwrap(), KEYSYM_RETURN);
+/// ```
 pub fn named_key_keysym(name: &str) -> Result<u32, String> {
     match name.trim().to_ascii_lowercase().as_str() {
         "return" | "enter" => Ok(KEYSYM_RETURN),
@@ -77,7 +97,10 @@ pub fn named_key_keysym(name: &str) -> Result<u32, String> {
         "ctrl" | "control" => Ok(KEYSYM_CONTROL_L),
         "alt" => Ok(KEYSYM_ALT_L),
         other if other.chars().count() == 1 => {
-            let ch = other.chars().next().expect("single char");
+            let ch = other
+                .chars()
+                .next()
+                .ok_or_else(|| format!("key name {other:?}: expected single character"))?;
             Ok(ascii_to_keysym(ch)?.0)
         }
         other => Err(format!("unknown key name {other:?}")),
@@ -86,6 +109,13 @@ pub fn named_key_keysym(name: &str) -> Result<u32, String> {
 
 impl NativeOsInput {
     /// Send a real left double-click at screen coordinates `[x, y]` through X11 XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_double_click(&mut ledger, [100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_double_click(
         ledger: &mut InputProvenanceLedger,
@@ -105,6 +135,13 @@ impl NativeOsInput {
     }
 
     /// Send a real right mouse click (button 3) at screen coordinates `[x, y]` through X11 XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_right_click(&mut ledger, [100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_right_click(
         ledger: &mut InputProvenanceLedger,
@@ -122,6 +159,13 @@ impl NativeOsInput {
     }
 
     /// Send a real left-button pointer drag from `from` to `to` across `steps` motion frames.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_drag(&mut ledger, [100, 100], [140, 120], 4);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_drag(
         ledger: &mut InputProvenanceLedger,
@@ -155,12 +199,26 @@ impl NativeOsInput {
     }
 
     /// Tap a single key by X11 keysym (`KEYSYM_RETURN`, `KEYSYM_ESCAPE`, etc.) through XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, KEYSYM_ESCAPE, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_key_tap(&mut ledger, KEYSYM_ESCAPE);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_key_tap(ledger: &mut InputProvenanceLedger, keysym: u32) -> Result<(), String> {
         Self::x11_key_combo(ledger, &[], keysym)
     }
 
     /// Press modifier keysyms, tap `keysym`, then release modifiers through XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, KEYSYM_CONTROL_L, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_key_combo(&mut ledger, &[KEYSYM_CONTROL_L], b'z' as u32);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_key_combo(
         ledger: &mut InputProvenanceLedger,
@@ -180,6 +238,13 @@ impl NativeOsInput {
     }
 
     /// Type a printable ASCII text string into the focused X11 window through XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_type_text(&mut ledger, "10,10");
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_type_text(ledger: &mut InputProvenanceLedger, text: &str) -> Result<(), String> {
         use x11rb::connection::Connection;

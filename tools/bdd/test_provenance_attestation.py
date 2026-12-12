@@ -12,7 +12,7 @@ import unittest
 
 from behavior_evidence import StaleEvidence, check_receipt_integrity, verify_receipt
 from behavior_ledger import reconcile_row, summarize
-from provenance_attestation import sign_attestation
+from provenance_attestation import sign_attestation, verify_provenance
 from provenance_policy import ATTESTATION_SCHEMA_V1, TrustPolicy, load_trust_policy, parse_trust_policy
 from test_behavior_evidence import EvidenceFixture
 
@@ -71,14 +71,34 @@ class AttestedFixture:
             "renderer": "Vulkan",
             "network_isolated": True,
             "ignored_files_excluded": True,
+            "clean_env_verified": True,
             "build_env": {"CARGO_NET_OFFLINE": "true", "LC_ALL": "C"},
+            "toolchain": {
+                "rustc": {"sha256": "1" * 64},
+                "cargo": {"sha256": "2" * 64},
+            },
             "source_commit": "app",
             "source_tree_sha256": "c" * 64,
             "cargo_lock_sha256": lock_sha,
             "dependency_tree_sha256": "d" * 64,
             "runner_sha256": "e" * 64,
             "desktop_sha256": "f" * 64,
-            "execution": {"runner_sha256": "e" * 64, "desktop_sha256": "f" * 64},
+            "execution": {
+                "runner_sha256": "e" * 64,
+                "desktop_sha256": "f" * 64,
+                "runner_running_image": {
+                    "dev": 42,
+                    "inode": 1001,
+                    "sha256": "e" * 64,
+                    "deleted": False,
+                },
+                "desktop_running_image": {
+                    "dev": 42,
+                    "inode": 1002,
+                    "sha256": "f" * 64,
+                    "deleted": False,
+                },
+            },
             "scenario_id": self.evidence.row["id"],
             "scenario_revision": "source",
             "source_sha256": self.evidence.row["source_sha256"],
@@ -240,6 +260,52 @@ class ProvenanceAttestationTests(unittest.TestCase):
             duplicate["builders"] = builders + builders
             with self.assertRaisesRegex(ValueError, "duplicate key_id"):
                 parse_trust_policy(duplicate)
+
+    def test_verify_provenance_rejects_omitted_fields_and_cargo_config_poisoning(self) -> None:
+        omitted_cases = [
+            ("toolchain", "toolchain"),
+            ("clean_env_verified", "clean_env_verified"),
+            ("build_image_digest", "build_image_digest"),
+            ("runtime_image_digest", "runtime_image_digest"),
+            ("runner_sha256", "runner_sha256"),
+            ("desktop_sha256", "desktop_sha256"),
+        ]
+        for field, pattern in omitted_cases:
+            with tempfile.TemporaryDirectory() as folder:
+                fx = AttestedFixture(Path(folder), self.priv_pem, self.pub_pem)
+                payload = fx.payload()
+                payload.pop(field)
+                envelope = sign_attestation(payload, self.priv_pem, "ci-builder-linux-1")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    verify_provenance(
+                        fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                    )
+
+        for key in ("runner_running_image", "desktop_running_image"):
+            with tempfile.TemporaryDirectory() as folder:
+                fx = AttestedFixture(Path(folder), self.priv_pem, self.pub_pem)
+                payload = fx.payload()
+                execution = dict(payload["execution"])  # type: ignore[arg-type]
+                execution.pop(key)
+                payload["execution"] = execution
+                envelope = sign_attestation(payload, self.priv_pem, "ci-builder-linux-1")
+                with self.assertRaisesRegex(ValueError, key):
+                    verify_provenance(
+                        fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                    )
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            fx = AttestedFixture(root, self.priv_pem, self.pub_pem)
+            (root / ".cargo").mkdir()
+            (root / ".cargo" / "config.toml").write_text(
+                '[build]\nrustc-wrapper = "sccache"\n', encoding="utf-8"
+            )
+            envelope = sign_attestation(fx.payload(), self.priv_pem, "ci-builder-linux-1")
+            with self.assertRaisesRegex(ValueError, "rustc-wrapper"):
+                verify_provenance(
+                    fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from capture_dependency_stage import stage_capture_dependencies, require_same_ca
 from capture_source_config import read_capture_source_config, require_same_source_config
 from capture_manifest_check import read_capture_manifests, require_same_manifests
 from functools import partial
+from provenance_attestation import audit_capture_host_provenance
 from behavior_evidence import locked_revision
 from behavior_ledger import (
     CLASSIFICATIONS,
@@ -63,10 +64,12 @@ class NativeCargoRun:
         source_config = read_capture_source_config(source)
         manifests = read_capture_manifests(source)
         build_environment = capture_build_environment(folder, environment)
+        audit_capture_host_provenance(source, build_environment)
         lock = stage_capture_dependencies(source, environment, build_environment)
         with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as output:
             status = self._stream_native(source, build_environment, output)
             reject_ancestor_cargo_configs(source)
+            audit_capture_host_provenance(source, build_environment)
             require_same_source_config(source, source_config)
             require_same_manifests(source, manifests)
             require_same_capture_lock(source, lock)

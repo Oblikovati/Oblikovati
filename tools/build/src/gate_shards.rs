@@ -6,7 +6,7 @@ use crate::{
     coverage::has_bdd_package,
     dependencies, nextest,
     process::{BuildResult, Runner},
-    quality,
+    quality, slice_audit,
     tree::write_text,
 };
 use serde::Serialize;
@@ -85,6 +85,7 @@ pub(crate) fn gate_merge(root: &Path, runner: &dyn Runner, shards_dir: &Path) ->
         "Archguard",
         quality::gate_archguard(root, runner),
     );
+    quality::record_gate_failure(&mut failures, "Slice audit", slice_audit::run(root, runner));
     quality::record_gate_failure(
         &mut failures,
         "BDD ledger",
@@ -247,5 +248,44 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let error = merge_lcov_dir(dir.path()).unwrap_err();
         assert!(error.contains("expected at least one .lcov shard file"));
+    }
+
+    #[test]
+    fn gate_merge_enforces_slice_audit_invariants() {
+        use crate::{process::tests::FakeRunner, tree::tests::FixtureTree};
+        let tree = FixtureTree::new();
+        tree.put("Cargo.toml", "[package]\nname = \"fixture\"\n");
+        tree.put("release.toml", include_str!("../../../release.toml"));
+        tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+        tree.put(
+            "crates/demo/src/lib.rs",
+            "pub fn bad() { let _ = ShortcutChord::parse(\"x\"); }\n",
+        );
+        let shards = tempfile::tempdir().unwrap();
+        let runner = FakeRunner::default();
+        let metadata = serde_json::json!({
+            "workspace_root": tree.root(),
+            "workspace_members": ["fixture"],
+            "packages": [{
+                "id": "fixture",
+                "name": "fixture",
+                "manifest_path": tree.root().join("Cargo.toml"),
+                "license": "GPL-2.0-only",
+                "dependencies": [],
+                "targets": []
+            }]
+        })
+        .to_string();
+        runner.replies.borrow_mut().extend([
+            Ok(metadata),
+            Ok("rustc 1.99.0 (test)\n".into()),
+            Ok("kache 2.0.0\n".into()),
+            Ok("cargo-llvm-cov 0.9.1\n".into()),
+        ]);
+        let error = gate_merge(tree.root(), &runner, shards.path()).unwrap_err();
+        assert!(
+            error.contains("Slice audit"),
+            "expected Slice audit failure, got: {error}"
+        );
     }
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Tier-3 BDD tests for wrapped cylindrical sketch Boss (#4187) and Flipped Pocket (#4189)
-//! against a live native `oblikovati` window over `--automation-listen`.
+//! Black-box Tier-3 BDD tests for wrapped cylindrical sketch Boss (#4187), Flipped Pocket (#4189),
+//! and multi-sample p95 interactive drag, native OS pointer-ingress to Vulkan swapchain present,
+//! and exact commit latency budgets (#4187) against a live native `oblikovati` window over
+//! `--automation-listen`.
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
@@ -9,13 +11,27 @@ use oblikovati_api::{
     wire::{
         AddConstraintArgs, AddFeatureArgs, AddSketchEntityArgs, BodyFaceGeometryArgs,
         BodyPhysicalPropertiesArgs, CaptureWindowArgs, CreateDocumentArgs, CreateSketchArgs,
-        OpenDocumentArgs, SaveDocumentAsArgs,
+        OpenDocumentArgs, SaveDocumentAsArgs, SketchArgs, TransformSketchArgs,
     },
 };
 use oblikovati_bdd::{AppProcess, LaunchMode};
 use serde_json::json;
-use std::time::Instant;
+use std::{path::Path, time::Instant};
 use tempfile::TempDir;
+
+const DRAG_60HZ_BUDGET_MS: f64 = 16.7;
+const DRAG_120HZ_BUDGET_MS: f64 = 8.3;
+#[cfg(target_os = "linux")]
+const NATIVE_DRAG_PRESENT_RELEASE_BUDGET_MS: f64 = 250.0;
+const COMMIT_RELEASE_BUDGET_MS: f64 = 1000.0;
+
+fn percentile_p95(samples: &[f64]) -> f64 {
+    assert!(!samples.is_empty(), "p95 requires at least one sample");
+    let mut sorted = samples.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let idx = ((sorted.len() as f64) * 0.95).ceil() as usize;
+    sorted[idx.saturating_sub(1).min(sorted.len() - 1)]
+}
 
 fn volume_cm3(proc: &AppProcess) -> f64 {
     proc.client()
@@ -96,7 +112,7 @@ fn find_cylindrical_face_key(proc: &AppProcess) -> String {
     panic!("expected one named cylindrical lateral face on extruded circle");
 }
 
-fn draw_developed_rect_mm(proc: &AppProcess, sk: i64, s0: f64, s1: f64, z0: f64, z1: f64) {
+fn draw_developed_rect_mm(proc: &AppProcess, sk: i64, s0: f64, s1: f64, z0: f64, z1: f64) -> u64 {
     let mut pts = Vec::with_capacity(4);
     for [a, b] in [
         [[s0, z0], [s1, z0]],
@@ -132,6 +148,137 @@ fn draw_developed_rect_mm(proc: &AppProcess, sk: i64, s0: f64, s1: f64, z0: f64,
             })
             .expect("coincident wrapped corner");
     }
+    pts[0][0]
+}
+
+fn measure_wrapped_drag_p95_ms(proc: &AppProcess, sk: i64, drag_point_id: u64) -> f64 {
+    let client = proc.client();
+    let entities = client
+        .sketch()
+        .entities(&SketchArgs { sketch_index: sk })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default();
+    assert_eq!(
+        entities.len(),
+        4,
+        "wrapped sketch must contain 4 rectangle lines"
+    );
+
+    // Warm up one preview call before measuring 20 interactive drag/update steps.
+    let _ = client
+        .sketch()
+        .transform(&TransformSketchArgs {
+            sketch_index: sk,
+            op: "dragPreview".into(),
+            entities: Some(vec![drag_point_id]),
+            vector: Some(vec![0.5, 0.5]),
+            ..Default::default()
+        })
+        .expect("warmup wrapped dragPreview");
+
+    let mut samples_ms = Vec::with_capacity(20);
+    for step in 1..=20 {
+        let delta = (step as f64) * 0.25;
+        let started = Instant::now();
+        client
+            .sketch()
+            .transform(&TransformSketchArgs {
+                sketch_index: sk,
+                op: "dragPreview".into(),
+                entities: Some(vec![drag_point_id]),
+                vector: Some(vec![delta, delta * 0.5]),
+                ..Default::default()
+            })
+            .expect("wrapped dragPreview sample");
+        samples_ms.push(started.elapsed().as_secs_f64() * 1000.0);
+    }
+    let p95 = percentile_p95(&samples_ms);
+    let budget_ms = if cfg!(debug_assertions) {
+        DRAG_60HZ_BUDGET_MS * 15.0
+    } else {
+        DRAG_60HZ_BUDGET_MS
+    };
+    eprintln!(
+        "wrapped_cylinder_bdd: drag/update p95 = {p95:.2} ms (n=20, 60Hz={DRAG_60HZ_BUDGET_MS} ms, 120Hz={DRAG_120HZ_BUDGET_MS} ms, active_budget={budget_ms:.1} ms)"
+    );
+    assert!(
+        p95 < budget_ms,
+        "wrapped drag/update p95 {p95:.2} ms exceeds {budget_ms:.1} ms budget (samples={samples_ms:?})"
+    );
+    p95
+}
+
+#[cfg(target_os = "linux")]
+fn measure_native_os_drag_to_present_p95_ms(proc: &AppProcess, out_dir: &Path) -> f64 {
+    use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    let win = proc.wait_for_os_window(150).expect("mapped X11 window");
+    let center = win.center();
+    let mut ledger = InputProvenanceLedger::new(true);
+    let client = proc.client();
+    let mut samples_ms = Vec::with_capacity(5);
+    for idx in 0..5 {
+        let dx = ((idx as i16) + 1) * 12;
+        let dy = ((idx as i16) % 2) * 8 - 4;
+        let from = [center[0] - dx, center[1] - dy];
+        let to = [center[0] + dx, center[1] + dy];
+        let shot_path = out_dir.join(format!("wrapped-drag-present-{idx}.png"));
+        let started = Instant::now();
+        NativeOsInput::x11_drag(&mut ledger, from, to, 2).expect("native X11 viewport drag");
+        let shot = client
+            .view()
+            .capture_window(&CaptureWindowArgs {
+                path: shot_path.to_string_lossy().into_owned(),
+            })
+            .expect("live Vulkan swapchain capture_window after native drag");
+        samples_ms.push(started.elapsed().as_secs_f64() * 1000.0);
+        assert!(shot.width >= 640 && shot.height >= 400);
+        let bytes = std::fs::read(&shot_path).expect("read presented PNG");
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+    ledger
+        .verify_acceptance()
+        .expect("native OS drag acceptance provenance");
+    let p95 = percentile_p95(&samples_ms);
+    let budget_ms = if cfg!(debug_assertions) {
+        NATIVE_DRAG_PRESENT_RELEASE_BUDGET_MS * 10.0
+    } else {
+        NATIVE_DRAG_PRESENT_RELEASE_BUDGET_MS
+    };
+    eprintln!(
+        "wrapped_cylinder_bdd: native OS x11_drag -> Vulkan swapchain present p95 = {p95:.2} ms (n=5, release_budget={NATIVE_DRAG_PRESENT_RELEASE_BUDGET_MS:.0} ms, active_budget={budget_ms:.0} ms)"
+    );
+    assert!(
+        p95 < budget_ms,
+        "native OS drag-to-present p95 {p95:.2} ms exceeds {budget_ms:.0} ms budget (samples={samples_ms:?})"
+    );
+    p95
+}
+
+#[cfg(not(target_os = "linux"))]
+fn measure_native_os_drag_to_present_p95_ms(_proc: &AppProcess, _out_dir: &Path) -> f64 {
+    0.0
+}
+
+fn commit_wrapped_extrude_timed(
+    proc: &AppProcess,
+    sk: i64,
+    distance: &str,
+    direction: &str,
+) -> f64 {
+    let started = Instant::now();
+    proc.client()
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "extrude".into(),
+            args: JsonValue(Some(json!({
+                "sketchIndex": sk,
+                "distance": distance,
+                "direction": direction
+            }))),
+        })
+        .expect("features.add(wrapped extrude)");
+    started.elapsed().as_secs_f64() * 1000.0
 }
 
 #[test]
@@ -140,12 +287,16 @@ fn wrapped_cylinder_boss_and_flipped_pocket_end_to_end_live_window() {
     let proc = AppProcess::spawn_with_env(
         LaunchMode::from_env(),
         &[],
-        &[("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")],
+        &[
+            ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
+            ("WAYLAND_DISPLAY", ""),
+            ("WINIT_UNIX_BACKEND", "x11"),
+        ],
     )
     .expect("spawn live oblikovati");
     let client = proc.client();
 
-    // #4187: Wrapped cylindrical Boss with explicit seam, undo/redo, save/reopen, and latency budget.
+    // #4187: Wrapped cylindrical Boss with p95 drag, real OS drag-to-present, and commit budgets.
     let (doc_id, cyl_face, base_vol) = create_base_cylinder(&proc, "WrappedBossPart");
     let sk_boss = client
         .sketch()
@@ -155,33 +306,24 @@ fn wrapped_cylinder_boss_and_flipped_pocket_end_to_end_live_window() {
         })
         .expect("sketch.create(wrapped)");
     assert_eq!(sk_boss.plane, "wrapped-cylinder");
-    draw_developed_rect_mm(&proc, sk_boss.sketch_index, -15.0, 15.0, 50.0, 90.0);
+    let drag_pt = draw_developed_rect_mm(&proc, sk_boss.sketch_index, -15.0, 15.0, 50.0, 90.0);
 
-    let t_boss = Instant::now();
-    client
-        .features()
-        .add(&AddFeatureArgs {
-            kind: "extrude".into(),
-            args: JsonValue(Some(json!({
-                "sketchIndex": sk_boss.sketch_index,
-                "distance": "20 mm",
-                "direction": "positive"
-            }))),
-        })
-        .expect("features.add(wrapped boss)");
-    let boss_commit_ms = t_boss.elapsed().as_secs_f64() * 1000.0;
-    let commit_budget_ms = if cfg!(debug_assertions) {
-        10_000.0
-    } else {
-        1000.0
-    };
-    eprintln!(
-        "wrapped_cylinder_bdd: boss commit = {boss_commit_ms:.1} ms (budget {commit_budget_ms:.0} ms)"
-    );
-    assert!(
-        boss_commit_ms < commit_budget_ms,
-        "boss commit latency {boss_commit_ms:.1} ms exceeds {commit_budget_ms:.0} ms budget"
-    );
+    let _drag_p95 = measure_wrapped_drag_p95_ms(&proc, sk_boss.sketch_index, drag_pt);
+    let _native_present_p95 = measure_native_os_drag_to_present_p95_ms(&proc, tmp.path());
+
+    let mut commit_samples_ms = Vec::with_capacity(4);
+    for sample in 0..3 {
+        commit_samples_ms.push(commit_wrapped_extrude_timed(
+            &proc,
+            sk_boss.sketch_index,
+            "20 mm",
+            "positive",
+        ));
+        if sample < 2 {
+            client.transactions().undo().expect("undo commit sample");
+            assert!((volume_cm3(&proc) - base_vol).abs() < 1e-2);
+        }
+    }
 
     let boss_vol = volume_cm3(&proc);
     let expected_boss_delta = 12.0 * (12.0_f64.powi(2) - 10.0_f64.powi(2)) / 20.0;
@@ -219,7 +361,7 @@ fn wrapped_cylinder_boss_and_flipped_pocket_end_to_end_live_window() {
         })
         .expect("sketch.create(face->wrapped)");
     assert_eq!(sk_pkt.plane, "wrapped-cylinder");
-    draw_developed_rect_mm(&proc, sk_pkt.sketch_index, -15.0, 15.0, 60.0, 100.0);
+    let _ = draw_developed_rect_mm(&proc, sk_pkt.sketch_index, -15.0, 15.0, 60.0, 100.0);
 
     let bad_cut = client.features().add(&AddFeatureArgs {
         kind: "extrude".into(),
@@ -232,25 +374,26 @@ fn wrapped_cylinder_boss_and_flipped_pocket_end_to_end_live_window() {
     assert!(bad_cut.is_err(), "invalid inward pocket must be refused");
     assert!((volume_cm3(&proc) - base_vol2).abs() < 1e-2);
 
-    let t_pkt = Instant::now();
-    client
-        .features()
-        .add(&AddFeatureArgs {
-            kind: "extrude".into(),
-            args: JsonValue(Some(json!({
-                "sketchIndex": sk_pkt.sketch_index,
-                "distance": "15 mm",
-                "direction": "negative"
-            }))),
-        })
-        .expect("features.add(wrapped pocket)");
-    let pkt_commit_ms = t_pkt.elapsed().as_secs_f64() * 1000.0;
+    commit_samples_ms.push(commit_wrapped_extrude_timed(
+        &proc,
+        sk_pkt.sketch_index,
+        "15 mm",
+        "negative",
+    ));
+
+    let commit_p95_ms = percentile_p95(&commit_samples_ms);
+    let commit_budget_ms = if cfg!(debug_assertions) {
+        COMMIT_RELEASE_BUDGET_MS * 10.0
+    } else {
+        COMMIT_RELEASE_BUDGET_MS
+    };
     eprintln!(
-        "wrapped_cylinder_bdd: pocket commit = {pkt_commit_ms:.1} ms (budget {commit_budget_ms:.0} ms)"
+        "wrapped_cylinder_bdd: exact commit p95 = {commit_p95_ms:.1} ms (n={}, release_budget={COMMIT_RELEASE_BUDGET_MS:.0} ms, active_budget={commit_budget_ms:.0} ms)",
+        commit_samples_ms.len()
     );
     assert!(
-        pkt_commit_ms < commit_budget_ms,
-        "pocket commit latency {pkt_commit_ms:.1} ms exceeds {commit_budget_ms:.0} ms budget"
+        commit_p95_ms < commit_budget_ms,
+        "wrapped commit p95 {commit_p95_ms:.1} ms exceeds {commit_budget_ms:.0} ms budget (samples={commit_samples_ms:?})"
     );
 
     let pocket_vol = volume_cm3(&proc);
