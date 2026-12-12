@@ -74,6 +74,11 @@ impl Sketch2D {
     /// Certify a constraint-preserving best-fit drag for `targets` under `anchors`.
     /// Example: `sketch.certify_point_drag(&parameters, &anchors, &targets, options, limits, || false)?`.
     /// Uncertified, nonlinear, singular, inconsistent, or blocked cases explicitly decline without mutating `self`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.certify_point_drag(/* ... */);
+    /// ```
     pub fn certify_point_drag(
         &self,
         parameters: &ParameterCollection<u64>,

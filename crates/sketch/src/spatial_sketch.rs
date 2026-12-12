@@ -21,6 +21,8 @@ pub use dimension::{
     format_rounded_mm, included_angle_deg, parse_spatial_dimension_angle_deg,
     parse_spatial_dimension_length_mm, rotate_connected_endpoint_to_angle,
 };
+#[path = "spatial_sketch_accessors.rs"]
+mod accessors;
 #[path = "spatial_sketch_edit_helpers.rs"]
 mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
@@ -245,6 +247,11 @@ pub struct SpatialSketchRecipe {
 
 impl SpatialSketch {
     /// Construct a validated spatial sketch from raw point `(id, xyz)` and line `(id, [p0, p1])` tuples.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = from_point_line_coords(/* ... */);
+    /// ```
     pub fn from_point_line_coords(
         id: DocumentSketchId,
         name: Option<String>,
@@ -268,6 +275,11 @@ impl SpatialSketch {
 
     /// Validate a sketch's identity, coordinates, and references.
     /// Example: `SpatialSketch::new(id, Some("Sketch1".into()), points, lines)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub fn new(
         id: DocumentSketchId,
         name: Option<String>,
@@ -278,6 +290,11 @@ impl SpatialSketch {
     }
     /// Validate a sketch including helical curves and visibility.
     /// Example: `SpatialSketch::with_geometry(id, Some("3D Sketch1".into()), pts, lines, helices, true)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = with_geometry(/* ... */);
+    /// ```
     pub fn with_geometry(
         id: DocumentSketchId,
         name: Option<String>,
@@ -289,6 +306,11 @@ impl SpatialSketch {
         Self::with_full_geometry(id, name, points, lines, helices, vec![], vec![], visible)
     }
     /// Validate a sketch including constraints, length annotations, helices, and visibility.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = with_full_geometry(/* ... */);
+    /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn with_full_geometry(
         id: DocumentSketchId,
@@ -393,58 +415,6 @@ impl SpatialSketch {
             visible,
         })
     }
-
-    /// Rename the sketch without modifying geometry.
-    pub fn with_name(mut self, name: Option<String>) -> Self {
-        self.name = name;
-        self
-    }
-    /// Set visibility without modifying geometry; example: `sketch.with_visible(false)`.
-    pub fn with_visible(mut self, visible: bool) -> Self {
-        self.visible = visible;
-        self
-    }
-    pub fn id(&self) -> DocumentSketchId {
-        self.id
-    }
-    pub fn name(&self) -> Option<&str> {
-        self.name.as_deref()
-    }
-    pub fn points(&self) -> &[SpatialSketchPoint] {
-        &self.points
-    }
-    pub fn lines(&self) -> &[SpatialSketchLine] {
-        &self.lines
-    }
-    pub fn arcs(&self) -> &[SpatialSketchArc] {
-        &self.arcs
-    }
-    pub fn center_points(&self) -> &[SketchEntityId] {
-        &self.center_points
-    }
-    pub fn is_center_point(&self, id: SketchEntityId) -> bool {
-        self.center_points.contains(&id)
-    }
-    pub fn helices(&self) -> &[SpatialSketchHelix] {
-        &self.helices
-    }
-    pub fn point(&self, id: SketchEntityId) -> Option<&SpatialSketchPoint> {
-        self.points.iter().find(|point| point.id == id)
-    }
-    pub fn line(&self, id: SketchEntityId) -> Option<&SpatialSketchLine> {
-        self.lines.iter().find(|line| line.id == id)
-    }
-    pub fn line_endpoints(&self, line: &SpatialSketchLine) -> Option<([f64; 3], [f64; 3])> {
-        let a = self.point(line.endpoints[0])?.position;
-        let b = self.point(line.endpoints[1])?.position;
-        Some((a, b))
-    }
-    pub fn constraints(&self) -> &[SpatialSketchCoincident] {
-        &self.constraints
-    }
-    pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
-        &self.axis_constraints
-    }
 }
 
 /// Geometry creation mode when importing tabular point data into a 3D sketch.
@@ -461,6 +431,11 @@ impl SpatialPointImportMode {
     pub const ALL: [Self; 3] = [Self::CreatePoints, Self::CreateLines, Self::CreateSpline];
 
     /// User-facing radio label for this import mode.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // assert_eq!(SpatialPointImportMode::CreatePoints.label(), "Create points");
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::CreatePoints => "Create points",

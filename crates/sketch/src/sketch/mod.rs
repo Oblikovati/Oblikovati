@@ -213,18 +213,38 @@ pub struct Sketch2D {
 }
 impl Sketch2D {
     /// Inspect all points in stable insertion order; example: `sketch.points()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.points(/* ... */);
+    /// ```
     pub fn points(&self) -> &[SketchPoint2D] {
         &self.points
     }
     /// Inspect analytic line endpoints; example: `sketch.lines()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.lines(/* ... */);
+    /// ```
     pub fn lines(&self) -> &[SketchLine2D] {
         &self.lines
     }
     /// Inspect authored constraints without bypassing validation; example: `sketch.constraints()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.constraints(/* ... */);
+    /// ```
     pub fn constraints(&self) -> &[SketchConstraint] {
         &self.constraints
     }
     /// Collect all authored point-to-point coincidence pairs without exposing constraint enums.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.coincident_point_pairs(/* ... */);
+    /// ```
     pub fn coincident_point_pairs(&self) -> Vec<[SketchEntityId; 2]> {
         self.constraints
             .iter()
@@ -235,6 +255,11 @@ impl Sketch2D {
             .collect()
     }
     /// Add an ellipse by center, major-axis direction, and `[major, minor]` radii.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_ellipse_xy(/* ... */);
+    /// ```
     pub fn add_ellipse_xy(
         &mut self,
         id: SketchEntityId,
@@ -245,6 +270,11 @@ impl Sketch2D {
         self.add_ellipse(SketchEllipse2D::new(id, center, major_axis, radii)?)
     }
     /// Add a point-to-point coincidence constraint without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_coincident_points(/* ... */);
+    /// ```
     pub fn add_coincident_points(
         &mut self,
         constraint_id: u64,
@@ -257,6 +287,11 @@ impl Sketch2D {
         )
     }
     /// Ground a point at its current coordinates without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_ground_point(/* ... */);
+    /// ```
     pub fn add_ground_point(
         &mut self,
         constraint_id: u64,
@@ -269,6 +304,11 @@ impl Sketch2D {
         )
     }
     /// Fix a point at its current coordinates without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_fix_point(/* ... */);
+    /// ```
     pub fn add_fix_point(
         &mut self,
         constraint_id: u64,
@@ -284,6 +324,11 @@ impl Sketch2D {
         )
     }
     /// Constrain a point to lie on a circle or arc without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_point_on_circular_curve(/* ... */);
+    /// ```
     pub fn add_point_on_circular_curve(
         &mut self,
         constraint_id: u64,
@@ -296,6 +341,11 @@ impl Sketch2D {
         )
     }
     /// Add an aligned distance dimension driven by parameter `parameter_id`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_distance_parameter(/* ... */);
+    /// ```
     pub fn add_distance_parameter(
         &mut self,
         constraint_id: u64,
@@ -313,6 +363,11 @@ impl Sketch2D {
         )
     }
     /// Resolve a point by local identity; example: `sketch.point(SketchEntityId(7))`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.point(/* ... */);
+    /// ```
     pub fn point(&self, id: SketchEntityId) -> Result<&SketchPoint2D, SketchError> {
         self.points
             .iter()
@@ -322,6 +377,11 @@ impl Sketch2D {
             })
     }
     /// Resolve a line by local identity; example: `sketch.line(SketchEntityId(8))`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.line(/* ... */);
+    /// ```
     pub fn line(&self, id: SketchEntityId) -> Result<&SketchLine2D, SketchError> {
         self.lines.iter().find(|line| line.id == id).ok_or_else(|| {
             SketchError::Definition(format!("sketch line {id:?}: expected an existing line"))

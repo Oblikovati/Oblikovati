@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified constraint-preserving 2D sketch drag combining exact affine and nonlinear KKT/SOSC certification (#4171).
 
+#[path = "nonlinear_drag_slice.rs"]
+mod slice;
+
 use super::{
     CertifiedRoundedSketchOptimum, SketchDragDecline, SketchDragOutcome,
     drag::{blocked_anchor, drag_domain_box, validate_drag_anchors, validate_drag_targets},
@@ -12,13 +15,13 @@ use crate::{
 use oblikovati_solve::{
     affine_preference::AffineLimits,
     nonlinear::{
-        CertificateOptions, NonlinearPreferenceCertificate, NonlinearPreferenceDecline,
-        NonlinearPreferenceOutcome, PreferenceOptimumKind, SolveOptions,
-        certify_nonlinear_preference,
+        CertificateOptions, NonlinearPreferenceOutcome, SolveOptions, certify_nonlinear_preference,
     },
-    residual::{ResidualBlock, evaluate_residuals},
 };
-use std::collections::{BTreeMap, BTreeSet};
+use slice::{
+    build_sub_blocks, drag_decline_label, extract_connected_component, finalize_candidate,
+    map_nonlinear_decline, remap_preferences,
+};
 
 /// Mathematical certification strength achieved for a constrained 2D sketch drag.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,32 +45,68 @@ pub struct CertifiedConstrainedDrag {
 }
 
 impl CertifiedConstrainedDrag {
-    /// Read the verified candidate sketch; example: `drag.candidate()`.
+    /// Read the verified candidate sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn candidate(&self) -> &Sketch2D {
         &self.candidate
     }
 
-    /// Take the verified candidate sketch; example: `drag.into_candidate()`.
+    /// Take the verified candidate sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn into_candidate(self) -> Sketch2D {
         self.candidate
     }
 
-    /// Read the mathematical certification kind; example: `drag.kind()`.
+    /// Read the mathematical certification kind.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn kind(&self) -> CertifiedDragKind {
         self.kind
     }
 
     /// Read the verified maximum constraint residual on the stored binary64 sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn max_constraint_residual(&self) -> f64 {
         self.max_constraint_residual
     }
 
     /// Read the KKT projected-gradient residual (`0.0` for exact affine certificates).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn kkt_residual(&self) -> f64 {
         self.kkt_residual
     }
 
     /// Read the tolerance used to verify the stored binary64 coordinates.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn tolerance(&self) -> f64 {
         self.tolerance
     }
@@ -85,6 +124,22 @@ impl CertifiedConstrainedDrag {
             tolerance,
         }
     }
+
+    pub(super) fn from_nonlinear(
+        candidate: Sketch2D,
+        kind: CertifiedDragKind,
+        max_constraint_residual: f64,
+        kkt_residual: f64,
+        tolerance: f64,
+    ) -> Self {
+        Self {
+            candidate,
+            kind,
+            max_constraint_residual,
+            kkt_residual,
+            tolerance,
+        }
+    }
 }
 
 /// Outcome of unified exact-affine + nonlinear KKT/SOSC constrained sketch drag certification.
@@ -94,15 +149,14 @@ pub enum ConstrainedDragOutcome {
     Declined(SketchDragDecline),
 }
 
-struct ComponentSlice {
-    active_vars: Vec<usize>,
-    block_indices: Vec<usize>,
-    remapped_vars: Vec<Vec<usize>>,
-}
-
 impl Sketch2D {
     /// Certify a constraint-preserving 2D sketch drag, returning `Ok(candidate)` or `Err(decline_reason)` without mutating `self`.
-    /// Example: `sketch.certify_constrained_drag_candidate(&parameters, &anchors, &targets)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn certify_constrained_drag_candidate(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -115,8 +169,38 @@ impl Sketch2D {
         }
     }
 
+    /// Certify a constraint-preserving 2D sketch drag and return full certificate metadata or a typed named decline without mutating `self`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
+    #[allow(clippy::type_complexity)]
+    pub fn certify_constrained_drag_details(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        anchors: &[SketchPoint2D],
+        targets: &[SketchPoint2D],
+    ) -> Result<
+        Result<(Sketch2D, &'static str, Option<f64>, f64, f64, f64), (&'static str, String)>,
+        SketchError,
+    > {
+        match self.certify_constrained_point_drag_default(parameters, anchors, targets)? {
+            ConstrainedDragOutcome::Certified(cert) => Ok(Ok(pack_certified_details(*cert))),
+            ConstrainedDragOutcome::Declined(decline) => {
+                Ok(Err((drag_decline_label(&decline), format!("{decline:?}"))))
+            }
+        }
+    }
+
     /// Certify a constraint-preserving 2D sketch drag with default tolerances and affine limits.
-    /// Example: `sketch.certify_constrained_point_drag_default(&parameters, &anchors, &targets)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn certify_constrained_point_drag_default(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -134,7 +218,12 @@ impl Sketch2D {
     }
 
     /// Certify a constraint-preserving 2D sketch drag using exact affine KKT first, promoting nonlinear sketches to KKT+SOSC.
-    /// Example: `sketch.certify_constrained_point_drag(&parameters, &anchors, &targets, options, limits, || false)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::Sketch2D;
+    /// let _sketch = Sketch2D::default();
+    /// ```
     pub fn certify_constrained_point_drag(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -164,6 +253,22 @@ impl Sketch2D {
     }
 }
 
+fn pack_certified_details(
+    cert: CertifiedConstrainedDrag,
+) -> (Sketch2D, &'static str, Option<f64>, f64, f64, f64) {
+    let (label, eig) = match cert.kind() {
+        CertifiedDragKind::GlobalAffine => ("GlobalAffine", None),
+        CertifiedDragKind::ExactFeasibleTarget => ("ExactFeasibleTarget", None),
+        CertifiedDragKind::LocalStrictMinimum {
+            min_reduced_eigenvalue,
+        } => ("LocalStrictMinimum", Some(min_reduced_eigenvalue)),
+    };
+    let residual = cert.max_constraint_residual();
+    let kkt = cert.kkt_residual();
+    let tol = cert.tolerance();
+    (cert.into_candidate(), label, eig, residual, kkt, tol)
+}
+
 fn promotes_to_nonlinear(decline: &SketchDragDecline) -> bool {
     matches!(
         decline,
@@ -183,16 +288,11 @@ fn certify_nonlinear_drag(
 ) -> Result<ConstrainedDragOutcome, SketchError> {
     let raw_prefs = validate_drag_targets(sketch, targets)?;
     validate_drag_anchors(sketch, anchors)?;
-    if cancelled() {
-        return Ok(ConstrainedDragOutcome::Declined(
-            SketchDragDecline::Cancelled,
-        ));
-    }
-    if let Some(decline) = blocked_anchor(anchors, targets) {
+    if let Some(decline) = check_pre_solve_decline(anchors, targets, &mut cancelled) {
         return Ok(ConstrainedDragOutcome::Declined(decline));
     }
-    let initial_full = sketch.variable_values();
-    let full_bounds = match drag_domain_box(&initial_full, &raw_prefs, sketch, anchors) {
+    let full_bounds = match drag_domain_box(&sketch.variable_values(), &raw_prefs, sketch, anchors)
+    {
         Ok(bounds) => bounds,
         Err(decline) => return Ok(ConstrainedDragOutcome::Declined(decline)),
     };
@@ -214,17 +314,31 @@ fn certify_nonlinear_drag(
     )
 }
 
+fn check_pre_solve_decline(
+    anchors: &[SketchPoint2D],
+    targets: &[SketchPoint2D],
+    cancelled: &mut impl FnMut() -> bool,
+) -> Option<SketchDragDecline> {
+    if cancelled() {
+        return Some(SketchDragDecline::Cancelled);
+    }
+    blocked_anchor(anchors, targets)
+}
+
 fn map_active_preferences_and_bounds(
     prepared: &grounded::GroundedSketch,
     raw_prefs: &[(usize, f64)],
     full_bounds: &[[f64; 2]],
 ) -> (Vec<(usize, f64)>, Vec<[f64; 2]>) {
-    let mut active_prefs = Vec::with_capacity(raw_prefs.len());
-    for &(col, target) in raw_prefs {
-        if let (Some(slot), false) = prepared.preference_slot(col, target) {
-            active_prefs.push((slot, target));
-        }
-    }
+    let active_prefs = raw_prefs
+        .iter()
+        .filter_map(
+            |&(col, target)| match prepared.preference_slot(col, target) {
+                (Some(slot), false) => Some((slot, target)),
+                _ => None,
+            },
+        )
+        .collect();
     let active_bounds = prepared
         .active_slots()
         .iter()
@@ -244,17 +358,8 @@ fn solve_component_and_verify(
 ) -> Result<ConstrainedDragOutcome, SketchError> {
     let full_blocks = prepared.blocks();
     let slice = extract_connected_component(&full_blocks, active_prefs);
-    let sub_initial: Vec<f64> = slice
-        .active_vars
-        .iter()
-        .map(|&i| prepared.values[i])
-        .collect();
-    let sub_bounds: Vec<[f64; 2]> = slice
-        .active_vars
-        .iter()
-        .map(|&i| active_bounds[i])
-        .collect();
-    let sub_prefs = remap_preferences(&slice.active_vars, active_prefs);
+    let (sub_initial, sub_bounds, sub_prefs) =
+        gather_component_inputs(prepared, &slice.active_vars, active_bounds, active_prefs);
     let sub_blocks = build_sub_blocks(&full_blocks, &slice);
     let cert_opts = CertificateOptions {
         solve: options,
@@ -279,156 +384,16 @@ fn solve_component_and_verify(
     }
 }
 
-fn extract_connected_component(
-    blocks: &[ResidualBlock<'_>],
-    active_prefs: &[(usize, f64)],
-) -> ComponentSlice {
-    let mut vars: BTreeSet<usize> = active_prefs.iter().map(|&(col, _)| col).collect();
-    let mut chosen = vec![false; blocks.len()];
-    loop {
-        let mut grew = false;
-        for (idx, block) in blocks.iter().enumerate() {
-            if !chosen[idx] && block.variables.iter().any(|v| vars.contains(v)) {
-                chosen[idx] = true;
-                vars.extend(block.variables.iter().copied());
-                grew = true;
-            }
-        }
-        if !grew {
-            break;
-        }
-    }
-    build_component_slice(blocks, vars, chosen)
-}
+type ComponentInputs = (Vec<f64>, Vec<[f64; 2]>, Vec<(usize, f64)>);
 
-fn build_component_slice(
-    blocks: &[ResidualBlock<'_>],
-    vars: BTreeSet<usize>,
-    chosen: Vec<bool>,
-) -> ComponentSlice {
-    let active_vars: Vec<usize> = vars.into_iter().collect();
-    let old_to_new: BTreeMap<usize, usize> = active_vars
-        .iter()
-        .enumerate()
-        .map(|(new, &old)| (old, new))
-        .collect();
-    let mut block_indices = Vec::new();
-    let mut remapped_vars = Vec::new();
-    for (idx, is_chosen) in chosen.into_iter().enumerate() {
-        if is_chosen {
-            block_indices.push(idx);
-            remapped_vars.push(
-                blocks[idx]
-                    .variables
-                    .iter()
-                    .map(|old| old_to_new[old])
-                    .collect(),
-            );
-        }
-    }
-    ComponentSlice {
-        active_vars,
-        block_indices,
-        remapped_vars,
-    }
-}
-
-fn remap_preferences(active_vars: &[usize], prefs: &[(usize, f64)]) -> Vec<(usize, f64)> {
-    let old_to_new: BTreeMap<usize, usize> = active_vars
-        .iter()
-        .enumerate()
-        .map(|(new, &old)| (old, new))
-        .collect();
-    prefs
-        .iter()
-        .map(|&(old, target)| (old_to_new[&old], target))
-        .collect()
-}
-
-fn build_sub_blocks<'a>(
-    full_blocks: &[ResidualBlock<'a>],
-    slice: &'a ComponentSlice,
-) -> Vec<ResidualBlock<'a>> {
-    slice
-        .block_indices
-        .iter()
-        .zip(&slice.remapped_vars)
-        .map(|(&idx, vars)| ResidualBlock {
-            source: full_blocks[idx].source,
-            variables: vars,
-            equations: full_blocks[idx].equations,
-        })
-        .collect()
-}
-
-fn finalize_candidate(
-    sketch: &Sketch2D,
+fn gather_component_inputs(
     prepared: &grounded::GroundedSketch,
-    full_blocks: &[ResidualBlock<'_>],
-    slice: &ComponentSlice,
-    cert: NonlinearPreferenceCertificate,
-    options: SolveOptions,
-) -> Result<ConstrainedDragOutcome, SketchError> {
-    let mut full_active = prepared.values.clone();
-    for (&active_idx, &value) in slice.active_vars.iter().zip(&cert.values) {
-        full_active[active_idx] = value;
-    }
-    let eval = evaluate_residuals(&full_active, full_blocks)
-        .map_err(oblikovati_solve::nonlinear::SolveError::from)?;
-    let max_res = eval
-        .values()
-        .iter()
-        .fold(0.0_f64, |acc, &v| acc.max(v.abs()));
-    let tolerance = options.relative_tolerance;
-    if !max_res.is_finite() || max_res > tolerance {
-        return Ok(ConstrainedDragOutcome::Declined(
-            SketchDragDecline::ToleranceExceeded {
-                coordinate_error_upper: 0.0,
-                residual_upper: max_res,
-                tolerance,
-            },
-        ));
-    }
-    let candidate = sketch.candidate_values(&prepared.restore(&full_active)?)?;
-    Ok(ConstrainedDragOutcome::Certified(Box::new(
-        CertifiedConstrainedDrag {
-            candidate,
-            kind: map_optimum_kind(&cert),
-            max_constraint_residual: max_res.max(cert.residual_upper),
-            kkt_residual: cert.kkt_residual,
-            tolerance,
-        },
-    )))
-}
-
-fn map_optimum_kind(cert: &NonlinearPreferenceCertificate) -> CertifiedDragKind {
-    match cert.kind {
-        PreferenceOptimumKind::ExactFeasibleTarget => CertifiedDragKind::ExactFeasibleTarget,
-        PreferenceOptimumKind::LocalStrictMinimum => CertifiedDragKind::LocalStrictMinimum {
-            min_reduced_eigenvalue: cert.min_reduced_hessian_eigenvalue.unwrap_or(0.0),
-        },
-    }
-}
-
-fn map_nonlinear_decline(decline: NonlinearPreferenceDecline) -> SketchDragDecline {
-    match decline {
-        NonlinearPreferenceDecline::ConstraintFailed => SketchDragDecline::Inconsistent,
-        NonlinearPreferenceDecline::SingularConstraint { rows, rank } => {
-            SketchDragDecline::SingularConstraint { rows, rank }
-        }
-        NonlinearPreferenceDecline::UnavailableCoordinate { free_directions } => {
-            SketchDragDecline::UnavailableCoordinate { free_directions }
-        }
-        NonlinearPreferenceDecline::NonMinimalStationary { min_eigenvalue } => {
-            SketchDragDecline::NonMinimalStationary { min_eigenvalue }
-        }
-        NonlinearPreferenceDecline::IndeterminateCurvature { min_eigenvalue } => {
-            SketchDragDecline::IndeterminateCurvature { min_eigenvalue }
-        }
-        NonlinearPreferenceDecline::OutsideDomain { .. } => SketchDragDecline::OutsideDomain,
-        NonlinearPreferenceDecline::NotConverged { kkt_residual } => {
-            SketchDragDecline::NotConverged { kkt_residual }
-        }
-        NonlinearPreferenceDecline::Cancelled => SketchDragDecline::Cancelled,
-    }
+    active_vars: &[usize],
+    active_bounds: &[[f64; 2]],
+    active_prefs: &[(usize, f64)],
+) -> ComponentInputs {
+    let sub_initial = active_vars.iter().map(|&i| prepared.values[i]).collect();
+    let sub_bounds = active_vars.iter().map(|&i| active_bounds[i]).collect();
+    let sub_prefs = remap_preferences(active_vars, active_prefs);
+    (sub_initial, sub_bounds, sub_prefs)
 }

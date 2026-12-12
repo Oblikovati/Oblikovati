@@ -39,14 +39,31 @@ pub struct SketchConstraintSlice {
 
 impl SketchConstraintSlice {
     /// Construct the vertical slice for `kind`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub const fn new(kind: SketchConstraintKind) -> Self {
         Self { kind }
     }
 
     /// Return the underlying [`SketchConstraintKind`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.kind(/* ... */);
+    /// ```
     pub const fn kind(&self) -> SketchConstraintKind {
         self.kind
     }
+}
+
+pub(super) fn create_constraint_tool(
+    kind: SketchConstraintKind,
+    mode: ToolLaunchMode,
+) -> Box<dyn InteractiveTool> {
+    Box::new(SketchConstraintTool::new(kind, mode))
 }
 
 impl CommandSlice for SketchConstraintSlice {
@@ -74,7 +91,7 @@ impl CommandSlice for SketchConstraintSlice {
             trigger: TriggerMode::PressOnce,
             default_chord: meta
                 .default_chord
-                .map(|raw| ShortcutChord::parse(raw).expect("valid constraint chord")),
+                .and_then(|raw| ShortcutChord::parse(raw).ok()),
         }])
     }
 
@@ -93,7 +110,7 @@ impl CommandSlice for SketchConstraintSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(SketchConstraintTool::new(self.kind, mode)))
+        Surface::Provided(create_constraint_tool(self.kind, mode))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {

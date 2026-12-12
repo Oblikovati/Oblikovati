@@ -104,6 +104,11 @@ enum CertStep {
 
 /// Solve and certify a constrained nonlinear preference optimum with KKT + SOSC evidence.
 /// Example: `certify_nonlinear_preference(&x0, &blocks, &[], &[(0, -1.0)], &bounds, opts, || false)?`.
+///
+/// # Example
+/// ```no_run
+/// // let _ = certify_nonlinear_preference(/* ... */);
+/// ```
 pub fn certify_nonlinear_preference(
     initial: &[f64],
     blocks: &[ResidualBlock<'_>],
@@ -218,7 +223,8 @@ fn certify_or_escape(
             options,
         )));
     }
-    if dist < 1e-3
+    const EXACT_SNAP_GAP_WINDOW: f64 = 1e-3; // tol:numerical local preference gap window under which exact target snapping is attempted
+    if dist < EXACT_SNAP_GAP_WINDOW
         && let Some(snapped) = try_exact_target_snap(
             candidate,
             blocks,

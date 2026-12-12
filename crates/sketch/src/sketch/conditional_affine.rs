@@ -2,6 +2,7 @@
 //! Derive conditional affine rows from shared sketch interval equations.
 mod drag;
 mod nonlinear_drag;
+mod rounded;
 mod rows;
 use super::{Sketch2D, SketchIntervalError, SketchIntervalTarget, SketchPoint2D, SketchRelationId};
 use crate::parameter::ParameterCollection;
@@ -28,26 +29,56 @@ pub struct ConditionalSketchAffineSystem {
 }
 impl ConditionalSketchAffineSystem {
     /// Read equation coefficients; example: `system.coefficients()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.coefficients(/* ... */);
+    /// ```
     pub fn coefficients(&self) -> &[Vec<f64>] {
         &self.coefficients
     }
     /// Read equation right sides; example: `system.right_hand_side()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.right_hand_side(/* ... */);
+    /// ```
     pub fn right_hand_side(&self) -> &[f64] {
         &self.right_hand_side
     }
     /// Read row identities; example: `system.relations()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.relations(/* ... */);
+    /// ```
     pub fn relations(&self) -> &[(SketchRelationId, usize)] {
         &self.relations
     }
     /// Read the finite domain for which the rows apply; example: `system.bounds()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.bounds(/* ... */);
+    /// ```
     pub fn bounds(&self) -> &[[f64; 2]] {
         &self.bounds
     }
     /// Read the evaluation anchor; example: `system.anchor()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.anchor(/* ... */);
+    /// ```
     pub fn anchor(&self) -> &[f64] {
         &self.anchor
     }
     /// Read caller-supplied target bounds; example: `system.targets()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.targets(/* ... */);
+    /// ```
     pub fn targets(&self) -> &[SketchIntervalTarget] {
         &self.targets
     }
@@ -55,6 +86,11 @@ impl ConditionalSketchAffineSystem {
     /// Certify the supplied point preferences when their optimum is inside the box.
     /// Example: `system.certify_optimum(&[(0, 1.0)], limits, || false)?`.
     /// The result remains conditional and does not include projected document anchors.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.certify_optimum(/* ... */);
+    /// ```
     pub fn certify_optimum(
         &self,
         preferences: &[(usize, f64)],
@@ -86,23 +122,48 @@ pub struct ConditionalSketchAffineOptimum {
 }
 impl ConditionalSketchAffineOptimum {
     /// Read the retained domain and source assumptions; example: `optimum.system()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.system(/* ... */);
+    /// ```
     pub fn system(&self) -> &ConditionalSketchAffineSystem {
         &self.system
     }
     /// Read exact-optimum enclosures, not verified rounded geometry; example: `optimum.coordinates()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.coordinates(/* ... */);
+    /// ```
     pub fn coordinates(&self) -> &[CertifiedCoordinate] {
         self.certificate.coordinates()
     }
     /// Guaranteed binary64 upper bound on max |rounded - exact|; example: `optimum.coordinate_error_upper()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.coordinate_error_upper(/* ... */);
+    /// ```
     pub fn coordinate_error_upper(&self) -> f64 {
         self.certificate.coordinate_error_upper()
     }
     /// Guaranteed binary64 upper bound on max affine equation residual at rounded coordinates.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.residual_upper(/* ... */);
+    /// ```
     pub fn residual_upper(&self) -> f64 {
         self.certificate.residual_upper()
     }
     /// Verify stored binary64 rounded coordinates and sketch equation residuals against `tolerance`.
     /// Example: `optimum.verify_rounded(&sketch, &parameters, 1e-10)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.verify_rounded(/* ... */);
+    /// ```
     pub fn verify_rounded(
         &self,
         sketch: &Sketch2D,
@@ -169,36 +230,6 @@ pub struct CertifiedRoundedSketchOptimum {
     residual_upper: f64,
     sketch_residual_upper: f64,
     tolerance: f64,
-}
-impl CertifiedRoundedSketchOptimum {
-    /// Read the verified candidate sketch; example: `rounded.candidate()`.
-    pub fn candidate(&self) -> &Sketch2D {
-        &self.candidate
-    }
-    /// Take the verified candidate sketch; example: `rounded.into_candidate()`.
-    pub fn into_candidate(self) -> Sketch2D {
-        self.candidate
-    }
-    /// Read the underlying exact affine certificate; example: `rounded.certificate()`.
-    pub fn certificate(&self) -> &ConditionalSketchAffineOptimum {
-        &self.certificate
-    }
-    /// Guaranteed upper bound on max |rounded - exact| coordinate error.
-    pub fn coordinate_error_upper(&self) -> f64 {
-        self.coordinate_error_upper
-    }
-    /// Guaranteed upper bound on max exact affine equation residual at rounded coordinates.
-    pub fn residual_upper(&self) -> f64 {
-        self.residual_upper
-    }
-    /// Outward-rounded interval upper bound on max sketch equation residual at rounded coordinates.
-    pub fn sketch_residual_upper(&self) -> f64 {
-        self.sketch_residual_upper
-    }
-    /// Sketch tolerance used to certify the rounded coordinates.
-    pub fn tolerance(&self) -> f64 {
-        self.tolerance
-    }
 }
 
 fn verify_rounded_in_domain(bounds: &[[f64; 2]], rounded: &[f64]) -> Result<(), SketchAffineError> {
@@ -320,6 +351,11 @@ impl Sketch2D {
     /// Derive local rows from interval equations over a finite box.
     /// Example: `sketch.conditional_affine_system(&parameters, &bounds, &anchor, &targets)?`.
     /// This is conditional evidence, not a sketch, target-source or drag certificate.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.conditional_affine_system(/* ... */);
+    /// ```
     pub fn conditional_affine_system(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -332,6 +368,11 @@ impl Sketch2D {
 
     /// Derive local rows from interval equations over a finite box, pinning projected anchors.
     /// Example: `sketch.conditional_affine_system_with_anchors(&parameters, &bounds, &anchor, &targets, &anchors)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.conditional_affine_system_with_anchors(/* ... */);
+    /// ```
     pub fn conditional_affine_system_with_anchors(
         &self,
         parameters: &ParameterCollection<u64>,

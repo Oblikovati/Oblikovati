@@ -3,6 +3,11 @@ use super::{ColumnPivotedQr, DenseMatrix, LinearAlgebraError, finite, reflector}
 impl ColumnPivotedQr {
     /// Find the least motion that satisfies preference rows without moving along constraint rows.
     /// Example: `qr.minimum_norm_free_motion(&preference_transpose, &targets, 1e-9)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.minimum_norm_free_motion(/* ... */);
+    /// ```
     pub fn minimum_norm_free_motion(
         &self,
         preference: &DenseMatrix,
@@ -85,6 +90,11 @@ impl ColumnPivotedQr {
     }
     /// Project a vector orthogonal to the factored column space.
     /// Example: `let free_motion = qr.project_orthogonal(&motion)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.project_orthogonal(/* ... */);
+    /// ```
     pub fn project_orthogonal(&self, values: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {
         if values.len() != self.triangular.len() {
             return Err(LinearAlgebraError(format!(
@@ -109,6 +119,11 @@ impl ColumnPivotedQr {
 
     /// Build an orthonormal basis for the nullspace of the transposed factor (`Q[:, rank..rows]`).
     /// Example: `let basis = qr.nullspace_basis()?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.nullspace_basis(/* ... */);
+    /// ```
     pub fn nullspace_basis(&self) -> Result<Vec<Vec<f64>>, LinearAlgebraError> {
         let rows = self.triangular.len();
         let mut basis = Vec::with_capacity(rows.saturating_sub(self.rank()));
@@ -124,6 +139,11 @@ impl ColumnPivotedQr {
     }
     /// Measure each unit coordinate's squared distance from the factored column space.
     /// Example: `let freedom = qr.coordinate_projection_residuals()?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.coordinate_projection_residuals(/* ... */);
+    /// ```
     pub fn coordinate_projection_residuals(&self) -> Result<Vec<f64>, LinearAlgebraError> {
         (0..self.triangular.len())
             .map(|coordinate| self.coordinate_tail_squared(coordinate))

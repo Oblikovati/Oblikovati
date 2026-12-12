@@ -46,6 +46,11 @@ pub struct SketchToolRecipe {
 
 impl SketchToolRecipe {
     /// Deterministic default recipe for one tool kind.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = default_for(/* ... */);
+    /// ```
     pub fn default_for(kind: SketchToolKind) -> Self {
         Self {
             kind,

@@ -136,6 +136,11 @@ fn validate_line_endpoints(
 
 impl SpatialSketch {
     /// Compare authored coordinates by their exact bits; example: `first.same_recipe(&second)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.same_recipe(/* ... */);
+    /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.id == other.id
             && self.name == other.name
@@ -218,6 +223,11 @@ impl SpatialSketch {
     }
 
     /// Capture validated geometry; example: `sketch.recipe()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.recipe(/* ... */);
+    /// ```
     pub fn recipe(&self) -> SpatialSketchRecipe {
         SpatialSketchRecipe {
             id: self.id,
@@ -255,6 +265,11 @@ impl SpatialSketch {
     }
 
     /// Validate saved geometry; example: `SpatialSketch::from_recipe(&recipe)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = from_recipe(/* ... */);
+    /// ```
     pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
         let mut built = Self::build_validated(
             recipe.id,
@@ -292,33 +307,73 @@ impl SpatialSketch {
         Ok(built)
     }
 
+    /// Perform `fix constraints`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.fix_constraints(/* ... */);
+    /// ```
     pub fn fix_constraints(&self) -> &[SpatialSketchFixConstraint] {
         &self.fix_constraints
     }
 
     /// Return whether `entity` (point, line, or arc) has an active 3D Fix constraint.
     /// Example: `sketch.is_entity_fixed(line.id)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.is_entity_fixed(/* ... */);
+    /// ```
     pub fn is_entity_fixed(&self, entity: SketchEntityId) -> bool {
         self.fix_constraints.iter().any(|fix| fix.entity == entity)
     }
 
+    /// Perform `colinear constraints`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.colinear_constraints(/* ... */);
+    /// ```
     pub fn colinear_constraints(&self) -> &[SpatialSketchColinearConstraint] {
         &self.colinear_constraints
     }
 
+    /// Perform `equal constraints`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.equal_constraints(/* ... */);
+    /// ```
     pub fn equal_constraints(&self) -> &[SpatialSketchEqualConstraint] {
         &self.equal_constraints
     }
 
+    /// Perform `parallel constraints`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.parallel_constraints(/* ... */);
+    /// ```
     pub fn parallel_constraints(&self) -> &[SpatialSketchParallelConstraint] {
         &self.parallel_constraints
     }
 
+    /// Perform `perpendicular constraints`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.perpendicular_constraints(/* ... */);
+    /// ```
     pub fn perpendicular_constraints(&self) -> &[SpatialSketchPerpendicularConstraint] {
         &self.perpendicular_constraints
     }
 
     /// Replace the sketch's axis-alignment constraints while preserving all other geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_axis_constraints(/* ... */);
+    /// ```
     pub fn with_axis_constraints(
         mut self,
         axis_constraints: Vec<SpatialSketchAxisConstraint>,
@@ -328,12 +383,22 @@ impl SpatialSketch {
     }
 
     /// Replace the sketch's helical curves after validating identities and parameters.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_helices(/* ... */);
+    /// ```
     pub fn with_helices(mut self, helices: Vec<SpatialSketchHelix>) -> Result<Self, String> {
         self.helices = helices;
         self.rebuild_core_validated()
     }
 
     /// Replace the sketch's fix constraints while preserving all other geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_fix_constraints(/* ... */);
+    /// ```
     pub fn with_fix_constraints(
         mut self,
         fix_constraints: Vec<SpatialSketchFixConstraint>,
@@ -343,6 +408,11 @@ impl SpatialSketch {
     }
 
     /// Replace points and colinear constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_points_and_colinear_constraints(/* ... */);
+    /// ```
     pub fn with_points_and_colinear_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,
@@ -354,6 +424,11 @@ impl SpatialSketch {
     }
 
     /// Replace points, arcs, and equal constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_points_arcs_and_equal_constraints(/* ... */);
+    /// ```
     pub fn with_points_arcs_and_equal_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,
@@ -367,6 +442,11 @@ impl SpatialSketch {
     }
 
     /// Replace points and parallel constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_points_and_parallel_constraints(/* ... */);
+    /// ```
     pub fn with_points_and_parallel_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,

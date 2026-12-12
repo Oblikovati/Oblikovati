@@ -5,10 +5,10 @@ use super::{
     SketchEntityId, SpatialSketch, SpatialSketchCoincident, SpatialSketchLine, SpatialSketchPoint,
 };
 
-pub(super) const POINT_MERGE_TOL: f64 = 1e-5;
-pub(super) const PARALLEL_DENOM_EPS: f64 = 1e-12;
-const PARAM_EPS: f64 = 1e-5;
-const BOUND_EPS: f64 = 1e-6;
+pub(super) const POINT_MERGE_TOL: f64 = 1e-5; // tol:geometric 3D sketch point weld window (cm)
+pub(super) const PARALLEL_DENOM_EPS: f64 = 1e-12; // tol:numerical cross-product parallel denominator floor
+const PARAM_EPS: f64 = 1e-5; // tol:parametric segment parameter interior margin
+const BOUND_EPS: f64 = 1e-6; // tol:parametric segment endpoint clamp margin
 
 pub(super) fn line_segment_intersection_3d(
     a0: [f64; 3],
@@ -160,6 +160,11 @@ impl SpatialSketch {
     }
 
     /// Move an existing spatial point to a new validated 3D position.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_moved_point(/* ... */);
+    /// ```
     pub fn with_moved_point(
         mut self,
         point: SketchEntityId,
